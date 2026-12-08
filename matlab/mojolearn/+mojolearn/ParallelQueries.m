@@ -5,7 +5,7 @@ classdef ParallelQueries < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the identical numeric mode (its state handle, kept alive by the holder) (estimator, required).
+%     estimator: A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder) (estimator, required).
 %     devices: Distinct device indices; each answers row blocks (list|tuple, default [0]).
 %     rows_per_shard: Number of query rows sent to a device at a time (int, default 128).
 %   Methods: query

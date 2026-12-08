@@ -60,7 +60,7 @@
       "fixed": [{"int": 6, "value": 0}],
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed fingerprints: int32 words (four bytes of packed bits each) or int64 words (eight); a float array is refused in the door's words."},
+        {"name": "X", "role": "x", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed fingerprints: int32 words (four bytes of packed bits each) or int64 words (eight); a float array is refused."},
         {"name": "Y", "role": "y", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same bytes per row; absent: X with itself."}
       ],
       "params": [
@@ -209,7 +209,7 @@
       "dims": {"n": {"int": 2}, "f": {"int": 3}, "c": {"int": 4}, "c2": {"int": 5}, "g": {"int": 6}},
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,f]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "Feature values (cells x features), read as float32; a CSR X is made dense once (the door's)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,f]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "Feature values (cells x features), read as float32; a CSR X is made dense once."},
         {"name": "connectivities", "role": "graph", "dtypes": ["F32"], "cast": "F32", "shape": "[c,c2]", "pack": {"address": 1}, "dtype_pack": {"int": 1}, "sparse": {"rule": "kernel"}, "doc": "The cell graph: a CSR descriptor (rows sorted, no repeats; data NULL: every weight 1) or a dense square matrix."},
         {"name": "genes", "role": "columns", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[g]", "optional": true, "pack": {"address": 2}, "doc": "Columns of X to test; absent: every column."}
       ],

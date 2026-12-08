@@ -1975,11 +1975,11 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
     var explicit = _fit_parameters(a, o + 1)
     var tol_given = not a.nil(o + 8)
     var streamed = (not if_form) and not a.nil(10)
-    # lane mixed-precision2: grad_scaler (fit's final 17; fit_if takes none): an enabled nn.GradScaler's state, the
-    # loop's SCALED instance (a disabled scaler passes through: the plain fit)
+    # lane mixed-precision2: grad_scaler (fit's final 19, after lane dist-train's 17 and 18; fit_if takes none): an
+    # enabled nn.GradScaler's state, the loop's SCALED instance (a disabled scaler passes through: the plain fit)
     var scaler_address = 0
-    if not if_form and not a.nil(17):
-        scaler_address = _fit_grad_scaler(a.handle_of(17))
+    if not if_form and not a.nil(19):
+        scaler_address = _fit_grad_scaler(a.handle_of(19))
         if scaler_address != 0 and (streamed or tol_given or not a.nil(12) or a.integer(13, "validation", 0) > 0):
             raise Error("NotImplementedError: Program.fit(grad_scaler=) trains arrays without source=, tol=, "
                         + "schedule= or validation=")
@@ -2010,6 +2010,46 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
             raise Error("ValueError: Program.fit(source=) draws its order from the source's seed (BatchSource(seed="
                         + String(source[].spec.seed) + ")); omit seed or open the source with that seed")
         var src = _source_open(source)
+        # lane dist-train (2026-12-07): fit(source=, checkpoint_every=k, checkpoint_path=p) (finals 17, 18): the same
+        # fit in chunks of k batches, save_training's file written after each (the source's consumed position with
+        # its binding words: Session.load_training and fit(source=) continue at the next batch, no step lost or
+        # repeated). Each chunk is one program_fit_source call over the rest of the run (the streamed instance's own
+        # cap, `max_steps`); its iterations' loss words are appended in order. Nothing changes without the keyword.
+        var every = 0 if a.nil(17) else a.integer(17, "checkpoint_every", 1)
+        if every > 0:
+            var path = a.text(18)
+            if path.byte_length() == 0:
+                raise Error("ValueError: Program.fit: checkpoint_every needs checkpoint_path, the file each period "
+                            + "replaces")
+            _need_sealed(source[].spec, "a training checkpoint with source=")
+            var delta = a.f32(7, "huber_delta")
+            var nb = src[].n_batches
+            var at = src[].pending()
+            var end_epoch = at[0] + count
+            var words = List[Float32]()
+            var ran = 0
+            var taken = 0
+            while True:  # driver-loop: over the checkpoint periods (each a program_fit_source call)
+                at = src[].pending()
+                var left = end_epoch - at[0]
+                var cap = every
+                if max_steps > 0:
+                    cap = min(every, max_steps - taken)
+                if left <= 0 or cap <= 0:
+                    break
+                var part = List[Float32](length=left, fill=Float32(0))
+                var r = program_fit_source[E, KIND](sid, pid, src[], kind, delta, opt, params, left, cap,
+                                                    FP(unsafe_from_address=Int(part.unsafe_ptr())), 0, 0)
+                for k in range(r.branches[2]):  # driver-loop: over this period's loss words
+                    words.append(part[k])
+                ran += r.branches[2]
+                taken += (r.epoch - at[0]) * nb + r.consumed - at[1]
+                source[].spec.epoch = r.epoch
+                source[].spec.consumed = r.consumed
+                _ = program_training_save[E, KIND](sid, pid, opt, path, batch_source_part_of(source[].spec))
+            _fit_kept(slot, words, ran, False, 0, 0)
+            _fit_out(slot, sink)
+            return
         var result = program_fit_source[E, KIND](sid, pid, src[], kind, a.f32(7, "huber_delta"), opt, params, count,
                                                  max_steps, FP(unsafe_from_address=Int(curve.unsafe_ptr())), 0, 0)
         source[].spec.epoch = result.epoch
@@ -2019,6 +2059,10 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
         return
     if not a.nil(11) and not if_form:
         raise Error("ValueError: Program.fit steps applies to a source (source=)")
+    if not if_form and not a.nil(17):
+        # lane dist-train: a fit on arrays trains whole epochs a call; its batch position is a source's
+        raise Error("ValueError: Program.fit checkpoint_every applies to a source (source=): its consumed position is "
+                    + "what save_training keeps; fit arrays a call at a time and save_training between calls")
     if (kind == 0) == targets_given:
         raise Error("ValueError: omit targets only when loss='output'")
     var tol = Float32(0)

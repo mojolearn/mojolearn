@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 807385705447266470
+const CONFORMANCE_SCHEMA_HASH = 61188136920747874
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -2547,7 +2547,9 @@ const FUNCTION_CASES = Any[
     (source = "the definition with transpose_b (OP_NT, _linalg_impl.py:247-253): [[1, 2]] @ [[3, 4]].T = [[11]]", values = Pair{Symbol,Any}[Symbol("transpose_b") => true], arrays = Pair{Symbol,Any}[Symbol("a") => permutedims(reshape(Float32[1.0, 2.0], 2, 1)), Symbol("b") => permutedims(reshape(Float32[3.0, 4.0], 2, 1))],
       expect = Any[(name = "product", values = Float64[11.0], tolerance = 0.0)], refusal = nothing),
     (source = "bindings/linalg_ops_lowbit_door.mojo:406-414 lin_matmul_op (both transposes refused)", values = Pair{Symbol,Any}[Symbol("transpose_a") => true, Symbol("transpose_b") => true], arrays = Pair{Symbol,Any}[Symbol("a") => permutedims(reshape(Float32[1.0, 2.0, 3.0, 4.0], 2, 2)), Symbol("b") => permutedims(reshape(Float32[5.0, 6.0, 7.0, 8.0], 2, 2))],
-      expect = Any[], refusal = "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."),]),
+      expect = Any[], refusal = "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."),
+    (source = "[[1,2],[3,4]] @ [[5,6],[7,8]] in float64", values = Pair{Symbol,Any}[Symbol("identical") => false], arrays = Pair{Symbol,Any}[Symbol("a") => permutedims(reshape(Float64[1.0, 2.0, 3.0, 4.0], 2, 2)), Symbol("b") => permutedims(reshape(Float64[5.0, 6.0, 7.0, 8.0], 2, 2))],
+      expect = Any[(name = "product", values = Float64[19.0, 22.0, 43.0, 50.0], tolerance = 0.0, dtype = "F64")], refusal = nothing),]),
   (path = "linalg.numeric_mode", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: numeric_mode() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[
     (source = "bindings/linalg_ops_lowbit_door.mojo:217-259 lin_mode: the identical library's compiled mode", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[],
@@ -3569,7 +3571,9 @@ const FUNCTION_CASES = Any[
     (source = "torch's cross_entropy of equal logits [[0, 0]] for target 0: log 2 = 0.6931471805599453 (the float32 loss widened: within 1e-6)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("logits") => permutedims(reshape(Float32[0.0, 0.0], 2, 1)), Symbol("targets") => Int32[0]],
       expect = Any[(name = "loss", values = Float64[0.6931471805599453], tolerance = 1e-06)], refusal = nothing),
     (source = "bindings/training_cross_entropy_native_door.mojo:100 (reduction='none' with return_grad)", values = Pair{Symbol,Any}[Symbol("reduction") => "none", Symbol("return_grad") => true], arrays = Pair{Symbol,Any}[Symbol("logits") => permutedims(reshape(Float32[0.0, 0.0], 2, 1)), Symbol("targets") => Int32[0]],
-      expect = Any[], refusal = "NotImplementedError: cross_entropy reduction='none' has no backward"),]),
+      expect = Any[], refusal = "NotImplementedError: cross_entropy reduction='none' has no backward"),
+    (source = "torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3", values = Pair{Symbol,Any}[Symbol("reduction") => "mean"], arrays = Pair{Symbol,Any}[Symbol("logits") => permutedims(reshape(Float32[0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 3, 2)), Symbol("targets") => Int32[0, 2], Symbol("weight") => Float32[1.0, 2.0, 3.0]],
+      expect = Any[(name = "loss", values = Float64[1.0986122886681098], tolerance = 1e-06)], refusal = nothing),]),
   (path = "layer_norm_forward", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: layer_norm_forward() got an unexpected keyword argument 'bogus'", refusal = (param = "device", value = true, stage = "construct", text = "ValueError: device must be 'gpu', 'cpu' or None, got True"),
    cases = Any[
     (source = "(x - mean) / sqrt(var + eps) of x [[1, 3]] (mean 2, biased variance 1), eps 0, no weight / bias: [[-1, 1]]", values = Pair{Symbol,Any}[Symbol("eps") => 0.0], arrays = Pair{Symbol,Any}[Symbol("x") => permutedims(reshape(Float32[1.0, 3.0], 2, 1))],
@@ -4003,7 +4007,9 @@ const FUNCTION_CASES = Any[
     (source = "bindings/mojolearn/resample.py:74 (point_estimate: the statistic on the original sample): mean of [1, 2, 3, 4] = 2.5", values = Pair{Symbol,Any}[Symbol("n_resamples") => 9], arrays = Pair{Symbol,Any}[Symbol("data") => Float64[1.0, 2.0, 3.0, 4.0]],
       expect = Any[(name = "point_estimate", values = Float64[2.5], tolerance = 1e-06)], refusal = nothing),
     (source = "bindings/linalg_ops_resample_door.mojo:248-250 (the unpaired arm's statistic by name; data=(x, y), paired=False)", values = Pair{Symbol,Any}[Symbol("statistic") => "mean", Symbol("paired") => false], arrays = Pair{Symbol,Any}[Symbol("data") => Any[Float64[1.0, 2.0, 3.0], Float64[4.0, 5.0]]],
-      expect = Any[], refusal = "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"),]),
+      expect = Any[], refusal = "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"),
+    (source = "SciPy: pearsonr over a constant column is NaN (the canonical NaN)", values = Pair{Symbol,Any}[Symbol("statistic") => "pearson", Symbol("method") => "BCa", Symbol("n_resamples") => 9], arrays = Pair{Symbol,Any}[Symbol("data") => permutedims(reshape(Float64[1.0, 2.0, 2.0, 2.0, 3.0, 2.0], 2, 3))],
+      expect = Any[(name = "point_estimate", values = Float64[NaN], tolerance = 0.0)], refusal = nothing),]),
   (path = "resample.permutation_test", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: permutation_test() got an unexpected keyword argument 'bogus'", refusal = (param = "permutation_type", value = "pairings", stage = "", text = "mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"),
    cases = Any[
     (source = "bindings/mojolearn/resample.py:98-99 (statistic: on the observed samples) and core/resample_statistics.mojo:547-553 (diff_means = mean of sample 0 - mean of sample 1): 2 - 5", values = Pair{Symbol,Any}[Symbol("n_resamples") => 9], arrays = Pair{Symbol,Any}[Symbol("x") => Float64[1.0, 2.0, 3.0], Symbol("y") => Float64[4.0, 5.0, 6.0]],

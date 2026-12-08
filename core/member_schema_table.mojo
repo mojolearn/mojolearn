@@ -87,7 +87,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 433
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 807385705447266470
+comptime SCHEMA_HASH = 61188136920747874
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -14909,7 +14909,10 @@ comptime SCHEMA_TEXT_ADAM_DEVICE_KIND5: StaticString = "TypeError: {estimator}: 
 comptime SCHEMA_TEXT_ADAM_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_ADAM_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_ADAM_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_ADAM_AMSGRAD_REFUSE: StaticString = "TypeError: mojolearn.Adam: amsgrad= is REFUSED BY NAME -- the profile EXCLUDES amsgrad and the exclusion is load bearing: `max(v_max, v)` would create the profile's first -0.0 vs +0.0 selection hazard, where the order of a compare decides which of two equal-comparing values survives (optimizer contract 8c, and clip_coefficient's docstring in training/checks/optimizer_oracle.mojo) (python/mojolearn/_training_impl.py)"
+comptime SCHEMA_TEXT_ADAM_AMSGRAD_KIND3: StaticString = "TypeError: mojolearn.Adam: amsgrad must be a bool or None"
+comptime SCHEMA_TEXT_ADAM_AMSGRAD_KIND5: StaticString = "TypeError: mojolearn.Adam: amsgrad must be a bool or None"
+comptime SCHEMA_TEXT_ADAM_AMSGRAD_KIND6: StaticString = "TypeError: {estimator}: amsgrad takes bool or None, not an array"
+comptime SCHEMA_TEXT_ADAM_AMSGRAD_KIND7: StaticString = "TypeError: {estimator}: amsgrad takes bool or None, not a dict"
 comptime SCHEMA_TEXT_ADAM_FOREACH_REFUSE: StaticString = "TypeError: mojolearn.Adam: foreach= is REFUSED BY NAME -- an EXECUTION knob. Adam here is ONE launch over the whole flat buffer and SGD is one launch per tensor, because SGD carries a per-tensor flag; the choice is the profile's and not the caller's (training/checks/optimizer.mojo::identical_optimizer_step) (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_ADAM_FUSED_REFUSE: StaticString = "TypeError: mojolearn.Adam: fused= is REFUSED BY NAME -- an EXECUTION knob, and in torch it is a different arithmetic as well (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_ADAM_CAPTURABLE_REFUSE: StaticString = "TypeError: mojolearn.Adam: capturable= is REFUSED BY NAME -- CUDA-graph capture; nothing on this surface captures, and the step synchronizes before it returns (training/checks/optimizer.mojo::identical_optimizer_step) (python/mojolearn/_training_impl.py)"
@@ -15028,7 +15031,10 @@ comptime SCHEMA_TEXT_ADAMW_DEVICE_KIND5: StaticString = "TypeError: {estimator}:
 comptime SCHEMA_TEXT_ADAMW_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_ADAMW_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_ADAMW_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_ADAMW_AMSGRAD_REFUSE: StaticString = "TypeError: mojolearn.Adam: amsgrad= is REFUSED BY NAME -- the profile EXCLUDES amsgrad and the exclusion is load bearing: `max(v_max, v)` would create the profile's first -0.0 vs +0.0 selection hazard, where the order of a compare decides which of two equal-comparing values survives (optimizer contract 8c, and clip_coefficient's docstring in training/checks/optimizer_oracle.mojo) (python/mojolearn/_training_impl.py)"
+comptime SCHEMA_TEXT_ADAMW_AMSGRAD_KIND3: StaticString = "TypeError: mojolearn.Adam: amsgrad must be a bool or None"
+comptime SCHEMA_TEXT_ADAMW_AMSGRAD_KIND5: StaticString = "TypeError: mojolearn.Adam: amsgrad must be a bool or None"
+comptime SCHEMA_TEXT_ADAMW_AMSGRAD_KIND6: StaticString = "TypeError: {estimator}: amsgrad takes bool or None, not an array"
+comptime SCHEMA_TEXT_ADAMW_AMSGRAD_KIND7: StaticString = "TypeError: {estimator}: amsgrad takes bool or None, not a dict"
 comptime SCHEMA_TEXT_ADAMW_FOREACH_REFUSE: StaticString = "TypeError: mojolearn.Adam: foreach= is REFUSED BY NAME -- an EXECUTION knob. Adam here is ONE launch over the whole flat buffer and SGD is one launch per tensor, because SGD carries a per-tensor flag; the choice is the profile's and not the caller's (training/checks/optimizer.mojo::identical_optimizer_step) (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_ADAMW_FUSED_REFUSE: StaticString = "TypeError: mojolearn.Adam: fused= is REFUSED BY NAME -- an EXECUTION knob, and in torch it is a different arithmetic as well (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_ADAMW_CAPTURABLE_REFUSE: StaticString = "TypeError: mojolearn.Adam: capturable= is REFUSED BY NAME -- CUDA-graph capture; nothing on this surface captures, and the step synchronizes before it returns (training/checks/optimizer.mojo::identical_optimizer_step) (python/mojolearn/_training_impl.py)"
@@ -26063,7 +26069,11 @@ comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_FIT_OPTIONS_KIND2: StaticString = "Typ
 comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_FIT_OPTIONS_KIND3: StaticString = "TypeError: WeibullAFTFitter: fit_options must be a dict"
 comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_FIT_OPTIONS_KIND5: StaticString = "TypeError: WeibullAFTFitter: fit_options must be a dict"
 comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_FIT_OPTIONS_KIND6: StaticString = "TypeError: WeibullAFTFitter: fit_options must be a dict"
-comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_REFUSE: StaticString = "ValueError: WeibullAFTFitter: initial_point is not available; the fit starts from the pinned point (the intercept at the weighted mean log duration)"
+comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND0: StaticString = "ValueError: WeibullAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND1: StaticString = "ValueError: WeibullAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND2: StaticString = "ValueError: WeibullAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND3: StaticString = "TypeError: mojolearn core C API: WeibullAFTFitter initial_point is a list of numbers, got {repr}"
+comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND7: StaticString = "TypeError: mojolearn core C API: WeibullAFTFitter initial_point is a list of numbers, got {repr}"
 comptime SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_MISSING_Y: StaticString = "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'"
 comptime SCHEMA_TEXT_WEIBULLAFTFITTER_PREDICT_SURVIVAL_FUNCTION_TIMES_KIND2: StaticString = "TypeError: mojolearn core C API: WeibullAFTFitter times is a time or a list of times, got {repr}"
 comptime SCHEMA_TEXT_WEIBULLAFTFITTER_PREDICT_SURVIVAL_FUNCTION_TIMES_KIND3: StaticString = "TypeError: mojolearn core C API: WeibullAFTFitter times is a time or a list of times, got {repr}"
@@ -26128,7 +26138,11 @@ comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_FIT_OPTIONS_KIND2: StaticString = 
 comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_FIT_OPTIONS_KIND3: StaticString = "TypeError: ExponentialAFTFitter: fit_options must be a dict"
 comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_FIT_OPTIONS_KIND5: StaticString = "TypeError: ExponentialAFTFitter: fit_options must be a dict"
 comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_FIT_OPTIONS_KIND6: StaticString = "TypeError: ExponentialAFTFitter: fit_options must be a dict"
-comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_REFUSE: StaticString = "ValueError: ExponentialAFTFitter: initial_point is not available; the fit starts from the pinned point (the intercept at the weighted mean log duration)"
+comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND0: StaticString = "ValueError: ExponentialAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND1: StaticString = "ValueError: ExponentialAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND2: StaticString = "ValueError: ExponentialAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND3: StaticString = "TypeError: mojolearn core C API: ExponentialAFTFitter initial_point is a list of numbers, got {repr}"
+comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND7: StaticString = "TypeError: mojolearn core C API: ExponentialAFTFitter initial_point is a list of numbers, got {repr}"
 comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_MISSING_Y: StaticString = "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'"
 comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_PREDICT_SURVIVAL_FUNCTION_TIMES_KIND2: StaticString = "TypeError: mojolearn core C API: ExponentialAFTFitter times is a time or a list of times, got {repr}"
 comptime SCHEMA_TEXT_EXPONENTIALAFTFITTER_PREDICT_SURVIVAL_FUNCTION_TIMES_KIND3: StaticString = "TypeError: mojolearn core C API: ExponentialAFTFitter times is a time or a list of times, got {repr}"
@@ -26193,7 +26207,11 @@ comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_FIT_OPTIONS_KIND2: StaticString = "T
 comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_FIT_OPTIONS_KIND3: StaticString = "TypeError: LogNormalAFTFitter: fit_options must be a dict"
 comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_FIT_OPTIONS_KIND5: StaticString = "TypeError: LogNormalAFTFitter: fit_options must be a dict"
 comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_FIT_OPTIONS_KIND6: StaticString = "TypeError: LogNormalAFTFitter: fit_options must be a dict"
-comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_REFUSE: StaticString = "ValueError: LogNormalAFTFitter: initial_point is not available; the fit starts from the pinned point (the intercept at the weighted mean log duration)"
+comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND0: StaticString = "ValueError: LogNormalAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND1: StaticString = "ValueError: LogNormalAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND2: StaticString = "ValueError: LogNormalAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND3: StaticString = "TypeError: mojolearn core C API: LogNormalAFTFitter initial_point is a list of numbers, got {repr}"
+comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND7: StaticString = "TypeError: mojolearn core C API: LogNormalAFTFitter initial_point is a list of numbers, got {repr}"
 comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_MISSING_Y: StaticString = "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'"
 comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_PREDICT_SURVIVAL_FUNCTION_TIMES_KIND2: StaticString = "TypeError: mojolearn core C API: LogNormalAFTFitter times is a time or a list of times, got {repr}"
 comptime SCHEMA_TEXT_LOGNORMALAFTFITTER_PREDICT_SURVIVAL_FUNCTION_TIMES_KIND3: StaticString = "TypeError: mojolearn core C API: LogNormalAFTFitter times is a time or a list of times, got {repr}"
@@ -26258,7 +26276,11 @@ comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_FIT_OPTIONS_KIND2: StaticString = 
 comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_FIT_OPTIONS_KIND3: StaticString = "TypeError: LogLogisticAFTFitter: fit_options must be a dict"
 comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_FIT_OPTIONS_KIND5: StaticString = "TypeError: LogLogisticAFTFitter: fit_options must be a dict"
 comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_FIT_OPTIONS_KIND6: StaticString = "TypeError: LogLogisticAFTFitter: fit_options must be a dict"
-comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_REFUSE: StaticString = "ValueError: LogLogisticAFTFitter: initial_point is not available; the fit starts from the pinned point (the intercept at the weighted mean log duration)"
+comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND0: StaticString = "ValueError: LogLogisticAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND1: StaticString = "ValueError: LogLogisticAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND2: StaticString = "ValueError: LogLogisticAFTFitter: initial_point must be one-dimensional"
+comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND3: StaticString = "TypeError: mojolearn core C API: LogLogisticAFTFitter initial_point is a list of numbers, got {repr}"
+comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND7: StaticString = "TypeError: mojolearn core C API: LogLogisticAFTFitter initial_point is a list of numbers, got {repr}"
 comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_MISSING_Y: StaticString = "TypeError: _AFTFitter.fit() missing 1 required positional argument: 'durations'"
 comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_PREDICT_SURVIVAL_FUNCTION_TIMES_KIND2: StaticString = "TypeError: mojolearn core C API: LogLogisticAFTFitter times is a time or a list of times, got {repr}"
 comptime SCHEMA_TEXT_LOGLOGISTICAFTFITTER_PREDICT_SURVIVAL_FUNCTION_TIMES_KIND3: StaticString = "TypeError: mojolearn core C API: LogLogisticAFTFitter times is a time or a list of times, got {repr}"
@@ -66020,6 +66042,7 @@ def _estimator_143() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.delivered_by = 11
     e.params.append(p0^)
     # data_schedule
     var p1 = SchemaParam("data_schedule", SCHEMA_HOOK)
@@ -66570,6 +66593,7 @@ def _estimator_144() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.delivered_by = 11
     e.params.append(p0^)
     # data_schedule
     var p1 = SchemaParam("data_schedule", SCHEMA_HOOK)
@@ -67283,6 +67307,7 @@ def _estimator_148() -> SchemaEstimator:
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.hook = 79
+    p0.delivered_by = 5
     e.params.append(p0^)
     # shape
     var p1 = SchemaParam("shape", SCHEMA_IGNORED)
@@ -77136,6 +77161,8 @@ def _estimator_194() -> SchemaEstimator:
     p1.codes.append(200.0)
     p1.spellings.append("minmax")
     p1.codes.append(201.0)
+    p1.fast_spellings.append("haversine")
+    p1.fast_codes.append(13.0)
     p1.refused.append("haversine")
     p1.refused_texts.append(String(SCHEMA_TEXT_NEARESTNEIGHBORS_METRIC_REFUSED_HAVERSINE))
     p1.enum_text = String(SCHEMA_TEXT_NEARESTNEIGHBORS_METRIC_ENUM)
@@ -77563,6 +77590,8 @@ def _estimator_195() -> SchemaEstimator:
     p1.codes.append(200.0)
     p1.spellings.append("minmax")
     p1.codes.append(201.0)
+    p1.fast_spellings.append("haversine")
+    p1.fast_codes.append(13.0)
     p1.refused.append("haversine")
     p1.refused_texts.append(String(SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_METRIC_REFUSED_HAVERSINE))
     p1.enum_text = String(SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_METRIC_ENUM)
@@ -78023,6 +78052,8 @@ def _estimator_196() -> SchemaEstimator:
     p1.codes.append(200.0)
     p1.spellings.append("minmax")
     p1.codes.append(201.0)
+    p1.fast_spellings.append("haversine")
+    p1.fast_codes.append(13.0)
     p1.refused.append("haversine")
     p1.refused_texts.append(String(SCHEMA_TEXT_KNEIGHBORSREGRESSOR_METRIC_REFUSED_HAVERSINE))
     p1.enum_text = String(SCHEMA_TEXT_KNEIGHBORSREGRESSOR_METRIC_ENUM)
@@ -90697,7 +90728,7 @@ def _estimator_239() -> SchemaEstimator:
 
 def _estimator_240() -> SchemaEstimator:
     """Adam (core/schema/nn_optim.json; MEMBER_FAMILY_NN_OPTIM, kind 1)."""
-    var e = SchemaEstimator("Adam", 66, 1, 14)
+    var e = SchemaEstimator("Adam", 66, 1, 15)
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
@@ -90857,9 +90888,15 @@ def _estimator_240() -> SchemaEstimator:
     p10.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p10^)
     # amsgrad
-    var p11 = SchemaParam("amsgrad", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var p11 = SchemaParam("amsgrad", SCHEMA_NUMBER)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p11.refuse_text = String(SCHEMA_TEXT_ADAM_AMSGRAD_REFUSE)
+    p11.kind_texts[3] = String(SCHEMA_TEXT_ADAM_AMSGRAD_KIND3)
+    p11.kind_texts[5] = String(SCHEMA_TEXT_ADAM_AMSGRAD_KIND5)
+    p11.kind_texts[6] = String(SCHEMA_TEXT_ADAM_AMSGRAD_KIND6)
+    p11.kind_texts[7] = String(SCHEMA_TEXT_ADAM_AMSGRAD_KIND7)
+    p11.pack = SCHEMA_PACK_WORD
+    p11.index = 14
+    p11.none_number = -1.0
     p11.stage = SCHEMA_STAGE_CONSTRUCT
     p11.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p11^)
@@ -91398,7 +91435,7 @@ def _estimator_240() -> SchemaEstimator:
 
 def _estimator_241() -> SchemaEstimator:
     """AdamW (core/schema/nn_optim.json; MEMBER_FAMILY_NN_OPTIM, kind 2)."""
-    var e = SchemaEstimator("AdamW", 66, 2, 14)
+    var e = SchemaEstimator("AdamW", 66, 2, 15)
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
@@ -91558,9 +91595,15 @@ def _estimator_241() -> SchemaEstimator:
     p10.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p10^)
     # amsgrad
-    var p11 = SchemaParam("amsgrad", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var p11 = SchemaParam("amsgrad", SCHEMA_NUMBER)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p11.refuse_text = String(SCHEMA_TEXT_ADAMW_AMSGRAD_REFUSE)
+    p11.kind_texts[3] = String(SCHEMA_TEXT_ADAMW_AMSGRAD_KIND3)
+    p11.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_AMSGRAD_KIND5)
+    p11.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_AMSGRAD_KIND6)
+    p11.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_AMSGRAD_KIND7)
+    p11.pack = SCHEMA_PACK_WORD
+    p11.index = 14
+    p11.none_number = -1.0
     p11.stage = SCHEMA_STAGE_CONSTRUCT
     p11.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p11^)
@@ -101087,6 +101130,7 @@ def _estimator_265() -> SchemaEstimator:
     p1.keep_value = False
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.delivered_by = 123
     e.params.append(p1^)
     # lr
     var p2 = SchemaParam("lr", SCHEMA_IGNORED)
@@ -141200,7 +141244,7 @@ def _estimator_368() -> SchemaEstimator:
     p5.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 259, 0, -1, 0)
-    m0.options = 8
+    m0.options = 10
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -141214,12 +141258,12 @@ def _estimator_368() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
     var m0_p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
-    m0_p0_f0.word_index.append(7)
+    m0_p0_f0.word_index.append(9)
     m0_p0_f0.word_what.append(4)
     m0_p0_f0.word_const.append(0.0)
     m0_p0.forms.append(m0_p0_f0^)
     var m0_p0_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    m0_p0_f1.word_index.append(7)
+    m0_p0_f1.word_index.append(9)
     m0_p0_f1.word_what.append(4)
     m0_p0_f1.word_const.append(1.0)
     m0_p0.forms.append(m0_p0_f1^)
@@ -141277,11 +141321,27 @@ def _estimator_368() -> SchemaEstimator:
     m0_p3.hook = 73
     m0.params.append(m0_p3^)
     # fit.initial_point
-    var m0_p4 = SchemaParam("initial_point", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m0_p4.refuse_text = String(SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_REFUSE)
+    m0_p4.kind_texts[0] = String(SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND0)
+    m0_p4.kind_texts[1] = String(SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND1)
+    m0_p4.kind_texts[2] = String(SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND2)
+    m0_p4.kind_texts[3] = String(SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND3)
+    m0_p4.kind_texts[7] = String(SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_INITIAL_POINT_KIND7)
+    m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
+    m0_p4.index = 8
     m0_p4.stage = SCHEMA_STAGE_FIT
     m0_p4.value_stage = SCHEMA_STAGE_FIT
+    var m0_p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    m0_p4_f0.word_index.append(7)
+    m0_p4_f0.word_what.append(4)
+    m0_p4_f0.word_const.append(0.0)
+    m0_p4.forms.append(m0_p4_f0^)
+    var m0_p4_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    m0_p4_f1.word_index.append(7)
+    m0_p4_f1.word_what.append(4)
+    m0_p4_f1.word_const.append(1.0)
+    m0_p4.forms.append(m0_p4_f1^)
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
     m0.missing_y = String(SCHEMA_TEXT_WEIBULLAFTFITTER_FIT_MISSING_Y)
@@ -141560,7 +141620,7 @@ def _estimator_369() -> SchemaEstimator:
     p5.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 259, 0, -1, 0)
-    m0.options = 8
+    m0.options = 10
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -141574,12 +141634,12 @@ def _estimator_369() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
     var m0_p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
-    m0_p0_f0.word_index.append(7)
+    m0_p0_f0.word_index.append(9)
     m0_p0_f0.word_what.append(4)
     m0_p0_f0.word_const.append(0.0)
     m0_p0.forms.append(m0_p0_f0^)
     var m0_p0_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    m0_p0_f1.word_index.append(7)
+    m0_p0_f1.word_index.append(9)
     m0_p0_f1.word_what.append(4)
     m0_p0_f1.word_const.append(1.0)
     m0_p0.forms.append(m0_p0_f1^)
@@ -141637,11 +141697,27 @@ def _estimator_369() -> SchemaEstimator:
     m0_p3.hook = 73
     m0.params.append(m0_p3^)
     # fit.initial_point
-    var m0_p4 = SchemaParam("initial_point", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m0_p4.refuse_text = String(SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_REFUSE)
+    m0_p4.kind_texts[0] = String(SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND0)
+    m0_p4.kind_texts[1] = String(SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND1)
+    m0_p4.kind_texts[2] = String(SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND2)
+    m0_p4.kind_texts[3] = String(SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND3)
+    m0_p4.kind_texts[7] = String(SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_INITIAL_POINT_KIND7)
+    m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
+    m0_p4.index = 8
     m0_p4.stage = SCHEMA_STAGE_FIT
     m0_p4.value_stage = SCHEMA_STAGE_FIT
+    var m0_p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    m0_p4_f0.word_index.append(7)
+    m0_p4_f0.word_what.append(4)
+    m0_p4_f0.word_const.append(0.0)
+    m0_p4.forms.append(m0_p4_f0^)
+    var m0_p4_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    m0_p4_f1.word_index.append(7)
+    m0_p4_f1.word_what.append(4)
+    m0_p4_f1.word_const.append(1.0)
+    m0_p4.forms.append(m0_p4_f1^)
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
     m0.missing_y = String(SCHEMA_TEXT_EXPONENTIALAFTFITTER_FIT_MISSING_Y)
@@ -141920,7 +141996,7 @@ def _estimator_370() -> SchemaEstimator:
     p5.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 259, 0, -1, 0)
-    m0.options = 8
+    m0.options = 10
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -141934,12 +142010,12 @@ def _estimator_370() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
     var m0_p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
-    m0_p0_f0.word_index.append(7)
+    m0_p0_f0.word_index.append(9)
     m0_p0_f0.word_what.append(4)
     m0_p0_f0.word_const.append(0.0)
     m0_p0.forms.append(m0_p0_f0^)
     var m0_p0_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    m0_p0_f1.word_index.append(7)
+    m0_p0_f1.word_index.append(9)
     m0_p0_f1.word_what.append(4)
     m0_p0_f1.word_const.append(1.0)
     m0_p0.forms.append(m0_p0_f1^)
@@ -141997,11 +142073,27 @@ def _estimator_370() -> SchemaEstimator:
     m0_p3.hook = 73
     m0.params.append(m0_p3^)
     # fit.initial_point
-    var m0_p4 = SchemaParam("initial_point", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m0_p4.refuse_text = String(SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_REFUSE)
+    m0_p4.kind_texts[0] = String(SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND0)
+    m0_p4.kind_texts[1] = String(SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND1)
+    m0_p4.kind_texts[2] = String(SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND2)
+    m0_p4.kind_texts[3] = String(SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND3)
+    m0_p4.kind_texts[7] = String(SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_INITIAL_POINT_KIND7)
+    m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
+    m0_p4.index = 8
     m0_p4.stage = SCHEMA_STAGE_FIT
     m0_p4.value_stage = SCHEMA_STAGE_FIT
+    var m0_p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    m0_p4_f0.word_index.append(7)
+    m0_p4_f0.word_what.append(4)
+    m0_p4_f0.word_const.append(0.0)
+    m0_p4.forms.append(m0_p4_f0^)
+    var m0_p4_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    m0_p4_f1.word_index.append(7)
+    m0_p4_f1.word_what.append(4)
+    m0_p4_f1.word_const.append(1.0)
+    m0_p4.forms.append(m0_p4_f1^)
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
     m0.missing_y = String(SCHEMA_TEXT_LOGNORMALAFTFITTER_FIT_MISSING_Y)
@@ -142280,7 +142372,7 @@ def _estimator_371() -> SchemaEstimator:
     p5.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 259, 0, -1, 0)
-    m0.options = 8
+    m0.options = 10
     # fit.event_observed
     var m0_p0 = SchemaParam("event_observed", SCHEMA_UNION)
     m0_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -142294,12 +142386,12 @@ def _estimator_371() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
     var m0_p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
-    m0_p0_f0.word_index.append(7)
+    m0_p0_f0.word_index.append(9)
     m0_p0_f0.word_what.append(4)
     m0_p0_f0.word_const.append(0.0)
     m0_p0.forms.append(m0_p0_f0^)
     var m0_p0_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    m0_p0_f1.word_index.append(7)
+    m0_p0_f1.word_index.append(9)
     m0_p0_f1.word_what.append(4)
     m0_p0_f1.word_const.append(1.0)
     m0_p0.forms.append(m0_p0_f1^)
@@ -142357,11 +142449,27 @@ def _estimator_371() -> SchemaEstimator:
     m0_p3.hook = 73
     m0.params.append(m0_p3^)
     # fit.initial_point
-    var m0_p4 = SchemaParam("initial_point", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION)
     m0_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m0_p4.refuse_text = String(SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_REFUSE)
+    m0_p4.kind_texts[0] = String(SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND0)
+    m0_p4.kind_texts[1] = String(SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND1)
+    m0_p4.kind_texts[2] = String(SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND2)
+    m0_p4.kind_texts[3] = String(SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND3)
+    m0_p4.kind_texts[7] = String(SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_INITIAL_POINT_KIND7)
+    m0_p4.pack = SCHEMA_PACK_COUNT_TAIL
+    m0_p4.index = 8
     m0_p4.stage = SCHEMA_STAGE_FIT
     m0_p4.value_stage = SCHEMA_STAGE_FIT
+    var m0_p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    m0_p4_f0.word_index.append(7)
+    m0_p4_f0.word_what.append(4)
+    m0_p4_f0.word_const.append(0.0)
+    m0_p4.forms.append(m0_p4_f0^)
+    var m0_p4_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    m0_p4_f1.word_index.append(7)
+    m0_p4_f1.word_what.append(4)
+    m0_p4_f1.word_const.append(1.0)
+    m0_p4.forms.append(m0_p4_f1^)
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
     m0.missing_y = String(SCHEMA_TEXT_LOGLOGISTICAFTFITTER_FIT_MISSING_Y)

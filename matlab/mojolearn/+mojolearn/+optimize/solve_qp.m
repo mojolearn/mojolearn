@@ -20,7 +20,7 @@ function varargout = solve_qp(varargin)
 %     adaptive_rho_interval: Iterations between rho updates, positive (int, default 25).
 %     adaptive_rho_tolerance: The factor rho must change by, at least 1 (float, default 5.0).
 %     check_termination: Iterations between termination checks, nonnegative (int, default 25).
-%     polish: Must be False (refused by the entry in the door's words) (bool, default false).
+%     polish: Must be False; True is refused (bool, default false).
 %     verbose: Must be False (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

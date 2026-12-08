@@ -7,7 +7,7 @@
 kaplan_meier_fitter(alpha = 0.05, label = NULL, ..., ci_transform = "log-log", device = NULL)
 }
 \arguments{
-\item{alpha}{The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data, as the door) (default 0.05).}
+\item{alpha}{The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data) (default 0.05).}
 \item{label}{Name of the estimate (label_; 'KM_estimate' when None), kept by the state (default NULL).}
 \item{ci_transform}{Scale of the band: 'log-log' (lifelines' exponential Greenwood band), 'log' or 'plain' (clipped to [0, 1]) (default "log-log").}
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

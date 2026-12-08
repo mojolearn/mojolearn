@@ -5,7 +5,7 @@ classdef ParallelForestPredictor < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical numeric mode (its state handle) (estimator, required).
+%     estimator: A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle) (estimator, required).
 %     devices: Distinct GPU indices, at most 64 (list|tuple, default [0, 1]).
 %   Fitted attributes (properties): n_features_in_, n_estimators_, classes_
 %

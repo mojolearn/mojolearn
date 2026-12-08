@@ -1108,3 +1108,73 @@ checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_radam_prepare_swap.patch
 # scaler, host words). Caught by amp_ops test_grad_scaler_protocol ([0.5, -1] -> [2, -4]); the schema's conformance
 # case (core/schema/nn_optim.json GradScaler) too.
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_scaler_no_scale.patch
+# ---- dist-optim (lane dist-optim, 2026-12-07: the optimizer gradient all-reduce, training/optimizer_all_reduce.mojo)
+# dist-optim-skip-last-replica: training/optimizer_all_reduce.mojo:68 (device kernel) and :169 (host column) fold every
+# replica but the last; SGD.step_all_reduce and every optimizer's step_all_reduce. Caught by optimizer_all_reduce_check
+# cases 0 (1.0 -> 1.125) and 2 (0.25 -> 0.0).
+checks/native_tests/optimizer_all_reduce_check.mojo	training/sabotage/dist_optim_skip_last_replica.patch
+# ---- dist-train (lane dist-train, 2026-12-07: Sequential.fit(devices=, logical_shards=, checkpoint_every=), THE DATA POSITION)
+# dist-train-mean-of-means: autograd/model.mojo _fit_shard_waves weights each logical shard 1 / S (the mean of the shard
+# means) instead of rows / batch; Sequential.fit(devices=). Caught by sequential_plan_check case 0 (w 2.5 -> 1.8333334).
+# Verify lane distributed.sequential_shards would also move.
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/dist_train_mean_of_means.patch
+# dist-train-position-lost: autograd/model.mojo a resumed epoch restarts at batch 0 (THE ARRAY POSITION ignored);
+# Sequential.fit(resume=True) after a periodic checkpoint. Caught by sequential_plan_check case 2.
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/dist_train_position_lost.patch
+# dist-train-dp-position: autograd/distributed_checkpoint.mojo restore_distributed_state drops the record's data
+# position; Session.load_distributed then fit. Caught by training_distributed_program fixture 13 (and verify lane
+# distributed.midepoch_resume against distributed.uninterrupted_replay).
+checks/native_tests/training_distributed_program.mojo	autograd/sabotage/dist_train_dp_position.patch
+# ---- fast-kernels2 (lane fast-kernels2, 2026-12-07): the options a fast library opened with a new kernel; one arm each
+# faults-fk2-cd-fast-soft: solver/impl/cd.mojo:1175 cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
+# parallel_classical.fit_coordinate_descent with several devices in a fast library. Caught by fast_kernels2_device
+# test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)
+checks/native_tests/fast_kernels2_device.mojo	solver/sabotage/fk2_cd_fast_soft.patch
+# faults-fk2-haversine-radius: neighbors/impl/distance/detail/distance_ops.mojo:749 the haversine cell at radius 2
+# (both columns: extra_metric_cell); NearestNeighbors / KNeighbors* metric='haversine' in a fast library. Caught by
+# fast_kernels2_check test_haversine. C smoke: the fast library's haversine case (WIRING of fast-kernels2-RESULT.md)
+checks/native_tests/fast_kernels2_check.mojo	neighbors/sabotage/fk2_haversine_radius.patch
+# faults-fk2-lp-f64-root: neighbors/impl/distance/detail/distance_ops.mojo:776 lp_f64_cell's root raised to p (both
+# columns: the body); metric='minkowski' at a float32-subnormal p in a fast NVIDIA / AMD library. Caught by
+# fast_kernels2_check test_minkowski_subnormal. C smoke: the fast library's subnormal-p case (WIRING)
+checks/native_tests/fast_kernels2_check.mojo	neighbors/sabotage/fk2_lp_f64_root.patch
+# faults-fk2-amsgrad-max: training/adam_amsgrad_fast.mojo:64 v_max takes this step's v (both columns: the body);
+# Adam / AdamW amsgrad=True in a fast GPU library. Caught by fast_kernels2_check test_amsgrad_element. C smoke: the
+# fast library's amsgrad case (WIRING)
+checks/native_tests/fast_kernels2_check.mojo	training/sabotage/fk2_amsgrad_max.patch
+# faults-fk2-ce-weight-denominator: training/ce_weighted_fast.mojo:132 'mean' divides by the kept rows, not the target
+# weights' sum (device); cross_entropy(weight=) in a fast GPU library. Caught by fast_kernels2_device test_ce_weighted.
+# C smoke: the fast library's weighted case (WIRING)
+checks/native_tests/fast_kernels2_device.mojo	training/sabotage/fk2_ce_weight_denominator.patch
+# faults-fk2-aft-init: survx/aft.mojo:383 the given initial_point moved by 0.5 (both columns: aft_state_init); the AFT
+# fitters' initial_point in a fast library. Caught by fast_kernels2_check test_aft_initial_point. C smoke: the fast
+# library's AFT case (WIRING)
+checks/native_tests/fast_kernels2_check.mojo	survx/sabotage/fk2_aft_init.patch
+# faults-fk2-f64-accumulate: gemm/gemm_f64_fast.mojo:78 the float64 GEMM subtracts each product (device); linalg.matmul
+# over float64 in a fast NVIDIA / AMD library. Caught by fast_kernels2_device test_gemm_f64. C smoke: none until the
+# product's dtype word is wired (WIRING)
+checks/native_tests/fast_kernels2_device.mojo	gemm/sabotage/fk2_f64_accumulate.patch
+# faults-fk2-bca-nan: core/resample_intervals.mojo:633 a fast 0/0 BCa acceleration answers 0 (FAST BUILDS ONLY: the
+# arm is a comptime fast branch); bootstrap(method='BCa') / pearson over a degenerate sample in a fast library. Caught by
+# fast_kernels2_check test_bootstrap_nan in a FAST build of the driver (an identical build compiles the identical arm,
+# so this row proves only with a fast native build: RUN OWED in fast-kernels2-RESULT.md). C smoke: none
+checks/native_tests/fast_kernels2_check.mojo	resample/sabotage/fk2_bca_nan.patch
+
+# ---- lane hdf5 (2026-12-07): the core HDF5 / NetCDF readers, MINC1 / MINC2 volumes, read_h5ad
+# faults-hdf5-superblock-root: core/hdf5_file.mojo:301 the version 0 / 1 root object header read from the entry's name
+# offset (both columns: file work); names: read_h5ad, read_image / read_mask / read_pairs of a MINC2 file. Caught by
+# hdf5_check test_superblock0_contiguous. C smoke: none (function_conformance_hdf5.json holds refusals only)
+checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_superblock_root.patch
+# faults-hdf5-btree-offset: core/hdf5_data.mojo:310 a chunk's B-tree key offsets read one word late; names: read_h5ad,
+# MINC2 reads. Caught by hdf5_check test_chunked_deflate_shuffle. C smoke: none
+checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_btree_offset.patch
+# faults-hdf5-unshuffle: core/hdf5_data.mojo:526 the shuffle filter not undone; names: read_h5ad, MINC2 reads. Caught by
+# hdf5_check test_chunked_deflate_shuffle. C smoke: none
+checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_unshuffle.patch
+# faults-hdf5-gheap-offset: core/hdf5_heap.mojo:65 a global heap object read one byte late; names: read_h5ad (names,
+# categories, string attributes). Caught by hdf5_check test_superblock2_vlen_attrs and test_h5ad_read. C smoke: none
+checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_gheap_offset.patch
+# faults-minc-slope: medimg/formats_minc.mojo:159 the MINC normalisation slope over a range one wider; names:
+# read_image, read_mask, read_pairs of an integer MINC1 / MINC2 file. Caught by hdf5_check test_minc2_volume and
+# test_minc1_volume. C smoke: none
+checks/native_tests/hdf5_check.mojo	medimg/sabotage/minc_slope.patch

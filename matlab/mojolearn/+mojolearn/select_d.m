@@ -5,7 +5,7 @@ function varargout = select_d(varargin)
 %     y: an array (F32).
 %     D: Seasonal differencing applied before the test (int, default 0).
 %     s: Seasonal period (int, default 0).
-%     d_max: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words) (int|None, default null).
+%     d_max: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (int|None, default null).
 %     pval_threshold: Significance level of the KPSS test (float, default 0.05).
 %     device: Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: d

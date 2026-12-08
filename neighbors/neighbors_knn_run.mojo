@@ -17,6 +17,7 @@ the host finite scans the CPU column and the ball cover need in front. The
 boundary enters each with the GIL released, once per public call.
 """
 from std.math import isfinite
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 from std.time import perf_counter_ns
@@ -114,9 +115,12 @@ comptime KNN_DIST_INNER_PRODUCT = 6
 comptime KNN_DIST_LINF = 7
 comptime KNN_DIST_CANBERRA = 8
 comptime KNN_DIST_CORRELATION_EXPANDED = 10
+#: fast-kernels2: cuVS `Haversine`, a fast library's row only
+comptime KNN_DIST_HAVERSINE = 13
 comptime KNN_DIST_BRAY_CURTIS = 14
-#: `sorted(_METRIC_TABLE)` joined by ", ": the refusals' "Implemented:" list.
-comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"
+#: `sorted(_METRIC_TABLE)` joined by ", ": the refusals' "Implemented:" list
+#: (a fast library's adds haversine, fast-kernels2).
+comptime KNN_METRIC_NAMES: StaticString = "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, haversine, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab" if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL else "braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"
 #: `sorted(_RBC_METRIC_TABLE)` joined by ", ": the ball cover's admitted list.
 comptime KNN_RBC_METRIC_NAMES: StaticString = "chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab"
 
@@ -151,6 +155,12 @@ def knn_metric_code(key: String) -> Int:
         return KNN_DIST_JS
     if key == "inner_product":
         return KNN_DIST_INNER_PRODUCT
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        # fast-kernels2 (2026-12-07): a fast library computes haversine
+        # (distance_ops.mojo extra_metric_cell); the last row, so no
+        # existing name pays a compare more
+        if key == "haversine":
+            return KNN_DIST_HAVERSINE
     return -1
 
 
@@ -179,7 +189,10 @@ def knn_metric_unsupported(key: String) -> Bool:
     this tree does not compute, refused BY NAME so a caller learns the metric
     is UNIMPLEMENTED rather than unknown. haversine needs arcsin, and
     `checks/numerics.mojo` carries no pinned arcsin: a vendor asin is a
-    last-bit vendor choice (IDENTITY_PATHS row 12)."""
+    last-bit vendor choice (IDENTITY_PATHS row 12). A fast library computes
+    it (fast-kernels2), so there no name is refused here."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        return False
     return key == "haversine"
 
 

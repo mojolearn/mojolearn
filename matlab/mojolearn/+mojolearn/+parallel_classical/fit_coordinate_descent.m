@@ -1,5 +1,5 @@
 function varargout = fit_coordinate_descent(varargin)
-%FIT_COORDINATE_DESCENT  Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+%FIT_COORDINATE_DESCENT  Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
 %   [] = mojolearn.parallel_classical.fit_coordinate_descent(estimator, X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).

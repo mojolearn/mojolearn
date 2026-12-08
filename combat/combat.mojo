@@ -604,17 +604,19 @@ def _host_fit(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref_i: Int, 
 
 
 def _host_standardize(des: CombatDesign, mut work: CombatWork):
-    """The covariates' mean and the standardized data with B, the grand mean and the pooled variance in `work` (a
-    fit's own, or a transform's fitted ones), across the host cores."""
+    """The fit's own standardization (B, the grand mean and the pooled variance in `work`)."""
+    _host_standardize_at(des, work, cw(work.b_hat), cw(work.grand), cw(work.var_pooled))
+
+
+def _host_standardize_at(des: CombatDesign, mut work: CombatWork, bp_: DP, grp: DP, vpp: DP):
+    """The covariates' mean and the standardized data with B, the grand mean and the pooled variance at `bp_`, `grp`
+    and `vpp` (a fit's own words, or a transform's fitted blocks read in place), into `work`, across the host cores."""
     var n = des.n
     var d = des.d
     var q = des.q
     var b = des.b
     var dp_ = cw(des.design)
     var yp = cw(des.y)
-    var bp_ = cw(work.b_hat)
-    var grp = cw(work.grand)
-    var vpp = cw(work.var_pooled)
     var mdp = cw(work.mod_mean)
     var sp = cw(work.s)
     var nd_par = _par(n * d, n * d * q)
@@ -631,18 +633,16 @@ def _host_standardize(des: CombatDesign, mut work: CombatWork):
         host_parallelize(mods, nd_units)
 
 
-def _host_adjust(des: CombatDesign, work: CombatWork, has_ref: Bool, ref_i: Int, dst: Int):
-    """The harmonized features (float32, rows x features) into `dst`, across the host cores."""
+def _host_adjust_at(des: CombatDesign, work: CombatWork, gsp: DP, dsp: DP, vpp: DP, grp: DP, has_ref: Bool,
+                    ref_i: Int, dst: Int):
+    """The harmonized features (float32, rows x features) into `dst`, across the host cores; gamma.star, delta.star,
+    var.pooled and the grand mean at the given words (the fit's, or a transform's fitted blocks read in place)."""
     var n = des.n
     var d = des.d
     var q = des.q
     var b = des.b
     var sp = cw(work.s)
     var dp_ = cw(des.design)
-    var gsp = cw(work.gamma_star)
-    var dsp = cw(work.delta_star)
-    var vpp = cw(work.var_pooled)
-    var grp = cw(work.grand)
     var mdp = cw(work.mod_mean)
     var cp = ci(des.code)
     var yp = cw(des.y)
@@ -692,21 +692,8 @@ def _f64_of(words: List[UInt64], count: Int) -> List[Float64]:
     return out^
 
 
-def _words_of(values: List[Float64], count: Int) -> List[UInt64]:
-    """A fitted block's float64 values as words (the same bits), once per transform."""
-    var out = List[UInt64](length=max(count, 1), fill=0)
-    var src = F64P(unsafe_from_address=Int(values.unsafe_ptr()))
-    var dst = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var units = tasks_for(count, count)
-    var chunk = host_predict_chunk(count, units)
-
-    def copy(unit: Int) {imm count, imm chunk, imm src, imm dst}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
-            dst[i] = src[i]
-
-    if count > 0:
-        host_parallelize(copy, units)
-    return out^
+# `_words_of` (a fitted block copied into words at every transform call) is removed (lane design-choices, decision 5):
+# the transform reads the fitted blocks in place (`combat_transform_on`, `_words_at`).
 
 
 def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises -> CombatModel:
@@ -781,31 +768,62 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     return m^
 
 
+@always_inline
+def _words_at(values: List[Float64]) -> DP:
+    """A fitted float64 block read in place as its words (the same bits: `_f64_of` stored them bit for bit)."""
+    return DP(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
 def combat_transform(model: CombatModel, spec: CombatSpec, table: Int, n: Int, c: Int, dst: Int, host: Bool) raises:
     """The fitted parameters applied to a table of the fit's layout (module note, TRANSFORM): rows x features
-    float32 into `dst`."""
+    float32 into `dst`. The model's blocks are read in place (`combat_transform_blocks`)."""
+    combat_transform_on(model.d, model.q, model.b, Int(model.scalars[COMBAT_S_REF]), model.batches, model.levels,
+                        model.level_counts, model.b_hat, model.grand_mean, model.var_pooled, model.gamma_star,
+                        model.delta_star, spec, table, n, c, dst, host)
+
+
+def combat_transform_blocks(blocks: List[List[Float64]], spec: CombatSpec, table: Int, n: Int, c: Int, dst: Int,
+                            host: Bool) raises:
+    """`combat_transform` on a state's fitted blocks in EXPORT order (biomed/biomed_member.mojo `_combat_blocks`: 0
+    the scalars, 1 batches, 2 var.pooled, 3 the grand mean, 4 B.hat, 5 gamma.star, 6 delta.star, 14 the levels, 15
+    their counts), read in place. Lane design-choices (decision 5; care-signal design choice): every transform call
+    copied eight blocks into a model and converted five of them to words; the blocks ARE the fitted words (kept with
+    the state at the fit or the import), so nothing is copied or converted per call."""
+    ref scalars = blocks[0]
+    combat_transform_on(Int(scalars[COMBAT_S_FEATURES]), Int(scalars[COMBAT_S_DESIGN]),
+                        Int(scalars[COMBAT_S_BATCHES]), Int(scalars[COMBAT_S_REF]), blocks[1], blocks[14], blocks[15],
+                        blocks[4], blocks[3], blocks[2], blocks[5], blocks[6], spec, table, n, c, dst, host)
+
+
+def combat_transform_on(d: Int, q: Int, b: Int, ref_i: Int, batches: List[Float64], levels: List[Float64],
+                        level_counts: List[Float64], b_hat: List[Float64], grand_mean: List[Float64],
+                        var_pooled: List[Float64], gamma_star: List[Float64], delta_star: List[Float64],
+                        spec: CombatSpec, table: Int, n: Int, c: Int, dst: Int, host: Bool) raises:
+    """The transform on fitted lists read in place (borrowed, never copied)."""
     combat_check_finite(table, n, c)
     var layout = combat_layout(spec, c)
-    if len(layout.features) != model.d:
+    if len(layout.features) != d:
         raise Error("ValueError: ComBat: the table has " + String(len(layout.features)) + " feature columns; the fit"
-            + " had " + String(model.d))
-    var ref_i = Int(model.scalars[COMBAT_S_REF])
+            + " had " + String(d))
     var has_ref = ref_i >= 0
-    var des = combat_design(table, n, layout, model.batches, model.levels, model.level_counts, has_ref, ref_i)
-    if des.q != model.q:
+    var des = combat_design(table, n, layout, batches, levels, level_counts, has_ref, ref_i)
+    if des.q != q:
         raise Error("ValueError: ComBat: the table's covariates do not match the fit's design")
-    var d = model.d
-    var work = CombatWork(n, d, model.q, model.b)
-    work.b_hat = _words_of(model.b_hat, model.q * d)
-    work.grand = _words_of(model.grand_mean, d)
-    work.var_pooled = _words_of(model.var_pooled, d)
-    work.gamma_star = _words_of(model.gamma_star, model.b * d)
-    work.delta_star = _words_of(model.delta_star, model.b * d)
     if host:
-        _host_standardize(des, work)
-        _host_adjust(des, work, has_ref, ref_i, dst)
+        # the transform's own words only (mod.mean and the standardized data, n x d); the fitted ones read in place
+        var work = CombatWork(n, d, 0, 0)
+        _host_standardize_at(des, work, _words_at(b_hat), _words_at(grand_mean), _words_at(var_pooled))
+        _host_adjust_at(des, work, _words_at(gamma_star), _words_at(delta_star), _words_at(var_pooled),
+                        _words_at(grand_mean), has_ref, ref_i, dst)
     else:
         comptime if _CPU_COLUMN:  # the CPU library has no accelerator target: the device arm is not instantiated
             raise Error("RuntimeError: mojolearn core: the CPU column holds no device path")
         else:
-            combat_transform_device_steps(des, work, has_ref, ref_i, dst)
+            combat_transform_device_steps(des, Int(b_hat.unsafe_ptr()), Int(grand_mean.unsafe_ptr()),
+                                          Int(var_pooled.unsafe_ptr()), Int(gamma_star.unsafe_ptr()),
+                                          Int(delta_star.unsafe_ptr()), has_ref, ref_i, dst)
+    _ = len(b_hat)  # read in place through the words above
+    _ = len(grand_mean)
+    _ = len(var_pooled)
+    _ = len(gamma_star)
+    _ = len(delta_star)

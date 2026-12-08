@@ -115,13 +115,13 @@
 
 #define ML_ENTRIES(X)                                                                                                   \
     X(core_abi_version) X(core_schema_hash) X(core_version) X(core_last_error) X(core_column) X(member_free)          \
-    X(member_digest) X(member_training_digest) X(member_used) X(member_fit) X(member_call) X(member_outputs)          \
+    X(member_digest) X(member_training_digest) X(member_used) X(member_fit) X(member_call) X(member_output_form)      \
     X(state_save) X(state_load) X(model_load_as) X(member_shape) X(model_save) X(model_load)                        \
-    X(model_format) X(estimator_describe) X(estimator_method) X(estimator_attribute_info) X(estimator_attribute)       \
-    X(estimator_new_with_handles) X(member_call_named) X(estimator_method_output) X(estimator_attribute_items)          \
-    X(estimator_attribute_item) X(estimator_attribute_shape) X(estimator_result) X(estimator_clone) X(estimator_class) \
-    X(estimator_model_format) X(estimator_set_params) X(estimator_get_param) X(estimator_get_param_items)              \
-    X(estimator_grid) X(estimator_notice) X(function_find) X(function_describe) X(function_output)                     \
+    X(model_format) X(estimator_describe) X(estimator_method) X(estimator_attribute_form) X(estimator_attribute)       \
+    X(estimator_new_with_handles) X(member_call_named) X(estimator_method_output)                                      \
+    X(estimator_attribute_items) X(estimator_attribute_item) X(estimator_result) X(estimator_clone)                     \
+    X(estimator_class) X(estimator_model_format) X(estimator_set_params) X(estimator_get_param)                         \
+    X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)                     \
     X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count) X(result_name)                  \
     X(result_notice) X(result_free) X(verify_run) X(verify_coverage)
 
@@ -831,14 +831,12 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
  * mojolearn_member_outputs reads it so). */
 static int64_t ml_step_width(const ml_xarg *x) { return x->steps > 0 ? x->cols / x->steps : x->cols; }
 
-/* y as the core takes it. role 0: a regressor's targets, a raw y (Harmony's batches, MOJOLEARN_INPUT_Y_RAW) or a
- * series; role 1: a classifier's LABELS (with MOJOLEARN_CLASSES_LABELS at a fit, as given at a score). +mojolearn/
- * Model.m gives y in the shape the core reads (a vector of labels or targets as a column; a fit without X its series
- * as one row). A cell of texts is TEXT labels (packed once); numbers by pointer column-major: double / single, and for
- * labels int32 / int64 (an int32 y is class CODES to the core unless it is labels, so integer TARGETS are widened to
- * double); a logical or another integer class is widened once to double. A given y with no rows keeps a non-NULL
- * address (Python's y=[]: the core's empty-y words). */
-static const void *ml_y_of(const mxArray *y, int role, int64_t *rows, int64_t *cols, int64_t *dtype) {
+/* y AS MATLAB HOLDS IT (ABI 14, row 4; lane adapters2): the core routes it by the method's schema (a fit passes
+ * MOJOLEARN_CLASSES_GIVEN: labels encoded, targets cast, a y taken as given kept, a series in its form). A cell of
+ * texts is TEXT labels (packed once); numbers by pointer column-major: double / single / int32 / int64 as they are; a
+ * logical or another integer class widened once to double. A given y with no rows keeps a non-NULL address (Python's
+ * y=[]: the core's empty-y words). */
+static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64_t *dtype) {
     *rows = 0;
     *cols = 0;
     *dtype = MOJOLEARN_DTYPE_F64;
@@ -858,7 +856,6 @@ static const void *ml_y_of(const mxArray *y, int role, int64_t *rows, int64_t *c
     *rows = (int64_t)mxGetM(y);
     *cols = (int64_t)mxGetN(y);
     int64_t dt = ml_dtype_as_is(y);
-    if (role != 1 && (dt == MOJOLEARN_DTYPE_I32 || dt == MOJOLEARN_DTYPE_I64)) dt = -1;
     if (dt < 0) {
         *dtype = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
         return ml_as_double(y);
@@ -1030,6 +1027,136 @@ static char *ml_join(char **parts, size_t n, const char *what) {
  * struct {ml_estimator: its handle}, a list of models into {ml_estimators: handles, ml_names: names}, a function
  * handle into {ml_callable: its text} and a datetime into {ml_datetime_ns: int64 nanoseconds}. Every check of the
  * value itself is the core's. */
+/* ABI 14 (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE; lane adapters2): a NESTED VALUE (a param_grid: a struct of
+ * candidate lists, a struct array or a cell of such structs) as ONE TREE: its nodes in pre-order, two structure words
+ * each (kind | count << 8, and the exact int or a nested model's handle), a number and a NUL-ended text. [] None, a
+ * logical scalar a bool, a char row a str, a whole number of an integer class or a whole double an int, any other
+ * number a float, a scalar struct a dict (each field: its name's node, then its value's), {ml_estimator: handle} a
+ * nested model, a cell, a struct array or a numeric / logical array of other than one element a list. Structure only:
+ * the walk is over the value's nodes, never over data. */
+typedef struct {
+    int64_t n, cap;
+    int64_t *words;
+    double *numbers;
+    char *texts;
+    size_t text_bytes, text_cap;
+} ml_tree;
+
+static void ml_tree_text(ml_tree *t, const char *s, size_t len) {
+    if (t->text_bytes + len + 1 > t->text_cap) {
+        t->text_cap = (t->text_bytes + len + 1) * 2;
+        t->texts = (char *)mxRealloc(t->texts, t->text_cap);
+    }
+    memcpy(t->texts + t->text_bytes, s, len);
+    t->text_bytes += len;
+    t->texts[t->text_bytes++] = '\0';
+}
+
+static int64_t ml_tree_slot(ml_tree *t) {
+    if (t->n == t->cap) {
+        t->cap = t->cap ? t->cap * 2 : 16;
+        t->words = (int64_t *)mxRealloc(t->words, sizeof(int64_t) * 2 * (size_t)t->cap);
+        t->numbers = (double *)mxRealloc(t->numbers, sizeof(double) * (size_t)t->cap);
+    }
+    int64_t j = t->n++;
+    t->words[2 * j] = 0;
+    t->words[2 * j + 1] = 0;
+    t->numbers[j] = 0.0;
+    return j;
+}
+
+static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key);
+
+static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, size_t k, const char *key) {
+    /* element k of a numeric / logical array as one node */
+    double d = ml_as_double(x)[k];
+    int64_t whole = 0;
+    if (mxIsLogical(x)) {
+        t->words[2 * j] = MOJOLEARN_VALUE_BOOL;
+        t->numbers[j] = d != 0.0;
+    } else if (ml_whole(d, &whole)) {
+        t->words[2 * j] = MOJOLEARN_VALUE_INT;
+        t->words[2 * j + 1] = whole;
+        t->numbers[j] = d;
+    } else {
+        t->words[2 * j] = MOJOLEARN_VALUE_FLOAT;
+        t->numbers[j] = d;
+    }
+    (void)key;
+    ml_tree_text(t, "", 0);
+}
+
+static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* driver-loop: over the value's nodes */
+    int64_t j = ml_tree_slot(t);
+    if (ml_is_none(x)) {
+        t->words[2 * j] = MOJOLEARN_VALUE_NONE;
+        ml_tree_text(t, "", 0);
+        return;
+    }
+    if (mxIsChar(x)) {
+        size_t len = 0;
+        char *s = ml_utf8(x, key, &len);
+        t->words[2 * j] = MOJOLEARN_VALUE_TEXT;
+        ml_tree_text(t, s, len);
+        return;
+    }
+    if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1 && mxGetField(x, 0, "ml_estimator") != NULL) {
+        t->words[2 * j] = MOJOLEARN_VALUE_ESTIMATOR;
+        t->words[2 * j + 1] = ml_i64(mxGetField(x, 0, "ml_estimator"), key);
+        ml_tree_text(t, "", 0);
+        return;
+    }
+    if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1) {
+        int nf = mxGetNumberOfFields(x);
+        t->words[2 * j] = MOJOLEARN_TREE_DICT | ((int64_t)nf << 8);
+        ml_tree_text(t, "", 0);
+        for (int f = 0; f < nf; f++) {
+            const char *name = mxGetFieldNameByNumber(x, f);
+            int64_t kj = ml_tree_slot(t);
+            t->words[2 * kj] = MOJOLEARN_VALUE_TEXT;
+            ml_tree_text(t, name, strlen(name));
+            ml_tree_node(t, mxGetFieldByNumber(x, 0, f), key);
+        }
+        return;
+    }
+    size_t n = mxGetNumberOfElements(x);
+    if (mxIsStruct(x)) {  /* a struct array: a list of dicts */
+        t->words[2 * j] = MOJOLEARN_TREE_LIST | ((int64_t)n << 8);
+        ml_tree_text(t, "", 0);
+        int nf = mxGetNumberOfFields(x);
+        for (size_t e = 0; e < n; e++) {
+            int64_t dj = ml_tree_slot(t);
+            t->words[2 * dj] = MOJOLEARN_TREE_DICT | ((int64_t)nf << 8);
+            ml_tree_text(t, "", 0);
+            for (int f = 0; f < nf; f++) {
+                const char *name = mxGetFieldNameByNumber(x, f);
+                int64_t kj = ml_tree_slot(t);
+                t->words[2 * kj] = MOJOLEARN_VALUE_TEXT;
+                ml_tree_text(t, name, strlen(name));
+                ml_tree_node(t, mxGetFieldByNumber(x, (mwIndex)e, f), key);
+            }
+        }
+        return;
+    }
+    if (mxIsCell(x)) {
+        t->words[2 * j] = MOJOLEARN_TREE_LIST | ((int64_t)n << 8);
+        ml_tree_text(t, "", 0);
+        for (size_t e = 0; e < n; e++) ml_tree_node(t, mxGetCell(x, (mwIndex)e), key);
+        return;
+    }
+    if ((mxIsNumeric(x) || mxIsLogical(x)) && !mxIsComplex(x) && !mxIsSparse(x)) {
+        if (n == 1) {
+            ml_tree_scalar(t, j, x, 0, key);
+            return;
+        }
+        t->words[2 * j] = MOJOLEARN_TREE_LIST | ((int64_t)n << 8);
+        ml_tree_text(t, "", 0);
+        for (size_t e = 0; e < n; e++) ml_tree_scalar(t, ml_tree_slot(t), x, e, key);
+        return;
+    }
+    ml_fail("%s: a %s is not a value the core takes inside a nested value", key, mxGetClassName(x));
+}
+
 static void ml_value_of(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i) {
     out->kinds[i] = MOJOLEARN_VALUE_NONE;
     out->numbers[i] = 0.0;
@@ -1038,6 +1165,18 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
     out->tuples[i] = NULL;
     out->handles[i] = NULL;
     if (ml_is_none(v)) return;
+    if (ml_type_has(types, "tree")) {
+        /* ABI 14 (lane adapters2): a param_grid (+mojolearn/Model.m types it "tree"): ONE TREE value, checked by the
+         * core against the nested estimator's parameters in the construction itself */
+        ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+        ml_tree_node(&t, v, key);
+        out->kinds[i] = MOJOLEARN_VALUE_TREE;
+        out->integers[i] = t.n;
+        out->handles[i] = t.words;
+        out->tuples[i] = t.numbers;
+        out->texts[i] = t.texts;
+        return;
+    }
     int64_t stated[2] = {0, 0};
     const int64_t *shaped = NULL;
     if (mxIsStruct(v) && mxGetNumberOfElements(v) == 1 && mxGetField(v, 0, "mojolearn_shaped") != NULL) {
@@ -1614,24 +1753,6 @@ static void cmd_new(ML_ARGS) {
     plhs[1] = ml_scalar((double)family);
 }
 
-/* 'grid', handle, grid_index, key, values, types: one (dict, key) entry of a search's param_grid (its candidates as
- * named values whose keys are all `key`), on the unfitted state, before any fit. */
-static void cmd_grid(ML_ARGS) {
-    (void)nlhs; (void)plhs;
-    ML_NEED(6);
-    int64_t state = ml_i64(prhs[1], "handle");
-    int64_t grid = ml_i64(prhs[2], "the grid index");
-    char *key = ml_text(prhs[3], "key");
-    size_t n = mxIsCell(prhs[4]) ? mxGetNumberOfElements(prhs[4]) : 0;
-    mxArray *keys = mxCreateCellMatrix(1, (mwSize)n);
-    for (size_t i = 0; i < n; i++) mxSetCell(keys, (mwIndex)i, mxDuplicateArray(prhs[3]));
-    ml_named v;
-    ml_named_of(keys, prhs[4], prhs[5], &v);
-    int64_t rc = ml_estimator_grid(state, grid, key, v.n, v.kinds, v.numbers, v.integers, v.texts, v.tuples, v.handles);
-    mxDestroyArray(keys);
-    if (rc != 0) ml_raise_core("estimator_grid", rc);
-}
-
 /* 'free', handle, family: never raises (a destructor's call); a handle the core no longer knows is nothing to do. */
 static void cmd_free(ML_ARGS) {
     (void)nlhs; (void)plhs;
@@ -1707,57 +1828,83 @@ static mxArray *ml_output(int64_t rows, int64_t cols, int64_t dtype, int64_t fal
     return ml_matrix(rows, cols, ml_class(dtype));
 }
 
-/* 'fit', handle, family, X, y, y_role, w, classes, flags, fit_output, out_dtype, kw_keys, kw_values, kw_types ->
- * the fit output ([] when fit_output is 0). FIT the state on X (and y, weights; classes MOJOLEARN_CLASSES_LABELS: y
- * holds a classifier's labels, which the core encodes; 0 otherwise); flags 0 or MOJOLEARN_OP_PARTIAL_FIT (the step
- * count of a rank-3 X is added here); fit_output 0, or the operation whose output for the training rows the fit also
- * writes, SIZED BY THE CORE (MOJOLEARN_SIZE_FIT_OUTPUT: from the settings and THIS X, fitted or not) and allocated
- * here; the fit method's keywords checked by the core at their stages. */
+/* The one field of a RESULT an output was presented in (ABI 14 CALL_FORM_RESULT: the TEXT labels of a classifier fitted
+ * on text), as MATLAB's value (a column cell of texts); the RESULT freed. */
+static mxArray *ml_first_field(int64_t result) {
+    g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
+    char *name = ml_result_name_at(result, 0);
+    mxArray *v = ml_result_field(result, name);
+    ml_result_release(result);
+    return v;
+}
+
+/* 'fit', handle, family, X, y, w, flags, fit_output, kw_keys, kw_values, kw_types -> the fit output ([] when
+ * fit_output is 0). FIT the state on X (and y AS GIVEN, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by the
+ * method's schema; weights); flags 0 or MOJOLEARN_OP_PARTIAL_FIT (the step count of a rank-3 X is added here);
+ * fit_output 0, or the operation whose output for the training rows the fit also writes, in the form the CORE presents
+ * (ABI 14 mojolearn_member_output_form with MOJOLEARN_SIZE_FIT_OUTPUT: from the settings, THIS X and the coming y's
+ * dtype; TEXT labels in a RESULT field, the fit then made through mojolearn_member_call_named) and allocated here; the
+ * fit method's keywords checked by the core at their stages. */
 static void cmd_fit(ML_ARGS) {
     (void)nlhs;
-    ML_NEED(14);
+    ML_NEED(11);
     int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
     ml_xarg x;
     ml_x_of(prhs[3], &x);
     int64_t ny = 0, ycols = 0, y_dtype = 0, nw = 0, w_dtype = 0;
-    const void *yv = ml_y_of(prhs[4], (int)ml_i64(prhs[5], "y_role"), &ny, &ycols, &y_dtype);
-    const void *w = ml_w_of(prhs[6], &nw, &w_dtype);
-    int64_t classes = ml_i64(prhs[7], "classes");
-    int64_t flags = ml_i64(prhs[8], "flags") | MOJOLEARN_X_STEPS(x.steps);
-    int64_t op = ml_i64(prhs[9], "fit_output");
-    int64_t od = ml_i64(prhs[10], "out_dtype");
+    const void *yv = ml_y_of(prhs[4], &ny, &ycols, &y_dtype);
+    const void *w = ml_w_of(prhs[5], &nw, &w_dtype);
+    int64_t classes = yv != NULL ? MOJOLEARN_CLASSES_GIVEN : 0;
+    int64_t flags = ml_i64(prhs[6], "flags") | MOJOLEARN_X_STEPS(x.steps);
+    int64_t op = ml_i64(prhs[7], "fit_output");
     ml_named kw;
-    ml_named_of(prhs[11], prhs[12], prhs[13], &kw);
+    ml_named_of(prhs[8], prhs[9], prhs[10], &kw);
     void *dst = NULL;
     int64_t dst_dtype = 0, orows = 0, ocols = 0;
-    plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
     if (op != 0) {
-        int64_t asked = -1;
-        ML_CHECK("outputs", ml_member_outputs(family, state, op,
-                                              MOJOLEARN_SIZE_FIT_OUTPUT | (flags & ~(int64_t)MOJOLEARN_QUERY_MASK), x.rows,
-                                              ml_step_width(&x), ycols, &orows, &ocols, &asked));
-        mxDestroyArray(plhs[0]);
-        plhs[0] = ml_output(orows, ocols, asked, od, &dst_dtype);
+        int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        ML_CHECK("output_form", ml_member_output_form(family, state, op,
+                                                      MOJOLEARN_SIZE_FIT_OUTPUT | (flags & ~(int64_t)MOJOLEARN_QUERY_MASK),
+                                                      x.rows, ml_step_width(&x), ycols, yv != NULL ? y_dtype : -1, form));
+        if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
+            int64_t fop = (flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT
+                                                                                              : MOJOLEARN_OP_FIT;
+            double value = 0.0;
+            int64_t result = 0;
+            ML_CHECK("fit", ml_member_call_named(
+                family, state, fop, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
+                kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL,
+                NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) | op, &value,
+                &result));
+            plhs[0] = ml_first_field(result);
+            return;
+        }
+        orows = form[0];
+        ocols = form[1];
+        plhs[0] = ml_output(orows, ocols, form[2], MOJOLEARN_DTYPE_F64, &dst_dtype);
         dst = mxGetData(plhs[0]);
+    } else {
+        plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
     }
     ML_CHECK("fit", ml_member_fit(family, state, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype,
                                   classes, flags, op, dst, orows, ocols, dst_dtype, kw.n, kw.keys, kw.kinds, kw.numbers,
                                   kw.integers, kw.texts, kw.tuples));
 }
 
-/* 'call', handle, family, op, query, X, y, y_role, w -> the output (a matrix the core writes in MATLAB's layout, sized
- * by the two-call protocol with this call's flags and rows), or SCORE's one number. y: SCORE's (labels as at the fit) or
- * a TRANSFORM's (a label transformer's labels); w: SCORE's sample_weight. A method without X is sized by y's rows. */
+/* 'call', handle, family, op, query, X, y, w -> the output (in the form the core presents: ABI 14
+ * mojolearn_member_output_form with this call's flags and rows; the labels in the fit's y dtype, TEXT labels as a column
+ * cell from a RESULT field), or SCORE's one number. y: SCORE's (as at the fit) or a TRANSFORM's (a label transformer's
+ * labels); w: SCORE's sample_weight. A method without X is sized by y's rows. */
 static void cmd_call(ML_ARGS) {
     (void)nlhs;
-    ML_NEED(9);
+    ML_NEED(8);
     int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
     int64_t op = ml_i64(prhs[3], "op"), query = ml_i64(prhs[4], "query");
     ml_xarg x;
     ml_x_of(prhs[5], &x);
     int64_t ny = 0, ycols = 0, y_dtype = 0, nw = 0, w_dtype = 0;
-    const void *yv = ml_y_of(prhs[6], (int)ml_i64(prhs[7], "y_role"), &ny, &ycols, &y_dtype);
-    const void *w = ml_w_of(prhs[8], &nw, &w_dtype);
+    const void *yv = ml_y_of(prhs[6], &ny, &ycols, &y_dtype);
+    const void *w = ml_w_of(prhs[7], &nw, &w_dtype);
     int64_t flags = (query >= 0 ? query + 1 : 0) | MOJOLEARN_X_STEPS(x.steps);
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
@@ -1766,10 +1913,20 @@ static void cmd_call(ML_ARGS) {
         plhs[0] = ml_scalar(value);
         return;
     }
-    int64_t out_rows = 0, out_cols = 0, out_dtype = -1, dst_dtype = 0;
-    ML_CHECK("outputs", ml_member_outputs(family, state, op, flags, x.data != NULL ? x.rows : ny, ml_step_width(&x),
-                                          x.data != NULL ? 0 : ycols, &out_rows, &out_cols, &out_dtype));
-    plhs[0] = ml_output(out_rows, out_cols, out_dtype, MOJOLEARN_DTYPE_F32, &dst_dtype);
+    int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0}, dst_dtype = 0;
+    ML_CHECK("output_form", ml_member_output_form(family, state, op, flags, x.data != NULL ? x.rows : ny,
+                                                  ml_step_width(&x), x.data != NULL ? 0 : ycols, -1, form));
+    if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
+        double value = 0.0;
+        int64_t result = 0;
+        ML_CHECK("call", ml_member_call_named(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype,
+                                              NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
+                                              NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result));
+        plhs[0] = ml_first_field(result);
+        return;
+    }
+    int64_t out_rows = form[0], out_cols = form[1];
+    plhs[0] = ml_output(out_rows, out_cols, form[2], MOJOLEARN_DTYPE_F32, &dst_dtype);
     ML_CHECK("call", ml_member_call(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, NULL, 0,
                                     0, mxGetData(plhs[0]), out_rows, out_cols, dst_dtype, flags, NULL));
 }
@@ -1782,35 +1939,45 @@ static void cmd_call(ML_ARGS) {
  * with flags = the fit_output for a fit whose outputs are a RESULT); always the call's *value (a score-like method). */
 static void cmd_call_named(ML_ARGS) {
     (void)nlhs;
-    ML_NEED(16);
+    ML_NEED(15);
     int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
     int64_t op = ml_i64(prhs[3], "op");
     ml_xarg x;
     ml_x_of(prhs[5], &x);
     int64_t flags = ml_i64(prhs[4], "flags") | MOJOLEARN_X_STEPS(x.steps);
     int64_t ny = 0, ycols = 0, y_dtype = 0, nw = 0, w_dtype = 0;
-    const void *yv = ml_y_of(prhs[6], (int)ml_i64(prhs[7], "y_role"), &ny, &ycols, &y_dtype);
-    const void *w = ml_w_of(prhs[8], &nw, &w_dtype);
+    const void *yv = ml_y_of(prhs[6], &ny, &ycols, &y_dtype);
+    const void *w = ml_w_of(prhs[7], &nw, &w_dtype);
     ml_named kw;
-    ml_named_of(prhs[9], prhs[10], prhs[11], &kw);
-    int64_t n_dst = ml_i64(prhs[12], "n_dst");
-    if (n_dst < 0 || n_dst > 2 || (int64_t)mxGetNumberOfElements(prhs[13]) < n_dst ||
-        (int64_t)mxGetNumberOfElements(prhs[14]) < n_dst) {
+    ml_named_of(prhs[8], prhs[9], prhs[10], &kw);
+    int64_t n_dst = ml_i64(prhs[11], "n_dst");
+    if (n_dst < 0 || n_dst > 2 || (int64_t)mxGetNumberOfElements(prhs[12]) < n_dst ||
+        (int64_t)mxGetNumberOfElements(prhs[13]) < n_dst) {
         ml_fail("mojolearn: the method's outputs are malformed");
     }
-    int want = ml_i64(prhs[15], "want_result") != 0;
+    int want = ml_i64(prhs[14], "want_result") != 0;
+    int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    if (n_dst > 0) {
+        /* ABI 14 (lane adapters2): the PRESENTED form; an output the core presents in a RESULT field (TEXT labels) is
+           read from the RESULT (Model.m takes the first field when no output came back), no dst */
+        ML_CHECK("output_form", ml_member_output_form(family, state, op, flags, x.data != NULL ? x.rows : ny,
+                                                      ml_step_width(&x), x.data != NULL ? 0 : ycols, -1, form));
+        if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
+            n_dst = 0;
+            want = 1;
+        }
+    }
     plhs[0] = mxCreateCellMatrix(1, (mwSize)n_dst);
     void *dsts[2] = {NULL, NULL};
     int64_t dranks[2] = {0, 0}, ddtypes[2] = {0, 0};
     int64_t extents[2][2] = {{0, 0}, {0, 0}};
     const int64_t *dshapes[2] = {extents[0], extents[1]};
     if (n_dst > 0) {
-        int64_t orows = 0, ocols = 0, odt = -1;
-        ML_CHECK("outputs", ml_member_outputs(family, state, op, flags, x.data != NULL ? x.rows : ny, ml_step_width(&x),
-                                              x.data != NULL ? 0 : ycols, &orows, &ocols, &odt));
+        int64_t orows = form[0], ocols = form[1], odt = form[2];
         for (int64_t k = 0; k < n_dst; k++) {
-            int64_t dt = (int64_t)mxGetPr(prhs[13])[k];
-            int64_t rank = (int64_t)mxGetPr(prhs[14])[k] == 2 ? 2 : 1;
+            int64_t dt = (int64_t)mxGetPr(prhs[12])[k];
+            /* the first output's rank is the core's presented one; a second one's the caller's */
+            int64_t rank = k == 0 ? (form[3] == 1 ? 1 : 2) : ((int64_t)mxGetPr(prhs[13])[k] == 2 ? 2 : 1);
             mxArray *obj = ml_output(orows, rank == 2 ? ocols : 1, dt < 0 ? odt : dt, MOJOLEARN_DTYPE_F32, &ddtypes[k]);
             dsts[k] = mxGetData(obj);
             mxSetCell(plhs[0], (mwIndex)k, obj);
@@ -1897,7 +2064,9 @@ static void cmd_call_rich(ML_ARGS) {
         ycols = 1;
         y_dtype = MOJOLEARN_DTYPE_I64;
     } else {
-        yv = ml_y_of(Y, (int)ml_i64(prhs[7], "y_role"), &ny, &ycols, &y_dtype);
+        /* (prhs[7], the old y role, is not read: y goes as given, ABI 14; the slot stays so the rich call's other
+           positions keep their places in +mojolearn/Model.m) */
+        yv = ml_y_of(Y, &ny, &ycols, &y_dtype);
     }
     const void *w = ml_w_of(prhs[8], &nw, &w_dtype);
     ml_named kw;
@@ -2137,27 +2306,30 @@ static void cmd_attribute(ML_ARGS) {
     ML_NEED(6);
     int64_t state = ml_i64(prhs[1], "handle");
     char *est = ml_text(prhs[2], "estimator"), *attribute = ml_text(prhs[3], "attribute");
-    int is_list = ml_i64(prhs[4], "is_list") != 0;
+    (void)prhs[4];  /* (the caller's old list flag: the core's presented form says it now) */
     int64_t want = ml_i64(prhs[5], "want");
-    int64_t rank = 0, adt = 0, extents[3] = {0, 0, 0};
-    ML_CHECK("attribute", ml_estimator_attribute_info(est, attribute, 0, NULL, 0, NULL, &rank, &adt));
-    if (rank == -2 || rank >= 3) {
-        /* the state's own rank and extents: an attribute a setting shapes (-2), and every rank-3 one, whose extents only
-         * the state gives (audit-matlab: a schema rank of 3, QuadraticDiscriminantAnalysis' rotations_, was read with
-         * extents 0 x 0 x 0 and refused as "its extents do not hold its values") */
-        ML_CHECK("attribute_shape", ml_estimator_attribute_shape(est, state, attribute, &rank, extents));
+    /* ABI 14 (lane adapters2, rows 7, 8, 9): the PRESENTED FORM is the core's (mojolearn_estimator_attribute_form: kind,
+     * rank, extents, dtype in one call): NONE is [], a LIST a column cell of its items, an OPTIONAL one a column cell
+     * whose None items (read as MOJOLEARN_DTYPE_NONE, by item) are [], every other kind read at the core's rank */
+    int64_t form[6] = {0, 0, 0, 0, 0, 0};
+    ML_CHECK("attribute_form", ml_estimator_attribute_form(est, state, attribute, form));
+    int64_t kind = form[0], rank = form[1];
+    int64_t extents[3] = {form[2], form[3], form[4]};
+    if (kind == MOJOLEARN_PRESENT_NONE) {
+        plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
+        return;
     }
-    if (is_list) {
+    if (kind == MOJOLEARN_PRESENT_LIST || kind == MOJOLEARN_PRESENT_OPTIONAL) {
+        /* (an OPTIONAL one by item too: an item the core reads as MOJOLEARN_DTYPE_NONE is [], ml_attribute_value) */
         int64_t items = -1;
         ML_CHECK("attribute_items", ml_estimator_attribute_items(est, state, attribute, &items));
-        if (items >= 0) {
-            plhs[0] = mxCreateCellMatrix((mwSize)items, 1);
-            for (int64_t i = 0; i < items; i++) {
-                mxSetCell(plhs[0], (mwIndex)i, ml_attribute_value(est, state, attribute, i, rank > 2 ? 2 : rank,
-                                                                  extents, want));
-            }
-            return;
+        if (items < 0) items = 0;
+        plhs[0] = mxCreateCellMatrix((mwSize)items, 1);
+        for (int64_t i = 0; i < items; i++) {  /* one read per item of the core's list */
+            mxSetCell(plhs[0], (mwIndex)i, ml_attribute_value(est, state, attribute, i, rank > 2 ? 2 : rank,
+                                                              extents, want));
         }
+        return;
     }
     plhs[0] = ml_attribute_value(est, state, attribute, -1, rank, extents, want);
 }
@@ -2660,7 +2832,9 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
         case mxSINGLE_CLASS: dt = MOJOLEARN_DTYPE_F32; break;
         case mxINT32_CLASS: dt = MOJOLEARN_DTYPE_I32; break;
         case mxINT64_CLASS: dt = MOJOLEARN_DTYPE_I64; break;
-        case mxUINT8_CLASS: case mxLOGICAL_CLASS: dt = MOJOLEARN_DTYPE_U8; break;
+        case mxUINT8_CLASS: dt = MOJOLEARN_DTYPE_U8; break;
+        /* ABI 14 (lane adapters2, row 11): MATLAB's logical (one byte each) described as MOJOLEARN_DTYPE_BOOL */
+        case mxLOGICAL_CLASS: dt = MOJOLEARN_DTYPE_BOOL; break;
         case mxINT8_CLASS: dt = MOJOLEARN_DTYPE_I8; break;
         case mxUINT32_CLASS: dt = MOJOLEARN_DTYPE_U32; break;
         case mxUINT64_CLASS: {
@@ -2877,7 +3051,7 @@ typedef struct {
 
 static const ml_entry ml_commands[] = {
     {"use", cmd_use, 0}, {"load", cmd_load, 0}, {"column", cmd_column, 1}, {"version", cmd_version, 1},
-    {"loaded", cmd_loaded, 1}, {"check_abi", cmd_check_abi, 0}, {"new", cmd_new, 2}, {"grid", cmd_grid, 0},
+    {"loaded", cmd_loaded, 1}, {"check_abi", cmd_check_abi, 0}, {"new", cmd_new, 2},
     {"free", cmd_free, 0}, {"describe", cmd_describe, 1}, {"method", cmd_method, 1},
     {"method_outputs", cmd_method_outputs, 3}, {"fit", cmd_fit, 1}, {"call", cmd_call, 1},
     {"call_named", cmd_call_named, 6}, {"call_rich", cmd_call_rich, 6}, {"notices", cmd_notices, 2},

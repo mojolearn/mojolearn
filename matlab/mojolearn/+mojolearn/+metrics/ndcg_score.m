@@ -5,7 +5,7 @@ function varargout = ndcg_score(varargin)
 %     y_true: an array (F32).
 %     y_score: an array (F32).
 %     sample_weight: an array (F32), optional.
-%     k: Only the k highest scores count (None: all; int(k) of the value, as the door) (int|float|bool|None, default null).
+%     k: Only the k highest scores count (None: all; the value truncated to an integer) (int|float|bool|None, default null).
 %     ignore_ties: True: ties in y_score are not averaged (faster) (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

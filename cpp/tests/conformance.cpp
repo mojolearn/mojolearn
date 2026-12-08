@@ -216,8 +216,8 @@ void one_case(const Case &c, const mojolearn::Column &col) {
             est + ": numeric labels");
 
         // TEXT labels (capi/mojolearn_core.h "THE LABELS RULE"): code 0 is "beta", code 1 "Alpha", so the core's order
-        // (Python's sorted str, by code point: "Alpha" < "beta") is the reverse of the codes'; predict answers the class
-        // index, which the runtime maps through classes_text(); score takes the texts
+        // (Python's sorted str, by code point: "Alpha" < "beta") is the reverse of the codes'; predict_text answers the
+        // labels the core writes (ABI 14); score takes the texts
         check::expect_ok(
             __LINE__,
             [&] {

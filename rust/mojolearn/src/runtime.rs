@@ -16,12 +16,12 @@
 //!   buffer through a `*_into` method ([`MatrixViewMut`]: no allocation);
 //! - labels: a classifier takes NUMERIC labels or TEXT labels ([`PackedText`]: the strings copied once into one
 //!   buffer of NUL-ended UTF-8 values, capi/mojolearn_core.h "THE LABELS RULE"), and the core encodes them, keeps
-//!   `classes_` and answers predictions; or class codes 0 .. classes-1. The adapter encodes nothing (no sort, no
-//!   unique): a fit on text labels reads `classes_` once after the fit, and a prediction (the core writes the class
-//!   index of each row) is mapped through it, an index lookup ([`TextLabels`]);
-//! - output sizing: the header's two-call protocol (mojolearn_member_outputs with the call's flags and X's rows:
-//!   ask, allocate the rows x columns it answers, call); a fit's output is asked of the state before the fit. No
-//!   width is guessed here;
+//!   `classes_` and answers predictions; or class codes 0 .. classes-1. The adapter encodes, routes and maps nothing
+//!   (ABI 14: y goes as given, MOJOLEARN_CLASSES_GIVEN; a prediction on text labels is the labels the core writes,
+//!   [`TextLabels`]);
+//! - outputs: THE PRESENTED FORM (ABI 14: mojolearn_member_output_form with the call's flags and X's rows: ask,
+//!   allocate the rows x columns of the dtype it answers, call; TEXT labels answered in a RESULT); a fit's output is
+//!   asked of the state before the fit. No width, dtype or label map here;
 //! - errors: a nonzero return becomes [`Error`] with the core's whole text (`"ValueError: ..."`) and its class word
 //!   as [`ErrorKind`], read on the same thread before any other C call; nothing here panics on a refusal;
 //! - lifetime: [`Estimator`] owns its core state; `Drop` frees it exactly once, [`Estimator::close`] frees it and
@@ -299,11 +299,12 @@ fn ffi<R>(lock: Option<&'static Lock>, call: impl FnOnce() -> R) -> R {
 
 static LOADED: OnceLock<Result<()>> = OnceLock::new();
 
-// This runtime is written for the C API version 12 (lane W2-GEN T-CR: mojolearn_estimator_class, MOJOLEARN_OP_NAMES
-// with a RESULT, MOJOLEARN_VALUE_LENT, the ABI 11 dtypes; lane CORE-VERIFY: the core verify, `verify_columns`): a -sys
-// crate of another header does not compile with it, and a linked library of another version is refused at the first
-// call (ensure_loaded).
-const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 12);
+// This runtime is written for the C API version 14 (lane W2-GEN T-CR: mojolearn_estimator_class, MOJOLEARN_OP_NAMES
+// with a RESULT, MOJOLEARN_VALUE_LENT, the ABI 11 dtypes; lane CORE-VERIFY: the core verify, `verify_columns`; lane
+// adapters2, ABI 14: the strided descriptor, y as given, the presented forms, the TREE value, the one-call
+// construction, the device word): a -sys crate of another header does not compile with it, and a linked library of
+// another version is refused at the first call (ensure_loaded).
+const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 14);
 
 /// Refuses, once per process, a library of another C API version or another estimator schema than the one this
 /// crate was generated from (every construction and function lookup asks; after the first it is one atomic load).
@@ -339,6 +340,20 @@ pub(crate) fn ensure_loaded() -> Result<()> {
             Ok(())
         })
         .clone()
+}
+
+/// A device as the core's device word (ABI 14, lane adapters2; core-admission row 22: mojolearn_device_word): None is
+/// Python's None (the library's own column), a [`Device`] its text; the core answers the word (and refuses any other
+/// text in the constructor's words). No device word is decided here.
+pub fn device_word(device: Option<Device>) -> Result<i64> {
+    let text = device.map(|d| c_string(d.as_str(), "a device")).transpose()?;
+    let mut word = 0i64;
+    // SAFETY: device NULL (None) or a NUL-terminated text; is_text 1; word a live local ("Any time, any thread").
+    let rc = ffi(None, || unsafe {
+        sys::mojolearn_device_word(text.as_ref().map_or(ptr::null(), |t| t.as_ptr()), 1, &mut word)
+    });
+    check("device_word", rc)?;
+    Ok(word)
 }
 
 /// The device a library runs on.
@@ -890,11 +905,22 @@ impl<'a> Target<'a> {
         Target::Codes { codes, classes }
     }
 
-    /// y's columns, as the `targets` word of mojolearn_member_outputs (exact: a view's extents fit int64).
+    /// y's columns, as the `targets` word of mojolearn_member_output_form (exact: a view's extents fit int64).
     fn targets(&self) -> i64 {
         match self {
             Target::Numeric(v) => v.cols,
             Target::Text(_) | Target::Codes { .. } => 1,
+        }
+    }
+
+    /// y's dtype word for mojolearn_member_output_form (ABI 14): its element word, MOJOLEARN_LAYOUT_Y_MATRIX for
+    /// several columns. A lookup, no decision.
+    fn word(&self) -> i64 {
+        match self {
+            Target::Numeric(v) if v.cols > 1 => v.element() | sys::MOJOLEARN_LAYOUT_Y_MATRIX,
+            Target::Numeric(v) => v.element(),
+            Target::Text(_) => sys::MOJOLEARN_DTYPE_TEXT,
+            Target::Codes { .. } => sys::MOJOLEARN_DTYPE_I32,
         }
     }
 }
@@ -1066,63 +1092,38 @@ impl Labels {
     }
 }
 
-/// Text labels a classifier fitted on text gives back: per row, the class INDEX the core wrote, read through the
-/// classes (`classes_`, read once after the fit and shared, never copied per row). An index lookup: no string is
-/// built per row ([`TextLabels::get`], [`TextLabels::iter`]; [`TextLabels::to_vec`] makes owned strings when wanted).
+/// Text labels a classifier fitted on text gives back: the LABELS the core wrote (ABI 14, lane adapters2;
+/// core-labels-out row 5: mojolearn_member_output_form answers them in a RESULT field), one per row. (Deleted: the class
+/// indices and the classes_ this crate mapped them through.)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextLabels {
-    classes: Arc<[String]>,
-    index: Vec<i32>,
+    labels: Vec<String>,
 }
 
 impl TextLabels {
-    /// Indices into `classes`, each checked to lie in 0 .. classes.len() once (a wrong index is refused, never read).
-    fn new(classes: Arc<[String]>, index: Vec<i32>) -> Result<TextLabels> {
-        let n = classes.len();
-        if let Some(bad) = index.iter().find(|&&i| !usize::try_from(i).is_ok_and(|i| i < n)) {
-            return Err(Error::adapter(
-                "RuntimeError",
-                format!("mojolearn core answered class index {bad} of a classifier with {n} classes"),
-            ));
-        }
-        Ok(TextLabels { classes, index })
-    }
-
     /// The number of labels.
     pub fn len(&self) -> usize {
-        self.index.len()
+        self.labels.len()
     }
 
     /// True when there are none.
     pub fn is_empty(&self) -> bool {
-        self.index.is_empty()
+        self.labels.is_empty()
     }
 
     /// Label `row`, or None outside.
     pub fn get(&self, row: usize) -> Option<&str> {
-        let i = usize::try_from(*self.index.get(row)?).ok()?;
-        self.classes.get(i).map(String::as_str)
+        self.labels.get(row).map(String::as_str)
     }
 
     /// The labels in row order.
     pub fn iter(&self) -> impl Iterator<Item = &str> + '_ {
-        // every index was checked in range when the value was made
-        self.index.iter().filter_map(|&i| usize::try_from(i).ok().and_then(|i| self.classes.get(i)).map(String::as_str))
+        self.labels.iter().map(String::as_str)
     }
 
-    /// The class index of each row (0 .. classes-1, in `classes_` order).
-    pub fn indices(&self) -> &[i32] {
-        &self.index
-    }
-
-    /// The classes, in `classes_` order (the core's: by code point).
-    pub fn classes(&self) -> &[String] {
-        &self.classes
-    }
-
-    /// The labels as owned strings (one copy per label).
+    /// The labels as owned strings.
     pub fn to_vec(&self) -> Vec<String> {
-        self.iter().map(str::to_owned).collect()
+        self.labels.clone()
     }
 }
 
@@ -1297,6 +1298,72 @@ pub enum Value {
     /// Byte strings that may hold NUL bytes (ABI 13, MOJOLEARN_VALUE_BYTES: a vocabulary's tokens), laid out back to
     /// back with their lengths when sent.
     Bytes(Vec<Vec<u8>>),
+    /// A list of values (ABI 14, MOJOLEARN_VALUE_TREE: Python's list; a param_grid's list of dicts, a candidate list):
+    /// sent as ONE nested value the core reads (a grid's checks, a JSON-text parameter's text).
+    List(Vec<Value>),
+    /// A dict of text keys and values of any kind (ABI 14, MOJOLEARN_VALUE_TREE: one dict of a param_grid, a settings
+    /// dict), in this order: sent as ONE nested value.
+    Map(Vec<(String, Value)>),
+}
+
+/// A nested value laid out as the core reads a TREE value (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE): pre-order nodes,
+/// two int64 words each (kind | child count << 8; an INT's exact value or an ESTIMATOR's word), one f64 each (a FLOAT's
+/// / BOOL's value) and one NUL-ended text each (a TEXT's). Layout only: one walk of the value.
+fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts: &mut Vec<u8>, nested: &mut Vec<&'v StateLock>) -> Result<()> {
+    // this node's own words, number and text first (pre-order), then its children
+    let (kind, count, exact, number, text): (i64, usize, i64, f64, &str) = match v {
+        Value::None => (sys::MOJOLEARN_VALUE_NONE, 0, 0, 0.0, ""),
+        Value::Int(i) => (sys::MOJOLEARN_VALUE_INT, 0, *i, *i as f64, ""),
+        Value::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, 0, 0, *f, ""),
+        Value::Bool(b) => (sys::MOJOLEARN_VALUE_BOOL, 0, 0, f64::from(u8::from(*b)), ""),
+        Value::Text(s) => (sys::MOJOLEARN_VALUE_TEXT, 0, 0, 0.0, s.as_str()),
+        Value::Estimator(n) => {
+            if let Nested::State(s) = n {
+                nested.push(&s.lock);
+            }
+            (sys::MOJOLEARN_VALUE_ESTIMATOR, 0, n.word(), 0.0, "")
+        }
+        Value::Numbers(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
+        Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, ""),
+        Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, ""),
+        other => {
+            return Err(Error::adapter("TypeError", format!("{other:?} is not a value the core takes inside a nested value")));
+        }
+    };
+    if text.as_bytes().contains(&0) {
+        return Err(nul_error("a text inside a nested value"));
+    }
+    words.extend_from_slice(&[kind | ((count as i64) << 8), exact]);
+    nums.push(number);
+    texts.extend_from_slice(text.as_bytes());
+    texts.push(0);
+    match v {
+        Value::Numbers(items) => {
+            for x in items {
+                tree_node(&Value::Float(*x), words, nums, texts, &mut Vec::new())?;
+            }
+        }
+        Value::List(items) => {
+            for x in items {
+                tree_node(x, words, nums, texts, nested)?;
+            }
+        }
+        Value::Map(entries) => {
+            for (k, x) in entries {
+                // the key node, then its value node
+                if k.as_bytes().contains(&0) {
+                    return Err(nul_error("a dict key"));
+                }
+                words.extend_from_slice(&[sys::MOJOLEARN_VALUE_TEXT, 0]);
+                nums.push(0.0);
+                texts.extend_from_slice(k.as_bytes());
+                texts.push(0);
+                tree_node(x, words, nums, texts, nested)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 impl Value {
@@ -1788,6 +1855,18 @@ impl<'v> Packed<'v> {
                 self.owned_i64.push(lengths);
                 self.row(VALUE_BYTES, 0.0, items.len() as i64, b, ptr::null(), l);
             }
+            Value::List(_) | Value::Map(_) => {
+                // ABI 14 (lane adapters2; core-params W9): ONE TREE value: integers[i] the node count, handles[i] the
+                // node words, tuples[i] the node numbers, texts[i] the node texts back to back
+                let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
+                tree_node(value, &mut words, &mut nums, &mut texts, &mut self.nested)?;
+                let (w, n, t) = (words.as_ptr(), nums.as_ptr(), texts.as_ptr().cast::<c_char>());
+                let count = nums.len() as i64;
+                self.owned_i64.push(words);
+                self.owned_f64.push(nums);
+                self.owned_bytes.push(texts);
+                self.row(sys::MOJOLEARN_VALUE_TREE, 0.0, count, t, n, w);
+            }
         }
         Ok(())
     }
@@ -2058,23 +2137,9 @@ pub enum ParamValue {
 
 // ---- the estimator -------------------------------------------------------------------------------------------------
 
-/// The form of the labels the last fit took (it decides the dtype a classifier's predictions are asked in).
-#[derive(Clone, Debug)]
-enum LabelState {
-    Unset,
-    Core,
-    Codes,
-    /// A fit on text labels: its `classes_`, read once after the fit; predictions are indices into it.
-    Text(Arc<[String]>),
-}
-
-/// The form of the labels one fit is given (what the state becomes after it).
-#[derive(Clone, Copy, Debug)]
-enum LabelForm {
-    Core,
-    Codes,
-    Text,
-}
+// (ABI 14, lane adapters2; core-labels-out rows 4-7: the label state this runtime kept, the form of a fit's labels and
+// the text classes_ read after it, are gone: y goes as given and the core presents every output, the labels
+// themselves included: mojolearn_member_output_form)
 
 /// One core state made by name: an estimator of the schema, fitted in place. Dropping it frees the core state;
 /// [`Estimator::close`] frees it and reports the status. No `Clone` (a state is one object of the core: make another
@@ -2105,54 +2170,62 @@ pub struct Estimator {
     lock: Option<&'static Lock>,
     /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
     shared: OnceLock<StateLock>,
-    labels: LabelState,
     warnings: Vec<Warning>,
     _one_thread_at_a_time: PhantomData<Cell<()>>,
 }
 
-/// y as the core takes it for one call (borrowed from the caller: the adapter makes no copy of y), and what a fit
-/// leaves the labels as.
+/// y as the core takes it for one call (borrowed from the caller: the adapter makes no copy of y).
 struct YArg {
     data: *const c_void,
     rows: i64,
     cols: i64,
     dtype: i64,
     classes: i64,
-    labels: Option<LabelForm>,
 }
 
 impl YArg {
     fn none() -> Self {
-        YArg { data: ptr::null(), rows: 0, cols: 0, dtype: 0, classes: 0, labels: None }
+        YArg { data: ptr::null(), rows: 0, cols: 0, dtype: 0, classes: 0 }
     }
 
-    fn view(v: View<'_>, classes: i64, labels: Option<LabelForm>) -> Self {
-        YArg { data: v.data, rows: v.rows, cols: v.cols, dtype: v.dtype, classes, labels }
+    fn view(v: View<'_>, classes: i64) -> Self {
+        YArg { data: v.data, rows: v.rows, cols: v.cols, dtype: v.dtype, classes }
     }
 
     /// A TEXT y (header "THE LABELS RULE": y_dtype MOJOLEARN_DTYPE_TEXT, y_rows values x y_cols 1, the packed buffer
-    /// borrowed as it is). `classes` MOJOLEARN_CLASSES_LABELS for a classifier's fit, 0 otherwise (the core refuses a
-    /// TEXT y without it in its words).
-    fn text(t: &PackedText, classes: i64, labels: Option<LabelForm>) -> Result<Self> {
+    /// borrowed as it is).
+    fn text(t: &PackedText, classes: i64) -> Result<Self> {
         Ok(YArg {
             data: t.bytes.as_ptr().cast::<c_void>(),
             rows: word(t.count, "y's rows")?,
             cols: 1,
             dtype: sys::MOJOLEARN_DTYPE_TEXT,
             classes,
-            labels,
         })
     }
 
-    fn codes(codes: &[i32], classes: usize, labels: Option<LabelForm>) -> Result<Self> {
+    fn codes(codes: &[i32], classes: usize) -> Result<Self> {
         Ok(YArg {
             data: codes.as_ptr().cast::<c_void>(),
             rows: word(codes.len(), "y's rows")?,
             cols: 1,
             dtype: sys::MOJOLEARN_DTYPE_I32,
             classes: word(classes, "the class count")?,
-            labels,
         })
+    }
+
+    /// The y dtype word mojolearn_member_output_form takes for this y (-1 none): its element word, with
+    /// MOJOLEARN_LAYOUT_Y_MATRIX for a y of several columns. A lookup, no decision.
+    fn word(&self) -> i64 {
+        if self.data.is_null() {
+            return -1;
+        }
+        let code = self.dtype & !sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        if self.cols > 1 {
+            code | sys::MOJOLEARN_LAYOUT_Y_MATRIX
+        } else {
+            code
+        }
     }
 }
 
@@ -2169,6 +2242,39 @@ impl Drop for ResultHandle {
             let _ = ffi(None, || unsafe { sys::mojolearn_result_free(id) });
         }
     }
+}
+
+/// An output's presented form (mojolearn_member_output_form, ABI 14).
+#[derive(Clone, Copy, Debug)]
+struct OutForm {
+    rows: usize,
+    cols: usize,
+    dtype: i64,
+    #[allow(dead_code)] // the rank the core presents (a matrix and a vector are both rows x cols here)
+    rank: i64,
+    via_result: bool,
+}
+
+/// The labels a RESULT answers (ABI 14: TEXT labels the core wrote as the labels themselves, or numbers): its first
+/// output field. Layout only.
+fn labels_of(outputs: Outputs) -> Result<Labels> {
+    for (name, out) in outputs.iter() {
+        if name.starts_with('@') {
+            continue;
+        }
+        return Ok(match out {
+            FunctionOutput::Texts(t) => Labels::Text(TextLabels { labels: t.clone() }),
+            FunctionOutput::Array(a) => match a.data() {
+                ArrayData::I64(v) => Labels::I64(v.clone()),
+                ArrayData::I32(v) => Labels::Codes(v.clone()),
+                ArrayData::F64(v) => Labels::F64(v.clone()),
+                ArrayData::F32(v) => Labels::F64(v.iter().map(|&e| f64::from(e)).collect()),
+                _ => return Err(Error::adapter("RuntimeError", format!("mojolearn core answered labels {name} of another dtype"))),
+            },
+            _ => return Err(Error::adapter("RuntimeError", format!("mojolearn core answered labels {name} of another form"))),
+        });
+    }
+    Err(Error::adapter("RuntimeError", "mojolearn core answered no labels field"))
 }
 
 /// An output buffer of one call.
@@ -2238,6 +2344,64 @@ impl Estimator {
         Estimator::adopt(name, family, state, params, true)
     }
 
+    /// THE ONE-CALL CONSTRUCTION (ABI 14, lane adapters2; core-state row 28: mojolearn_estimator_new_with_block): the
+    /// values, the construction's array block (`block`: each array with its name, "" for the declared order: an
+    /// optimizer's kept params) handed by the core to the methods the schema delivers it to (a block's named weights,
+    /// the arrays a constructing fit reads), and `x`, the data a class fits on at construction (WaveletPacket(data)),
+    /// fitted in the same call. Any refusal frees the state (the core's). (Deleted: the second and third calls of the
+    /// generated builders: the bind call, construct_with's array call, the constructing fit.)
+    #[allow(dead_code)] // a target of the GENERATED builders
+    pub(crate) fn make_block_static(name: &'static CStr, params: Params, block: &[(&str, ArrayRef<'_>)], x: Option<View<'_>>) -> Result<Estimator> {
+        ensure_loaded()?;
+        let packed = Packed::lent_params(&params)?;
+        let n = block.len();
+        let ckeys: Vec<CString> = block.iter().map(|(k, _)| c_string(k, "an array name")).collect::<Result<_>>()?;
+        let named = block.iter().any(|(k, _)| !k.is_empty());
+        let key_ptrs: Vec<*const c_char> = ckeys.iter().map(|c| c.as_ptr()).collect();
+        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(n);
+        let words: Vec<(*const c_void, i64)> = block.iter().map(|(_, a)| a.word_for(&mut descs)).collect();
+        let ptrs: Vec<*const c_void> = words.iter().map(|w| w.0).collect();
+        let dtypes: Vec<i64> = words.iter().map(|w| w.1).collect();
+        let ranks: Vec<i64> = block.iter().map(|(_, a)| a.rank).collect();
+        let shapes: Vec<*const i64> = block.iter().map(|(_, a)| a.shape.as_ptr()).collect();
+        let x = x.unwrap_or_else(View::none);
+        let (mut family, mut state) = (0i64, 0i64);
+        let nested = lock_states(None, &packed.nested);
+        let rc = ffi(None, || {
+            // SAFETY: as `make`; the array block's five arrays hold n entries each (NULL when n is 0), pointing at the
+            // caller's borrowed arrays, `ckeys` and `descs`, all alive past the call; x a borrowed view or NULL.
+            unsafe {
+                sys::mojolearn_estimator_new_with_block(
+                    name.as_ptr(),
+                    packed.n(),
+                    packed.keys(),
+                    packed.kinds(),
+                    packed.numbers(),
+                    packed.integers(),
+                    packed.texts(),
+                    packed.tuples(),
+                    packed.handles(),
+                    word(n, "the array count").unwrap_or(0),
+                    if named { or_null(&key_ptrs) } else { ptr::null() },
+                    or_null(&ptrs),
+                    or_null(&ranks),
+                    or_null(&shapes),
+                    or_null(&dtypes),
+                    x.data,
+                    x.rows,
+                    x.cols,
+                    x.dtype,
+                    &mut family,
+                    &mut state,
+                )
+            }
+        });
+        drop(nested);
+        check("estimator_new", rc)?;
+        drop((packed, descs, ckeys, key_ptrs, ptrs, dtypes, ranks, shapes));
+        Estimator::adopt(Cow::Borrowed(name), family, state, params, true)
+    }
+
     /// Takes ownership of a state the core minted (by name, by a model load, by a clone, or a handle-valued
     /// attribute's new state): from here on Drop frees it exactly once, also when the capability read below refuses.
     /// One capability read (its GIL_FREE bit decides the lock, once).
@@ -2252,7 +2416,6 @@ impl Estimator {
             holds: Vec::new(),
             lock: kind_lock(false),
             shared: OnceLock::new(),
-            labels: LabelState::Unset,
             warnings: Vec::new(),
             _one_thread_at_a_time: PhantomData,
         };
@@ -2473,11 +2636,7 @@ impl Estimator {
 
     fn load_named(name: Key, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
         ensure_loaded()?;
-        let device = match device {
-            None => sys::MOJOLEARN_DEVICE_DEFAULT,
-            Some(Device::Cpu) => sys::MOJOLEARN_DEVICE_CPU,
-            Some(Device::Gpu) => sys::MOJOLEARN_DEVICE_GPU,
-        };
+        let device = device_word(device)?;
         let length = word(bytes.len(), "a model file's length")?;
         let (mut family, mut state) = (0i64, 0i64);
         // the kind is not known before the load: the process lock ("mojolearn_model_load ... a kind without
@@ -2491,20 +2650,15 @@ impl Estimator {
             }
         });
         check("model_load", rc)?;
-        let mut est = Estimator::adopt(name, family, state, Params::new(), false)?; // owns the state from here
-        est.labels = est.labels_kept()?;
-        Ok(est)
+        // owns the state from here; a loaded classifier's labels are the core's (it presents every output, ABI 14)
+        Estimator::adopt(name, family, state, Params::new(), false)
     }
 
     /// A FITTED estimator of the class a model file holds (ABI 11: the class the core answers for the loaded state,
     /// mojolearn_estimator_class; nothing named by the caller), on `device` (None: the library's column).
     pub fn load_any(bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
         ensure_loaded()?;
-        let device = match device {
-            None => sys::MOJOLEARN_DEVICE_DEFAULT,
-            Some(Device::Cpu) => sys::MOJOLEARN_DEVICE_CPU,
-            Some(Device::Gpu) => sys::MOJOLEARN_DEVICE_GPU,
-        };
+        let device = device_word(device)?;
         let length = word(bytes.len(), "a model file's length")?;
         let (mut family, mut state) = (0i64, 0i64);
         // the kind is not known before the load: the process lock
@@ -2515,19 +2669,7 @@ impl Estimator {
         check("model_load", rc)?;
         let mut est = Estimator::adopt(Cow::Borrowed(c""), family, state, Params::new(), false)?;
         est.name = Cow::Owned(est.state_class()?);
-        est.labels = est.labels_kept()?;
         Ok(est)
-    }
-
-    /// The form of the labels a state the core made from data (a model file) keeps: a classifier's `classes_` as
-    /// stored (TEXT: read once, every prediction an index into it; numbers: the core's labels), else none. One
-    /// attribute sizing (and, for TEXT, one copy) per load.
-    fn labels_kept(&self) -> Result<LabelState> {
-        if self.mask & sys::MOJOLEARN_CAN_CLASSIFIER == 0 || !self.has_attribute("classes_") {
-            return Ok(LabelState::Unset);
-        }
-        let (_, _, dtype) = self.attr_size(c"classes_")?;
-        Ok(if dtype == sys::MOJOLEARN_DTYPE_TEXT { LabelState::Text(self.text_classes()?) } else { LabelState::Core })
     }
 
     /// The format tag of a model file's bytes (mojolearn_model_format: `"mojolearn-kmeans-1"`, ...), without loading
@@ -2580,19 +2722,14 @@ impl Estimator {
             // scikit-learn's convention: a y given to an estimator that takes none is not read
             return Ok(YArg::none());
         }
-        if info.takes_class_codes() {
-            return match y {
-                // numeric or text labels: the core encodes them (a partial_fit refuses them in the core's words)
-                Target::Numeric(v) => Ok(YArg::view(v, sys::MOJOLEARN_CLASSES_LABELS, Some(LabelForm::Core))),
-                Target::Text(t) => YArg::text(t, sys::MOJOLEARN_CLASSES_LABELS, Some(LabelForm::Text)),
-                Target::Codes { codes, classes } => YArg::codes(codes, classes, Some(LabelForm::Codes)),
-            };
-        }
+        // ABI 14 (lane adapters2; core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the
+        // core routes it by the method's schema (labels encoded, targets cast, a y taken as given kept) and refuses in
+        // its words; class codes with their count are the header's own form. (Deleted: the routing by the method's
+        // inputs and the label form kept from it.)
         match y {
-            Target::Numeric(v) => Ok(YArg::view(v, 0, None)),
-            // passed as it is: the core refuses a TEXT y where the method takes no labels, in its words
-            Target::Text(t) => YArg::text(t, 0, None),
-            Target::Codes { codes, classes } => YArg::codes(codes, classes, None),
+            Target::Numeric(v) => Ok(YArg::view(v, sys::MOJOLEARN_CLASSES_GIVEN)),
+            Target::Text(t) => YArg::text(t, sys::MOJOLEARN_CLASSES_GIVEN),
+            Target::Codes { codes, classes } => YArg::codes(codes, classes),
         }
     }
 
@@ -2648,23 +2785,7 @@ impl Estimator {
             }
         });
         check("member_fit", rc)?;
-        match yarg.labels {
-            Some(LabelForm::Core) => self.labels = LabelState::Core,
-            Some(LabelForm::Codes) => self.labels = LabelState::Codes,
-            // classes_ read ONCE per fit on text labels: every later prediction is an index lookup into it
-            Some(LabelForm::Text) => self.labels = LabelState::Text(self.text_classes()?),
-            None if !partial => self.labels = LabelState::Unset,
-            None => {}
-        }
         self.collect_warnings()
-    }
-
-    /// The `classes_` of a fit on text labels: a TEXT attribute (rows 1 x cols = its byte count, every value followed
-    /// by its NUL, copied as stored), split at the NULs once.
-    fn text_classes(&self) -> Result<Arc<[String]>> {
-        let key = c"classes_";
-        let (rows, cols, _) = self.attr_size(key)?;
-        Ok(texts_of(&self.attr_bytes(key, rows, cols)?).into())
     }
 
     pub(crate) fn fit_spec(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
@@ -2714,24 +2835,21 @@ impl Estimator {
         });
         check("member_call_named", rc)?;
         drop((keys, key_ptrs, ptrs, dtypes, extents, ranks, shapes));
-        match yarg.labels {
-            Some(LabelForm::Core) => self.labels = LabelState::Core,
-            Some(LabelForm::Codes) => self.labels = LabelState::Codes,
-            Some(LabelForm::Text) => self.labels = LabelState::Text(self.text_classes()?),
-            None if !partial => self.labels = LabelState::Unset,
-            None => {}
-        }
         self.collect_warnings()
     }
 
-    /// The size of a fit's output, asked BEFORE the fit (header, mojolearn_member_outputs, ABI 10: "A FIT OUTPUT ...
-    /// is asked with op = the fit's fit_output and MOJOLEARN_SIZE_FIT_OUTPUT or-ed into flags: the core answers from
-    /// the constructor settings and THIS input's rows / features, whether the state is fitted or not"): a refit on
-    /// wider X is sized from the new X, never by the last fit; a member that cannot answer refuses in its words.
-    fn fit_output_size(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>) -> Result<(usize, usize)> {
+    /// The presented form of a fit's output, asked BEFORE the fit (mojolearn_member_output_form with op = the fit's
+    /// fit_output and MOJOLEARN_SIZE_FIT_OUTPUT: the core answers from the constructor settings and THIS input's rows /
+    /// features and y's dtype word, whether the state is fitted or not); a member that cannot answer refuses in its
+    /// words.
+    fn fit_output_form(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>) -> Result<OutForm> {
         let flags = sys::MOJOLEARN_SIZE_FIT_OUTPUT | x.steps_flag();
-        let (rows, cols, _) = self.output_size(info.fit_output, flags, x, y.map_or(0, Target::targets))?;
-        Ok((rows, cols))
+        self.output_form(info.fit_output, flags, x, y.map_or(0, Target::targets), y.map_or(-1, Target::word))
+    }
+
+    fn fit_output_size(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>) -> Result<(usize, usize)> {
+        let f = self.fit_output_form(info, x, y)?;
+        Ok((f.rows, f.cols))
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
@@ -2751,41 +2869,34 @@ impl Estimator {
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn fit_labels(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Labels> {
-        let (rows, cols) = self.fit_output_size(&info, &x, y.as_ref())?;
-        let n = product(rows, cols)?;
-        // the dtype follows the labels' form (the C dtype of the language value, not a computation): float labels
-        // come back float64, integer labels int64, class codes int32 codes, text labels int32 class indices
-        match y {
-            Some(Target::Numeric(v))
-                if v.element() == sys::MOJOLEARN_DTYPE_F32 || v.element() == sys::MOJOLEARN_DTYPE_F64 =>
-            {
+        // ABI 14 (lane adapters2; core-labels-out rows 5, 7): the labels in the form the core presents: TEXT labels in a
+        // RESULT field (the labels themselves), numbers in the fit's own dtype. (Deleted: the dtype chosen from y's
+        // form here, the class-index map through classes_.)
+        let f = self.fit_output_form(&info, &x, y.as_ref())?;
+        if f.via_result {
+            let yarg = Estimator::y_arg(&info, y)?;
+            let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | x.steps_flag();
+            let outputs = self.named_raw(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
+            self.collect_warnings()?;
+            return labels_of(outputs);
+        }
+        let n = product(f.rows, f.cols)?;
+        match f.dtype {
+            sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 => {
                 let mut data = zeroed::<f64>(n, "the fit's labels")?;
-                self.fit_raw(info, x, y, options, OutBuf::of(&mut data, rows, cols, sys::MOJOLEARN_DTYPE_F64))?;
+                self.fit_raw(info, x, y, options, OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_F64))?;
                 Ok(Labels::F64(data))
             }
-            Some(Target::Numeric(_)) => {
+            sys::MOJOLEARN_DTYPE_I64 => {
                 let mut data = zeroed::<i64>(n, "the fit's labels")?;
-                self.fit_raw(info, x, y, options, OutBuf::of(&mut data, rows, cols, sys::MOJOLEARN_DTYPE_I64))?;
+                self.fit_raw(info, x, y, options, OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I64))?;
                 Ok(Labels::I64(data))
-            }
-            Some(Target::Text(_)) => {
-                let mut data = zeroed::<i32>(n, "the fit's labels")?;
-                self.fit_raw(info, x, y, options, OutBuf::of(&mut data, rows, cols, sys::MOJOLEARN_DTYPE_I32))?;
-                self.text_labels(data)
             }
             _ => {
                 let mut data = zeroed::<i32>(n, "the fit's labels")?;
-                self.fit_raw(info, x, y, options, OutBuf::of(&mut data, rows, cols, sys::MOJOLEARN_DTYPE_I32))?;
+                self.fit_raw(info, x, y, options, OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I32))?;
                 Ok(Labels::Codes(data))
             }
-        }
-    }
-
-    /// The class indices the core wrote, read through the `classes_` this state keeps from its fit on text labels.
-    fn text_labels(&self, index: Vec<i32>) -> Result<Labels> {
-        match &self.labels {
-            LabelState::Text(classes) => TextLabels::new(Arc::clone(classes), index).map(Labels::Text),
-            _ => Err(Error::adapter("RuntimeError", format!("{}: text labels without the classes of their fit", self.name()))),
         }
     }
 
@@ -2836,21 +2947,34 @@ impl Estimator {
 
     // ---- calls ---------------------------------------------------------------------------------------------------
 
-    /// THE TWO-CALL PROTOCOL's ask (capi/mojolearn_core.h mojolearn_member_outputs): the rows, columns and dtype of
-    /// operation `op`'s output for this X, with the call's `flags` (its query + 1) and y's `targets` columns. A query
-    /// method is sized by the core's schema rule; a fit's output (`op` = the fit's fit_output) is asked of the state
-    /// before the fit; a size the core cannot give is refused in its words. Nothing is guessed here.
-    fn output_size(&self, op: i64, flags: i64, x: &View<'_>, targets: i64) -> Result<(usize, usize, i64)> {
-        let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    /// THE PRESENTED FORM of operation `op`'s output (ABI 14, lane adapters2; core-labels-out rows 5, 7:
+    /// mojolearn_member_output_form) for this X, with the call's `flags` (its query + 1), y's `targets` columns and y's
+    /// dtype word (-1 none): rows, columns, dtype (a class-coded output of a fit on numeric labels: the labels' own),
+    /// rank and whether the core answers it in a RESULT field (TEXT labels). A form the core cannot give is refused in
+    /// its words. Nothing is guessed here. (Deleted: the two-call protocol's member_outputs ask.)
+    fn output_form(&self, op: i64, flags: i64, x: &View<'_>, targets: i64, y_word: i64) -> Result<OutForm> {
+        let mut form = [0i64; 8];
         let (family, state) = (self.family, self.state);
         let rc = self.locked(&[], || {
-            // SAFETY: a live handle; rows, cols and dtype live locals (NULL RULES: "out_cols may NOT be NULL").
+            // SAFETY: a live handle; form 8 writable words (the header's form[8]).
             unsafe {
-                sys::mojolearn_member_outputs(family, state, op, flags, x.rows, x.cols, targets, &mut rows, &mut cols, &mut dtype)
+                sys::mojolearn_member_output_form(family, state, op, flags, x.rows, x.cols, targets, y_word, form.as_mut_ptr())
             }
         });
-        check("member_outputs", rc)?;
-        Ok((whole(rows, "an output's rows")?, whole(cols, "an output's columns")?, dtype))
+        check("member_output_form", rc)?;
+        Ok(OutForm {
+            rows: whole(form[0], "an output's rows")?,
+            cols: whole(form[1], "an output's columns")?,
+            dtype: form[2],
+            rank: form[3],
+            via_result: form[7] == sys::MOJOLEARN_CALL_FORM_RESULT,
+        })
+    }
+
+    /// The two-call protocol's (rows, cols, dtype) of an output, from its presented form.
+    fn output_size(&self, op: i64, flags: i64, x: &View<'_>, targets: i64) -> Result<(usize, usize, i64)> {
+        let f = self.output_form(op, flags, x, targets, -1)?;
+        Ok((f.rows, f.cols, f.dtype))
     }
 
     /// One call: member_call, or member_call_named when the options carry keywords.
@@ -2966,31 +3090,32 @@ impl Estimator {
     }
 
     pub(crate) fn call_labels(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Labels> {
-        let (rows, cols, dtype) = self.call_size(&info, &x)?;
-        let n = product(rows, cols)?;
-        match self.labels {
-            // the core writes each row's class index (int32: mojolearn_member_outputs' answer for text labels)
-            LabelState::Text(_) => {
-                let mut data = zeroed::<i32>(n, "the predicted labels")?;
-                let out = OutBuf::of(&mut data, rows, cols, sys::MOJOLEARN_DTYPE_I32);
-                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
-                self.text_labels(data)
-            }
-            LabelState::Core if dtype == sys::MOJOLEARN_DTYPE_I64 || dtype == sys::MOJOLEARN_DTYPE_I32 => {
+        // ABI 14 (lane adapters2; core-labels-out rows 5, 7): the labels in the form the core presents: TEXT labels in a
+        // RESULT field (the labels themselves), numbers in the fit's own dtype, class codes int32. (Deleted: the label
+        // state this crate kept and the class-index map through classes_.)
+        let f = self.output_form(info.op, info.flags() | x.steps_flag(), &x, 0, -1)?;
+        if f.via_result {
+            let mut value = f64::NAN;
+            let outputs = self.named_raw(info.op, info.flags() | x.steps_flag(), &x, &YArg::none(), options, &mut value)?;
+            return labels_of(outputs);
+        }
+        let n = product(f.rows, f.cols)?;
+        match f.dtype {
+            sys::MOJOLEARN_DTYPE_I64 => {
                 let mut data = zeroed::<i64>(n, "the predicted labels")?;
-                let out = OutBuf::of(&mut data, rows, cols, sys::MOJOLEARN_DTYPE_I64);
+                let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I64);
                 self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
                 Ok(Labels::I64(data))
             }
-            LabelState::Core => {
+            sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 => {
                 let mut data = zeroed::<f64>(n, "the predicted labels")?;
-                let out = OutBuf::of(&mut data, rows, cols, sys::MOJOLEARN_DTYPE_F64);
+                let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_F64);
                 self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
                 Ok(Labels::F64(data))
             }
-            LabelState::Codes | LabelState::Unset => {
+            _ => {
                 let mut data = zeroed::<i32>(n, "the predicted labels")?;
-                let out = OutBuf::of(&mut data, rows, cols, sys::MOJOLEARN_DTYPE_I32);
+                let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I32);
                 self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
                 Ok(Labels::Codes(data))
             }
@@ -3003,9 +3128,9 @@ impl Estimator {
     fn call_y(y: Option<Target<'_>>) -> Result<YArg> {
         match y {
             None => Ok(YArg::none()),
-            Some(Target::Numeric(v)) => Ok(YArg::view(v, 0, None)),
-            Some(Target::Text(t)) => YArg::text(t, 0, None),
-            Some(Target::Codes { codes, classes }) => YArg::codes(codes, classes, None),
+            Some(Target::Numeric(v)) => Ok(YArg::view(v, 0)),
+            Some(Target::Text(t)) => YArg::text(t, 0),
+            Some(Target::Codes { codes, classes }) => YArg::codes(codes, classes),
         }
     }
 
@@ -3134,12 +3259,6 @@ impl Estimator {
         let yarg = Estimator::y_arg(&info, y)?;
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | x.steps_flag();
         let outputs = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut())?;
-        self.labels = match yarg.labels {
-            Some(LabelForm::Core) => LabelState::Core,
-            Some(LabelForm::Codes) => LabelState::Codes,
-            Some(LabelForm::Text) => LabelState::Text(self.text_classes()?),
-            None => LabelState::Unset,
-        };
         self.collect_warnings()?;
         Ok(outputs)
     }
@@ -3377,15 +3496,60 @@ impl Estimator {
         Ok(keys.iter().zip(m.as_slice()).map(|(k, v)| ((*k).to_owned(), *v)).collect())
     }
 
-    /// lane adapt2 (lack-b2 W9, attribute "none_sentinel"): the int64 values read, each equal to `sentinel` None
-    /// (Python's None); an empty read is None as a whole.
+    /// THE PRESENTED FORM of a fitted attribute (ABI 14, lane adapters2; core-labels-out rows 8, 9:
+    /// mojolearn_estimator_attribute_form): [kind (MOJOLEARN_PRESENT_*), rank, extent0, extent1, extent2, dtype].
+    fn attr_form(&self, attribute: &CStr) -> Result<[i64; 6]> {
+        let mut form = [0i64; 6];
+        let state = self.state;
+        let rc = self.locked(&[], || {
+            // SAFETY: NUL-terminated names; form 6 writable words (the header's form[6]).
+            unsafe { sys::mojolearn_estimator_attribute_form(self.name.as_ptr(), state, attribute.as_ptr(), form.as_mut_ptr()) }
+        });
+        check("estimator_attribute_form", rc)?;
+        Ok(form)
+    }
+
+    /// An OPTIONAL list attribute (ABI 14, lane adapters2; core-labels-out row 9: the core's MOJOLEARN_PRESENT_OPTIONAL
+    /// form, the manifest's "none_sentinel"): each item None (MOJOLEARN_DTYPE_NONE, Python's None) or its integer; an
+    /// attribute that is None (MOJOLEARN_PRESENT_NONE) is None as a whole. (Deleted: the sentinel comparison.)
     #[allow(dead_code)] // a target of the GENERATED wrappers
-    pub(crate) fn attribute_sentinel(&self, attribute: &CStr, sentinel: i64) -> Result<Option<Vec<Option<i64>>>> {
-        let m = self.attribute_matrix::<i64>(attribute)?;
-        if m.as_slice().is_empty() {
+    pub(crate) fn attribute_optional(&self, attribute: &CStr) -> Result<Option<Vec<Option<i64>>>> {
+        if self.attr_form(attribute)?[0] == sys::MOJOLEARN_PRESENT_NONE {
             return Ok(None);
         }
-        Ok(Some(m.as_slice().iter().map(|&v| if v == sentinel { None } else { Some(v) }).collect()))
+        let mut items = 0i64;
+        let state = self.state;
+        let rc = self.locked(&[], || {
+            // SAFETY: NUL-terminated names; items a live local.
+            unsafe { sys::mojolearn_estimator_attribute_items(self.name.as_ptr(), state, attribute.as_ptr(), &mut items) }
+        });
+        check("estimator_attribute_items", rc)?;
+        let mut out = Vec::with_capacity(whole(items.max(0), "an attribute's items")?);
+        // driver-loop: over the attribute's items (one per feature, once per read)
+        for item in 0..items {
+            let (mut rows, mut cols, mut dtype, mut cell) = (0i64, 0i64, 0i64, 0i64);
+            let rc = self.locked(&[], || {
+                // SAFETY: dst NULL sizes the item; rows, cols and dtype live locals.
+                unsafe {
+                    sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype)
+                }
+            });
+            check("estimator_attribute_item", rc)?;
+            if dtype == sys::MOJOLEARN_DTYPE_NONE {
+                out.push(None);
+                continue;
+            }
+            let dst = ptr::addr_of_mut!(cell).cast::<c_void>();
+            let rc = self.locked(&[], || {
+                // SAFETY: dst one writable int64 word and dst_bytes says so.
+                unsafe {
+                    sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, dst, 8, sys::MOJOLEARN_DTYPE_I64, &mut rows, &mut cols, &mut dtype)
+                }
+            });
+            check("estimator_attribute_item", rc)?;
+            out.push(Some(cell));
+        }
+        Ok(Some(out))
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
@@ -3411,20 +3575,17 @@ impl Estimator {
         Ok(self.attribute_i64(attribute)? != 0)
     }
 
+    /// A labels attribute (classes_) in the form the core presents it (ABI 14: TEXTS for a fit on text labels, the
+    /// fit's own label dtype for numbers).
     pub(crate) fn attribute_labels(&self, attribute: &CStr) -> Result<Labels> {
-        let (rows, cols, dtype) = self.attr_size(attribute)?;
-        match dtype {
+        let form = self.attr_form(attribute)?;
+        let (rows, cols, _) = self.attr_size(attribute)?;
+        if form[0] == sys::MOJOLEARN_PRESENT_TEXTS {
+            return Ok(Labels::Text(TextLabels { labels: texts_of(&self.attr_bytes(attribute, rows, cols)?) }));
+        }
+        match form[5] {
             sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_I32 => {
                 Ok(Labels::I64(self.attribute_sized::<i64>(attribute, rows, cols)?.into_vec()))
-            }
-            // a fit on text labels: classes_ is TEXT, copied as stored (rows 1 x cols bytes) and split at its NULs;
-            // each class is its own index
-            sys::MOJOLEARN_DTYPE_TEXT => {
-                let classes: Arc<[String]> = texts_of(&self.attr_bytes(attribute, rows, cols)?).into();
-                let n = i32::try_from(classes.len()).map_err(|_| {
-                    Error::adapter("RuntimeError", format!("{} classes do not fit an int32 class index", classes.len()))
-                })?;
-                TextLabels::new(classes, (0..n).collect()).map(Labels::Text)
             }
             _ => Ok(Labels::F64(self.attribute_sized::<f64>(attribute, rows, cols)?.into_vec())),
         }
@@ -3502,8 +3663,16 @@ impl Estimator {
         if declared == -1 {
             return self.attribute_labels(&key).map(Attribute::Labels); // the labels' own dtype (classes_)
         }
-        let (rows, cols, dtype) = self.attr_size(&key)?;
-        Ok(match dtype {
+        // ABI 14 (lane adapters2; core-labels-out row 8): the dtype the core presents (form[5]), a bool one as its bytes
+        let form = self.attr_form(&key)?;
+        let (rows, cols, _) = self.attr_size(&key)?;
+        if form[0] == sys::MOJOLEARN_PRESENT_TEXTS {
+            return Ok(Attribute::Text(texts_of(&self.attr_bytes(&key, rows, cols)?)));
+        }
+        if form[0] == sys::MOJOLEARN_PRESENT_BOOL {
+            return Ok(Attribute::Bytes(self.attr_bytes(&key, rows, cols)?));
+        }
+        Ok(match form[5] {
             sys::MOJOLEARN_DTYPE_F32 => Attribute::F32(self.attribute_sized(&key, rows, cols)?),
             sys::MOJOLEARN_DTYPE_F64 => Attribute::F64(self.attribute_sized(&key, rows, cols)?),
             sys::MOJOLEARN_DTYPE_I32 => Attribute::I32(self.attribute_sized(&key, rows, cols)?),
@@ -3605,7 +3774,6 @@ impl Estimator {
         // ABI 10 is gone with it.
         for est in &mut out {
             est.name = Cow::Owned(est.state_class()?);
-            est.labels = est.labels_kept()?;
         }
         Ok(out)
     }
@@ -3814,42 +3982,14 @@ impl Estimator {
         })
     }
 
-    /// One entry of a search's `param_grid`: dict `grid` of a list of dicts (0 for one dict), parameter `key`, its
-    /// candidate values. Before the fit, once per (dict, key).
-    pub fn grid(&mut self, grid: usize, key: &str, values: &[Value]) -> Result<()> {
-        let k = c_string(key, "a parameter name")?;
-        let grid = word(grid, "grid")?;
-        let packed = Packed::values(values)?;
-        let state = self.state;
-        // a candidate may be a nested estimator: its use lock is held with this state's
-        let rc = self.locked(&packed.nested, || {
-            // SAFETY: NUL-terminated key; packed's n value arrays (no keys), borrowed for the call only.
-            unsafe {
-                sys::mojolearn_estimator_grid(
-                    state,
-                    grid,
-                    k.as_ptr(),
-                    packed.n(),
-                    packed.kinds(),
-                    packed.numbers(),
-                    packed.integers(),
-                    packed.texts(),
-                    packed.tuples(),
-                    packed.handles(),
-                )
-            }
-        });
-        check("estimator_grid", rc)?;
-        drop(packed);
-        // ABI 11 (the LENT rule): a candidate estimator's clones (the search's fits) borrow the buffers that candidate
-        // was lent: keep its ref (which holds them) for this state's life. Only estimator values (a StateRef clone,
-        // no array copy); once per (dict, key), before the fit.
-        for v in values {
-            if matches!(v, Value::Estimator(_) | Value::EstimatorList { .. }) {
-                self.holds.push(Arc::new(v.clone()));
-            }
-        }
-        Ok(())
+    /// A search's grid parameter (`param_grid`, `param_distributions`) as ONE nested value (ABI 14, lane adapters2;
+    /// core-params row 18): a [`Value::Map`] of candidate [`Value::List`]s, or a [`Value::List`] of such maps. It is
+    /// set_params of that parameter: the core checks it in scikit-learn's words (nothing checked here); give it at the
+    /// builder with `set` just as well. (Deleted: the entry-by-entry mojolearn_estimator_grid calls.)
+    pub fn grid(&mut self, param: &str, grid: Value) -> Result<()> {
+        let mut p = Params::new();
+        p.set(param, grid);
+        self.set_params(&p)
     }
 
     /// Explicit folds of a `cv` parameter: fold `fold` (given in order 0, 1, ...) of train and test row numbers.
@@ -3889,13 +4029,7 @@ impl Estimator {
         });
         check("state_save", rc)?;
         blob.truncate(whole(length, "the state's bytes")?);
-        let form = match &self.labels {
-            LabelState::Unset => 0u8,
-            LabelState::Core => 1,
-            LabelState::Codes => 2,
-            LabelState::Text(_) => 3,
-        };
-        Ok(SavedState { estimator: self.name().to_owned(), form, blob })
+        Ok(SavedState { estimator: self.name().to_owned(), blob })
     }
 
     /// The estimator a [`SavedState`] holds (mojolearn_state_load, the class expected: another class or another
@@ -3913,25 +4047,17 @@ impl Estimator {
             }
         });
         check("state_load", rc)?;
-        let mut est = Estimator::adopt(Cow::Owned(name), family, state, Params::new(), false)?;
-        est.labels = match saved.form {
-            1 => LabelState::Core,
-            2 => LabelState::Codes,
-            3 => LabelState::Text(est.text_classes()?),
-            _ => LabelState::Unset,
-        };
-        Ok(est)
+        Estimator::adopt(Cow::Owned(name), family, state, Params::new(), false)
     }
 }
 
-/// An estimator's state as plain data ([`Estimator::save_state`]): its class name, the label form it answers in and
-/// the core's ONE state blob (ABI 14, core-state row 15). [`Estimator::restore_state`] brings it back;
+/// An estimator's state as plain data ([`Estimator::save_state`]): its class name and the core's ONE state blob (ABI
+/// 14, core-state row 15; the labels are the core's, kept in the blob). [`Estimator::restore_state`] brings it back;
 /// [`SavedState::to_bytes`] / [`SavedState::from_bytes`] carry it to another process (the blob is the core's format:
 /// the core refuses another class or another library build in its words).
 #[derive(Clone, Debug)]
 pub struct SavedState {
     estimator: String,
-    form: u8,
     blob: Vec<u8>,
 }
 
@@ -3956,12 +4082,11 @@ impl SavedState {
         Estimator::restore_state(self)
     }
 
-    /// The state as bytes: the class name's length (u64, little-endian) and bytes, the label form byte, the blob.
+    /// The state as bytes: the class name's length (u64, little-endian) and bytes, the blob.
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        let mut w = Vec::with_capacity(9 + self.estimator.len() + self.blob.len());
+        let mut w = Vec::with_capacity(8 + self.estimator.len() + self.blob.len());
         w.extend_from_slice(&(self.estimator.len() as u64).to_le_bytes());
         w.extend_from_slice(self.estimator.as_bytes());
-        w.push(self.form);
         w.extend_from_slice(&self.blob);
         Ok(w)
     }
@@ -3974,7 +4099,7 @@ impl SavedState {
         let end = n.checked_add(8).filter(|&e| e < bytes.len()).ok_or_else(cut)?;
         let estimator = String::from_utf8(bytes[8..end].to_vec())
             .map_err(|_| Error::adapter("ValueError", "these bytes are no saved state: the class name is not UTF-8"))?;
-        Ok(SavedState { estimator, form: bytes[end], blob: bytes[end + 1..].to_vec() })
+        Ok(SavedState { estimator, blob: bytes[end..].to_vec() })
     }
 }
 
@@ -4059,7 +4184,7 @@ pub enum DigestValue<'a> {
     Record(String, Vec<(String, DigestValue<'a>)>),
     /// A numeric array, borrowed.
     Array(ArrayRef<'a>),
-    /// A bool array, borrowed ([`ArrayRef::bools`]): lent as its uint8 bytes 0 / 1, the node `B<k>;` (W-LO1).
+    /// A bool array, borrowed ([`ArrayRef::bools`]): the node `a<k>;`, described with MOJOLEARN_DTYPE_BOOL (ABI 14).
     Bools(ArrayRef<'a>),
     /// Any other value, by its type name (the core refuses it in Python's words when its walk reaches it).
     Other(String),
@@ -4121,9 +4246,11 @@ pub(crate) fn digest_parts<'a>(value: &DigestValue<'a>) -> DigestParts<'a> {
                 }
             }
             DigestValue::Record(class, fields) => {
-                out.push_str(&format!("d{};", fields.len() + 1));
-                node(&DigestValue::Text("__class__".to_owned()), out, items);
-                node(&DigestValue::Text(class.clone()), out, items);
+                // ABI 14 (lane adapters2; core-admission row 10): the record node `r<hex class>;<n>;` and every
+                // (field, value) pair as given; the core applies the object rule
+                out.push('r');
+                hex(out, class.as_bytes());
+                out.push_str(&format!("{};", fields.len()));
                 for (k, x) in fields {
                     node(&DigestValue::Text(k.clone()), out, items);
                     node(x, out, items);
@@ -4134,8 +4261,8 @@ pub(crate) fn digest_parts<'a>(value: &DigestValue<'a>) -> DigestParts<'a> {
                 items.push(*a);
             }
             DigestValue::Bools(a) => {
-                // W-LO1 (genfix round 8): core/runtime_digest_value.mojo reads `B<k>;` as a "|b1" array
-                out.push_str(&format!("B{};", items.len()));
+                // ABI 14 (WIRE_MOVE_CONTRACT.md A5): every array leaf is `a<k>;`, a bool one described as BOOL
+                out.push_str(&format!("a{};", items.len()));
                 items.push(*a);
             }
         }
@@ -4196,8 +4323,8 @@ impl<'a> ArrayRef<'a> {
         Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype: T::ARRAY_DTYPE, _borrow: PhantomData })
     }
 
-    /// W-LO1 (genfix round 8): a row-major BOOL array, borrowed: a Rust `bool` is one byte 0 or 1, lent as
-    /// MOJOLEARN_DTYPE_U8 (a digest value's `B<k>;` item: [`DigestValue::Bools`]).
+    /// A row-major BOOL array, borrowed: a Rust `bool` is one byte 0 or 1, DESCRIBED at the call (ABI 14, lane
+    /// adapters2; WIRE_MOVE_CONTRACT.md A5: MOJOLEARN_DTYPE_BOOL in a mojolearn_strided, `described`), never copied.
     pub fn bools(data: &'a [bool], shape: &[usize]) -> Result<Self> {
         if shape.len() > 8 {
             return Err(Error::adapter("ValueError", format!("an array has at most 8 axes; this one has {}", shape.len())));
@@ -4212,7 +4339,51 @@ impl<'a> ArrayRef<'a> {
             return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
         }
         Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents,
-                      dtype: sys::MOJOLEARN_DTYPE_U8, _borrow: PhantomData })
+                      dtype: sys::MOJOLEARN_DTYPE_BOOL, _borrow: PhantomData })
+    }
+
+    /// The pointer and dtype word a call passes for this array: its own for a dtype the core takes by pointer; for a
+    /// BOOL array (a dtype only the strided descriptor carries) ONE mojolearn_strided pushed into `descs` (whose
+    /// capacity the caller reserved for every array of the call, so no pointer into it moves), with
+    /// MOJOLEARN_LAYOUT_STRIDED. Layout only: the descriptor states the caller's own row-major bytes.
+    fn word_for(&self, descs: &mut Vec<sys::mojolearn_strided>) -> (*const c_void, i64) {
+        if self.dtype != sys::MOJOLEARN_DTYPE_BOOL {
+            return (self.data, self.dtype);
+        }
+        let r = (self.rank as usize).min(8);
+        let (mut ext, mut st) = ([0i64; 8], [0i64; 8]);
+        let mut step = 1i64;
+        for k in (0..r).rev() {
+            ext[k] = self.shape[k];
+            st[k] = step;
+            step = step.saturating_mul(self.shape[k].max(1));
+        }
+        descs.push(sys::mojolearn_strided {
+            data: self.data,
+            dtype: sys::MOJOLEARN_DTYPE_BOOL,
+            rank: self.rank,
+            unit: -1,
+            flags: 0,
+            count: 0,
+            extent0: ext[0],
+            extent1: ext[1],
+            extent2: ext[2],
+            extent3: ext[3],
+            extent4: ext[4],
+            extent5: ext[5],
+            extent6: ext[6],
+            extent7: ext[7],
+            stride0: st[0],
+            stride1: st[1],
+            stride2: st[2],
+            stride3: st[3],
+            stride4: st[4],
+            stride5: st[5],
+            stride6: st[6],
+            stride7: st[7],
+        });
+        let d = descs.last().map_or(ptr::null(), |d| ptr::addr_of!(*d).cast::<c_void>());
+        (d, sys::MOJOLEARN_LAYOUT_STRIDED)
     }
 
     /// lane adapt2 (an INOUT array of an admit method: an optimizer's params and grads, written IN PLACE by the core):
@@ -4932,10 +5103,13 @@ impl<'a> FunctionCall<'a> {
         // process lock (header "THREADS": a nested state is read during the call)
         let _states = lock_states(None, &packed.nested);
         let keys: Vec<*const c_char> = self.arrays.iter().map(|(k, _)| k.as_ptr()).collect();
-        let datas: Vec<*const c_void> = self.arrays.iter().map(|(_, a)| a.data).collect();
+        // (a BOOL array as its strided descriptor, ABI 14: `descs` reserved for every array, so none moves)
+        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(self.arrays.len());
+        let words: Vec<(*const c_void, i64)> = self.arrays.iter().map(|(_, a)| a.word_for(&mut descs)).collect();
+        let datas: Vec<*const c_void> = words.iter().map(|w| w.0).collect();
         let ranks: Vec<i64> = self.arrays.iter().map(|(_, a)| a.rank).collect();
         let shapes: Vec<*const i64> = self.arrays.iter().map(|(_, a)| a.shape.as_ptr()).collect();
-        let dtypes: Vec<i64> = self.arrays.iter().map(|(_, a)| a.dtype).collect();
+        let dtypes: Vec<i64> = words.iter().map(|w| w.1).collect();
         let n_arrays = word(self.arrays.len(), "the array count")?;
         let n_out = meta.outputs.len();
         let rank_max = sys::MOJOLEARN_FUNCTION_RANK_MAX as usize;
@@ -5102,6 +5276,14 @@ impl<'a> FunctionCall<'a> {
     }
 }
 
+/// The check of a result object of class `class` (Python's `result.check()`).
+pub fn check_result_object(class: &str) -> Result<Outputs> {
+    // genfix3 G3-3: the check of a RESULT OBJECT (Python's OptimizeResult, QPResult, OverlapResult ... .check()): it
+    // answers from no fitted model, so nothing is compared; the core's report says why, in its words (the check
+    // function with estimator None and the result object's class name)
+    call_function("check", &[], &[("estimator", Value::None), ("result_class", Value::Text(class.to_owned()))])
+}
+
 /// Calls the public function at `path` (`"metrics.r2_score"`) by name, with arrays and values by their Python names
 /// (the generated wrappers do the same with the path found once).
 pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
@@ -5211,12 +5393,15 @@ impl Estimator {
         let mut ranks: Vec<i64> = Vec::with_capacity(n);
         let mut dtypes: Vec<i64> = Vec::with_capacity(n);
         let mut shapes: Vec<*const i64> = Vec::with_capacity(n);
+        // (a BOOL array as its strided descriptor, ABI 14: `descs` reserved for every array, so none moves)
+        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(n);
         for a in arrays {
             match a {
                 Some(a) => {
-                    ptrs.push(a.data);
+                    let (p, w) = a.word_for(&mut descs);
+                    ptrs.push(p);
                     ranks.push(a.rank);
-                    dtypes.push(a.dtype);
+                    dtypes.push(w);
                     shapes.push(a.shape.as_ptr());
                 }
                 None => {

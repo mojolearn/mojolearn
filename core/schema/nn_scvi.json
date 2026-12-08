@@ -148,7 +148,7 @@
            {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The mean over cells; otherwise each cell's."},
            {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
          ],
-         "outputs": [{"name": "reconstruction_loss", "kind": "data", "dtype": "F64", "rank": [0, 1], "doc": "Python's dict {'reconstruction_loss': value}: a float64 scalar (the mean), or each cell's (float32)."}]},
+         "outputs": [{"name": "reconstruction_loss", "kind": "data", "dtype": "F64", "rank": [0, 1], "doc": "The reconstruction loss: a float64 scalar (the mean), or each cell's (float32)."}]},
         {"name": "get_marginal_ll", "op": "TRANSFORM", "query": 7, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
          "arrays": [
            {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},

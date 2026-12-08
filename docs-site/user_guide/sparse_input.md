@@ -1,0 +1,64 @@
+# Sparse input
+
+Many single-cell, text and graph datasets are mostly zeros. Estimators whose method takes sparse data read a
+sparse matrix as it is, without making it dense first, and the other estimators refuse it with an error that
+names the method.
+
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+
+## Forms
+
+A sparse matrix is passed where the dense X goes, in one of three forms:
+
+| Form | Stored arrays |
+|---|---|
+| CSR (compressed sparse row) | `data`, the column index of each value, `rows + 1` row offsets |
+| CSC (compressed sparse column) | `data`, the row index of each value, `cols + 1` column offsets |
+| COO (coordinate) | `data`, the column index and the row index of each value |
+
+Values may be float32, float64, int32 or int64, and indices int32 or int64. A matrix without values is a pattern
+matrix: every stored entry is 1, as in an unweighted graph. Indices may count from 0 or from 1. Each matrix is
+checked once (indices in range, offsets increasing) and converted where the method needs another form; nothing is
+copied when the form already fits.
+
+## In each language
+
+| Language | Sparse matrix |
+|---|---|
+| Python over the C library (`mojolearn_capi`) | any object with `format` (`"csr"`, `"csc"` or `"coo"`), `shape`, `nnz`, `data` and its index arrays, such as a SciPy sparse matrix |
+| R | the Matrix package's `dgCMatrix`, `dgRMatrix` and `dgTMatrix` and their pattern forms, read in place |
+| Julia | `SparseMatrixCSC` from SparseArrays (and its transpose, as CSR) |
+| C++ | `mojolearn::SparseMatrix` over your own arrays |
+| Rust | `SparseMatrix` (CSR, CSC or COO over your slices) |
+| Go | `mojolearn.CSR` over its three slices |
+| MATLAB and Octave | a MATLAB sparse matrix, passed in place |
+| C | a `mojolearn_sparse` descriptor with `MOJOLEARN_LAYOUT_SPARSE` in the dtype word |
+
+## What takes sparse data
+
+- **Kept sparse:** `PCA` and `TruncatedSVD`; `MultinomialNB` and `ComplementNB`; the single-cell steps
+  `Log1p`, `Arcsinh`, `TotalCountNormalizer`, `ClippedStandardScaler`, `RegressOut`, `HighlyVariableGenes` and
+  `Scrublet`; `SpectralClustering` and `DiffusionMap` on a precomputed affinity; `UMAP` on precomputed neighbor
+  distances or a precomputed graph (`graph=`); PageRank, Louvain, Leiden, PAGA and PhenoGraph on a graph;
+  `AgglomerativeClustering` with a sparse `connectivity`; and every function whose array argument is a sparse
+  matrix.
+- **Same-structure output:** `Log1p`, `Arcsinh`, `TotalCountNormalizer` and `ClippedStandardScaler` return a
+  sparse matrix with the input's structure; `HighlyVariableGenes.transform` returns a CSR matrix of the kept
+  genes.
+- **Made dense once:** the estimators that the Python package makes dense accept a sparse matrix the same way:
+  it is made dense once, up to 5e7 values, and a larger one is refused.
+
+The error for an estimator that takes no sparse data says so and names the estimator, so a dense copy is always
+your own choice.
+
+## Example
+
+In Julia, with SparseArrays loaded, a `SparseMatrixCSC` goes to the core as it is:
+
+```julia
+using Mojolearn, SparseArrays
+X = sprand(Float32, 2_000, 500, 0.05)        # cells x genes, mostly zeros
+model = PCA(n_components = 20)
+fit!(model, X)                               # the matrix is passed as it is
+model.explained_variance_ratio_
+```

@@ -29,7 +29,7 @@ Set(_FIELDS) == Set(_GENERATED_MODEL_FIELDS) ||
 
 export AbstractEstimator, Estimator, MojolearnError, attribute, fitted_digest, training_digest, mojolearn_column,
        mojolearn_version, numeric_mode_used, vendor_used, set_params!, get_params, clone_model, save_model, load_model,
-       model_format, save_state, restore_state, SavedState, MojolearnTensor, tuple_texts, DigestRecord
+       model_format, save_state, restore_state, SavedState, MojolearnTensor, tuple_texts, DigestRecord, check_result
 
 function __init__()
     _load_library()

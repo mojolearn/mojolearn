@@ -114,7 +114,10 @@ ESTIMATOR_CONSTRUCT_KEYS = {"param", "kind", "value", "cols"}
 ESTIMATOR_SAME_KEYS = {"method", "arrays", "keywords", "outputs"}
 #: (lane wire5-gen, fast-refusals WIRING (2): "gpu_identical" a case of a GPU column's IDENTICAL library only: a fast
 #: library admits what it refuses; every case runner skips it on a fast library)
-CASE_COLUMNS = {"any": 0, "gpu": 1, "gpu_identical": 2}
+#: (lane wire6, fast-kernels2's fast-only cases: "gpu_fast" a case of a GPU column's FAST library only (an identical
+#: library refuses the option it opens); "gpu_fast_cuda_hip" of a FAST NVIDIA / AMD library only (float64 on the
+#: device: Apple's fast library refuses it). capi/tests/function_smoke.c skips each, counted, elsewhere)
+CASE_COLUMNS = {"any": 0, "gpu": 1, "gpu_identical": 2, "gpu_fast": 3, "gpu_fast_cuda_hip": 4}
 FUNCTION_REQUIRED = ("name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs")
 ENTRY_KEYS = {"table", "operation", "host", "device", "layout", "addresses", "ints", "floats", "words"}
 #: core/function_call.mojo FUNCTION_LAYOUT_*
@@ -194,7 +197,10 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                "entry", "list", "per_item", "sparse", "count_axis", "bound_plus", "shape_of", "positions",
                # audit-p3-f1b THE ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / _categories / _texts): the
                # notices an I64 "result" word's bits stand for, left on the RESULT ("notices", "notice_categories")
-               "notices"} | STATE_OUTPUT_KEYS
+               "notices",
+               # lane wire6 (fast-kernels2 W2): {"array": <an input array>, "int": <an int word>}: the ARRAY output is
+               # float64 when that input is (FunctionOutputSpec.dtype_follows / dtype_word; linalg.matmul's product)
+               "dtype_follows"} | STATE_OUTPUT_KEYS
 #: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
 #: 3 UndefinedMetricWarning)
 NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
@@ -989,6 +995,14 @@ def check_output(gen, f, o, w, req, outs):
             gen.problem(w, "a per_item output's addresses and capacities are in its list's table (no pack / capacity)")
     elif dtype == "as_item":
         gen.problem(w, "dtype as_item is a per_item output's (its item's dtype)")
+    if "dtype_follows" in o:
+        # lane wire6 (fast-kernels2 W2): float64 when the named input array is float64, the dtype written into an int
+        df = o["dtype_follows"]
+        if (not isinstance(df, dict) or set(df) != {"array", "int"} or kind != "array"
+                or df.get("array") not in [x.get("name") for x in f["arrays"] if isinstance(x, dict)]
+                or not isinstance(df.get("int"), int) or isinstance(df.get("int"), bool) or df["int"] < 0):
+            gen.problem(w, "dtype_follows is {\"array\": <an array of the function>, \"int\": <the int word the entry "
+                           "reads the dtype from>}, on an array output")
     if "shape_of" in o:
         # audit-p3-f3a S-SHAPE-OF: an ARRAY output of that array's full shape, any rank
         if o["shape_of"] not in [x.get("name") for x in f["arrays"] if isinstance(x, dict)] or kind != "array" \
@@ -1711,6 +1725,8 @@ def manifest_output(f, o):
     for key in ("per_item", "count_axis", "shape_of"):
         if key in o:
             out[key] = o[key]
+    if "dtype_follows" in o:
+        out["dtype_follows"] = o["dtype_follows"]["array"]  # lane wire6: the adapter allocates the product in its dtype
     if o["kind"] == "state":
         # lane wire-gen (D3): the new state's family and class (the adapter wraps the handle as that class's object)
         out["family"] = o["family"]
@@ -2025,6 +2041,11 @@ def layout_lines(gen, i, f, abi, texts):
         if "shape_of" in o:
             # audit-p3-f3a S-SHAPE-OF (FunctionOutputSpec.shape_of: the array's index)
             out.append("    %s.shape_of = %d" % (v, [a["name"] for a in f["arrays"]].index(o["shape_of"])))
+        if "dtype_follows" in o:
+            # lane wire6 (fast-kernels2 W2; FunctionOutputSpec.dtype_follows / dtype_word)
+            out.append("    %s.dtype_follows = %d" % (v, [a["name"] for a in f["arrays"]].index(
+                o["dtype_follows"]["array"])))
+            out.append("    %s.dtype_word = %d" % (v, o["dtype_follows"]["int"]))
         for j, n in enumerate(o.get("notices", [])):
             # audit-p3-f1b ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / notice_categories / notice_texts)
             out.append("    %s.notice_bits.append(%d)" % (v, n["bit"]))
@@ -2321,9 +2342,11 @@ def load_cases(gen, functions):
         for k, c in enumerate(doc["cases"]):
             w = "%s case %d" % (where, k)
             if column == "gpu" and isinstance(c, dict):
-                if c.get("column", "gpu") not in ("gpu", "gpu_identical"):  # a GPU library's, or its identical one only
+                if c.get("column", "gpu") not in ("gpu", "gpu_identical", "gpu_fast", "gpu_fast_cuda_hip"):
+                    # a GPU library's, or one mode's (lane wire6), or the fast NVIDIA / AMD one's
                     gen.problem(w, "a case of a function_gpu_cases file is a GPU library's (\"column\": \"gpu\")")
-                c = dict(c, column="gpu")
+                # lane wire6: the case's own GPU word kept (was overwritten with "gpu", losing gpu_identical)
+                c = dict(c, column=c.get("column", "gpu"))
             if check_case(gen, c, w, paths):
                 out.append((path.name, c))
     return out

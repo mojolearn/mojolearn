@@ -3,7 +3,7 @@ function varargout = quaternion_to_euler(varargin)
 %   [angles] = mojolearn.astro.quaternion_to_euler(q, seq, degrees, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     q: an array (F32).
-%     seq: Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different (read by the entry: astro/astro_run.mojo astro_euler_seq) (str, required).
+%     seq: Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different (str, required).
 %     degrees: Return degrees (bool, default false).
 %     scalar_first: Quaternions are (w, x, y, z) (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

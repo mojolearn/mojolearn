@@ -269,7 +269,9 @@ def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) ra
     if window_bits > 15 and len(data) - start >= 18:
         var isize = mi_u32(data, len(data) - 4, False)
         if isize > 0:
-            guess = isize + 1
+            # the file's word, capped by deflate's largest ratio (1032 : 1): a forged ISIZE allocates no more than the
+            # stream can produce (the buffer still grows when a multi-member file needs it)
+            guess = min(isize + 1, 1032 * (len(data) - start) + 1024)
     # unfilled (audit-move-b): inflate writes every byte the read keeps (`out` is cut to `output_at`); a fill here was
     # one more pass over the whole decompressed volume
     var out = List[UInt8](unsafe_uninit_length=guess)

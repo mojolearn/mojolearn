@@ -9,7 +9,7 @@ skewed_chi2_sampler(..., skewedness = 1.0, n_components = 100, random_state = NU
 \arguments{
 \item{skewedness}{The kernel's skewedness parameter (default 1.0).}
 \item{n_components}{Dimension of the output feature space (default 100).}
-\item{random_state}{Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state) (default NULL).}
+\item{random_state}{Seed of the random weights; None: seed 0 (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the map runs: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

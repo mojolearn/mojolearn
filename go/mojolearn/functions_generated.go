@@ -415,7 +415,7 @@ func AstroQuaternionToEuler(q Array, opts ...Option) (Outputs, error) {
 	return fnAstroQuaternionToEuler.call([]fnArray{{"q", q, rankAsGiven}}, opts)
 }
 
-// AstroQuaternionToEulerSeq sets seq: Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different (read by the entry: astro/astro_run.mojo astro_euler_seq). Required.
+// AstroQuaternionToEulerSeq sets seq: Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different. Required.
 func AstroQuaternionToEulerSeq(v string) Option {
 	return With("seq", Str(v))
 }
@@ -1245,12 +1245,12 @@ func AstroPropagateOrbits(r0 Array, v0 Array, tEval Array, opts ...Option) (Outp
 	return fnAstroPropagateOrbits.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}}, opts)
 }
 
-// AstroPropagateOrbitsMethod sets method: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (read by the entry: astro/astro_run.mojo astro_method). Default: 'RK45'.
+// AstroPropagateOrbitsMethod sets method: The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'. Default: 'RK45'.
 func AstroPropagateOrbitsMethod(v string) Option {
 	return With("method", Str(v))
 }
 
-// AstroPropagateOrbitsForceModel sets force_model: 'two_body', 'j2', 'drag' or 'j2_drag' (astro/astro_run.mojo astro_force). Default: 'two_body'.
+// AstroPropagateOrbitsForceModel sets force_model: The force model: 'two_body', 'j2', 'drag' or 'j2_drag'. Default: 'two_body'.
 func AstroPropagateOrbitsForceModel(v string) Option {
 	return With("force_model", Str(v))
 }
@@ -1370,7 +1370,7 @@ func AstroBallisticTrajectory(r0 Array, v0 Array, tEval Array, opts ...Option) (
 	return fnAstroBallisticTrajectory.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}}, opts)
 }
 
-// AstroBallisticTrajectoryMethod sets method: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (astro/astro_run.mojo astro_method). Default: 'RK45'.
+// AstroBallisticTrajectoryMethod sets method: The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'. Default: 'RK45'.
 func AstroBallisticTrajectoryMethod(v string) Option {
 	return With("method", Str(v))
 }
@@ -1520,7 +1520,7 @@ func BayesEssRelative(v Value) Option {
 	return With("relative", v)
 }
 
-// BayesEssProb sets prob (float|int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with bayes/diagnostics.mojo ess_prob_words. Default: None.
+// BayesEssProb sets prob (float|int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Default: None.
 func BayesEssProb(v Value) Option {
 	return With("prob", v)
 }
@@ -1932,12 +1932,12 @@ func CausalComputePropensityScorePModelNone() Option {
 	return With("p_model", None())
 }
 
-// CausalComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused by the entry in the door's words. Default: False.
+// CausalComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused. Default: False.
 func CausalComputePropensityScoreCalibrateP(v bool) Option {
 	return With("calibrate_p", Bool(v))
 }
 
-// CausalComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words). Default: (0.001, 0.999).
+// CausalComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1. Default: (0.001, 0.999).
 func CausalComputePropensityScoreClipBounds(v Value) Option {
 	return With("clip_bounds", v)
 }
@@ -1967,7 +1967,7 @@ func CausalTrimPropensityMethod(v string) Option {
 	return With("method", Str(v))
 }
 
-// CausalTrimPropensityBounds sets bounds (tuple|list|array|str|None: give a Value, such as Int, Float, Str, Dict or None): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door). One of 'crump'. Default: (0.1, 0.9).
+// CausalTrimPropensityBounds sets bounds (tuple|list|array|str|None: give a Value, such as Int, Float, Str, Dict or None): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds'). One of 'crump'. Default: (0.1, 0.9).
 func CausalTrimPropensityBounds(v Value) Option {
 	return With("bounds", v)
 }
@@ -2072,7 +2072,7 @@ func CausalPerfectQiniCurve(yTrue Array, treatment Array, opts ...Option) (Outpu
 	return fnCausalPerfectQiniCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
 }
 
-// CausalPerfectQiniCurveNegativeEffect sets negative_effect: Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()). Default: True.
+// CausalPerfectQiniCurveNegativeEffect sets negative_effect: Whether the perfect ranking allows negative effects (any truthy value counts as True). Default: True.
 func CausalPerfectQiniCurveNegativeEffect(v bool) Option {
 	return With("negative_effect", Bool(v))
 }
@@ -2152,12 +2152,12 @@ func ComputePropensityScorePModelNone() Option {
 	return With("p_model", None())
 }
 
-// ComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused by the entry in the door's words. Default: False.
+// ComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused. Default: False.
 func ComputePropensityScoreCalibrateP(v bool) Option {
 	return With("calibrate_p", Bool(v))
 }
 
-// ComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words). Default: (0.001, 0.999).
+// ComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1. Default: (0.001, 0.999).
 func ComputePropensityScoreClipBounds(v Value) Option {
 	return With("clip_bounds", v)
 }
@@ -2187,7 +2187,7 @@ func TrimPropensityMethod(v string) Option {
 	return With("method", Str(v))
 }
 
-// TrimPropensityBounds sets bounds (tuple|list|array|str|None: give a Value, such as Int, Float, Str, Dict or None): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door). One of 'crump'. Default: (0.1, 0.9).
+// TrimPropensityBounds sets bounds (tuple|list|array|str|None: give a Value, such as Int, Float, Str, Dict or None): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds'). One of 'crump'. Default: (0.1, 0.9).
 func TrimPropensityBounds(v Value) Option {
 	return With("bounds", v)
 }
@@ -2292,7 +2292,7 @@ func PerfectQiniCurve(yTrue Array, treatment Array, opts ...Option) (Outputs, er
 	return fnPerfectQiniCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
 }
 
-// PerfectQiniCurveNegativeEffect sets negative_effect: Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()). Default: True.
+// PerfectQiniCurveNegativeEffect sets negative_effect: Whether the perfect ranking allows negative effects (any truthy value counts as True). Default: True.
 func PerfectQiniCurveNegativeEffect(v bool) Option {
 	return With("negative_effect", Bool(v))
 }
@@ -2509,12 +2509,12 @@ func ChemMorganFingerprint(molecules Array, opts ...Option) (Outputs, error) {
 	return fnChemMorganFingerprint.call([]fnArray{{"molecules", molecules, 2}}, opts)
 }
 
-// ChemMorganFingerprintRadius sets radius: Number of rounds (0 to 16; checked by the entry, chem/door_run.mojo chem_check_radius). Default: 2.
+// ChemMorganFingerprintRadius sets radius: Number of rounds, 0 to 16. Default: 2.
 func ChemMorganFingerprintRadius(v int64) Option {
 	return With("radius", Int(v))
 }
 
-// ChemMorganFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24 (checked by the entry). Default: 2048.
+// ChemMorganFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
 func ChemMorganFingerprintFpSize(v int64) Option {
 	return With("fp_size", Int(v))
 }
@@ -2524,7 +2524,7 @@ func ChemMorganFingerprintCount(v Value) Option {
 	return With("count", v)
 }
 
-// ChemMorganFingerprintIncludeChirality sets include_chirality (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported (refused in the door's words by the entry). Default: False.
+// ChemMorganFingerprintIncludeChirality sets include_chirality (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported; True is refused. Default: False.
 func ChemMorganFingerprintIncludeChirality(v Value) Option {
 	return With("include_chirality", v)
 }
@@ -2554,7 +2554,7 @@ func ChemPathFingerprint(molecules Array, opts ...Option) (Outputs, error) {
 	return fnChemPathFingerprint.call([]fnArray{{"molecules", molecules, 2}}, opts)
 }
 
-// ChemPathFingerprintMinPath sets min_path: Shortest path, in bonds (checked by the entry with max_path: chem_check_paths). Default: 1.
+// ChemPathFingerprintMinPath sets min_path: Shortest path, in bonds, at most max_path. Default: 1.
 func ChemPathFingerprintMinPath(v int64) Option {
 	return With("min_path", Int(v))
 }
@@ -2564,7 +2564,7 @@ func ChemPathFingerprintMaxPath(v int64) Option {
 	return With("max_path", Int(v))
 }
 
-// ChemPathFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24 (checked by the entry). Default: 2048.
+// ChemPathFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
 func ChemPathFingerprintFpSize(v int64) Option {
 	return With("fp_size", Int(v))
 }
@@ -2574,7 +2574,7 @@ func ChemPathFingerprintCount(v Value) Option {
 	return With("count", v)
 }
 
-// ChemPathFingerprintBranchedPaths sets branched_paths (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False (linear paths) is supported (refused in the door's words by the entry). Default: False.
+// ChemPathFingerprintBranchedPaths sets branched_paths (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False (linear paths) is supported; True is refused. Default: False.
 func ChemPathFingerprintBranchedPaths(v Value) Option {
 	return With("branched_paths", v)
 }
@@ -2619,17 +2619,17 @@ func ChemButinaClustering(fingerprints Array, opts ...Option) (Outputs, error) {
 	return fnChemButinaClustering.call([]fnArray{{"fingerprints", fingerprints, 2}}, opts)
 }
 
-// ChemButinaClusteringDistThresh sets dist_thresh (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest distance between neighbours, from 0 to 1 (checked by the entry). Required.
+// ChemButinaClusteringDistThresh sets dist_thresh (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest distance between neighbours, from 0 to 1. Required.
 func ChemButinaClusteringDistThresh(v Value) Option {
 	return With("dist_thresh", v)
 }
 
-// ChemButinaClusteringReordering sets reordering (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported (refused in the door's words by the entry). Default: False.
+// ChemButinaClusteringReordering sets reordering (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported; True is refused. Default: False.
 func ChemButinaClusteringReordering(v Value) Option {
 	return With("reordering", v)
 }
 
-// ChemButinaClusteringMetric sets metric: 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word). Default: 'tanimoto'.
+// ChemButinaClusteringMetric sets metric: The similarity: 'tanimoto', 'jaccard' or 'minmax'. Default: 'tanimoto'.
 func ChemButinaClusteringMetric(v string) Option {
 	return With("metric", Str(v))
 }
@@ -2654,17 +2654,17 @@ func ChemMaxminPick(fingerprints Array, opts ...Option) (Outputs, error) {
 	return fnChemMaxminPick.call([]fnArray{{"fingerprints", fingerprints, 2}}, opts)
 }
 
-// ChemMaxminPickPickSize sets pick_size: Number of fingerprints to pick, at most n_samples (checked by the entry). Required.
+// ChemMaxminPickPickSize sets pick_size: Number of fingerprints to pick, at most n_samples. Required.
 func ChemMaxminPickPickSize(v int64) Option {
 	return With("pick_size", Int(v))
 }
 
-// ChemMaxminPickFirstPicks sets first_picks (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Indices picked first, in this order (integers: a fraction is refused in operator.index's words, bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry: chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS). Default: None.
+// ChemMaxminPickFirstPicks sets first_picks (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Indices picked first, in this order; each must be a whole number. Default: None.
 func ChemMaxminPickFirstPicks(v Value) Option {
 	return With("first_picks", v)
 }
 
-// ChemMaxminPickSeed sets seed: Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed). Default: None.
+// ChemMaxminPickSeed sets seed: Seed of the first random pick; None uses 0, so calls repeat. Default: None.
 func ChemMaxminPickSeed(v int64) Option {
 	return With("seed", Int(v))
 }
@@ -2674,7 +2674,7 @@ func ChemMaxminPickSeedNone() Option {
 	return With("seed", None())
 }
 
-// ChemMaxminPickMetric sets metric: 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word). Default: 'tanimoto'.
+// ChemMaxminPickMetric sets metric: The similarity: 'tanimoto', 'jaccard' or 'minmax'. Default: 'tanimoto'.
 func ChemMaxminPickMetric(v string) Option {
 	return With("metric", Str(v))
 }
@@ -2699,7 +2699,7 @@ func ConformalSplitConformalInterval(yPred Array, yConformalize Array, yPredConf
 	return fnConformalSplitConformalInterval.call([]fnArray{{"y_pred", yPred, rank1or2}, {"y_conformalize", yConformalize, rank1or2}, {"y_pred_conformalize", yPredConformalize, rank1or2}, {"sigma", sigma, rank1or2}, {"sigma_conformalize", sigmaConformalize, rank1or2}}, opts)
 }
 
-// ConformalSplitConformalIntervalConfidenceLevel sets confidence_level (float|int|bool|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several levels give several intervals. Default: 0.9.
+// ConformalSplitConformalIntervalConfidenceLevel sets confidence_level (float|int|bool|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Target coverage, each level strictly between 0 and 1; several levels give several intervals. Default: 0.9.
 func ConformalSplitConformalIntervalConfidenceLevel(v Value) Option {
 	return With("confidence_level", v)
 }
@@ -2744,7 +2744,7 @@ func ConformalSplitConformalSetConformityScore(v string) Option {
 	return With("conformity_score", Str(v))
 }
 
-// ConformalSplitConformalSetIncludeLastLabel sets include_last_label (bool|str: give a Value, such as Int, Float, Str, Dict or None): APS / RAPS: True, False or 'randomized' (packed 1, 0, 2: conformal/classify.mojo LAST_TRUE, LAST_FALSE, LAST_RANDOMIZED). One of 'randomized'. Default: True.
+// ConformalSplitConformalSetIncludeLastLabel sets include_last_label (bool|str: give a Value, such as Int, Float, Str, Dict or None): APS / RAPS: whether the last label is included: True, False or 'randomized'. One of 'randomized'. Default: True.
 func ConformalSplitConformalSetIncludeLastLabel(v Value) Option {
 	return With("include_last_label", v)
 }
@@ -2764,7 +2764,7 @@ func ConformalSplitConformalSetLambdaReg(v Value) Option {
 	return With("lambda_reg", v)
 }
 
-// ConformalSplitConformalSetRandomState sets random_state: Seed of include_last_label='randomized' (read only then, as the door); None draws a seed from the operating system. Default: None.
+// ConformalSplitConformalSetRandomState sets random_state: Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system. Default: None.
 func ConformalSplitConformalSetRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -2878,12 +2878,12 @@ func ConformalConformalFoldsNSamples(v int64) Option {
 	return With("n_samples", Int(v))
 }
 
-// ConformalConformalFoldsNSplits sets n_splits: Between 2 and n_samples; -1 (or n_samples) is leave-one-out (checked by the entry in the door's words). Default: 5.
+// ConformalConformalFoldsNSplits sets n_splits: Between 2 and n_samples; -1 (or n_samples) is leave-one-out. Default: 5.
 func ConformalConformalFoldsNSplits(v int64) Option {
 	return With("n_splits", Int(v))
 }
 
-// ConformalConformalFoldsRandomState sets random_state: Seed of the shuffle (read only when the folds are not leave-one-out, as the door); None draws one from the operating system. Default: None.
+// ConformalConformalFoldsRandomState sets random_state: Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system. Default: None.
 func ConformalConformalFoldsRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -2948,7 +2948,7 @@ func ConformalConformalizedQuantileInterval(yPredLow Array, yPredHigh Array, yCo
 	return fnConformalConformalizedQuantileInterval.call([]fnArray{{"y_pred_low", yPredLow, rank1or2}, {"y_pred_high", yPredHigh, rank1or2}, {"y_conformalize", yConformalize, rank1or2}, {"y_pred_low_conformalize", yPredLowConformalize, rank1or2}, {"y_pred_high_conformalize", yPredHighConformalize, rank1or2}}, opts)
 }
 
-// ConformalConformalizedQuantileIntervalConfidenceLevel sets confidence_level (float|int|bool: give a Value, such as Int, Float, Str, Dict or None): One level, strictly between 0 and 1 (checked by the entry in the door's words). Default: 0.9.
+// ConformalConformalizedQuantileIntervalConfidenceLevel sets confidence_level (float|int|bool: give a Value, such as Int, Float, Str, Dict or None): One level, strictly between 0 and 1. Default: 0.9.
 func ConformalConformalizedQuantileIntervalConfidenceLevel(v Value) Option {
 	return With("confidence_level", v)
 }
@@ -4332,7 +4332,7 @@ func VarioEstimateSamplingSizeNone() Option {
 	return With("sampling_size", None())
 }
 
-// VarioEstimateSamplingSeed sets sampling_seed: Accepted and not read (the door does not read it). Default: None.
+// VarioEstimateSamplingSeed sets sampling_seed: Accepted and not used. Default: None.
 func VarioEstimateSamplingSeed(v int64) Option {
 	return With("sampling_seed", Int(v))
 }
@@ -4357,17 +4357,17 @@ func VarioEstimateLatlonNone() Option {
 	return With("latlon", None())
 }
 
-// VarioEstimateAnglesTol sets angles_tol (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol). Default: 0.39269908169872414.
+// VarioEstimateAnglesTol sets angles_tol (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest angle between a pair and a direction. Default: 0.39269908169872414.
 func VarioEstimateAnglesTol(v Value) Option {
 	return With("angles_tol", v)
 }
 
-// VarioEstimateBandwidth sets bandwidth (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13) and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4). Default: None.
+// VarioEstimateBandwidth sets bandwidth (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest distance of a pair from the direction's axis; None: none. Default: None.
 func VarioEstimateBandwidth(v Value) Option {
 	return With("bandwidth", v)
 }
 
-// VarioEstimateNoData sets no_data (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo geo_vario_check_no_data). Default: nan.
+// VarioEstimateNoData sets no_data (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Must be NaN; non-finite field values are refused. Default: nan.
 func VarioEstimateNoData(v Value) Option {
 	return With("no_data", v)
 }
@@ -4462,12 +4462,12 @@ func StandardBinsFieldShapeNone() Option {
 	return With("field_shape", None())
 }
 
-// StandardBinsMaxDist sets max_dist (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat 16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist). Default: None.
+// StandardBinsMaxDist sets max_dist (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest edge; None is a third of the diagonal of the points' bounding box. Default: None.
 func StandardBinsMaxDist(v Value) Option {
 	return With("max_dist", v)
 }
 
-// StandardBinsBinNo sets bin_no (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Checked by the entry (geo_bins_check_bin_no). Default: None.
+// StandardBinsBinNo sets bin_no (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Default: None.
 func StandardBinsBinNo(v Value) Option {
 	return With("bin_no", v)
 }
@@ -5271,7 +5271,7 @@ func ImageResizeAntiAliasingNone() Option {
 	return With("anti_aliasing", None())
 }
 
-// ImageResizeAntiAliasingSigma sets anti_aliasing_sigma (int|float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies (the door's order). Default: None.
+// ImageResizeAntiAliasingSigma sets anti_aliasing_sigma (int|float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies. Default: None.
 func ImageResizeAntiAliasingSigma(v Value) Option {
 	return With("anti_aliasing_sigma", v)
 }
@@ -5286,7 +5286,7 @@ func ImageResizeResample(v Value) Option {
 	return With("resample", v)
 }
 
-// ImageResizeBox sets box (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is no sequence is refused by the entry in the door's words at the door's point. Default: None.
+// ImageResizeBox sets box (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is not a sequence is refused. Default: None.
 func ImageResizeBox(v Value) Option {
 	return With("box", v)
 }
@@ -5723,7 +5723,7 @@ func ImageResampleToSpacingDeviceNone() Option {
 
 var fnLinalgMatmul = &function{path: "linalg.matmul"}
 
-// LinalgMatmul is linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+// LinalgMatmul is linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
 // Its arrays: a (F32/F64/I32/I64/BF16/I8); b (F32/F64/I32/I64/BF16/I8).
 // Its options: LinalgMatmulTransposeA, LinalgMatmulTransposeB, LinalgMatmulOut, LinalgMatmulIdentical, LinalgMatmulDevice.
 // It returns the function's outputs by name: product (array).
@@ -5741,7 +5741,7 @@ func LinalgMatmulTransposeB(v bool) Option {
 	return With("transpose_b", Bool(v))
 }
 
-// LinalgMatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). Python's destination buffer: in C, the dst of the output product. Default: None.
+// LinalgMatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
 func LinalgMatmulOut(a Array) Option {
 	return Dst("product", a)
 }
@@ -5885,7 +5885,7 @@ func LinalgMatmulBf16TransposeB(v bool) Option {
 	return With("transpose_b", Bool(v))
 }
 
-// LinalgMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). Python's destination buffer: in C, the dst of the output product. Default: None.
+// LinalgMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
 func LinalgMatmulBf16Out(a Array) Option {
 	return Dst("product", a)
 }
@@ -6194,7 +6194,7 @@ func LinalgFastMatmulFusedTransposeB(v bool) Option {
 	return With("transpose_b", Bool(v))
 }
 
-// LinalgFastMatmulFusedOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). Python's destination buffer: in C, the dst of the output product. Default: None.
+// LinalgFastMatmulFusedOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
 func LinalgFastMatmulFusedOut(a Array) Option {
 	return Dst("product", a)
 }
@@ -6263,7 +6263,7 @@ func LinalgFastMatmulBf16TransposeB(v bool) Option {
 	return With("transpose_b", Bool(v))
 }
 
-// LinalgFastMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). Python's destination buffer: in C, the dst of the output product. Default: None.
+// LinalgFastMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
 func LinalgFastMatmulBf16Out(a Array) Option {
 	return Dst("product", a)
 }
@@ -6288,7 +6288,7 @@ func MatmulTransposeB(v bool) Option {
 	return With("transpose_b", Bool(v))
 }
 
-// MatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). Python's destination buffer: in C, the dst of the output product. Default: None.
+// MatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
 func MatmulOut(a Array) Option {
 	return Dst("product", a)
 }
@@ -7956,14 +7956,14 @@ func McriskStressTestDeviceNone() Option {
 
 var fnAdaptersMedimageReadImage = &function{path: "adapters.medimage.read_image"}
 
-// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 // Its options: AdaptersMedimageReadImageSource, AdaptersMedimageReadImageSliceAxis.
 // It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
 func AdaptersMedimageReadImage(opts ...Option) (Outputs, error) {
 	return fnAdaptersMedimageReadImage.call(nil, opts)
 }
 
-// AdaptersMedimageReadImageSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A NIfTI file, or a DICOM series: a directory of its files, a list of the files, or one .dcm file. Required.
+// AdaptersMedimageReadImageSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file. Required.
 func AdaptersMedimageReadImageSource(v Value) Option {
 	return With("source", v)
 }
@@ -7975,14 +7975,14 @@ func AdaptersMedimageReadImageSliceAxis(v int64) Option {
 
 var fnAdaptersMedimageReadMask = &function{path: "adapters.medimage.read_mask"}
 
-// AdaptersMedimageReadMask is adapters.medimage.read_mask: Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+// AdaptersMedimageReadMask is adapters.medimage.read_mask: Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
 // Its options: AdaptersMedimageReadMaskSource, AdaptersMedimageReadMaskSliceAxis.
 // It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
 func AdaptersMedimageReadMask(opts ...Option) (Outputs, error) {
 	return fnAdaptersMedimageReadMask.call(nil, opts)
 }
 
-// AdaptersMedimageReadMaskSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A NIfTI file or a DICOM series, as for read_image. Required.
+// AdaptersMedimageReadMaskSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A volume file or a DICOM series, as for read_image. Required.
 func AdaptersMedimageReadMaskSource(v Value) Option {
 	return With("source", v)
 }
@@ -8058,7 +8058,7 @@ func AdaptersMedimageReadPairsDeviceNone() Option {
 
 var fnAdaptersMedimageWriteNifti = &function{path: "adapters.medimage.write_nifti"}
 
-// AdaptersMedimageWriteNifti is adapters.medimage.write_nifti: Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file: the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Returns path.
+// AdaptersMedimageWriteNifti is adapters.medimage.write_nifti: Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
 // Its arrays: labels (I32/I64/U8/F32/F64).
 // Its options: AdaptersMedimageWriteNiftiLike, AdaptersMedimageWriteNiftiPath, AdaptersMedimageWriteNiftiDtype.
 // It returns the function's outputs by name: path (data).
@@ -8066,7 +8066,7 @@ func AdaptersMedimageWriteNifti(labels Array, opts ...Option) (Outputs, error) {
 	return fnAdaptersMedimageWriteNifti.call([]fnArray{{"labels", labels, rankAsGiven}}, opts)
 }
 
-// AdaptersMedimageWriteNiftiLike sets like: The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file). Required.
+// AdaptersMedimageWriteNiftiLike sets like: The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file). Required.
 func AdaptersMedimageWriteNiftiLike(v int64) Option {
 	return With("like", Int(v))
 }
@@ -8088,7 +8088,7 @@ func AdaptersMedimageWriteNiftiDtypeNone() Option {
 
 var fnAdaptersMedimageWriteDicom = &function{path: "adapters.medimage.write_dicom"}
 
-// AdaptersMedimageWriteDicom is adapters.medimage.write_dicom: Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.
+// AdaptersMedimageWriteDicom is adapters.medimage.write_dicom: Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
 // Its arrays: labels (I32/I64/U8/F32/F64).
 // Its options: AdaptersMedimageWriteDicomLike, AdaptersMedimageWriteDicomDirectory, AdaptersMedimageWriteDicomSeriesDescription.
 // It returns the function's outputs by name: files (data).
@@ -9661,7 +9661,7 @@ func MetricsMeanPinballLoss(yTrue Array, yPred Array, sampleWeight Array, opts .
 	return fnMetricsMeanPinballLoss.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
 
-// MetricsMeanPinballLossAlpha sets alpha (float|int: give a Value, such as Int, Float, Str, Dict or None): The quantile, in [0, 1] (read before the targets, as the door's _check_alpha). Default: 0.5.
+// MetricsMeanPinballLossAlpha sets alpha (float|int: give a Value, such as Int, Float, Str, Dict or None): The quantile, in [0, 1] (checked before the targets). Default: 0.5.
 func MetricsMeanPinballLossAlpha(v Value) Option {
 	return With("alpha", v)
 }
@@ -9771,7 +9771,7 @@ func MetricsD2PinballScore(yTrue Array, yPred Array, sampleWeight Array, opts ..
 	return fnMetricsD2PinballScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
 
-// MetricsD2PinballScoreAlpha sets alpha (float|int: give a Value, such as Int, Float, Str, Dict or None): The quantile, in [0, 1] (read before the targets, as the door's _check_alpha). Default: 0.5.
+// MetricsD2PinballScoreAlpha sets alpha (float|int: give a Value, such as Int, Float, Str, Dict or None): The quantile, in [0, 1] (checked before the targets). Default: 0.5.
 func MetricsD2PinballScoreAlpha(v Value) Option {
 	return With("alpha", v)
 }
@@ -9811,7 +9811,7 @@ func MetricsDcgScore(yTrue Array, yScore Array, sampleWeight Array, opts ...Opti
 	return fnMetricsDcgScore.call([]fnArray{{"y_true", yTrue, 2}, {"y_score", yScore, 2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
 
-// MetricsDcgScoreK sets k (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Only the k highest scores count (None: all; int(k) of the value, as the door). Default: None.
+// MetricsDcgScoreK sets k (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Only the k highest scores count (None: all; the value truncated to an integer). Default: None.
 func MetricsDcgScoreK(v Value) Option {
 	return With("k", v)
 }
@@ -9856,7 +9856,7 @@ func MetricsNdcgScore(yTrue Array, yScore Array, sampleWeight Array, opts ...Opt
 	return fnMetricsNdcgScore.call([]fnArray{{"y_true", yTrue, 2}, {"y_score", yScore, 2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
 
-// MetricsNdcgScoreK sets k (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Only the k highest scores count (None: all; int(k) of the value, as the door). Default: None.
+// MetricsNdcgScoreK sets k (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Only the k highest scores count (None: all; the value truncated to an integer). Default: None.
 func MetricsNdcgScoreK(v Value) Option {
 	return With("k", v)
 }
@@ -10836,7 +10836,7 @@ func MetricsClassLikelihoodRatios(yTrue Array, yPred Array, labels Array, sample
 	return fnMetricsClassLikelihoodRatios.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"labels", labels, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
 
-// MetricsClassLikelihoodRatiosReplaceUndefinedBy sets replace_undefined_by (float|dict: give a Value, such as Int, Float, Str, Dict or None): The value of an undefined ratio: np.nan or 1.0 (a dict is not served by the C library yet). Default: nan.
+// MetricsClassLikelihoodRatiosReplaceUndefinedBy sets replace_undefined_by (float|dict: give a Value, such as Int, Float, Str, Dict or None): The value of an undefined ratio: np.nan or 1.0. Default: nan.
 func MetricsClassLikelihoodRatiosReplaceUndefinedBy(v Value) Option {
 	return With("replace_undefined_by", v)
 }
@@ -13444,11 +13444,11 @@ func ClipGradNormDeviceNone() Option {
 var fnCrossEntropy = &function{path: "cross_entropy"}
 
 // CrossEntropy is cross_entropy: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
-// Its arrays: logits (F32); targets (I32).
+// Its arrays: logits (F32); targets (I32); weight (F32, nil: not given).
 // Its options: CrossEntropyIgnoreIndex, CrossEntropyReduction, CrossEntropyLabelSmoothing, CrossEntropyNumItems, CrossEntropyReturnGrad, CrossEntropyNumericMode, CrossEntropyDevice.
 // It returns the function's outputs by name: loss (data), dlogits (data).
-func CrossEntropy(logits Array, targets Array, opts ...Option) (Outputs, error) {
-	return fnCrossEntropy.call([]fnArray{{"logits", logits, rankAsGiven}, {"targets", targets, rankAsGiven}}, opts)
+func CrossEntropy(logits Array, targets Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnCrossEntropy.call([]fnArray{{"logits", logits, rankAsGiven}, {"targets", targets, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
 // CrossEntropyIgnoreIndex sets ignore_index: Targets equal to this are ignored. Default: -100.
@@ -13656,7 +13656,7 @@ func OptimizeSolveQpCheckTermination(v int64) Option {
 	return With("check_termination", Int(v))
 }
 
-// OptimizeSolveQpPolish sets polish: Must be False (refused by the entry in the door's words). Default: False.
+// OptimizeSolveQpPolish sets polish: Must be False; True is refused. Default: False.
 func OptimizeSolveQpPolish(v bool) Option {
 	return With("polish", Bool(v))
 }
@@ -13716,7 +13716,7 @@ func OptimizeLinprogX0(v Value) Option {
 	return With("x0", v)
 }
 
-// OptimizeLinprogIntegrality sets integrality: None or 0 (the entry refuses any other int in the door's words). Default: None.
+// OptimizeLinprogIntegrality sets integrality: None or 0; any other value is refused. Default: None.
 func OptimizeLinprogIntegrality(v int64) Option {
 	return With("integrality", Int(v))
 }
@@ -13766,7 +13766,7 @@ func OptimizeMinimizeFunNone() Option {
 	return With("fun", None())
 }
 
-// OptimizeMinimizeArgs2 sets args_2: Python's args[2]: logistic's alpha. Default: None.
+// OptimizeMinimizeArgs2 sets args_2: The third of args: logistic's alpha. Default: None.
 func OptimizeMinimizeArgs2(v float64) Option {
 	return With("args_2", Float(v))
 }
@@ -13806,7 +13806,7 @@ func OptimizeMinimizeOptions(v Value) Option {
 	return With("options", v)
 }
 
-// OptimizeMinimizeUserObjective sets user_objective: Python's fun=UserObjective(program): a UserObjective state handle (core/schema/optimize_objective.json: the saved program it names, lowered once when it is made; spec 5.3). Give fun=None with it. Default: None.
+// OptimizeMinimizeUserObjective sets user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it. Default: None.
 func OptimizeMinimizeUserObjective(v Estimator) Option {
 	return With("user_objective", Nested(v))
 }
@@ -13957,7 +13957,7 @@ func ParallelClassicalFitKmeansDevices(v Value) Option {
 
 var fnParallelClassicalFitCoordinateDescent = &function{path: "parallel_classical.fit_coordinate_descent"}
 
-// ParallelClassicalFitCoordinateDescent is parallel_classical.fit_coordinate_descent: Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+// ParallelClassicalFitCoordinateDescent is parallel_classical.fit_coordinate_descent: Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
 // Its arrays: x (F32); y (labels).
 // Its options: ParallelClassicalFitCoordinateDescentEstimator, ParallelClassicalFitCoordinateDescentDevices.
 // It returns the function's outputs by name: .
@@ -14511,7 +14511,7 @@ func ParallelEnsembleScoreIsolationForest(x Array, opts ...Option) (Outputs, err
 	return fnParallelEnsembleScoreIsolationForest.call([]fnArray{{"X", x, 2}}, opts)
 }
 
-// ParallelEnsembleScoreIsolationForestEstimator sets estimator: An IsolationForest fitted in the identical numeric mode (its state handle). Required.
+// ParallelEnsembleScoreIsolationForestEstimator sets estimator: A fitted IsolationForest (its state handle). Required.
 func ParallelEnsembleScoreIsolationForestEstimator(v Estimator) Option {
 	return With("estimator", Nested(v))
 }
@@ -14794,7 +14794,7 @@ func ParallelGraphTransformUmap(x Array, opts ...Option) (Outputs, error) {
 	return fnParallelGraphTransformUmap.call([]fnArray{{"X", x, 2}}, opts)
 }
 
-// ParallelGraphTransformUmapEstimator sets estimator: A UMAP fitted in the identical numeric mode (its state handle). Required.
+// ParallelGraphTransformUmapEstimator sets estimator: A fitted UMAP (its state handle). Required.
 func ParallelGraphTransformUmapEstimator(v Estimator) Option {
 	return With("estimator", Nested(v))
 }
@@ -14884,7 +14884,7 @@ func ParallelPreprocessingTransformScalerDevices(v Value) Option {
 	return With("devices", v)
 }
 
-// ParallelPreprocessingTransformScalerColumnsPerShard sets columns_per_shard: Admitted as Python admits it; the C library cuts the work by rows (every element's answer is the same either way). Default: 16.
+// ParallelPreprocessingTransformScalerColumnsPerShard sets columns_per_shard: Accepted for compatibility; the work is split by rows, and every element's answer is the same either way. Default: 16.
 func ParallelPreprocessingTransformScalerColumnsPerShard(v int64) Option {
 	return With("columns_per_shard", Int(v))
 }
@@ -14924,7 +14924,7 @@ func PdeHeatDx(v Value) Option {
 	return With("dx", v)
 }
 
-// PdeHeatBc sets bc: 'periodic', 'dirichlet' or 'neumann' (read by the entry: pde/pde_run.mojo pde_bc_code). Default: 'periodic'.
+// PdeHeatBc sets bc: The boundary condition: 'periodic', 'dirichlet' or 'neumann'. Default: 'periodic'.
 func PdeHeatBc(v string) Option {
 	return With("bc", Str(v))
 }
@@ -14934,7 +14934,7 @@ func PdeHeatBcValue(v float64) Option {
 	return With("bc_value", Float(v))
 }
 
-// PdeHeatMethod sets method: 'explicit', 'jacobi' or 'cg' (pde/pde_run.mojo pde_heat_scheme). Default: 'explicit'.
+// PdeHeatMethod sets method: The time scheme: 'explicit', 'jacobi' or 'cg'. Default: 'explicit'.
 func PdeHeatMethod(v string) Option {
 	return With("method", Str(v))
 }
@@ -14994,7 +14994,7 @@ func PdeAdvectionBcValue(v float64) Option {
 	return With("bc_value", Float(v))
 }
 
-// PdeAdvectionScheme sets scheme: 'upwind' or 'lax-wendroff' (pde/pde_run.mojo pde_adv_scheme). Default: 'upwind'.
+// PdeAdvectionScheme sets scheme: The scheme: 'upwind' or 'lax-wendroff'. Default: 'upwind'.
 func PdeAdvectionScheme(v string) Option {
 	return With("scheme", Str(v))
 }
@@ -15104,7 +15104,7 @@ func PdeShallowWaterGrav(v float64) Option {
 	return With("grav", Float(v))
 }
 
-// PdeShallowWaterBc sets bc: 'periodic', 'wall' or 'extrap' (Clawpack's names; pde/pde_run.mojo pde_sw_bc_code). Default: 'periodic'.
+// PdeShallowWaterBc sets bc: The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names). Default: 'periodic'.
 func PdeShallowWaterBc(v string) Option {
 	return With("bc", Str(v))
 }
@@ -15246,7 +15246,7 @@ func PharmacometricsVpcCi(v *Matrix[float64]) Option {
 	return With("ci", MatrixValue(v))
 }
 
-// PharmacometricsVpcPredCorr sets pred_corr: Prediction-corrected VPC (needs pred); an exact bool, as the door's _pm_bool. Default: False.
+// PharmacometricsVpcPredCorr sets pred_corr: Prediction-corrected VPC (needs pred); an exact bool. Default: False.
 func PharmacometricsVpcPredCorr(v bool) Option {
 	return With("pred_corr", Bool(v))
 }
@@ -15331,7 +15331,7 @@ func PharmacometricsNpdeCensMethod(v string) Option {
 	return With("cens_method", Str(v))
 }
 
-// PharmacometricsNpdeTies sets ties: True (an exact bool, as the door's _pm_bool). Default: True.
+// PharmacometricsNpdeTies sets ties: True (an exact bool). Default: True.
 func PharmacometricsNpdeTies(v bool) Option {
 	return With("ties", Bool(v))
 }
@@ -15600,7 +15600,7 @@ func PharmadevDrm(dose Array, response Array, curveid Array, weights Array, star
 	return fnPharmadevDrm.call([]fnArray{{"dose", dose, 1}, {"response", response, 1}, {"curveid", curveid, 1}, {"weights", weights, 1}, {"start", start, rank1or2}}, opts)
 }
 
-// PharmadevDrmFct sets fct: The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (lent to the entry, which reads it after the columns as the door does). Default: 'LL.4'.
+// PharmadevDrmFct sets fct: The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (checked after the data columns). Default: 'LL.4'.
 func PharmadevDrmFct(v string) Option {
 	return With("fct", Str(v))
 }
@@ -16581,7 +16581,7 @@ func ResamplePermutationTest(x Array, y Array, opts ...Option) (Outputs, error) 
 	return fnResamplePermutationTest.call([]fnArray{{"x", x, 1}, {"y", y, 1}}, opts)
 }
 
-// ResamplePermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one), checked by the entry from the lent text. One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'diff_means'.
+// ResamplePermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one). One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'diff_means'.
 func ResamplePermutationTestStatistic(v Value) Option {
 	return With("statistic", v)
 }
@@ -16616,7 +16616,7 @@ func ResamplePermutationTestNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-// ResamplePermutationTestPermutationType sets permutation_type: 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), read first, as the door. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
+// ResamplePermutationTestPermutationType sets permutation_type: 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
 func ResamplePermutationTestPermutationType(v string) Option {
 	return With("permutation_type", Str(v))
 }
@@ -16645,7 +16645,7 @@ func ResampleMonteCarloIntegrateIntegrand(v Value) Option {
 	return With("integrand", v)
 }
 
-// ResampleMonteCarloIntegrateLower sets lower (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Lower corner of the box, 2 values (their count is checked by the entry in the door's words; each is rounded to float32). Required.
+// ResampleMonteCarloIntegrateLower sets lower (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Lower corner of the box, 2 values (each rounded to float32). Required.
 func ResampleMonteCarloIntegrateLower(v Value) Option {
 	return With("lower", v)
 }
@@ -16714,7 +16714,7 @@ func ResampleResampleIndicesNSamplesNone() Option {
 	return With("n_samples", None())
 }
 
-// ResampleResampleIndicesReplace sets replace: Draw with replacement (Python's truthiness, as the door). Default: True.
+// ResampleResampleIndicesReplace sets replace: Draw with replacement (any truthy value counts as True). Default: True.
 func ResampleResampleIndicesReplace(v bool) Option {
 	return With("replace", Bool(v))
 }
@@ -20082,7 +20082,7 @@ func SelectDS(v int64) Option {
 	return With("s", Int(v))
 }
 
-// SelectDDMax sets d_max: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words). Default: None.
+// SelectDDMax sets d_max: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D. Default: None.
 func SelectDDMax(v int64) Option {
 	return With("d_max", Int(v))
 }
@@ -20765,8 +20765,8 @@ type VerifyRow struct {
 // Verify verifies this library's bits: every estimator and function lane of the core's verify runs on its
 // small fixture, and the core compares its digest with the one reference recorded for the lane (the same
 // on every device in identical mode). With tamper, each lane's first input word is changed by one unit in
-// its last place first. One row per lane; Outcome is "matched", "differs", "owed", "refused" or
-// "not_on_column". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it
+// its last place first. One row per lane; Outcome is "matched", "differs", "owed", "refused",
+// "not_on_column" or "unstable". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it
 // is not verified.
 func Verify(tamper bool) ([]VerifyRow, error) {
 	flags := int64(0)

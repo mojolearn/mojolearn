@@ -1,0 +1,12 @@
+diff --git a/core/resample_intervals.mojo b/core/resample_intervals.mojo
+--- a/core/resample_intervals.mojo
++++ b/core/resample_intervals.mojo
+@@ -630,7 +630,7 @@
+             # fast-kernels2 (2026-12-07): SciPy's `_bca_interval` computes
+             # num / den**1.5 = 0/0 = NaN (DegenerateDataWarning) and goes on;
+             # `bca_interval`'s fast arm turns the NaN level into NaN ends
+-            return canonicalize_nan(Float32(0.0) / Float32(0.0))
++            return Float32(0.0)  # SABOTAGE fk2-bca-nan (lane fast-kernels2, 2026-12-07): a fast 0/0 acceleration answers 0 instead of SciPy's NaN
+         raise Error(
+             "bootstrap: the BCa acceleration is 0/0 -- every leave-one-out"
+             " statistic is identical, so the sample is constant under this"

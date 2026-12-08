@@ -5,7 +5,7 @@ function varargout = dcg_score(varargin)
 %     y_true: an array (F32).
 %     y_score: an array (F32).
 %     sample_weight: an array (F32), optional.
-%     k: Only the k highest scores count (None: all; int(k) of the value, as the door) (int|float|bool|None, default null).
+%     k: Only the k highest scores count (None: all; the value truncated to an integer) (int|float|bool|None, default null).
 %     log_base: Base of the logarithm of the discount (> 0, not 1) (int|float, default 2).
 %     ignore_ties: True: ties in y_score are not averaged (faster) (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

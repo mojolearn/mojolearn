@@ -14,7 +14,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 807385705447266470LL;
+inline constexpr std::int64_t schema_hash = 61188136920747874LL;
 
 struct Fixture {
     const char *name;
@@ -3893,6 +3893,9 @@ inline constexpr float function_143_0_a1[] = {3.0f, 4.0f};
 inline constexpr double function_143_0_e0[] = {11.0};
 inline constexpr float function_143_1_a0[] = {1.0f, 2.0f, 3.0f, 4.0f};
 inline constexpr float function_143_1_a1[] = {5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr double function_143_2_a0[] = {1.0, 2.0, 3.0, 4.0};
+inline constexpr double function_143_2_a1[] = {5.0, 6.0, 7.0, 8.0};
+inline constexpr double function_143_2_e0[] = {19.0, 22.0, 43.0, 50.0};
 inline constexpr double function_145_0_e0[] = {1.0};
 inline constexpr double function_145_0_e1[] = {62.0};
 inline constexpr double function_145_0_e2[] = {1.0};
@@ -4704,6 +4707,10 @@ inline constexpr std::int32_t function_357_0_a1[] = {std::int32_t(0)};
 inline constexpr double function_357_0_e0[] = {0.6931471805599453};
 inline constexpr float function_357_1_a0[] = {0.0f, 0.0f};
 inline constexpr std::int32_t function_357_1_a1[] = {std::int32_t(0)};
+inline constexpr float function_357_2_a0[] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+inline constexpr std::int32_t function_357_2_a1[] = {std::int32_t(0), std::int32_t(2)};
+inline constexpr float function_357_2_a2[] = {1.0f, 2.0f, 3.0f};
+inline constexpr double function_357_2_e0[] = {1.0986122886681098};
 inline constexpr float function_358_0_a0[] = {1.0f, 3.0f};
 inline constexpr double function_358_0_e0[] = {-1.0, 1.0};
 inline constexpr float function_359_0_a0[] = {1.0f, 1.0f, 1.0f};
@@ -5018,6 +5025,8 @@ inline constexpr double function_436_0_a0[] = {1.0, 2.0, 3.0, 4.0};
 inline constexpr double function_436_0_e0[] = {2.5};
 inline constexpr double function_436_1_a0[] = {1.0, 2.0, 3.0};
 inline constexpr double function_436_1_a1[] = {4.0, 5.0};
+inline constexpr double function_436_2_a0[] = {1.0, 2.0, 2.0, 2.0, 3.0, 2.0};
+inline constexpr double function_436_2_e0[] = {std::numeric_limits<double>::quiet_NaN()};
 inline constexpr double function_437_0_a0[] = {1.0, 2.0, 3.0};
 inline constexpr double function_437_0_a1[] = {4.0, 5.0, 6.0};
 inline constexpr double function_437_0_e0[] = {-3.0};
@@ -5902,7 +5911,8 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "out", mojolearn::Value(std::int64_t(1LL)), "TypeError: mojolearn core C API: matmul(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value",
                                 true, 2,
                                 {FunctionCase{"the definition with transpose_b (OP_NT, _linalg_impl.py:247-253): [[1, 2]] @ [[3, 4]].T = [[11]]", mojolearn::Keywords{{"transpose_b", mojolearn::Value(true)}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F32, 1LL, 2LL, function_143_0_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F32, 1LL, 2LL, function_143_0_a1, {}}}, {FunctionExpect{"product", function_143_0_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"bindings/linalg_ops_lowbit_door.mojo:406-414 lin_matmul_op (both transposes refused)", mojolearn::Keywords{{"transpose_a", mojolearn::Value(true)}, {"transpose_b", mojolearn::Value(true)}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F32, 2LL, 2LL, function_143_1_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F32, 2LL, 2LL, function_143_1_a1, {}}}, {}, "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."}}});
+                                 FunctionCase{"bindings/linalg_ops_lowbit_door.mojo:406-414 lin_matmul_op (both transposes refused)", mojolearn::Keywords{{"transpose_a", mojolearn::Value(true)}, {"transpose_b", mojolearn::Value(true)}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F32, 2LL, 2LL, function_143_1_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F32, 2LL, 2LL, function_143_1_a1, {}}}, {}, "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."},
+                                 FunctionCase{"[[1,2],[3,4]] @ [[5,6],[7,8]] in float64", mojolearn::Keywords{{"identical", mojolearn::Value(false)}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 2LL, 2LL, function_143_2_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 2LL, function_143_2_a1, {}}}, {FunctionExpect{"product", function_143_2_e0, 4, 0.0, nullptr, MOJOLEARN_DTYPE_F64, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"linalg.numeric_mode", nullptr, false, "TypeError: numeric_mode() got an unexpected keyword argument 'bogus'",
                                 false, nullptr, mojolearn::Value(), nullptr,
                                 true, 0,
@@ -6856,7 +6866,8 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "reduction", mojolearn::Value("avg"), "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'",
                                 true, 2,
                                 {FunctionCase{"torch's cross_entropy of equal logits [[0, 0]] for target 0: log 2 = 0.6931471805599453 (the float32 loss widened: within 1e-6)", mojolearn::Keywords{}, {FunctionArray{"logits", MOJOLEARN_DTYPE_F32, 1LL, 2LL, function_357_0_a0, {}}, FunctionArray{"targets", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_357_0_a1, {}}}, {FunctionExpect{"loss", function_357_0_e0, 1, 1e-06, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"bindings/training_cross_entropy_native_door.mojo:100 (reduction='none' with return_grad)", mojolearn::Keywords{{"reduction", mojolearn::Value("none")}, {"return_grad", mojolearn::Value(true)}}, {FunctionArray{"logits", MOJOLEARN_DTYPE_F32, 1LL, 2LL, function_357_1_a0, {}}, FunctionArray{"targets", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_357_1_a1, {}}}, {}, "NotImplementedError: cross_entropy reduction='none' has no backward"}}});
+                                 FunctionCase{"bindings/training_cross_entropy_native_door.mojo:100 (reduction='none' with return_grad)", mojolearn::Keywords{{"reduction", mojolearn::Value("none")}, {"return_grad", mojolearn::Value(true)}}, {FunctionArray{"logits", MOJOLEARN_DTYPE_F32, 1LL, 2LL, function_357_1_a0, {}}, FunctionArray{"targets", MOJOLEARN_DTYPE_I32, 1LL, 0LL, function_357_1_a1, {}}}, {}, "NotImplementedError: cross_entropy reduction='none' has no backward"},
+                                 FunctionCase{"torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3", mojolearn::Keywords{{"reduction", mojolearn::Value("mean")}}, {FunctionArray{"logits", MOJOLEARN_DTYPE_F32, 2LL, 3LL, function_357_2_a0, {}}, FunctionArray{"targets", MOJOLEARN_DTYPE_I32, 2LL, 0LL, function_357_2_a1, {}}, FunctionArray{"weight", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_357_2_a2, {}}}, {FunctionExpect{"loss", function_357_2_e0, 1, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"layer_norm_forward", nullptr, false, "TypeError: layer_norm_forward() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value(true), "ValueError: device must be 'gpu', 'cpu' or None, got True",
                                 true, 1,
@@ -7232,7 +7243,8 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "statistic", mojolearn::Value("median"), "mojolearn bootstrap: statistic must be one of ['diff_means', 'mean', 'pearson', 'quantile', 'std', 'trimmed_mean'], got 'median'",
                                 true, 1,
                                 {FunctionCase{"bindings/mojolearn/resample.py:74 (point_estimate: the statistic on the original sample): mean of [1, 2, 3, 4] = 2.5", mojolearn::Keywords{{"n_resamples", mojolearn::Value(std::int64_t(9LL))}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_436_0_a0, {}}}, {FunctionExpect{"point_estimate", function_436_0_e0, 1, 1e-06, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"bindings/linalg_ops_resample_door.mojo:248-250 (the unpaired arm's statistic by name; data=(x, y), paired=False)", mojolearn::Keywords{{"statistic", mojolearn::Value("mean")}, {"paired", mojolearn::Value(false)}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_436_1_a0, {}}, FunctionArray{"data", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_436_1_a1, {}}}, {}, "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"}}});
+                                 FunctionCase{"bindings/linalg_ops_resample_door.mojo:248-250 (the unpaired arm's statistic by name; data=(x, y), paired=False)", mojolearn::Keywords{{"statistic", mojolearn::Value("mean")}, {"paired", mojolearn::Value(false)}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_436_1_a0, {}}, FunctionArray{"data", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_436_1_a1, {}}}, {}, "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"},
+                                 FunctionCase{"SciPy: pearsonr over a constant column is NaN (the canonical NaN)", mojolearn::Keywords{{"statistic", mojolearn::Value("pearson")}, {"method", mojolearn::Value("BCa")}, {"n_resamples", mojolearn::Value(std::int64_t(9LL))}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F64, 3LL, 2LL, function_436_2_a0, {}}}, {FunctionExpect{"point_estimate", function_436_2_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"resample.permutation_test", nullptr, false, "TypeError: permutation_test() got an unexpected keyword argument 'bogus'",
                                 true, "permutation_type", mojolearn::Value("pairings"), "mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)",
                                 true, 1,

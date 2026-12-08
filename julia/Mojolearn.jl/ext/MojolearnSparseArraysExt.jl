@@ -3,16 +3,16 @@
 # MojolearnSparseArraysExt: Julia's standard sparse matrix (SparseArrays, a stdlib) as an X the core reads sparse (ABI 10,
 # decision (g); capi/mojolearn_core.h `mojolearn_sparse`). Loaded by Julia only when SparseArrays is loaded too (an
 # optional integration: Mojolearn itself depends on nothing but Libdl). It adds one method to the runtime's
-# `_sparse_descriptor` (src/runtime.jl), which a method whose inputs carry MOJOLEARN_INPUT_SPARSE asks; every other
-# method copies a sparse X once into a dense Matrix (the copy rule).
+# `_sparse_descriptor` (src/runtime.jl), asked for every X: a method whose inputs carry MOJOLEARN_INPUT_SPARSE takes
+# it sparse, every other with MOJOLEARN_SPARSE_DENSIFY (ABI 14: the core makes it dense, never this package).
 #
 #   SparseMatrixCSC A                 MOJOLEARN_SPARSE_CSC of A: pointers A.colptr (cols + 1), indices A.rowval
 #   transpose(A) / adjoint(A) (real)  MOJOLEARN_SPARSE_CSR of the logical matrix A': pointers and indices the same
 #                                     arrays (the CSC arrays of A are the CSR arrays of its transpose)
 #
 # Indices and pointers count from 1 (MOJOLEARN_SPARSE_ONE_BASED). Values of Float32 / Float64 / Int32 / Int64 and
-# indices of Int32 / Int64 are passed by pointer, never copied; a value or index of another type is copied ONCE into
-# Float64 / Int64. Canonical form is not promised (the core makes its ascending scan): a SparseMatrixCSC built by hand
+# indices of Int32 / Int64 are passed by pointer, never copied; a value or index of another type is refused in words
+# (the descriptor takes no strided form). Canonical form is not promised (the core makes its ascending scan): a SparseMatrixCSC built by hand
 # need not be sorted.
 module MojolearnSparseArraysExt
 
@@ -23,10 +23,14 @@ using LinearAlgebra: Transpose, Adjoint
 const M = Mojolearn
 const _Accepted = Union{Float32,Float64,Int32,Int64}
 
+# ABI 14 (lane adapters2; NOT_IN_CORE row 2): the sparse descriptor takes its parts by pointer and no strided form, so a
+# value or index of another type is refused in words, never converted here
 _values(v::Vector{T}) where {T<:_Accepted} = v
-_values(v::AbstractVector) = Vector{Float64}(v)
+_values(v::AbstractVector) = throw(ArgumentError("a sparse matrix's values are Float32, Float64, Int32 or Int64 (got " *
+                                                 "$(eltype(v))): the core's sparse descriptor takes them as they are"))
 _indices(v::Vector{T}) where {T<:Union{Int32,Int64}} = v
-_indices(v::AbstractVector) = Vector{Int64}(v)
+_indices(v::AbstractVector) = throw(ArgumentError("a sparse matrix's indices are Int32 or Int64 (got $(eltype(v))): " *
+                                                  "the core's sparse descriptor takes them as they are"))
 
 function _hold(A::SparseMatrixCSC, layout::Int64, rows::Int, cols::Int)
     data = _values(A.nzval)

@@ -24,7 +24,7 @@
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result."},
         {"name": "alpha", "type": "number", "default": 0.05, "pack": {"word": 1}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-         "stage": "fit", "value": "float", "doc": "The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data, as the door).",
+         "stage": "fit", "value": "float", "doc": "The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data).",
          "note": "The range (lifelines' `0 < alpha <= 1`, \"ValueError: KaplanMeierFitter: alpha parameter must be between 0 and 1.\") is the member's (survival/survival_member.mojo `surv_alpha_check`), after the data, where the door checks it; fit(alpha=...) replaces it for one fit."},
         {"name": "label", "type": "union", "default": null, "pack": {"count_tail": 4},
          "forms": [{"accept": "none", "words": {"3": 0}}, {"accept": "text", "words": {"3": 1}}],
@@ -194,7 +194,7 @@
         {"name": "penalizer", "type": "union", "default": 0.0, "pack": {"count_tail": 6},
          "forms": [{"accept": "number", "words": {"5": 2, "4": "value"}}, {"accept": "array", "words": {"5": 1}}],
          "kind_texts": ["", "", "TypeError: mojolearn core C API: CoxPHFitter penalizer is a number or an array of numbers, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter penalizer is a number or an array of numbers, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter penalizer is a number or an array of numbers, got {repr}", "", "", "TypeError: mojolearn core C API: CoxPHFitter penalizer is a number or an array of numbers, got {repr}"],
-         "stage": "fit", "value": "float|array", "doc": "Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data, as the door)."}
+         "stage": "fit", "value": "float|array", "doc": "Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data)."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed"],

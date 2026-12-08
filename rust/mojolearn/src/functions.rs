@@ -11,6 +11,9 @@
 /// Python's `OverlapResult`: the outputs of `causal.overlap_diagnostics` by name.
 pub type OverlapResult = crate::Outputs;
 
+/// Python's `MedicalImage`: the outputs of `adapters.medimage.read_image` by name.
+pub type MedicalImage = crate::Outputs;
+
 /// Python's `QPResult`: the outputs of `optimize.solve_qp` by name; its parts (info) are `nested(part, field)`.
 pub type QPResult = crate::Outputs;
 
@@ -305,14 +308,14 @@ impl<'a> ComputePropensityScore<'a> {
         self
     }
 
-    /// Must be False: True (an isotonic calibration) is refused by the entry in the door's words (default `False`).
+    /// Must be False: True (an isotonic calibration) is refused (default `False`).
     pub fn calibrate_p(mut self, calibrate_p: bool) -> Self {
         let call = &mut self.call;
         call.value(c"calibrate_p", Value::Bool(calibrate_p));
         self
     }
 
-    /// Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words) (default `(0.001, 0.999)`).
+    /// Bounds of the default model's scores, 0 < lower <= upper < 1 (default `(0.001, 0.999)`).
     pub fn clip_bounds(mut self, clip_bounds: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"clip_bounds", clip_bounds.into());
@@ -363,7 +366,7 @@ impl<'a> TrimPropensity<'a> {
         self
     }
 
-    /// method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door) (default `(0.1, 0.9)`).
+    /// method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds') (default `(0.1, 0.9)`).
     pub fn bounds(mut self, bounds: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"bounds", bounds.into());
@@ -569,7 +572,7 @@ pub struct PerfectQiniCurve<'a> {
 }
 
 impl<'a> PerfectQiniCurve<'a> {
-    /// Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()) (default `True`).
+    /// Whether the perfect ranking allows negative effects (any truthy value counts as True) (default `True`).
     pub fn negative_effect(mut self, negative_effect: bool) -> Self {
         let call = &mut self.call;
         call.value(c"negative_effect", Value::Bool(negative_effect));
@@ -731,6 +734,13 @@ impl<'a> Check<'a> {
     pub fn library(mut self, library: Option<&str>) -> Self {
         let call = &mut self.call;
         call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The class name of a result object to check: nothing is compared, the report says why (default `None`).
+    pub fn result_class(mut self, result_class: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"result_class", match result_class { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         self
     }
 
@@ -1352,7 +1362,7 @@ impl<'a> VarioEstimate<'a> {
         self
     }
 
-    /// Accepted and not read (the door does not read it) (default `None`).
+    /// Accepted and not used (default `None`).
     pub fn sampling_seed(mut self, sampling_seed: Option<i64>) -> Self {
         let call = &mut self.call;
         call.value(c"sampling_seed", match sampling_seed { Some(v) => Value::Int(v), None => Value::None });
@@ -1387,21 +1397,21 @@ impl<'a> VarioEstimate<'a> {
         self
     }
 
-    /// Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol) (default `0.39269908169872414`).
+    /// Largest angle between a pair and a direction (default `0.39269908169872414`).
     pub fn angles_tol(mut self, angles_tol: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"angles_tol", angles_tol.into());
         self
     }
 
-    /// Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13) and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4) (default `None`).
+    /// Largest distance of a pair from the direction's axis; None: none (default `None`).
     pub fn bandwidth(mut self, bandwidth: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"bandwidth", bandwidth.into());
         self
     }
 
-    /// Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo geo_vario_check_no_data) (default `nan`).
+    /// Must be NaN; non-finite field values are refused (default `nan`).
     pub fn no_data(mut self, no_data: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"no_data", no_data.into());
@@ -1528,14 +1538,14 @@ impl<'a> StandardBins<'a> {
         self
     }
 
-    /// Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat 16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist) (default `None`).
+    /// Largest edge; None is a third of the diagonal of the points' bounding box (default `None`).
     pub fn max_dist(mut self, max_dist: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"max_dist", max_dist.into());
         self
     }
 
-    /// Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Checked by the entry (geo_bins_check_bin_no) (default `None`).
+    /// Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1) (default `None`).
     pub fn bin_no(mut self, bin_no: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"bin_no", bin_no.into());
@@ -2998,6 +3008,13 @@ impl<'a> CrossEntropy<'a> {
         self
     }
 
+    /// the array `weight` (F32).
+    pub fn weight(mut self, weight: impl Into<ArrayRef<'a>>) -> Self {
+        let call = &mut self.call;
+        call.array(c"weight", weight.into());
+        self
+    }
+
     /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
     pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.call.keyword(name, value.into());
@@ -3634,6 +3651,78 @@ impl<'a> RankGenesGroups<'a> {
 }
 
 static F_RANK_GENES_GROUPS: FunctionCell = FunctionCell::new(c"rank_genes_groups");
+
+/// Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyRecipe`].
+pub fn verify_recipe<'a>(recipe: &str) -> VerifyRecipe<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"recipe", Value::Text(recipe.to_owned()));
+    VerifyRecipe { call }
+}
+
+/// The call of [`verify_recipe`]: its optional arguments, then [`VerifyRecipe::call`].
+#[must_use]
+pub struct VerifyRecipe<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyRecipe<'a> {
+    /// A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version (default `None`).
+    pub fn against(mut self, against: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"against", match against { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text) (default `None`).
+    pub fn record_out(mut self, record_out: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"record_out", match record_out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused (default `False`).
+    pub fn tamper_test(mut self, tamper_test: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"tamper_test", Value::Bool(tamper_test));
+        self
+    }
+
+    /// Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file (default `None`).
+    pub fn save(mut self, save: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"save", match save { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library (default `None`).
+    pub fn library(mut self, library: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Answer this column's result record alone (no record written, nothing compared) (default `False`).
+    pub fn result_only(mut self, result_only: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"result_only", Value::Bool(result_only));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_RECIPE)
+    }
+}
+
+static F_VERIFY_RECIPE: FunctionCell = FunctionCell::new(c"verify_recipe");
 
 /// The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
 ///
@@ -6026,7 +6115,7 @@ impl<'a> SelectD<'a> {
         self
     }
 
-    /// Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words) (default `None`).
+    /// Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (default `None`).
     pub fn d_max(mut self, d_max: Option<i64>) -> Self {
         let call = &mut self.call;
         call.value(c"d_max", match d_max { Some(v) => Value::Int(v), None => Value::None });
@@ -6060,6 +6149,913 @@ impl<'a> SelectD<'a> {
 }
 
 static F_SELECT_D: FunctionCell = FunctionCell::new(c"select_d");
+
+/// Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyLanes`].
+pub fn verify_lanes<'a>() -> VerifyLanes<'a> {
+    let call = FunctionCall::new();
+    VerifyLanes { call }
+}
+
+/// The call of [`verify_lanes`]: its optional arguments, then [`VerifyLanes::call`].
+#[must_use]
+pub struct VerifyLanes<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyLanes<'a> {
+    /// The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's) (default `None`).
+    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Run the lanes whose name starts with this prefix (graph., distributed., partitioned.) (default `None`).
+    pub fn profile(mut self, profile: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"profile", match profile { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// One lane per estimator family and per function module (default `False`).
+    pub fn quick(mut self, quick: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"quick", Value::Bool(quick));
+        self
+    }
+
+    /// Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine (default `1`).
+    pub fn repeats(mut self, repeats: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"repeats", Value::Int(repeats));
+        self
+    }
+
+    /// Move each lane's first input word one unit in its last place: every lane must then differ from its reference (default `False`).
+    pub fn tamper(mut self, tamper: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"tamper", Value::Bool(tamper));
+        self
+    }
+
+    /// Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified (default `False`).
+    pub fn smoke(mut self, smoke: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"smoke", Value::Bool(smoke));
+        self
+    }
+
+    /// Write the evidence document there (default `None`).
+    pub fn out(mut self, out: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Print the evidence document instead of the human report (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_LANES)
+    }
+}
+
+static F_VERIFY_LANES: FunctionCell = FunctionCell::new(c"verify_lanes");
+
+/// Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyTamperTest`].
+pub fn verify_tamper_test<'a>() -> VerifyTamperTest<'a> {
+    let call = FunctionCall::new();
+    VerifyTamperTest { call }
+}
+
+/// The call of [`verify_tamper_test`]: its optional arguments, then [`VerifyTamperTest::call`].
+#[must_use]
+pub struct VerifyTamperTest<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyTamperTest<'a> {
+    /// The lanes to test, comma-separated. Default: the first lane (default `None`).
+    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Print the report as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_TAMPER_TEST)
+    }
+}
+
+static F_VERIFY_TAMPER_TEST: FunctionCell = FunctionCell::new(c"verify_tamper_test");
+
+/// Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyCrossCheck`].
+pub fn verify_cross_check<'a>() -> VerifyCrossCheck<'a> {
+    let call = FunctionCall::new();
+    VerifyCrossCheck { call }
+}
+
+/// The call of [`verify_cross_check`]: its optional arguments, then [`VerifyCrossCheck::call`].
+#[must_use]
+pub struct VerifyCrossCheck<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyCrossCheck<'a> {
+    /// quick, default or all (default `'default'`).
+    pub fn scope(mut self, scope: &str) -> Self {
+        let call = &mut self.call;
+        call.value(c"scope", Value::Text(scope.to_owned()));
+        self
+    }
+
+    /// The lanes to compare, comma-separated (instead of the scope) (default `None`).
+    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR) (default `None`).
+    pub fn library(mut self, library: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Print the report as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_CROSS_CHECK)
+    }
+}
+
+static F_VERIFY_CROSS_CHECK: FunctionCell = FunctionCell::new(c"verify_cross_check");
+
+/// Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyCompare`].
+pub fn verify_compare<'a>(a: &str, b: &str) -> VerifyCompare<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"a", Value::Text(a.to_owned()));
+    call.value(c"b", Value::Text(b.to_owned()));
+    VerifyCompare { call }
+}
+
+/// The call of [`verify_compare`]: its optional arguments, then [`VerifyCompare::call`].
+#[must_use]
+pub struct VerifyCompare<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyCompare<'a> {
+    /// The commitment published for the first document before the exchange (default `None`).
+    pub fn commitment_a(mut self, commitment_a: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"commitment_a", match commitment_a { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The same, for the second document (default `None`).
+    pub fn commitment_b(mut self, commitment_b: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"commitment_b", match commitment_b { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The second line the first party published, over its challenge response (default `None`).
+    pub fn challenge_commitment_a(mut self, challenge_commitment_a: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"challenge_commitment_a", match challenge_commitment_a { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The same, for the second party (default `None`).
+    pub fn challenge_commitment_b(mut self, challenge_commitment_b: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"challenge_commitment_b", match challenge_commitment_b { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Print the comparison as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_COMPARE)
+    }
+}
+
+static F_VERIFY_COMPARE: FunctionCell = FunctionCell::new(c"verify_compare");
+
+/// Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyCommitment`].
+pub fn verify_commitment<'a>(doc: &str) -> VerifyCommitment<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"doc", Value::Text(doc.to_owned()));
+    VerifyCommitment { call }
+}
+
+/// The call of [`verify_commitment`]: its optional arguments, then [`VerifyCommitment::call`].
+#[must_use]
+pub struct VerifyCommitment<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyCommitment<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_COMMITMENT)
+    }
+}
+
+static F_VERIFY_COMMITMENT: FunctionCell = FunctionCell::new(c"verify_commitment");
+
+/// Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyChallenge`].
+pub fn verify_challenge<'a>(doc: &str, challenge_from_a: &str, challenge_from_b: &str) -> VerifyChallenge<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"doc", Value::Text(doc.to_owned()));
+    call.value(c"challenge_from_a", Value::Text(challenge_from_a.to_owned()));
+    call.value(c"challenge_from_b", Value::Text(challenge_from_b.to_owned()));
+    VerifyChallenge { call }
+}
+
+/// The call of [`verify_challenge`]: its optional arguments, then [`VerifyChallenge::call`].
+#[must_use]
+pub struct VerifyChallenge<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyChallenge<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_CHALLENGE)
+    }
+}
+
+static F_VERIFY_CHALLENGE: FunctionCell = FunctionCell::new(c"verify_challenge");
+
+/// The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyReport`].
+pub fn verify_report<'a>() -> VerifyReport<'a> {
+    let call = FunctionCall::new();
+    VerifyReport { call }
+}
+
+/// The call of [`verify_report`]: its optional arguments, then [`VerifyReport::call`].
+#[must_use]
+pub struct VerifyReport<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyReport<'a> {
+    /// Print the report as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_REPORT)
+    }
+}
+
+static F_VERIFY_REPORT: FunctionCell = FunctionCell::new(c"verify_report");
+
+/// What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyEnv`].
+pub fn verify_env<'a>() -> VerifyEnv<'a> {
+    let call = FunctionCall::new();
+    VerifyEnv { call }
+}
+
+/// The call of [`verify_env`]: its optional arguments, then [`VerifyEnv::call`].
+#[must_use]
+pub struct VerifyEnv<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyEnv<'a> {
+    /// Print the block as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_ENV)
+    }
+}
+
+static F_VERIFY_ENV: FunctionCell = FunctionCell::new(c"verify_env");
+
+/// Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyCheckFixture`].
+pub fn verify_check_fixture<'a>() -> VerifyCheckFixture<'a> {
+    let call = FunctionCall::new();
+    VerifyCheckFixture { call }
+}
+
+/// The call of [`verify_check_fixture`]: its optional arguments, then [`VerifyCheckFixture::call`].
+#[must_use]
+pub struct VerifyCheckFixture<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyCheckFixture<'a> {
+    /// Another installation's check-fixture answer to compare with (default `None`).
+    pub fn expect(mut self, expect: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Print the hashes as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_CHECK_FIXTURE)
+    }
+}
+
+static F_VERIFY_CHECK_FIXTURE: FunctionCell = FunctionCell::new(c"verify_check_fixture");
+
+/// Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyInstallReference`].
+pub fn verify_install_reference<'a>(produced: &str, confirmed: &str, out: &str) -> VerifyInstallReference<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"produced", Value::Text(produced.to_owned()));
+    call.value(c"confirmed", Value::Text(confirmed.to_owned()));
+    call.value(c"out", Value::Text(out.to_owned()));
+    VerifyInstallReference { call }
+}
+
+/// The call of [`verify_install_reference`]: its optional arguments, then [`VerifyInstallReference::call`].
+#[must_use]
+pub struct VerifyInstallReference<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyInstallReference<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_INSTALL_REFERENCE)
+    }
+}
+
+static F_VERIFY_INSTALL_REFERENCE: FunctionCell = FunctionCell::new(c"verify_install_reference");
+
+/// Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyIdentity`].
+pub fn verify_identity<'a>() -> VerifyIdentity<'a> {
+    let call = FunctionCall::new();
+    VerifyIdentity { call }
+}
+
+/// The call of [`verify_identity`]: its optional arguments, then [`VerifyIdentity::call`].
+#[must_use]
+pub struct VerifyIdentity<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyIdentity<'a> {
+    /// The lanes to run, comma-separated. Default: every lane (default `None`).
+    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Write the local column (the evidence document) there (default `None`).
+    pub fn keep(mut self, keep: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"keep", match keep { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Runs per lane, 1 to 8 (default `1`).
+    pub fn repeats(mut self, repeats: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"repeats", Value::Int(repeats));
+        self
+    }
+
+    /// Resolve the verify table and its references and run nothing (default `False`).
+    pub fn check(mut self, check: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"check", Value::Bool(check));
+        self
+    }
+
+    /// Print the verdict as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_IDENTITY)
+    }
+}
+
+static F_VERIFY_IDENTITY: FunctionCell = FunctionCell::new(c"verify_identity");
+
+/// Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyGeneration`].
+pub fn verify_generation<'a>(out: &str) -> VerifyGeneration<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"out", Value::Text(out.to_owned()));
+    VerifyGeneration { call }
+}
+
+/// The call of [`verify_generation`]: its optional arguments, then [`VerifyGeneration::call`].
+#[must_use]
+pub struct VerifyGeneration<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyGeneration<'a> {
+    /// 'cpu' or 'gpu': this library's column (None: the column) (default `None`).
+    pub fn device(mut self, device: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Another capture to compare byte for byte (default `None`).
+    pub fn expect(mut self, expect: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_GENERATION)
+    }
+}
+
+static F_VERIFY_GENERATION: FunctionCell = FunctionCell::new(c"verify_generation");
+
+/// Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyCausalLm`].
+pub fn verify_causal_lm<'a>() -> VerifyCausalLm<'a> {
+    let call = FunctionCall::new();
+    VerifyCausalLm { call }
+}
+
+/// The call of [`verify_causal_lm`]: its optional arguments, then [`VerifyCausalLm::call`].
+#[must_use]
+pub struct VerifyCausalLm<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyCausalLm<'a> {
+    /// 'cpu' or 'gpu': this library's column (None: the column) (default `None`).
+    pub fn device(mut self, device: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// float32, bfloat16 and int8, comma-separated (None: all three) (default `None`).
+    pub fn formats(mut self, formats: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"formats", match formats { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where a fresh capture is written (it must not exist) (default `None`).
+    pub fn output(mut self, output: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// With compare_right: compare two captures instead of capturing (default `None`).
+    pub fn compare_left(mut self, compare_left: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"compare_left", match compare_left { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The second capture (default `None`).
+    pub fn compare_right(mut self, compare_right: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"compare_right", match compare_right { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_CAUSAL_LM)
+    }
+}
+
+static F_VERIFY_CAUSAL_LM: FunctionCell = FunctionCell::new(c"verify_causal_lm");
+
+/// Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyGraph`].
+pub fn verify_graph<'a>() -> VerifyGraph<'a> {
+    let call = FunctionCall::new();
+    VerifyGraph { call }
+}
+
+/// The call of [`verify_graph`]: its optional arguments, then [`VerifyGraph::call`].
+#[must_use]
+pub struct VerifyGraph<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyGraph<'a> {
+    /// This library's vendor (checked); None: this library's (default `None`).
+    pub fn vendor(mut self, vendor: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"vendor", match vendor { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Another vendor's report to compare every output with (default `None`).
+    pub fn expect(mut self, expect: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Write the complete report there (default `None`).
+    pub fn out(mut self, out: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Print the report as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_GRAPH)
+    }
+}
+
+static F_VERIFY_GRAPH: FunctionCell = FunctionCell::new(c"verify_graph");
+
+/// Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyDistributedProgram`].
+pub fn verify_distributed_program<'a>() -> VerifyDistributedProgram<'a> {
+    let call = FunctionCall::new();
+    VerifyDistributedProgram { call }
+}
+
+/// The call of [`verify_distributed_program`]: its optional arguments, then [`VerifyDistributedProgram::call`].
+#[must_use]
+pub struct VerifyDistributedProgram<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyDistributedProgram<'a> {
+    /// A report from another install to compare each case's digest with (default `None`).
+    pub fn compare(mut self, compare: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"compare", match compare { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the complete report is written (required) (default `None`).
+    pub fn output(mut self, output: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_DISTRIBUTED_PROGRAM)
+    }
+}
+
+static F_VERIFY_DISTRIBUTED_PROGRAM: FunctionCell = FunctionCell::new(c"verify_distributed_program");
+
+/// Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyPartitionedProgram`].
+pub fn verify_partitioned_program<'a>() -> VerifyPartitionedProgram<'a> {
+    let call = FunctionCall::new();
+    VerifyPartitionedProgram { call }
+}
+
+/// The call of [`verify_partitioned_program`]: its optional arguments, then [`VerifyPartitionedProgram::call`].
+#[must_use]
+pub struct VerifyPartitionedProgram<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyPartitionedProgram<'a> {
+    /// A report from another install to compare each case's digest with (default `None`).
+    pub fn compare(mut self, compare: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"compare", match compare { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the complete report is written (required) (default `None`).
+    pub fn output(mut self, output: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_PARTITIONED_PROGRAM)
+    }
+}
+
+static F_VERIFY_PARTITIONED_PROGRAM: FunctionCell = FunctionCell::new(c"verify_partitioned_program");
+
+/// Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+///
+/// Its outputs: `value` (data). Optional arguments through [`ConformanceExport`].
+pub fn conformance_export<'a>(out: &str) -> ConformanceExport<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"out", Value::Text(out.to_owned()));
+    ConformanceExport { call }
+}
+
+/// The call of [`conformance_export`]: its optional arguments, then [`ConformanceExport::call`].
+#[must_use]
+pub struct ConformanceExport<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ConformanceExport<'a> {
+    /// Assemble from this evidence document instead of running the lanes (default `None`).
+    pub fn from_card(mut self, from_card: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"from_card", match from_card { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Write into a non-empty directory (default `False`).
+    pub fn force(mut self, force: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"force", Value::Bool(force));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_CONFORMANCE_EXPORT)
+    }
+}
+
+static F_CONFORMANCE_EXPORT: FunctionCell = FunctionCell::new(c"conformance_export");
+
+/// Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+///
+/// Its outputs: `value` (data). Optional arguments through [`ConformanceValidate`].
+pub fn conformance_validate<'a>(bundle: &str) -> ConformanceValidate<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"bundle", Value::Text(bundle.to_owned()));
+    ConformanceValidate { call }
+}
+
+/// The call of [`conformance_validate`]: its optional arguments, then [`ConformanceValidate::call`].
+#[must_use]
+pub struct ConformanceValidate<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ConformanceValidate<'a> {
+    /// An external implementation's report to grade (default `None`).
+    pub fn report(mut self, report: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"report", match report { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_CONFORMANCE_VALIDATE)
+    }
+}
+
+static F_CONFORMANCE_VALIDATE: FunctionCell = FunctionCell::new(c"conformance_validate");
+
+/// Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ConformanceDiff`].
+pub fn conformance_diff<'a>(bundle: &str) -> ConformanceDiff<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"bundle", Value::Text(bundle.to_owned()));
+    ConformanceDiff { call }
+}
+
+/// The call of [`conformance_diff`]: its optional arguments, then [`ConformanceDiff::call`].
+#[must_use]
+pub struct ConformanceDiff<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ConformanceDiff<'a> {
+    /// The implementation's report (default `None`).
+    pub fn report(mut self, report: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"report", match report { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Diff the bundle's run digests against its references (the corruption witness) (default `False`).
+    pub fn self_check(mut self, self_check: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"self_check", Value::Bool(self_check));
+        self
+    }
+
+    /// List every divergent lane, not only the first (default `False`).
+    pub fn all_lanes(mut self, all_lanes: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"all_lanes", Value::Bool(all_lanes));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_CONFORMANCE_DIFF)
+    }
+}
+
+static F_CONFORMANCE_DIFF: FunctionCell = FunctionCell::new(c"conformance_diff");
 
 /// The public module `astro`.
 pub mod astro {
@@ -7542,14 +8538,14 @@ pub mod astro {
     }
 
     impl<'a> PropagateOrbits<'a> {
-        /// 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (read by the entry: astro/astro_run.mojo astro_method) (default `'RK45'`).
+        /// The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (default `'RK45'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
             self
         }
 
-        /// 'two_body', 'j2', 'drag' or 'j2_drag' (astro/astro_run.mojo astro_force) (default `'two_body'`).
+        /// The force model: 'two_body', 'j2', 'drag' or 'j2_drag' (default `'two_body'`).
         pub fn force_model(mut self, force_model: &str) -> Self {
             let call = &mut self.call;
             call.value(c"force_model", Value::Text(force_model.to_owned()));
@@ -7707,7 +8703,7 @@ pub mod astro {
     }
 
     impl<'a> BallisticTrajectory<'a> {
-        /// 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (astro/astro_run.mojo astro_method) (default `'RK45'`).
+        /// The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (default `'RK45'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
@@ -7923,7 +8919,7 @@ pub mod bayes {
             self
         }
 
-        /// The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with bayes/diagnostics.mojo ess_prob_words (default `None`).
+        /// The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high) (default `None`).
         pub fn prob(mut self, prob: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"prob", prob.into());
@@ -8829,14 +9825,14 @@ pub mod causal {
             self
         }
 
-        /// Must be False: True (an isotonic calibration) is refused by the entry in the door's words (default `False`).
+        /// Must be False: True (an isotonic calibration) is refused (default `False`).
         pub fn calibrate_p(mut self, calibrate_p: bool) -> Self {
             let call = &mut self.call;
             call.value(c"calibrate_p", Value::Bool(calibrate_p));
             self
         }
 
-        /// Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words) (default `(0.001, 0.999)`).
+        /// Bounds of the default model's scores, 0 < lower <= upper < 1 (default `(0.001, 0.999)`).
         pub fn clip_bounds(mut self, clip_bounds: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"clip_bounds", clip_bounds.into());
@@ -8887,7 +9883,7 @@ pub mod causal {
             self
         }
 
-        /// method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door) (default `(0.1, 0.9)`).
+        /// method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds') (default `(0.1, 0.9)`).
         pub fn bounds(mut self, bounds: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"bounds", bounds.into());
@@ -9093,7 +10089,7 @@ pub mod causal {
     }
 
     impl<'a> PerfectQiniCurve<'a> {
-        /// Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()) (default `True`).
+        /// Whether the perfect ranking allows negative effects (any truthy value counts as True) (default `True`).
         pub fn negative_effect(mut self, negative_effect: bool) -> Self {
             let call = &mut self.call;
             call.value(c"negative_effect", Value::Bool(negative_effect));
@@ -9261,14 +10257,14 @@ pub mod chem {
     }
 
     impl<'a> MorganFingerprint<'a> {
-        /// Number of rounds (0 to 16; checked by the entry, chem/door_run.mojo chem_check_radius) (default `2`).
+        /// Number of rounds, 0 to 16 (default `2`).
         pub fn radius(mut self, radius: i64) -> Self {
             let call = &mut self.call;
             call.value(c"radius", Value::Int(radius));
             self
         }
 
-        /// Number of bits, a multiple of 8 up to 2^24 (checked by the entry) (default `2048`).
+        /// Number of bits, a multiple of 8 up to 2^24 (default `2048`).
         pub fn fp_size(mut self, fp_size: i64) -> Self {
             let call = &mut self.call;
             call.value(c"fp_size", Value::Int(fp_size));
@@ -9282,7 +10278,7 @@ pub mod chem {
             self
         }
 
-        /// Only False is supported (refused in the door's words by the entry) (default `False`).
+        /// Only False is supported; True is refused (default `False`).
         pub fn include_chirality(mut self, include_chirality: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"include_chirality", include_chirality.into());
@@ -9333,7 +10329,7 @@ pub mod chem {
     }
 
     impl<'a> PathFingerprint<'a> {
-        /// Shortest path, in bonds (checked by the entry with max_path: chem_check_paths) (default `1`).
+        /// Shortest path, in bonds, at most max_path (default `1`).
         pub fn min_path(mut self, min_path: i64) -> Self {
             let call = &mut self.call;
             call.value(c"min_path", Value::Int(min_path));
@@ -9347,7 +10343,7 @@ pub mod chem {
             self
         }
 
-        /// Number of bits, a multiple of 8 up to 2^24 (checked by the entry) (default `2048`).
+        /// Number of bits, a multiple of 8 up to 2^24 (default `2048`).
         pub fn fp_size(mut self, fp_size: i64) -> Self {
             let call = &mut self.call;
             call.value(c"fp_size", Value::Int(fp_size));
@@ -9361,7 +10357,7 @@ pub mod chem {
             self
         }
 
-        /// Only False (linear paths) is supported (refused in the door's words by the entry) (default `False`).
+        /// Only False (linear paths) is supported; True is refused (default `False`).
         pub fn branched_paths(mut self, branched_paths: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"branched_paths", branched_paths.into());
@@ -9450,14 +10446,14 @@ pub mod chem {
     }
 
     impl<'a> ButinaClustering<'a> {
-        /// Only False is supported (refused in the door's words by the entry) (default `False`).
+        /// Only False is supported; True is refused (default `False`).
         pub fn reordering(mut self, reordering: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"reordering", reordering.into());
             self
         }
 
-        /// 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word) (default `'tanimoto'`).
+        /// The similarity: 'tanimoto', 'jaccard' or 'minmax' (default `'tanimoto'`).
         pub fn metric(mut self, metric: &str) -> Self {
             let call = &mut self.call;
             call.value(c"metric", Value::Text(metric.to_owned()));
@@ -9502,21 +10498,21 @@ pub mod chem {
     }
 
     impl<'a> MaxminPick<'a> {
-        /// Indices picked first, in this order (integers: a fraction is refused in operator.index's words, bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry: chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS) (default `None`).
+        /// Indices picked first, in this order; each must be a whole number (default `None`).
         pub fn first_picks(mut self, first_picks: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"first_picks", first_picks.into());
             self
         }
 
-        /// Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed) (default `None`).
+        /// Seed of the first random pick; None uses 0, so calls repeat (default `None`).
         pub fn seed(mut self, seed: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"seed", match seed { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
-        /// 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word) (default `'tanimoto'`).
+        /// The similarity: 'tanimoto', 'jaccard' or 'minmax' (default `'tanimoto'`).
         pub fn metric(mut self, metric: &str) -> Self {
             let call = &mut self.call;
             call.value(c"metric", Value::Text(metric.to_owned()));
@@ -9571,7 +10567,7 @@ pub mod conformal {
     }
 
     impl<'a> SplitConformalInterval<'a> {
-        /// Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several levels give several intervals (default `0.9`).
+        /// Target coverage, each level strictly between 0 and 1; several levels give several intervals (default `0.9`).
         pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"confidence_level", confidence_level.into());
@@ -9659,7 +10655,7 @@ pub mod conformal {
             self
         }
 
-        /// APS / RAPS: True, False or 'randomized' (packed 1, 0, 2: conformal/classify.mojo LAST_TRUE, LAST_FALSE, LAST_RANDOMIZED) (default `True`).
+        /// APS / RAPS: whether the last label is included: True, False or 'randomized' (default `True`).
         pub fn include_last_label(mut self, include_last_label: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"include_last_label", include_last_label.into());
@@ -9680,7 +10676,7 @@ pub mod conformal {
             self
         }
 
-        /// Seed of include_last_label='randomized' (read only then, as the door); None draws a seed from the operating system (default `None`).
+        /// Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system (default `None`).
         pub fn random_state(mut self, random_state: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
@@ -9874,14 +10870,14 @@ pub mod conformal {
     }
 
     impl<'a> ConformalFolds<'a> {
-        /// Between 2 and n_samples; -1 (or n_samples) is leave-one-out (checked by the entry in the door's words) (default `5`).
+        /// Between 2 and n_samples; -1 (or n_samples) is leave-one-out (default `5`).
         pub fn n_splits(mut self, n_splits: i64) -> Self {
             let call = &mut self.call;
             call.value(c"n_splits", Value::Int(n_splits));
             self
         }
 
-        /// Seed of the shuffle (read only when the folds are not leave-one-out, as the door); None draws one from the operating system (default `None`).
+        /// Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system (default `None`).
         pub fn random_state(mut self, random_state: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
@@ -9997,7 +10993,7 @@ pub mod conformal {
     }
 
     impl<'a> ConformalizedQuantileInterval<'a> {
-        /// One level, strictly between 0 and 1 (checked by the entry in the door's words) (default `0.9`).
+        /// One level, strictly between 0 and 1 (default `0.9`).
         pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"confidence_level", confidence_level.into());
@@ -11775,7 +12771,7 @@ pub mod image {
             self
         }
 
-        /// The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies (the door's order) (default `None`).
+        /// The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies (default `None`).
         pub fn anti_aliasing_sigma(mut self, anti_aliasing_sigma: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"anti_aliasing_sigma", anti_aliasing_sigma.into());
@@ -11796,7 +12792,7 @@ pub mod image {
             self
         }
 
-        /// The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is no sequence is refused by the entry in the door's words at the door's point (default `None`).
+        /// The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is not a sequence is refused (default `None`).
         pub fn box_(mut self, box_: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"box", box_.into());
@@ -12340,7 +13336,7 @@ pub mod linalg {
     #[allow(unused_imports)]
     use crate::runtime::{digest_parts, DigestParts, DigestValue};
 
-    /// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+    /// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
     ///
     /// Its outputs: `product` (array). Optional arguments through [`Matmul`].
     pub fn matmul<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Matmul<'a> {
@@ -15639,6 +16635,301 @@ pub mod mcrisk {
 
 }
 
+/// The public module `adapters`.
+pub mod adapters {
+    /// The public module `medimage`.
+    pub mod medimage {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+
+        /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+        ///
+        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadImage`].
+        pub fn read_image<'a>(source: impl Into<Value>) -> ReadImage<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"source", source.into());
+            ReadImage { call }
+        }
+
+        /// The call of [`read_image`]: its optional arguments, then [`ReadImage::call`].
+        #[must_use]
+        pub struct ReadImage<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReadImage<'a> {
+            /// For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice (default `2`).
+            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"slice_axis", Value::Int(slice_axis));
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_READ_IMAGE)
+            }
+        }
+
+        static F_READ_IMAGE: FunctionCell = FunctionCell::new(c"adapters.medimage.read_image");
+
+        /// Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+        ///
+        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadMask`].
+        pub fn read_mask<'a>(source: impl Into<Value>) -> ReadMask<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"source", source.into());
+            ReadMask { call }
+        }
+
+        /// The call of [`read_mask`]: its optional arguments, then [`ReadMask::call`].
+        #[must_use]
+        pub struct ReadMask<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReadMask<'a> {
+            /// As for read_image; use the same value as for the images (default `2`).
+            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"slice_axis", Value::Int(slice_axis));
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_READ_MASK)
+            }
+        }
+
+        static F_READ_MASK: FunctionCell = FunctionCell::new(c"adapters.medimage.read_mask");
+
+        /// One channel per class from a label map, the masks a U-Net fit takes: (n_samples, classes, *spatial) float32, channel c 1.0 where the label is c and 0.0 elsewhere. A label outside [0, classes) raises an error that names it and its position.
+        ///
+        /// Its outputs: `out` (data). Optional arguments through [`OneHot`].
+        pub fn one_hot<'a>(labels: impl Into<ArrayRef<'a>>, classes: i64) -> OneHot<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"labels", labels.into());
+            call.value(c"classes", Value::Int(classes));
+            OneHot { call }
+        }
+
+        /// The call of [`one_hot`]: its optional arguments, then [`OneHot::call`].
+        #[must_use]
+        pub struct OneHot<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> OneHot<'a> {
+            /// Accepted as the Session's device; the masks are written where they are returned (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ONE_HOT)
+            }
+        }
+
+        static F_ONE_HOT: FunctionCell = FunctionCell::new(c"adapters.medimage.one_hot");
+
+        /// Training arrays from image files and their mask files: X, the slices of every image in order, (n_slices, channels, height, width) float32, and masks, their one-hot label maps (n_slices, classes, height, width) float32 for fit(X, masks) with loss='dice' or 'dice_ce'.
+        ///
+        /// Its outputs: `X` (data), `masks` (data). Optional arguments through [`ReadPairs`].
+        pub fn read_pairs<'a>(images: impl Into<Value>, masks: impl Into<Value>, classes: i64) -> ReadPairs<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"images", images.into());
+            call.value(c"masks", masks.into());
+            call.value(c"classes", Value::Int(classes));
+            ReadPairs { call }
+        }
+
+        /// The call of [`read_pairs`]: its optional arguments, then [`ReadPairs::call`].
+        #[must_use]
+        pub struct ReadPairs<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReadPairs<'a> {
+            /// As for read_image, for every file (default `2`).
+            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"slice_axis", Value::Int(slice_axis));
+                self
+            }
+
+            /// As for one_hot (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_READ_PAIRS)
+            }
+        }
+
+        static F_READ_PAIRS: FunctionCell = FunctionCell::new(c"adapters.medimage.read_pairs");
+
+        /// Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
+        ///
+        /// Its outputs: `path` (data). Optional arguments through [`WriteNifti`].
+        pub fn write_nifti<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, path: &str) -> WriteNifti<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"labels", labels.into());
+            call.value(c"like", Value::Int(like));
+            call.value(c"path", Value::Text(path.to_owned()));
+            WriteNifti { call }
+        }
+
+        /// The call of [`write_nifti`]: its optional arguments, then [`WriteNifti::call`].
+        #[must_use]
+        pub struct WriteNifti<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> WriteNifti<'a> {
+            /// The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64) (default `'uint8'`).
+            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WRITE_NIFTI)
+            }
+        }
+
+        static F_WRITE_NIFTI: FunctionCell = FunctionCell::new(c"adapters.medimage.write_nifti");
+
+        /// Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
+        ///
+        /// Its outputs: `files` (data). Optional arguments through [`WriteDicom`].
+        pub fn write_dicom<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, directory: &str) -> WriteDicom<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"labels", labels.into());
+            call.value(c"like", Value::Int(like));
+            call.value(c"directory", Value::Text(directory.to_owned()));
+            WriteDicom { call }
+        }
+
+        /// The call of [`write_dicom`]: its optional arguments, then [`WriteDicom::call`].
+        #[must_use]
+        pub struct WriteDicom<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> WriteDicom<'a> {
+            /// The new series' description (default `'Mojolearn segmentation'`).
+            pub fn series_description(mut self, series_description: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"series_description", Value::Text(series_description.to_owned()));
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WRITE_DICOM)
+            }
+        }
+
+        static F_WRITE_DICOM: FunctionCell = FunctionCell::new(c"adapters.medimage.write_dicom");
+
+        /// Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
+        ///
+        /// Its outputs: `written` (data). Optional arguments through [`WriteMask`].
+        pub fn write_mask<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, destination: &str) -> WriteMask<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"labels", labels.into());
+            call.value(c"like", Value::Int(like));
+            call.value(c"destination", Value::Text(destination.to_owned()));
+            WriteMask { call }
+        }
+
+        /// The call of [`write_mask`]: its optional arguments, then [`WriteMask::call`].
+        #[must_use]
+        pub struct WriteMask<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> WriteMask<'a> {
+            /// write_nifti's dtype (None: its default, 'uint8') (default `None`).
+            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// write_dicom's series_description (None: its default) (default `None`).
+            pub fn series_description(mut self, series_description: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"series_description", match series_description { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WRITE_MASK)
+            }
+        }
+
+        static F_WRITE_MASK: FunctionCell = FunctionCell::new(c"adapters.medimage.write_mask");
+
+    }
+
+}
+
 /// The public module `medimg`.
 pub mod medimg {
     #[allow(unused_imports)]
@@ -17901,7 +19192,7 @@ pub mod metrics {
             self
         }
 
-        /// The quantile, in [0, 1] (read before the targets, as the door's _check_alpha) (default `0.5`).
+        /// The quantile, in [0, 1] (checked before the targets) (default `0.5`).
         pub fn alpha(mut self, alpha: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"alpha", alpha.into());
@@ -18085,7 +19376,7 @@ pub mod metrics {
             self
         }
 
-        /// The quantile, in [0, 1] (read before the targets, as the door's _check_alpha) (default `0.5`).
+        /// The quantile, in [0, 1] (checked before the targets) (default `0.5`).
         pub fn alpha(mut self, alpha: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"alpha", alpha.into());
@@ -18144,7 +19435,7 @@ pub mod metrics {
     }
 
     impl<'a> DcgScore<'a> {
-        /// Only the k highest scores count (None: all; int(k) of the value, as the door) (default `None`).
+        /// Only the k highest scores count (None: all; the value truncated to an integer) (default `None`).
         pub fn k(mut self, k: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"k", k.into());
@@ -18217,7 +19508,7 @@ pub mod metrics {
     }
 
     impl<'a> NdcgScore<'a> {
-        /// Only the k highest scores count (None: all; int(k) of the value, as the door) (default `None`).
+        /// Only the k highest scores count (None: all; the value truncated to an integer) (default `None`).
         pub fn k(mut self, k: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"k", k.into());
@@ -19850,7 +21141,7 @@ pub mod metrics {
             self
         }
 
-        /// The value of an undefined ratio: np.nan or 1.0 (a dict is not served by the C library yet) (default `nan`).
+        /// The value of an undefined ratio: np.nan or 1.0 (default `nan`).
         pub fn replace_undefined_by(mut self, replace_undefined_by: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"replace_undefined_by", replace_undefined_by.into());
@@ -23559,7 +24850,7 @@ pub mod training {
 
     static F_MLP_INFERENCE_SESSIONS: FunctionCell = FunctionCell::new(c"training.mlp_inference_sessions");
 
-    /// residual + dropout(values) as one explicit identical-mode layer.
+    /// residual + dropout(values) as one explicit layer.
     ///
     /// Its outputs: `y` (data). Optional arguments through [`ResidualDropout`].
     pub fn residual_dropout<'a>(values: impl Into<ArrayRef<'a>>, residual: impl Into<ArrayRef<'a>>) -> ResidualDropout<'a> {
@@ -23900,7 +25191,7 @@ pub mod optimize {
             self
         }
 
-        /// Must be False (refused by the entry in the door's words) (default `False`).
+        /// Must be False; True is refused (default `False`).
         pub fn polish(mut self, polish: bool) -> Self {
             let call = &mut self.call;
             call.value(c"polish", Value::Bool(polish));
@@ -24007,7 +25298,7 @@ pub mod optimize {
             self
         }
 
-        /// None or 0 (the entry refuses any other int in the door's words) (default `None`).
+        /// None or 0; any other value is refused (default `None`).
         pub fn integrality(mut self, integrality: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"integrality", match integrality { Some(v) => Value::Int(v), None => Value::None });
@@ -24073,7 +25364,7 @@ pub mod optimize {
             self
         }
 
-        /// Python's args[2]: logistic's alpha (default `None`).
+        /// The third of args: logistic's alpha (default `None`).
         pub fn args_2(mut self, args_2: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"args_2", match args_2 { Some(v) => Value::Float(v), None => Value::None });
@@ -24122,7 +25413,7 @@ pub mod optimize {
             self
         }
 
-        /// Python's fun=UserObjective(program): a UserObjective state handle (core/schema/optimize_objective.json: the saved program it names, lowered once when it is made; spec 5.3). Give fun=None with it (default `None`).
+        /// A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it (default `None`).
         pub fn user_objective(mut self, user_objective: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"user_objective", user_objective.into());
@@ -24419,7 +25710,7 @@ pub mod parallel_classical {
 
     static F_FIT_KMEANS: FunctionCell = FunctionCell::new(c"parallel_classical.fit_kmeans");
 
-    /// Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+    /// Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
     ///
     /// Its outputs: none. Optional arguments through [`FitCoordinateDescent`].
     pub fn fit_coordinate_descent<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> FitCoordinateDescent<'a> {
@@ -26133,7 +27424,7 @@ pub mod parallel_preprocessing {
             self
         }
 
-        /// Admitted as Python admits it; the C library cuts the work by rows (every element's answer is the same either way) (default `16`).
+        /// Accepted for compatibility; the work is split by rows, and every element's answer is the same either way (default `16`).
         pub fn columns_per_shard(mut self, columns_per_shard: i64) -> Self {
             let call = &mut self.call;
             call.value(c"columns_per_shard", Value::Int(columns_per_shard));
@@ -26196,7 +27487,7 @@ pub mod pde {
             self
         }
 
-        /// 'periodic', 'dirichlet' or 'neumann' (read by the entry: pde/pde_run.mojo pde_bc_code) (default `'periodic'`).
+        /// The boundary condition: 'periodic', 'dirichlet' or 'neumann' (default `'periodic'`).
         pub fn bc(mut self, bc: &str) -> Self {
             let call = &mut self.call;
             call.value(c"bc", Value::Text(bc.to_owned()));
@@ -26210,7 +27501,7 @@ pub mod pde {
             self
         }
 
-        /// 'explicit', 'jacobi' or 'cg' (pde/pde_run.mojo pde_heat_scheme) (default `'explicit'`).
+        /// The time scheme: 'explicit', 'jacobi' or 'cg' (default `'explicit'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
@@ -26285,7 +27576,7 @@ pub mod pde {
             self
         }
 
-        /// 'upwind' or 'lax-wendroff' (pde/pde_run.mojo pde_adv_scheme) (default `'upwind'`).
+        /// The scheme: 'upwind' or 'lax-wendroff' (default `'upwind'`).
         pub fn scheme(mut self, scheme: &str) -> Self {
             let call = &mut self.call;
             call.value(c"scheme", Value::Text(scheme.to_owned()));
@@ -26435,7 +27726,7 @@ pub mod pde {
             self
         }
 
-        /// 'periodic', 'wall' or 'extrap' (Clawpack's names; pde/pde_run.mojo pde_sw_bc_code) (default `'periodic'`).
+        /// The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names) (default `'periodic'`).
         pub fn bc(mut self, bc: &str) -> Self {
             let call = &mut self.call;
             call.value(c"bc", Value::Text(bc.to_owned()));
@@ -26681,7 +27972,7 @@ pub mod pharmacometrics {
             self
         }
 
-        /// 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (read by the entry) (default `'linear'`).
+        /// 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (default `'linear'`).
         pub fn model(mut self, model: &str) -> Self {
             let call = &mut self.call;
             call.value(c"model", Value::Text(model.to_owned()));
@@ -26786,7 +28077,7 @@ pub mod pharmacometrics {
             self
         }
 
-        /// Python's bool() of the value (default `True`).
+        /// Read as a truth value (default `True`).
         pub fn dense_output(mut self, dense_output: bool) -> Self {
             let call = &mut self.call;
             call.value(c"dense_output", Value::Bool(dense_output));
@@ -26895,7 +28186,7 @@ pub mod pharmacometrics {
             self
         }
 
-        /// Prediction-corrected VPC (needs pred); an exact bool, as the door's _pm_bool (default `False`).
+        /// Prediction-corrected VPC (needs pred); an exact bool (default `False`).
         pub fn pred_corr(mut self, pred_corr: bool) -> Self {
             let call = &mut self.call;
             call.value(c"pred_corr", Value::Bool(pred_corr));
@@ -27004,7 +28295,7 @@ pub mod pharmacometrics {
             self
         }
 
-        /// True (an exact bool, as the door's _pm_bool) (default `True`).
+        /// True (an exact bool) (default `True`).
         pub fn ties(mut self, ties: bool) -> Self {
             let call = &mut self.call;
             call.value(c"ties", Value::Bool(ties));
@@ -27421,7 +28712,7 @@ pub mod pharmadev {
             self
         }
 
-        /// The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (lent to the entry, which reads it after the columns as the door does) (default `'LL.4'`).
+        /// The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (checked after the data columns) (default `'LL.4'`).
         pub fn fct(mut self, fct: &str) -> Self {
             let call = &mut self.call;
             call.value(c"fct", Value::Text(fct.to_owned()));
@@ -28659,7 +29950,7 @@ pub mod resample {
             self
         }
 
-        /// A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one), checked by the entry from the lent text (default `'diff_means'`).
+        /// A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one) (default `'diff_means'`).
         pub fn statistic(mut self, statistic: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"statistic", statistic.into());
@@ -28701,7 +29992,7 @@ pub mod resample {
             self
         }
 
-        /// 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), read first, as the door (default `'independent'`).
+        /// 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first (default `'independent'`).
         pub fn permutation_type(mut self, permutation_type: &str) -> Self {
             let call = &mut self.call;
             call.value(c"permutation_type", Value::Text(permutation_type.to_owned()));
@@ -28813,7 +30104,7 @@ pub mod resample {
             self
         }
 
-        /// Draw with replacement (Python's truthiness, as the door) (default `True`).
+        /// Draw with replacement (any truthy value counts as True) (default `True`).
         pub fn replace(mut self, replace: bool) -> Self {
             let call = &mut self.call;
             call.value(c"replace", Value::Bool(replace));
@@ -31607,7 +32898,7 @@ pub mod signal {
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.rs verify_columns)
 
-const VERIFY_OUTCOMES: [&str; 5] = ["matched", "differs", "owed", "refused", "not_on_column"];
+const VERIFY_OUTCOMES: [&str; 6] = ["matched", "differs", "owed", "refused", "not_on_column", "unstable"];
 const VERIFY_KINDS: [&str; 2] = ["estimator", "function"];
 const VERIFY_TAMPER: i64 = 1;
 
@@ -31636,7 +32927,7 @@ pub struct VerifyRow {
     pub lane: String,
     /// "estimator" or "function".
     pub kind: String,
-    /// "matched", "differs", "owed", "refused" or "not_on_column".
+    /// "matched", "differs", "owed", "refused", "not_on_column" or "unstable".
     pub outcome: String,
     /// The digest the lane got (empty: none).
     pub digest: String,

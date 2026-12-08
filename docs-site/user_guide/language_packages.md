@@ -1,0 +1,167 @@
+# Language packages
+
+Mojolearn's estimators and functions live in one core library written in Mojo, `libmojolearn_core`, behind a
+plain C interface (`capi/mojolearn_core.h`). The library serves 433 estimators and 540 functions, and describes
+them itself (`capi/mojolearn_api.json`): names, parameters, defaults, methods, fitted attributes and error
+messages. The C++, R, Rust, Go, Julia, Mojo, MATLAB and Python-over-C packages are generated from that
+description, so a name means the same thing in each of them. The core does every computation; a package only
+passes your arrays to it and hands back its results. Each generated package lists, at the top of its generated
+files, any name it does not offer and why.
+
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. Each package reports the
+device, vendor and numeric mode of the library it loaded, and every fitted model has a digest you can compare
+between languages and machines.
+
+| Language | Package | Requires |
+|---|---|---|
+| Python | `pip install mojolearn` | Python 3.10 or later |
+| Python over the C library | `python_capi/` (`import mojolearn_capi`) | Python 3.10 or later, no other dependency |
+| C | `capi/mojolearn_core.h` and `libmojolearn_core` | a C compiler |
+| C++ | `cpp/` (header-only, `mojolearn::cpp` CMake target) | C++17 |
+| R | `r/mojolearn` (`R CMD INSTALL`) | R 4.0 or later |
+| Rust | `rust/` (`mojolearn` and `mojolearn-sys` crates) | Rust 1.77 or later |
+| Go | `go/mojolearn` (cgo) | Go 1.21 or later and a C compiler |
+| Julia | `julia/Mojolearn.jl` | Julia 1.9 or later |
+| Mojo | `mojo_api/` | the Mojo toolchain |
+| MATLAB and GNU Octave | `matlab/mojolearn` (one C MEX file) | MATLAB, or Octave 7 or later, and a C compiler |
+
+## Choosing the device and the mode
+
+Each library file serves one device and one numeric mode:
+
+| Library | Runs on | Mode |
+|---|---|---|
+| `libmojolearn_core` | the CPU | `identical` |
+| `libmojolearn_core_<target>_identical` | the GPU of `<target>`: `metal`, `sm_80`, `sm_89` or `gfx942` | `identical` |
+| `libmojolearn_core_<target>_fast` | the same GPU | `fast` |
+
+The C++, R, Rust, Go, Julia, MATLAB and Python-over-C packages find the library through three environment
+variables:
+
+| Variable | What it names |
+|---|---|
+| `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core.so` (Linux) or `.dylib` (macOS) |
+| `MOJOLEARN_RUNTIME_LIB_DIR` | the directory holding the Mojo runtime libraries the core links (`libKGENCompilerRTShared`, `libAsyncRTMojoBindings`) |
+| `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU, the default) or `mojolearn_core_<target>_<identical or fast>` |
+
+A package refuses, with a message naming both versions, a library built from a different description than the one
+it was generated from.
+
+## The same model in every language
+
+Each example fits k-means with two clusters and a fixed seed, predicts the clusters and prints the fitted
+digest. The examples follow each package's own tests.
+
+**Python**
+
+```python
+import numpy as np
+import mojolearn as ml
+
+X = np.random.default_rng(0).random((200, 3), dtype=np.float32)
+model = ml.KMeans(n_clusters=2, random_state=7).fit(X)
+print(model.predict(X)[:5], model.digest_)
+```
+
+**C**
+
+```c
+const char *keys[] = {"n_clusters", "random_state"};
+int64_t kinds[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, ints[] = {2, 7};
+double nums[] = {0, 0};
+int64_t family, km;
+mojolearn_estimator_new_named("KMeans", 2, keys, kinds, nums, ints, NULL, NULL, &family, &km);
+/* fit, predict and read attributes with mojolearn_member_fit, mojolearn_member_call and
+   mojolearn_estimator_attribute; a nonzero return's text is mojolearn_core_last_error's */
+mojolearn_member_free(family, km);
+```
+
+**C++**
+
+```cpp
+mojolearn::KMeans::Params params;
+params.n_clusters = 2;
+params.random_state = 7;
+mojolearn::KMeans km(params);
+km.fit(mojolearn::MatrixView<const double>(X, rows, 3));
+std::cout << km.fitted_digest() << "\n";
+```
+
+**R**
+
+```r
+library(mojolearn)
+m <- kmeans_fit(X, n_clusters = 2, random_state = 7)
+predict(m, X)
+centers(m)
+fitted_digest(m)
+```
+
+**Rust**
+
+```rust
+use mojolearn::{KMeans, MatrixView};
+
+let mut km = KMeans::builder().n_clusters(2).random_state(7).build()?;
+km.fit(MatrixView::new(&x, 12, 3)?)?;
+let labels = km.predict(MatrixView::new(&x, 12, 3)?)?;
+println!("{} {}", labels.rows(), km.digest()?);
+```
+
+**Go**
+
+```go
+km, err := mojolearn.NewKMeans(mojolearn.KMeansNClusters(2), mojolearn.KMeansRandomState(7))
+if err != nil { log.Fatal(err) }
+defer km.Close()
+if err := km.Fit(x); err != nil { log.Fatal(err) }
+digest, _ := km.Digest()
+```
+
+**Julia**
+
+```julia
+using Mojolearn
+model = KMeans(n_clusters = 2, random_state = 7)
+fit!(model, X)
+labels = predict(model, X)
+fitted_digest(model)
+```
+
+**Mojo**
+
+```mojo
+from mojo_api.estimators_generated import KMeans
+
+var model = KMeans(n_clusters=2, random_state=7)
+var labels = model.fit_predict(x, rows, 3)
+var centers = model.cluster_centers_()
+```
+
+**MATLAB and Octave**
+
+```matlab
+addpath('matlab/mojolearn');
+m = mojolearn.KMeans('n_clusters', 2, 'random_state', 7);
+m.fit(X);
+labels = m.predict(X)
+m.fitted_digest()
+```
+
+## What carries over between languages
+
+- **Names and defaults.** Estimators, parameters, methods and fitted attributes have the names of the Python
+  package. A parameter you leave out takes the same default everywhere.
+- **Errors.** An invalid value is refused with the same message in every language, at the same point
+  (construction or `fit`), as the language's own error type.
+- **Arrays.** Each package passes arrays as the language holds them: float32, float64, int32 or int64, row-major
+  or column-major. The core reads a float32 row-major array where it is and converts anything else once. Sparse
+  matrices are passed as CSR, CSC or COO (see [Sparse input](sparse_input.md)).
+- **Labels.** A classifier takes numeric or text labels; the core encodes them, keeps `classes_` and predicts
+  the labels back.
+- **Model files.** For an estimator the core saves a model file for, a model saved from one language loads in any
+  other, and in the Python package.
+- **Positions.** R and Julia count rows, clusters and neighbor indices from 1, as those languages do; every other
+  package counts from 0.
+
+Each package's README in the repository covers its build, its conventions and its tests.

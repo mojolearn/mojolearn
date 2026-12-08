@@ -52,169 +52,10 @@
     types = list(classification = c("class", "prob"), regression = "numeric"))
 )
 
-# parsnip's names for an activation (mlp) and a kernel weighting (nearest_neighbor) -> the estimator's.
-.ml_parsnip_activations <- c(relu = "relu", tanh = "tanh", sigmoid = "logistic", linear = "identity")
-.ml_parsnip_weights <- c(rectangular = "uniform", inv = "distance")
-
-# A count parsnip gives as a double (mtry = 2): an R integer, so that the core reads a count (a whole double of 1
-# would read as the fraction 1.0 of a parameter that takes both). Anything else is left as given: the core refuses it.
-.ml_count <- function(v) {
-  if (is.numeric(v) && all(is.finite(v)) && all(v == round(v))) as.integer(v) else v
-}
-
-# The estimator's constructor and named values for one parsnip fit: parsnip's main arguments (by parsnip's names)
-# renamed or converted, the engine arguments of set_engine() (by the estimator's names) passed on unchanged.
-# Called once per fit.
-.ml_parsnip_translate <- function(model, mode, args) {
-  take <- function(name) {
-    v <- args[[name]]
-    args[[name]] <<- NULL
-    v
-  }
-  put <- function(ours, value, from) {
-    if (is.null(value)) return(invisible(NULL))
-    if (!is.null(args[[ours]])) {
-      stop(sprintf("%s() with engine \"mojolearn\": give %s or the engine argument %s, not both", model, from, ours),
-           call. = FALSE)
-    }
-    args[[ours]] <<- value
-    invisible(NULL)
-  }
-  only_regression <- function(name) {
-    v <- take(name)
-    if (!is.null(v) && mode != "regression") {
-      stop(sprintf("%s(%s = ) is the regression tube's width (epsilon); a %s model takes none", model, name, mode),
-           call. = FALSE)
-    }
-    v
-  }
-  constructor <- .ml_parsnip_models[[model]]$modes[[mode]]
-  switch(model,
-    rand_forest = {
-      put("max_features", .ml_count(take("mtry")), "mtry")
-      put("n_estimators", .ml_count(take("trees")), "trees")
-      put("min_samples_split", .ml_count(take("min_n")), "min_n")
-    },
-    decision_tree = {
-      put("max_depth", .ml_count(take("tree_depth")), "tree_depth")
-      put("min_samples_split", .ml_count(take("min_n")), "min_n")
-      # cost-complexity pruning: the estimator serves none (its ccp_alpha takes only 0.0, core/schema/tree.json), so
-      # 0 (no pruning) is accepted and any other value refused in words, never dropped (AUDIT-RFRAMES)
-      cp <- take("cost_complexity")
-      if (!is.null(cp) && !(is.numeric(cp) && length(cp) == 1L && !is.na(cp) && cp == 0)) {
-        stop(paste0("decision_tree(cost_complexity = ) with engine \"mojolearn\": the estimator has no ",
-                    "cost-complexity pruning; leave it unset or 0"), call. = FALSE)
-      }
-    },
-    linear_reg = {
-      # no penalty (unset or 0): ordinary least squares, linear_regression(). A penalty above 0: the elastic net,
-      # scikit-learn's ElasticNet objective (1 / (2 n)) RSS + penalty * (mixture |b|_1 + (1 - mixture) / 2 |b|_2^2)
-      # (alpha = penalty, l1_ratio = mixture), glmnet's objective for the same penalty and mixture on the columns as
-      # given (glmnet standardizes the columns by default; the estimator does not). A mixture with no penalty names
-      # no strength and is refused (AUDIT-RFRAMES: it used to fit ElasticNet's default alpha = 1 silently).
-      penalty <- take("penalty")
-      mixture <- take("mixture")
-      no_penalty <- is.numeric(penalty) && length(penalty) == 1L && !is.na(penalty) && penalty == 0
-      if (!is.null(penalty) && !no_penalty) {
-        constructor <- "elastic_net"
-        put("alpha", penalty, "penalty")
-        put("l1_ratio", mixture, "mixture")
-      } else if (is.null(penalty) && !is.null(args[["alpha"]])) {
-        constructor <- "elastic_net"     # the strength given by the estimator's own name, through set_engine()
-        put("l1_ratio", mixture, "mixture")
-      } else if (is.null(penalty) && !is.null(mixture)) {
-        stop(paste0("linear_reg(mixture = ) with engine \"mojolearn\" needs a penalty (the elastic net's strength ",
-                    "alpha); give linear_reg(penalty = , mixture = )"), call. = FALSE)
-      }
-    },
-    logistic_reg = {
-      # penalty: the strength, as 1 / C (scikit-learn's C is the inverse of the strength of a penalty on a SUMMED
-      # loss; parsnip's LiblineaR engine translates penalty the same way). glmnet's penalty is on the MEAN loss:
-      # glmnet's lambda = penalty / n for n training rows. 0 is no penalty. mixture: 0 the l2 penalty, 1 the l1,
-      # between them the elastic net with that l1 share.
-      penalty <- take("penalty")
-      if (is.character(penalty)) {   # the estimator's own penalty (by name), given through set_engine()
-        args[["penalty"]] <- penalty
-        penalty <- NULL
-      }
-      mixture <- take("mixture")
-      if (!is.null(penalty) && is.numeric(penalty) && length(penalty) == 1L && !is.na(penalty) && penalty == 0) {
-        args["penalty"] <- list(NULL)
-      } else {
-        if (!is.null(penalty)) put("C", 1 / penalty, "penalty")
-        if (!is.null(mixture)) {
-          if (!is.null(args[["penalty"]])) {
-            stop("logistic_reg() with engine \"mojolearn\": give mixture or the engine argument penalty, not both",
-                 call. = FALSE)
-          }
-          if (identical(as.numeric(mixture), 0)) {
-            args[["penalty"]] <- "l2"
-          } else if (identical(as.numeric(mixture), 1)) {
-            args[["penalty"]] <- "l1"
-          } else {
-            args[["penalty"]] <- "elasticnet"
-            put("l1_ratio", mixture, "mixture")
-          }
-        }
-      }
-    },
-    nearest_neighbor = {
-      put("n_neighbors", .ml_count(take("neighbors")), "neighbors")
-      wf <- take("weight_func")
-      if (!is.null(wf)) {
-        if (!(is.character(wf) && length(wf) == 1L && wf %in% names(.ml_parsnip_weights))) {
-          stop(sprintf("nearest_neighbor(weight_func = ) with engine \"mojolearn\" is %s; got %s",
-                       paste(sprintf("\"%s\"", names(.ml_parsnip_weights)), collapse = " or "),
-                       paste(format(wf), collapse = ", ")), call. = FALSE)
-        }
-        put("weights", .ml_parsnip_weights[[wf]], "weight_func")
-      }
-      dp <- take("dist_power")
-      if (!is.null(dp)) {
-        put("p", dp, "dist_power")
-        if (is.null(args[["metric"]])) args[["metric"]] <- "minkowski"
-      }
-    },
-    svm_rbf = ,
-    svm_poly = {
-      put("C", take("cost"), "cost")
-      if (model == "svm_rbf") {
-        put("gamma", take("rbf_sigma"), "rbf_sigma")
-      } else {
-        put("degree", .ml_count(take("degree")), "degree")
-        put("gamma", take("scale_factor"), "scale_factor")
-      }
-      put("epsilon", only_regression("margin"), "margin")
-      if (is.null(args[["kernel"]])) args[["kernel"]] <- if (model == "svm_rbf") "rbf" else "poly"
-    },
-    svm_linear = {
-      put("C", take("cost"), "cost")
-      put("epsilon", only_regression("margin"), "margin")
-    },
-    mlp = {
-      dropout <- take("dropout")
-      if (!is.null(dropout) && !(is.numeric(dropout) && length(dropout) == 1L && !is.na(dropout) && dropout == 0)) {
-        stop("mlp(dropout = ) with engine \"mojolearn\": the estimator has no dropout (as scikit-learn's MLP); leave it unset or 0",
-             call. = FALSE)
-      }
-      # penalty -> alpha: the L2 strength, as parsnip's nnet engine passes penalty to nnet's decay
-      put("hidden_layer_sizes", .ml_count(take("hidden_units")), "hidden_units")
-      put("alpha", take("penalty"), "penalty")
-      put("max_iter", .ml_count(take("epochs")), "epochs")
-      put("learning_rate_init", take("learn_rate"), "learn_rate")
-      act <- take("activation")
-      if (!is.null(act)) {
-        if (!(is.character(act) && length(act) == 1L && act %in% names(.ml_parsnip_activations))) {
-          stop(sprintf("mlp(activation = ) with engine \"mojolearn\" is one of %s; got %s",
-                       paste(sprintf("\"%s\"", names(.ml_parsnip_activations)), collapse = ", "),
-                       paste(format(act), collapse = ", ")), call. = FALSE)
-        }
-        put("activation", .ml_parsnip_activations[[act]], "activation")
-      }
-    })
-  list(constructor = constructor, args = args)
-}
-
+# (lane adapters2, ABI 14 row 33: parsnip's arguments are translated by the CORE, mojolearn_estimator_new_framework
+# ("parsnip", model, mode, arguments by parsnip's names): the renames, the counts, penalty as C = 1 / penalty, the
+# elastic net choice, the activation and weighting names and every refusal in words; the R copy
+# `.ml_parsnip_translate` is gone)
 # The engine's fit function, called by parsnip by name (set_fit's func = c(pkg = "mojolearn", fun =
 # "mojolearn_parsnip_fit"), the standard pattern: parsnip writes `mojolearn::mojolearn_parsnip_fit(x = , y = , <main
 # arguments by parsnip's names>, <set_engine() arguments>, parsnip_model = , parsnip_mode = )`; the last two are
@@ -229,9 +70,14 @@ mojolearn_parsnip_fit <- function(x, y, parsnip_model, parsnip_mode, ...) {
                  paste(names(.ml_parsnip_models), collapse = ", "), format(parsnip_model), format(parsnip_mode)),
          call. = FALSE)
   }
-  call <- .ml_parsnip_translate(parsnip_model, parsnip_mode, list(...))
-  make <- get(call$constructor, envir = asNamespace("mojolearn"), mode = "function")
-  fit.mojolearn_model(do.call(make, call$args), x, y)
+  # ABI 14 (row 33; lane adapters2): the core makes the state from parsnip's description (its arguments by parsnip's
+  # names and set_engine()'s by the estimator's, as given: no type sorting here) and names its class
+  v <- .ml_values("", list(...), types = NULL, readings = NULL, pos_params = character(0))
+  state <- .ml_classed(.Call(C_ml_new_framework, "parsnip", parsnip_model, parsnip_mode, v$keys, v$kinds, v$numbers,
+                             v$integers, v$bits, v$texts, v$tuples))
+  cls <- .ml_state_class(state)
+  .Call(C_ml_name_state, state, cls)
+  fit.mojolearn_model(.ml_wrap_state(state, cls), x, y)
 }
 
 # parsnip's prob predictions: the probability matrix as a data frame whose columns are in the outcome's LEVEL order

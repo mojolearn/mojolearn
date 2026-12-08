@@ -3,7 +3,7 @@ function varargout = monte_carlo_integrate(varargin)
 %   [integral, mean, volume, closed_form] = mojolearn.resample.monte_carlo_integrate(integrand, lower, upper, n_samples, random_state, i_first, numeric_mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     integrand: 'const', 'sum' or 'product', or its code in INTEGRANDS (str|int, required).
-%     lower: Lower corner of the box, 2 values (their count is checked by the entry in the door's words; each is rounded to float32) (list|tuple|array, required).
+%     lower: Lower corner of the box, 2 values (each rounded to float32) (list|tuple|array, required).
 %     upper: Upper corner of the box, 2 values (list|tuple|array, required).
 %     n_samples: Number of uniform draws (int, required).
 %     random_state: Seed of the draw stream (int, default 0).

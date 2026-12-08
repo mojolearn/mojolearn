@@ -11,7 +11,7 @@ polynomial_count_sketch(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 
 \item{degree}{Degree of the polynomial kernel (default 2).}
 \item{coef0}{Constant term of the polynomial kernel (default 0).}
 \item{n_components}{Dimension of the output feature space (default 100).}
-\item{random_state}{Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state) (default NULL).}
+\item{random_state}{Seed of the hash draws; None: seed 0 (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

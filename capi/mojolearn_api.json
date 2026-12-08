@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 14,
-  "schema_hash": 807385705447266470,
+  "schema_hash": 61188136920747874,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -12568,7 +12568,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Python's list of dicts as its JSON text (an adapter json-encodes it once, \"json_text\"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).",
+          "doc": "The committed steps as JSON text (None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).",
           "default_python": "()",
           "json_text": true
         },
@@ -44762,7 +44762,7 @@
           "default": "float32",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused in the door's words."
+          "doc": "'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused."
         },
         {
           "name": "max_positions",
@@ -44790,7 +44790,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context; read by core/numeric_profile_spec.mojo). The model's numeric_profile attribute reports the canonical form."
+          "doc": "The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form."
         }
       ],
       "methods": [
@@ -45128,7 +45128,7 @@
               "default": false,
               "keyword_only": false,
               "stage": "call",
-              "doc": "True on a GPU model: greedy, no eos_token_id (refused otherwise in the door's words); the same ids as the default."
+              "doc": "True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default."
             }
           ],
           "outputs": [
@@ -46480,7 +46480,7 @@
               "default": false,
               "keyword_only": false,
               "stage": "call",
-              "doc": "True on a GPU model: greedy, no eos_token_id (refused otherwise in the door's words); the same ids as the default."
+              "doc": "True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default."
             }
           ],
           "outputs": [
@@ -63106,7 +63106,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "text",
-          "doc": "The weights' format (the C path takes float32 arrays)."
+          "doc": "The weights' format, given as float32 arrays."
         }
       ],
       "modules": [
@@ -67957,7 +67957,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "Python's x: the forward input to differentiate at (None: the last forward's).",
+              "doc": "The forward input to differentiate at (None: the last forward's).",
               "reading": "tensor",
               "list": false,
               "none": true
@@ -68698,7 +68698,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "Python's x: the forward input to differentiate at (None: the last forward's).",
+              "doc": "The forward input to differentiate at (None: the last forward's).",
               "reading": "tensor",
               "list": false,
               "none": true
@@ -72547,7 +72547,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "I32",
-          "doc": "None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices).",
+          "doc": "None: an average pool keeps no winners.",
           "none": true
         }
       ],
@@ -74751,7 +74751,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every forward.",
               "required": true
             }
           ],
@@ -75194,7 +75194,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every forward.",
               "required": true
             }
           ],
@@ -75797,7 +75797,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "Python's dy given as a device tensor: a tensor id of `session`.",
+              "doc": "dy as a device tensor: a tensor id of `session`.",
               "form_of": "dy",
               "reading": "tensor",
               "list": false,
@@ -76177,7 +76177,7 @@
               "default": null,
               "keyword_only": true,
               "stage": "call",
-              "doc": "Python's dy given as a device tensor: a tensor id of `session`; the result is then a tensor of `session`.",
+              "doc": "dy as a device tensor: a tensor id of `session`; the result is then a tensor of `session`.",
               "form_of": "dy",
               "reading": "tensor",
               "list": false,
@@ -76189,7 +76189,7 @@
               "default": null,
               "keyword_only": true,
               "stage": "call",
-              "doc": "Python's grad given as a device tensor: a tensor id of `session`.",
+              "doc": "grad as a device tensor: a tensor id of `session`.",
               "form_of": "grad",
               "reading": "tensor",
               "list": false,
@@ -77273,7 +77273,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "Python's dy given as a device tensor: a tensor id of the forward's session.",
+              "doc": "dy as a device tensor: a tensor id of the forward's session.",
               "form_of": "dy",
               "reading": "tensor",
               "list": false,
@@ -77523,7 +77523,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter.",
               "reading": "estimator_list"
             }
           ],
@@ -77584,7 +77584,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -77668,7 +77668,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The whole step's token count over every microbatch.",
               "required": true
             },
             {
@@ -77677,7 +77677,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -77826,7 +77826,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -78074,7 +78074,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -78148,7 +78148,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -78186,7 +78186,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -78226,7 +78226,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -78265,7 +78265,7 @@
               "default": 1,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which moment is set: 1, the first moment (exp_avg).",
               "python_hidden": true
             }
           ],
@@ -78319,7 +78319,7 @@
               "default": 2,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which moment is set: 2, the second moment (exp_avg_sq).",
               "python_hidden": true
             }
           ],
@@ -78372,7 +78372,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The parameter's position in the optimizer's list; negative counts from the end.",
               "required": true
             },
             {
@@ -78717,7 +78717,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter.",
               "reading": "estimator_list"
             }
           ],
@@ -78778,7 +78778,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -78862,7 +78862,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The whole step's token count over every microbatch.",
               "required": true
             },
             {
@@ -78871,7 +78871,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -79020,7 +79020,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -79268,7 +79268,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -79342,7 +79342,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -79380,7 +79380,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -79420,7 +79420,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -79459,7 +79459,7 @@
               "default": 1,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which moment is set: 1, the first moment (exp_avg).",
               "python_hidden": true
             }
           ],
@@ -79513,7 +79513,7 @@
               "default": 2,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which moment is set: 2, the second moment (exp_avg_sq).",
               "python_hidden": true
             }
           ],
@@ -79566,7 +79566,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The parameter's position in the optimizer's list; negative counts from the end.",
               "required": true
             },
             {
@@ -79903,7 +79903,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter.",
               "reading": "estimator_list"
             }
           ],
@@ -79964,7 +79964,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -80048,7 +80048,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The whole step's token count over every microbatch.",
               "required": true
             },
             {
@@ -80057,7 +80057,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -80206,7 +80206,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -80454,7 +80454,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": ""
+              "doc": "Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no clipping."
             }
           ],
           "outputs": [
@@ -80528,7 +80528,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -80566,7 +80566,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "reading": "estimator",
               "fitted": "borrow",
               "family": "NN_SCHEDULE"
@@ -80606,7 +80606,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -80645,7 +80645,7 @@
               "default": 1,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which moment is set: 1, the first moment (exp_avg).",
               "python_hidden": true
             }
           ],
@@ -80699,7 +80699,7 @@
               "default": 2,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which moment is set: 2, the second moment (exp_avg_sq).",
               "python_hidden": true
             }
           ],
@@ -80752,7 +80752,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The parameter's position in the optimizer's list; negative counts from the end.",
               "required": true
             },
             {
@@ -81201,7 +81201,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -81241,7 +81241,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -81279,7 +81279,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "required": true,
               "reading": "estimator",
               "fitted": "borrow",
@@ -81321,7 +81321,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -81359,7 +81359,7 @@
               "default": 0,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).",
               "python_hidden": true
             }
           ],
@@ -81688,7 +81688,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -81728,7 +81728,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -81766,7 +81766,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "required": true,
               "reading": "estimator",
               "fitted": "borrow",
@@ -81808,7 +81808,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -81846,7 +81846,7 @@
               "default": 0,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).",
               "python_hidden": true
             }
           ],
@@ -82156,7 +82156,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -82196,7 +82196,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -82234,7 +82234,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "required": true,
               "reading": "estimator",
               "fitted": "borrow",
@@ -82276,7 +82276,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -82314,7 +82314,7 @@
               "default": 0,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).",
               "python_hidden": true
             }
           ],
@@ -82617,7 +82617,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -82655,7 +82655,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "required": true,
               "reading": "estimator",
               "fitted": "borrow",
@@ -82697,7 +82697,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -83099,7 +83099,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -83139,7 +83139,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -83177,7 +83177,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "required": true,
               "reading": "estimator",
               "fitted": "borrow",
@@ -83219,7 +83219,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -83257,7 +83257,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The optimizer's state flags, as the flags attribute reads them.",
               "required": true
             }
           ],
@@ -83295,7 +83295,7 @@
               "default": 0,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).",
               "python_hidden": true
             }
           ],
@@ -83613,7 +83613,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -83653,7 +83653,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -83691,7 +83691,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "required": true,
               "reading": "estimator",
               "fitted": "borrow",
@@ -83733,7 +83733,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -83771,7 +83771,7 @@
               "default": 0,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).",
               "python_hidden": true
             }
           ],
@@ -84098,7 +84098,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A state dict as state_dict returns it.",
               "required": true,
               "python_dict_flatten": true
             }
@@ -84138,7 +84138,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The new learning rate.",
               "required": true
             }
           ],
@@ -84176,7 +84176,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "A built-in learning-rate schedule; None: the constant learning rate.",
               "required": true,
               "reading": "estimator",
               "fitted": "borrow",
@@ -84218,7 +84218,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The number of steps taken, which the next step continues from.",
               "required": true
             }
           ],
@@ -84256,7 +84256,7 @@
               "default": 0,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).",
               "python_hidden": true
             }
           ],
@@ -93046,6 +93046,7 @@
             "role": "values"
           },
           "positional": [],
+          "python_result": "flat_dict",
           "python_property": true,
           "query": 107,
           "outputs": [
@@ -93054,7 +93055,8 @@
               "kind": "data",
               "dtype": "F64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "named": true
             }
           ]
         },
@@ -97843,7 +97845,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "Python's indices given as an ids() tensor of this session (lane parity-nn: one Python argument, two C forms, as MoEBlock's dy_tensor).",
+              "doc": "The indices as an ids() tensor of this session, instead of an index array.",
               "form_of": "indices",
               "reading": "tensor",
               "list": false,
@@ -102016,7 +102018,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "Python's ids given as an ids() tensor of this session (lane parity-nn: one Python argument, two C forms, as MoEBlock's dy_tensor).",
+              "doc": "The ids as an ids() tensor of this session, instead of an id array.",
               "form_of": "ids",
               "reading": "tensor",
               "list": false,
@@ -113682,7 +113684,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "Write the program and its parameters' current values to ``path``, for :meth:`Session.load_program` on any install.",
+              "doc": "Where the program file is written.",
               "required": true,
               "path": "write"
             },
@@ -113692,7 +113694,7 @@
               "default": true,
               "keyword_only": true,
               "stage": "call",
-              "doc": "Write the program and its parameters' current values to ``path``, for :meth:`Session.load_program` on any install."
+              "doc": "Also write the verification report <path>.verify.json beside it, for verify_model on another machine."
             }
           ],
           "outputs": []
@@ -113879,7 +113881,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "Where the program file is written.",
               "required": true,
               "path": "write"
             },
@@ -113889,7 +113891,7 @@
               "default": true,
               "keyword_only": true,
               "stage": "call",
-              "doc": ""
+              "doc": "Also write the verification report <path>.verify.json beside it, for verify_model on another machine."
             }
           ],
           "outputs": []
@@ -114000,7 +114002,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The buffer's index, as a tensor's data entry names it.",
               "required": true
             },
             {
@@ -114009,7 +114011,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "The first byte.",
               "required": true
             },
             {
@@ -114018,7 +114020,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "",
+              "doc": "One past the last byte.",
               "required": true
             }
           ],
@@ -115193,7 +115195,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical numeric mode (its state handle).",
+          "doc": "A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle).",
           "required": true,
           "reading": "estimator",
           "roles": [
@@ -115317,7 +115319,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the identical numeric mode (its state handle, kept alive by the holder).",
+          "doc": "A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder).",
           "required": true,
           "reading": "estimator",
           "fitted": "clone"
@@ -115489,7 +115491,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder).",
+          "doc": "A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' (its state handle, kept alive by the holder).",
           "required": true,
           "reading": "estimator",
           "fitted": "clone"
@@ -126358,7 +126360,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "F64",
-          "doc": "The fit's ConvergenceMonitor (on the C path: its three fields as attributes).",
+          "doc": "The fit's convergence monitor, its three fields read as attributes.",
           "compose": {
             "class": "ConvergenceMonitor",
             "fields": {
@@ -126903,7 +126905,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "F64",
-          "doc": "The fit's ConvergenceMonitor (on the C path: its three fields as attributes).",
+          "doc": "The fit's convergence monitor, its three fields read as attributes.",
           "compose": {
             "class": "ConvergenceMonitor",
             "fields": {
@@ -140847,7 +140849,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "F64",
-          "doc": "The model that was fitted (in C: the state's own handle).",
+          "doc": "The model that was fitted.",
           "self": true
         }
       ],
@@ -140884,7 +140886,7 @@
           "default": 0.05,
           "keyword_only": false,
           "stage": "fit",
-          "doc": "The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data, as the door)."
+          "doc": "The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data)."
         },
         {
           "name": "label",
@@ -141520,7 +141522,7 @@
           "default": 0.0,
           "keyword_only": false,
           "stage": "fit",
-          "doc": "Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data, as the door)."
+          "doc": "Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data)."
         },
         {
           "name": "strata",
@@ -142325,7 +142327,7 @@
           "default": 0.05,
           "keyword_only": false,
           "stage": "fit",
-          "doc": "The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked after the data, as the door)."
+          "doc": "The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data)."
         },
         {
           "name": "jitter_level",
@@ -143463,7 +143465,7 @@
               "default": null,
               "keyword_only": true,
               "stage": "fit",
-              "doc": "Must be None."
+              "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."
             }
           ]
         },
@@ -143971,7 +143973,7 @@
               "default": null,
               "keyword_only": true,
               "stage": "fit",
-              "doc": "Must be None."
+              "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."
             }
           ]
         },
@@ -144479,7 +144481,7 @@
               "default": null,
               "keyword_only": true,
               "stage": "fit",
-              "doc": "Must be None."
+              "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."
             }
           ]
         },
@@ -144987,7 +144989,7 @@
               "default": null,
               "keyword_only": true,
               "stage": "fit",
-              "doc": "Must be None."
+              "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it."
             }
           ]
         },
@@ -154142,7 +154144,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "Accepted; never called (the Python door never reads it)."
+          "doc": "Accepted and not used."
         },
         {
           "name": "batch_size",
@@ -162683,7 +162685,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state)."
+          "doc": "Seed of the hash draws; None: seed 0."
         }
       ],
       "methods": [
@@ -163102,7 +163104,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state)."
+          "doc": "Seed of the random weights; None: seed 0."
         },
         {
           "name": "numeric_mode",
@@ -165772,7 +165774,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different (read by the entry: astro/astro_run.mojo astro_euler_seq).",
+          "doc": "Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different.",
           "required": true
         },
         {
@@ -170209,7 +170211,7 @@
           "default": "RK45",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'RK45', 'RK4', 'leapfrog' or 'yoshida4' (read by the entry: astro/astro_run.mojo astro_method)."
+          "doc": "The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'."
         },
         {
           "name": "force_model",
@@ -170217,7 +170219,7 @@
           "default": "two_body",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'two_body', 'j2', 'drag' or 'j2_drag' (astro/astro_run.mojo astro_force)."
+          "doc": "The force model: 'two_body', 'j2', 'drag' or 'j2_drag'."
         },
         {
           "name": "t0",
@@ -170563,7 +170565,7 @@
           "default": "RK45",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'RK45', 'RK4', 'leapfrog' or 'yoshida4' (astro/astro_run.mojo astro_method)."
+          "doc": "The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'."
         },
         {
           "name": "t0",
@@ -170967,7 +170969,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with bayes/diagnostics.mojo ess_prob_words."
+          "doc": "The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high)."
         },
         {
           "name": "device",
@@ -173846,7 +173848,7 @@
           "default": false,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Must be False: True (an isotonic calibration) is refused by the entry in the door's words."
+          "doc": "Must be False: True (an isotonic calibration) is refused."
         },
         {
           "name": "clip_bounds",
@@ -173857,7 +173859,7 @@
           ],
           "keyword_only": false,
           "stage": "fit_data",
-          "doc": "Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).",
+          "doc": "Bounds of the default model's scores, 0 < lower <= upper < 1.",
           "length": 2
         },
         {
@@ -174065,7 +174067,7 @@
           ],
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door).",
+          "doc": "method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds').",
           "choices": [
             "crump"
           ]
@@ -174747,7 +174749,7 @@
           "default": true,
           "keyword_only": false,
           "stage": "fit_data",
-          "doc": "Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool())."
+          "doc": "Whether the perfect ranking allows negative effects (any truthy value counts as True)."
         },
         {
           "name": "device",
@@ -175181,7 +175183,7 @@
           "default": false,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Must be False: True (an isotonic calibration) is refused by the entry in the door's words."
+          "doc": "Must be False: True (an isotonic calibration) is refused."
         },
         {
           "name": "clip_bounds",
@@ -175192,7 +175194,7 @@
           ],
           "keyword_only": false,
           "stage": "fit_data",
-          "doc": "Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).",
+          "doc": "Bounds of the default model's scores, 0 < lower <= upper < 1.",
           "length": 2
         },
         {
@@ -175400,7 +175402,7 @@
           ],
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door).",
+          "doc": "method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds').",
           "choices": [
             "crump"
           ]
@@ -176082,7 +176084,7 @@
           "default": true,
           "keyword_only": false,
           "stage": "fit_data",
-          "doc": "Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool())."
+          "doc": "Whether the perfect ranking allows negative effects (any truthy value counts as True)."
         },
         {
           "name": "device",
@@ -177036,7 +177038,7 @@
           "default": 2,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Number of rounds (0 to 16; checked by the entry, chem/door_run.mojo chem_check_radius)."
+          "doc": "Number of rounds, 0 to 16."
         },
         {
           "name": "fp_size",
@@ -177044,7 +177046,7 @@
           "default": 2048,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Number of bits, a multiple of 8 up to 2^24 (checked by the entry)."
+          "doc": "Number of bits, a multiple of 8 up to 2^24."
         },
         {
           "name": "count",
@@ -177060,7 +177062,7 @@
           "default": false,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Only False is supported (refused in the door's words by the entry)."
+          "doc": "Only False is supported; True is refused."
         },
         {
           "name": "include_redundant_environments",
@@ -177180,7 +177182,7 @@
           "default": 1,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Shortest path, in bonds (checked by the entry with max_path: chem_check_paths)."
+          "doc": "Shortest path, in bonds, at most max_path."
         },
         {
           "name": "max_path",
@@ -177196,7 +177198,7 @@
           "default": 2048,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Number of bits, a multiple of 8 up to 2^24 (checked by the entry)."
+          "doc": "Number of bits, a multiple of 8 up to 2^24."
         },
         {
           "name": "count",
@@ -177212,7 +177214,7 @@
           "default": false,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Only False (linear paths) is supported (refused in the door's words by the entry)."
+          "doc": "Only False (linear paths) is supported; True is refused."
         },
         {
           "name": "device",
@@ -177404,7 +177406,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Largest distance between neighbours, from 0 to 1 (checked by the entry).",
+          "doc": "Largest distance between neighbours, from 0 to 1.",
           "required": true
         },
         {
@@ -177413,7 +177415,7 @@
           "default": false,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Only False is supported (refused in the door's words by the entry)."
+          "doc": "Only False is supported; True is refused."
         },
         {
           "name": "metric",
@@ -177421,7 +177423,7 @@
           "default": "tanimoto",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word)."
+          "doc": "The similarity: 'tanimoto', 'jaccard' or 'minmax'."
         },
         {
           "name": "device",
@@ -177529,7 +177531,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Number of fingerprints to pick, at most n_samples (checked by the entry).",
+          "doc": "Number of fingerprints to pick, at most n_samples.",
           "required": true
         },
         {
@@ -177538,7 +177540,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Indices picked first, in this order (integers: a fraction is refused in operator.index's words, bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry: chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS)."
+          "doc": "Indices picked first, in this order; each must be a whole number."
         },
         {
           "name": "seed",
@@ -177546,7 +177548,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed)."
+          "doc": "Seed of the first random pick; None uses 0, so calls repeat."
         },
         {
           "name": "metric",
@@ -177554,7 +177556,7 @@
           "default": "tanimoto",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word)."
+          "doc": "The similarity: 'tanimoto', 'jaccard' or 'minmax'."
         },
         {
           "name": "device",
@@ -177669,7 +177671,7 @@
           "default": 0.9,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several levels give several intervals."
+          "doc": "Target coverage, each level strictly between 0 and 1; several levels give several intervals."
         },
         {
           "name": "conformity_score",
@@ -177920,7 +177922,7 @@
           "default": true,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "APS / RAPS: True, False or 'randomized' (packed 1, 0, 2: conformal/classify.mojo LAST_TRUE, LAST_FALSE, LAST_RANDOMIZED).",
+          "doc": "APS / RAPS: whether the last label is included: True, False or 'randomized'.",
           "choices": [
             "randomized"
           ]
@@ -177947,7 +177949,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Seed of include_last_label='randomized' (read only then, as the door); None draws a seed from the operating system."
+          "doc": "Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system."
         },
         {
           "name": "device",
@@ -178436,7 +178438,7 @@
           "default": 5,
           "keyword_only": false,
           "stage": "fit",
-          "doc": "Between 2 and n_samples; -1 (or n_samples) is leave-one-out (checked by the entry in the door's words)."
+          "doc": "Between 2 and n_samples; -1 (or n_samples) is leave-one-out."
         },
         {
           "name": "random_state",
@@ -178444,7 +178446,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "Seed of the shuffle (read only when the folds are not leave-one-out, as the door); None draws one from the operating system."
+          "doc": "Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system."
         },
         {
           "name": "device",
@@ -178766,7 +178768,7 @@
           "default": 0.9,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "One level, strictly between 0 and 1 (checked by the entry in the door's words)."
+          "doc": "One level, strictly between 0 and 1."
         },
         {
           "name": "symmetric_correction",
@@ -183727,7 +183729,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Accepted and not read (the door does not read it)."
+          "doc": "Accepted and not used."
         },
         {
           "name": "estimator",
@@ -183755,7 +183757,7 @@
           "default": 0.39269908169872414,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol)."
+          "doc": "Largest angle between a pair and a direction."
         },
         {
           "name": "bandwidth",
@@ -183763,7 +183765,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13) and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4)."
+          "doc": "Largest distance of a pair from the direction's axis; None: none."
         },
         {
           "name": "no_data",
@@ -183771,7 +183773,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo geo_vario_check_no_data).",
+          "doc": "Must be NaN; non-finite field values are refused.",
           "default_number": "nan"
         },
         {
@@ -184069,7 +184071,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat 16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist)."
+          "doc": "Largest edge; None is a third of the diagonal of the points' bounding box."
         },
         {
           "name": "bin_no",
@@ -184077,7 +184079,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Checked by the entry (geo_bins_check_bin_no)."
+          "doc": "Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1)."
         },
         {
           "name": "device",
@@ -187094,7 +187096,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "fit_data",
-          "doc": "The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies (the door's order)."
+          "doc": "The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies."
         },
         {
           "name": "convention",
@@ -187133,7 +187135,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is no sequence is refused by the entry in the door's words at the door's point."
+          "doc": "The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is not a sequence is refused."
         },
         {
           "name": "reducing_gap",
@@ -188269,7 +188271,7 @@
       "name": "matmul",
       "module": "linalg",
       "path": "linalg.matmul",
-      "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.",
+      "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.",
       "devices": [
         "cpu",
         "gpu"
@@ -188339,7 +188341,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Python's destination buffer: in C, the dst of the output product.",
+          "doc": "The destination buffer the product is written into.",
           "dst_of": "product"
         },
         {
@@ -188412,7 +188414,8 @@
           "dtype": "F32",
           "shape": "[m,n]",
           "rank": 2,
-          "conditional": false
+          "conditional": false,
+          "dtype_follows": "a"
         }
       ],
       "takes_estimator": false,
@@ -189042,7 +189045,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Python's destination buffer: in C, the dst of the output product.",
+          "doc": "The destination buffer the product is written into.",
           "dst_of": "product"
         },
         {
@@ -189158,7 +189161,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Python's destination buffer: in C, the dst of the output product.",
+          "doc": "The destination buffer the product is written into.",
           "dst_of": "product"
         },
         {
@@ -189517,7 +189520,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Python's destination buffer: in C, the dst of the output product.",
+          "doc": "The destination buffer the product is written into.",
           "dst_of": "product"
         },
         {
@@ -190507,7 +190510,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Python's destination buffer: in C, the dst of the output product.",
+          "doc": "The destination buffer the product is written into.",
           "dst_of": "product"
         },
         {
@@ -190862,7 +190865,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Python's destination buffer: in C, the dst of the output product.",
+          "doc": "The destination buffer the product is written into.",
           "dst_of": "product"
         }
       ],
@@ -190997,7 +191000,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Python's destination buffer: in C, the dst of the output product.",
+          "doc": "The destination buffer the product is written into.",
           "dst_of": "product"
         },
         {
@@ -197190,7 +197193,7 @@
       "name": "read_image",
       "module": "adapters.medimage",
       "path": "adapters.medimage.read_image",
-      "doc": "Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
+      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
       "devices": [
         "cpu",
         "gpu"
@@ -197219,7 +197222,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A NIfTI file, or a DICOM series: a directory of its files, a list of the files, or one .dcm file.",
+          "doc": "A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.",
           "required": true,
           "path": "read"
         },
@@ -197342,7 +197345,7 @@
       "name": "read_mask",
       "module": "adapters.medimage",
       "path": "adapters.medimage.read_mask",
-      "doc": "Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.",
+      "doc": "Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.",
       "devices": [
         "cpu",
         "gpu"
@@ -197371,7 +197374,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A NIfTI file or a DICOM series, as for read_image.",
+          "doc": "A volume file or a DICOM series, as for read_image.",
           "required": true,
           "path": "read"
         },
@@ -197700,7 +197703,7 @@
       "name": "write_nifti",
       "module": "adapters.medimage",
       "path": "adapters.medimage.write_nifti",
-      "doc": "Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file: the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Returns path.",
+      "doc": "Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.",
       "devices": [
         "cpu",
         "gpu"
@@ -197739,7 +197742,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file).",
+          "doc": "The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file).",
           "required": true
         },
         {
@@ -197801,7 +197804,7 @@
       "name": "write_dicom",
       "module": "adapters.medimage",
       "path": "adapters.medimage.write_dicom",
-      "doc": "Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.",
+      "doc": "Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.",
       "devices": [
         "cpu",
         "gpu"
@@ -203582,7 +203585,7 @@
           "default": 0.5,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "The quantile, in [0, 1] (read before the targets, as the door's _check_alpha)."
+          "doc": "The quantile, in [0, 1] (checked before the targets)."
         },
         {
           "name": "multioutput",
@@ -204077,7 +204080,7 @@
           "default": 0.5,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "The quantile, in [0, 1] (read before the targets, as the door's _check_alpha)."
+          "doc": "The quantile, in [0, 1] (checked before the targets)."
         },
         {
           "name": "multioutput",
@@ -204269,7 +204272,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Only the k highest scores count (None: all; int(k) of the value, as the door)."
+          "doc": "Only the k highest scores count (None: all; the value truncated to an integer)."
         },
         {
           "name": "log_base",
@@ -204441,7 +204444,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Only the k highest scores count (None: all; int(k) of the value, as the door)."
+          "doc": "Only the k highest scores count (None: all; the value truncated to an integer)."
         },
         {
           "name": "ignore_ties",
@@ -208614,7 +208617,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "The value of an undefined ratio: np.nan or 1.0 (a dict is not served by the C library yet).",
+          "doc": "The value of an undefined ratio: np.nan or 1.0.",
           "default_number": "nan",
           "default_python": "float('nan')"
         },
@@ -220182,6 +220185,11 @@
           "name": "device",
           "array": false,
           "keyword_only": true
+        },
+        {
+          "name": "weight",
+          "array": true,
+          "keyword_only": true
         }
       ],
       "params": [
@@ -220283,6 +220291,22 @@
           "shape": "[...]",
           "rank": "any",
           "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "weight",
+          "role": "parameter",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64"
+          ],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": true,
           "inplace": false,
           "order": "C"
         }
@@ -220895,7 +220919,7 @@
           "default": false,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Must be False (refused by the entry in the door's words)."
+          "doc": "Must be False; True is refused."
         },
         {
           "name": "verbose",
@@ -221260,7 +221284,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "None or 0 (the entry refuses any other int in the door's words)."
+          "doc": "None or 0; any other value is refused."
         },
         {
           "name": "numeric_mode",
@@ -221652,7 +221676,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Python's args[2]: logistic's alpha.",
+          "doc": "The third of args: logistic's alpha.",
           "python_tuple": {
             "param": "args",
             "item": 2
@@ -221704,7 +221728,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Python's fun=UserObjective(program): a UserObjective state handle (core/schema/optimize_objective.json: the saved program it names, lowered once when it is made; spec 5.3). Give fun=None with it.",
+          "doc": "A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it.",
           "reading": "estimator",
           "roles": [
             "spec"
@@ -222483,7 +222507,7 @@
       "name": "fit_coordinate_descent",
       "module": "parallel_classical",
       "path": "parallel_classical.fit_coordinate_descent",
-      "doc": "Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.",
+      "doc": "Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.",
       "devices": [
         "gpu"
       ],
@@ -225034,7 +225058,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "An IsolationForest fitted in the identical numeric mode (its state handle).",
+          "doc": "A fitted IsolationForest (its state handle).",
           "required": true,
           "reading": "estimator",
           "fitted": "clone"
@@ -226196,7 +226220,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A UMAP fitted in the identical numeric mode (its state handle).",
+          "doc": "A fitted UMAP (its state handle).",
           "required": true,
           "reading": "estimator",
           "fitted": "clone"
@@ -226617,7 +226641,7 @@
           "default": 16,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Admitted as Python admits it; the C library cuts the work by rows (every element's answer is the same either way)."
+          "doc": "Accepted for compatibility; the work is split by rows, and every element's answer is the same either way."
         },
         {
           "name": "inverse",
@@ -226770,7 +226794,7 @@
           "default": "periodic",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'periodic', 'dirichlet' or 'neumann' (read by the entry: pde/pde_run.mojo pde_bc_code)."
+          "doc": "The boundary condition: 'periodic', 'dirichlet' or 'neumann'."
         },
         {
           "name": "bc_value",
@@ -226786,7 +226810,7 @@
           "default": "explicit",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'explicit', 'jacobi' or 'cg' (pde/pde_run.mojo pde_heat_scheme)."
+          "doc": "The time scheme: 'explicit', 'jacobi' or 'cg'."
         },
         {
           "name": "iterations",
@@ -226964,7 +226988,7 @@
           "default": "upwind",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'upwind' or 'lax-wendroff' (pde/pde_run.mojo pde_adv_scheme)."
+          "doc": "The scheme: 'upwind' or 'lax-wendroff'."
         },
         {
           "name": "device",
@@ -227322,7 +227346,7 @@
           "default": "periodic",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'periodic', 'wall' or 'extrap' (Clawpack's names; pde/pde_run.mojo pde_sw_bc_code)."
+          "doc": "The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names)."
         },
         {
           "name": "device",
@@ -227954,7 +227978,7 @@
           "default": "linear",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (read by the entry)."
+          "doc": "'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral'."
         },
         {
           "name": "route",
@@ -228020,7 +228044,7 @@
           "default": true,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Python's bool() of the value."
+          "doc": "Read as a truth value."
         },
         {
           "name": "max_steps",
@@ -228597,7 +228621,7 @@
           "default": false,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Prediction-corrected VPC (needs pred); an exact bool, as the door's _pm_bool."
+          "doc": "Prediction-corrected VPC (needs pred); an exact bool."
         },
         {
           "name": "pred_corr_lower_bnd",
@@ -228944,7 +228968,7 @@
           "default": true,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "True (an exact bool, as the door's _pm_bool)."
+          "doc": "True (an exact bool)."
         },
         {
           "name": "numeric_mode",
@@ -230280,7 +230304,7 @@
           "default": "LL.4",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (lent to the entry, which reads it after the columns as the door does)."
+          "doc": "The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (checked after the data columns)."
         },
         {
           "name": "max_it",
@@ -235433,7 +235457,7 @@
           "default": "diff_means",
           "keyword_only": false,
           "stage": "fit_data",
-          "doc": "A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one), checked by the entry from the lent text.",
+          "doc": "A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one).",
           "choices": [
             "mean",
             "std",
@@ -235498,7 +235522,7 @@
           "default": "independent",
           "keyword_only": false,
           "stage": "fit",
-          "doc": "'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), read first, as the door.",
+          "doc": "'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.",
           "choices": [
             "independent",
             "samples",
@@ -235683,7 +235707,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "fit_data",
-          "doc": "Lower corner of the box, 2 values (their count is checked by the entry in the door's words; each is rounded to float32).",
+          "doc": "Lower corner of the box, 2 values (each rounded to float32).",
           "required": true
         },
         {
@@ -235858,7 +235882,7 @@
           "default": true,
           "keyword_only": false,
           "stage": "fit",
-          "doc": "Draw with replacement (Python's truthiness, as the door)."
+          "doc": "Draw with replacement (any truthy value counts as True)."
         },
         {
           "name": "random_state",
@@ -236479,7 +236503,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The value's structure text when it is not an array (core/runtime_digest_value.mojo module note: N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the adapter's one encoder.",
+          "doc": "The value's structure text when it is not an array (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the language package.",
           "adapter_filled": "value"
         }
       ],
@@ -249243,7 +249267,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "fit",
-          "doc": "Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words)."
+          "doc": "Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D."
         },
         {
           "name": "pval_threshold",

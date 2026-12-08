@@ -54,7 +54,7 @@
       "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 2, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "state", "role": "parameter", "list": true, "named": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 3}, "min_text": "TypeError: state_hash() missing 1 required positional argument: 'state'", "doc": "Python's state dict as a named list: state.parameters, state.m, state.v (float32) and state.flags (int32), each hashed as its raw bytes in its own dtype (never cast)."}
+        {"name": "state", "role": "parameter", "list": true, "named": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 3}, "min_text": "TypeError: state_hash() missing 1 required positional argument: 'state'", "doc": "The state dict as a named list: state.parameters, state.m, state.v (float32) and state.flags (int32), each hashed as its raw bytes in its own dtype (never cast)."}
       ],
       "params": [],
       "outputs": [

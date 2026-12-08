@@ -28,12 +28,29 @@ Three things to know about `identical`:
 |---|---|---|
 | Trees: gradient boosting, random forests, extra trees | `fast` | `fast` |
 | Classical ML: clustering, neighbors, decomposition, linear and kernel models, SVM, Gaussian processes, mixtures, preprocessing, metrics, time series, manifold learning, linear algebra | `fast` | `fast` |
-| Neural blocks: transformer, Mamba, embedding, training primitives | `fast` | `fast` |
-| Byte language model, `CausalLM` | `fast` | `identical` only |
+| Neural blocks: transformer, Mamba, embedding, training primitives, MLP inference sessions | `fast` | `fast` |
+| Byte-level language-model training | `fast` | `fast` |
+| Byte-level language-model inference, `CausalLM` | `fast` | `identical` only |
 
 `device="cpu"` runs `identical`. On a CPU-only Linux installation, a request for `fast` uses the
 `identical` kernels. Asking for `fast` where the family has no fast kernels raises an error that says
 so and names `numeric_mode="identical"`.
+
+### In the language packages
+
+The C, C++, R, Rust, Go, Julia, Mojo and MATLAB packages load one core library per device and mode (see
+[Language packages](language_packages.md)):
+
+| Library | Device | Mode |
+|---|---|---|
+| `libmojolearn_core` | CPU | `identical` |
+| `libmojolearn_core_<target>_identical` | the GPU of `<target>` (`metal`, `sm_80`, `sm_89`, `gfx942`) | `identical` |
+| `libmojolearn_core_<target>_fast` | the same GPU | `fast` |
+
+A model made by a library runs on that library's device in that library's mode; `numeric_mode=None` means
+the library's mode. Asking an `identical` library for `fast` runs its `identical` kernels, and asking a
+`fast` library for `identical` is refused with an error that names the library to load instead. Each package
+reports what it loaded (`column()` in most packages, `mojolearn_column()` in R and Julia).
 
 ## Selecting a mode
 
@@ -86,8 +103,23 @@ missing mode. Mojolearn never runs a weaker mode in its place.
 
 Some options are refused only because they would break the same-bits guarantee: an unpinned value, a start
 with no seed, or a split over several GPUs whose arithmetic is not pinned. `identical` refuses them. `fast`
-accepts them wherever it has a kernel. Where `fast` has no kernel for an option yet, the error says so. In
-both modes nothing is silently substituted: a request for several GPUs never runs on one instead.
+accepts them wherever it has a kernel. In both modes nothing is silently substituted: a request for several
+GPUs never runs on one instead.
+
+What `fast` accepts that `identical` refuses:
+
+- **Training on device-resident arrays**: device-resident optimizer parameters and the training primitives on
+  device arrays, residual dropout, and MLP inference sessions.
+- **A seed of `None`** for the Lanczos eigensolver, which then draws a seed from the clock.
+- **`PCA(svd_solver="full")`** on data with more columns than rows.
+
+What stays refused in `fast`, each with an error that says so:
+
+- the `amsgrad` option of Adam and AdamW, `weight=` of `cross_entropy`, mixed-precision training and the
+  distributed optimizer;
+- `Sequential` layers in a dtype other than float32;
+- the `haversine` metric and Minkowski distances with a subnormal `p`;
+- matrix products in float64.
 
 An unknown mode name raises `ValueError("numeric_mode must be fast, identical or None")`.
 The verifier checks which kernels were loaded and requires identical arithmetic.

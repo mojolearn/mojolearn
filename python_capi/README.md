@@ -68,7 +68,7 @@ what is not offered yet, with the reason for each, is at the top of `mojolearn_c
   estimators (`best_estimator_`, `kernel_`, `estimators_`) come back as estimators of their own class.
 - Methods with several outputs return a tuple (also readable by name); `STL(...).fit()` returns a
   `DecomposeResult` with `observed`, `seasonal`, `trend`, `resid` and `weights`.
-- The package loads only a core library of C API version 11, the version it was generated for.
+- The package loads only a core library of the C API version it was generated for.
 
 ## Tests
 
@@ -82,12 +82,5 @@ too.
 
 ## Comparing with the existing package
 
-Two halves:
-
-- `docs/plans/PYTHON_ADAPTER_PARITY.md` (written by `python3 tools/ops/python_adapter_parity.py`, by reading both
-  sources): one row per public name of the existing package, whether this package serves it, and every parameter,
-  method and attribute the existing class has that this package lacks. A family's hand-written door is retired only
-  when every row of that family is "yes" with nothing lacking.
-- `python_capi/tests/test_against_existing.py` (at run time): for every served estimator, both packages are fitted on
-  the conformance fixture and every output and fitted attribute must be byte-equal; a difference the existing package
-  has by a recorded defect is skipped with its number.
+`python_capi/tests/test_against_existing.py` fits every served estimator with both packages on the conformance
+fixture and requires every output and fitted attribute to be byte-equal.

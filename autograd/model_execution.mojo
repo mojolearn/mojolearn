@@ -437,8 +437,10 @@ def model_fit_source_native[E: Exec](
 def model_fit_native[E: Exec](
     mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
     codes_dev: Int = 0, n_classes: Int = 0, loop_words: Int = 0, state3: Int = 0, masked: Bool = False,
-    graph: Int = 0,
+    graph: Int = 0, plan: Int = 0,
 ) raises -> Int:
+    # `plan` (lane dist-train): 0, or the FitPlan address (autograd/model_fit_plan.mojo): devices, logical shards and
+    # a periodic checkpoint; the fit with the training state only (the C library's Sequential always passes it)
     # `masked` (lane p090n-loss2): the label sort's codes hold -1 for the rows whose label was compile's
     # ignore_index (autograd/nn_losses3.mojo nn_ignore_class_drop); the fit trains the masked form of its loss
     # `loop_words` (lane alm-neural, 2026-11-24): the address of the fit loop's record words
@@ -507,9 +509,11 @@ def model_fit_native[E: Exec](
         _ = model_fit_state(ex, spec, cfg, sources[0], y, N,
                             model_fptr(addrs[2], "params"), model_fptr(addrs[3], "loss_curve"),
                             model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"), state, prev, resume, validation,
-                            codes_dev, lengths, target_lengths, loop_words, state3)
+                            codes_dev, lengths, target_lengths, loop_words, state3, plan)
         n_iter = Int(state[FS_EPOCH])
     else:
+        if plan != 0:
+            raise Error("model_fit: devices and checkpoints need the training-state addresses")
         if codes_dev != 0:
             raise Error("model_fit_labels: requires the training-state addresses")
         n_iter = model_fit(ex, spec, cfg, sources[0], sources[1], N,

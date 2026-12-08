@@ -39,7 +39,7 @@ classdef UnobservedComponents < mojolearn.Model
         nobs  % The observations per series.
         smoothed_state  % The smoothed states, (n_series * k_states) x nobs row-major as Python's (k_states, nobs) or (n_series, k_states, nobs): the level, then the trend, then the seasonal states.
         smoothed_state_cov  % Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs).
-        model  % The model that was fitted (in C: the state's own handle).
+        model  % The model that was fitted.
     end
 
     methods

@@ -5,7 +5,7 @@ function varargout = d2_pinball_score(varargin)
 %     y_true: an array (F32).
 %     y_pred: an array (F32).
 %     sample_weight: an array (F32), optional.
-%     alpha: The quantile, in [0, 1] (read before the targets, as the door's _check_alpha) (float|int, default 0.5).
+%     alpha: The quantile, in [0, 1] (checked before the targets) (float|int, default 0.5).
 %     multioutput: How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is 'uniform_average' (str|array|None, default "uniform_average").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

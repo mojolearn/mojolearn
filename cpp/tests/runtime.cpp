@@ -293,8 +293,8 @@ const char *const kNotText =
 
 void text_labels() {
     const Input x(kX.data(), kRows, kCols);
-    // rows 0 .. 5 are "b", rows 6 .. 11 "a": the core's classes_ is sorted as Python sorts str, ["a", "b"]; predict
-    // answers the class index (int32) and predict_text maps it through classes_text()
+    // rows 0 .. 5 are "b", rows 6 .. 11 "a": the core's classes_ is sorted as Python sorts str, ["a", "b"]; predict_text
+    // answers the labels the core writes (ABI 14: mojolearn_member_output_form's RESULT form, nothing mapped here)
     std::vector<std::string> labels;
     for (std::int64_t i = 0; i < kRows; ++i) labels.push_back(i < kRows / 2 ? "b" : "a");
     mojolearn::LogisticRegression lr;

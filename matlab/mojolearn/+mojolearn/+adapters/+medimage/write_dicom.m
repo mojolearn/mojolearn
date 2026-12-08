@@ -1,5 +1,5 @@
 function varargout = write_dicom(varargin)
-%WRITE_DICOM  Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.
+%WRITE_DICOM  Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
 %   [files] = mojolearn.adapters.medimage.write_dicom(labels, like, directory, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     labels: an array (I32/I64/U8/F32/F64).

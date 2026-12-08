@@ -1,4 +1,4 @@
-# r/: the R adapter (a runtime plus wrappers generated from data) (beta)
+# Mojolearn for R
 
 Mojolearn is beta. `r/mojolearn/` is an R source package that uses the Mojolearn core through its flat C API
 (`capi/mojolearn_core.h`, the interface version the wrappers were generated for: `.onLoad` refuses any other;
@@ -103,6 +103,9 @@ integers. Per call:
   core/member_convert.mojo, once, over the host's cores): a predict, a transform, a fit output (KMeans' training
   labels for `fit_predict` / `kmeans_fit`), and `attribute()` (`centers()`, `coef()`). No copy is made in the glue.
 - `mojolearn_save_state()` copies each block's bytes once into a raw vector (`mojolearn_member_export` per block).
+- Complex arrays: R has only complex128, so a complex64 result comes back widened exactly (no rounding is added by
+  the adapter), and a complex input to a parameter that takes complex64 is passed as complex128 and rounded once to
+  complex64 in the core, by the core's rule.
 
 No conversion is done per row or per element in R code or in the glue.
 
@@ -126,7 +129,7 @@ state BY NAME from the same named values and imports every block (`mojolearn_mem
 `MOJOLEARN_IMPORT_DONE`), as `capi_smoke.c` does. The bytes are in the saving machine's byte order;
 a different C API version is refused.
 
-## Building and testing (nothing here was compiled or run by the lane that wrote it)
+## Building and testing
 
 R >= 4.0, a C compiler and `testthat` (>= 3). From the repository root (`REPO`):
 
@@ -138,7 +141,7 @@ export MOJOLEARN_LIB_DIR="$REPO/build/capi"
 export MOJOLEARN_RUNTIME_LIB_DIR="$REPO/.pixi/envs/default/lib"   # libKGENCompilerRTShared, libAsyncRTMojoBindings
 R CMD INSTALL r/mojolearn
 Rscript -e 'testthat::test_dir("r/mojolearn/tests/testthat", package = "mojolearn", load_package = "installed")'
-#    or a full check (undocumented exports warn: there is no man/ in this slice):
+#    or a full check:
 R CMD build r/mojolearn && R CMD check mojolearn_0.0.0.9000.tar.gz
 ```
 
@@ -152,7 +155,7 @@ runtime libraries) and writes `src/Makevars` from `src/Makevars.in`: `-I$MOJOLEA
 `-L$MOJOLEARN_LIB_DIR -lmojolearn_core` and the two rpaths. The same three can be configure arguments:
 `--configure-args="--with-mojolearn-capi=DIR --with-mojolearn-lib=DIR --with-mojolearn-runtime=DIR"`.
 
-A GPU column (C API 7): build its library (`pixi run capi-build --target sm_89 --mode identical` on Linux, `--target
+A GPU column: build its library (`pixi run capi-build --target sm_89 --mode identical` on Linux, `--target
 metal` on macOS) and install with `MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` (or
 `--with-mojolearn-lib-name=...`): every model of the package then runs on that GPU, in that numeric mode
 (`mojolearn_column()` says which; capi/README.md "The libraries").
@@ -177,13 +180,7 @@ cp NOTICE r/mojolearn/inst/NOTICE` (not committed, so the two cannot drift).
 
 ## Not covered
 
-- GPU devices (the C API serves `MOJOLEARN_DEVICE_CPU` only), numeric modes other than the library's compiled
-  one (`numeric_mode = "fast"` is refused by the core in words).
-- Estimators without a schema file yet (the family wave adds them: one JSON file, both generators, no R code).
-- Values the schema has no kind for: KMeans `init` as a matrix / `init_centroids`, the forests'
-  `class_weight` as a list, MinMaxScaler's `feature_range` tuple.
-- Fit-time keywords (RandomForest `fit(..., feature_importances = TRUE)`): the schema's methods carry no
-  parameters yet, so `attribute(m, "feature_importances_")` is refused by the core.
+- A numeric mode other than the loaded library's: an `identical` library answers `numeric_mode = "fast"` with its
+  `identical` kernels, and a `fast` library refuses `"identical"`, naming the library to install instead.
 - saveRDS of a model object itself (refused; use the save / restore pair).
-- Roxygen / `man/` pages: the docs are this file and the comments in `R/` (the generated constructors carry
-  each parameter's one-line doc).
+- The names the generated file's header lists as left out, each with its reason.

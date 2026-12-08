@@ -17,7 +17,6 @@ s.attributes = {'fe_params', 'params', 'bse_fe', 'bse', 'tvalues', 'pvalues', 'c
     'n_iter', 'n_eval', 'theta_', 'k_fe', 'k_re', 'nobs', 'n_groups', 'family_code_', 'model'};
 s.lists = cell(1, 0);
 s.states = {'model'};
-s.nones = cell(1, 0);
 s.as_names = {'reml', 'converged', 'n_iter', 'n_eval', 'k_fe', 'k_re', 'nobs', 'n_groups', 'family_code_'};
 s.as_dtypes = [-2, -2, 3, 3, 3, 3, 3, 3, 3];
 s.compose_names = cell(1, 0);
@@ -27,8 +26,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -43,8 +40,8 @@ s.method_info = cell(1, 4);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'start_params', 'reml', 'niter_sa', 'do_cg', 'fe_pen', 'cov_pen', 'free', 'full_output', 'method', 'maxiter', ...
     'xatol', 'fatol'}}, 'param_types', {{'None|array|list|float|int|str|bool|dict|tuple', 'bool', 'int', 'bool', ...
     'None|array|list|float|int|str|bool|dict|tuple', 'None|array|list|float|int|str|bool|dict|tuple', ...
-    'None|array|list|float|int|str|bool|dict|tuple', 'bool', 'str|None', 'int', 'float', 'float'}}, 'positional', {{'start_params', 'reml', 'niter_sa', 'do_cg', 'fe_pen', 'cov_pen', 'free', 'full_output', 'method'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'alpha'}}, 'param_types', {{'float'}}, 'positional', {{'alpha'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'exog', 'offset', 'exposure'}}, 'param_types', {{'array|list|None', 'array|list|None', 'array|list|None'}}, 'positional', {{'exog', 'offset', 'exposure'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'None|array|list|float|int|str|bool|dict|tuple', 'bool', 'str|None', 'int', 'float', 'float'}}, 'positional', {{'start_params', 'reml', 'niter_sa', 'do_cg', 'fe_pen', 'cov_pen', 'free', 'full_output', 'method'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'alpha'}}, 'param_types', {{'float'}}, 'positional', {{'alpha'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'exog', 'offset', 'exposure'}}, 'param_types', {{'array|list|None', 'array|list|None', 'array|list|None'}}, 'positional', {{'exog', 'offset', 'exposure'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

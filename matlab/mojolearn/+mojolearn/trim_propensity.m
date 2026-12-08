@@ -4,7 +4,7 @@ function varargout = trim_propensity(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     propensity: an array (F64).
 %     method: 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`) (str, default "crump").
-%     bounds: method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door) (tuple|list|array|str|None, default [0.1, 0.9]).
+%     bounds: method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds') (tuple|list|array|str|None, default [0.1, 0.9]).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: keep, band
 %

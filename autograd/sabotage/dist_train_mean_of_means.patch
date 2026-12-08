@@ -1,0 +1,13 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+index 73a7fc68bd..3ba93c86ff 100644
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -2492,7 +2492,7 @@ def _fit_shard_waves[E: Exec](
+         for rank in range(active):  # driver-loop: the fixed logical fold, ascending shard order
+             var s = base + rank
+             var rows = B * (s + 1) // shards - B * s // shards
+-            var w = fold.weight[E](Float32(rows)) if mean else Float32(1)
++            var w = Float32(1) / Float32(shards)  # SABOTAGE (dist-train arm): the mean of the shard means
+             var src = Gs0
+             if rank > 0:
+                 var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[rank - 1].exec)

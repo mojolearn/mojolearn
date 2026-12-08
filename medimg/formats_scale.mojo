@@ -543,22 +543,31 @@ def mi_store_voxels(labels: Int, dtype: Int, lay: MiLayout, dst: Int, code: Int,
     var post_lo = p.post_lo
     var post_hi = p.post_hi
     var nan_fill = p.nan_fill
-    var tasks = host_predict_task_count_work(n, n)
-    var chunk = host_predict_chunk(n, tasks)
+    if n == 0 or x_dim == 0 or y_dim == 0:
+        return
+    # split by voxel rows (y, z): each row's start found once, its x run read at stride sx (was a % and two // per
+    # voxel); each voxel written once, no task count moves a bit
+    var rows = n // x_dim
+    var tasks = host_predict_task_count_work(rows, n)
+    var chunk = host_predict_chunk(rows, tasks)
 
-    def task(worker: Int) {imm chunk, imm n, imm labels, imm dtype, imm x_dim, imm y_dim, imm sx, imm sy, imm sz,
+    def task(worker: Int) {imm chunk, imm rows, imm labels, imm dtype, imm x_dim, imm y_dim, imm sx, imm sy, imm sz,
                            imm dst, imm item, imm code, imm big, imm is_float, imm direct, imm int_clip, imm int_lo,
                            imm int_hi, imm pre, imm pre_lo, imm pre_hi, imm slope, imm inter, imm use_inter,
                            imm use_slope, imm post_lo, imm post_hi, imm nan_fill}:
         var begin = worker * chunk
-        var end = min(begin + chunk, n)
-        for t in range(begin, end):
-            # voxel (x, y[, z]) of Fortran index t, then its element of the labels
-            var x = t % x_dim
-            var rest = t // x_dim
-            var y = rest % y_dim
-            var z = rest // y_dim
-            var at = x * sx + y * sy + z * sz
+        var end = min(begin + chunk, rows)
+        var row = begin
+        var row_at = (row % y_dim) * sy + (row // y_dim) * sz
+        var x = -1
+        for t in range(begin * x_dim, end * x_dim):
+            # voxel (x, y[, z]) of Fortran index t, then its element of the labels (the row's start moved once per row)
+            x += 1
+            if x == x_dim:
+                x = 0
+                row += 1
+                row_at = (row % y_dim) * sy + (row // y_dim) * sz
+            var at = row_at + x * sx
             if code == NII_FLOAT32:
                 var f = Float32(_label_f64(labels, dtype, at))
                 _put_word(dst, t, 4, big, UInt64(bitcast[DType.uint32](f)))

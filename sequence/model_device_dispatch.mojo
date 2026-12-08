@@ -26,6 +26,7 @@ from sequence.model_outputs_device import model_output_device
 from autograd.program_device_execution import program_device_request
 from sequence.exec_device import DeviceExec
 from sequence.label_cast_device import device_unique_inverse_cast
+from sequence.model_plan_device import model_plan_device_execute  # lane dist-train
 from core.shared_slot import SharedSlot
 
 
@@ -231,7 +232,10 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
                 seq_resident_unpin(pinned)
         else:
             var request = NativeModelRequest(op, aa, na, pp, np, ff, nf)
-            if op == MODEL_FIT_LABELS:
+            if len(request.plan_devices) > 0:
+                # lane dist-train: Sequential.fit(devices=), one executor a named device (one test a request)
+                value = model_plan_device_execute(op, request)
+            elif op == MODEL_FIT_LABELS:
                 var kind = request.label_kind()
                 var codes = ex.alloc(request.sources[1].rows)
                 var count = device_unique_inverse_cast(ex.ctx, request.sources[1], kind, request.classes, Int(codes), True)

@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 540
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 807385705447266470LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 61188136920747874LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1984,7 +1984,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_MATMUL "linalg.matmul"
-/* linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+/* linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
  *   array  b                    x          F32/F64/I32/I64/BF16/I8 [rb,cb]
@@ -2786,7 +2786,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_READ_IMAGE "adapters.medimage.read_image"
-/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
  *   devices cpu, gpu, modes identical, fast
  *   value  source               ignored                construct default null
  *   value  slice_axis           number                 construct default 2
@@ -2802,7 +2802,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_READ_MASK "adapters.medimage.read_mask"
-/* adapters.medimage.read_mask: Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+/* adapters.medimage.read_mask: Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
  *   devices cpu, gpu, modes identical, fast
  *   value  source               ignored                construct default null
  *   value  slice_axis           number                 construct default 2
@@ -2839,7 +2839,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_WRITE_NIFTI "adapters.medimage.write_nifti"
-/* adapters.medimage.write_nifti: Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file: the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Returns path.
+/* adapters.medimage.write_nifti: Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
  *   devices cpu, gpu, modes identical, fast
  *   array  labels               data       I32/I64/U8/F32/F64 [...]
  *   value  like                 number                 construct default null
@@ -2849,7 +2849,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_WRITE_DICOM "adapters.medimage.write_dicom"
-/* adapters.medimage.write_dicom: Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.
+/* adapters.medimage.write_dicom: Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
  *   devices cpu, gpu, modes identical, fast
  *   array  labels               data       I32/I64/U8/F32/F64 [...]
  *   value  like                 number                 construct default null
@@ -4676,6 +4676,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  logits               features   F32 [...]
  *   array  targets              labels     I32 [...]
+ *   array  weight               parameter  F32 [...] (optional)
  *   value  ignore_index         number                 fit_data  default -100
  *   value  reduction            enum                   construct default "mean"
  *   value  label_smoothing      number                 fit_data  default 0.0
@@ -4857,7 +4858,7 @@
  */
 
 #define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_COORDINATE_DESCENT "parallel_classical.fit_coordinate_descent"
-/* parallel_classical.fit_coordinate_descent: Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+/* parallel_classical.fit_coordinate_descent: Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
  *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   array  y                    labels     labels [ny] or [ny,t]

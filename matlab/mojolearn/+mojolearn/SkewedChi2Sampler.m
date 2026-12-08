@@ -7,7 +7,7 @@ classdef SkewedChi2Sampler < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     skewedness: The kernel's skewedness parameter (float, default 1.0).
 %     n_components: Dimension of the output feature space (int, default 100).
-%     random_state: Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state) (int|None, default null).
+%     random_state: Seed of the random weights; None: seed 0 (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the map runs: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
