@@ -113,6 +113,26 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
         if (ml_rc_ != 0) ml_raise_core(what, ml_rc_); \
     } while (0)
 
+/* adapters3 (wire6 W6-2, THE PER-CALL NOTICE CHANNEL): a member call made with MOJOLEARN_CALL_NOTICES that answers
+ * MOJOLEARN_NOTICED succeeded (its outputs written) and left warnings on the state: `g_ml_noticed` records it and the
+ * entry marks its answer with the attribute "ml_noticed" (`ml_mark_noticed`, before its last UNPROTECT), so R/model.R
+ * `.ml_noticed` raises them with their Python classes (`.ml_warn_notices`). No C call and no allocation when the call
+ * left none. */
+static int g_ml_noticed = 0;
+#define ML_CHECK_N(what, call)                                    \
+    do {                                                          \
+        int64_t ml_rc_ = (call);                                  \
+        if (ml_rc_ == MOJOLEARN_NOTICED) g_ml_noticed = 1;        \
+        else if (ml_rc_ != 0) ml_raise_core(what, ml_rc_);        \
+    } while (0)
+
+/* The answer `out` (protected by the caller) marked "ml_noticed" when the call left warnings; the flag cleared. */
+static void ml_mark_noticed(SEXP out) {
+    if (!g_ml_noticed) return;
+    g_ml_noticed = 0;
+    if (out != R_NilValue) Rf_setAttrib(out, Rf_install("ml_noticed"), Rf_ScalarLogical(1));
+}
+
 /* ---- 1. load and check --------------------------------------------------------------------------- */
 
 static void ml_check_library(void) {
@@ -933,26 +953,12 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
              * `.ml_function_array` tags reached the double / integer branches below, so a complex or raw array was
              * refused and a date-time went as float64 seconds * 1e9): each converted ONCE into the core's dtype */
             R_xlen_t m = XLENGTH(data);
-            if (!strcmp(form, "c128") && TYPEOF(data) == CPLXSXP) {
-                adata[i] = (const void *)COMPLEX(data); /* R's Rcomplex is the (re, im) float64 pair: no copy */
+            if ((!strcmp(form, "c128") || !strcmp(form, "c64")) && TYPEOF(data) == CPLXSXP) {
+                /* R's Rcomplex is the (re, im) float64 pair: no copy. adapters3 (design-choices W3): a "c64" array goes
+                 * as R holds it too, C128; the core rounds C128 to C64 once (core/function_call.mojo `complex_cast`).
+                 * (Deleted: the adapter's float32 narrowing and its range check.) */
+                adata[i] = (const void *)COMPLEX(data);
                 adtypes[i] = MOJOLEARN_DTYPE_C128 | layout;
-            } else if (!strcmp(form, "c64") && TYPEOF(data) == CPLXSXP) {
-                float *pairs = (float *)ml_alloc(2 * (int64_t)(m > 0 ? m : 1), sizeof(float));
-                /* lane AUDIT-ADAPTERS2: the data pointer taken ONCE (COMPLEX() is a call into R per use: it was two
-                 * per element); a finite part beyond float32's range is refused, never made an infinity silently.
-                 * Rounding to float32's nearest is the narrowing the caller asked for with mojolearn_dtype = "C64". */
-                const Rcomplex *cx = COMPLEX(data);
-                for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing of the array's elements */
-                    double re = cx[k].r, im = cx[k].i;
-                    if ((isfinite(re) && fabs(re) > (double)FLT_MAX) || (isfinite(im) && fabs(im) > (double)FLT_MAX)) {
-                        Rf_error("mojolearn: %s: a complex64 array holds parts within float32's range (element %lld)",
-                                 akeys[i], (long long)k + 1);
-                    }
-                    pairs[2 * k] = (float)re;
-                    pairs[2 * k + 1] = (float)im;
-                }
-                adata[i] = pairs;
-                adtypes[i] = MOJOLEARN_DTYPE_C64 | layout;
             } else if ((!strcmp(form, "f32") || !strcmp(form, "f32io")) &&
                        (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
                 /* lane wire-gen (C54): an array whose dtypes take float32 and not float64: one narrowing */
@@ -984,35 +990,18 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                 }
                 adata[i] = flags;
                 adtypes[i] = MOJOLEARN_DTYPE_BOOL | layout;
-            } else if (!strcmp(form, "i8") && TYPEOF(data) == INTSXP) {
-                int8_t *codes = (int8_t *)ml_alloc((int64_t)(m > 0 ? m : 1), 1);
-                const int *iv = INTEGER(data);  /* taken once (INTEGER() is a call into R per use) */
-                for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing, each value checked */
-                    int x = iv[k];
-                    if (x == NA_INTEGER || x < -128 || x > 127) {
-                        Rf_error("mojolearn: %s: an int8 array holds whole numbers -128 .. 127 (element %lld)", akeys[i],
-                                 (long long)k + 1);
-                    }
-                    codes[k] = (int8_t)x;
+            } else if ((!strcmp(form, "i8") || !strcmp(form, "u32")) &&
+                       (TYPEOF(data) == INTSXP || TYPEOF(data) == REALSXP)) {
+                /* adapters3 (design-choices W5): an int8 / uint32 array goes in the dtype R holds it in (int32, or
+                 * double), by pointer; the core converts it and checks its range ONCE (THE ONE dtype table) and refuses
+                 * a value out of range in its words. (Deleted: the adapter's per-element narrowing and range check.) */
+                if (TYPEOF(data) == INTSXP) {
+                    adata[i] = (const void *)INTEGER(data);
+                    adtypes[i] = MOJOLEARN_DTYPE_I32 | layout;
+                } else {
+                    adata[i] = (const void *)REAL(data);
+                    adtypes[i] = MOJOLEARN_DTYPE_F64 | layout;
                 }
-                adata[i] = codes;
-                adtypes[i] = MOJOLEARN_DTYPE_I8 | layout;
-            } else if (!strcmp(form, "u32") && (TYPEOF(data) == INTSXP || TYPEOF(data) == REALSXP)) {
-                uint32_t *words = (uint32_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(uint32_t));
-                /* the data pointer and its type taken once (INTEGER() / REAL() / TYPEOF are calls into R per use:
-                 * up to four per element before) */
-                const int *iv = TYPEOF(data) == INTSXP ? INTEGER(data) : NULL;
-                const double *rv = iv == NULL ? REAL(data) : NULL;
-                for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing, each value checked */
-                    double x = iv != NULL ? (iv[k] == NA_INTEGER ? -1.0 : (double)iv[k]) : rv[k];
-                    if (!(x >= 0.0 && x <= 4294967295.0 && x == floor(x))) {
-                        Rf_error("mojolearn: %s: a uint32 array holds whole numbers 0 .. 4294967295 (element %lld)",
-                                 akeys[i], (long long)k + 1);
-                    }
-                    words[k] = (uint32_t)x;
-                }
-                adata[i] = words;
-                adtypes[i] = MOJOLEARN_DTYPE_U32 | layout;
             } else if (!strcmp(form, "datetime") && TYPEOF(data) == REALSXP) {
                 /* R's POSIXct SECONDS since 1970 (R/model.R hands them as R holds them, lane AUDIT-W2-GEN) into int64
                  * NANOSECONDS: whole seconds and the fraction apart, so the seconds stay exact (a double of nanoseconds
@@ -1234,6 +1223,10 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
     const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     int64_t flags = (int64_t)Rf_asReal(flags_);
     int64_t op = (int64_t)Rf_asInteger(fit_output);
+    /* adapters3 (wire6 W6-2): a partial step asks for its warnings (R/model.R reads a fit's notices after every fit,
+       `.ml_warn_notices`, so MOJOLEARN_NOTICED is success here and needs no mark) */
+    g_ml_noticed = 0;
+    if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT) flags |= MOJOLEARN_CALL_NOTICES;
     const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
     /* ABI 14 (row 4): y AS R HOLDS IT; the core routes it by the method's schema (labels, targets, as given) */
     int64_t yword = ml_y_word(y, y_dtype);
@@ -1264,11 +1257,12 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
                                                                                               : MOJOLEARN_OP_FIT;
             double value = 0.0;
             int64_t result = 0;
-            ML_CHECK("fit", mojolearn_member_call_named(
+            ML_CHECK_N("fit", mojolearn_member_call_named(
                 h->family, h->state, fop, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, MOJOLEARN_DTYPE_F64,
                 kw.n, kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0,
                 NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
                 (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) | op, &value, &result));
+            g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
             return ml_first_field(result);
         }
         orows = form[0];
@@ -1276,9 +1270,10 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
         out = ml_result(orows, oc, form[2], &dst_dtype, &dst);
         if (form[3] == 1) Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* the core's rank: a vector */
     }
-    ML_CHECK("fit", mojolearn_member_fit(h->family, h->state, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
-                                         w, nw, MOJOLEARN_DTYPE_F64, k, flags, op, dst, orows, oc, dst_dtype, kw.n,
-                                         kw.keys, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples));
+    ML_CHECK_N("fit", mojolearn_member_fit(h->family, h->state, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
+                                           w, nw, MOJOLEARN_DTYPE_F64, k, flags, op, dst, orows, oc, dst_dtype, kw.n,
+                                           kw.keys, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples));
+    g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
     if (op == 0) return R_NilValue;
     UNPROTECT(1);
     return out;
@@ -1300,14 +1295,19 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     mojolearn_sparse sp;
     const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
+    g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the calls below ask for their warnings, MOJOLEARN_CALL_NOTICES) */
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
         /* ABI 8 (lane PASS2-WIRE): score's sample_weight (NULL: none), doubles cast once by the core */
         int64_t nw = 0;
         const void *w = ml_weights(weights, &nw);
-        ML_CHECK("score", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols,
-                                                y_dtype, w, nw, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, flags, &value));
-        return Rf_ScalarReal(value);
+        ML_CHECK_N("score", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols,
+                                                  y_dtype, w, nw, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0,
+                                                  flags | MOJOLEARN_CALL_NOTICES, &value));
+        SEXP score = PROTECT(Rf_ScalarReal(value));
+        ml_mark_noticed(score);
+        UNPROTECT(1);
+        return score;
     }
     /* ABI 9 amended (lane P3-W1B): the call's flags size a query method by its own rule (refused in words when the
        inputs do not size it), never by its base operation's width. A method without X (a label transformer's
@@ -1320,18 +1320,24 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
         double value = 0.0;
         int64_t result = 0;
-        ML_CHECK("call", mojolearn_member_call_named(
+        ML_CHECK_N("call", mojolearn_member_call_named(
             h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL,
-            NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result));
-        return ml_first_field(result);
+            NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+            flags | MOJOLEARN_CALL_NOTICES, &value, &result));
+        SEXP first = PROTECT(ml_first_field(result));
+        ml_mark_noticed(first);
+        UNPROTECT(1);
+        return first;
     }
     int64_t out_rows = form[0], out_cols = form[1], out_dtype = form[2];
     void *dst = NULL;
     int64_t dst_dtype = 0;
     SEXP out = ml_result(out_rows, out_cols, out_dtype, &dst_dtype, &dst);
     if (form[3] == 1) Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* the core's rank: a vector */
-    ML_CHECK("call", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
-                                           NULL, 0, 0, dst, out_rows, out_cols, dst_dtype, flags, NULL));
+    ML_CHECK_N("call", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
+                                             NULL, 0, 0, dst, out_rows, out_cols, dst_dtype,
+                                             flags | MOJOLEARN_CALL_NOTICES, NULL));
+    ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
 }
@@ -1593,13 +1599,16 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     }
     double value = 0.0;
     int64_t result = 0;
-    ML_CHECK("call_named", mojolearn_member_call_named(
+    g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
+    ML_CHECK_N("call_named", mojolearn_member_call_named(
         h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, MOJOLEARN_DTYPE_F64, kw.n,
         kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
         NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)dsts : NULL, n_dst > 0 ? dranks : NULL,
-        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags, &value, want ? &result : NULL));
+        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value,
+        want ? &result : NULL));
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(value));
     if (result != 0) SET_VECTOR_ELT(out, 2, ml_result_fields(result));
+    ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
 }
@@ -1716,13 +1725,14 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     double value = 0.0;
     int64_t result = 0;
     int want = Rf_asLogical(want_result) == TRUE;
-    ML_CHECK("call_named", mojolearn_member_call_named(
+    g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
+    ML_CHECK_N("call_named", mojolearn_member_call_named(
         h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, MOJOLEARN_DTYPE_F64, kw.n,
         kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, ab.n,
         ab.n > 0 ? ab.keys : NULL, ab.n > 0 ? (const void *const *)ab.data : NULL, ab.n > 0 ? ab.ranks : NULL,
         ab.n > 0 ? ab.shapes : NULL, ab.n > 0 ? ab.dtypes : NULL, any_dst ? n_dst : 0,
         any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
-        any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL));
+        any_dst ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value, want ? &result : NULL));
     /* lane adapt2: the held INOUT arrays the core wrote, back into their double vectors (one widening each) */
     for (int64_t b = 0; b < ab.n_back; b++) {  /* driver-loop: over the held arrays (a model's params) */
         double *dst = REAL(ab.back_data[b]);
@@ -1770,6 +1780,7 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         SET_VECTOR_ELT(out, 2, fields);
         UNPROTECT(2);
     }
+    ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
 }
@@ -2201,15 +2212,25 @@ SEXP ml_model_save(SEXP state) {
 /* A FITTED state from a model file's bytes, as the R state of `estimator` (the Python class whose load reads it, as
  * Python's `Class.load(path)`). ABI 14 (core-state row 21): mojolearn_model_load_as, the core refuses a file of
  * another class in its words. */
-SEXP ml_model_load(SEXP bytes, SEXP estimator) {
+SEXP ml_model_load(SEXP bytes, SEXP estimator, SEXP device) {
     ml_check_library();
     if (TYPEOF(bytes) != RAWSXP) Rf_error("mojolearn: the model file's bytes are a raw vector");
     const char *name = ml_string(estimator, "estimator");
     if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
+    /* adapters3 (item 4, the device word in R; core-admission row 22): `device` NULL (the library's own column) or its
+     * text, as the core's device word (mojolearn_device_word refuses any other text in the constructor's words; a
+     * value that is not one text goes as its deparsed text, is_text 0) */
+    int64_t word = MOJOLEARN_DEVICE_DEFAULT;
+    if (Rf_isNull(device)) {
+        ML_CHECK("device_word", mojolearn_device_word(NULL, 1, &word));
+    } else if (Rf_isString(device) && XLENGTH(device) == 1 && STRING_ELT(device, 0) != NA_STRING) {
+        ML_CHECK("device_word", mojolearn_device_word(CHAR(STRING_ELT(device, 0)), 1, &word));
+    } else {
+        ML_CHECK("device_word", mojolearn_device_word(Rf_isString(device) ? "NA" : "<not a text>", 0, &word));
+    }
     int64_t family = -1, state = 0;
     ML_CHECK("model_load", mojolearn_model_load_as(XLENGTH(bytes) > 0 ? (const void *)RAW(bytes) : NULL,
-                                                   (int64_t)XLENGTH(bytes), MOJOLEARN_DEVICE_DEFAULT, name, &family,
-                                                   &state));
+                                                   (int64_t)XLENGTH(bytes), word, name, &family, &state));
     SEXP ptr = ml_adopt(family, state, name);
     UNPROTECT(1);
     return ptr;

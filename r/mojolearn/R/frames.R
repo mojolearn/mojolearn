@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # TABLES IN, TABLES' NAMES KEPT (hand-written runtime, R's idiom only; lane R-FRAMES). A model fitted from a table
 # with column names remembers them (scikit-learn's feature_names_in_): ABI 14 (row 32; lane adapters2) the CORE keeps
-# them (the reserved TEXTS keyword "feature_names_in") and matches a later call's named table BY NAME, in R's rule and
+# them (the reserved TEXTS keyword "feature_names_by_name", R's convention) and matches a later call's named table BY NAME, in R's rule and
 # words. Glue: no arithmetic on data, no loop over rows, no match here.
 
 # The names a fit hands the core: X's column names as they are (the core decides which name sets it keeps).
@@ -12,7 +12,7 @@
 .ml_positional_methods <- c("inverse_transform", "solve")
 
 # (lane adapters2, ABI 14 row 32: the match of a later call's columns BY NAME, its reorder and its refusal naming the
-# missing and unseen columns are the core's: X's names travel as the reserved keyword "feature_names_in",
+# missing and unseen columns are the core's: X's names travel as the reserved keyword "feature_names_by_name",
 # R/model.R `.ml_apply`; the R copy `.ml_by_name` is gone)
 
 # Runs one core call; when the core refuses a NaN and one of the named inputs holds R's NA (NA_real_, an integer or

@@ -485,6 +485,17 @@ centers <- function(model, ...) UseMethod("centers")
   invisible(NULL)
 }
 
+# adapters3 (wire6 W6-2, the per-call notice channel): a method call's answer the glue marked "ml_noticed" (the call
+# made with MOJOLEARN_CALL_NOTICES answered MOJOLEARN_NOTICED: success, warnings left on the state) has its warnings
+# raised here with their Python classes; the mark is dropped. An unmarked answer is returned as it is (an attribute
+# read, no C call).
+.ml_noticed <- function(out, state) {
+  if (is.null(attr(out, "ml_noticed", exact = TRUE))) return(out)
+  attr(out, "ml_noticed") <- NULL
+  .ml_warn_notices(state)
+  out
+}
+
 # The unfitted model of a generated estimator function. The constructor's checks (the schema's construct stage)
 # run NOW, as the Python constructor's: the core makes a state from the named values and it is freed at once (one
 # NEW and one FREE per R construction; no data is read). Every other check runs at fit, as in Python.
@@ -629,19 +640,16 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 }
 
 # A construction value whose DICT form (a named list of arrays) goes to the delivering method's named array block
-# (lm2b GEN 3, offer.dict_delivered): NULL at the construction, then handed once; any other value was sent as it is.
-# (A second call: the core's one-call construction does not deliver a param the schema marks "ignored", genfix3 G3-5,
-# WIRING; a refusal frees the state at once.)
-.ml_deliver_named <- function(model, method, value) {
-  if (!(is.list(value) && !is.null(names(value)))) return(model)
-  if (is.null(model$state)) model$state <- .ml_state_new(model)
-  state <- model$state
-  tryCatch(.ml_call_rich(model, method, list(value)), error = function(e) {
-    .Call(C_ml_free, state)
-    stop(conditionMessage(e), call. = FALSE)
-  })
-  model
+# (lm2b GEN 3, offer.dict_delivered). adapters3 (wire6 W6-4): in the ONE construction call: the value sent is the DICT
+# naming each array's element count (leftovers3 W-LO13, `.ml_named_counts`), the arrays the construction's named block
+# (`.ml_named_arrays`), which mojolearn_estimator_new_with_block delivers to the method itself; any other value is sent
+# as it is with no block. (Deleted: .ml_deliver_named, the second delivering call.) Layout only: names and sizes.
+.ml_is_named_arrays <- function(value) is.list(value) && !is.data.frame(value) && !is.null(names(value))
+.ml_named_counts <- function(value) {
+  if (!.ml_is_named_arrays(value)) return(value)
+  vapply(value, function(a) as.double(length(a)), numeric(1))
 }
+.ml_named_arrays <- function(value) if (.ml_is_named_arrays(value)) value else NULL
 
 #' A list of tuples as one text each (a keyword whose Python value is a list of tuples)
 #'
@@ -822,9 +830,9 @@ tuple_texts <- function(tuples) {
   want <- any(vapply(outs, function(o) o$kind %in% c("tensors", "data", "array"), logical(1)))
   raw <- unlist(lapply(outs, function(o) if (isTRUE(o$raw)) o$name))
   flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
-  r <- .ml_na_words(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
-                          as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw),
-                    newdata = X, y = y, sample_weight = sample_weight)
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
+                                      as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw),
+                                newdata = X, y = y, sample_weight = sample_weight), state)
   if (!is.null(r$fields)) .ml_warn_result(r$fields)
   values <- list()
   for (i in seq_along(outs)) {
@@ -996,9 +1004,10 @@ is_live <- function(model) {
   # partial_fit's `classes` (ABI 10: the labels of the first call travel as the keyword `classes`: numbers as an
   # array, R integers or bit64::integer64 as INTEGERS, characters as TEXTS)
   if (!is.null(.classes)) extra <- c(extra, list(classes = if (is.factor(.classes)) as.character(.classes) else .classes))
-  # X's column names as the core's reserved TEXTS keyword "feature_names_in" (ABI 14 row 32; lane adapters2): the
-  # fit keeps them and the core matches a later call's X by name, in R's rule and words (R/frames.R)
-  if (!is.null(.names)) extra <- c(extra, list(feature_names_in = .names))
+  # X's column names as the core's reserved TEXTS keyword "feature_names_by_name" (ABI 14 row 32; lane adapters2;
+  # adapters3, wire6 W6-1: R's convention, matched by name and reordered, never warned; "feature_names_in" is Python's):
+  # the fit keeps them and the core matches a later call's X by name, in R's rule and words (R/frames.R)
+  if (!is.null(.names)) extra <- c(extra, list(feature_names_by_name = .names))
   if (length(extra) == 0L) return(NULL)
   nm <- names(extra)
   if (is.null(nm) || any(nm == "")) {
@@ -1009,7 +1018,7 @@ is_live <- function(model) {
   if (is.null(types)) types <- .ml_estimators[[model$estimator]]$methods[["fit"]]$params
   if (is.null(types) || is.na(types["classes"])) types <- c(if (is.null(types)) character(0) else types,
                                                             classes = "array|list")
-  types <- c(types, feature_names_in = "texts")
+  types <- c(types, feature_names_by_name = "texts")
   # (lane W2-GEN: the method's own position keywords, from 1 in R)
   v <- .ml_values(model$estimator, extra, types, pos_params = meth$position_params)
   unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples")])
@@ -1039,7 +1048,7 @@ is_live <- function(model) {
   logical_labels <- !is.null(y) && is.logical(y)
   y <- if (.ml_bit(inputs, .ml_inputs[["y"]]) && !is.null(y)) .ml_y(y) else NULL
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
-  # X's column names go to the core (reserved keyword "feature_names_in", through mojolearn_member_call_named) for a fit
+  # X's column names go to the core (reserved keyword "feature_names_by_name", through mojolearn_member_call_named) for a fit
   # without a training-rows output; a fit_predict / fit_transform is taken by position
   names_in <- if (is.null(X) || isS4(X) || m[[2L]] != 0L) NULL else .ml_feature_names(X)
   keywords <- .ml_keywords(model, method, ..., .classes = .classes, .names = names_in)
@@ -1184,11 +1193,11 @@ is_live <- function(model) {
   if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata"))
   X <- x3$X
   # ABI 14 (row 32; lane adapters2): a model fitted on named columns hands X's names to the core (reserved keyword
-  # "feature_names_in"), which matches the columns by name in R's rule and words; a method whose X is not in the fit's
-  # feature space (R/frames.R `.ml_positional_methods`) is taken by position
+  # "feature_names_by_name", R's convention: adapters3, wire6 W6-1), which matches the columns by name in R's rule and
+  # words; a method whose X is not in the fit's feature space (R/frames.R `.ml_positional_methods`) is taken by position
   if (!is.null(model$feature_names) && !is.null(X) && !isS4(X) && !is.null(colnames(X)) &&
       !(method %in% .ml_positional_methods)) {
-    keywords <- c(keywords, list(feature_names_in = colnames(X)))
+    keywords <- c(keywords, list(feature_names_by_name = colnames(X)))
   }
   if (!is.null(y)) y <- .ml_y(y)  # as R holds it: the core reads it in the form its fit took (lane adapters2)
   # ABI 8 (lane PASS2-WIRE): score's sample_weight, handed to the core (the weighted accuracy or R^2)
@@ -1206,11 +1215,12 @@ is_live <- function(model) {
     return(if (is.null(meth$result_object)) out else .ml_result_object(model, meth))
   }
   if (form == .ml_outputs[["scalar"]]) {
-    return(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
-                        newdata = X, y = y, sample_weight = sample_weight))
+    return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
+                                    newdata = X, y = y, sample_weight = sample_weight), state))
   }
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
-  out <- .ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X)
+  out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X),
+                     state)
   .ml_output(model, method, m[[6L]], out, X)
 }
 
@@ -1227,8 +1237,8 @@ is_live <- function(model) {
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
   }
   flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
-  r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0), integer(0), TRUE),
-                    newdata = X)
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0),
+                                      integer(0), TRUE), newdata = X), state)
   .ml_warn_result(r$fields)
   f <- r$fields
   if (is.null(f$indptr) || is.null(f$indices)) {
@@ -1258,7 +1268,7 @@ is_live <- function(model) {
     # op NAMES: input_features is a list of texts, one name included (the template's call "names")
     if (call == "names") types <- c(if (is.null(types)) character(0) else types[names(types) != "input_features"],
                                     input_features = "texts|None")
-    types <- c(types, feature_names_in = "texts")  # (the reserved names keyword, `.ml_apply`)
+    types <- c(types, feature_names_by_name = "texts")  # (the reserved names keyword, `.ml_apply`)
     v <- .ml_values(model$estimator, keywords, if (is.null(types)) character(0) else types, readings = NULL,
                     pos_params = meth$position_params)
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
@@ -1275,9 +1285,9 @@ is_live <- function(model) {
     r <- if (outs$n >= n_dst) outs$ranks[seq_len(n_dst)] else rep(2L, n_dst)
     as.integer(ifelse(r == 1L, 1L, 2L))
   } else integer(0)
-  r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst, as.integer(dtypes),
-                          ranks, result),
-                    newdata = X, y = y, sample_weight = sample_weight)
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst,
+                                      as.integer(dtypes), ranks, result),
+                                newdata = X, y = y, sample_weight = sample_weight), state)
   .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
   positions <- .ml_estimators[[model$estimator]]$positions
   if (call == "names") {
@@ -1658,8 +1668,9 @@ save_model <- function(model, file = NULL) {
 #' Load a model file (saved here, by the Python package or by any language of the core)
 #'
 #' As Python's `Class.load(path)`: `estimator` names the class the file holds: its Python class name ("KMeans"), an
-#' unfitted model of it (k_means()) or its constructor (k_means).
-load_model <- function(file, estimator) {
+#' unfitted model of it (k_means()) or its constructor (k_means). `device`: NULL (the loaded library's own column),
+#' "gpu" or "cpu"; any other value is refused with the core's words.
+load_model <- function(file, estimator, device = NULL) {
   name <- if (is.function(estimator)) estimator()$estimator else if (.ml_is_model(estimator)) estimator$estimator
           else estimator
   if (!is.character(name) || length(name) != 1L || is.null(.ml_estimators[[name]])) {
@@ -1667,7 +1678,8 @@ load_model <- function(file, estimator) {
          call. = FALSE)
   }
   .ml_model_file(name)
-  state <- .Call(C_ml_model_load, .ml_file_bytes(file), name)
+  # (adapters3: `device` as the core's device word, mojolearn_device_word in the glue; nothing decided here)
+  state <- .Call(C_ml_model_load, .ml_file_bytes(file), name, device)
   # ABI 11 (decision (m)): the file's CLASS, as the core names the loaded state, must be the one asked for (the glue's
   # family check alone let a Ridge file load as LinearRegression); the state is freed at once otherwise
   held <- .ml_state_class(state)

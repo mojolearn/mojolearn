@@ -30,7 +30,7 @@ SEXP ml_clone(SEXP);
 SEXP ml_set_params(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_get_param(SEXP, SEXP);
 SEXP ml_model_save(SEXP);
-SEXP ml_model_load(SEXP, SEXP);
+SEXP ml_model_load(SEXP, SEXP, SEXP);
 SEXP ml_model_format(SEXP);
 SEXP ml_shape(SEXP);
 SEXP ml_save(SEXP);
@@ -69,7 +69,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_set_params", (DL_FUNC)&ml_set_params, 9},
     {"ml_get_param", (DL_FUNC)&ml_get_param, 2},
     {"ml_model_save", (DL_FUNC)&ml_model_save, 1},
-    {"ml_model_load", (DL_FUNC)&ml_model_load, 2},
+    {"ml_model_load", (DL_FUNC)&ml_model_load, 3},
     {"ml_model_format", (DL_FUNC)&ml_model_format, 1},
     {"ml_shape", (DL_FUNC)&ml_shape, 1},
     {"ml_save", (DL_FUNC)&ml_save, 1},

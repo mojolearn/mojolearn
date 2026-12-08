@@ -67,6 +67,12 @@ const _DTYPE_U64 = Int64(19)
 const _DTYPE_DATETIME = Int64(20)
 const _CLASSES_GIVEN = Int64(-2)            # y AS THE CALLER HOLDS IT: the core routes it (labels, targets, as given)
 const _CALL_FORM_RESULT = Int64(1)          # output_form: no dst, the output is the RESULT's field
+# adapters3 (wire6 W6-2, the per-call notice channel): or-ed into a call's flags (MOJOLEARN_CALL_NOTICES, bit 61); rc
+# MOJOLEARN_NOTICED is success with warnings left on the state, raised with @warn (`_warn_notices`) after the call
+const _CALL_NOTICES = Int64(1) << 61
+const _NOTICED = Int64(3)
+# `rc` of a call made with _CALL_NOTICES: true when it left warnings, else checked as every rc (raising its refusal)
+_noticed_rc(what::String, rc::Int64) = rc == _NOTICED ? true : (_check(what, rc); false)
 const _PRESENT_SCALAR = Int64(1)
 const _PRESENT_TEXTS = Int64(2)
 const _PRESENT_BOOL = Int64(3)
@@ -1010,18 +1016,8 @@ function _delivered(value, key::String)
     return value, nothing
 end
 
-# genfix3 G3-5 (until the core's one-call construction delivers an "ignored" param's dict form): the construction's
-# named arrays handed to the delivering method once (LanguageModel's load_registry); a refusal frees the state.
-function _deliver!(m::Estimator, s, block)
-    block === nothing && return m
-    try
-        _call_rich(m, s, (Dict{String,Any}(block),), NamedTuple())
-    catch
-        close(m)
-        rethrow()
-    end
-    return m
-end
+# (adapters3, wire6 W6-4: `_deliver!`, the second delivering call, deleted: mojolearn_estimator_new_with_block delivers
+# the construction's block to the "delivered_by" method itself)
 
 # The named arrays of a "construct_with" param (a Dict / NamedTuple of arrays by name) as the block's pairs.
 _named_block(arrays) = arrays === nothing || arrays isa _Unset ? nothing :
@@ -1407,7 +1403,8 @@ end
 # from its descriptor, TEXT for labels) with MOJOLEARN_LAYOUT_Y_MATRIX for a y of rank 2. A lookup, no decision.
 function _y_word(ya::_Arr)
     ya.data === nothing && return Int64(-1)
-    code = ya.data isa _Desc ? ya.data.words[2] : ya.dtype & 255
+    # (adapters3, wire6 W6-7: a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED)
+    code = ya.data isa _Desc ? ((ya.data.words[2] & 255) | _LAYOUT_STRIDED) : ya.dtype & 255
     return ya.rank == 2 ? code | _LAYOUT_Y_MATRIX : code
 end
 
@@ -1486,6 +1483,7 @@ _rich_array(a, dtypes::Vector{String}, key::String) = _function_array(a, key)
 function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.rich::_Rich)
     _usable(s)
     h = _live(m)
+    noticed = Ref(false)  # (adapters3, wire6 W6-2: set when the call left warnings on the state)
     given = Dict{String,Any}(get(r.aliases, String(k), String(k)) => v for (k, v) in pairs(kwargs) if !(v isa _Unset))
     slots = [n for n in r.order if !haskey(given, n)]
     k = min(length(args), length(slots))
@@ -1605,9 +1603,9 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
                                tuples, handles, na, na > 0 ? kp : C_NULL, na > 0 ? dp : C_NULL,
                                na > 0 ? aranks : C_NULL, na > 0 ? sp : C_NULL, na > 0 ? adtypes : C_NULL,
                                any_dst ? Int64(nout) : Int64(0), any_dst ? dsts : C_NULL, any_dst ? dranks : C_NULL,
-                               any_dst ? shapes : C_NULL, any_dst ? dtypes : C_NULL, flags, value,
+                               any_dst ? shapes : C_NULL, any_dst ? dtypes : C_NULL, flags | _CALL_NOTICES, value,
                                want ? result : Ptr{Int64}(C_NULL))
-                    _check("call_named", rc)
+                    noticed[] = _noticed_rc("call_named", rc)
                 end
             end
         end
@@ -1623,6 +1621,7 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         end
     end
     notes === nothing || isempty(notes) || _emit_notices(notes)
+    noticed[] && _warn_notices(m)
     names, vals = Symbol[], Any[]
     for (i, (name, kind, cls, text, when)) in enumerate(r.outputs)
         kind in (:self, :none) && continue
@@ -1731,7 +1730,9 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     classes = ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
     kw = _keywords(kwargs, s.types, s.position_params)
-    flags = (s.op == _OP_PARTIAL_FIT ? _OP_PARTIAL_FIT : Int64(0)) | steps
+    # (adapters3, wire6 W6-2: a partial step asks for its warnings; `noticed` set when it left some)
+    flags = (s.op == _OP_PARTIAL_FIT ? (_OP_PARTIAL_FIT | _CALL_NOTICES) : Int64(0)) | steps
+    noticed = Ref(false)
     xd, yd, wd = xa.data, ya.data, wa.data
     out = _serially(m) do
         form = nothing
@@ -1756,12 +1757,13 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
                            _ptr(wa), wa.rows, wa.dtype, classes, flags, s.fit_output, _data_ptr(dst),
                            form === nothing ? 0 : form[1], form === nothing ? 0 : form[2], dst_dtype, n, keys, kinds,
                            numbers, integers, texts, tuples)
-                _check("fit", rc)
+                noticed[] = _noticed_rc("fit", rc)
             end
         end
         dst
     end
     _after_fit!(m)
+    noticed[] && !_has(m.mask, _CAN_NOTICES) && _warn_notices(m)  # (read once: _after_fit! reads them when it may)
     out === nothing && return m
     isempty(s.positions) || return _from0(out)
     return out
@@ -1989,6 +1991,9 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
     xd, yd, wd = xa.data, ya.data, wa.data
     rows = out === nothing ? 0 : size(out, 1)      # the rows the core answered (the two-call protocol)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
+    # (adapters3, wire6 W6-2: the call asks for its warnings; `noticed` set when it left some)
+    flags |= _CALL_NOTICES
+    noticed = Ref(false)
     # (got, notes): the call's value and, when it kept a RESULT, that RESULT's warnings (ABI 11), raised after the call,
     # outside the lock; a call without a RESULT allocates nothing for them
     got, notes = _serially(m) do
@@ -1999,7 +2004,7 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
                             Ptr{Cvoid}, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Int64, Ptr{Float64}),
                            m.family, h, op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols, ya.dtype,
                            _ptr(wa), wa.rows, wa.dtype, _data_ptr(out), rows, oc, dst_dtype, flags, vp)
-                _check("call", rc)
+                noticed[] = _noticed_rc("call", rc)
                 return nothing, nothing
             else
                 shape = Int64[rows, oc]
@@ -2022,7 +2027,7 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
                                    ya.dtype, _ptr(wa), wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts,
                                    tuples, handles, 0, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL, ndst, dsts, ranks,
                                    shapes, dtypes, flags, vp, result)
-                        _check("call_named", rc)
+                        noticed[] = _noticed_rc("call_named", rc)
                     end end
                 end
                 # the RESULT the call kept (a method whose outputs are one): its fields read by name, then freed; a
@@ -2039,6 +2044,7 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
         end
     end
     notes === nothing || isempty(notes) || _emit_notices(notes)
+    noticed[] && _warn_notices(m)
     return got
 end
 
@@ -2767,12 +2773,14 @@ mutable struct _Function
     positions::Vector{String}
     position_params::Vector{String}
     dst_of::Dict{String,String}
+    # adapters3 (wire6 W6-6): output name => the input whose float64 dtype it is allocated in (matmul's product)
+    follows::Dict{String,String}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
-          dst_of = Dict{String,String}()) =
+          dst_of = Dict{String,String}(), follows = Dict{String,String}()) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
-              String[x for x in position_params], Dict{String,String}(dst_of))
+              String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows))
 
 # lane wire-gen (G2): a function's outputs finished as the manifest says: its text outputs decoded (`_text_value`), its
 # "state" outputs (two int64 words: family, handle) the models of their class, and its result class's "parts"
@@ -3017,6 +3025,12 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # dtype -1: its items are RESULT fields)
                     if f.out_kinds[k] == _OUTPUT_KIND_ARRAY && sranks[k] >= 0 && sdtypes[k] in _IO_DTYPES &&
                        all(>=(0), s[1:sranks[k]])
+                        follow = get(f.follows, f.out_names[k], nothing)
+                        if follow !== nothing
+                            # adapters3 (wire6 W6-6): matmul's product in a's dtype when a is float64
+                            j = findfirst(==(follow), akeys)
+                            j !== nothing && (adtypes[j] & 255) == _DTYPE_F64 && (sdtypes[k] = _DTYPE_F64)
+                        end
                         given = get(given_dst, f.out_names[k], nothing)
                         dsts[k], ddtypes[k] = given === nothing ? _function_dst(sdtypes[k], sranks[k], s) :
                                               _out_dst(given, sdtypes[k], sranks[k], s, f.out_names[k])
@@ -3168,7 +3182,9 @@ function _result_field(result::Int64, name::String)
                                                                     Ptr{Int64}, Ptr{Int64}),
                                                                    result, name, pointer(buf), length(buf), -1, rows,
                                                                    cols, dtype))
-        return _split_texts(buf)
+        texts = _split_texts(buf)
+        # (adapters3, wire6 W6-3: a TEXT field of rank 0 is ONE String, Sequential.layers' layer name)
+        return rank[] == 0 ? (isempty(texts) ? "" : texts[1]) : texts
     end
     # (lane W2-GEN feature 10: a C64 / C128 / U8 / U32 / I8 field in its own Julia type; DATETIME_NS as Int64 ns)
     dtype[] == _DTYPE_NONE && return nothing

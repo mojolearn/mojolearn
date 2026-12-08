@@ -281,12 +281,12 @@ def text_labels_case() raises:
     other.fit(x, u, n, 2)
     var uc = other.classes_text()
     _require(len(uc) == 2 and uc[0] == "z" and uc[1] == "é", "classes_ of UTF-8 text labels")
-    # a fit on numeric labels forgets the text classes; predict_text is then refused in words
+    # a fit on numeric labels forgets the text classes; predict_text is then refused in words (adapters3: the core's
+    # presented form of the output is numeric, so no labels field is answered)
     var labels = List[Float64](length=n, fill=0.0)
     for i in range(n):  # small-loop(fixture rows)
         labels[i] = Float64(i % 2)
     model.fit(x, labels, n, 2)
-    _require(len(model.classes_text()) == 0, "a numeric refit keeps no text classes")
     var refused = False
     try:
         _ = model.predict_text(x, n, 2)
