@@ -11,7 +11,7 @@ are in [Release notes](../community/release_notes.md).
 | macOS arm64 | `mojolearn` | Apple Metal | Apple silicon, built at the M1 instruction-set floor | Apple silicon |
 | Linux x86-64 | `mojolearn-core` plus `mojolearn-nvidia` and `mojolearn-amd` (`pip install mojolearn` installs all three) | NVIDIA CUDA, AMD HIP | CUDA native {{nvidia_arches}} and `sm_80` PTX, HIP {{amd_arches}} | x86-64 |
 
-Both platforms carry the CPU bindings, so both train and predict on a machine with no GPU.
+Both platforms carry the CPU library, so both train and predict on a machine with no GPU.
 
 NVIDIA needs only the driver (`libcuda`); no CUDA toolkit is required. AMD needs the `amdgpu` driver and
 the ROCm HIP runtime (ROCm 6 or 7).
@@ -34,8 +34,8 @@ CPython 3.10, 3.11, 3.12, 3.13 and 3.14, on both platforms.
 | NVIDIA | L40S | `sm_89` | CUDA |
 | AMD | Instinct MI325X | `gfx942` | HIP |
 | AMD | Instinct MI300X | `gfx942` | HIP |
-| CPU | x86-64 (Linux) | x86-64 | CPU bindings |
-| CPU | Apple silicon (macOS) | arm64 | CPU bindings |
+| CPU | x86-64 (Linux) | x86-64 | CPU library |
+| CPU | Apple silicon (macOS) | arm64 | CPU library |
 
 Other GPUs of a carried architecture (for example the L40, L4 and RTX 6000 Ada on `sm_89`) load the
 same code. [`verify`](../user_guide/verify.md) checks an install on any of them.

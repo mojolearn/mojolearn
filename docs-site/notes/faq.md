@@ -43,17 +43,17 @@ not served by the {{release}} wheels and need a source build. See the
 
 ## Can I use Mojolearn without a GPU?
 
-Yes. Both wheels include CPU bindings. On a machine with no GPU, `mojolearn.vendor()` answers `cpu`,
-`fit` trains on the CPU for every estimator with a CPU binding, and saved models predict on the CPU, all
-in `identical` mode. Estimators without a CPU path refuse by name. See
+Yes. Every installation includes the CPU library. On a machine with no GPU, `mojolearn.vendor()` answers
+`cpu`, `fit` trains on the CPU for every estimator the CPU column serves, and saved models predict on the
+CPU, all in `identical` mode. Estimators the CPU column does not serve refuse by name. See
 [Devices and the CPU](../user_guide/devices.md).
 
-## Why does Mojolearn refuse instead of falling back to the CPU?
+## How do I know which device my results came from?
 
-On a machine with a GPU it cannot serve, a silent CPU fallback would label host results as GPU results.
-The import raises an error naming what it looked for and found instead. To compute on the CPU on
-purpose, set `MOJOLEARN_VENDOR=cpu` before import. The same rule applies to modes: asking a family for a
-mode it does not ship raises a named error rather than running a weaker mode.
+`mojolearn.column()` names the library the import opened: its device, vendor and numeric mode. A GPU
+with no matching library in the installation is served by the CPU library, and `column()` says so. To
+compute on the CPU on purpose, set `MOJOLEARN_LIB_NAME=mojolearn_core` before import. Asking a family
+for a mode it does not ship raises a named error rather than running a weaker mode.
 
 ## How do I check that my machine gives the published bits?
 
