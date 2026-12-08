@@ -2115,7 +2115,7 @@ structure Params where
   baggingTemperature : Arg := .unset
   /-- Read by Bernoulli and Poisson only (default 0.66). Default: `none`. -/
   subsample : Arg := .unset
-  /-- Column indices of the categorical features. Default: `none`. -/
+  /-- Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table. Default: `none`. -/
   catFeatures : Arg := .unset
   /-- Column indices to one-hot encode. Default: `none`. -/
   oneHotFeatures : Arg := .unset

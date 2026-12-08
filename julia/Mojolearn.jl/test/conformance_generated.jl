@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 907486584689860048
+const CONFORMANCE_SCHEMA_HASH = 78453080586769821
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -2190,6 +2190,8 @@ const FUNCTION_CASES = Any[
       expect = Any[(name = "sha256", values = Float64[], tolerance = 0.0, text = "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")], refusal = nothing),
     (source = "bindings/cross_vendor_native_door.mojo:240-241 (`state[key]` of a dict without 'm': Python's KeyError, in the digest's order)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("state.parameters") => Float32[1.0], Symbol("state.v") => Float32[1.0], Symbol("state.flags") => Int32[0]],
       expect = Any[], refusal = "KeyError: 'm'"),]),
+  (path = "cross_vendor.trainer_state_hash", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: trainer_state_hash() got an unexpected keyword argument 'bogus'", refusal = (param = "trainer", value = "bogus", stage = "construct", text = "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted"),
+   cases = Any[]),
   (path = "lu_factor", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: lu_factor() got an unexpected keyword argument 'bogus'", refusal = (param = "numeric_mode", value = 1, stage = "", text = "ValueError: numeric_mode must be fast, identical or None"),
    cases = Any[
     (source = "scipy.linalg.lu_factor definition with partial pivoting on [[2, 1], [4, 3]]: rows swapped (piv [1, 1]), L21 = 0.5, U = [[4, 3], [0, -0.5]]", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("a") => permutedims(reshape(Float32[2.0, 1.0, 4.0, 3.0], 2, 2))],
@@ -2956,6 +2958,8 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "scikit-learn explained_variance_score docstring (0.957...): 1 - 0.3125 / 7.296875", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("y_true") => Float32[3.0, -0.5, 2.0, 7.0], Symbol("y_pred") => Float32[2.5, 0.0, 2.0, 8.0]],
       expect = Any[(name = "score", values = Float64[0.9571734475374732], tolerance = 1e-06)], refusal = nothing),]),
+  (path = "metrics.regression_report", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: regression_report() got an unexpected keyword argument 'bogus'", refusal = (param = "numeric_mode", value = "fast", stage = "", text = "ValueError: regression_report requires numeric_mode='identical'"),
+   cases = Any[]),
   (path = "metrics.max_error", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: max_error() got an unexpected keyword argument 'bogus'", refusal = (param = "device", value = "tpu", stage = "", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
    cases = Any[
     (source = "scikit-learn max_error docstring: 1.0", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("y_true") => Float32[3.0, 2.0, 7.0, 1.0], Symbol("y_pred") => Float32[4.0, 2.0, 7.0, 1.0]],
@@ -3044,6 +3048,8 @@ const FUNCTION_CASES = Any[
       expect = Any[], refusal = "Only one class is present in y_true. Detection error tradeoff curve is not defined in that case."),
     (source = "lane P3-F1B, F1's DOUBT 12 resolved by the definition (scikit-learn 1.9 det_curve on its docstring data, drop_intermediate=False): _binary_clf_curve sorts the scores down (0.8 y1, 0.4 y0, 0.35 y1, 0.1 y0): thresholds [0.8, 0.4, 0.35, 0.1], tps [1, 1, 2, 2], fps [0, 1, 1, 2]; first_ind = fps.searchsorted(0, 'right') - 1 = 0, last_ind = tps.searchsorted(2) + 1 = 3; the slice [0:3] reversed: fpr [1, 1, 0] / 2, fnr (2 - tps)[0:3] reversed [0, 1, 1] / 2, thresholds [0.35, 0.4, 0.8] (float32 scores widened). Three points, as scikit-learn's docstring shows", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("y_true") => Int64[0, 0, 1, 1], Symbol("y_score") => Float32[0.1, 0.4, 0.35, 0.8]],
       expect = Any[(name = "fpr", values = Float64[0.5, 0.5, 0.0], tolerance = 0.0), (name = "fnr", values = Float64[0.0, 0.5, 0.5], tolerance = 0.0), (name = "thresholds", values = Float64[0.3499999940395355, 0.4000000059604645, 0.800000011920929], tolerance = 0.0)], refusal = nothing),]),
+  (path = "metrics.ranking_report", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: ranking_report() got an unexpected keyword argument 'bogus'", refusal = (param = "numeric_mode", value = "fast", stage = "", text = "ValueError: ranking_report requires numeric_mode='identical'"),
+   cases = Any[]),
   (path = "metrics.log_loss", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: log_loss() got an unexpected keyword argument 'bogus'", refusal = (param = "normalize", value = 1, stage = "", text = "normalize must be a bool"),
    cases = Any[
     (source = "the docstring example of bindings/mojolearn/_metrics_impl.py:1073-1076, by the definition: -(ln 0.9 + ln 0.9 + ln 0.8 + ln 0.65) / 4", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("y_true") => Int32[0, 1, 1, 0], Symbol("y_pred") => Float32[0.1, 0.9, 0.8, 0.35]],
@@ -3706,6 +3712,18 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "bindings/parallel_shard_native_door.mojo:349-355 (_scaler_kind)", values = Pair{Symbol,Any}[Symbol("estimator") => 5], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], 2, 4))],
       expect = Any[], refusal = "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler"),]),
+  (path = "parallel_training.ordered_sum_gradients", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: ordered_sum_gradients() got an unexpected keyword argument 'bogus'", refusal = (param = "device", value = "tpu", stage = "", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
+   cases = Any[
+    (source = "bindings/parallel_mlp_native_door.mojo:216-268 (three shards of two tensors, folded shard after shard): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25; 0.25 + 0.25 + 0.5", values = Pair{Symbol,Any}[Symbol("shard_tensors") => Int64[2, 2, 2]], arrays = Pair{Symbol,Any}[Symbol("parts") => Any[Float32[1.0, 2.0], Float32[0.25], Float32[0.5, 0.25], Float32[0.25], Float32[0.25, 0.25], Float32[0.5]]],
+      expect = Any[(name = "total_0", values = Float64[1.75, 2.5], tolerance = 0.0), (name = "total_1", values = Float64[1.0], tolerance = 0.0)], refusal = nothing),
+    (source = "core/hotpath_impl_rows.mojo ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; one tensor per shard, shard_tensors None)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("parts") => Any[Float32[1.0], Float32[5.960464477539063e-08], Float32[5.960464477539063e-08]]],
+      expect = Any[(name = "total_0", values = Float64[1.0], tolerance = 0.0)], refusal = nothing),
+    (source = "bindings/parallel_mlp_native_door.mojo:185 + core/parallel_mlp_native_run.mojo:63-65 (no shard)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "ValueError: ordered reduction needs at least one shard"),
+    (source = "bindings/parallel_mlp_native_door.mojo:225 + core/parallel_mlp_native_run.mojo:74-76 (the second shard holds one tensor, the first two)", values = Pair{Symbol,Any}[Symbol("shard_tensors") => Int64[2, 1]], arrays = Pair{Symbol,Any}[Symbol("parts") => Any[Float32[1.0], Float32[2.0], Float32[3.0]]],
+      expect = Any[], refusal = "ValueError: ordered reduction gradient tensor count mismatch"),
+    (source = "bindings/parallel_byte_native_door.mojo:384-386 (_parallel_array: a later shard's tensor of another shape)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("parts") => Any[Float32[1.0, 2.0], Float32[1.0]]],
+      expect = Any[], refusal = "ValueError: parallel input has wrong shape"),]),
   (path = "pde.heat", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: heat() got an unexpected keyword argument 'bogus'", refusal = (param = "steps", value = 2.5, stage = "", text = "TypeError: mojolearn.pde.heat: steps must be an integer, got 2.5"),
    cases = Any[
     (source = "bindings/pde_door.mojo:93-103 _count (operator.index of a float fails: 'must be an integer, got 2.5')", values = Pair{Symbol,Any}[Symbol("diffusivity") => 1.0, Symbol("dt") => 0.1, Symbol("steps") => 2.5], arrays = Pair{Symbol,Any}[Symbol("u0") => Float64[1.0, 2.0, 3.0]],
@@ -4326,7 +4344,7 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "bindings/mojolearn/_stats.py:643-646 (alphacBonf 0.016666666666666666) and the definition of statsmodels' holm: sorted p times (m - i) = 0.03, 0.04, 0.3 (running maximum), reject where p <= alpha / (m - i); alphacSidak = 1 - 0.95 ** (1 / 3)", values = Pair{Symbol,Any}[Symbol("method") => "holm"], arrays = Pair{Symbol,Any}[Symbol("pvals") => Float64[0.01, 0.02, 0.3]],
       expect = Any[(name = "reject", values = Float64[1.0, 1.0, 0.0], tolerance = 0.0), (name = "pvals_corrected", values = Float64[0.03, 0.04, 0.3], tolerance = 1e-12), (name = "alphac_sidak", values = Float64[0.0169524275], tolerance = 1e-09), (name = "alphac_bonf", values = Float64[0.016666666666666666], tolerance = 0.0)], refusal = nothing),]),
-  (path = "ttest_confidence_interval", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: ttest_confidence_interval() got an unexpected keyword argument 'bogus'", refusal = (param = "result", value = "bogus", stage = "fit", text = "TypeError: confidence_interval: not a result of a t-test"),
+  (path = "ttest_confidence_interval", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: ttest_confidence_interval() got an unexpected keyword argument 'bogus'", refusal = (param = "confidence_level", value = 1.5, stage = "", text = "ValueError: `confidence_level` must be a number between 0 and 1."),
    cases = Any[]),
   (path = "logrank_test", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: logrank_test() got an unexpected keyword argument 'bogus'", refusal = (param = "weightings", value = "gehan", stage = "", text = "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'"),
    cases = Any[

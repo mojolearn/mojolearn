@@ -6,17 +6,21 @@ import Mojolearn.Runtime
 
 namespace Mojolearn.Linalg
 
+/-- Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose). Arrays: `a` (F32/F64/I32/I64/BF16/I8). Python's `linalg.svdvals`; returns its output. -/
+def svdvals (a : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 160 "linalg.svdvals" (#[("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
+
 /-- Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh. Arrays: `a` (F32/F64/I32/I64/BF16/I8). Python's `linalg.svd`; returns its output (several: `Value.fields` by name: U, S, Vh). -/
 def svd (a : NDArray) (fullMatrices : Arg := .unset) (computeUv : Arg := .unset) (hermitian : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 160 "linalg.svd" (#[("a", (Option.some a))]) (Runtime.given #[("full_matrices", fullMatrices), ("compute_uv", computeUv), ("hermitian", hermitian), ("device", device)] kwargs)
+  Runtime.function 161 "linalg.svd" (#[("a", (Option.some a))]) (Runtime.given #[("full_matrices", fullMatrices), ("compute_uv", computeUv), ("hermitian", hermitian), ("device", device)] kwargs)
 
 /-- Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17. Arrays: `A` (F32). Python's `linalg.expm`; returns its output. -/
 def expm (A : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 161 "linalg.expm" (#[("A", (Option.some A))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 162 "linalg.expm" (#[("A", (Option.some A))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u. Arrays: `A` (F32), `B` (F32), `u` (F32, optional). Python's `linalg.expm_multiply`; returns its output. -/
 def expmMultiply (A : NDArray) (B : NDArray) (start : Arg := .unset) (stop : Arg := .unset) (num : Arg := .unset) (endpoint : Arg := .unset) (traceA : Arg := .unset) (t : Arg := .unset) (u : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 162 "linalg.expm_multiply" (#[("A", (Option.some A)), ("B", (Option.some B)), ("u", u)]) (Runtime.given #[("start", start), ("stop", stop), ("num", num), ("endpoint", endpoint), ("traceA", traceA), ("t", t), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 163 "linalg.expm_multiply" (#[("A", (Option.some A)), ("B", (Option.some B)), ("u", u)]) (Runtime.given #[("start", start), ("stop", stop), ("num", num), ("endpoint", endpoint), ("traceA", traceA), ("t", t), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Linalg
 
@@ -24,27 +28,27 @@ namespace Mojolearn.LinalgFast
 
 /-- C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm). Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8), `bias` (F32/F64/I32/I64/BF16/I8, optional), `residual` (F32/F64/I32/I64/BF16/I8, optional). Python's `linalg_fast.matmul_fused`; returns its output. -/
 def matmulFused (a : NDArray) (b : NDArray) (bias : Option NDArray := Option.none) (residual : Option NDArray := Option.none) (activation : Arg := .unset) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 163 "linalg_fast.matmul_fused" (#[("a", (Option.some a)), ("b", (Option.some b)), ("bias", bias), ("residual", residual)]) (Runtime.given #[("activation", activation), ("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
+  Runtime.function 164 "linalg_fast.matmul_fused" (#[("a", (Option.some a)), ("b", (Option.some b)), ("bias", bias), ("residual", residual)]) (Runtime.given #[("activation", activation), ("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
 
 /-- Whether this library carries the fused-epilogue GEMM (matmul_fused). Python's `linalg_fast.has_fused`; returns its output. -/
 def hasFused (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.boolsOf #["available"] <$> Runtime.function 164 "linalg_fast.has_fused" (#[]) kwargs)
+  (Runtime.boolsOf #["available"] <$> Runtime.function 165 "linalg_fast.has_fused" (#[]) kwargs)
 
 /-- Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16). Python's `linalg_fast.has_bf16`; returns its output. -/
 def hasBf16 (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.boolsOf #["available"] <$> Runtime.function 165 "linalg_fast.has_bf16" (#[]) kwargs)
+  (Runtime.boolsOf #["available"] <$> Runtime.function 166 "linalg_fast.has_bf16" (#[]) kwargs)
 
 /-- Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast). Arrays: `x` (F32/F64/I32/I64/BF16/I8). Python's `linalg_fast.to_bf16`; returns its output. -/
 def toBf16 (x : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 166 "linalg_fast.to_bf16" (#[("x", (Option.some x))]) kwargs
+  Runtime.function 167 "linalg_fast.to_bf16" (#[("x", (Option.some x))]) kwargs
 
 /-- Bfloat16 bits to float32 on the Apple fast GPU kernel. Arrays: `bits` (F32/F64/I32/I64/BF16/I8). Python's `linalg_fast.from_bf16`; returns its output. -/
 def fromBf16 (bits : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 167 "linalg_fast.from_bf16" (#[("bits", (Option.some bits))]) kwargs
+  Runtime.function 168 "linalg_fast.from_bf16" (#[("bits", (Option.some bits))]) kwargs
 
 /-- Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim. Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8). Python's `linalg_fast.matmul_bf16`; returns its output. -/
 def matmulBf16 (a : NDArray) (b : NDArray) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 168 "linalg_fast.matmul_bf16" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB)] kwargs)
+  Runtime.function 169 "linalg_fast.matmul_bf16" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB)] kwargs)
 
 end Mojolearn.LinalgFast
 
@@ -52,7 +56,7 @@ namespace Mojolearn
 
 /-- Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8). Python's `matmul`; returns its output. -/
 def matmul (a : NDArray) (b : NDArray) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (identical : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 169 "matmul" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("identical", identical), ("device", device)] kwargs)
+  Runtime.function 170 "matmul" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("identical", identical), ("device", device)] kwargs)
 
 end Mojolearn
 
@@ -60,15 +64,15 @@ namespace Mojolearn.LmCorpus
 
 /-- Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached. Python's `lm_corpus.prepare`; returns its output. -/
 def prepare (corpus : Arg) (vocab : Arg := .unset) (cacheDir : Arg := .unset) (vocabSize : Arg := .unset) (minFrequency : Arg := .unset) (vocabSampleBytes : Arg := .unset) (documentBytes : Arg := .unset) (batchDocuments : Arg := .unset) (progress : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 170 "lm_corpus.prepare" (#[]) (Runtime.given #[("corpus", corpus), ("vocab", vocab), ("cache_dir", cacheDir), ("vocab_size", vocabSize), ("min_frequency", minFrequency), ("vocab_sample_bytes", vocabSampleBytes), ("document_bytes", documentBytes), ("batch_documents", batchDocuments), ("progress", progress), ("device", device)] kwargs)
+  Runtime.function 171 "lm_corpus.prepare" (#[]) (Runtime.given #[("corpus", corpus), ("vocab", vocab), ("cache_dir", cacheDir), ("vocab_size", vocabSize), ("min_frequency", minFrequency), ("vocab_sample_bytes", vocabSampleBytes), ("document_bytes", documentBytes), ("batch_documents", batchDocuments), ("progress", progress), ("device", device)] kwargs)
 
 /-- Check that tokenizer is the vocabulary model was trained on, and return it. Python's `lm_corpus.require_vocabulary`; returns its output. -/
 def requireVocabulary (model : Arg) (tokenizer : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 171 "lm_corpus.require_vocabulary" (#[]) (Runtime.given #[("model", model), ("tokenizer", tokenizer)] kwargs)
+  Runtime.function 172 "lm_corpus.require_vocabulary" (#[]) (Runtime.given #[("model", model), ("tokenizer", tokenizer)] kwargs)
 
 /-- A tokenizer for vocabulary, checked against the vocabulary model was trained on. Python's `lm_corpus.tokenizer_for`; returns its output. -/
 def tokenizerFor (model : Arg) (vocabulary : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 172 "lm_corpus.tokenizer_for" (#[]) (Runtime.given #[("model", model), ("vocabulary", vocabulary)] kwargs)
+  Runtime.function 173 "lm_corpus.tokenizer_for" (#[]) (Runtime.given #[("model", model), ("vocabulary", vocabulary)] kwargs)
 
 end Mojolearn.LmCorpus
 
@@ -76,15 +80,15 @@ namespace Mojolearn.Models
 
 /-- The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field. Python's `models.plan_for`; returns its output. -/
 def planFor (config : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 173 "models.plan_for" (#[]) (Runtime.given #[("config", config)] kwargs))
+  return Runtime.textForms #[("value", 32)] (← Runtime.function 174 "models.plan_for" (#[]) (Runtime.given #[("config", config)] kwargs))
 
 /-- The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import, inputs, outputs, check input and recorded output digests, status). Python's `models.catalog`; returns its output. -/
 def catalog (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 174 "models.catalog" (#[]) kwargs)
+  return Runtime.textForms #[("value", 32)] (← Runtime.function 175 "models.catalog" (#[]) kwargs)
 
 /-- Verify an exported catalog model on explicit check inputs: the input and output digests, the run time and whether the output digest matches the recorded one. Arrays: `inputs` (a list of arrays, F32/I32/I64). Python's `models.verify_catalog_entry`; returns its output. -/
 def verifyCatalogEntry (name : Arg) (source : Arg := .unset) (inputs : Array NDArray) (numericMode : Arg := .unset) (cache : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 175 "models.verify_catalog_entry" (#[] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("name", name), ("source", source), ("numeric_mode", numericMode), ("cache", cache), ("device", device)] kwargs))
+  return Runtime.textForms #[("value", 32)] (← Runtime.function 176 "models.verify_catalog_entry" (#[] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("name", name), ("source", source), ("numeric_mode", numericMode), ("cache", cache), ("device", device)] kwargs))
 
 end Mojolearn.Models
 
@@ -92,11 +96,11 @@ namespace Mojolearn.Models.Tokenizer
 
 /-- The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text. Python's `models.tokenizer.pattern_name`; returns its output. -/
 def patternName (regex : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 176 "models.tokenizer.pattern_name" (#[]) (Runtime.given #[("regex", regex)] kwargs))
+  return Runtime.textForms #[("value", 32)] (← Runtime.function 177 "models.tokenizer.pattern_name" (#[]) (Runtime.given #[("regex", regex)] kwargs))
 
 /-- Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets. Arrays: `data` (U8). Python's `models.tokenizer.pretokenize`; returns its output. -/
 def pretokenize (data : NDArray) (pattern : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 177 "models.tokenizer.pretokenize" (#[("data", (Option.some data))]) (Runtime.given #[("pattern", pattern), ("device", device)] kwargs)
+  Runtime.function 178 "models.tokenizer.pretokenize" (#[("data", (Option.some data))]) (Runtime.given #[("pattern", pattern), ("device", device)] kwargs)
 
 end Mojolearn.Models.Tokenizer
 
@@ -104,43 +108,43 @@ namespace Mojolearn.Lowbit
 
 /-- Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged. Arrays: `weights` (named arrays, F32/F64/I32/I64/U8/BF16/I8). Python's `lowbit.pack`; returns its output. -/
 def pack (weights : Array (String × NDArray)) (fmt : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 178 "lowbit.pack" (#[] ++ Runtime.listNamed "weights" weights) (Runtime.given #[("fmt", fmt), ("device", device)] kwargs)
+  Runtime.function 179 "lowbit.pack" (#[] ++ Runtime.listNamed "weights" weights) (Runtime.given #[("fmt", fmt), ("device", device)] kwargs)
 
 /-- Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in. Arrays: `weights` (named arrays, F32/F64/I32/I64/U8/BF16/I8). Python's `lowbit.unpack`; returns its output (several: `Value.fields` by name: weights, format). -/
 def unpack (weights : Array (String × NDArray)) (what : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 179 "lowbit.unpack" (#[] ++ Runtime.listNamed "weights" weights) (Runtime.given #[("what", what), ("device", device)] kwargs)
+  Runtime.function 180 "lowbit.unpack" (#[] ++ Runtime.listNamed "weights" weights) (Runtime.given #[("what", what), ("device", device)] kwargs)
 
 /-- lowbit.unpack under its other name (the same function). Arrays: `weights` (named arrays, F32/F64/I32/I64/U8/BF16/I8). Python's `lowbit.materialize`; returns its output (several: `Value.fields` by name: weights, format). -/
 def materialize (weights : Array (String × NDArray)) (what : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 180 "lowbit.materialize" (#[] ++ Runtime.listNamed "weights" weights) (Runtime.given #[("what", what), ("device", device)] kwargs)
+  Runtime.function 181 "lowbit.materialize" (#[] ++ Runtime.listNamed "weights" weights) (Runtime.given #[("what", what), ("device", device)] kwargs)
 
 /-- The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused. Arrays: `weights` (named arrays, F32/F64/I32/I64/U8/BF16/I8). Python's `lowbit.format_of`; returns its output. -/
 def formatOf (weights : Array (String × NDArray)) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 181 "lowbit.format_of" (#[] ++ Runtime.listNamed "weights" weights) kwargs
+  Runtime.function 182 "lowbit.format_of" (#[] ++ Runtime.listNamed "weights" weights) kwargs
 
 /-- Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's). Arrays: `value` (F32/F64/I32/I64/BF16/I8). Python's `lowbit.is_packed`; returns its output. -/
 def isPacked (value : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.boolsOf #["packed"] <$> Runtime.function 182 "lowbit.is_packed" (#[("value", (Option.some value))]) kwargs)
+  (Runtime.boolsOf #["packed"] <$> Runtime.function 183 "lowbit.is_packed" (#[("value", (Option.some value))]) kwargs)
 
 /-- Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight). Arrays: `value` (F32/F64/I32/I64/BF16/I8). Python's `lowbit.pack_one`; returns its output (several: `Value.fields` by name: values, bits, codes, exponents). -/
 def packOne (value : NDArray) (fmt : Arg) (name : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 183 "lowbit.pack_one" (#[("value", (Option.some value))]) (Runtime.given #[("fmt", fmt), ("name", name), ("device", device)] kwargs)
+  Runtime.function 184 "lowbit.pack_one" (#[("value", (Option.some value))]) (Runtime.given #[("fmt", fmt), ("name", name), ("device", device)] kwargs)
 
 /-- A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is. Arrays: `value` (F32/F64/I32/I64/BF16/I8), `valueParts` (the record of value's parts by name: value_exponents). Python's `lowbit.materialize_one`; returns its output. -/
 def materializeOne (value : NDArray) (name : Arg := .unset) (device : Arg := .unset) (valueParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 184 "lowbit.materialize_one" (#[("value", (Option.some value))] ++ Runtime.parts valueParts) (Runtime.given #[("name", name), ("device", device)] kwargs)
+  Runtime.function 185 "lowbit.materialize_one" (#[("value", (Option.some value))] ++ Runtime.parts valueParts) (Runtime.given #[("name", name), ("device", device)] kwargs)
 
 /-- Bfloat16 bits of any rank to float32, exactly. Arrays: `bits` (BF16). Python's `lowbit.widen_bf16`; returns its output. -/
 def widenBf16 (bits : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 185 "lowbit.widen_bf16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 186 "lowbit.widen_bf16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format 'bfloat16', repr). Arrays: `bits` (F32/F64/I32/I64/BF16/I8). Python's `lowbit.BF16Weight`; returns its output (several: `Value.fields` by name: bits, shape, format, repr). -/
 def BF16Weight (bits : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 186 "lowbit.BF16Weight" (#[("bits", (Option.some bits))]) kwargs
+  Runtime.function 187 "lowbit.BF16Weight" (#[("bits", (Option.some bits))]) kwargs
 
 /-- A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr). Arrays: `codes` (F32/F64/I32/I64/BF16/I8), `exponents` (F32/F64/I32/I64/BF16/I8). Python's `lowbit.Int8Weight`; returns its output (several: `Value.fields` by name: codes, exponents, shape, format, repr). -/
 def Int8Weight (codes : NDArray) (exponents : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 187 "lowbit.Int8Weight" (#[("codes", (Option.some codes)), ("exponents", (Option.some exponents))]) kwargs
+  Runtime.function 188 "lowbit.Int8Weight" (#[("codes", (Option.some codes)), ("exponents", (Option.some exponents))]) kwargs
 
 end Mojolearn.Lowbit
 
@@ -148,11 +152,11 @@ namespace Mojolearn.Manifold
 
 /-- Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes). Arrays: `A` (F32/F64). Python's `manifold.spectral_embedding`; returns its output. -/
 def spectralEmbedding (A : NDArray) (nComponents : Arg := .unset) (affinity : Arg := .unset) (randomState : Arg := .unset) (nNeighbors : Arg := .unset) (normLaplacian : Arg := .unset) (dropFirst : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 188 "manifold.spectral_embedding" (#[("A", (Option.some A))]) (Runtime.given #[("n_components", nComponents), ("affinity", affinity), ("random_state", randomState), ("n_neighbors", nNeighbors), ("norm_laplacian", normLaplacian), ("drop_first", dropFirst), ("device", device)] kwargs)
+  Runtime.function 189 "manifold.spectral_embedding" (#[("A", (Option.some A))]) (Runtime.given #[("n_components", nComponents), ("affinity", affinity), ("random_state", randomState), ("n_neighbors", nNeighbors), ("norm_laplacian", normLaplacian), ("drop_first", dropFirst), ("device", device)] kwargs)
 
 /-- Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node. Python's `manifold.diffusion_pseudotime`; returns its output. -/
 def diffusionPseudotime (diffmap : Arg) (root : Arg) (nDcs : Arg := .unset) (nBranchings : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 189 "manifold.diffusion_pseudotime" (#[]) (Runtime.given #[("diffmap", diffmap), ("root", root), ("n_dcs", nDcs), ("n_branchings", nBranchings), ("device", device)] kwargs)
+  Runtime.function 190 "manifold.diffusion_pseudotime" (#[]) (Runtime.given #[("diffmap", diffmap), ("root", root), ("n_dcs", nDcs), ("n_branchings", nBranchings), ("device", device)] kwargs)
 
 end Mojolearn.Manifold
 
@@ -160,115 +164,115 @@ namespace Mojolearn.Mcrisk
 
 /-- The Black-Scholes price of a European call or put (py_vollib's black_scholes). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32). Python's `mcrisk.black_scholes`; returns its output. -/
 def blackScholes (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 190 "mcrisk.black_scholes" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma))]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 191 "mcrisk.black_scholes" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma))]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32). Python's `mcrisk.black_scholes_merton`; returns its output. -/
 def blackScholesMerton (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 191 "mcrisk.black_scholes_merton" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", (Option.some q))]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 192 "mcrisk.black_scholes_merton" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", (Option.some q))]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical delta (py_vollib's black_scholes_merton greeks). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.delta`; returns its output. -/
 def delta (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 192 "mcrisk.delta" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 193 "mcrisk.delta" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical gamma (py_vollib's black_scholes_merton greeks). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.gamma`; returns its output. -/
 def gamma (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 193 "mcrisk.gamma" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 194 "mcrisk.gamma" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical vega per one percentage point (py_vollib's units). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.vega`; returns its output. -/
 def vega (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 194 "mcrisk.vega" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 195 "mcrisk.vega" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical theta per calendar day (py_vollib's units). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.theta`; returns its output. -/
 def theta (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 195 "mcrisk.theta" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 196 "mcrisk.theta" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical rho per one percentage point (py_vollib's units). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.rho`; returns its output. -/
 def rho (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 196 "mcrisk.rho" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 197 "mcrisk.rho" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits. Arrays: `price` (F32), `S` (F32), `K` (F32), `t` (F32), `r` (F32), `q` (F32, optional). Python's `mcrisk.implied_volatility`; returns its output. -/
 def impliedVolatility (price : NDArray) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (flag : Arg) (q : Option NDArray := Option.none) (tol : Arg := .unset) (maxiter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 197 "mcrisk.implied_volatility" (#[("price", (Option.some price)), ("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("q", q)]) (Runtime.given #[("flag", flag), ("tol", tol), ("maxiter", maxiter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 198 "mcrisk.implied_volatility" (#[("price", (Option.some price)), ("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("q", q)]) (Runtime.given #[("flag", flag), ("tol", tol), ("maxiter", maxiter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme. Python's `mcrisk.simulate_gbm`; returns its output. -/
 def simulateGbm (S0 : Arg) (mu : Arg) (sigma : Arg) (T : Arg) (nSteps : Arg) (nPaths : Arg) (method : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 198 "mcrisk.simulate_gbm" (#[]) (Runtime.given #[("S0", S0), ("mu", mu), ("sigma", sigma), ("T", T), ("n_steps", nSteps), ("n_paths", nPaths), ("method", method), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 199 "mcrisk.simulate_gbm" (#[]) (Runtime.given #[("S0", S0), ("mu", mu), ("sigma", sigma), ("T", T), ("n_steps", nSteps), ("n_paths", nPaths), ("method", method), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme. Python's `mcrisk.simulate_ou`; returns its output. -/
 def simulateOu (x0 : Arg) (kappa : Arg) (theta : Arg) (sigma : Arg) (T : Arg) (nSteps : Arg) (nPaths : Arg) (method : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 199 "mcrisk.simulate_ou" (#[]) (Runtime.given #[("x0", x0), ("kappa", kappa), ("theta", theta), ("sigma", sigma), ("T", T), ("n_steps", nSteps), ("n_paths", nPaths), ("method", method), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 200 "mcrisk.simulate_ou" (#[]) (Runtime.given #[("x0", x0), ("kappa", kappa), ("theta", theta), ("sigma", sigma), ("T", T), ("n_steps", nSteps), ("n_paths", nPaths), ("method", method), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme. Python's `mcrisk.simulate_heston`; returns its output. -/
 def simulateHeston (S0 : Arg) (v0 : Arg) (mu : Arg) (kappa : Arg) (theta : Arg) (xi : Arg) (rho : Arg) (T : Arg) (nSteps : Arg) (nPaths : Arg) (method : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 200 "mcrisk.simulate_heston" (#[]) (Runtime.given #[("S0", S0), ("v0", v0), ("mu", mu), ("kappa", kappa), ("theta", theta), ("xi", xi), ("rho", rho), ("T", T), ("n_steps", nSteps), ("n_paths", nPaths), ("method", method), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 201 "mcrisk.simulate_heston" (#[]) (Runtime.given #[("S0", S0), ("v0", v0), ("mu", mu), ("kappa", kappa), ("theta", theta), ("xi", xi), ("rho", rho), ("T", T), ("n_steps", nSteps), ("n_paths", nPaths), ("method", method), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The Monte Carlo price of a European option under geometric Brownian motion. Python's `mcrisk.mc_european`; returns its output (several: `Value.fields` by name: price, stderr, n_paths). -/
 def mcEuropean (flag : Arg) (S : Arg) (K : Arg) (T : Arg) (r : Arg) (sigma : Arg) (q : Arg := .unset) (nPaths : Arg := .unset) (antithetic : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 201 "mcrisk.mc_european" (#[]) (Runtime.given #[("flag", flag), ("S", S), ("K", K), ("T", T), ("r", r), ("sigma", sigma), ("q", q), ("n_paths", nPaths), ("antithetic", antithetic), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 202 "mcrisk.mc_european" (#[]) (Runtime.given #[("flag", flag), ("S", S), ("K", K), ("T", T), ("r", r), ("sigma", sigma), ("q", q), ("n_paths", nPaths), ("antithetic", antithetic), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion. Python's `mcrisk.mc_asian`; returns its output (several: `Value.fields` by name: price, stderr, n_paths). -/
 def mcAsian (flag : Arg) (S : Arg) (K : Arg) (T : Arg) (r : Arg) (sigma : Arg) (q : Arg := .unset) (average : Arg := .unset) (nSteps : Arg := .unset) (nPaths : Arg := .unset) (antithetic : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 202 "mcrisk.mc_asian" (#[]) (Runtime.given #[("flag", flag), ("S", S), ("K", K), ("T", T), ("r", r), ("sigma", sigma), ("q", q), ("average", average), ("n_steps", nSteps), ("n_paths", nPaths), ("antithetic", antithetic), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 203 "mcrisk.mc_asian" (#[]) (Runtime.given #[("flag", flag), ("S", S), ("K", K), ("T", T), ("r", r), ("sigma", sigma), ("q", q), ("average", average), ("n_steps", nSteps), ("n_paths", nPaths), ("antithetic", antithetic), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion. Python's `mcrisk.mc_barrier`; returns its output (several: `Value.fields` by name: price, stderr, n_paths). -/
 def mcBarrier (flag : Arg) (S : Arg) (K : Arg) (T : Arg) (r : Arg) (sigma : Arg) (barrier : Arg) (barrierType : Arg) (q : Arg := .unset) (rebate : Arg := .unset) (nSteps : Arg := .unset) (nPaths : Arg := .unset) (antithetic : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 203 "mcrisk.mc_barrier" (#[]) (Runtime.given #[("flag", flag), ("S", S), ("K", K), ("T", T), ("r", r), ("sigma", sigma), ("barrier", barrier), ("barrier_type", barrierType), ("q", q), ("rebate", rebate), ("n_steps", nSteps), ("n_paths", nPaths), ("antithetic", antithetic), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 204 "mcrisk.mc_barrier" (#[]) (Runtime.given #[("flag", flag), ("S", S), ("K", K), ("T", T), ("r", r), ("sigma", sigma), ("barrier", barrier), ("barrier_type", barrierType), ("q", q), ("rebate", rebate), ("n_steps", nSteps), ("n_paths", nPaths), ("antithetic", antithetic), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion. Python's `mcrisk.mc_american`; returns its output (several: `Value.fields` by name: price, stderr, n_paths). -/
 def mcAmerican (flag : Arg) (S : Arg) (K : Arg) (T : Arg) (r : Arg) (sigma : Arg) (q : Arg := .unset) (nSteps : Arg := .unset) (nPaths : Arg := .unset) (antithetic : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 204 "mcrisk.mc_american" (#[]) (Runtime.given #[("flag", flag), ("S", S), ("K", K), ("T", T), ("r", r), ("sigma", sigma), ("q", q), ("n_steps", nSteps), ("n_paths", nPaths), ("antithetic", antithetic), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 205 "mcrisk.mc_american" (#[]) (Runtime.given #[("flag", flag), ("S", S), ("K", K), ("T", T), ("r", r), ("sigma", sigma), ("q", q), ("n_steps", nSteps), ("n_paths", nPaths), ("antithetic", antithetic), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios). Arrays: `pnl` (F32). Python's `mcrisk.var_es`; returns its output (several: `Value.fields` by name: value_at_risk, expected_shortfall, k). -/
 def varEs (pnl : NDArray) (confidence : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 205 "mcrisk.var_es" (#[("pnl", (Option.some pnl))]) (Runtime.given #[("confidence", confidence), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 206 "mcrisk.var_es" (#[("pnl", (Option.some pnl))]) (Runtime.given #[("confidence", confidence), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Historical value at risk of a P&L sample (see var_es). Arrays: `pnl` (F32). Python's `mcrisk.value_at_risk`; returns its output. -/
 def valueAtRisk (pnl : NDArray) (confidence : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 206 "mcrisk.value_at_risk" (#[("pnl", (Option.some pnl))]) (Runtime.given #[("confidence", confidence), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 207 "mcrisk.value_at_risk" (#[("pnl", (Option.some pnl))]) (Runtime.given #[("confidence", confidence), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Historical expected shortfall of a P&L sample (see var_es). Arrays: `pnl` (F32). Python's `mcrisk.expected_shortfall`; returns its output. -/
 def expectedShortfall (pnl : NDArray) (confidence : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 207 "mcrisk.expected_shortfall" (#[("pnl", (Option.some pnl))]) (Runtime.given #[("confidence", confidence), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 208 "mcrisk.expected_shortfall" (#[("pnl", (Option.some pnl))]) (Runtime.given #[("confidence", confidence), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors. Arrays: `weights` (F32), `mean` (F32), `cov` (F32). Python's `mcrisk.monte_carlo_var`; returns its output (several: `Value.fields` by name: value_at_risk, expected_shortfall, k, pnl). -/
 def monteCarloVar (weights : NDArray) (mean : NDArray) (cov : NDArray) (confidence : Arg := .unset) (nScenarios : Arg := .unset) (distribution : Arg := .unset) (df : Arg := .unset) (randomState : Arg := .unset) (returnPnl : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 208 "mcrisk.monte_carlo_var" (#[("weights", (Option.some weights)), ("mean", (Option.some mean)), ("cov", (Option.some cov))]) (Runtime.given #[("confidence", confidence), ("n_scenarios", nScenarios), ("distribution", distribution), ("df", df), ("random_state", randomState), ("return_pnl", returnPnl), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 209 "mcrisk.monte_carlo_var" (#[("weights", (Option.some weights)), ("mean", (Option.some mean)), ("cov", (Option.some cov))]) (Runtime.given #[("confidence", confidence), ("n_scenarios", nScenarios), ("distribution", distribution), ("df", df), ("random_state", randomState), ("return_pnl", returnPnl), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors. Arrays: `positions` (F32), `scenarios` (F32). Python's `mcrisk.stress_test`; returns its output. -/
 def stressTest (positions : NDArray) (scenarios : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 209 "mcrisk.stress_test" (#[("positions", (Option.some positions)), ("scenarios", (Option.some scenarios))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 210 "mcrisk.stress_test" (#[("positions", (Option.some positions)), ("scenarios", (Option.some scenarios))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Mcrisk
 
 namespace Mojolearn.Adapters.Medimage
 
-/-- Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation). Python's `adapters.medimage.read_image`; returns its output (several: `Value.fields` by name: array, affine, spacing, orientation, slice_axis, format, header, files, dtype). -/
+/-- Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation). Python's `adapters.medimage.read_image`; returns its output (several: `Value.fields` by name: array, affine, spacing, orientation, slice_axis, format, header, files, dtype). -/
 def readImage (source : Arg) (sliceAxis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 210 "adapters.medimage.read_image" (#[]) (Runtime.given #[("source", source), ("slice_axis", sliceAxis)] kwargs)
+  Runtime.function 211 "adapters.medimage.read_image" (#[]) (Runtime.given #[("source", source), ("slice_axis", sliceAxis)] kwargs)
 
 /-- Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry. Python's `adapters.medimage.read_mask`; returns its output (several: `Value.fields` by name: array, affine, spacing, orientation, slice_axis, format, header, files, dtype). -/
 def readMask (source : Arg) (sliceAxis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 211 "adapters.medimage.read_mask" (#[]) (Runtime.given #[("source", source), ("slice_axis", sliceAxis)] kwargs)
+  Runtime.function 212 "adapters.medimage.read_mask" (#[]) (Runtime.given #[("source", source), ("slice_axis", sliceAxis)] kwargs)
 
 /-- One channel per class from a label map, the masks a U-Net fit takes: (n_samples, classes, *spatial) float32, channel c 1.0 where the label is c and 0.0 elsewhere. A label outside [0, classes) raises an error that names it and its position. Arrays: `labels` (I32/I64/U8/U32/I8). Python's `adapters.medimage.one_hot`; returns its output. -/
 def oneHot (labels : NDArray) (classes : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 212 "adapters.medimage.one_hot" (#[("labels", (Option.some labels))]) (Runtime.given #[("classes", classes), ("device", device)] kwargs)
+  Runtime.function 213 "adapters.medimage.one_hot" (#[("labels", (Option.some labels))]) (Runtime.given #[("classes", classes), ("device", device)] kwargs)
 
 /-- Training arrays from image files and their mask files: X, the slices of every image in order, (n_slices, channels, height, width) float32, and masks, their one-hot label maps (n_slices, classes, height, width) float32 for fit(X, masks) with loss='dice' or 'dice_ce'. Python's `adapters.medimage.read_pairs`; returns its output (several: `Value.fields` by name: X, masks). -/
 def readPairs (images : Arg) (masks : Arg) (classes : Arg) (sliceAxis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 213 "adapters.medimage.read_pairs" (#[]) (Runtime.given #[("images", images), ("masks", masks), ("classes", classes), ("slice_axis", sliceAxis), ("device", device)] kwargs)
+  Runtime.function 214 "adapters.medimage.read_pairs" (#[]) (Runtime.given #[("images", images), ("masks", masks), ("classes", classes), ("slice_axis", sliceAxis), ("device", device)] kwargs)
 
 /-- Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path. Arrays: `labels` (I32/I64/U8/F32/F64). Python's `adapters.medimage.write_nifti`; returns its output. -/
 def writeNifti (labels : NDArray) (like : Arg) (path : Arg) (dtype : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 214 "adapters.medimage.write_nifti" (#[("labels", (Option.some labels))]) (Runtime.given #[("like", like), ("path", path), ("dtype", dtype)] kwargs)
+  Runtime.function 215 "adapters.medimage.write_nifti" (#[("labels", (Option.some labels))]) (Runtime.given #[("like", like), ("path", path), ("dtype", dtype)] kwargs)
 
 /-- Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order. Arrays: `labels` (I32/I64/U8/F32/F64). Python's `adapters.medimage.write_dicom`; returns its output. -/
 def writeDicom (labels : NDArray) (like : Arg) (directory : Arg) (seriesDescription : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 215 "adapters.medimage.write_dicom" (#[("labels", (Option.some labels))]) (Runtime.given #[("like", like), ("directory", directory), ("series_description", seriesDescription)] kwargs)
+  Runtime.function 216 "adapters.medimage.write_dicom" (#[("labels", (Option.some labels))]) (Runtime.given #[("like", like), ("directory", directory), ("series_description", seriesDescription)] kwargs)
 
 /-- Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns. Arrays: `labels` (I32/I64/U8/F32/F64). Python's `adapters.medimage.write_mask`; returns its output. -/
 def writeMask (labels : NDArray) (like : Arg) (destination : Arg) (dtype : Arg := .unset) (seriesDescription : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 216 "adapters.medimage.write_mask" (#[("labels", (Option.some labels))]) (Runtime.given #[("like", like), ("destination", destination), ("dtype", dtype), ("series_description", seriesDescription)] kwargs)
+  Runtime.function 217 "adapters.medimage.write_mask" (#[("labels", (Option.some labels))]) (Runtime.given #[("like", like), ("destination", destination), ("dtype", dtype), ("series_description", seriesDescription)] kwargs)
 
 end Mojolearn.Adapters.Medimage
 
@@ -276,87 +280,87 @@ namespace Mojolearn.Medimg
 
 /-- Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice). Arrays: `yPred` (F32), `y` (F32). Python's `medimg.compute_dice`; returns its output. -/
 def computeDice (yPred : NDArray) (y : NDArray) (includeBackground : Arg := .unset) (ignoreEmpty : Arg := .unset) (numClasses : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 217 "medimg.compute_dice" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("ignore_empty", ignoreEmpty), ("num_classes", numClasses), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 218 "medimg.compute_dice" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("ignore_empty", ignoreEmpty), ("num_classes", numClasses), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Intersection over union per batch item and class (monai.metrics.compute_iou). Arrays: `yPred` (F32), `y` (F32). Python's `medimg.compute_iou`; returns its output. -/
 def computeIou (yPred : NDArray) (y : NDArray) (includeBackground : Arg := .unset) (ignoreEmpty : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 218 "medimg.compute_iou" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("ignore_empty", ignoreEmpty), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 219 "medimg.compute_iou" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("ignore_empty", ignoreEmpty), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix). Arrays: `yPred` (F32), `y` (F32). Python's `medimg.get_confusion_matrix`; returns its output. -/
 def getConfusionMatrix (yPred : NDArray) (y : NDArray) (includeBackground : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 219 "medimg.get_confusion_matrix" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 220 "medimg.get_confusion_matrix" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric). Arrays: `confusionMatrix` (F32). Python's `medimg.compute_confusion_matrix_metric`; returns its output. -/
 def computeConfusionMatrixMetric (metricName : Arg) (confusionMatrix : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 220 "medimg.compute_confusion_matrix_metric" (#[("confusion_matrix", (Option.some confusionMatrix))]) (Runtime.given #[("metric_name", metricName), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 221 "medimg.compute_confusion_matrix_metric" (#[("confusion_matrix", (Option.some confusionMatrix))]) (Runtime.given #[("metric_name", metricName), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source). Arrays: `yPred` (F32), `y` (F32). Python's `medimg.compute_volume_similarity`; returns its output. -/
 def computeVolumeSimilarity (yPred : NDArray) (y : NDArray) (includeBackground : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 221 "medimg.compute_volume_similarity" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 222 "medimg.compute_volume_similarity" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance). Arrays: `yPred` (F32), `y` (F32). Python's `medimg.compute_hausdorff_distance`; returns its output. -/
 def computeHausdorffDistance (yPred : NDArray) (y : NDArray) (includeBackground : Arg := .unset) (distanceMetric : Arg := .unset) (percentile : Arg := .unset) (directed : Arg := .unset) (spacing : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 222 "medimg.compute_hausdorff_distance" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("distance_metric", distanceMetric), ("percentile", percentile), ("directed", directed), ("spacing", spacing), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 223 "medimg.compute_hausdorff_distance" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("distance_metric", distanceMetric), ("percentile", percentile), ("directed", directed), ("spacing", spacing), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance). Arrays: `yPred` (F32), `y` (F32). Python's `medimg.compute_average_surface_distance`; returns its output. -/
 def computeAverageSurfaceDistance (yPred : NDArray) (y : NDArray) (includeBackground : Arg := .unset) (symmetric : Arg := .unset) (distanceMetric : Arg := .unset) (spacing : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 223 "medimg.compute_average_surface_distance" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("symmetric", symmetric), ("distance_metric", distanceMetric), ("spacing", spacing), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 224 "medimg.compute_average_surface_distance" (#[("y_pred", (Option.some yPred)), ("y", (Option.some y))]) (Runtime.given #[("include_background", includeBackground), ("symmetric", symmetric), ("distance_metric", distanceMetric), ("spacing", spacing), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Connected-component labelling (skimage.measure.label): int64 labels and the number of components. Arrays: `labelImage` (F32). Python's `medimg.label`; returns its output (several: `Value.fields` by name: labels, num). -/
 def label (labelImage : NDArray) (background : Arg := .unset) (returnNum : Arg := .unset) (connectivity : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 224 "medimg.label" (#[("label_image", (Option.some labelImage))]) (Runtime.given #[("background", background), ("return_num", returnNum), ("connectivity", connectivity), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 225 "medimg.label" (#[("label_image", (Option.some labelImage))]) (Runtime.given #[("background", background), ("return_num", returnNum), ("connectivity", connectivity), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The voxel count of every label 0 .. max of a label image. Arrays: `labelImage` (F32). Python's `medimg.region_sizes`; returns its output. -/
 def regionSizes (labelImage : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 225 "medimg.region_sizes" (#[("label_image", (Option.some labelImage))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 226 "medimg.region_sizes" (#[("label_image", (Option.some labelImage))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The mask of the largest connected component(s) (monai get_largest_connected_component_mask). Arrays: `img` (F32). Python's `medimg.get_largest_connected_component_mask`; returns its output. -/
 def getLargestConnectedComponentMask (img : NDArray) (connectivity : Arg := .unset) (numComponents : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 226 "medimg.get_largest_connected_component_mask" (#[("img", (Option.some img))]) (Runtime.given #[("connectivity", connectivity), ("num_components", numComponents), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 227 "medimg.get_largest_connected_component_mask" (#[("img", (Option.some img))]) (Runtime.given #[("connectivity", connectivity), ("num_components", numComponents), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Fill the holes of a binary image (scipy.ndimage.binary_fill_holes). Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_fill_holes`; returns its output. -/
 def binaryFillHoles (input : NDArray) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (origin : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 227 "medimg.binary_fill_holes" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("output", output), ("origin", origin), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 228 "medimg.binary_fill_holes" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("output", output), ("origin", origin), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Binary erosion (scipy.ndimage.binary_erosion). Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_erosion`; returns its output. -/
 def binaryErosion (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (mask : Arg := .unset) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (bruteForce : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 228 "medimg.binary_erosion" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 229 "medimg.binary_erosion" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Binary dilation (scipy.ndimage.binary_dilation). Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_dilation`; returns its output. -/
 def binaryDilation (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (mask : Arg := .unset) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (bruteForce : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 229 "medimg.binary_dilation" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 230 "medimg.binary_dilation" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations. Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_opening`; returns its output. -/
 def binaryOpening (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (output : Arg := .unset) (origin : Arg := .unset) (mask : Arg := .unset) (borderValue : Arg := .unset) (bruteForce : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 230 "medimg.binary_opening" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 231 "medimg.binary_opening" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions. Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_closing`; returns its output. -/
 def binaryClosing (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (output : Arg := .unset) (origin : Arg := .unset) (mask : Arg := .unset) (borderValue : Arg := .unset) (bruteForce : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 231 "medimg.binary_closing" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 232 "medimg.binary_closing" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent). Arrays: `fixed` (F32), `moving` (F32). Python's `medimg.register_rigid`; returns its output (several: `Value.fields` by name: matrix, offset, metric_values). -/
 def registerRigid (fixed : NDArray) (moving : NDArray) (metric : Arg := .unset) (learningRate : Arg := .unset) (numberOfIterations : Arg := .unset) (shrinkFactors : Arg := .unset) (smoothingSigmas : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 232 "medimg.register_rigid" (#[("fixed", (Option.some fixed)), ("moving", (Option.some moving))]) (Runtime.given #[("metric", metric), ("learning_rate", learningRate), ("number_of_iterations", numberOfIterations), ("shrink_factors", shrinkFactors), ("smoothing_sigmas", smoothingSigmas), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 233 "medimg.register_rigid" (#[("fixed", (Option.some fixed)), ("moving", (Option.some moving))]) (Runtime.given #[("metric", metric), ("learning_rate", learningRate), ("number_of_iterations", numberOfIterations), ("shrink_factors", shrinkFactors), ("smoothing_sigmas", smoothingSigmas), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Affine registration: the matrix and translation that best map fixed onto moving. Arrays: `fixed` (F32), `moving` (F32). Python's `medimg.register_affine`; returns its output (several: `Value.fields` by name: matrix, offset, metric_values). -/
 def registerAffine (fixed : NDArray) (moving : NDArray) (metric : Arg := .unset) (learningRate : Arg := .unset) (numberOfIterations : Arg := .unset) (shrinkFactors : Arg := .unset) (smoothingSigmas : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 233 "medimg.register_affine" (#[("fixed", (Option.some fixed)), ("moving", (Option.some moving))]) (Runtime.given #[("metric", metric), ("learning_rate", learningRate), ("number_of_iterations", numberOfIterations), ("shrink_factors", shrinkFactors), ("smoothing_sigmas", smoothingSigmas), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 234 "medimg.register_affine" (#[("fixed", (Option.some fixed)), ("moving", (Option.some moving))]) (Runtime.given #[("metric", metric), ("learning_rate", learningRate), ("number_of_iterations", numberOfIterations), ("shrink_factors", shrinkFactors), ("smoothing_sigmas", smoothingSigmas), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field. Arrays: `fixed` (F32), `moving` (F32), `initialDisplacementField` (F32, optional). Python's `medimg.demons_registration`; returns its output. -/
 def demonsRegistration (fixed : NDArray) (moving : NDArray) (numberOfIterations : Arg := .unset) (standardDeviations : Arg := .unset) (initialDisplacementField : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 234 "medimg.demons_registration" (#[("fixed", (Option.some fixed)), ("moving", (Option.some moving)), ("initial_displacement_field", initialDisplacementField)]) (Runtime.given #[("number_of_iterations", numberOfIterations), ("standard_deviations", standardDeviations), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 235 "medimg.demons_registration" (#[("fixed", (Option.some fixed)), ("moving", (Option.some moving)), ("initial_displacement_field", initialDisplacementField)]) (Runtime.given #[("number_of_iterations", numberOfIterations), ("standard_deviations", standardDeviations), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. Arrays: `input` (F32), `matrix` (F32). Python's `medimg.affine_transform`; returns its output. -/
 def affineTransform (input : NDArray) (matrix : NDArray) (offset : Arg := .unset) (outputShape : Arg := .unset) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 235 "medimg.affine_transform" (#[("input", (Option.some input)), ("matrix", (Option.some matrix))]) (Runtime.given #[("offset", offset), ("output_shape", outputShape), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 236 "medimg.affine_transform" (#[("input", (Option.some input)), ("matrix", (Option.some matrix))]) (Runtime.given #[("offset", offset), ("output_shape", outputShape), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]). Arrays: `image` (F32), `displacementField` (F32). Python's `medimg.warp`; returns its output. -/
 def warp (image : NDArray) (displacementField : NDArray) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 236 "medimg.warp" (#[("image", (Option.some image)), ("displacement_field", (Option.some displacementField))]) (Runtime.given #[("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 237 "medimg.warp" (#[("image", (Option.some image)), ("displacement_field", (Option.some displacementField))]) (Runtime.given #[("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Compose two displacement fields: first, then second. Arrays: `first` (F32), `second` (F32). Python's `medimg.compose_displacement_fields`; returns its output. -/
 def composeDisplacementFields (first : NDArray) (second : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 237 "medimg.compose_displacement_fields" (#[("first", (Option.some first)), ("second", (Option.some second))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 238 "medimg.compose_displacement_fields" (#[("first", (Option.some first)), ("second", (Option.some second))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Medimg
 
@@ -364,10 +368,6 @@ namespace Mojolearn.Metrics
 
 /-- Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score). Arrays: `yTrue` (F32), `yPred` (F32), `sampleWeight` (F32, optional). Python's `metrics.r2_score`; returns its output. -/
 def r2Score (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (multioutput : Arg := .unset) (forceFinite : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 238 "metrics.r2_score" (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred)), ("sample_weight", sampleWeight)]) (Runtime.given #[("multioutput", multioutput), ("force_finite", forceFinite), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Mean squared error, computed in float32 (scikit-learn's mean_squared_error). Arrays: `yTrue` (F32), `yPred` (F32), `sampleWeight` (F32, optional). Python's `metrics.mean_squared_error`; returns its output. -/
-def meanSquaredError (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (multioutput : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 239 "metrics.mean_squared_error" (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred)), ("sample_weight", sampleWeight)]) (Runtime.given #[("multioutput", multioutput), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 239 "metrics.r2_score" (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred)), ("sample_weight", sampleWeight)]) (Runtime.given #[("multioutput", multioutput), ("force_finite", forceFinite), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Metrics

@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 907486584689860048LL;
+inline constexpr std::int64_t schema_hash = 78453080586769821LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -9928,7 +9928,7 @@ public:
         std::optional<Value> bagging_temperature;
         /// float or None, default None: Read by Bernoulli and Poisson only (default 0.66).
         std::optional<Value> subsample;
-        /// array or tuple of numbers or None, default None: Column indices of the categorical features.
+        /// array or tuple of numbers or None, default None: Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table.
         std::optional<Value> cat_features;
         /// array or tuple of numbers or None, default None: Column indices to one-hot encode.
         std::optional<Value> one_hot_features;
@@ -29394,6 +29394,14 @@ public:
         return call_admit(method_, arrays_, keys_, {"data"}, keywords).outputs;
     }
 
+    /// run_torch: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data).
+    Outputs run_torch(const std::vector<Input> &tensors, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "run_torch");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), tensors.begin(), tensors.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
     // LEFT: ImportedProgram.save: cpp_template: method save 'save' meets the runtime Model's member save of the same C++ name in class ImportedProgram
 
     /// free: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
@@ -30609,8 +30617,8 @@ public:
     explicit RobustScaler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit(X, y): fits the model in place and returns it.
-    RobustScaler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+    RobustScaler &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
@@ -30625,8 +30633,8 @@ public:
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
-    Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+    Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
     /// get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
@@ -30691,8 +30699,8 @@ public:
     explicit MaxAbsScaler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit(X, y): fits the model in place and returns it.
-    MaxAbsScaler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+    MaxAbsScaler &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
@@ -30707,8 +30715,8 @@ public:
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
-    Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+    Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
     /// get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
@@ -31576,7 +31584,7 @@ public:
         std::optional<Value> min_frequency;
         /// int or None, default None: Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1``.
         std::optional<Value> max_categories;
-        /// str, default 'concat': Accepted for scikit-learn compatibility.
+        /// str, default 'concat': How output feature names are formed; only 'concat' (`<feature>_<category>`).
         std::optional<Value> feature_name_combiner;
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -39995,15 +40003,15 @@ public:
     explicit TSNE(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit(X, y): fits the model in place and returns it.
-    TSNE &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+    TSNE &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
-    Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+    Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
     /// embedding_: The embedding of the training rows.
@@ -43136,15 +43144,15 @@ public:
     explicit Isomap(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit(X, y): fits the model in place and returns it.
-    Isomap &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+    Isomap &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
-    Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+    Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -43256,15 +43264,15 @@ public:
     explicit LocallyLinearEmbedding(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit(X, y): fits the model in place and returns it.
-    LocallyLinearEmbedding &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+    LocallyLinearEmbedding &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
-    Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+    Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -43368,16 +43376,16 @@ public:
 
     /// fit(X, y, init, init): fits the model in place and returns it.
     /// Keywords (by name): init (array or None, default None): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start..
-    MDS &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Value &init = Value(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, 0, {{"init", &init}});
+    MDS &fit(const Input &X, const Input &y = Input(), const Value &init = Value(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, 0, {{"init", &init}});
         return *this;
     }
 
     /// fit_transform(X, y, init, init): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     /// Keywords (by name): init (array or None, default None): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start..
     template <class T = float>
-    Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Value &init = Value(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"init", &init}});
+    Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Value &init = Value(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords, {{"init", &init}});
     }
 
     /// dissimilarity_matrix_: Pairwise dissimilarities of the training rows.
@@ -43446,15 +43454,15 @@ public:
     explicit ClassicalMDS(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit(X, y): fits the model in place and returns it.
-    ClassicalMDS &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+    ClassicalMDS &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
-    Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+    Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
     /// dissimilarity_matrix_: Pairwise dissimilarities of the training rows.

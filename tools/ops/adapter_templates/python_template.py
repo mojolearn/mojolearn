@@ -2622,7 +2622,7 @@ def function_lines(f, def_name=None):
         # old-python-core r2 F13: a python_pair's items through `_pair_item`, which refuses a value that is not a
         # (lower, upper) pair in the old door's words (the core receives the two arrays, never the pair); a
         # python_tuple's through `_item`
-        arrays = [(n, ("_pair_item(%s, %d, %r, %r)" % (folded[n][0], folded[n][1], folded[n][0], f["python"])
+        arrays = [(n, ("_pair_item(%s, %d, %r, %r)" % (folded[n][0], folded[n][1], folded[n][0], f.get("python") or f["path"])
                        if folded[n][0] in pairs else "_item(%s, %d)" % folded[n])) if n in folded else (n, expr)
                   for n, expr in arrays]
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)

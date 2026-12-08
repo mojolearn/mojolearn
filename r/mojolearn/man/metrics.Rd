@@ -16,6 +16,7 @@
 \item mean_absolute_percentage_error(y_true, y_pred, ..., sample_weight = NULL, multioutput = "uniform_average", numeric_mode = NULL, device = NULL): Mean absolute percentage error (scikit-learn's mean_absolute_percentage_error).
 \item median_absolute_error(y_true, y_pred, ..., multioutput = "uniform_average", sample_weight = NULL, numeric_mode = NULL, device = NULL): Median absolute error per output (scikit-learn's median_absolute_error).
 \item explained_variance_score(y_true, y_pred, ..., sample_weight = NULL, multioutput = "uniform_average", force_finite = TRUE, numeric_mode = NULL, device = NULL): Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).
+\item regression_report(y_true, y_pred, ..., sample_weight = NULL, multioutput = "uniform_average", force_finite = TRUE, numeric_mode = "identical", device = NULL): The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
 \item max_error(y_true, y_pred, ..., numeric_mode = NULL, device = NULL): The largest absolute residual (scikit-learn's max_error; one output).
 \item mean_poisson_deviance(y_true, y_pred, ..., sample_weight = NULL, numeric_mode = NULL, device = NULL): Mean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).
 \item mean_gamma_deviance(y_true, y_pred, ..., sample_weight = NULL, numeric_mode = NULL, device = NULL): Mean Gamma deviance, the Tweedie deviance at power 2 (scikit-learn's mean_gamma_deviance).
@@ -32,6 +33,7 @@
 \item auc(x, y, ..., device = NULL): Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.
 \item roc_curve(y_true, y_score, ..., pos_label = NULL, sample_weight = NULL, drop_intermediate = TRUE, numeric_mode = NULL, device = NULL): Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).
 \item det_curve(y_true, y_score, ..., pos_label = NULL, sample_weight = NULL, drop_intermediate = FALSE, numeric_mode = NULL, device = NULL): Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
+\item ranking_report(y_true, y_score, ..., pos_label = NULL, sample_weight = NULL, include_curves = FALSE, numeric_mode = "identical", device = NULL): Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
 \item log_loss(y_true, y_pred, ..., normalize = TRUE, sample_weight = NULL, labels = NULL, numeric_mode = NULL, device = NULL): Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
 \item accuracy_score(y_true, y_pred, ..., normalize = TRUE, sample_weight = NULL, numeric_mode = NULL, device = NULL): Fraction (or count) of correct labels (scikit-learn's accuracy_score).
 \item confusion_matrix(y_true, y_pred, ..., labels = NULL, sample_weight = NULL, normalize = NULL, numeric_mode = NULL, device = NULL): Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).

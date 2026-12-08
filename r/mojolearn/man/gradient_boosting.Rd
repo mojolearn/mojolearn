@@ -24,7 +24,7 @@ gradient_boosting(loss = "RMSE", n_estimators = NULL, max_depth = 6, learning_ra
 \item{bootstrap_type}{None under SymmetricTree is 'Bayesian' (CatBoost's GPU default) (default NULL).}
 \item{bagging_temperature}{Read by bootstrap_type='Bayesian' only (default 1.0).}
 \item{subsample}{Read by Bernoulli and Poisson only (default 0.66) (default NULL).}
-\item{cat_features}{Column indices of the categorical features (default NULL).}
+\item{cat_features}{Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table (default NULL).}
 \item{one_hot_features}{Column indices to one-hot encode (default NULL).}
 \item{od_type}{The overfitting detector (default NULL).}
 \item{od_pvalue}{IncToDec's threshold (default NULL).}

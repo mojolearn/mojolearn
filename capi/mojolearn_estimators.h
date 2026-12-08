@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 907486584689860048LL
+#define MOJOLEARN_SCHEMA_HASH 78453080586769821LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -39,9 +39,14 @@
 #define MOJOLEARN_NOTICE_HDBSCAN_NO_CLUSTERS 21
 #define MOJOLEARN_NOTICE_SAMPLER_SPACE 22
 #define MOJOLEARN_NOTICE_RADIUS_NAN 23
+#define MOJOLEARN_NOTICE_NUMERIC_SPEED 24
 #define MOJOLEARN_NOTICE_CATEGORY_USER 1
 #define MOJOLEARN_NOTICE_CATEGORY_RUNTIME 2
 #define MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC 3
+#define MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION 4
+#define MOJOLEARN_NOTICE_CATEGORY_DEPRECATION 5
+#define MOJOLEARN_NOTICE_CATEGORY_COMPLEX 6
+#define MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7
 
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
@@ -8301,6 +8306,7 @@
 /* ImportedProgram parameters:
  * ImportedProgram methods:
  *   run                MOJOLEARN_OP_PREDICT query 2000 admit (arrays[]) -> (outputs F32)
+ *   run_torch          MOJOLEARN_OP_PREDICT query 2000 admit (tensors[]) -> (outputs F32)
  *   save               MOJOLEARN_OP_PREDICT query 2013 admit (, *, path=null, *, verify=true) -> ()
  *   free               MOJOLEARN_OP_PREDICT query 2014 admit () -> ()
  *   io                 MOJOLEARN_OP_PREDICT query 2020 admit () -> (io TEXT)
@@ -8624,9 +8630,9 @@
  *   with_scaling               truthy                 fit_xy    default true
  *   copy                       ignored                fit       default true
  * RobustScaler methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,d]
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * RobustScaler attributes:
  *   numeric_mode_          a constant scalar text
@@ -8646,9 +8652,9 @@
  *   numeric_mode               mode                   fit       default null
  *   copy                       ignored                fit       default true
  * MaxAbsScaler methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,d]
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * MaxAbsScaler attributes:
  *   numeric_mode_          a constant scalar text
@@ -8896,7 +8902,7 @@
  *   drop                       hook                   fit       default null
  *   sparse_output              ignored                fit       default true
  *   dtype                      ignored                fit       default null
- *   feature_name_combiner      ignored                fit       default "concat"
+ *   feature_name_combiner      enum                   fit       default "concat"
  * OneHotEncoder methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
@@ -11343,8 +11349,8 @@
  *   n_jobs                     ignored                fit       default null
  *   device                     device                 construct default null
  * TSNE methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,c]
  * TSNE attributes:
  *   embedding_             MOJOLEARN_BLOCK_FAMILY [n,c] F32
  *   kl_divergence_         MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -12211,8 +12217,8 @@
  *   neighbors_algorithm        ignored                fit       default "auto"
  *   n_jobs                     ignored                fit       default null
  * Isomap methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
  *   reconstruction_error MOJOLEARN_OP_SCORE query 1 () -> F64
  *   get_feature_names_out names of embedding_ axis 1 (*, input_features=null) -> RESULT text "names"
@@ -12245,8 +12251,8 @@
  *   neighbors_algorithm        ignored                fit       default "auto"
  *   n_jobs                     ignored                fit       default null
  * LocallyLinearEmbedding methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
  *   get_feature_names_out names of embedding_ axis 1 (*, input_features=null) -> RESULT text "names"
  * LocallyLinearEmbedding attributes:
@@ -12277,8 +12283,8 @@
  *   verbose                    ignored                fit       default 0
  *   n_jobs                     ignored                fit       default null
  * MDS methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], *, init=null) -> self
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], *, init=null) -> F32[n,c]
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?, *, init=null) -> self
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?, *, init=null) -> F32[n,c]
  * MDS attributes:
  *   dissimilarity_matrix_  MOJOLEARN_BLOCK_FAMILY [n,n] F32
  *   embedding_             MOJOLEARN_BLOCK_FAMILY+1 [n,c] F32
@@ -12300,8 +12306,8 @@
  *   metric_params              ignored                fit_xy    default null
  *   n_components               number                 fit_xy    default 2
  * ClassicalMDS methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,c]
  * ClassicalMDS attributes:
  *   dissimilarity_matrix_  MOJOLEARN_BLOCK_FAMILY [n,n] F32
  *   eigenvalues_           MOJOLEARN_BLOCK_FAMILY+1 [c] F32

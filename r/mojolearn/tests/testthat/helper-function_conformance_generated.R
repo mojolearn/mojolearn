@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "907486584689860048",
+  schema_hash = "78453080586769821",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -915,6 +915,10 @@ function_conformance <- list(
            arrays = list("state.parameters" = c(0x1.0000000000000p+0), "state.v" = c(0x1.0000000000000p+0), "state.flags" = c(0L)),
            expect = list(),
            refusal = "KeyError: 'm'"))),
+    list(path = "cross_vendor.trainer_state_hash", skip = NULL, unknown_keyword = "TypeError: trainer_state_hash() got an unexpected keyword argument 'bogus'", refusal = list(param = "trainer", value = "bogus", text = "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted"),
+         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
     list(path = "lu_factor", skip = NULL, unknown_keyword = "TypeError: lu_factor() got an unexpected keyword argument 'bogus'", refusal = list(param = "numeric_mode", value = 1L, text = "ValueError: numeric_mode must be fast, identical or None"),
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -2577,6 +2581,10 @@ function_conformance <- list(
            arrays = list("y_true" = c(0x1.8000000000000p+1, -0x1.0000000000000p-1, 0x1.0000000000000p+1, 0x1.c000000000000p+2), "y_pred" = c(0x1.4000000000000p+1, 0, 0x1.0000000000000p+1, 0x1.0000000000000p+3)),
            expect = list(list(name = "score", values = c(0x1.ea12a35b8bc93p-1), tolerance = 0x1.0c6f7a0b5ed8dp-20)),
            refusal = NULL))),
+    list(path = "metrics.regression_report", skip = NULL, unknown_keyword = "TypeError: regression_report() got an unexpected keyword argument 'bogus'", refusal = list(param = "numeric_mode", value = "fast", text = "ValueError: regression_report requires numeric_mode='identical'"),
+         required_arrays = 2L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
     list(path = "metrics.max_error", skip = NULL, unknown_keyword = "TypeError: max_error() got an unexpected keyword argument 'bogus'", refusal = list(param = "device", value = "tpu", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -2765,6 +2773,10 @@ function_conformance <- list(
            arrays = list("y_true" = c(0L, 0L, 1L, 1L), "y_score" = c(0x1.999999999999ap-4, 0x1.999999999999ap-2, 0x1.6666666666666p-2, 0x1.999999999999ap-1)),
            expect = list(list(name = "fpr", values = c(0x1.0000000000000p-1, 0x1.0000000000000p-1, 0), tolerance = 0), list(name = "fnr", values = c(0, 0x1.0000000000000p-1, 0x1.0000000000000p-1), tolerance = 0), list(name = "thresholds", values = c(0x1.6666660000000p-2, 0x1.99999a0000000p-2, 0x1.99999a0000000p-1), tolerance = 0)),
            refusal = NULL))),
+    list(path = "metrics.ranking_report", skip = NULL, unknown_keyword = "TypeError: ranking_report() got an unexpected keyword argument 'bogus'", refusal = list(param = "numeric_mode", value = "fast", text = "ValueError: ranking_report requires numeric_mode='identical'"),
+         required_arrays = 2L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
     list(path = "metrics.log_loss", skip = NULL, unknown_keyword = "TypeError: log_loss() got an unexpected keyword argument 'bogus'", refusal = list(param = "normalize", value = 1L, text = "normalize must be a bool"),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -4147,6 +4159,34 @@ function_conformance <- list(
            arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1, 0x1.0000000000000p+2, 0x1.4000000000000p+2, 0x1.8000000000000p+2, 0x1.c000000000000p+2), nrow = 4L, ncol = 2L, byrow = TRUE)),
            expect = list(),
            refusal = "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler"))),
+    list(path = "parallel_training.ordered_sum_gradients", skip = NULL, unknown_keyword = "TypeError: ordered_sum_gradients() got an unexpected keyword argument 'bogus'", refusal = list(param = "device", value = "tpu", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
+         required_arrays = 0L, owes_case = FALSE, twice = TRUE,
+         cases = list(
+      list(source = "bindings/parallel_mlp_native_door.mojo:216-268 (three shards of two tensors, folded shard after shard): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25; 0.25 + 0.25 + 0.5", skip = NULL,
+           values = list("shard_tensors" = c(2L, 2L, 2L)),
+           arrays = list("parts" = c(0x1.0000000000000p+0, 0x1.0000000000000p+1), "parts" = c(0x1.0000000000000p-2), "parts" = c(0x1.0000000000000p-1, 0x1.0000000000000p-2), "parts" = c(0x1.0000000000000p-2), "parts" = c(0x1.0000000000000p-2, 0x1.0000000000000p-2), "parts" = c(0x1.0000000000000p-1)),
+           expect = list(list(name = "total_0", values = c(0x1.c000000000000p+0, 0x1.4000000000000p+1), tolerance = 0), list(name = "total_1", values = c(0x1.0000000000000p+0), tolerance = 0)),
+           refusal = NULL),
+      list(source = "core/hotpath_impl_rows.mojo ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; one tensor per shard, shard_tensors None)", skip = NULL,
+           values = list(),
+           arrays = list("parts" = c(0x1.0000000000000p+0), "parts" = c(0x1.0000000000000p-24), "parts" = c(0x1.0000000000000p-24)),
+           expect = list(list(name = "total_0", values = c(0x1.0000000000000p+0), tolerance = 0)),
+           refusal = NULL),
+      list(source = "bindings/parallel_mlp_native_door.mojo:185 + core/parallel_mlp_native_run.mojo:63-65 (no shard)", skip = NULL,
+           values = list(),
+           arrays = list(),
+           expect = list(),
+           refusal = "ValueError: ordered reduction needs at least one shard"),
+      list(source = "bindings/parallel_mlp_native_door.mojo:225 + core/parallel_mlp_native_run.mojo:74-76 (the second shard holds one tensor, the first two)", skip = NULL,
+           values = list("shard_tensors" = c(2L, 1L)),
+           arrays = list("parts" = c(0x1.0000000000000p+0), "parts" = c(0x1.0000000000000p+1), "parts" = c(0x1.8000000000000p+1)),
+           expect = list(),
+           refusal = "ValueError: ordered reduction gradient tensor count mismatch"),
+      list(source = "bindings/parallel_byte_native_door.mojo:384-386 (_parallel_array: a later shard's tensor of another shape)", skip = NULL,
+           values = list(),
+           arrays = list("parts" = c(0x1.0000000000000p+0, 0x1.0000000000000p+1), "parts" = c(0x1.0000000000000p+0)),
+           expect = list(),
+           refusal = "ValueError: parallel input has wrong shape"))),
     list(path = "pde.heat", skip = NULL, unknown_keyword = "TypeError: heat() got an unexpected keyword argument 'bogus'", refusal = list(param = "steps", value = 0x1.4000000000000p+1, text = "TypeError: mojolearn.pde.heat: steps must be an integer, got 2.5"),
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -5488,8 +5528,8 @@ function_conformance <- list(
            arrays = list("pvals" = c(0x1.47ae147ae147bp-7, 0x1.47ae147ae147bp-6, 0x1.3333333333333p-2)),
            expect = list(list(name = "reject", values = c(0x1.0000000000000p+0, 0x1.0000000000000p+0, 0), tolerance = 0), list(name = "pvals_corrected", values = c(0x1.eb851eb851eb8p-6, 0x1.47ae147ae147bp-5, 0x1.3333333333333p-2), tolerance = 0x1.19799812dea11p-40), list(name = "alphac_sidak", values = c(0x1.15bfa26cd1e56p-6), tolerance = 0x1.12e0be826d695p-30), list(name = "alphac_bonf", values = c(0x1.1111111111111p-6), tolerance = 0)),
            refusal = NULL))),
-    list(path = "ttest_confidence_interval", skip = NULL, unknown_keyword = "TypeError: ttest_confidence_interval() got an unexpected keyword argument 'bogus'", refusal = list(param = "result", value = "bogus", text = "TypeError: confidence_interval: not a result of a t-test"),
-         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+    list(path = "ttest_confidence_interval", skip = NULL, unknown_keyword = "TypeError: ttest_confidence_interval() got an unexpected keyword argument 'bogus'", refusal = list(param = "confidence_level", value = 0x1.8000000000000p+0, text = "ValueError: `confidence_level` must be a number between 0 and 1."),
+         required_arrays = 3L, owes_case = TRUE, twice = TRUE,
          cases = list(
 )),
     list(path = "logrank_test", skip = NULL, unknown_keyword = "TypeError: logrank_test() got an unexpected keyword argument 'bogus'", refusal = list(param = "weightings", value = "gehan", text = "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'"),

@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 907486584689860048,
+  "schema_hash": 78453080586769821,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -58,7 +58,8 @@
     "y_optional": 2048,
     "sparse": 4096,
     "y_raw": 8192,
-    "x4": 16384
+    "x4": 16384,
+    "y_vector": 32768
   },
   "outputs": {
     "self": 0,
@@ -30542,7 +30543,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Column indices of the categorical features.",
+          "doc": "Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table.",
           "positions": true
         },
         {
@@ -31188,6 +31189,18 @@
         }
       ],
       "kwargs": true,
+      "sklearn_tags_when": [
+        {
+          "param": "loss",
+          "op": "in",
+          "value": [
+            "MultiRMSE"
+          ],
+          "tags": {
+            "target_tags.multi_output": true
+          }
+        }
+      ],
       "modules": [
         "ensemble"
       ],
@@ -51757,6 +51770,14 @@
             "start_step",
             "steps"
           ],
+          "python_answer": {
+            "form": "steps",
+            "values": "batches",
+            "index": "steps",
+            "start": "start_step",
+            "count": "steps",
+            "depth": "depth"
+          },
           "python_positional": [
             "start_step",
             "steps"
@@ -118534,6 +118555,61 @@
           "arrays_named": true
         },
         {
+          "name": "run_torch",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "tensors"
+          ],
+          "query": 2000,
+          "params": [],
+          "outputs": [
+            {
+              "name": "outputs",
+              "kind": "data",
+              "dtype": "F32",
+              "shape": null,
+              "role": "values",
+              "rank": "any",
+              "per_output": true
+            }
+          ],
+          "doc": "Run this imported program on PyTorch tensors, one per declared input in input order; the outputs are PyTorch tensors.",
+          "python_answer": {
+            "form": "torch"
+          },
+          "arrays": [
+            {
+              "name": "tensors",
+              "role": "input",
+              "dtypes": [
+                "F32",
+                "F64",
+                "F16",
+                "I8",
+                "I32",
+                "I64",
+                "U8",
+                "U32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true
+            }
+          ]
+        },
+        {
           "name": "save",
           "op": "PREDICT",
           "fit_output": null,
@@ -123898,6 +123974,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -123947,6 +124032,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -124100,6 +124194,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -124149,6 +124252,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -126505,7 +126617,10 @@
           "default": "concat",
           "keyword_only": true,
           "stage": "fit",
-          "doc": "Accepted for scikit-learn compatibility."
+          "doc": "How output feature names are formed; only 'concat' (`<feature>_<category>`).",
+          "choices": [
+            "concat"
+          ]
         },
         {
           "name": "device",
@@ -154414,6 +154529,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -154439,6 +154563,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -162815,6 +162948,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -162844,6 +162986,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -163142,6 +163293,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -163171,6 +163331,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -163444,6 +163613,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -163487,6 +163665,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -163645,6 +163832,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -163674,6 +163870,15 @@
               "optional": false,
               "class_codes": false,
               "labels": false
+            },
+            {
+              "name": "y",
+              "dtype": "F32",
+              "shape": "[n,c]",
+              "optional": true,
+              "class_codes": false,
+              "labels": false,
+              "raw": true
             }
           ],
           "output": {
@@ -164808,6 +165013,16 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The number of features seen in `fit`."
+        }
+      ],
+      "sklearn_tags_when": [
+        {
+          "param": "power",
+          "op": ">",
+          "value": 0,
+          "tags": {
+            "target_tags.positive_only": true
+          }
         }
       ],
       "modules": [
@@ -188257,6 +188472,61 @@
       "fixture": null
     },
     {
+      "name": "trainer_state_hash",
+      "module": "cross_vendor",
+      "path": "cross_vendor.trainer_state_hash",
+      "doc": "SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "trainer",
+          "array": false,
+          "keyword_only": false
+        }
+      ],
+      "params": [
+        {
+          "name": "trainer",
+          "value": "estimator",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The trainer whose state is hashed (its session opens if it has not yet).",
+          "required": true,
+          "reading": "estimator",
+          "fitted": "borrow",
+          "family": "CROSS_VENDOR",
+          "kinds": [
+            "ParallelByteLanguageModelTrainer"
+          ]
+        }
+      ],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "sha256",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        }
+      ],
+      "takes_estimator": true,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null
+    },
+    {
       "name": "lu_factor",
       "module": "",
       "path": "lu_factor",
@@ -205751,7 +206021,7 @@
       "name": "read_image",
       "module": "adapters.medimage",
       "path": "adapters.medimage.read_image",
-      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
+      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
       "devices": [
         "cpu",
         "gpu"
@@ -205780,7 +206050,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.",
+          "doc": "A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC, AFNI), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.",
           "required": true,
           "path": "read"
         },
@@ -211513,6 +211783,200 @@
       "fixture": null
     },
     {
+      "name": "regression_report",
+      "module": "metrics",
+      "path": "metrics.regression_report",
+      "doc": "The mean squared error, the mean absolute error and the R^2 score of one prediction, together.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "y_true",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "y_pred",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "sample_weight",
+          "array": true,
+          "keyword_only": true
+        },
+        {
+          "name": "multioutput",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "force_finite",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "numeric_mode",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "device",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "multioutput",
+          "value": "str|array|None",
+          "default": "uniform_average",
+          "keyword_only": true,
+          "stage": "fit_data",
+          "doc": "How to combine several outputs: 'uniform_average' or 'raw_values' (one value per output for each of the three); None is 'uniform_average'.",
+          "choices": [
+            "uniform_average",
+            "raw_values"
+          ]
+        },
+        {
+          "name": "force_finite",
+          "value": "bool",
+          "default": true,
+          "keyword_only": true,
+          "stage": "fit_data",
+          "doc": "R^2 of constant targets: True gives 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf."
+        },
+        {
+          "name": "numeric_mode",
+          "value": "str",
+          "default": "identical",
+          "keyword_only": true,
+          "stage": "fit_data",
+          "doc": "'identical' (the only mode this report takes).",
+          "choices": [
+            "identical"
+          ]
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the computation runs: None uses this library's column.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
+        }
+      ],
+      "arrays": [
+        {
+          "name": "y_true",
+          "role": "y_true",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[n] or [n,d]",
+          "rank": [
+            1,
+            2
+          ],
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "y_pred",
+          "role": "y_pred",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[np] or [np,dp]",
+          "rank": [
+            1,
+            2
+          ],
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "sample_weight",
+          "role": "weights",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F32",
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[n]",
+          "rank": 1,
+          "optional": true,
+          "inplace": false,
+          "order": "C"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mean_squared_error",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "mean_absolute_error",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "r2_score",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null,
+      "python_result": "dict"
+    },
+    {
       "name": "max_error",
       "module": "metrics",
       "path": "metrics.max_error",
@@ -213994,6 +214458,259 @@
       "result_object": false,
       "entry_result": false,
       "fixture": null
+    },
+    {
+      "name": "ranking_report",
+      "module": "metrics",
+      "path": "metrics.ranking_report",
+      "doc": "Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "y_true",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "y_score",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "pos_label",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "sample_weight",
+          "array": true,
+          "keyword_only": true
+        },
+        {
+          "name": "include_curves",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "numeric_mode",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "device",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "pos_label",
+          "value": "int|bool|str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "fit_xy",
+          "doc": "The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them."
+        },
+        {
+          "name": "include_curves",
+          "value": "bool",
+          "default": false,
+          "keyword_only": true,
+          "stage": "fit_data",
+          "doc": "Also return the ROC curve (fpr, tpr, thresholds) and the precision-recall curve (precision, recall, thresholds)."
+        },
+        {
+          "name": "numeric_mode",
+          "value": "str",
+          "default": "identical",
+          "keyword_only": true,
+          "stage": "fit_data",
+          "doc": "'identical' (the only mode this report takes).",
+          "choices": [
+            "identical"
+          ]
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the computation runs: None uses this library's column.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
+        }
+      ],
+      "arrays": [
+        {
+          "name": "y_true",
+          "role": "labels",
+          "dtypes": [
+            "labels"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[n] or [n,ct]",
+          "rank": [
+            1,
+            2
+          ],
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "y_score",
+          "role": "scores",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64"
+          ],
+          "shape": "[n] or [n,c]",
+          "rank": [
+            1,
+            2
+          ],
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "sample_weight",
+          "role": "weights",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F32",
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[n]",
+          "rank": 1,
+          "optional": true,
+          "inplace": false,
+          "order": "C"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "roc_auc",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "average_precision",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "roc_fpr",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "python_in": [
+            "roc_curve",
+            0
+          ]
+        },
+        {
+          "name": "roc_tpr",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "python_in": [
+            "roc_curve",
+            1
+          ]
+        },
+        {
+          "name": "roc_thresholds",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "python_in": [
+            "roc_curve",
+            2
+          ]
+        },
+        {
+          "name": "pr_precision",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "python_in": [
+            "precision_recall_curve",
+            0
+          ]
+        },
+        {
+          "name": "pr_recall",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "python_in": [
+            "precision_recall_curve",
+            1
+          ]
+        },
+        {
+          "name": "pr_thresholds",
+          "kind": "data",
+          "dtype": "F64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "python_in": [
+            "precision_recall_curve",
+            2
+          ]
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null,
+      "python_result": "dict"
     },
     {
       "name": "log_loss",
@@ -235381,6 +236098,103 @@
       "fixture": null
     },
     {
+      "name": "ordered_sum_gradients",
+      "module": "parallel_training",
+      "path": "parallel_training.ordered_sum_gradients",
+      "doc": "Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "parts",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "device",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "shard_tensors",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the computation runs: None uses this library's column; every column returns the same bits.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
+        },
+        {
+          "name": "shard_tensors",
+          "value": "list|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor.",
+          "c_only": true
+        }
+      ],
+      "arrays": [
+        {
+          "name": "parts",
+          "role": "data",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": true,
+          "inplace": false,
+          "order": "C",
+          "any_rank": true,
+          "list": true,
+          "named": false,
+          "same_rows": true,
+          "min_items": 0,
+          "python_shards": {
+            "counts": "shard_tensors",
+            "shards_text": "TypeError: parallel gradient shards requires a native list or tuple; Python iteration hooks are not accepted",
+            "tensors_text": "TypeError: parallel gradient tensors requires a native list or tuple; Python iteration hooks are not accepted"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "total",
+          "kind": "data",
+          "dtype": "F32",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "list": true
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null
+    },
+    {
       "name": "heat",
       "module": "pde",
       "path": "pde.heat",
@@ -255644,7 +256458,20 @@
         "tuple": [
           "statistic",
           "pvalue"
-        ]
+        ],
+        "methods": {
+          "confidence_interval": {
+            "function": "ttest_confidence_interval",
+            "arrays": [
+              "df",
+              "standard_error",
+              "estimate"
+            ],
+            "carry": [
+              "alternative"
+            ]
+          }
+        }
       }
     },
     {
@@ -255856,7 +256683,20 @@
         "tuple": [
           "statistic",
           "pvalue"
-        ]
+        ],
+        "methods": {
+          "confidence_interval": {
+            "function": "ttest_confidence_interval",
+            "arrays": [
+              "df",
+              "standard_error",
+              "estimate"
+            ],
+            "carry": [
+              "alternative"
+            ]
+          }
+        }
       }
     },
     {
@@ -256068,7 +256908,20 @@
         "tuple": [
           "statistic",
           "pvalue"
-        ]
+        ],
+        "methods": {
+          "confidence_interval": {
+            "function": "ttest_confidence_interval",
+            "arrays": [
+              "df",
+              "standard_error",
+              "estimate"
+            ],
+            "carry": [
+              "alternative"
+            ]
+          }
+        }
       }
     },
     {
@@ -256393,26 +257246,32 @@
       "c_pending": null,
       "signature": [
         {
-          "name": "result",
-          "array": false,
+          "name": "df",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "standard_error",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "estimate",
+          "array": true,
           "keyword_only": false
         },
         {
           "name": "confidence_level",
           "array": false,
           "keyword_only": false
+        },
+        {
+          "name": "alternative",
+          "array": false,
+          "keyword_only": true
         }
       ],
       "params": [
-        {
-          "name": "result",
-          "value": "int",
-          "default": null,
-          "keyword_only": false,
-          "stage": "fit",
-          "doc": "The RESULT handle of a t-test call (the method's self).",
-          "required": true
-        },
         {
           "name": "confidence_level",
           "value": "int|float|bool",
@@ -256420,9 +257279,80 @@
           "keyword_only": false,
           "stage": "fit",
           "doc": "The confidence level, in [0, 1]."
+        },
+        {
+          "name": "alternative",
+          "value": "str",
+          "default": "two-sided",
+          "keyword_only": true,
+          "stage": "fit",
+          "doc": "The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite).",
+          "choices": [
+            "two-sided",
+            "less",
+            "greater"
+          ]
         }
       ],
-      "arrays": [],
+      "arrays": [
+        {
+          "name": "df",
+          "role": "data",
+          "dtypes": [
+            "F64"
+          ],
+          "cast": "F64",
+          "cast_from": [
+            "F32",
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "standard_error",
+          "role": "data",
+          "dtypes": [
+            "F64"
+          ],
+          "cast": "F64",
+          "cast_from": [
+            "F32",
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "estimate",
+          "role": "data",
+          "dtypes": [
+            "F64"
+          ],
+          "cast": "F64",
+          "cast_from": [
+            "F32",
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        }
+      ],
       "outputs": [
         {
           "name": "low",
@@ -256446,7 +257376,14 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_bunch": {
+        "name": "ConfidenceInterval",
+        "tuple": [
+          "low",
+          "high"
+        ]
+      }
     },
     {
       "name": "logrank_test",
@@ -260497,7 +261434,26 @@
     "NESTING_TUPLE": 2,
     "NONE_NAN_BITS": 9221120238354910789,
     "CALL_NOTICES": 2305843009213693952,
-    "NOTICED": 3
+    "NOTICED": 3,
+    "X_TABLE": 8192,
+    "TABLE_WORDS": 6,
+    "COLUMN_WORDS": 12,
+    "COLUMN_NUMBERS": 1,
+    "COLUMN_CELLS": 2,
+    "COLUMN_FIXED_TEXT": 3,
+    "COLUMN_ARROW": 4,
+    "COLUMN_CODES": 5,
+    "FIXED_UCS4": 1,
+    "FIXED_SWAPPED": 2,
+    "CELL_NONE": 0,
+    "CELL_INTEGER": 1,
+    "CELL_REAL": 2,
+    "CELL_TEXT": 3,
+    "CELL_NA": 4,
+    "CELL_WIDE": 5,
+    "CELL_OVERFLOW": 6,
+    "CELL_BAD_TEXT": 7,
+    "CELL_OTHER": 8
   },
   "framework_adapters": {
     "anndata": {

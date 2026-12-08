@@ -1648,7 +1648,7 @@ end Program
 
 /-- A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 
-Make it with `ImportedProgram.new`. Methods: `run`, `save`, `free`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`. Fitted attributes: `lossCurve_`, `nIter_`. -/
+Make it with `ImportedProgram.new`. Methods: `run`, `runTorch`, `save`, `free`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`. Fitted attributes: `lossCurve_`, `nIter_`. -/
 structure ImportedProgram where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1672,69 +1672,73 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ImportedProgram := do
 def run (m : ImportedProgram) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1328 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed arrays) #[("outputs", 0)]
 
+/-- Python's `ImportedProgram.run_torch`: the core runs it and returns its output. -/
+def runTorch (m : ImportedProgram) (tensors : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1329 "run_torch" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "tensors" tensors) #[("outputs", 0)]
+
 /-- Python's `ImportedProgram.save`: the core runs it and returns its output. -/
 def save (m : ImportedProgram) (path : Arg := .unset) (verify : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1329 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
+  Runtime.callRich m.model 1330 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
 
 /-- Python's `ImportedProgram.free`: the core runs it and returns its output. -/
 def free (m : ImportedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1330 "free" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("free", 0)]
+  Runtime.callRich m.model 1331 "free" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("free", 0)]
 
 /-- Python's `ImportedProgram.inspect`: the core runs it and returns its output. -/
 def inspect (m : ImportedProgram) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1331 "inspect" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize)] kwargs) (#[]) #[("report", 32)]
+  Runtime.callRich m.model 1332 "inspect" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize)] kwargs) (#[]) #[("report", 32)]
 
 /-- Python's `ImportedProgram.profile`: the core runs it and returns its output. -/
 def profile (m : ImportedProgram) (arrays : Array NDArray := #[]) (dynamicShapes : Arg := .unset) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1332 "profile" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 32)]
+  Runtime.callRich m.model 1333 "profile" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 32)]
 
 /-- Python's `ImportedProgram.run_if`: the core runs it and returns its output. -/
 def runIf (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1333 "run_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
+  Runtime.callRich m.model 1334 "run_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
 
 /-- Python's `ImportedProgram.run_dynamic`: the core runs it and returns its output. -/
 def runDynamic (m : ImportedProgram) (arrays : Array NDArray := #[]) (optimize : Arg := .unset) (profile : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1334 "run_dynamic" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize), ("profile", profile)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 48)]
+  Runtime.callRich m.model 1335 "run_dynamic" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize), ("profile", profile)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 48)]
 
 /-- Python's `ImportedProgram.vjp_if`: the core runs it and returns its output. -/
 def vjpIf (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (parameters : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1335 "vjp_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
+  Runtime.callRich m.model 1336 "vjp_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
 
 /-- Python's `ImportedProgram.vjp_while`: the core runs it and returns its output. -/
 def vjpWhile (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (maxIterations : Arg := .unset) (parameters : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1336 "vjp_while" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
+  Runtime.callRich m.model 1337 "vjp_while" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
 
 /-- Python's `ImportedProgram.while_loop`: the core runs it and returns its output. -/
 def whileLoop (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (maxIterations : Arg := .unset) (optimize : Arg := .unset) (checkEvery : Arg := .unset) (iteration : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1337 "while_loop" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("optimize", optimize), ("check_every", checkEvery), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("iterations", 4), ("stopped", 4)]
+  Runtime.callRich m.model 1338 "while_loop" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("optimize", optimize), ("check_every", checkEvery), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("iterations", 4), ("stopped", 4)]
 
 /-- Python's `ImportedProgram.decode`: the core runs it and returns its output. -/
 def decode (m : ImportedProgram) (arrays : Array NDArray := #[]) (n : Arg := .unset) (state : Arg := .unset) (unroll : Arg := .unset) (iteration : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1338 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n", n), ("state", state), ("unroll", unroll), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("tokens", 0), ("iterations", 4)]
+  Runtime.callRich m.model 1339 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n", n), ("state", state), ("unroll", unroll), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("tokens", 0), ("iterations", 4)]
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ImportedProgram) (arrays : Array NDArray := #[]) (optimizer : Arg := .unset) (parameters : Arg := .unset) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (huberDelta : Arg := .unset) (tol : Arg := .unset) (nIterNoChange : Arg := .unset) (source : Arg := .unset) (steps : Arg := .unset) (schedule : Arg := .unset) (validation : Arg := .unset) (validationProgram : Arg := .unset) (checkValEveryNEpoch : Arg := .unset) (targets : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (gradScaler : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1339 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("source", source), ("steps", steps), ("schedule", schedule), ("validation", validation), ("validation_program", validationProgram), ("check_val_every_n_epoch", checkValEveryNEpoch), ("targets", targets), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath), ("grad_scaler", gradScaler)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
+  Runtime.callRich m.model 1340 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("source", source), ("steps", steps), ("schedule", schedule), ("validation", validation), ("validation_program", validationProgram), ("check_val_every_n_epoch", checkValEveryNEpoch), ("targets", targets), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath), ("grad_scaler", gradScaler)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
 
 /-- Python's `ImportedProgram.fit_if`: the core runs it and returns its output. -/
 def fitIf (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (huberDelta : Arg := .unset) (tol : Arg := .unset) (nIterNoChange : Arg := .unset) (targets : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1340 "fit_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("targets", targets)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
+  Runtime.callRich m.model 1341 "fit_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("targets", targets)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
 
 /-- Python's `ImportedProgram.partition`: the core runs it and returns its output. -/
 def partition (m : ImportedProgram) (devices : Arg := .unset) (stages : Arg := .unset) (tensorShards : Arg := .unset) (microbatches : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1341 "partition" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("stages", stages), ("tensor_shards", tensorShards), ("microbatches", microbatches), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
+  Runtime.callRich m.model 1342 "partition" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("stages", stages), ("tensor_shards", tensorShards), ("microbatches", microbatches), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
 
 /-- Python's `ImportedProgram.distribute`: the core runs it and returns its output. -/
 def distribute (m : ImportedProgram) (devices : Arg := .unset) (logicalShards : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1342 "distribute" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("logical_shards", logicalShards), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
+  Runtime.callRich m.model 1343 "distribute" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("logical_shards", logicalShards), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
 
 /-- Python's `ImportedProgram.save_control`: the core runs it and returns its output. -/
 def saveControl (m : ImportedProgram) (path : Arg := .unset) (condition : Arg := .unset) (otherwise : Arg := .unset) (maxIterations : Arg := .unset) (optimizer : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1343 "save_control" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("condition", condition), ("otherwise", otherwise), ("max_iterations", maxIterations), ("optimizer", optimizer), ("seed", seed)] kwargs) (#[]) #[("bytes", 4)]
+  Runtime.callRich m.model 1344 "save_control" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("condition", condition), ("otherwise", otherwise), ("max_iterations", maxIterations), ("optimizer", optimizer), ("seed", seed)] kwargs) (#[]) #[("bytes", 4)]
 
 /-- Python's `ImportedProgram.save_training`: the core runs it and returns its output. -/
 def saveTraining (m : ImportedProgram) (path : Arg := .unset) (optimizer : Arg := .unset) (source : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1344 "save_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("optimizer", optimizer), ("source", source)] kwargs) (#[]) #[("bytes", 4)]
+  Runtime.callRich m.model 1345 "save_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("optimizer", optimizer), ("source", source)] kwargs) (#[]) #[("bytes", 4)]
 
 /-- The per-epoch losses of the last fit. (Python's `loss_curve_`, shape [n].) -/
 def lossCurve_ (m : ImportedProgram) : IO Value := Runtime.attr m.model "loss_curve_" 0
@@ -1799,7 +1803,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GraphIR := do
 
 /-- Python's `GraphIR.data_bytes`: the core runs it and returns its output. -/
 def dataBytes (m : GraphIR) (buffer : Arg := .unset) (start : Arg := .unset) (stop : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1345 "data_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("buffer", buffer), ("start", start), ("stop", stop)] kwargs) (#[]) #[("data", 0)]
+  Runtime.callRich m.model 1346 "data_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("buffer", buffer), ("start", start), ("stop", stop)] kwargs) (#[]) #[("data", 0)]
 
 /-- The model's ONNX opset. (Python's `opset`, shape scalar.) -/
 def opset (m : GraphIR) : IO Value := Runtime.attr m.model "opset" 0
@@ -1876,35 +1880,35 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO DistributedProgram := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : DistributedProgram) (arrays : Array NDArray := #[]) (targets : Option NDArray := Option.none) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (huberDelta : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1346 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
+  Runtime.callRich m.model 1347 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
 
 /-- Python's `DistributedProgram.run`: the core runs it and returns its output. -/
 def run (m : DistributedProgram) (arrays : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1347 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "arrays" arrays) #[("output", 0)]
+  Runtime.callRich m.model 1348 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "arrays" arrays) #[("output", 0)]
 
 /-- Python's `DistributedProgram.state`: the core runs it and returns its output. -/
 def state (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1348 "state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters_", 0), ("first_moments_", 0), ("second_moments_", 0), ("epoch", 4), ("step", 4), ("seed", 4), ("logical_shards", 4), ("batch", 4)]
+  Runtime.callRich m.model 1349 "state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters_", 0), ("first_moments_", 0), ("second_moments_", 0), ("epoch", 4), ("step", 4), ("seed", 4), ("logical_shards", 4), ("batch", 4)]
 
 /-- Python's `DistributedProgram.join`: the core runs it and returns its output. -/
 def join (m : DistributedProgram) (address : Arg := .unset) (shards : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1349 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("shards", shards), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (#[]) #[("join", 0)]
+  Runtime.callRich m.model 1350 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("shards", shards), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (#[]) #[("join", 0)]
 
 /-- Python's `DistributedProgram.leave`: the core runs it and returns its output. -/
 def leave (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1350 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 4)]
+  Runtime.callRich m.model 1351 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 4)]
 
 /-- Python's `DistributedProgram.residency`: the core runs it and returns its output. -/
 def residency (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1351 "residency" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("devices", 0), ("optimizer_elements_per_rank", 0), ("optimizer_ranges", 0), ("n_params", 4), ("parameter_residency", 0), ("optimizer_residency", 0), ("logical_shards", 4), ("transport", 0)]
+  Runtime.callRich m.model 1352 "residency" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("devices", 0), ("optimizer_elements_per_rank", 0), ("optimizer_ranges", 0), ("n_params", 4), ("parameter_residency", 0), ("optimizer_residency", 0), ("logical_shards", 4), ("transport", 0)]
 
 /-- Python's `DistributedProgram.save`: the core runs it and returns its output. -/
 def save (m : DistributedProgram) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1352 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("bytes", 4)]
+  Runtime.callRich m.model 1353 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("bytes", 4)]
 
 /-- Python's `DistributedProgram.close`: the core runs it and returns its output. -/
 def close (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1353 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
+  Runtime.callRich m.model 1354 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : DistributedProgram) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1963,31 +1967,31 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PartitionedProgram := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PartitionedProgram) (arrays : Array NDArray := #[]) (targets : Option NDArray := Option.none) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (huberDelta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1354 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
+  Runtime.callRich m.model 1355 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
 
 /-- Python's `PartitionedProgram.run`: the core runs it and returns its output. -/
 def run (m : PartitionedProgram) (arrays : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1355 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "arrays" arrays) #[("output", 0)]
+  Runtime.callRich m.model 1356 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "arrays" arrays) #[("output", 0)]
 
 /-- Python's `PartitionedProgram.state`: the core runs it and returns its output. -/
 def state (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1356 "state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters_", 0), ("first_moments_", 0), ("second_moments_", 0), ("epoch", 4), ("step", 4), ("seed", 4), ("logical_stages", 4), ("tensor_shards", 4), ("microbatches", 4)]
+  Runtime.callRich m.model 1357 "state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters_", 0), ("first_moments_", 0), ("second_moments_", 0), ("epoch", 4), ("step", 4), ("seed", 4), ("logical_stages", 4), ("tensor_shards", 4), ("microbatches", 4)]
 
 /-- Python's `PartitionedProgram.residency`: the core runs it and returns its output. -/
 def residency (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1357 "residency" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("devices", 0), ("parameter_elements_per_rank", 0), ("parameter_owner_devices", 0), ("node_devices", 0), ("parameter_residency", 0), ("optimizer_residency", 0), ("activation_residency", 0), ("logical_stages", 4), ("tensor_shards", 4), ("microbatches", 4), ("partitioned_products", 4)]
+  Runtime.callRich m.model 1358 "residency" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("devices", 0), ("parameter_elements_per_rank", 0), ("parameter_owner_devices", 0), ("node_devices", 0), ("parameter_residency", 0), ("optimizer_residency", 0), ("activation_residency", 0), ("logical_stages", 4), ("tensor_shards", 4), ("microbatches", 4), ("partitioned_products", 4)]
 
 /-- Python's `PartitionedProgram.save`: the core runs it and returns its output. -/
 def save (m : PartitionedProgram) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1358 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("bytes", 4)]
+  Runtime.callRich m.model 1359 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("bytes", 4)]
 
 /-- Python's `PartitionedProgram.close`: the core runs it and returns its output. -/
 def close (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1359 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
+  Runtime.callRich m.model 1360 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
 
 /-- Python's `PartitionedProgram.profile`: the core runs it and returns its output. -/
 def profile (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1360 "profile" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("events", 0)]
+  Runtime.callRich m.model 1361 "profile" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("events", 0)]
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : PartitionedProgram) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2060,15 +2064,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO BatchSource := do
 
 /-- Python's `BatchSource.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : BatchSource) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1361 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 32)]
+  Runtime.callRich m.model 1362 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 32)]
 
 /-- Python's `BatchSource.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : BatchSource) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1362 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("load_state_dict", 0)]
+  Runtime.callRich m.model 1363 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("load_state_dict", 0)]
 
 /-- Python's `BatchSource.next_records`: the core runs it and returns its output. -/
 def nextRecords (m : BatchSource) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1363 "next_records" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("records", 2)]
+  Runtime.callRich m.model 1364 "next_records" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("records", 2)]
 
 /-- The records the source holds. (Python's `n_records`, shape scalar.) -/
 def nRecords (m : BatchSource) : IO Value := Runtime.attr m.model "n_records" 0
@@ -2206,11 +2210,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelForestPredictor
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ParallelForestPredictor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1364 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1365 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : ParallelForestPredictor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1365 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1366 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -2284,7 +2288,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelQueries := do
 
 /-- Python's `ParallelQueries.query`: the core runs it and returns its output. -/
 def query (m : ParallelQueries) (X : Option NDArray := Option.none) (method : Arg := .unset) (nNeighbors : Arg := .unset) (returnDistance : Arg := .unset) (radius : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1366 "query" X Option.none Option.none (Runtime.given #[("method", method), ("n_neighbors", nNeighbors), ("return_distance", returnDistance), ("radius", radius), ("sort_results", sortResults)] kwargs)
+  Runtime.call m.model 1367 "query" X Option.none Option.none (Runtime.given #[("method", method), ("n_neighbors", nNeighbors), ("return_distance", returnDistance), ("radius", radius), ("sort_results", sortResults)] kwargs)
 
 /-- One row per block of the last query: its first row, its end row and its device (Python: a list of dicts). (Python's `last_shards_`, shape [m,3].) -/
 def lastShards_ (m : ParallelQueries) : IO Value := do
@@ -2355,15 +2359,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ReferenceShardedNeighbo
 
 /-- Python's `ReferenceShardedNeighbors.kneighbors`: the core runs it and returns its output. -/
 def kneighbors (m : ReferenceShardedNeighbors) (X : NDArray) (nNeighbors : Arg := .unset) (returnDistance : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1367 "kneighbors" (Option.some X) Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("return_distance", returnDistance)] kwargs)
+  Runtime.call m.model 1368 "kneighbors" (Option.some X) Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("return_distance", returnDistance)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ReferenceShardedNeighbors) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1368 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1369 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : ReferenceShardedNeighbors) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1369 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1370 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device. (Python's `last_shards_`, shape [m,6].) -/
 def lastShards_ (m : ReferenceShardedNeighbors) : IO Value := do
@@ -2426,7 +2430,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO DistributedIVFIndex := 
 
 /-- Python's `DistributedIVFIndex.search`: the core runs it and returns its output. -/
 def search (m : DistributedIVFIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1370 "search" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1371 "search" (Option.some X) Option.none Option.none kwargs
 
 /-- Candidates scanned per query row by the last search (every device's part together). (Python's `n_candidates_`, shape [n].) -/
 def nCandidates_ (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "n_candidates_" 0
@@ -2514,31 +2518,31 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PLSRegression := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PLSRegression) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1371 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 1372 "fit" (Option.some X) y Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : PLSRegression) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1372 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1373 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PLSRegression) (X : NDArray) (y : Option NDArray := Option.none) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1373 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1374 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : PLSRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1374 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1375 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : PLSRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1375 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 1376 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PLSRegression) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1376 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1377 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `PLSRegression.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : PLSRegression) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1377 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1378 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The fitted coefficients, one row per target. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : PLSRegression) : IO Value := Runtime.attr m.model "coef_" 0
@@ -2649,31 +2653,31 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PLSCanonical := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PLSCanonical) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1378 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1379 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : PLSCanonical) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1379 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1380 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PLSCanonical) (X : NDArray) (y : Option NDArray := Option.none) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1380 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1381 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : PLSCanonical) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1381 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1382 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : PLSCanonical) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1382 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 1383 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PLSCanonical) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1383 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1384 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `PLSCanonical.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : PLSCanonical) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1384 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1385 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The fitted coefficients, one row per target. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : PLSCanonical) : IO Value := Runtime.attr m.model "coef_" 0
@@ -2776,31 +2780,31 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CCA := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : CCA) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1385 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1386 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : CCA) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1386 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1387 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : CCA) (X : NDArray) (y : Option NDArray := Option.none) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1387 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1388 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : CCA) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1388 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1389 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : CCA) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1389 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 1390 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : CCA) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1390 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1391 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `CCA.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : CCA) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1391 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1392 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The fitted coefficients, one row per target. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : CCA) : IO Value := Runtime.attr m.model "coef_" 0
@@ -2902,20 +2906,20 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RobustScaler := do
   return ⟨← Runtime.construct "RobustScaler" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : RobustScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1392 "fit" (Option.some X) Option.none Option.none kwargs
+def fit (m : RobustScaler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 1393 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : RobustScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1393 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1394 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
-def fitTransform (m : RobustScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1394 "fit_transform" (Option.some X) Option.none Option.none kwargs
+def fitTransform (m : RobustScaler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1395 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `RobustScaler.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : RobustScaler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1395 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1396 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : RobustScaler) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -2991,20 +2995,20 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MaxAbsScaler := do
   return ⟨← Runtime.construct "MaxAbsScaler" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : MaxAbsScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1396 "fit" (Option.some X) Option.none Option.none kwargs
+def fit (m : MaxAbsScaler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 1397 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : MaxAbsScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1397 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1398 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
-def fitTransform (m : MaxAbsScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1398 "fit_transform" (Option.some X) Option.none Option.none kwargs
+def fitTransform (m : MaxAbsScaler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1399 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `MaxAbsScaler.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : MaxAbsScaler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1399 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1400 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : MaxAbsScaler) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3084,19 +3088,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Binarizer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Binarizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1400 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1401 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Binarizer) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1401 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1402 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Binarizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1402 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1403 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `Binarizer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : Binarizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1403 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1404 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : Binarizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3167,19 +3171,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Normalizer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Normalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1404 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1405 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Normalizer) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1405 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1406 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Normalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1406 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1407 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `Normalizer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : Normalizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1407 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1408 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : Normalizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3254,19 +3258,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PolynomialFeatures := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PolynomialFeatures) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1408 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1409 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PolynomialFeatures) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1409 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1410 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PolynomialFeatures) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1410 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1411 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `PolynomialFeatures.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : PolynomialFeatures) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1411 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1412 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : PolynomialFeatures) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3351,23 +3355,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO QuantileTransformer := 
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : QuantileTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1412 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1413 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : QuantileTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1413 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1414 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : QuantileTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1414 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1415 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : QuantileTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1415 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1416 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `QuantileTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : QuantileTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1416 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1417 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : QuantileTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3449,23 +3453,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PowerTransformer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PowerTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1417 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1418 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PowerTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1418 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1419 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PowerTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1419 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1420 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : PowerTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1420 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1421 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `PowerTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : PowerTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1421 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1422 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : PowerTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3547,19 +3551,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SimpleImputer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SimpleImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1422 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1423 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : SimpleImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1423 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1424 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : SimpleImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1424 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1425 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `SimpleImputer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : SimpleImputer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1425 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1426 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : SimpleImputer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3643,23 +3647,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO KBinsDiscretizer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KBinsDiscretizer) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1426 "fit" (Option.some X) Option.none sampleWeight kwargs
+  let _ ← Runtime.call m.model 1427 "fit" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : KBinsDiscretizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1427 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1428 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : KBinsDiscretizer) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1428 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 1429 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : KBinsDiscretizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1429 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1430 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `KBinsDiscretizer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : KBinsDiscretizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1430 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1431 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : KBinsDiscretizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3748,19 +3752,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SplineTransformer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SplineTransformer) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1431 "fit" (Option.some X) Option.none sampleWeight kwargs
+  let _ ← Runtime.call m.model 1432 "fit" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : SplineTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1432 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1433 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : SplineTransformer) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1433 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 1434 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
 
 /-- Python's `SplineTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : SplineTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1434 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1435 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : SplineTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3847,23 +3851,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OrdinalEncoder := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1435 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1436 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1436 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1437 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1437 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1438 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1438 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1439 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `OrdinalEncoder.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : OrdinalEncoder) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1439 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1440 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3934,7 +3938,7 @@ structure Params where
   minFrequency : Arg := .unset
   /-- Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1``. Default: `none`. -/
   maxCategories : Arg := .unset
-  /-- Accepted for scikit-learn compatibility. Default: `"concat"`. -/
+  /-- How output feature names are formed; only 'concat' (`<feature>_<category>`). One of: "concat". Default: `"concat"`. -/
   featureNameCombiner : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -3949,23 +3953,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OneHotEncoder := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1440 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1441 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1441 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1442 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1442 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1443 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1443 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1444 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `OneHotEncoder.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : OneHotEncoder) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1444 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1445 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4050,19 +4054,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TargetEncoder := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : TargetEncoder) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1445 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1446 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : TargetEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1446 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1447 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : TargetEncoder) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1447 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 1448 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Python's `TargetEncoder.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : TargetEncoder) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1448 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1449 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : TargetEncoder) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4146,19 +4150,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Log1pTransformer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1449 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1450 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1450 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1451 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1451 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1452 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `Log1pTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : Log1pTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1452 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1453 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : Log1pTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4227,23 +4231,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ArcsinhTransformer := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1453 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1454 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1454 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1455 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1455 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1456 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1456 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1457 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `ArcsinhTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : ArcsinhTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1457 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1458 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : ArcsinhTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4318,19 +4322,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TotalCountNormalizer :=
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1458 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1459 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1459 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1460 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1460 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1461 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `TotalCountNormalizer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : TotalCountNormalizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1461 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1462 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : TotalCountNormalizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4407,19 +4411,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ClippedStandardScaler :
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1462 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1463 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1463 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1464 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1464 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1465 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `ClippedStandardScaler.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : ClippedStandardScaler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1465 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1466 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : ClippedStandardScaler) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4501,19 +4505,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RegressOut := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RegressOut) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1466 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 1467 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : RegressOut) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1467 "transform" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 1468 "transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : RegressOut) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1468 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1469 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `RegressOut.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : RegressOut) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1469 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1470 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : RegressOut) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4611,19 +4615,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO HighlyVariableGenes := 
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : HighlyVariableGenes) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1470 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 1471 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : HighlyVariableGenes) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1471 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1472 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : HighlyVariableGenes) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1472 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1473 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `HighlyVariableGenes.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : HighlyVariableGenes) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1473 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1474 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : HighlyVariableGenes) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4717,15 +4721,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LabelEncoder := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LabelEncoder) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1474 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1475 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : LabelEncoder) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1475 "transform" Option.none (Option.some y) Option.none kwargs
+  Runtime.call m.model 1476 "transform" Option.none (Option.some y) Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : LabelEncoder) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1476 "fit_transform" Option.none (Option.some y) Option.none kwargs
+  Runtime.call m.model 1477 "fit_transform" Option.none (Option.some y) Option.none kwargs
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : LabelEncoder) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4798,19 +4802,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LabelBinarizer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LabelBinarizer) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1477 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1478 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : LabelBinarizer) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1478 "transform" Option.none (Option.some y) Option.none kwargs
+  Runtime.call m.model 1479 "transform" Option.none (Option.some y) Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : LabelBinarizer) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1479 "fit_transform" Option.none (Option.some y) Option.none kwargs
+  Runtime.call m.model 1480 "fit_transform" Option.none (Option.some y) Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : LabelBinarizer) (X : NDArray) (threshold : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1480 "inverse_transform" (Option.some X) Option.none Option.none (Runtime.given #[("threshold", threshold)] kwargs)
+  Runtime.call m.model 1481 "inverse_transform" (Option.some X) Option.none Option.none (Runtime.given #[("threshold", threshold)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : LabelBinarizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4884,19 +4888,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MultiLabelBinarizer := 
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MultiLabelBinarizer) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1481 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1482 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : MultiLabelBinarizer) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1482 "transform" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 1483 "transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : MultiLabelBinarizer) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1483 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 1484 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : MultiLabelBinarizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1484 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1485 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : MultiLabelBinarizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0

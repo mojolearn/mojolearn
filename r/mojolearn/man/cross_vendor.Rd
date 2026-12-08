@@ -10,6 +10,7 @@
 \item ordered_fold(gradients = NULL, ..., prefix = NULL, device = NULL): Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
 \item fold_pair(total, shard, ..., device = NULL): Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
 \item state_hash(state, ...): SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
+\item trainer_state_hash(trainer, ...): SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
 \item PROTOCOL: The cross-vendor coordination protocol name and version.
 \item PROTOCOL_V2: The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
 }}

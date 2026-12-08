@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 544
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 907486584689860048LL
+#define MOJOLEARN_FUNCTION_COUNT 548
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 78453080586769821LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1300,6 +1300,13 @@
 /* cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                parameter  F32/F64/I32/I64/U8 [...]
+ *   output sha256               data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_CROSS_VENDOR_TRAINER_STATE_HASH "cross_vendor.trainer_state_hash"
+/* cross_vendor.trainer_state_hash: SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  trainer              estimator              construct default null
  *   output sha256               data   TEXT [...]
  */
 
@@ -2826,7 +2833,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_READ_IMAGE "adapters.medimage.read_image"
-/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
  *   devices cpu, gpu, modes identical, fast
  *   value  source               ignored                construct default null
  *   value  slice_axis           number                 construct default 2
@@ -3307,6 +3314,21 @@
  *   output scores               array  F64 [d]
  */
 
+#define MOJOLEARN_FN_METRICS_REGRESSION_REPORT "metrics.regression_report"
+/* metrics.regression_report: The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               y_true     F32 [n] or [n,d]
+ *   array  y_pred               y_pred     F32 [np] or [np,dp]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  multioutput          union                  fit_data  default "uniform_average"
+ *   value  force_finite         truthy                 fit_data  default true
+ *   value  numeric_mode         enum                   fit_data  default "identical"
+ *   value  device               device                 construct default null
+ *   output mean_squared_error   data   F64 [...]
+ *   output mean_absolute_error  data   F64 [...]
+ *   output r2_score             data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_METRICS_MAX_ERROR "metrics.max_error"
 /* metrics.max_error: The largest absolute residual (scikit-learn's max_error; one output).
  *   devices cpu, gpu, modes identical, fast
@@ -3504,6 +3526,26 @@
  *   output fpr                  data   F64 
  *   output fnr                  data   F64 
  *   output thresholds           data   F64 
+ */
+
+#define MOJOLEARN_FN_METRICS_RANKING_REPORT "metrics.ranking_report"
+/* metrics.ranking_report: Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [n] or [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default null
+ *   value  include_curves       truthy                 fit_data  default false
+ *   value  numeric_mode         enum                   fit_data  default "identical"
+ *   value  device               device                 construct default null
+ *   output roc_auc              data   F64 [...]
+ *   output average_precision    data   F64 [...]
+ *   output roc_fpr              data   F64 [...]
+ *   output roc_tpr              data   F64 [...]
+ *   output roc_thresholds       data   F64 [...]
+ *   output pr_precision         data   F64 [...]
+ *   output pr_recall            data   F64 [...]
+ *   output pr_thresholds        data   F64 [...]
  */
 
 #define MOJOLEARN_FN_METRICS_LOG_LOSS "metrics.log_loss"
@@ -5281,6 +5323,15 @@
  *   value  columns_per_shard    number                 construct default 16
  *   value  inverse              truthy                 construct default false
  *   output value                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PARALLEL_TRAINING_ORDERED_SUM_GRADIENTS "parallel_training.ordered_sum_gradients"
+/* parallel_training.ordered_sum_gradients: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  parts                data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   value  shard_tensors        int_list               construct default null
+ *   output total                data   F32 [...]
  */
 
 #define MOJOLEARN_FN_PDE_HEAT "pde.heat"
@@ -7089,7 +7140,10 @@
 #define MOJOLEARN_FN_TTEST_CONFIDENCE_INTERVAL "ttest_confidence_interval"
 /* ttest_confidence_interval: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   value  result               number                 fit       default null
+ *   array  df                   data       F64 [...]
+ *   array  standard_error       data       F64 [...]
+ *   array  estimate             data       F64 [...]
+ *   value  alternative          enum                   fit       default "two-sided"
  *   value  confidence_level     number                 fit       default 0.95
  *   output low                  data   F64 [...]
  *   output high                 data   F64 [...]

@@ -899,7 +899,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 907486584689860048
+comptime MOJO_API_SCHEMA_HASH = 78453080586769821
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -40061,6 +40061,18 @@ struct ImportedProgram(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 2000, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def run_torch(mut self, tensors: List[MemberMatrix]) raises -> NamedOutputs:
+        """`run_torch` (the Python method run_torch): a typed core admission. Outputs: outputs (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(tensors)):  # driver-loop: over the caller's arrays
+            arrays_.append(tensors[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2000, keys, values, arrays_, flags_, words_)
+
     def save(mut self, *, path: Optional[String] = None, verify: Optional[Bool] = None) raises -> NamedOutputs:
         """`save` (the Python method save): a typed core admission. Outputs: none."""
         var keys = List[String]()
@@ -41812,19 +41824,19 @@ struct RobustScaler(Movable):
         """This estimator over a state the core made and named RobustScaler (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,d]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 0)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,d]."""
+        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -41906,19 +41918,19 @@ struct MaxAbsScaler(Movable):
         """This estimator over a state the core made and named MaxAbsScaler (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,d]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 0)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,d]."""
+        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -52059,15 +52071,15 @@ struct TSNE(Movable):
         """This estimator over a state the core made and named TSNE (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,c]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 0)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,c]."""
+        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def embedding_(self) raises -> List[Float32]:
@@ -55264,15 +55276,15 @@ struct Isomap(Movable):
         """This estimator over a state the core made and named Isomap (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,c]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 0)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,c]."""
+        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -55386,15 +55398,15 @@ struct LocallyLinearEmbedding(Movable):
         """This estimator over a state the core made and named LocallyLinearEmbedding (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,c]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 0)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,c]."""
+        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -55500,20 +55512,20 @@ struct MDS(Movable):
         """This estimator over a state the core made and named MDS (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int, init: Optional[List[Float64]] = None) raises:
-        """`fit`: X -> self."""
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, init: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if init:
             fit_keys.append(String("init"))
             fit_values.append(named_array(init.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,c]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 0)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,c]."""
+        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def dissimilarity_matrix_(self) raises -> List[Float32]:
@@ -55595,15 +55607,15 @@ struct ClassicalMDS(Movable):
         """This estimator over a state the core made and named ClassicalMDS (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X -> F32[n,c]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 0)
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X, y -> F32[n,c]."""
+        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def dissimilarity_matrix_(self) raises -> List[Float32]:

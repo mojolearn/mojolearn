@@ -12,7 +12,7 @@ classdef OneHotEncoder < mojolearn.Model
 %     handle_unknown: ``'error'`` raises ``ValueError`` on a value outside the categories (str, default "error").
 %     min_frequency: Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block (int|float|None, default null).
 %     max_categories: Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1`` (int|None, default null).
-%     feature_name_combiner: Accepted for scikit-learn compatibility (str, default "concat").
+%     feature_name_combiner: How output feature names are formed; only 'concat' (`<feature>_<category>`) (str, default "concat").
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): numeric_mode_, n_features_in_, categories_, drop_idx_

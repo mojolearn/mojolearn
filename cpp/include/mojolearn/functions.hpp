@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(907486584689860048LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(78453080586769821LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3465,6 +3465,34 @@ inline std::vector<std::string> state_hash(const std::vector<std::pair<std::stri
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.texts("sha256");
+}
+
+} // namespace cross_vendor
+
+namespace cross_vendor {
+
+/// The parameters of trainer_state_hash (Python's names); a field left unset is not sent: the core's default applies.
+struct trainer_state_hash_params {
+    /// estimator, required: The trainer whose state is hashed (its session opens if it has not yet).
+    std::optional<Value> trainer;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (trainer) pack_values.add("trainer", *trainer);
+        return pack_values;
+    }
+};
+
+/// SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
+/// Python: trainer_state_hash(trainer). Returns the texts sha256.
+inline std::vector<std::string> trainer_state_hash(const trainer_state_hash_params &params = trainer_state_hash_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cross_vendor.trainer_state_hash");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.texts("sha256");
 }
 
@@ -7424,7 +7452,7 @@ namespace medimage {
 
 /// The parameters of read_image (Python's names); a field left unset is not sent: the core's default applies.
 struct read_image_params {
-    /// str or list of numbers, required: A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
+    /// str or list of numbers, required: A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC, AFNI), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
     std::optional<Value> source;
     /// int, default 2: For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice.
     std::optional<Value> slice_axis;
@@ -7439,7 +7467,7 @@ struct read_image_params {
     }
 };
 
-/// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 /// Python: read_image(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
 inline Outputs read_image(const read_image_params &params = read_image_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.read_image");  // found once per process
@@ -8917,6 +8945,45 @@ inline Outputs explained_variance_score(const Input &y_true, const Input &y_pred
 
 namespace metrics {
 
+/// The parameters of regression_report (Python's names); a field left unset is not sent: the core's default applies.
+struct regression_report_params {
+    /// str or array or None, default 'uniform_average': How to combine several outputs: 'uniform_average' or 'raw_values' (one value per output for each of the three); None is 'uniform_average'.
+    std::optional<Value> multioutput;
+    /// bool, default True: R^2 of constant targets: True gives 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf.
+    std::optional<Value> force_finite;
+    /// str, default 'identical': 'identical' (the only mode this report takes). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> numeric_mode;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (multioutput) pack_values.add("multioutput", *multioutput);
+        if (force_finite) pack_values.add("force_finite", *force_finite);
+        if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+/// Python: regression_report(y_true, y_pred, *, sample_weight=None, multioutput='uniform_average', force_finite=True, numeric_mode='identical', device=None). Returns the outputs by name: mean_squared_error (data), mean_absolute_error (data), r2_score (data).
+inline Outputs regression_report(const Input &y_true, const Input &y_pred, const Input &sample_weight = Input(), const regression_report_params &params = regression_report_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("metrics.regression_report");  // found once per process
+    static const char *const names[] = {"y_true", "y_pred", "sample_weight"};
+    const Input arrays[] = {y_true, y_pred, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace metrics
+
+namespace metrics {
+
 /// The parameters of max_error (Python's names); a field left unset is not sent: the core's default applies.
 struct max_error_params {
     /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -9478,6 +9545,45 @@ struct det_curve_params {
 /// Python: det_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=False, numeric_mode=None, device=None). Returns the outputs by name: fpr (data), fnr (data), thresholds (data).
 inline Outputs det_curve(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const det_curve_params &params = det_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.det_curve");  // found once per process
+    static const char *const names[] = {"y_true", "y_score", "sample_weight"};
+    const Input arrays[] = {y_true, y_score, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace metrics
+
+namespace metrics {
+
+/// The parameters of ranking_report (Python's names); a field left unset is not sent: the core's default applies.
+struct ranking_report_params {
+    /// int or bool or str or None, default None: The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them.
+    std::optional<Value> pos_label;
+    /// bool, default False: Also return the ROC curve (fpr, tpr, thresholds) and the precision-recall curve (precision, recall, thresholds).
+    std::optional<Value> include_curves;
+    /// str, default 'identical': 'identical' (the only mode this report takes). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> numeric_mode;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (pos_label) pack_values.add("pos_label", *pos_label);
+        if (include_curves) pack_values.add("include_curves", *include_curves);
+        if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
+/// Python: ranking_report(y_true, y_score, *, pos_label=None, sample_weight=None, include_curves=False, numeric_mode='identical', device=None). Returns the outputs by name: roc_auc (data), average_precision (data), roc_fpr (data), roc_tpr (data), roc_thresholds (data), pr_precision (data), pr_recall (data), pr_thresholds (data).
+inline Outputs ranking_report(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const ranking_report_params &params = ranking_report_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("metrics.ranking_report");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};
     const Input arrays[] = {y_true, y_score, sample_weight};
     detail::Pack values = params.pack();
@@ -14716,6 +14822,48 @@ inline AnyArray transform_scaler(const Input &X, const transform_scaler_params &
 
 } // namespace parallel_preprocessing
 
+namespace parallel_training {
+
+/// The parameters of ordered_sum_gradients (Python's names); a field left unset is not sent: the core's default applies.
+struct ordered_sum_gradients_params {
+    /// str or None, default None: Where the computation runs: None uses this library's column; every column returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+    /// list of numbers or None, default None: The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor.
+    std::optional<Value> shard_tensors;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (device) pack_values.add("device", *device);
+        if (shard_tensors) pack_values.add("shard_tensors", *shard_tensors);
+        return pack_values;
+    }
+};
+
+/// Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
+/// Python: ordered_sum_gradients(parts=None, *, device=None, shard_tensors=None). Returns the outputs by name: total (data).
+inline Outputs ordered_sum_gradients(const std::vector<Input> &parts = {}, const ordered_sum_gradients_params &params = ordered_sum_gradients_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("parallel_training.ordered_sum_gradients");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = parts.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : parts) {
+        names.push_back("parts");
+        arrays.push_back(item);
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace parallel_training
+
 namespace pde {
 
 /// The parameters of heat (Python's names); a field left unset is not sent: the core's default applies.
@@ -19332,28 +19480,30 @@ inline Outputs multipletests(const Input &pvals, const multipletests_params &par
 
 /// The parameters of ttest_confidence_interval (Python's names); a field left unset is not sent: the core's default applies.
 struct ttest_confidence_interval_params {
-    /// int, required: The RESULT handle of a t-test call (the method's self).
-    std::optional<Value> result;
     /// int or float or bool, default 0.95: The confidence level, in [0, 1].
     std::optional<Value> confidence_level;
+    /// str, default 'two-sided': The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite).
+    std::optional<Value> alternative;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
     detail::Pack pack() const {
         detail::Pack pack_values;
         pack_values.reserve(2);
-        if (result) pack_values.add("result", *result);
         if (confidence_level) pack_values.add("confidence_level", *confidence_level);
+        if (alternative) pack_values.add("alternative", *alternative);
         return pack_values;
     }
 };
 
 /// Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
-/// Python: ttest_confidence_interval(result, confidence_level=0.95). Returns the outputs by name: low (data), high (data).
-inline Outputs ttest_confidence_interval(const ttest_confidence_interval_params &params = ttest_confidence_interval_params(), const Keywords &keywords = Keywords()) {
+/// Python: ttest_confidence_interval(df, standard_error, estimate, confidence_level=0.95, *, alternative='two-sided'). Returns the outputs by name: low (data), high (data).
+inline Outputs ttest_confidence_interval(const Input &df, const Input &standard_error, const Input &estimate, const ttest_confidence_interval_params &params = ttest_confidence_interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ttest_confidence_interval");  // found once per process
+    static const char *const names[] = {"df", "standard_error", "estimate"};
+    const Input arrays[] = {df, standard_error, estimate};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer;
 }
 

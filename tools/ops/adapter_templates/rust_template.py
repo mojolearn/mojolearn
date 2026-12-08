@@ -292,11 +292,14 @@ def c_param(text, where):
     i, const = 0, False
     if tokens[0] == "const":
         const, i = True, 1
-    if i >= len(tokens) or tokens[i] not in C_BASE:
+    # a pointer to another struct of the header (ABI 15: `const mojolearn_column *pieces` in mojolearn_table): the
+    # -sys crate declares every header struct under its C name, so the field's type is that name
+    is_struct = i < len(tokens) and re.fullmatch(r"mojolearn_[a-z0-9_]+", tokens[i]) and "*" in tokens[i + 1:]
+    if i >= len(tokens) or (tokens[i] not in C_BASE and not is_struct):
         raise TemplateError("%s: parameter %r has a type the Rust template does not map (%s)"
                             % (where, text, ", ".join(sorted(C_BASE))))
     base = tokens[i]
-    ty = C_BASE[base]
+    ty = C_BASE.get(base, base)
     i += 1
     stars = 0
     while i < len(tokens):

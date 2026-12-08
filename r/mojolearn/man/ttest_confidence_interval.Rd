@@ -4,11 +4,14 @@
 \title{Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64}
 \description{Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.}
 \usage{
-ttest_confidence_interval(result, confidence_level = 0.95, ...)
+ttest_confidence_interval(df, standard_error, estimate, confidence_level = 0.95, ..., alternative = "two-sided")
 }
 \arguments{
-\item{result}{The RESULT handle of a t-test call (the method's self) (required).}
+\item{df}{an array (F64).}
+\item{standard_error}{an array (F64).}
+\item{estimate}{an array (F64).}
 \item{confidence_level}{The confidence level, in [0, 1] (default 0.95).}
+\item{alternative}{The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite) (default "two-sided").}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}

@@ -3228,6 +3228,20 @@ func CrossVendorStateHash(state []NamedArray, opts ...Option) (Outputs, error) {
 	return fnCrossVendorStateHash.call(arrays_, opts)
 }
 
+var fnCrossVendorTrainerStateHash = &function{path: "cross_vendor.trainer_state_hash"}
+
+// CrossVendorTrainerStateHash is cross_vendor.trainer_state_hash: SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
+// Its options: CrossVendorTrainerStateHashTrainer.
+// It returns the function's outputs by name: sha256 (data).
+func CrossVendorTrainerStateHash(opts ...Option) (Outputs, error) {
+	return fnCrossVendorTrainerStateHash.call(nil, opts)
+}
+
+// CrossVendorTrainerStateHashTrainer sets trainer: The trainer whose state is hashed (its session opens if it has not yet). Required.
+func CrossVendorTrainerStateHashTrainer(v Estimator) Option {
+	return With("trainer", Nested(v))
+}
+
 var fnLuFactor = &function{path: "lu_factor"}
 
 // LuFactor is lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
@@ -8151,14 +8165,14 @@ func McriskStressTestDeviceNone() Option {
 
 var fnAdaptersMedimageReadImage = &function{path: "adapters.medimage.read_image"}
 
-// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 // Its options: AdaptersMedimageReadImageSource, AdaptersMedimageReadImageSliceAxis.
 // It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
 func AdaptersMedimageReadImage(opts ...Option) (Outputs, error) {
 	return fnAdaptersMedimageReadImage.call(nil, opts)
 }
 
-// AdaptersMedimageReadImageSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file. Required.
+// AdaptersMedimageReadImageSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC, AFNI), or a DICOM series: a directory of its files, a list of the files, or one .dcm file. Required.
 func AdaptersMedimageReadImageSource(v Value) Option {
 	return With("source", v)
 }
@@ -9721,6 +9735,41 @@ func MetricsExplainedVarianceScoreDeviceNone() Option {
 	return With("device", None())
 }
 
+var fnMetricsRegressionReport = &function{path: "metrics.regression_report"}
+
+// MetricsRegressionReport is metrics.regression_report: The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+// Its arrays: yTrue (F32); yPred (F32); sampleWeight (F32, nil: not given).
+// Its options: MetricsRegressionReportMultioutput, MetricsRegressionReportForceFinite, MetricsRegressionReportNumericMode, MetricsRegressionReportDevice.
+// It returns the function's outputs by name: mean_squared_error (data), mean_absolute_error (data), r2_score (data).
+func MetricsRegressionReport(yTrue Array, yPred Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnMetricsRegressionReport.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// MetricsRegressionReportMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one value per output for each of the three); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
+func MetricsRegressionReportMultioutput(v Value) Option {
+	return With("multioutput", v)
+}
+
+// MetricsRegressionReportForceFinite sets force_finite: R^2 of constant targets: True gives 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf. Default: True.
+func MetricsRegressionReportForceFinite(v bool) Option {
+	return With("force_finite", Bool(v))
+}
+
+// MetricsRegressionReportNumericMode sets numeric_mode: 'identical' (the only mode this report takes). One of 'identical'. Default: 'identical'.
+func MetricsRegressionReportNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// MetricsRegressionReportDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func MetricsRegressionReportDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// MetricsRegressionReportDeviceNone sets device to None.
+func MetricsRegressionReportDeviceNone() Option {
+	return With("device", None())
+}
+
 var fnMetricsMaxError = &function{path: "metrics.max_error"}
 
 // MetricsMaxError is metrics.max_error: The largest absolute residual (scikit-learn's max_error; one output).
@@ -10268,6 +10317,41 @@ func MetricsDetCurveDevice(v string) Option {
 
 // MetricsDetCurveDeviceNone sets device to None.
 func MetricsDetCurveDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnMetricsRankingReport = &function{path: "metrics.ranking_report"}
+
+// MetricsRankingReport is metrics.ranking_report: Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
+// Its arrays: yTrue (labels); yScore (F32); sampleWeight (F32, nil: not given).
+// Its options: MetricsRankingReportPosLabel, MetricsRankingReportIncludeCurves, MetricsRankingReportNumericMode, MetricsRankingReportDevice.
+// It returns the function's outputs by name: roc_auc (data), average_precision (data), roc_fpr (data), roc_tpr (data), roc_thresholds (data), pr_precision (data), pr_recall (data), pr_thresholds (data).
+func MetricsRankingReport(yTrue Array, yScore Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnMetricsRankingReport.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_score", yScore, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// MetricsRankingReportPosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. Default: None.
+func MetricsRankingReportPosLabel(v Value) Option {
+	return With("pos_label", v)
+}
+
+// MetricsRankingReportIncludeCurves sets include_curves: Also return the ROC curve (fpr, tpr, thresholds) and the precision-recall curve (precision, recall, thresholds). Default: False.
+func MetricsRankingReportIncludeCurves(v bool) Option {
+	return With("include_curves", Bool(v))
+}
+
+// MetricsRankingReportNumericMode sets numeric_mode: 'identical' (the only mode this report takes). One of 'identical'. Default: 'identical'.
+func MetricsRankingReportNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// MetricsRankingReportDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func MetricsRankingReportDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// MetricsRankingReportDeviceNone sets device to None.
+func MetricsRankingReportDeviceNone() Option {
 	return With("device", None())
 }
 
@@ -15095,6 +15179,38 @@ func ParallelPreprocessingTransformScalerColumnsPerShard(v int64) Option {
 // ParallelPreprocessingTransformScalerInverse sets inverse: Run inverse_transform instead of transform. Default: False.
 func ParallelPreprocessingTransformScalerInverse(v bool) Option {
 	return With("inverse", Bool(v))
+}
+
+var fnParallelTrainingOrderedSumGradients = &function{path: "parallel_training.ordered_sum_gradients", lists: true}
+
+// ParallelTrainingOrderedSumGradients is parallel_training.ordered_sum_gradients: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
+// Its arrays: parts (a list of arrays, F32).
+// Its options: ParallelTrainingOrderedSumGradientsDevice, ParallelTrainingOrderedSumGradientsShardTensors.
+// It returns the function's outputs by name: total (data). A list output's items are Items(name).
+func ParallelTrainingOrderedSumGradients(parts []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "parts", parts, rankAsGiven)
+	return fnParallelTrainingOrderedSumGradients.call(arrays_, opts)
+}
+
+// ParallelTrainingOrderedSumGradientsDevice sets device: Where the computation runs: None uses this library's column; every column returns the same bits. One of 'gpu', 'cpu'. Default: None.
+func ParallelTrainingOrderedSumGradientsDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// ParallelTrainingOrderedSumGradientsDeviceNone sets device to None.
+func ParallelTrainingOrderedSumGradientsDeviceNone() Option {
+	return With("device", None())
+}
+
+// ParallelTrainingOrderedSumGradientsShardTensors sets shard_tensors: The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor. Default: None.
+func ParallelTrainingOrderedSumGradientsShardTensors(v ...float64) Option {
+	return With("shard_tensors", Numbers(v...))
+}
+
+// ParallelTrainingOrderedSumGradientsShardTensorsNone sets shard_tensors to None.
+func ParallelTrainingOrderedSumGradientsShardTensorsNone() Option {
+	return With("shard_tensors", None())
 }
 
 var fnPdeHeat = &function{path: "pde.heat"}
@@ -20120,20 +20236,21 @@ func MultipletestsDeviceNone() Option {
 var fnTtestConfidenceInterval = &function{path: "ttest_confidence_interval"}
 
 // TtestConfidenceInterval is ttest_confidence_interval: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
-// Its options: TtestConfidenceIntervalResult, TtestConfidenceIntervalConfidenceLevel.
+// Its arrays: df (F64); standardError (F64); estimate (F64).
+// Its options: TtestConfidenceIntervalConfidenceLevel, TtestConfidenceIntervalAlternative.
 // It returns the function's outputs by name: low (data), high (data).
-func TtestConfidenceInterval(opts ...Option) (Outputs, error) {
-	return fnTtestConfidenceInterval.call(nil, opts)
-}
-
-// TtestConfidenceIntervalResult sets result: The RESULT handle of a t-test call (the method's self). Required.
-func TtestConfidenceIntervalResult(v int64) Option {
-	return With("result", Int(v))
+func TtestConfidenceInterval(df Array, standardError Array, estimate Array, opts ...Option) (Outputs, error) {
+	return fnTtestConfidenceInterval.call([]fnArray{{"df", df, rankAsGiven}, {"standard_error", standardError, rankAsGiven}, {"estimate", estimate, rankAsGiven}}, opts)
 }
 
 // TtestConfidenceIntervalConfidenceLevel sets confidence_level (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The confidence level, in [0, 1]. Default: 0.95.
 func TtestConfidenceIntervalConfidenceLevel(v Value) Option {
 	return With("confidence_level", v)
+}
+
+// TtestConfidenceIntervalAlternative sets alternative: The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func TtestConfidenceIntervalAlternative(v string) Option {
+	return With("alternative", Str(v))
 }
 
 var fnLogrankTest = &function{path: "logrank_test"}

@@ -5635,9 +5635,11 @@ static F_MULTIPLETESTS: FunctionCell = FunctionCell::new(c"multipletests");
 /// Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
 ///
 /// Its outputs: `low` (data), `high` (data). Optional arguments through [`TtestConfidenceInterval`].
-pub fn ttest_confidence_interval<'a>(result: i64) -> TtestConfidenceInterval<'a> {
+pub fn ttest_confidence_interval<'a>(df: impl Into<ArrayRef<'a>>, standard_error: impl Into<ArrayRef<'a>>, estimate: impl Into<ArrayRef<'a>>) -> TtestConfidenceInterval<'a> {
     let mut call = FunctionCall::new();
-    call.value(c"result", Value::Int(result));
+    call.array(c"df", df.into());
+    call.array(c"standard_error", standard_error.into());
+    call.array(c"estimate", estimate.into());
     TtestConfidenceInterval { call }
 }
 
@@ -5652,6 +5654,13 @@ impl<'a> TtestConfidenceInterval<'a> {
     pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"confidence_level", confidence_level.into());
+        self
+    }
+
+    /// The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite) (default `'two-sided'`).
+    pub fn alternative(mut self, alternative: &str) -> Self {
+        let call = &mut self.call;
+        call.value(c"alternative", Value::Text(alternative.to_owned()));
         self
     }
 
@@ -11618,6 +11627,36 @@ pub mod cross_vendor {
 
     static F_STATE_HASH: FunctionCell = FunctionCell::new(c"cross_vendor.state_hash");
 
+    /// SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
+    ///
+    /// Its outputs: `sha256` (data). Optional arguments through [`TrainerStateHash`].
+    pub fn trainer_state_hash<'a>(trainer: impl Into<Value>) -> TrainerStateHash<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"trainer", trainer.into());
+        TrainerStateHash { call }
+    }
+
+    /// The call of [`trainer_state_hash`]: its optional arguments, then [`TrainerStateHash::call`].
+    #[must_use]
+    pub struct TrainerStateHash<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> TrainerStateHash<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TRAINER_STATE_HASH)
+        }
+    }
+
+    static F_TRAINER_STATE_HASH: FunctionCell = FunctionCell::new(c"cross_vendor.trainer_state_hash");
+
 }
 
 /// The public module `ensemble`.
@@ -12926,7 +12965,7 @@ pub mod adapters {
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
-        /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+        /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
         ///
         /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadImage`].
         pub fn read_image<'a>(source: impl Into<Value>) -> ReadImage<'a> {
@@ -19229,6 +19268,72 @@ pub mod metrics {
 
     static F_EXPLAINED_VARIANCE_SCORE: FunctionCell = FunctionCell::new(c"metrics.explained_variance_score");
 
+    /// The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+    ///
+    /// Its outputs: `mean_squared_error` (data), `mean_absolute_error` (data), `r2_score` (data). Optional arguments through [`RegressionReport`].
+    pub fn regression_report<'a>(y_true: impl Into<ArrayRef<'a>>, y_pred: impl Into<ArrayRef<'a>>) -> RegressionReport<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y_true", y_true.into());
+        call.array(c"y_pred", y_pred.into());
+        RegressionReport { call }
+    }
+
+    /// The call of [`regression_report`]: its optional arguments, then [`RegressionReport::call`].
+    #[must_use]
+    pub struct RegressionReport<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RegressionReport<'a> {
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// How to combine several outputs: 'uniform_average' or 'raw_values' (one value per output for each of the three); None is 'uniform_average' (default `'uniform_average'`).
+        pub fn multioutput(mut self, multioutput: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"multioutput", multioutput.into());
+            self
+        }
+
+        /// R^2 of constant targets: True gives 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf (default `True`).
+        pub fn force_finite(mut self, force_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"force_finite", Value::Bool(force_finite));
+            self
+        }
+
+        /// 'identical' (the only mode this report takes) (default `'identical'`).
+        pub fn numeric_mode(mut self, numeric_mode: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", Value::Text(numeric_mode.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_REGRESSION_REPORT)
+        }
+    }
+
+    static F_REGRESSION_REPORT: FunctionCell = FunctionCell::new(c"metrics.regression_report");
+
     /// The largest absolute residual (scikit-learn's max_error; one output).
     ///
     /// Its outputs: `loss` (scalar). Optional arguments through [`MaxError`].
@@ -20151,6 +20256,72 @@ pub mod metrics {
     }
 
     static F_DET_CURVE: FunctionCell = FunctionCell::new(c"metrics.det_curve");
+
+    /// Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
+    ///
+    /// Its outputs: `roc_auc` (data), `average_precision` (data), `roc_fpr` (data), `roc_tpr` (data), `roc_thresholds` (data), `pr_precision` (data), `pr_recall` (data), `pr_thresholds` (data). Optional arguments through [`RankingReport`].
+    pub fn ranking_report<'a>(y_true: impl Into<ArrayRef<'a>>, y_score: impl Into<ArrayRef<'a>>) -> RankingReport<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y_true", y_true.into());
+        call.array(c"y_score", y_score.into());
+        RankingReport { call }
+    }
+
+    /// The call of [`ranking_report`]: its optional arguments, then [`RankingReport::call`].
+    #[must_use]
+    pub struct RankingReport<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RankingReport<'a> {
+        /// The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them (default `None`).
+        pub fn pos_label(mut self, pos_label: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"pos_label", pos_label.into());
+            self
+        }
+
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// Also return the ROC curve (fpr, tpr, thresholds) and the precision-recall curve (precision, recall, thresholds) (default `False`).
+        pub fn include_curves(mut self, include_curves: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"include_curves", Value::Bool(include_curves));
+            self
+        }
+
+        /// 'identical' (the only mode this report takes) (default `'identical'`).
+        pub fn numeric_mode(mut self, numeric_mode: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", Value::Text(numeric_mode.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RANKING_REPORT)
+        }
+    }
+
+    static F_RANKING_REPORT: FunctionCell = FunctionCell::new(c"metrics.ranking_report");
 
     /// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
     ///
@@ -27784,6 +27955,67 @@ pub mod parallel_preprocessing {
     }
 
     static F_TRANSFORM_SCALER: FunctionCell = FunctionCell::new(c"parallel_preprocessing.transform_scaler");
+
+}
+
+/// The public module `parallel_training`.
+pub mod parallel_training {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
+    ///
+    /// Its outputs: `total` (data). Optional arguments through [`OrderedSumGradients`].
+    pub fn ordered_sum_gradients<'a>() -> OrderedSumGradients<'a> {
+        let call = FunctionCall::new();
+        OrderedSumGradients { call }
+    }
+
+    /// The call of [`ordered_sum_gradients`]: its optional arguments, then [`OrderedSumGradients::call`].
+    #[must_use]
+    pub struct OrderedSumGradients<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> OrderedSumGradients<'a> {
+        /// the arrays `parts` (F32), in order.
+        pub fn parts(mut self, parts: impl IntoIterator<Item = ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            for array in parts { call.array(c"parts", array); }
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column; every column returns the same bits (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor (default `None`).
+        pub fn shard_tensors(mut self, shard_tensors: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"shard_tensors", shard_tensors.into());
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ORDERED_SUM_GRADIENTS)
+        }
+    }
+
+    static F_ORDERED_SUM_GRADIENTS: FunctionCell = FunctionCell::new(c"parallel_training.ordered_sum_gradients");
 
 }
 

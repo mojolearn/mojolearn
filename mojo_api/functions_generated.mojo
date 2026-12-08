@@ -223,6 +223,8 @@ comptime FN_CROSS_VENDOR_ORDERED_FOLD = "cross_vendor.ordered_fold"
 comptime FN_CROSS_VENDOR_FOLD_PAIR = "cross_vendor.fold_pair"
 #: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
 comptime FN_CROSS_VENDOR_STATE_HASH = "cross_vendor.state_hash"
+#: SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
+comptime FN_CROSS_VENDOR_TRAINER_STATE_HASH = "cross_vendor.trainer_state_hash"
 #: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
 comptime FN_LU_FACTOR = "lu_factor"
 #: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
@@ -471,7 +473,7 @@ comptime FN_MCRISK_EXPECTED_SHORTFALL = "mcrisk.expected_shortfall"
 comptime FN_MCRISK_MONTE_CARLO_VAR = "mcrisk.monte_carlo_var"
 #: The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.
 comptime FN_MCRISK_STRESS_TEST = "mcrisk.stress_test"
-#: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+#: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 comptime FN_ADAPTERS_MEDIMAGE_READ_IMAGE = "adapters.medimage.read_image"
 #: Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
 comptime FN_ADAPTERS_MEDIMAGE_READ_MASK = "adapters.medimage.read_mask"
@@ -545,6 +547,8 @@ comptime FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR = "metrics.mean_absolute_perc
 comptime FN_METRICS_MEDIAN_ABSOLUTE_ERROR = "metrics.median_absolute_error"
 #: Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).
 comptime FN_METRICS_EXPLAINED_VARIANCE_SCORE = "metrics.explained_variance_score"
+#: The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+comptime FN_METRICS_REGRESSION_REPORT = "metrics.regression_report"
 #: The largest absolute residual (scikit-learn's max_error; one output).
 comptime FN_METRICS_MAX_ERROR = "metrics.max_error"
 #: Mean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).
@@ -577,6 +581,8 @@ comptime FN_METRICS_AUC = "metrics.auc"
 comptime FN_METRICS_ROC_CURVE = "metrics.roc_curve"
 #: Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
 comptime FN_METRICS_DET_CURVE = "metrics.det_curve"
+#: Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
+comptime FN_METRICS_RANKING_REPORT = "metrics.ranking_report"
 #: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
 comptime FN_METRICS_LOG_LOSS = "metrics.log_loss"
 #: Fraction (or count) of correct labels (scikit-learn's accuracy_score).
@@ -880,6 +886,8 @@ comptime FN_PARALLEL_MODEL_SELECTION_CROSS_VAL_SCORE = "parallel_model_selection
 comptime FN_PARALLEL_PREPROCESSING_FIT_SCALER = "parallel_preprocessing.fit_scaler"
 #: Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
 comptime FN_PARALLEL_PREPROCESSING_TRANSFORM_SCALER = "parallel_preprocessing.transform_scaler"
+#: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
+comptime FN_PARALLEL_TRAINING_ORDERED_SUM_GRADIENTS = "parallel_training.ordered_sum_gradients"
 #: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
 comptime FN_PDE_HEAT = "pde.heat"
 #: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).

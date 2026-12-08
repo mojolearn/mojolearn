@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 907486584689860048,
+  "schema_hash": 78453080586769821,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -9468,6 +9468,25 @@
       "owes_case": false,
       "refusal": null,
       "unknown_keyword": "TypeError: state_hash() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "sha256"
+      ],
+      "twice": true
+    },
+    {
+      "function": "cross_vendor.trainer_state_hash",
+      "verify_none": "Its one argument is a ParallelByteLanguageModelTrainer, whose construction borrows a second state (a LanguageModelTrainer) that a function's verify make cannot reference (makes take no refs) and whose session exists on a GPU column only; the same export and digest are covered by the trainer's own lane (core/schema/cross_vendor.json ParallelByteLanguageModelTrainer conformance_verify, its fault arm core/sabotage/p1c2_trainer_lr_double.patch) and by state_hash's cases and fault arm (core/sabotage/p1c_state_hash_order.patch), the digest body this function calls.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "trainer",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted"
+      },
+      "unknown_keyword": "TypeError: trainer_state_hash() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
         "sha256"
       ],
@@ -23605,6 +23624,25 @@
       "twice": true
     },
     {
+      "function": "metrics.regression_report",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "str",
+        "value": "fast",
+        "text": "ValueError: regression_report requires numeric_mode='identical'"
+      },
+      "unknown_keyword": "TypeError: regression_report() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "mean_squared_error",
+        "mean_absolute_error",
+        "r2_score"
+      ],
+      "twice": true
+    },
+    {
       "function": "metrics.max_error",
       "source": null,
       "cases": [
@@ -24976,6 +25014,30 @@
         "fpr",
         "fnr",
         "thresholds"
+      ],
+      "twice": true
+    },
+    {
+      "function": "metrics.ranking_report",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "str",
+        "value": "fast",
+        "text": "ValueError: ranking_report requires numeric_mode='identical'"
+      },
+      "unknown_keyword": "TypeError: ranking_report() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "roc_auc",
+        "average_precision",
+        "roc_fpr",
+        "roc_tpr",
+        "roc_thresholds",
+        "pr_precision",
+        "pr_recall",
+        "pr_thresholds"
       ],
       "twice": true
     },
@@ -41797,6 +41859,236 @@
       "twice": true
     },
     {
+      "function": "parallel_training.ordered_sum_gradients",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/parallel_mlp_native_door.mojo:216-268 (three shards of two tensors, folded shard after shard): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25; 0.25 + 0.25 + 0.5",
+          "values": [
+            {
+              "key": "shard_tensors",
+              "kind": "integers",
+              "integers": [
+                2,
+                2,
+                2
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.25
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 0,
+              "data": [
+                0.5,
+                0.25
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.25
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 0,
+              "data": [
+                0.25,
+                0.25
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.5
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "total_0",
+              "values": [
+                1.75,
+                2.5
+              ],
+              "tolerance": 0.0
+            },
+            {
+              "name": "total_1",
+              "values": [
+                1.0
+              ],
+              "tolerance": 0.0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "core/hotpath_impl_rows.mojo ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; one tensor per shard, shard_tensors None)",
+          "values": [],
+          "arrays": [
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                1.0
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                5.960464477539063e-08
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                5.960464477539063e-08
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "total_0",
+              "values": [
+                1.0
+              ],
+              "tolerance": 0.0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "bindings/parallel_mlp_native_door.mojo:185 + core/parallel_mlp_native_run.mojo:63-65 (no shard)",
+          "values": [],
+          "arrays": [],
+          "expect": [],
+          "refusal": "ValueError: ordered reduction needs at least one shard"
+        },
+        {
+          "source": "bindings/parallel_mlp_native_door.mojo:225 + core/parallel_mlp_native_run.mojo:74-76 (the second shard holds one tensor, the first two)",
+          "values": [
+            {
+              "key": "shard_tensors",
+              "kind": "integers",
+              "integers": [
+                2,
+                1
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                1.0
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                2.0
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                3.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: ordered reduction gradient tensor count mismatch"
+        },
+        {
+          "source": "bindings/parallel_byte_native_door.mojo:384-386 (_parallel_array: a later shard's tensor of another shape)",
+          "values": [],
+          "arrays": [
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0
+              ]
+            },
+            {
+              "key": "parts",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                1.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: parallel input has wrong shape"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "device",
+        "kind": "str",
+        "value": "tpu",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"
+      },
+      "unknown_keyword": "TypeError: ordered_sum_gradients() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "total"
+      ],
+      "twice": true
+    },
+    {
       "function": "pde.heat",
       "source": null,
       "cases": [
@@ -53789,16 +54081,14 @@
     },
     {
       "function": "ttest_confidence_interval",
-      "verify_none": "Its one input is the RESULT handle an earlier t-test call answered, which a function conformance case cannot state.",
       "source": null,
       "cases": [],
       "owes_case": true,
       "refusal": {
-        "param": "result",
-        "kind": "str",
-        "value": "bogus",
-        "stage": "fit",
-        "text": "TypeError: confidence_interval: not a result of a t-test"
+        "param": "confidence_level",
+        "kind": "float",
+        "value": 1.5,
+        "text": "ValueError: `confidence_level` must be a number between 0 and 1."
       },
       "unknown_keyword": "TypeError: ttest_confidence_interval() got an unexpected keyword argument 'bogus'",
       "data_outputs": [

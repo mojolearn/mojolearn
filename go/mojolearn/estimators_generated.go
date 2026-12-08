@@ -522,7 +522,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 907486584689860048
+const schemaHash int64 = 78453080586769821
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -18251,7 +18251,7 @@ func GradientBoostingSubsampleNone() Option {
 	return With("subsample", None())
 }
 
-// GradientBoostingCatFeatures sets cat_features (array|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Column indices of the categorical features. Default: None.
+// GradientBoostingCatFeatures sets cat_features (array|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table. Default: None.
 func GradientBoostingCatFeatures(v Value) Option {
 	return With("cat_features", v)
 }
@@ -57456,6 +57456,21 @@ func (e *ImportedProgram) Run(arrays map[string]Array, opts ...CallOption) (Arra
 	return nil, nil
 }
 
+var importedProgramRunTorchMethod = &methodInfo{name: "run_torch", op: opPredict, fitOutput: 0, query: 2000, takesY: false, noX: true, result: false}
+
+// RunTorch runs the Python method run_torch (a typed core admission: the values in Python's order, checked by the core); it returns outputs (data).
+func (e *ImportedProgram) RunTorch(tensors []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append([]Array{}, tensors...), []string(nil)
+	r, err := e.base().callAdmit(importedProgramRunTorchMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("outputs"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 var importedProgramFreeMethod = &methodInfo{name: "free", op: opPredict, fitOutput: 0, query: 2014, takesY: false, noX: true, result: false}
 
 // Free runs the Python method free (a typed core admission: the values in Python's order, checked by the core).
@@ -58122,7 +58137,7 @@ func (e *ImportedProgram) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_"}}
+var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_"}}
 
 // GraphIR is The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
 //
@@ -59918,11 +59933,11 @@ func RobustScalerDeviceNone() Option {
 	return With("device", None())
 }
 
-var robustScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var robustScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
-func (e *RobustScaler) Fit(x Array, opts ...CallOption) error {
-	_, err := e.base().fit(robustScalerFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *RobustScaler) Fit(x, y Array, opts ...CallOption) error {
+	_, err := e.base().fit(robustScalerFitMethod, x, y, opts)
 	return err
 }
 
@@ -59937,11 +59952,11 @@ func (e *RobustScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var robustScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var robustScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
-func (e *RobustScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().fit(robustScalerFitTransformMethod, x, nil, opts)
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+func (e *RobustScaler) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(robustScalerFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60048,11 +60063,11 @@ func MaxAbsScalerDeviceNone() Option {
 	return With("device", None())
 }
 
-var maxAbsScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var maxAbsScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
-func (e *MaxAbsScaler) Fit(x Array, opts ...CallOption) error {
-	_, err := e.base().fit(maxAbsScalerFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *MaxAbsScaler) Fit(x, y Array, opts ...CallOption) error {
+	_, err := e.base().fit(maxAbsScalerFitMethod, x, y, opts)
 	return err
 }
 
@@ -60067,11 +60082,11 @@ func (e *MaxAbsScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var maxAbsScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var maxAbsScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
-func (e *MaxAbsScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().fit(maxAbsScalerFitTransformMethod, x, nil, opts)
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+func (e *MaxAbsScaler) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(maxAbsScalerFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61547,7 +61562,7 @@ func OneHotEncoderMaxCategoriesNone() Option {
 	return With("max_categories", None())
 }
 
-// OneHotEncoderFeatureNameCombiner sets feature_name_combiner: Accepted for scikit-learn compatibility. Default: 'concat'.
+// OneHotEncoderFeatureNameCombiner sets feature_name_combiner: How output feature names are formed; only 'concat' (`<feature>_<category>`). One of 'concat'. Default: 'concat'.
 func OneHotEncoderFeatureNameCombiner(v string) Option {
 	return With("feature_name_combiner", Str(v))
 }
@@ -76580,19 +76595,19 @@ func TSNENumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
-func (e *TSNE) Fit(x Array, opts ...CallOption) error {
-	_, err := e.base().fit(tSNEFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *TSNE) Fit(x, y Array, opts ...CallOption) error {
+	_, err := e.base().fit(tSNEFitMethod, x, y, opts)
 	return err
 }
 
-var tSNEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var tSNEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
-func (e *TSNE) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().fit(tSNEFitTransformMethod, x, nil, opts)
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+func (e *TSNE) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(tSNEFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -81964,19 +81979,19 @@ func IsomapDeviceNone() Option {
 	return With("device", None())
 }
 
-var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
-func (e *Isomap) Fit(x Array, opts ...CallOption) error {
-	_, err := e.base().fit(isomapFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *Isomap) Fit(x, y Array, opts ...CallOption) error {
+	_, err := e.base().fit(isomapFitMethod, x, y, opts)
 	return err
 }
 
-var isomapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var isomapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
-func (e *Isomap) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().fit(isomapFitTransformMethod, x, nil, opts)
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+func (e *Isomap) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(isomapFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -82171,19 +82186,19 @@ func LocallyLinearEmbeddingDeviceNone() Option {
 	return With("device", None())
 }
 
-var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
-func (e *LocallyLinearEmbedding) Fit(x Array, opts ...CallOption) error {
-	_, err := e.base().fit(locallyLinearEmbeddingFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *LocallyLinearEmbedding) Fit(x, y Array, opts ...CallOption) error {
+	_, err := e.base().fit(locallyLinearEmbeddingFitMethod, x, y, opts)
 	return err
 }
 
-var locallyLinearEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var locallyLinearEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
-func (e *LocallyLinearEmbedding) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().fit(locallyLinearEmbeddingFitTransformMethod, x, nil, opts)
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+func (e *LocallyLinearEmbedding) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(locallyLinearEmbeddingFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -82366,11 +82381,11 @@ func MDSDeviceNone() Option {
 	return With("device", None())
 }
 
-var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: MDSFitInit.
-func (e *MDS) Fit(x Array, opts ...CallOption) error {
-	_, err := e.base().fit(mDSFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: MDSFitInit.
+func (e *MDS) Fit(x, y Array, opts ...CallOption) error {
+	_, err := e.base().fit(mDSFitMethod, x, y, opts)
 	return err
 }
 
@@ -82384,11 +82399,11 @@ func MDSFitInitNone() CallOption {
 	return Keyword("init", None())
 }
 
-var mDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var mDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). Its keyword options: MDSFitTransformInit.
-func (e *MDS) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().fit(mDSFitTransformMethod, x, nil, opts)
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). Its keyword options: MDSFitTransformInit.
+func (e *MDS) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(mDSFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -82508,19 +82523,19 @@ func ClassicalMDSDeviceNone() Option {
 	return With("device", None())
 }
 
-var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
-func (e *ClassicalMDS) Fit(x Array, opts ...CallOption) error {
-	_, err := e.base().fit(classicalMDSFitMethod, x, nil, opts)
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *ClassicalMDS) Fit(x, y Array, opts ...CallOption) error {
+	_, err := e.base().fit(classicalMDSFitMethod, x, y, opts)
 	return err
 }
 
-var classicalMDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var classicalMDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
-func (e *ClassicalMDS) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().fit(classicalMDSFitTransformMethod, x, nil, opts)
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+func (e *ClassicalMDS) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(classicalMDSFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}

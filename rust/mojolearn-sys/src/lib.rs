@@ -40,7 +40,10 @@ pub const MOJOLEARN_SIZE_FIT_OUTPUT: i64 = 281474976710656;
 /// state's next call or fit. A call that raises none answers 0 and costs nothing more. The warnings today: the old
 /// Python package's two feature-name UserWarnings ("X has feature names, but <Class> was fitted without feature
 /// names"; "X does not have valid feature names, but <Class> was fitted with feature names"), raised only under the
-/// names convention of "feature_names_in" (never under "feature_names_by_name", R's: R never warned).
+/// names convention of "feature_names_in" (never under "feature_names_by_name", R's: R never warned). ABI 15 (lane
+/// old-python-core r2): a WHOLE fit takes the bit too: a fit given a column-vector y for a method whose y is a vector
+/// (MOJOLEARN_INPUT_Y_VECTOR) raises a DataConversionWarning (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION), answered by
+/// mojolearn_estimator_notice before the family's own fit warnings, which follow it.
 pub const MOJOLEARN_CALL_NOTICES: i64 = 2305843009213693952;
 /// `#define MOJOLEARN_NOTICED` of the header.
 pub const MOJOLEARN_NOTICED: i64 = 3;
@@ -131,6 +134,15 @@ pub const MOJOLEARN_SPARSE_COO: i64 = 3;
 pub const MOJOLEARN_SPARSE_ONE_BASED: i64 = 1;
 /// `#define MOJOLEARN_SPARSE_CANONICAL` of the header.
 pub const MOJOLEARN_SPARSE_CANONICAL: i64 = 2;
+/// ABI 15 (lane old-python-core r2, same bump): or-ed into a mojolearn_sparse's flags by a caller that knows the lengths
+/// of the arrays it lends (an adapter whose arrays carry their length). The descriptor is then FIFTEEN int64 words: the
+/// twelve above, then the element counts of `pointers`, `indices` and `data` (0 for a NULL array). The core refuses a
+/// part shorter than the shape and nnz say before reading it: CSR / CSC "ValueError: sparse pointer count differs from
+/// its shape" (pointers must hold major + 1 words) and "ValueError: <Estimator>: the CSR indices and data must hold
+/// indptr[-1] entries"; COO "ValueError: <Estimator>: the COO row, col and data must hold nnz entries"
+/// (core/sparse_counts.mojo). Without the flag the descriptor is twelve words and the lengths are the caller's
+/// contract, as before.
+pub const MOJOLEARN_SPARSE_COUNTED: i64 = 8;
 /// `#define MOJOLEARN_SPARSE_WORDS` of the header.
 pub const MOJOLEARN_SPARSE_WORDS: i64 = 12;
 /// ABI 14 (lane core-admission, core/admission_array.mojo): A STRIDED ARRAY. Any array an adapter holds (any rank
@@ -167,6 +179,66 @@ pub const MOJOLEARN_DTYPE_DATETIME_F64: i64 = 21;
 /// or-ed into a mojolearn_sparse's flags (lane core-admission, row 34): make the matrix dense for a method that takes
 /// dense X only; the descriptor's last word is then the largest element count made dense (0: 5e7).
 pub const MOJOLEARN_SPARSE_DENSIFY: i64 = 4;
+/// ABI 15 (lane old-python-core r2 F8, same bump, signatures unchanged; core/admission_table.mojo, whose TABLE_* words
+/// these mirror): A TABLE X. An X whose columns are not all numbers (text, a language's own cells, fixed-width text,
+/// Arrow string columns, categoricals: Python's object / U / S arrays, lists of rows with str cells, pandas object,
+/// string, category and Arrow-backed columns, pyarrow tables; R's character and factor columns) is ONE borrowed
+/// mojolearn_table passed where x goes, with MOJOLEARN_X_TABLE in x_dtype (mojolearn_member_fit / _call /
+/// _call_named; rows / cols are the table's and are not read for it). The table lists its column PIECES; the pieces
+/// of one column, in row order, hold the table's rows (a chunked column is several pieces). The core admits it once:
+/// into the dense float32 X every estimator reads (a number where a column holds one) and, for each column that is
+/// not NUMBERS, the CATEGORY KEYS of its values (the key of a value is the same whatever piece kind carried it: the
+/// text "red" from a str cell, an Arrow string, a numpy U cell or a Categorical's category is one category; 5 and 5.0
+/// are one category; None, pandas.NA, NaN and an Arrow null are the one missing category). Only GradientBoosting
+/// (MOJOLEARN_FAMILY_GBDT) reads such columns: its cat_features columns take their keys (the category map is fitted
+/// from them, stored with the model, saved and loaded with it; a value a predict meets that the fit did not see takes
+/// the unseen code), and a text column outside cat_features is refused in words naming the cell (X[i][j]). Any other
+/// family is refused in words when the table holds a column that is not NUMBERS. No adapter encodes, sorts or hashes:
+/// it lays its cells out once (CELLS) or hands its buffers by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table
+/// is taken as the call's x and as a fit's eval_set X (the first eval_set entry of the array block, its array_dtypes
+/// word MOJOLEARN_X_TABLE, rank 2, shape the table's rows and cols; named "eval_set X" in refusals); any other array
+/// (a method's or a function's) given as a table is refused in words. A meta-estimator's X (a family other than GBDT)
+/// with a non-numeric column is refused in words. Given column names that reorder X (R's by-name convention) reorder
+/// the table's columns and their keys together.
+pub const MOJOLEARN_X_TABLE: i64 = 8192;
+/// `#define MOJOLEARN_TABLE_WORDS` of the header.
+pub const MOJOLEARN_TABLE_WORDS: i64 = 6;
+/// `#define MOJOLEARN_COLUMN_WORDS` of the header.
+pub const MOJOLEARN_COLUMN_WORDS: i64 = 12;
+/// the piece kinds (mojolearn_column.kind)
+pub const MOJOLEARN_COLUMN_NUMBERS: i64 = 1;
+/// data: a mojolearn_strided of rank 1 (any dtype it takes)
+pub const MOJOLEARN_COLUMN_CELLS: i64 = 2;
+/// data: rows uint8 tags; aux: rows int64 words; text + offsets: the text cells
+pub const MOJOLEARN_COLUMN_FIXED_TEXT: i64 = 3;
+/// data: row 0's cell; itemsize: a cell's bytes; stride: bytes between rows
+pub const MOJOLEARN_COLUMN_ARROW: i64 = 4;
+/// data: struct ArrowArray *; aux: struct ArrowSchema * (one chunk)
+pub const MOJOLEARN_COLUMN_CODES: i64 = 5;
+/// a FIXED_TEXT piece's flags: UCS4 cells in native order (numpy U; without it, bytes: numpy S); the cells are
+/// byte-swapped (refused in words)
+pub const MOJOLEARN_FIXED_UCS4: i64 = 1;
+/// `#define MOJOLEARN_FIXED_SWAPPED` of the header.
+pub const MOJOLEARN_FIXED_SWAPPED: i64 = 2;
+/// the tag of one CELLS row: the cell's exact kind (no conversion is made by the adapter; the core decides what each
+/// kind is as a number and as a category, and refuses in words what it cannot be)
+pub const MOJOLEARN_CELL_NONE: i64 = 0;
+/// None / NULL / R NA in a character column: the missing category, not a number
+pub const MOJOLEARN_CELL_INTEGER: i64 = 1;
+/// an integer or boolean: its int64 value in aux[r]
+pub const MOJOLEARN_CELL_REAL: i64 = 2;
+/// a floating-point value: its float64 bits in aux[r] (NaN: the missing category)
+pub const MOJOLEARN_CELL_TEXT: i64 = 3;
+/// text (UTF-8) or bytes (as they are): text[offsets[r] .. offsets[r + 1])
+pub const MOJOLEARN_CELL_NA: i64 = 4;
+/// a missing value that is NaN as a number (pandas.NA)
+pub const MOJOLEARN_CELL_WIDE: i64 = 5;
+/// an unsigned integer at or above 2^63: its value as float64 bits in aux[r]
+pub const MOJOLEARN_CELL_OVERFLOW: i64 = 6;
+/// an integer outside the 64-bit range (refused in words)
+pub const MOJOLEARN_CELL_BAD_TEXT: i64 = 7;
+/// text the language cannot encode as UTF-8 (refused as a category)
+pub const MOJOLEARN_CELL_OTHER: i64 = 8;
 /// Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
 /// Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
 /// X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
@@ -657,6 +729,11 @@ pub const MOJOLEARN_INPUT_Y_RAW: i64 = 8192;
 /// ABI 15 (lane wiring-core): X of rank 4 (n x c x h x w, a CNN's images): pass it as n rows of c * h * w columns in C
 /// order (the member reads n x CHW; no steps word). SCHEMA_INPUT_X4 in core/member_schema_types.mojo.
 pub const MOJOLEARN_INPUT_X4: i64 = 16384;
+/// ABI 15 (lane old-python-core r2): the method's y is a VECTOR (its schema y has one axis: "y:F32[n]", "y:labels[n]").
+/// A fit given an (n, 1) y with MOJOLEARN_LAYOUT_Y_MATRIX ravels it and raises a DataConversionWarning
+/// (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION; scikit-learn's column_or_1d). SCHEMA_INPUT_Y_VECTOR in
+/// core/member_schema_types.mojo.
+pub const MOJOLEARN_INPUT_Y_VECTOR: i64 = 32768;
 /// Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
 /// double (mojolearn_member_call's *value: score).
 pub const MOJOLEARN_OUTPUT_SELF: i64 = 0;
@@ -871,7 +948,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 907486584689860048;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 78453080586769821;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -922,12 +999,22 @@ pub const MOJOLEARN_NOTICE_HDBSCAN_NO_CLUSTERS: i64 = 21;
 pub const MOJOLEARN_NOTICE_SAMPLER_SPACE: i64 = 22;
 /// `#define MOJOLEARN_NOTICE_RADIUS_NAN` of the header.
 pub const MOJOLEARN_NOTICE_RADIUS_NAN: i64 = 23;
+/// `#define MOJOLEARN_NOTICE_NUMERIC_SPEED` of the header.
+pub const MOJOLEARN_NOTICE_NUMERIC_SPEED: i64 = 24;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_USER` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_USER: i64 = 1;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_RUNTIME` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_RUNTIME: i64 = 2;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC: i64 = 3;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION: i64 = 4;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_DEPRECATION` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_DEPRECATION: i64 = 5;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_COMPLEX` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_COMPLEX: i64 = 6;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED: i64 = 7;
 /// `#define MOJOLEARN_EST_IVFPQINDEX` of the header.
 pub const MOJOLEARN_EST_IVFPQINDEX: &CStr = c"IVFPQIndex";
 /// `#define MOJOLEARN_EST_IVFPQINDEX_FAMILY` of the header.
@@ -6248,6 +6335,59 @@ pub struct mojolearn_strided {
 }
 const _: () = assert!(core::mem::size_of::<mojolearn_strided>() == MOJOLEARN_STRIDED_WORDS as usize * 8);
 
+/// a cell of any other kind (refused in words)
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+#[allow(non_camel_case_types)]
+pub struct mojolearn_column {
+    /// MOJOLEARN_COLUMN_*
+    pub kind: i64,
+    /// the column of X this piece fills, 0 .. cols - 1
+    pub feature: i64,
+    /// this piece's rows (a CODES piece's categories: the categories' rows)
+    pub rows: i64,
+    /// FIXED_TEXT: MOJOLEARN_FIXED_*; else 0
+    pub flags: i64,
+    /// per kind, above
+    pub data: *const c_void,
+    /// CELLS: int64 words; ARROW: struct ArrowSchema *; CODES: count mojolearn_column pieces of
+    /// its categories (NUMBERS, CELLS or ARROW; their rows are the k categories in code order)
+    pub aux: *const c_void,
+    /// CELLS: the text cells' bytes, one after the other
+    pub text: *const c_void,
+    /// CELLS: rows + 1 offsets into text (a cell that is not text: an empty span)
+    pub offsets: *const i64,
+    /// FIXED_TEXT: a cell's bytes (4 per character for UCS4)
+    pub itemsize: i64,
+    /// FIXED_TEXT: the byte step from one row's cell to the next
+    pub stride: i64,
+    /// CODES: the number of category pieces at aux
+    pub count: i64,
+    /// 0
+    pub reserved: i64,
+}
+const _: () = assert!(core::mem::size_of::<mojolearn_column>() == MOJOLEARN_COLUMN_WORDS as usize * 8);
+
+/// `struct mojolearn_table` of the header.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+#[allow(non_camel_case_types)]
+pub struct mojolearn_table {
+    /// the logical X: samples x features
+    pub rows: i64,
+    /// the logical X: samples x features
+    pub cols: i64,
+    /// `n_pieces` of the header.
+    pub n_pieces: i64,
+    /// n_pieces pieces, any order between columns, row order within one
+    pub pieces: *const mojolearn_column,
+    /// 0
+    pub flags: i64,
+    /// 0
+    pub reserved: i64,
+}
+const _: () = assert!(core::mem::size_of::<mojolearn_table>() == MOJOLEARN_TABLE_WORDS as usize * 8);
+
 extern "C" {
     /// MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call.
     pub fn mojolearn_core_abi_version() -> i64;
@@ -6281,7 +6421,12 @@ extern "C" {
     /// The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. ABI 7: *devices
     /// (bits 1 << MOJOLEARN_DEVICE_*) and *modes (bits 1 << MOJOLEARN_MODE_*) this library serves the family on (0 and 0
     /// for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
-    /// answer it). Any pointer may be NULL (not all three).
+    /// answer it). Any pointer may be NULL (not all three). ABI 15 (lane old-python-core r2 F9): for a state (state != 0)
+    /// *mask also carries MOJOLEARN_CALL_NOTICES (bit 61, never a capability) while the state holds warnings to read with
+    /// mojolearn_estimator_notice: a construction's (a CausalLM / ParallelCausalLM whose numeric profile was measured
+    /// slower than fp32_v1 on this library's vendor: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7, once per profile and vendor
+    /// per process), the construction's MOJOLEARN_NOTICED. An adapter that asks the mask once after a construction reads
+    /// the warnings then, and only then.
     pub fn mojolearn_member_capabilities(family: i64, state: i64, mask: *mut i64, devices: *mut i64, modes: *mut i64) -> i64;
     /// THE FITTED DIGESTS (ABI 7; one rule in core, lane M-DIGEST 2026-12-06: core/member_digest.mojo). digest: 64
     /// lowercase hex digits over the schema's served fitted attributes that decide the answers (less the training and run
@@ -6726,7 +6871,9 @@ extern "C" {
     /// short is refused, nothing written into it, *length still set: call again with *length + 1 bytes; buf NULL asks
     /// the length alone), *length its length in bytes without the NUL and *category its class
     /// (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
-    /// UndefinedMetricWarning: mojolearn_estimators.h). Every pointer may be NULL.
+    /// UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
+    /// _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning: mojolearn_estimators.h). Every
+    /// pointer may be NULL.
     pub fn mojolearn_estimator_notice(family: i64, state: i64, index: i64, buf: *mut c_char, cap: i64, length: *mut i64, category: *mut i64, count: *mut i64) -> i64;
     /// The number of functions the library describes, and the public path of function `index` ("metrics.r2_score"; a
     /// top-level function its name) into buf (NUL-terminated, at most cap-1 bytes), *length its full length.
@@ -6782,7 +6929,8 @@ extern "C" {
     /// ABI 11 (THE ONE LIST row 2, audit-p3-f1b): the WARNINGS a RESULT carries (a function call's, a method's), in the
     /// order Python raises them: notice `index` (0, 1, ...) into buf (UTF-8 with its NUL; the text buffer protocol: *length
     /// first, always; a buffer too short refused, nothing written; buf NULL asks the length) and *category
-    /// (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3 UndefinedMetricWarning).
+    /// (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3 UndefinedMetricWarning;
+    /// the full list in mojolearn_estimators.h).
     /// PAST THE END (index >= the notice count, or a RESULT with no warning) answers *category -1 and *length 0 and returns
     /// 0: an adapter reads 0, 1, ... until *category is -1 and raises each as its language's warning. A negative index is
     /// refused. It reads the RESULT's fields "notices" (TEXT, one value per warning) and "notice_categories" (int64); no

@@ -14,7 +14,7 @@ one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = TRUE, dty
 \item{handle_unknown}{``'error'`` raises ``ValueError`` on a value outside the categories (default "error").}
 \item{min_frequency}{Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block (default NULL).}
 \item{max_categories}{Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1`` (default NULL).}
-\item{feature_name_combiner}{Accepted for scikit-learn compatibility (default "concat").}
+\item{feature_name_combiner}{How output feature names are formed; only 'concat' (`<feature>_<category>`) (default "concat").}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

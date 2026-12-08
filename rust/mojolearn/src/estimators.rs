@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 907486584689860048;
+pub const SCHEMA_HASH: i64 = 78453080586769821;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -25413,7 +25413,7 @@ impl GradientBoostingBuilder {
         self
     }
 
-    /// Column indices of the categorical features. Python default: `None`.
+    /// Column indices of the categorical features. Their values may be numbers, text, bytes or missing values (None, NaN): each distinct value is one category, a missing value is a category of its own, and a value a predict meets that the fit did not see is an unseen category. X may then be an object, unicode or bytes array, a list of rows, a pandas DataFrame (object, string, category and Arrow-backed columns) or a pyarrow Table. Python default: `None`.
     pub fn cat_features(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"cat_features", value.into());
         self
@@ -66733,6 +66733,7 @@ impl ImportedProgramBuilder {
 }
 
 static M_IMPORTEDPROGRAM__RUN: MethodCell = MethodCell::new(c"ImportedProgram", c"run");
+static M_IMPORTEDPROGRAM__RUN_TORCH: MethodCell = MethodCell::new(c"ImportedProgram", c"run_torch");
 static M_IMPORTEDPROGRAM__SAVE: MethodCell = MethodCell::new(c"ImportedProgram", c"save");
 static M_IMPORTEDPROGRAM__FREE: MethodCell = MethodCell::new(c"ImportedProgram", c"free");
 static M_IMPORTEDPROGRAM__IO: MethodCell = MethodCell::new(c"ImportedProgram", c"io");
@@ -66765,6 +66766,15 @@ impl ImportedProgram {
         let keys_: Vec<&str> = arrays.iter().map(|(k, _)| *k).collect();
         let arrays_: Vec<Option<ArrayRef<'_>>> = arrays.iter().map(|(_, a)| Some(*a)).collect();
         Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__RUN.get()?, &arrays_, Some(&keys_), &["data"], Some(options))?.outputs)
+    }
+
+    /// `run_torch` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn run_torch(&self, tensors: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(tensors.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__RUN_TORCH.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     // LEFT: ImportedProgram.save: ImportedProgram: method save gives the Rust name save, which is taken (the naming rule refuses a collision)
@@ -69658,9 +69668,9 @@ impl RobustScaler {
         RobustScalerBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_ROBUSTSCALER__FIT.get()?, x.into(), None, None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_ROBUSTSCALER__FIT.get()?, x.into(), y, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
@@ -69676,9 +69686,9 @@ impl RobustScaler {
         self.inner.call_into(M_ROBUSTSCALER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
-    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_ROBUSTSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_ROBUSTSCALER__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them).
@@ -69855,9 +69865,9 @@ impl MaxAbsScaler {
         MaxAbsScalerBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_MAXABSSCALER__FIT.get()?, x.into(), None, None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_MAXABSSCALER__FIT.get()?, x.into(), y, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
@@ -69873,9 +69883,9 @@ impl MaxAbsScaler {
         self.inner.call_into(M_MAXABSSCALER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
-    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_MAXABSSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MAXABSSCALER__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them).
@@ -72065,7 +72075,7 @@ impl OneHotEncoderBuilder {
         self
     }
 
-    /// Accepted for scikit-learn compatibility. Python default: `'concat'`.
+    /// How output feature names are formed; only 'concat' (`<feature>_<category>`). Python default: `'concat'`.
     pub fn feature_name_combiner(mut self, value: &str) -> Self {
         self.params.put_static(c"feature_name_combiner", Value::Text(value.to_owned()));
         self
@@ -92882,14 +92892,14 @@ impl TSNE {
         TSNEBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_TSNE__FIT.get()?, x.into(), None, None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_TSNE__FIT.get()?, x.into(), y, None)
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
-    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_TSNE__FIT_TRANSFORM.get()?, x.into(), None, None)
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_TSNE__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// The embedding of the training rows (`[n,c]`, F32).
@@ -99855,14 +99865,14 @@ impl Isomap {
         IsomapBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_ISOMAP__FIT.get()?, x.into(), None, None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_ISOMAP__FIT.get()?, x.into(), y, None)
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
-    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_ISOMAP__FIT_TRANSFORM.get()?, x.into(), None, None)
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_ISOMAP__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -100123,14 +100133,14 @@ impl LocallyLinearEmbedding {
         LocallyLinearEmbeddingBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_LOCALLYLINEAREMBEDDING__FIT.get()?, x.into(), None, None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_LOCALLYLINEAREMBEDDING__FIT.get()?, x.into(), y, None)
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
-    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_LOCALLYLINEAREMBEDDING__FIT_TRANSFORM.get()?, x.into(), None, None)
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_LOCALLYLINEAREMBEDDING__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -100380,34 +100390,34 @@ impl MDS {
         MDSBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place. `init` by name in [`Options`].
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), None, None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place. `init` by name in [`Options`].
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), y, None)
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place. `init` by name in [`Options`].
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place. `init` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `init` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `init` (array|None, default `None`): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start.
-    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<()> {
-        self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), None, Some(options))
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), y, Some(options))
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`. `init` by name in [`Options`].
-    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_MDS__FIT_TRANSFORM.get()?, x.into(), None, None)
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `init` by name in [`Options`].
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MDS__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`. `init` by name in [`Options`].
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `init` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `init` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `init` (array|None, default `None`): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start.
-    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_MDS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MDS__FIT_TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
     /// Pairwise dissimilarities of the training rows (`[n,n]`, F32).
@@ -100595,14 +100605,14 @@ impl ClassicalMDS {
         ClassicalMDSBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
-    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
-        self.inner.fit_spec(M_CLASSICALMDS__FIT.get()?, x.into(), None, None)
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_CLASSICALMDS__FIT.get()?, x.into(), y, None)
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
-    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_CLASSICALMDS__FIT_TRANSFORM.get()?, x.into(), None, None)
+    /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_CLASSICALMDS__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
     /// Pairwise dissimilarities of the training rows (`[n,n]`, F32).

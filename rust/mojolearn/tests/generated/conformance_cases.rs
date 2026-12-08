@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 907486584689860048;
+pub const SCHEMA_HASH: i64 = 78453080586769821;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -5207,6 +5207,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         ],
     },
     FunctionCase {
+        path: "cross_vendor.trainer_state_hash",
+        skip: None,
+        unknown_keyword: "TypeError: trainer_state_hash() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: Some(Refusal { param: "trainer", value: CaseValue::Str("bogus"), stage: "construct", text: "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted" }),
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
         path: "lu_factor",
         skip: None,
         unknown_keyword: "TypeError: lu_factor() got an unexpected keyword argument 'bogus'",
@@ -7136,6 +7146,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         ],
     },
     FunctionCase {
+        path: "metrics.regression_report",
+        skip: None,
+        unknown_keyword: "TypeError: regression_report() got an unexpected keyword argument 'bogus'",
+        required_arrays: 2,
+        owes_case: true,
+        refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Str("fast"), stage: "", text: "ValueError: regression_report requires numeric_mode='identical'" }),
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
         path: "metrics.max_error",
         skip: None,
         unknown_keyword: "TypeError: max_error() got an unexpected keyword argument 'bogus'",
@@ -7338,6 +7358,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
             FnCase { source: "bindings/metrics_exp_curve_door.mojo:167-169 _det_curve (one class)", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[], refusal: Some("Only one class is present in y_true. Detection error tradeoff curve is not defined in that case.") },
             FnCase { source: "lane P3-F1B, F1's DOUBT 12 resolved by the definition (scikit-learn 1.9 det_curve on its docstring data, drop_intermediate=False): _binary_clf_curve sorts the scores down (0.8 y1, 0.4 y0, 0.35 y1, 0.1 y0): thresholds [0.8, 0.4, 0.35, 0.1], tps [1, 1, 2, 2], fps [0, 1, 1, 2]; first_ind = fps.searchsorted(0, 'right') - 1 = 0, last_ind = tps.searchsorted(2) + 1 = 3; the slice [0:3] reversed: fpr [1, 1, 0] / 2, fnr (2 - tps)[0:3] reversed [0, 1, 1] / 2, thresholds [0.35, 0.4, 0.8] (float32 scores widened). Three points, as scikit-learn's docstring shows", values: &[], arrays: &[FnArray { key: "y_true", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "y_score", dtype: "F32", rows: 4, cols: 0, data: &[0.1, 0.4, 0.35, 0.8], texts: &[], shape: &[] }], expect: &[FnExpect { name: "fpr", values: &[0.5, 0.5, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "fnr", values: &[0.0, 0.5, 0.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "thresholds", values: &[0.3499999940395355, 0.4000000059604645, 0.800000011920929], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
+    },
+    FunctionCase {
+        path: "metrics.ranking_report",
+        skip: None,
+        unknown_keyword: "TypeError: ranking_report() got an unexpected keyword argument 'bogus'",
+        required_arrays: 2,
+        owes_case: true,
+        refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Str("fast"), stage: "", text: "ValueError: ranking_report requires numeric_mode='identical'" }),
+        twice: true,
+        cases: &[],
     },
     FunctionCase {
         path: "metrics.log_loss",
@@ -9056,6 +9086,22 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         ],
     },
     FunctionCase {
+        path: "parallel_training.ordered_sum_gradients",
+        skip: None,
+        unknown_keyword: "TypeError: ordered_sum_gradients() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: false,
+        refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
+        twice: true,
+        cases: &[
+            FnCase { source: "bindings/parallel_mlp_native_door.mojo:216-268 (three shards of two tensors, folded shard after shard): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25; 0.25 + 0.25 + 0.5", values: &[("shard_tensors", CaseValue::Integers(&[2, 2, 2]))], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[0.5, 0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[0.25, 0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "total_0", values: &[1.75, 2.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "total_1", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "core/hotpath_impl_rows.mojo ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; one tensor per shard, shard_tensors None)", values: &[], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[5.960464477539063e-08], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[5.960464477539063e-08], texts: &[], shape: &[] }], expect: &[FnExpect { name: "total_0", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/parallel_mlp_native_door.mojo:185 + core/parallel_mlp_native_run.mojo:63-65 (no shard)", values: &[], arrays: &[], expect: &[], refusal: Some("ValueError: ordered reduction needs at least one shard") },
+            FnCase { source: "bindings/parallel_mlp_native_door.mojo:225 + core/parallel_mlp_native_run.mojo:74-76 (the second shard holds one tensor, the first two)", values: &[("shard_tensors", CaseValue::Integers(&[2, 1]))], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[2.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: ordered reduction gradient tensor count mismatch") },
+            FnCase { source: "bindings/parallel_byte_native_door.mojo:384-386 (_parallel_array: a later shard's tensor of another shape)", values: &[], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: parallel input has wrong shape") },
+        ],
+    },
+    FunctionCase {
         path: "pde.heat",
         skip: None,
         unknown_keyword: "TypeError: heat() got an unexpected keyword argument 'bogus'",
@@ -10464,9 +10510,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         path: "ttest_confidence_interval",
         skip: None,
         unknown_keyword: "TypeError: ttest_confidence_interval() got an unexpected keyword argument 'bogus'",
-        required_arrays: 0,
+        required_arrays: 3,
         owes_case: true,
-        refusal: Some(Refusal { param: "result", value: CaseValue::Str("bogus"), stage: "fit", text: "TypeError: confidence_interval: not a result of a t-test" }),
+        refusal: Some(Refusal { param: "confidence_level", value: CaseValue::Float(1.5), stage: "", text: "ValueError: `confidence_level` must be a number between 0 and 1." }),
         twice: true,
         cases: &[],
     },
