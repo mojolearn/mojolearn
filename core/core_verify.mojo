@@ -187,6 +187,17 @@ def verify_lane_name(which: Int) raises -> String:
     return names[which].copy()
 
 
+def verify_lane_names() raises -> List[String]:
+    """Every lane's name, in lane order: the table split ONCE (audit-move-b: a loop over a run's lanes that called
+    `verify_lane_name` per lane split the whole table per lane, N x N strings per document). Index it with a lane
+    number checked by `verify_lane_kind`."""
+    var names = _lines(VERIFY_LANE_NAMES)
+    if len(names) < VERIFY_LANE_COUNT:
+        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(names)) + " lanes of "
+            + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
+    return names^
+
+
 def verify_lane_find(name: String) raises -> Int:
     """The lane named `name`, refused in words when there is none."""
     var names = _lines(VERIFY_LANE_NAMES)
