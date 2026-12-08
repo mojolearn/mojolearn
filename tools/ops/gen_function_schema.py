@@ -121,7 +121,10 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
 #: results.info, misc-a W-OPT-1)
-RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note"}
+RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note",
+                     # lane wiring-core (parity-main G08 W2; manifest only): {method: output}, a zero-argument method
+                     # of the class answering that field (LogitInferenceResults.cov_params / conf_int)
+                     "methods"}
 RESULT_PART_KEYS = {"attribute", "class", "doc", "fields"}
 #: lane wire-gen (nn2b W9 / D3): the function output kinds and their core/function_call.mojo FUNCTION_OUTPUT_* codes
 #: (the member grammar's OUTPUT_KINDS are the methods'; a function's own table is kept here so a method-only kind never

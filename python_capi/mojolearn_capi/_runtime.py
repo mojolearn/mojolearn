@@ -2527,11 +2527,28 @@ def _record_class(name, doc=""):
     return cls
 
 
+def _field_method(field):
+    """A record method answering its field (lane wiring-core, G08 W2); `alpha` (conf_int's) other than the call's is
+    refused in words: its interval is a new call of the function with that alpha."""
+    def method(self, alpha=None):
+        kept = self.get("_alpha") if hasattr(self, "get") else None
+        if alpha is not None and kept is not None and float(alpha) != float(kept):
+            raise ValueError("conf_int: this result holds the interval at alpha=%r; call the function again with "
+                             "alpha=%r" % (kept, alpha))
+        return self[field] if hasattr(self, "__getitem__") else getattr(self, field)
+    return method
+
+
 def _make_record(spec, outputs):
     """A record of class spec[0] from `outputs` ({output name: value}): spec = (class name, fields or None (every
     output), ((attribute, part class, {python name: output name}), ...))."""
-    name, fields, parts = spec
+    name, fields, parts = spec[:3]
     cls = _record_class(name)
+    for method, field in (spec[3] if len(spec) > 3 else ()):
+        # lane wiring-core (parity-main G08 W2): a method of the class reading one field (cov_params(),
+        # conf_int(alpha=None): the field kept at the call's alpha; another alpha is a new call of the function)
+        if not hasattr(cls, method):
+            setattr(cls, method, _field_method(field))
     rec = cls((f, outputs.get(f)) for f in (fields if fields is not None else outputs))
     for attribute, part, mapping in parts:
         rec[attribute] = _record_class(part)((py, outputs.get(out)) for py, out in mapping)

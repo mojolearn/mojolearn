@@ -2497,6 +2497,11 @@ def result_class_spec(f):
         pf = part.get("fields") or {}
         pairs = tuple(pf.items()) if isinstance(pf, dict) else tuple((x, x) for x in pf)
         parts.append((part["attribute"], part["class"], pairs))
+    methods = rc.get("methods")
+    if isinstance(methods, dict) and methods:
+        # lane wiring-core (parity-main G08 W2): the class's zero-argument methods that read one field
+        # (LogitInferenceResults.cov_params() / conf_int()): (method name, output) pairs
+        return (rc["name"], tuple(fields) if fields is not None else None, tuple(parts), tuple(sorted(methods.items())))
     return (rc["name"], tuple(fields) if fields is not None else None, tuple(parts))
 
 

@@ -174,5 +174,17 @@ def test_g12_w1_closed_text_and_g03_w9_tuple_constants():
     assert pt._deep_tuple([[1, 2], [3]]) == ((1, 2), (3,))
 
 
+def test_g08_w2_result_class_methods_in_the_spec():
+    f = function(outputs=[{"name": "_cov_params", "kind": "data"}],
+                 result_class={"name": "LogitInferenceResults", "methods": {"cov_params": "_cov_params"}})
+    assert pt.result_class_spec(f)[3] == (("cov_params", "_cov_params"),)
+
+
+def test_index_base_flag_is_in_the_header():
+    header = (ROOT / "capi" / "mojolearn_core.h").read_text()
+    assert "#define MOJOLEARN_VALUE_BASE1 512" in header
+    assert "int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);" in header
+
+
 def test_julia_and_r_keep_python_only_containers():
     assert "records" not in plan.LANGUAGE_CONTAINERS and "tuple" in plan.LANGUAGE_CONTAINERS

@@ -327,7 +327,7 @@
       "takes_estimator": true,
       "result_object": true,
       "entry_result": true,
-      "result_class": {"name": "LogitInferenceResults", "doc": "statsmodels' Logit result names, readable as attributes and as keys.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:508 class LogitInferenceResults (its name and attribute access; its conf_int(alpha) / cov_params() methods are WIRING of parity-main-G08.md)."},
+      "result_class": {"name": "LogitInferenceResults", "doc": "statsmodels' Logit result names, readable as attributes and as keys.", "methods": {"cov_params": "_cov_params", "conf_int": "_conf_int"}, "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:508 class LogitInferenceResults (its name and attribute access; its conf_int(alpha) / cov_params() methods are WIRING of parity-main-G08.md)."},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: logistic_inference: X must be 1-D or 2-D", "finite_text": "ValueError: logistic_inference: X must be finite"},
         {"name": "y", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[ny]", "pack": {"address": 2}, "shape_text": "ValueError: logistic_inference: y must be one-dimensional"}
