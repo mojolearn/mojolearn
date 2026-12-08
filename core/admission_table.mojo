@@ -33,8 +33,11 @@ over the table's structure. No Python is read: the adapter lays its cells out on
 """
 
 from std.memory import bitcast, unsafe_memcpy
-from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, ADMIT_STRIDED_SWAP, ADMIT_DTYPE_I16
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8
+from core.admission_array import (
+    admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, ADMIT_STRIDED_SWAP, ADMIT_DTYPE_I16, ADMIT_DTYPE_U16,
+    ADMIT_DTYPE_U64,
+)
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from gbdt.data.category_map import (
@@ -48,6 +51,8 @@ from gbdt.data.category_map import (
     category_key_text,
     category_keys_from_codes,
     category_values_from_codes,
+    CATEGORY_CODES_ONE_BASED,
+    CATEGORY_CODES_UNSIGNED,
     category_fixed_text,
     category_keys_from_arrow_text,
     category_keys_from_arrow_indices,
@@ -67,6 +72,11 @@ comptime TABLE_COLUMN_CELLS = 2
 comptime TABLE_COLUMN_FIXED_TEXT = 3
 comptime TABLE_COLUMN_ARROW = 4
 comptime TABLE_COLUMN_CODES = 5
+#: lane forms-c (2026-12-08): a CODES piece's flags: its codes count from 1 (R's factor: NA_integer_ missing; Julia's
+#: CategoricalArray refs: 0 missing): code c is category c - 1 and a code at or below 0 is the missing category.
+#: Unsigned codes (uint8 .. uint64: Julia's refs) are taken as their dtype says, with or without it.
+#: (gbdt/data/category_map.mojo CATEGORY_CODES_ONE_BASED is the same word)
+comptime TABLE_COLUMN_ONE_BASED = 1
 #: a FIXED_TEXT piece's flags: native-order UCS4 cells (numpy U; else bytes, numpy S); the cells are in the other byte
 #: order (refused in the old door's words)
 comptime TABLE_FIXED_UCS4 = 1
@@ -585,6 +595,13 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
         raise Error("ValueError: mojolearn core: " + what + ": a codes piece needs its codes descriptor (data)")
     var cw = _I64P(unsafe_from_address=desc)
     var code_dtype = Int(cw[1])
+    # lane forms-c: the piece's flags say how its codes count (TABLE_COLUMN_ONE_BASED: R's factor, Julia's
+    # CategoricalArray refs; unsigned dtypes: Julia's UInt refs); 0 is pandas' (signed, from 0, -1 missing)
+    var piece_flags = Int(piece[3])
+    if (piece_flags & ~TABLE_COLUMN_ONE_BASED) != 0:
+        raise Error("ValueError: mojolearn core: " + what + ": a codes piece's flags " + String(piece_flags)
+                    + " are not MOJOLEARN_COLUMN_ONE_BASED")
+    var form = CATEGORY_CODES_ONE_BASED if piece_flags != 0 else 0
     var itemsize = 0
     if code_dtype == MEMBER_I8:
         itemsize = 1
@@ -594,8 +611,20 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
         itemsize = 4
     elif code_dtype == MEMBER_I64:
         itemsize = 8
+    elif code_dtype == MEMBER_U8:
+        itemsize = 1
+        form |= CATEGORY_CODES_UNSIGNED
+    elif code_dtype == ADMIT_DTYPE_U16:
+        itemsize = 2
+        form |= CATEGORY_CODES_UNSIGNED
+    elif code_dtype == MEMBER_U32:
+        itemsize = 4
+        form |= CATEGORY_CODES_UNSIGNED
+    elif code_dtype == ADMIT_DTYPE_U64:
+        itemsize = 8
+        form |= CATEGORY_CODES_UNSIGNED
     if itemsize == 0 or Int(cw[2]) != 1 or (Int(cw[4]) & ADMIT_STRIDED_SWAP) != 0:
-        raise Error("TypeError: mojolearn: " + what + " is a Categorical whose codes are not native signed integers")
+        raise Error("TypeError: mojolearn: " + what + " is a Categorical whose codes are not native integers")
     if Int(cw[6]) != n:
         raise Error("ValueError: mojolearn core: " + what + ": a Categorical of " + String(Int(cw[6]))
                     + " codes where its piece says " + String(n))
@@ -648,9 +677,9 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
         at += rows
     var column = List[Float32](length=max(n, 1), fill=Float32(0.0))
     category_keys_from_codes(codes, itemsize, code_stride, n, CategoryKeyPtr(unsafe_from_address=ck), k,
-                             CategoryKeyPtr(unsafe_from_address=keys))
+                             CategoryKeyPtr(unsafe_from_address=keys), form)
     category_values_from_codes(codes, itemsize, code_stride, n, CategoryF32Ptr(unsafe_from_address=cv), k,
-                               CategoryF32Ptr(unsafe_from_address=Int(column.unsafe_ptr())))
+                               CategoryF32Ptr(unsafe_from_address=Int(column.unsafe_ptr())), form)
     _scatter(Int(column.unsafe_ptr()), n, dst, stride)
     _ = len(cat_keys)
     _ = len(cat_values)

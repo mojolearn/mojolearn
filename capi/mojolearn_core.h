@@ -635,6 +635,11 @@ typedef struct mojolearn_strided {
 #define MOJOLEARN_COLUMN_FIXED_TEXT 3   /* data: row 0's cell; itemsize: a cell's bytes; stride: bytes between rows */
 #define MOJOLEARN_COLUMN_ARROW 4        /* data: struct ArrowArray *; aux: struct ArrowSchema * (one chunk) */
 #define MOJOLEARN_COLUMN_CODES 5        /* data: a mojolearn_strided of int8 .. int64 codes (-1 missing); aux: count pieces */
+/* a CODES piece's flags (lane forms-c, ABI 15, same bump): the codes count from 1 (R's factor, NA_integer_ missing;
+ * Julia's CategoricalArray refs, 0 missing): code c is category c - 1, a code at or below 0 the missing category. The
+ * core reads them so; no adapter shifts a code. Codes may also be unsigned (uint8 .. uint64: Julia's refs), with or
+ * without the flag. */
+#define MOJOLEARN_COLUMN_ONE_BASED 1
 /* a FIXED_TEXT piece's flags: UCS4 cells in native order (numpy U; without it, bytes: numpy S); the cells are
  * byte-swapped (refused in words) */
 #define MOJOLEARN_FIXED_UCS4 1
@@ -654,7 +659,7 @@ typedef struct mojolearn_column {
     int64_t kind;           /* MOJOLEARN_COLUMN_* */
     int64_t feature;        /* the column of X this piece fills, 0 .. cols - 1 */
     int64_t rows;           /* this piece's rows (a CODES piece's categories: the categories' rows) */
-    int64_t flags;          /* FIXED_TEXT: MOJOLEARN_FIXED_*; else 0 */
+    int64_t flags;          /* FIXED_TEXT: MOJOLEARN_FIXED_*; CODES: MOJOLEARN_COLUMN_ONE_BASED or 0; else 0 */
     const void *data;       /* per kind, above */
     const void *aux;        /* CELLS: int64 words; ARROW: struct ArrowSchema *; CODES: count mojolearn_column pieces of
                                its categories (NUMBERS, CELLS or ARROW; their rows are the k categories in code order) */

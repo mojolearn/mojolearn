@@ -473,6 +473,40 @@ def category_code_at(address: Int, itemsize: Int, stride: Int, r: Int) -> Int:
     return Int(_CodeI64(unsafe_from_address=at)[0])
 
 
+comptime _CodeU8 = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _CodeU16 = MutPointer[UInt16, MutUntrackedOrigin]
+comptime _CodeU32 = MutPointer[UInt32, MutUntrackedOrigin]
+
+#: lane forms-c (2026-12-08): how a categorical's codes count (capi MOJOLEARN_COLUMN_ONE_BASED /
+#: MOJOLEARN_COLUMN_UNSIGNED, a CODES piece's flags; core/admission_table.mojo TABLE_COLUMN_*). 0 is pandas': signed,
+#: from 0, -1 missing. ONE_BASED is R's factor and Julia's CategoricalArray refs: code c is category c - 1, and a code
+#: at or below 0 is the missing one (R's NA_integer_, Julia's 0). UNSIGNED: the codes are unsigned integers
+#: (Julia's UInt8 / UInt16 / UInt32 refs), read zero-extended (an 8-byte unsigned code reads as signed: no categorical
+#: has 2^63 categories).
+comptime CATEGORY_CODES_ONE_BASED = 1
+comptime CATEGORY_CODES_UNSIGNED = 2
+
+
+@always_inline
+def category_code_form_at(address: Int, itemsize: Int, stride: Int, r: Int, form: Int) -> Int:
+    """Row `r` of a codes array counted as `form` says (CATEGORY_CODES_*), as the 0-based code
+    `category_code_at` answers: -1 for the missing category."""
+    var raw: Int
+    if (form & CATEGORY_CODES_UNSIGNED) != 0 and itemsize != 8:
+        var at = address + r * stride
+        if itemsize == 1:
+            raw = Int(_CodeU8(unsafe_from_address=at)[0])
+        elif itemsize == 2:
+            raw = Int(_CodeU16(unsafe_from_address=at)[0])
+        else:
+            raw = Int(_CodeU32(unsafe_from_address=at)[0])
+    else:
+        raw = category_code_at(address, itemsize, stride, r)
+    if (form & CATEGORY_CODES_ONE_BASED) != 0:
+        return raw - 1 if raw > 0 else -1
+    return raw
+
+
 def _codes_refusal(flags: List[UInt8], units: Int) raises:
     var bad = False
     for u in range(units):  # driver-loop: over the tasks' flags
@@ -484,11 +518,12 @@ def _codes_refusal(flags: List[UInt8], units: Int) raises:
 
 
 def category_keys_from_codes(
-    codes: Int, itemsize: Int, stride: Int, n: Int, table: CategoryKeyPtr, k: Int, dst: CategoryKeyPtr
+    codes: Int, itemsize: Int, stride: Int, n: Int, table: CategoryKeyPtr, k: Int, dst: CategoryKeyPtr, form: Int = 0
 ) raises:
     """`dst[r] = table[code r]` for the `n` codes of a categorical column
     whose `k` categories are keyed in `table`; code -1 is the missing key.
-    Rows split across the workers; a code outside -1 .. k-1 is refused."""
+    Rows split across the workers; a code outside -1 .. k-1 is refused.
+    `form` (CATEGORY_CODES_*, 0 pandas') says how the codes count."""
     if itemsize != 1 and itemsize != 2 and itemsize != 4 and itemsize != 8:
         raise Error("mojolearn: a pandas Categorical's codes are not 1, 2, 4 or 8-byte integers")
     if n <= 0:
@@ -498,10 +533,12 @@ def category_keys_from_codes(
     var flags = List[UInt8](length=units, fill=UInt8(0))
     var fp = _FlagPtr(unsafe_from_address=Int(flags.unsafe_ptr()))
 
-    def gather(unit: Int) {imm chunk, imm n, imm codes, imm itemsize, imm stride, imm table, imm k, imm dst, imm fp}:
+    def gather(unit: Int) {imm chunk, imm n, imm codes, imm itemsize, imm stride, imm table, imm k, imm dst, imm fp, imm form}:
         var bad = False
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-            var code = category_code_at(codes, itemsize, stride, r)
+            # CARE: `form` is the same for every row (a predictable branch); pandas' codes (0) read as before
+            var code = category_code_at(codes, itemsize, stride, r) if form == 0 else category_code_form_at(
+                codes, itemsize, stride, r, form)
             if code >= 0 and code < k:
                 dst[r] = table[code]
             else:
@@ -517,11 +554,12 @@ def category_keys_from_codes(
 
 
 def category_values_from_codes(
-    codes: Int, itemsize: Int, stride: Int, n: Int, table: CategoryF32Ptr, k: Int, dst: CategoryF32Ptr
+    codes: Int, itemsize: Int, stride: Int, n: Int, table: CategoryF32Ptr, k: Int, dst: CategoryF32Ptr, form: Int = 0
 ) raises:
     """`dst[r] = table[code r]` for a categorical column given to a numeric
     feature (its `k` categories are numbers in `table`); code -1 is NaN.
-    Rows split across the workers; a code outside -1 .. k-1 is refused."""
+    Rows split across the workers; a code outside -1 .. k-1 is refused.
+    `form` (CATEGORY_CODES_*, 0 pandas') says how the codes count."""
     if itemsize != 1 and itemsize != 2 and itemsize != 4 and itemsize != 8:
         raise Error("mojolearn: a pandas Categorical's codes are not 1, 2, 4 or 8-byte integers")
     if n <= 0:
@@ -532,10 +570,11 @@ def category_values_from_codes(
     var fp = _FlagPtr(unsafe_from_address=Int(flags.unsafe_ptr()))
     var missing = bitcast[DType.float32](UInt32(0x7FC00000))
 
-    def gather(unit: Int) {imm chunk, imm n, imm codes, imm itemsize, imm stride, imm table, imm k, imm dst, imm fp, imm missing}:
+    def gather(unit: Int) {imm chunk, imm n, imm codes, imm itemsize, imm stride, imm table, imm k, imm dst, imm fp, imm missing, imm form}:
         var bad = False
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):
-            var code = category_code_at(codes, itemsize, stride, r)
+            var code = category_code_at(codes, itemsize, stride, r) if form == 0 else category_code_form_at(
+                codes, itemsize, stride, r, form)
             if code >= 0 and code < k:
                 dst[r] = table[code]
             else:
