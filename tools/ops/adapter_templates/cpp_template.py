@@ -681,6 +681,13 @@ def signature(m):
             extra.append((name, arg))
             taken.add(arg)
             continue
+        if name not in INPUT_ORDER and name not in inputs and (
+                name in {a["name"] for a in m.get("arrays") or []} or
+                name in {q["name"] for q in m.get("params") or []}):
+            # adapters5 (genfix4 G4-4: Sequential.predict / predict_proba, X then lengths, dtype, graph): a declared
+            # array or keyword of the positional order travels by name in `keywords` (as Rust's Options and Go's
+            # CallOption carry it); before, the whole method was left out of C++
+            continue
         if name not in INPUT_ORDER:
             raise Refused("cpp_template: %s's positional argument %s has no C++ form" % (m["name"], name))
         i = inputs.get(name)
