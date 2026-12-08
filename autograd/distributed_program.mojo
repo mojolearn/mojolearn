@@ -609,23 +609,25 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         scales it), into reply slot `slot` (owned x n float32, parameter order). Logical shard 0 is sent as 0 + w g
         (one accumulate onto the rank's zero buffer), the in-process fold's first word, so the Coordinator's fold
         (first shard as it is) is the in-process one word for word."""
-        ref w = self.workers[rank]
+        var wp = rebind[MutPointer[ProgramReplica[Self.E], MutUntrackedOrigin]](self.workers.unsafe_ptr())
         var n = self.cross.n
         var dst = FP(unsafe_from_address=Int(self.cross.send.unsafe_ptr())) + slot * n
+        var zero = self.cross.zeros[rank]
         for j in range(len(self.program.params)):  # driver-loop: parameters
             if not self.trainable[j]:
                 continue
             var count = self.program.param_shapes[j].count()
+            var g = wp[rank].gradients[j]
             var a = Args()
-            a.p0 = w.gradients[j]
+            a.p0 = g
             a.f0 = weight
-            w.executor.session.ex.launch[OP_SCALE](a, count)
+            wp[rank].executor.session.ex.launch[OP_SCALE](a, count)
             if shard == 0:
                 var z = Args()
-                z.p0 = self.cross.zeros[rank]
-                z.p1 = w.gradients[j]
-                w.executor.session.ex.launch[OP_AG_ACCUMULATE](z, count)
-            w.executor.session.ex.download(dst + self.cross.offsets[j], w.gradients[j], count)
+                z.p0 = zero
+                z.p1 = g
+                wp[rank].executor.session.ex.launch[OP_AG_ACCUMULATE](z, count)
+            wp[rank].executor.session.ex.download(dst + self.cross.offsets[j], g, count)
         _ = len(self.cross.send)
 
     def _receive_total(mut self) raises:
