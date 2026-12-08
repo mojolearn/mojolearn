@@ -18,6 +18,7 @@
 from sequence.ops import Args, ld, st, mul
 from autograd.ops import AG_VEC, F4, ld4, st4
 from core.philox_neural import neural_unit_at
+from checks.numerics import ftz
 
 # Codes OP_AGD_FIRST..OP_AGD_LAST are this family. They sit apart from the
 # core tape family (autograd/ops.mojo, 1000..1010) so either range can grow
@@ -45,7 +46,9 @@ def dropout_args(seed: UInt64, counter: Int, p: Float32, scale: Float32) -> Args
     a.i3 = Int((seed >> UInt64(48)) & UInt64(0xFFFF))
     a.i4 = counter & 0xFFFF
     a.i5 = (counter >> 16) & 0xFFFF
-    a.f0 = p
+    # lane seeds: p flushed once here, as residual_dropout's cell flushes it (training/residual_dropout_contract.mojo:64):
+    # a subnormal p against a zero draw compared differently on the host and a denormal-flushing device
+    a.f0 = ftz(p)
     a.f1 = scale
     return a
 
