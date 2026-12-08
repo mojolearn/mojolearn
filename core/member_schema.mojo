@@ -941,9 +941,11 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             and not _takes_estimators(p) and p.reads != SCHEMA_PARAM_GRID
             # nn2b2 W3 (lane integ2): an "ignored" param whose ESTIMATOR_LIST kind text is "" takes a list of states
             # as it is (Sequential.compile's param_groups: ParamGroup handles the member reads from the finals)
-            and not (p.reads == SCHEMA_IGNORED and value.kind == SCHEMA_VALUE_ESTIMATOR_LIST
-                     and len(p.kind_texts) > SCHEMA_VALUE_ESTIMATOR_LIST
-                     and p.kind_texts[SCHEMA_VALUE_ESTIMATOR_LIST].byte_length() == 0)):
+            # (rt-classical) the same for ONE state: an "ignored" param whose ESTIMATOR kind text is "" takes it as it
+            # is (SmallByteLanguageModelTrainer's shape: a ByteLanguageModelConfig read by its hook through the handle's
+            # spec words); it was refused "is an estimator, which shape does not take"
+            and not (p.reads == SCHEMA_IGNORED and len(p.kind_texts) > value.kind
+                     and p.kind_texts[value.kind].byte_length() == 0)):
         # a nested estimator given to a parameter that reads none (ABI 9, lane R1 READER-3): refused in words when
         # the table gives the kind no text of its own, never read as a number (its `number` is 0)
         _ = _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + "={repr} is an estimator, which "
