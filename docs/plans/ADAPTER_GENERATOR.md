@@ -40,14 +40,35 @@ What a language offers differently is data, in its own table, handed to the shar
 | `x_word` | the reason's words for another X shape |
 | `check_is_function` | an estimator's `check` is the top-level check function, not a method |
 | `admit_kinds` | an admit method is judged by its output kinds (and not by its inputs) |
-| `fitless` | a predict-only class, a named constructor's class and an admit family are offered without a fit |
+| `fitless` | which class is offered without a fit: "admit" (a predict-only class, a named constructor's class, a family whose methods include an admit method), "rich" (the same with any method of the rich form), None (none) |
+
+`estimator_left_reason(ep, rules, method_reason)` also takes the language's own reading of the fit when it has one.
 
 Tables today:
 
-| language | table | differs from OFFER_RULES |
+| language | data | differs from OFFER_RULES |
 |---|---|---|
-| MATLAB | `matlab_template.MATLAB_RULES` | `x_commas` (1, 2) and its words; `input_word`; `check_is_function`, `admit_kinds`, `fitless` all False |
+| MATLAB | `matlab_template.MATLAB_RULES` | `x_commas` (1, 2) and its words; `input_word`; `check_is_function`, `admit_kinds` False; `fitless` None |
+| Julia | `julia_template.JULIA_RULES`, `KEYWORD_ARRAY_DTYPES`, `julia_method_reason` | `fitless` "rich"; its fit and methods by its own runtime rule (a reading of the method plan); keyword arrays sent as F32/F64/I32/I64 |
 | others | not yet converted | they still read offer.py (now a shim over plan.py), so they apply OFFER_RULES or their own reading inline |
+
+## Differences between adapters (found converting MATLAB and Julia; left as they are)
+
+1. A class with no fit of its own: offer.py's reading offers predict-only classes, named constructors' classes and admit
+   families; Julia offers the same with any rich method; MATLAB offers none of them (they are "no fit method" there).
+2. The rich block's positional order: MATLAB takes positional + Python's positional keywords without the variadic arrays
+   (`positional_order`); Julia takes positional without the unused names, then the non-variadic arrays
+   (`block_positional_order`).
+3. Input aliases: MATLAB passes every alias of an input (`input_aliases`); Julia only an input's single alias
+   (`input_names_items`).
+4. A fit's keyword arrays: MATLAB's block states no dtype (read as F32); Julia's states F32/F64/I32/I64.
+5. A function's out= value and C-only parts: MATLAB drops both (`public_params`, `public_arrays`, `filled`); Julia
+   keeps out= as a keyword written in place and fills from every array and value (`filled_all`).
+6. Methods: MATLAB passes a rank-3 X, judges an admit method by its inputs, and offers an estimator's `check` as a
+   method; offer.py's reading passes a matrix X only, judges admit methods by output kinds, and leaves `check` to the
+   top-level check function.
+7. Keyword input value words: MATLAB's `classes` is "array|list", Julia's "integers|array"; MATLAB adds a keyword
+   input unless a param has its name, Julia unless a param of a special value type has it.
 
 ## Adding a language
 
@@ -68,5 +89,9 @@ Tables today:
 
 ## Status (lane plans, 2026-12-07)
 
-Converted: MATLAB. Not yet converted (still read the manifest themselves, through offer.py): Julia, Mojo, R, Go, C++,
+Converted: MATLAB, Julia. Not yet converted (still read the manifest themselves, through offer.py): Mojo, R, Go, C++,
 Rust, Python. offer.py is a shim re-exporting plan.py's rules for them; delete it when the last one is converted.
+
+Converting a template: every read of a manifest entry becomes a read of its plan. A plan key that stores None for an
+absent manifest key breaks a template's `.get(key, default)` with a non-None default: replace each such read with the
+plan's own decided key (for example an output's `kind_word` for `o.get("kind", "array")`), never `.get` on the plan.
