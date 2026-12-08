@@ -131,6 +131,86 @@ T = run_one(T, 'runtime: text labels in, text labels out', @test_text_labels);
 T = run_one(T, 'runtime: model files, clone, parameters', @test_files_params);
 T = run_one(T, 'runtime: a model saved to a MAT file has no native state', @test_mat_file);
 T = run_one(T, 'runtime: the second wave''s forms (tuple texts, digest, held arrays, class constant)', @test_second_wave);
+T = run_one(T, 'runtime: containers, explicit folds, record parts (lane forms-b)', @test_forms_b);
+end
+
+% lane forms-b: the plan's containers (cell rows, rows, a Map, a sparse record, a cut output), explicit folds laid out as
+% THE FOLDS WORDS, a cv of folds through a real function call, a record argument sent as its parts
+function test_forms_b()
+tup = struct('container', 'tuple', 'types', {{'int', 'float'}}, 'rows', false, 'keys_from', '', ...
+             'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0);
+v = mojolearn.Model.contain([3; 12.5], tup, []);
+check(iscell(v) && isequal(size(v), [1 2]) && v{1} == 3 && v{2} == 12.5, 'a tuple is a cell row of its items');
+rows = tup;
+rows.rows = true;
+v = mojolearn.Model.contain([1 2; 3 4], rows, []);
+check(iscell(v) && numel(v) == 2 && isequal(v{2}, {3, 4}), 'rows: a column cell of cell rows');
+v = mojolearn.Model.contain(int64([5 6]), rows, []);
+check(numel(v) == 1 && isequal(v{1}, {int64(5), int64(6)}), 'a flat read of pairs: one row per pair, int64 exact');
+d = tup;
+d.container = 'dict';
+d.types = {'int'};
+m = mojolearn.Model.contain({'a'; 'b'}, d, [2; 7]);
+check(isa(m, 'containers.Map') && strcmp(m(7), 'b'), 'a dict keyed by another attribute''s values');
+c = tup;
+c.container = 'csr';
+c.types = {};
+s = mojolearn.Model.contain({int64([0 1 2]), int64([1 0]), [5 6]}, c, [], {'rows', 3});
+check(issparse(s) && isequal(size(s), [2 3]) && full(s(1, 2)) == 5 && full(s(2, 1)) == 6, 'a CSR record is sparse');
+check(isequal(mojolearn.Model.contain([], tup, []), []), 'None stays []');
+sp = tup;
+sp.container = 'list';
+sp.types = {};
+sp.split_by = 'n';
+sp.split_minus = 1;
+spec = struct('container_names', {{'edges'}}, 'container_specs', {{sp}});
+[names, outs] = mojolearn.Model.split_outputs({'edges', 'n'}, {[1 2 3 4 5], [3 2]}, spec);
+check(isequal(names, {'edges'}) && isequal(outs{1}, {[1; 2]; 3}), 'an output cut by its lengths (less split_minus)');
+% explicit folds: THE FOLDS WORDS, a pair that is not two sides refused in origin/main's words
+folds = {{[0 1 2], [3 4]}, {[3 4], [0 1 2]}};
+check(mojolearn.Model.is_fold_pairs(folds), 'a cell of {train, test} cells is explicit folds');
+check(~mojolearn.Model.is_fold_pairs({single([1 2]), single(3)}), 'a cell of arrays is not');
+check(~mojolearn.Model.is_fold_pairs({'a', 'b'}), 'a cell of texts is not');
+w = mojolearn.Model.fold_pairs(folds);
+check(isequal(w, int64([2 3 2 2 3 0 1 2 3 4 3 4 0 1 2])), 'the folds words: %s', mat2str(w));
+expect_error(@() mojolearn.Model.fold_pairs({{[0 1]}}), 'each explicit fold must contain exactly train and test');
+core = mojolearn.Model.core_value(folds);
+check(isfield(core, 'ml_fold_pairs'), 'core_value lays explicit folds out');
+% a cv of explicit folds through the core (cross_validate, when this library serves it)
+try
+    X = fixture_x();
+    n = size(X, 1);
+    half = floor(n / 2);
+    cv = {{0:half - 1, half:n - 1}, {half:n - 1, 0:half - 1}};
+    r = mojolearn.Model.make('Ridge', {});
+    [~, ~, scores] = mojolearn.model_selection.cross_validate('estimator', r, 'X', X, 'y', X(:, 1), 'cv', cv);
+    check(numel(scores) == 2, 'two explicit folds give two scores');
+catch err
+    if isempty(strfind(err.message, 'explicit')) && isempty(strfind(err.identifier, 'fail'))
+        skip('cross_val_score with explicit folds is not served here: %s', one_line(err.message));
+    end
+    rethrow(err);
+end
+% the named-value array parameter (MultiLabelBinarizer classes): a cell of texts TEXTS, an integer array INTEGERS (exact),
+% each read back as given
+try
+    mlb = mojolearn.Model.make('MultiLabelBinarizer', {'classes', {'c', 'a', 'b'}});
+    ints = mojolearn.Model.make('MultiLabelBinarizer', {'classes', int64([3 1 2])});
+catch err
+    skip('MultiLabelBinarizer is not served by this library: %s', one_line(err.message));
+end
+p = mlb.get_params('classes');
+check(iscell(p) && numel(p) == 3 && strcmp(p{1}, 'c'), 'classes as texts read back as given');
+p = ints.get_params('classes');
+check(isa(p, 'int64') && isequal(p(:)', int64([3 1 2])), 'classes as integers read back exact');
+% date-time ticks the core converted (get_param of a DATETIMES value) wrapped as a datetime, NaT kept
+ticks = int64([0; intmin('int64')]);
+d = mojolearn.Model.datetimes(ticks);
+if isa(d, 'datetime')
+    check(isnat(d(2)) && year(d(1)) == 1970, 'ticks as datetimes, the core''s NaT a NaT');
+else
+    check(isequal(d, ticks), 'Octave keeps the ticks');
+end
 end
 
 % lane adapt2: one light case per second-wave form (tools/ops/adapter_templates/offer.py names each)
