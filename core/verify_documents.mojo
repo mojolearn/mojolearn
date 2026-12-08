@@ -1,0 +1,1270 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE EVIDENCE DOCUMENT OF THE CORE VERIFY AND ITS FLOWS (lane core-verify-commands, 2026-12-07; Andrew: "everything
+behind the C interface"): the parts of the old package's `python -m mojolearn verify`, `identity`, `env`,
+`check-fixture` and `install-reference` (bindings/mojolearn/__main__.py, _verify.py, _verify_all.py, _verify_ledger.py,
+_verify_reference.py, _identity.py) that were not in core (docs/plans/NOT_IN_CORE_2026-12-07.md rows 40, 41, 50, 52),
+as core bodies every adapter reaches through the generic C function call (core/verify_commands_entry.mojo, table
+mojolearn.verify_commands.v1). Python-free; no call into any language.
+
+ONE MECHANISM: every run here is the core verify (core/core_verify.mojo `verify_outcomes_selected`: the lanes of
+core/verify_table.mojo, their recorded references, the tamper): this file selects lanes, writes THE EVIDENCE DOCUMENT
+(format mojolearn.core-verify-evidence.v1: provenance, the contract sentence, the selection, one cell per lane with its
+outcome, digest and reference, the counts, the verdict and the exit code) and runs the flows over documents:
+
+  verify_lanes        the run (the old --lanes, --quick, --repeats, --smoke, --tamper, a profile prefix, --json-out)
+  verify_tamper_test  the old --tamper-test: each lane run untouched and tampered; passes only if the first MATCHES
+                      (or, with no reference, gives its digest) and the second DIFFERS
+  verify_cross_check  the old --cross-check: on a GPU column, the same lanes asked of the CPU column's library (its
+                      C ABI) and compared lane by lane; on the CPU column it says so (exit 4)
+  verify_compare      the old --compare A B (+ --commitment-a/b, --challenge-commitment-a/b): cell by cell, AGREE,
+                      DIFFER or INCOMPARABLE (a cell in one document only), the two provenance blocks side by side,
+                      whether the machines differ, each published commitment checked against its document
+  verify_commitment   the old --commitment DOC: a random nonce written into DOC, the 64-digit commitment over its
+                      cells, provenance, contract and verdict printed and written beside it (DOC.commitment)
+  verify_challenge    the old --challenge DOC --challenge-from C_A C_B: the challenge is the two commitments hashed in
+                      sorted order; DOC's lanes run again TAMPERED BY A BUMP DERIVED FROM IT (VerifyLane.bump, 1 .. 255
+                      units: a fixture neither party chose), the answers appended to DOC and a second commitment printed
+  verify_report       the old --report (the identity ledger): the references this library carries, the lanes they
+                      back, the lanes OWED, the table's schema and the rule they were recorded by; runs nothing
+  verify_env          the old `env`: this library's version, mode (and how it is established), column, vendor, schema
+  verify_check_fixture the old `check-fixture`: every lane's input bytes rebuilt from the table and hashed (one
+                      SHA-256 per lane and one over all); with another install's answer, compared
+  verify_install_reference the old `install-reference`: a produced (CPU column) and a confirming document, refused for
+                      anything dishonest (another schema, version or mode, a GPU column first, a divergent pair, a
+                      failing lane), written as the record file `tools/ops/gen_verify_table.py --record` reads
+  verify_identity     the old `identity`: the selected lanes run `repeats` times (UNSTABLE when a lane moves), the
+                      local column kept (`keep`), --check resolving the table and its references and running nothing
+
+Exit codes are the old ones: 0 verified, 1 mismatch, 2 usage, 3 refused (fast library), 4 cannot run, 5 no reference.
+The old Python commands are protected and stay as they are (AGENTS.md "The verify command is protected"): the wheel's
+package does not load this library; their own Python-harness parts (the identity_break columns, the reference table of
+cells, the cell worker processes) are the old package's and stay there.
+
+CARE: verification tools, once per call; the lanes run as the core verify runs them. Nothing here is in a loop of the
+product.
+"""
+from std.ffi import OwnedDLHandle
+from std.os import getenv
+from std.os.path import exists
+from std.sys.info import CompilationTarget
+from core.core_verify import (
+    verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_name, verify_lane_kind, verify_lane_count,
+    verify_ready, verify_all_lanes, VerifyOutcome,
+)
+from core.verify_types import (
+    VERIFY_FLAG_TAMPER, VERIFY_KIND_FUNCTION, VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_DIFFERS, VERIFY_OUTCOME_OWED,
+    VERIFY_OUTCOME_REFUSED, VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX, VerifyLane,
+    VerifyFixture,
+)
+from core.verify_table import (
+    VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, verify_lane, verify_fixture,
+)
+from core.verify_profiles import outcome_word
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_used import member_used_mode_name, member_used_vendor_name
+from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
+from core.sha256 import Sha256, sha256_hex_text
+from core.native_string import unsafe_string_from_utf8_cstr
+from core.native_json_value import (
+    JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_TRUE, json_parse, json_member, json_kind, json_count,
+    json_item, json_string, json_add_object, json_add_array, json_add_string, json_add_bool, json_add_int, json_put,
+    json_push, json_write, json_escape_into,
+)
+
+comptime _WORDS = "mojolearn verify: "
+comptime EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
+comptime COMMITMENT_FORMAT = "mojolearn.core-verify-commitment.v1"
+comptime CHALLENGE_FORMAT = "mojolearn.core-verify-challenge.v1"
+comptime CHECK_FIXTURE_FORMAT = "mojolearn.core-verify-fixtures.v1"
+#: AGENTS.md part 7: the public contract sentence, verbatim
+comptime CONTRACT = "In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs."
+#: the old exit codes (bindings/mojolearn/__main__.py's epilog)
+comptime EXIT_VERIFIED = 0
+comptime EXIT_MISMATCH = 1
+comptime EXIT_USAGE = 2
+comptime EXIT_REFUSED = 3
+comptime EXIT_CANNOT_RUN = 4
+comptime EXIT_NO_REFERENCE = 5
+#: the old --cross-check default scope: up to 24 lanes
+comptime _CROSS_DEFAULT_LANES = 24
+#: the other column's answer buffer (as core/recipe_run_entry.mojo's)
+comptime _OTHER_CAPACITY = 16777216
+comptime _VALUE_TEXT = 3
+comptime _DTYPE_U8 = 4
+comptime _DEVICE_CPU = 1
+
+
+# ---------------------------------------------------------------- small helpers
+
+
+def _bytes_text(bytes: List[UInt8]) -> String:
+    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
+
+
+def _quoted(text: String) raises -> String:
+    var out = List[UInt8]()
+    json_escape_into(out, text)
+    return _bytes_text(out)
+
+
+def _text_list(text: String) -> List[UInt8]:
+    var out = List[UInt8]()
+    var view = text.as_bytes()
+    for i in range(len(view)):  # small-loop(one document's bytes)
+        out.append(view[i])
+    return out^
+
+
+def _write_text(path: String, text: String) raises:
+    var bytes = _text_list(text)
+    with open(path, "w") as fh:
+        fh.write_bytes(Span(bytes))
+
+
+def _read_text(path: String) raises -> String:
+    with open(path, "r") as fh:
+        return fh.read()
+
+
+def _doc_text(doc: JsonDoc, root: Int) raises -> String:
+    var dst = List[UInt8]()
+    json_write(doc, root, dst)
+    dst.append(UInt8(10))
+    return _bytes_text(dst)
+
+
+def _parse_document(text: String, mut doc: JsonDoc, what: String) raises -> Int:
+    """An evidence document parsed; refused in words when it is not one."""
+    var root = -1
+    try:
+        root = json_parse(doc, _text_list(text))
+    except problem:
+        raise Error("ValueError: " + _WORDS + what + " is not JSON: " + String(problem))
+    if json_kind(doc, root) != JSON_OBJECT or json_string(doc, json_member(doc, root, String("format"))) != EVIDENCE_FORMAT:
+        raise Error("ValueError: " + _WORDS + what + " is not a " + String(EVIDENCE_FORMAT) + " document")
+    return root
+
+
+def _answer(lines: List[String], code: Int, report_text: String) raises -> String:
+    """THE ANSWER of a verify command (the form of verify_recipe's): {"lines": the printed lines, "exit": the exit code,
+    "report": the document or report}. An adapter's CLI prints the lines and exits with the code."""
+    var t = String('{"lines": [')
+    for k in range(len(lines)):  # small-loop(the printed lines)
+        if k > 0:
+            t += ", "
+        t += _quoted(lines[k])
+    t += '], "exit": ' + String(code) + ', "report": '
+    t += report_text if report_text.byte_length() > 0 else String("null")
+    t += "}"
+    return t^
+
+
+def _csv(text: String) -> List[String]:
+    """A comma-separated list of names ("" none), each stripped."""
+    var out = List[String]()
+    if text.byte_length() == 0:
+        return out^
+    var parts = text.split(",")
+    for k in range(len(parts)):  # small-loop(the names given)
+        var word = String(String(parts[k]).strip())
+        if word.byte_length() > 0:
+            out.append(word^)
+    return out^
+
+
+def _column_word() -> String:
+    return String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
+
+
+def _is_hex64(text: String) -> Bool:
+    var raw = text.as_bytes()
+    if len(raw) != 64:
+        return False
+    for i in range(64):  # small-loop(one digest's digits)
+        var c = Int(raw[i])
+        if not ((c >= 48 and c <= 57) or (c >= 97 and c <= 102)):
+            return False
+    return True
+
+
+def _hex(bytes: List[UInt8]) -> String:
+    var digits = String("0123456789abcdef").as_bytes()
+    var out = String("")
+    for i in range(len(bytes)):  # small-loop(a nonce's bytes)
+        out += chr(Int(digits[Int(bytes[i] >> 4)]))
+        out += chr(Int(digits[Int(bytes[i] & 15)]))
+    return out^
+
+
+# ---------------------------------------------------------------- THE EVIDENCE DOCUMENT
+
+
+def _provenance(mut doc: JsonDoc) raises -> Int:
+    """This library's provenance block: version, the schema it serves and the table's, its mode, column and vendor
+    (words and the C header's codes: capi/mojolearn_core.h MOJOLEARN_DEVICE_*, the vendor word)."""
+    var node = json_add_object(doc)
+    json_put(doc, node, String("version"), json_add_string(doc, String(SCHEMA_PACKAGE_VERSION)))
+    json_put(doc, node, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))
+    json_put(doc, node, String("table_schema_hash"), json_add_string(doc, String(VERIFY_TABLE_SCHEMA_HASH)))
+    json_put(doc, node, String("numeric_mode"), json_add_string(doc, member_used_mode_name(MEMBER_ROUTE_MODE)))
+    json_put(doc, node, String("mode_code"), json_add_int(doc, MEMBER_ROUTE_MODE))
+    json_put(doc, node, String("column"), json_add_string(doc, _column_word()))
+    json_put(doc, node, String("device_code"), json_add_int(doc, _DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else 0))
+    json_put(doc, node, String("vendor"), json_add_string(doc, member_used_vendor_name(MEMBER_ROUTE_VENDOR)))
+    json_put(doc, node, String("vendor_code"), json_add_int(doc, MEMBER_ROUTE_VENDOR))
+    json_put(doc, node, String("platform"), json_add_string(doc, String("mojolearn-core C library")))
+    return node
+
+
+struct _Counts(Copyable, Movable):
+    var matched: Int
+    var differs: Int
+    var owed: Int
+    var refused: Int
+    var not_on_column: Int
+    var unstable: Int
+
+    def __init__(out self):
+        self.matched = 0
+        self.differs = 0
+        self.owed = 0
+        self.refused = 0
+        self.not_on_column = 0
+        self.unstable = 0
+
+    def add(mut self, outcome: Int):
+        if outcome == VERIFY_OUTCOME_MATCHED:
+            self.matched += 1
+        elif outcome == VERIFY_OUTCOME_DIFFERS:
+            self.differs += 1
+        elif outcome == VERIFY_OUTCOME_OWED:
+            self.owed += 1
+        elif outcome == VERIFY_OUTCOME_REFUSED:
+            self.refused += 1
+        elif outcome == VERIFY_OUTCOME_NOT_ON_COLUMN:
+            self.not_on_column += 1
+        else:
+            self.unstable += 1
+
+
+def verdict_of(c: _Counts) -> Tuple[String, Int]:
+    """The run's verdict and exit code: a lane that DIFFERS or is UNSTABLE is a mismatch (1); a REFUSED lane could not
+    run (4); an OWED lane has no reference yet (5); else VERIFIED (0). NOT_ON_COLUMN lanes are no failure."""
+    if c.differs + c.unstable > 0:
+        return (String("MISMATCH"), EXIT_MISMATCH)
+    if c.refused > 0:
+        return (String("CANNOT RUN"), EXIT_CANNOT_RUN)
+    if c.owed > 0:
+        return (String("NO REFERENCE"), EXIT_NO_REFERENCE)
+    return (String("VERIFIED"), EXIT_VERIFIED)
+
+
+struct VerifyRun(Movable):
+    """A run of the core verify over a selection: the lanes (indexes), their outcomes, and the selection's words."""
+    var lanes: List[Int]
+    var outcomes: List[VerifyOutcome]
+    var requested: List[String]
+    var profile: String
+    var quick: Bool
+    var repeats: Int
+    var tamper: Bool
+    var bump: Int
+
+    def __init__(out self):
+        self.lanes = List[Int]()
+        self.outcomes = List[VerifyOutcome]()
+        self.requested = List[String]()
+        self.profile = String("")
+        self.quick = False
+        self.repeats = 1
+        self.tamper = False
+        self.bump = 1
+
+
+def run_selection(lanes_text: String, profile: String, quick: Bool, repeats: Int, tamper: Bool,
+                  bump: Int = 1) raises -> VerifyRun:
+    """The core verify over the lanes named (comma-separated; "" every lane, or `profile`'s), `quick` one lane per
+    family, each `repeats` times, untouched or tampered by `bump` units."""
+    var r = VerifyRun()
+    r.requested = _csv(lanes_text)
+    r.profile = profile.copy()
+    r.quick = quick
+    r.repeats = repeats
+    r.tamper = tamper
+    r.bump = bump
+    r.lanes = verify_select(r.requested, profile, quick)
+    r.outcomes = verify_outcomes_selected(r.lanes, VERIFY_FLAG_TAMPER if tamper else 0, repeats, bump)
+    return r^
+
+
+def _counts_of(r: VerifyRun) -> _Counts:
+    var c = _Counts()
+    for i in range(len(r.outcomes)):  # small-loop(the run's lanes)
+        c.add(r.outcomes[i].outcome)
+    return c^
+
+
+def _counts_node(mut doc: JsonDoc, c: _Counts) -> Int:
+    var node = json_add_object(doc)
+    json_put(doc, node, String("matched"), json_add_int(doc, c.matched))
+    json_put(doc, node, String("differs"), json_add_int(doc, c.differs))
+    json_put(doc, node, String("owed"), json_add_int(doc, c.owed))
+    json_put(doc, node, String("refused"), json_add_int(doc, c.refused))
+    json_put(doc, node, String("not_on_column"), json_add_int(doc, c.not_on_column))
+    json_put(doc, node, String("unstable"), json_add_int(doc, c.unstable))
+    return node
+
+
+def evidence_document(r: VerifyRun) raises -> String:
+    """THE EVIDENCE DOCUMENT of run `r` (module note) as JSON text."""
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT)))
+    json_put(doc, root, String("provenance"), _provenance(doc))
+    json_put(doc, root, String("contract"), json_add_string(doc, String(CONTRACT)))
+    var sel = json_add_object(doc)
+    var asked = json_add_array(doc)
+    for k in range(len(r.requested)):  # small-loop(the lanes asked for)
+        json_push(doc, asked, json_add_string(doc, r.requested[k]))
+    json_put(doc, sel, String("lanes"), asked)
+    json_put(doc, sel, String("profile"), json_add_string(doc, r.profile))
+    json_put(doc, sel, String("quick"), json_add_bool(doc, r.quick))
+    json_put(doc, sel, String("repeats"), json_add_int(doc, r.repeats))
+    json_put(doc, sel, String("tamper"), json_add_bool(doc, r.tamper))
+    json_put(doc, sel, String("bump"), json_add_int(doc, r.bump))
+    json_put(doc, root, String("selection"), sel)
+    var cells = json_add_array(doc)
+    for i in range(len(r.lanes)):  # small-loop(the run's lanes)
+        var cell = json_add_object(doc)
+        json_put(doc, cell, String("lane"), json_add_string(doc, verify_lane_name(r.lanes[i])))
+        json_put(doc, cell, String("kind"), json_add_int(doc, verify_lane_kind(r.lanes[i])))
+        json_put(doc, cell, String("outcome"), json_add_string(doc, outcome_word(r.outcomes[i].outcome)))
+        json_put(doc, cell, String("digest"), json_add_string(doc, r.outcomes[i].digest))
+        json_put(doc, cell, String("expected"), json_add_string(doc, r.outcomes[i].expected))
+        json_put(doc, cell, String("text"), json_add_string(doc, r.outcomes[i].text))
+        json_push(doc, cells, cell)
+    json_put(doc, root, String("cells"), cells)
+    var c = _counts_of(r)
+    json_put(doc, root, String("counts"), _counts_node(doc, c))
+    var v = verdict_of(c)
+    json_put(doc, root, String("verdict"), json_add_string(doc, v[0]))
+    json_put(doc, root, String("exit"), json_add_int(doc, v[1]))
+    return _doc_text(doc, root)
+
+
+def _env_line() -> String:
+    var vendor = String("unknown")
+    try:
+        vendor = member_used_vendor_name(MEMBER_ROUTE_VENDOR)
+    except:
+        pass
+    return (String("mojolearn ") + String(SCHEMA_PACKAGE_VERSION) + "  numeric_mode "
+            + member_used_mode_name(MEMBER_ROUTE_MODE) + "  column " + _column_word() + "  vendor " + vendor
+            + "  schema " + String(SCHEMA_HASH))
+
+
+def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
+    """The human report: the environment line, one line per lane that did not match, the counts, the verdict."""
+    var lines = List[String]()
+    lines.append(_env_line())
+    for i in range(len(r.lanes)):  # small-loop(the run's lanes)
+        var o = r.outcomes[i].outcome
+        if o == VERIFY_OUTCOME_MATCHED:
+            continue
+        var line = outcome_word(o) + "  " + verify_lane_name(r.lanes[i])
+        if r.outcomes[i].digest.byte_length() > 0:
+            line += "  digest " + r.outcomes[i].digest
+        if r.outcomes[i].expected.byte_length() > 0:
+            line += "  reference " + r.outcomes[i].expected
+        if r.outcomes[i].text.byte_length() > 0:
+            line += "  " + r.outcomes[i].text
+        lines.append(line^)
+    var c = _counts_of(r)
+    var counts = String("lanes ") + String(len(r.lanes)) + ": matched " + String(c.matched) + ", differs "
+    counts += String(c.differs) + ", owed " + String(c.owed) + ", refused " + String(c.refused)
+    counts += ", not on this column " + String(c.not_on_column) + ", unstable " + String(c.unstable)
+    lines.append(counts^)
+    if smoke:
+        # the old --smoke: a lane this box can run but cannot judge (OWED) ran twice; SMOKE is never VERIFIED
+        lines.append(String("SMOKE: ") + String(c.owed) + " lanes with no reference ran twice to the same bits, "
+            + String(c.unstable) + " moved (a moved lane is a defect)")
+    var v = verdict_of(c)
+    lines.append(String("VERDICT: ") + v[0])
+    return lines^
+
+
+def _refusal_answer(error: Error) raises -> String:
+    """A run refused whole: a fast library (exit 3, the old REFUSED) or anything else (exit 4, cannot run)."""
+    var text = String(error)
+    var lines = List[String]()
+    lines.append(text)
+    if text.find("fast mode promises no identical bits") >= 0:
+        return _answer(lines, EXIT_REFUSED, String(""))
+    if text.find("no lane named") >= 0 or text.find("repeats is") >= 0 or text.find("no lane's name") >= 0:
+        return _answer(lines, EXIT_USAGE, String(""))
+    return _answer(lines, EXIT_CANNOT_RUN, String(""))
+
+
+def verify_lanes(lanes_text: String, profile: String, quick: Bool, repeats: Int, tamper: Bool, smoke: Bool,
+                 out_path: String, as_json: Bool) raises -> String:
+    """THE RUN (the old `verify` with --lanes, --quick, --repeats, --smoke, --json and --json-out over the core
+    verify's lanes; a profile prefix selects one family's lanes): the evidence document, written to `out_path` when
+    given; the lines (the document itself with `as_json`) and the verdict's exit code. --smoke runs every selected lane
+    twice (repeats at least 2): a lane with no reference that gives the same bits both times is SMOKE, never
+    VERIFIED."""
+    try:
+        var r = run_selection(lanes_text, profile, quick, max(repeats, 2) if smoke else repeats, tamper)
+        var text = evidence_document(r)
+        if out_path.byte_length() > 0:
+            _write_text(out_path, text)
+        var v = verdict_of(_counts_of(r))
+        var lines = List[String]()
+        if as_json:
+            lines.append(text)
+        else:
+            lines = _run_lines(r, smoke)
+        return _answer(lines, v[1], text)
+    except error:
+        return _refusal_answer(error)
+
+
+def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
+    """The old --tamper-test: the lanes named (default: the first lane) run untouched, then with their first input word
+    moved one unit in its last place; passes (exit 0) only if every untouched run MATCHES (or gives its digest while
+    its reference is OWED) and every tampered run DIFFERS; else exit 1."""
+    try:
+        var names = _csv(lanes_text)
+        if len(names) == 0:
+            names.append(verify_lane_name(0))
+        var joined = String("")
+        for k in range(len(names)):  # small-loop(the lanes asked for)
+            if k > 0:
+                joined += ","
+            joined += names[k]
+        var plain = run_selection(joined, String(""), False, 1, False)
+        var moved = run_selection(joined, String(""), False, 1, True)
+        var ok = True
+        var lines = List[String]()
+        lines.append(_env_line())
+        var doc = JsonDoc()
+        var root = json_add_object(doc)
+        json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT) + "-tamper-test"))
+        json_put(doc, root, String("provenance"), _provenance(doc))
+        var rows = json_add_array(doc)
+        for i in range(len(plain.lanes)):  # small-loop(the lanes tested)
+            var first = plain.outcomes[i].outcome
+            var second = moved.outcomes[i].outcome
+            var untouched_ok = first == VERIFY_OUTCOME_MATCHED or (first == VERIFY_OUTCOME_OWED
+                                                                     and plain.outcomes[i].digest.byte_length() > 0)
+            var caught = second == VERIFY_OUTCOME_DIFFERS
+            if not (untouched_ok and caught):
+                ok = False
+            var name = verify_lane_name(plain.lanes[i])
+            lines.append(name + ": untouched " + outcome_word(first) + ", tampered " + outcome_word(second)
+                + (String(" -> caught") if untouched_ok and caught else String(" -> NOT CAUGHT")))
+            var row = json_add_object(doc)
+            json_put(doc, row, String("lane"), json_add_string(doc, name))
+            json_put(doc, row, String("untouched"), json_add_string(doc, outcome_word(first)))
+            json_put(doc, row, String("tampered"), json_add_string(doc, outcome_word(second)))
+            json_put(doc, row, String("digest"), json_add_string(doc, plain.outcomes[i].digest))
+            json_put(doc, row, String("tampered_digest"), json_add_string(doc, moved.outcomes[i].digest))
+            json_put(doc, row, String("caught"), json_add_bool(doc, untouched_ok and caught))
+            json_push(doc, rows, row)
+        json_put(doc, root, String("lanes"), rows)
+        json_put(doc, root, String("passed"), json_add_bool(doc, ok))
+        var text = _doc_text(doc, root)
+        lines.append(String("TAMPER TEST: ") + (String("PASSED (the verify sees a one-ULP change of its input)") if ok
+                                                 else String("FAILED")))
+        if as_json:
+            lines = List[String]()
+            lines.append(text)
+        return _answer(lines, EXIT_VERIFIED if ok else EXIT_MISMATCH, text)
+    except error:
+        return _refusal_answer(error)
+
+
+# ---------------------------------------------------------------- the cross-check (the CPU column's library)
+
+
+def _library_path(given: String) -> String:
+    if given.byte_length() > 0:
+        return given.copy()
+    var root = String(getenv("MOJOLEARN_LIB_DIR", ""))
+    if root.byte_length() == 0:
+        return String("")
+    comptime if CompilationTarget.is_macos():
+        return root + "/libmojolearn_core.dylib"
+    else:
+        return root + "/libmojolearn_core.so"
+
+
+def _c_text(text: String) -> List[UInt8]:
+    var out = _text_list(text)
+    out.append(UInt8(0))
+    return out^
+
+
+def _other_error(library: OwnedDLHandle) -> String:
+    try:
+        var n = library.get_function[Int]("mojolearn_core_last_error")(0, 0)
+        if n <= 0:
+            return String("(no refusal text)")
+        var buf = List[UInt8](length=n + 1, fill=0)
+        _ = library.get_function[Int]("mojolearn_core_last_error")(Int(buf.unsafe_ptr()), n + 1)
+        var text = unsafe_string_from_utf8_cstr(buf.unsafe_ptr())
+        _ = buf
+        return text^
+    except:
+        return String("(no refusal text)")
+
+
+def _cpu_column_document(path: String, lanes_text: String) raises -> String:
+    """The CPU column library's evidence document of the same lanes: its own verify_lanes through its C ABI
+    (mojolearn_function_find / _call, as core/recipe_run_entry.mojo asks it a recipe), its answer's report."""
+    var library = OwnedDLHandle(path, flags=2)
+    var symbols: List[String] = ["mojolearn_function_find", "mojolearn_function_call", "mojolearn_core_column",
+                                 "mojolearn_core_last_error"]
+    for symbol in symbols:  # small-loop(four symbols, once per cross-check)
+        if not library.check_symbol(symbol):
+            raise Error("RuntimeError: " + _WORDS + path + " is not a Mojolearn core library (no " + String(symbol)
+                + ")")
+    var words = List[Int](length=3, fill=0)
+    _ = library.get_function[Int]("mojolearn_core_column")(Int(words.unsafe_ptr()), 0, Int(words.unsafe_ptr()) + 16)
+    var cpu = words[0] == _DEVICE_CPU
+    var mode = words[2]
+    _ = words
+    if not cpu:
+        raise Error("RuntimeError: " + _WORDS + path + " is not the CPU column's library; name the CPU column's "
+            + "libmojolearn_core")
+    if mode != 1:
+        raise Error("ValueError: " + _WORDS + path + " is a fast library, which makes no promise about bits")
+    var name = _c_text(String("verify_lanes"))
+    var fid = List[Int](length=1, fill=0)
+    if library.get_function[Int]("mojolearn_function_find")(Int(name.unsafe_ptr()), Int(fid.unsafe_ptr())) != 0:
+        raise Error("RuntimeError: " + _WORDS + path + " has no verify_lanes: " + _other_error(library))
+    var k_lanes = _c_text(String("lanes"))
+    var t_lanes = _c_text(lanes_text)
+    var keys: List[Int] = [Int(k_lanes.unsafe_ptr())]
+    var kinds: List[Int64] = [Int64(_VALUE_TEXT)]
+    var numbers: List[Float64] = [0.0]
+    var integers: List[Int64] = [Int64(0)]
+    var texts: List[Int] = [Int(t_lanes.unsafe_ptr())]
+    var out = List[UInt8](length=_OTHER_CAPACITY, fill=0)
+    var dsts: List[Int] = [Int(out.unsafe_ptr())]
+    var dranks: List[Int64] = [Int64(1)]
+    var dshape: List[Int64] = [Int64(_OTHER_CAPACITY - 1)]
+    var dshapes: List[Int] = [Int(dshape.unsafe_ptr())]
+    var ddtypes: List[Int64] = [Int64(_DTYPE_U8)]
+    var length = List[Int64](length=1, fill=Int64(0))
+    var rc = library.get_function[Int]("mojolearn_function_call")(
+        fid[0], 1, Int(keys.unsafe_ptr()), Int(kinds.unsafe_ptr()), Int(numbers.unsafe_ptr()),
+        Int(integers.unsafe_ptr()), Int(texts.unsafe_ptr()), 0, 0, 0, 0, 0, 0, 0, 0, 1, Int(dsts.unsafe_ptr()),
+        Int(dranks.unsafe_ptr()), Int(dshapes.unsafe_ptr()), Int(ddtypes.unsafe_ptr()), 0, 0,
+        Int(length.unsafe_ptr()))
+    _ = keys
+    _ = kinds
+    _ = numbers
+    _ = integers
+    _ = texts
+    _ = k_lanes
+    _ = t_lanes
+    _ = dsts
+    _ = dranks
+    _ = dshape
+    _ = dshapes
+    _ = ddtypes
+    _ = name
+    if rc != 0:
+        raise Error("RuntimeError: " + _WORDS + "the CPU column's library refused: " + _other_error(library))
+    var n = Int(length[0])
+    _ = length
+    var raw = List[UInt8](length=max(n, 0), fill=0)
+    for i in range(n):  # one pass over the answer's bytes
+        raw[i] = out[i]
+    _ = out
+    _ = library^
+    var doc = JsonDoc()
+    var root = json_parse(doc, raw)
+    var report = json_member(doc, root, String("report"))
+    if report < 0 or json_kind(doc, report) != JSON_OBJECT:
+        raise Error("RuntimeError: " + _WORDS + "the CPU column's library answered no document")
+    var dst = List[UInt8]()
+    json_write(doc, report, dst)
+    return _bytes_text(dst)
+
+
+def verify_cross_check(scope: String, lanes_text: String, library: String, as_json: Bool) raises -> String:
+    """The old --cross-check [quick|default|all]: COMPARE THIS GPU AGAINST THIS MACHINE'S CPU. The lanes (`scope`:
+    quick one per family, default up to 24, all every lane; or `lanes_text`) run on this GPU column and on the CPU
+    column's library (`library`, else MOJOLEARN_LIB_DIR's libmojolearn_core) through its C ABI; each lane's two digests
+    compared: MATCH or MISMATCH (a lane with no digest on a side is MISSING). Exit 0 every lane matched, 1 a mismatch, 4
+    a missing or failed check; on the CPU column it says so (exit 4: nothing to compare against)."""
+    var lines = List[String]()
+    if MEMBER_ROUTE_COLUMN_HOST:
+        lines.append(String("--cross-check compares a GPU column with the CPU column: this library is the CPU column, "
+            + "so there is no GPU side here (load a GPU column's library)"))
+        return _answer(lines, EXIT_CANNOT_RUN, String(""))
+    if scope.byte_length() > 0 and scope != "quick" and scope != "default" and scope != "all":
+        lines.append(String("--cross-check scope is quick, default or all, got '") + scope + "'")
+        return _answer(lines, EXIT_USAGE, String(""))
+    try:
+        var asked = lanes_text.copy()
+        if asked.byte_length() == 0 and scope != "all" and scope != "quick":
+            # the default scope: the first lanes of the table, up to _CROSS_DEFAULT_LANES (chosen before anything runs)
+            for k in range(min(VERIFY_LANE_COUNT, _CROSS_DEFAULT_LANES)):  # small-loop(the default scope's lanes)
+                if k > 0:
+                    asked += ","
+                asked += verify_lane_name(k)
+        var r = run_selection(asked, String(""), scope == "quick", 1, False)
+        var names = String("")
+        for i in range(len(r.lanes)):  # small-loop(the lanes compared)
+            if i > 0:
+                names += ","
+            names += verify_lane_name(r.lanes[i])
+        var path = _library_path(library)
+        if path.byte_length() == 0:
+            lines.append(String("the CPU column's library was not found (library=, or MOJOLEARN_LIB_DIR), so the GPU "
+                + "side cannot be compared"))
+            return _answer(lines, EXIT_CANNOT_RUN, String(""))
+        var cpu_text = _cpu_column_document(path, names)
+        var cd = JsonDoc()
+        var cr = _parse_document(cpu_text, cd, String("the CPU column's document"))
+        var cells = json_member(cd, cr, String("cells"))
+        var doc = JsonDoc()
+        var root = json_add_object(doc)
+        json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT) + "-cross-check"))
+        json_put(doc, root, String("provenance"), _provenance(doc))
+        var rows = json_add_array(doc)
+        var mismatch = 0
+        var missing = 0
+        for i in range(len(r.lanes)):  # small-loop(the lanes compared)
+            var name = verify_lane_name(r.lanes[i])
+            var cpu_digest = String("")
+            for j in range(json_count(cd, cells)):  # small-loop(the CPU side's cells)
+                var c = json_item(cd, cells, j)
+                if json_string(cd, json_member(cd, c, String("lane"))) == name:
+                    cpu_digest = json_string(cd, json_member(cd, c, String("digest")))
+            var gpu_digest = r.outcomes[i].digest.copy()
+            var word = String("MATCH")
+            if cpu_digest.byte_length() == 0 or gpu_digest.byte_length() == 0:
+                word = String("MISSING")
+                missing += 1
+            elif cpu_digest != gpu_digest:
+                word = String("MISMATCH")
+                mismatch += 1
+            if word != "MATCH":
+                lines.append(word + "  " + name + "  gpu " + gpu_digest + "  cpu " + cpu_digest)
+            var row = json_add_object(doc)
+            json_put(doc, row, String("lane"), json_add_string(doc, name))
+            json_put(doc, row, String("gpu"), json_add_string(doc, gpu_digest))
+            json_put(doc, row, String("cpu"), json_add_string(doc, cpu_digest))
+            json_put(doc, row, String("verdict"), json_add_string(doc, word))
+            json_push(doc, rows, row)
+        json_put(doc, root, String("lanes"), rows)
+        var code = EXIT_MISMATCH if mismatch > 0 else (EXIT_CANNOT_RUN if missing > 0 else EXIT_VERIFIED)
+        json_put(doc, root, String("exit"), json_add_int(doc, code))
+        var text = _doc_text(doc, root)
+        lines.append(String("CROSS-CHECK: ") + String(len(r.lanes)) + " lanes, " + String(mismatch) + " mismatched, "
+            + String(missing) + " missing")
+        if as_json:
+            lines = List[String]()
+            lines.append(text)
+        return _answer(lines, code, text)
+    except error:
+        return _refusal_answer(error)
+
+
+# ---------------------------------------------------------------- compare, commitment, challenge
+
+
+def _cells_of(doc: JsonDoc, root: Int) -> List[Tuple[String, String, String]]:
+    """A document's cells: (lane, outcome, digest), in its order."""
+    var out = List[Tuple[String, String, String]]()
+    var cells = json_member(doc, root, String("cells"))
+    for i in range(json_count(doc, cells)):  # small-loop(the document's cells)
+        var c = json_item(doc, cells, i)
+        out.append((json_string(doc, json_member(doc, c, String("lane"))),
+                    json_string(doc, json_member(doc, c, String("outcome"))),
+                    json_string(doc, json_member(doc, c, String("digest")))))
+    return out^
+
+
+def _prov_word(doc: JsonDoc, root: Int, name: String) -> String:
+    return json_string(doc, json_member(doc, json_member(doc, root, String("provenance")), name))
+
+
+def commitment_of(doc: JsonDoc, root: Int) raises -> String:
+    """THE COMMITMENT of a document: SHA-256 of its canonical text (the format word, its nonce, its provenance, its
+    contract, every cell's lane, kind, outcome, digest and reference in its order, its verdict)."""
+    var t = String(COMMITMENT_FORMAT) + "\n"
+    t += "nonce " + json_string(doc, json_member(doc, root, String("nonce"))) + "\n"
+    t += "format " + json_string(doc, json_member(doc, root, String("format"))) + "\n"
+    var prov: List[String] = [String("version"), String("schema_hash"), String("table_schema_hash"),
+                              String("numeric_mode"), String("column"), String("vendor"), String("platform")]
+    t += "provenance"
+    for k in range(len(prov)):  # small-loop(the provenance words)
+        t += " " + prov[k] + "=" + _prov_word(doc, root, prov[k])
+    t += "\n"
+    t += "contract " + json_string(doc, json_member(doc, root, String("contract"))) + "\n"
+    var cells = json_member(doc, root, String("cells"))
+    for i in range(json_count(doc, cells)):  # small-loop(the document's cells)
+        var c = json_item(doc, cells, i)
+        var kind = json_member(doc, c, String("kind"))
+        t += "cell " + json_string(doc, json_member(doc, c, String("lane"))) + " "
+        t += (doc.text[kind] if kind >= 0 else String("-")) + " "
+        t += json_string(doc, json_member(doc, c, String("outcome"))) + " "
+        t += json_string(doc, json_member(doc, c, String("digest"))) + " "
+        t += json_string(doc, json_member(doc, c, String("expected"))) + "\n"
+    t += "verdict " + json_string(doc, json_member(doc, root, String("verdict"))) + "\n"
+    return sha256_hex_text(t)
+
+
+def _published(value: String) raises -> String:
+    """A published commitment: the 64-digit line itself, or the path of a file holding it."""
+    if _is_hex64(value):
+        return value.copy()
+    if exists(value):
+        var text = String(_read_text(value).strip())
+        if _is_hex64(text):
+            return text^
+    raise Error("ValueError: " + _WORDS + "'" + value + "' is neither a 64-digit commitment nor a file holding one")
+
+
+def _random_hex(n: Int) raises -> String:
+    """`n` random bytes from the operating system, as hex (a nonce)."""
+    var bytes = List[UInt8]()
+    with open("/dev/urandom", "r") as fh:
+        var got = fh.read_bytes(n)
+        for i in range(len(got)):  # small-loop(a nonce's bytes)
+            bytes.append(got[i])
+    if len(bytes) != n:
+        raise Error("RuntimeError: " + _WORDS + "the operating system gave " + String(len(bytes)) + " random bytes of "
+            + String(n))
+    return _hex(bytes)
+
+
+def verify_commitment(doc_path: String) raises -> String:
+    """The old --commitment DOC: a random nonce written into DOC (a nonce already there is replaced: a fresh
+    commitment), the commitment over DOC printed and written to DOC.commitment. Publish that line before the two
+    parties exchange documents."""
+    var doc = JsonDoc()
+    var root = _parse_document(_read_text(doc_path), doc, doc_path)
+    json_put(doc, root, String("nonce"), json_add_string(doc, _random_hex(16)))
+    var c = commitment_of(doc, root)
+    _write_text(doc_path, _doc_text(doc, root))
+    _write_text(doc_path + ".commitment", c + "\n")
+    var lines = List[String]()
+    lines.append(c)
+    return _answer(lines, EXIT_VERIFIED, String(""))
+
+
+def _before(a: String, b: String) -> Bool:
+    """Byte order of two texts (Python's sorted order of ASCII)."""
+    var x = a.as_bytes()
+    var y = b.as_bytes()
+    for i in range(min(len(x), len(y))):  # small-loop(one text's bytes)
+        if x[i] != y[i]:
+            return x[i] < y[i]
+    return len(x) < len(y)
+
+
+def _lower_word(word: String) -> String:
+    """An outcome word in lower case (the smoke's record words: matched, owed, not_on_column, ...)."""
+    var out = String("")
+    for b in word.as_bytes():  # small-loop(one word's bytes)
+        var c = Int(b)
+        out += chr(c + 32 if c >= 65 and c <= 90 else c)
+    return out^
+
+
+def challenge_of(c_a: String, c_b: String) -> String:
+    """THE CHALLENGE: the two published commitments hashed together in sorted order (neither party controls it)."""
+    var a_first = not _before(c_b, c_a)
+    var first = c_a.copy() if a_first else c_b.copy()
+    var second = c_b.copy() if a_first else c_a.copy()
+    return sha256_hex_text(String(CHALLENGE_FORMAT) + "\n" + first + "\n" + second + "\n")
+
+
+def verify_challenge_bump(challenge: String) raises -> Int:
+    """The tamper's units a challenge sets (VerifyLane.bump): 1 + (its first eight hex digits mod 255), 1 .. 255."""
+    var raw = challenge.as_bytes()
+    if len(raw) < 8:
+        raise Error("ValueError: " + _WORDS + "a challenge is 64 hex digits")
+    var v = 0
+    for i in range(8):  # small-loop(eight hex digits)
+        var c = Int(raw[i])
+        var d = c - 48 if c <= 57 else c - 87
+        v = v * 16 + d
+    return 1 + v % 255
+
+
+def _response_commitment(nonce: String, challenge: String, bump: Int, lanes: List[String],
+                         digests: List[String]) -> String:
+    var t = String(CHALLENGE_FORMAT) + "-response\nnonce " + nonce + "\nchallenge " + challenge + "\nbump "
+    t += String(bump) + "\n"
+    for k in range(len(lanes)):  # small-loop(the answered lanes)
+        t += "lane " + lanes[k] + " " + digests[k] + "\n"
+    return sha256_hex_text(t)
+
+
+def verify_challenge(doc_path: String, c_a: String, c_b: String) raises -> String:
+    """The old --challenge DOC --challenge-from C_A C_B: DOC's lanes run again tampered by the challenge's bump (a
+    fixture neither party chose and nobody could know before both commitments were published), the answers appended to
+    DOC ("challenge": its two commitments, the challenge, the bump, each lane's digest) and the SECOND commitment (over
+    the response and DOC's nonce) printed and written to DOC.challenge.commitment."""
+    var a = _published(c_a)
+    var b = _published(c_b)
+    var doc = JsonDoc()
+    var root = _parse_document(_read_text(doc_path), doc, doc_path)
+    var cells = _cells_of(doc, root)
+    if len(cells) == 0:
+        raise Error("ValueError: " + _WORDS + doc_path + " holds no lanes to answer the challenge with")
+    var challenge = challenge_of(a, b)
+    var bump = verify_challenge_bump(challenge)
+    var names = String("")
+    for k in range(len(cells)):  # small-loop(the document's lanes)
+        if k > 0:
+            names += ","
+        names += cells[k][0]
+    var r = run_selection(names, String(""), False, 1, True, bump)
+    var lanes = List[String]()
+    var digests = List[String]()
+    var node = json_add_object(doc)
+    var from_node = json_add_array(doc)
+    json_push(doc, from_node, json_add_string(doc, a))
+    json_push(doc, from_node, json_add_string(doc, b))
+    json_put(doc, node, String("from"), from_node)
+    json_put(doc, node, String("challenge"), json_add_string(doc, challenge))
+    json_put(doc, node, String("bump"), json_add_int(doc, bump))
+    var answers = json_add_array(doc)
+    for i in range(len(r.lanes)):  # small-loop(the answered lanes)
+        var name = verify_lane_name(r.lanes[i])
+        lanes.append(name.copy())
+        digests.append(r.outcomes[i].digest.copy())
+        var row = json_add_object(doc)
+        json_put(doc, row, String("lane"), json_add_string(doc, name))
+        json_put(doc, row, String("digest"), json_add_string(doc, r.outcomes[i].digest))
+        json_push(doc, answers, row)
+    json_put(doc, node, String("responses"), answers)
+    json_put(doc, root, String("challenge"), node)
+    var second = _response_commitment(json_string(doc, json_member(doc, root, String("nonce"))), challenge, bump, lanes,
+                                      digests)
+    json_put(doc, node, String("commitment"), json_add_string(doc, second))
+    _write_text(doc_path, _doc_text(doc, root))
+    _write_text(doc_path + ".challenge.commitment", second + "\n")
+    var lines = List[String]()
+    lines.append(second)
+    return _answer(lines, EXIT_VERIFIED, String(""))
+
+
+def _challenge_check(doc: JsonDoc, root: Int, published: String) raises -> String:
+    """A document's challenge response against its published second line: MATCH, MISMATCH or ABSENT."""
+    var node = json_member(doc, root, String("challenge"))
+    if node < 0:
+        return String("ABSENT")
+    var lanes = List[String]()
+    var digests = List[String]()
+    var answers = json_member(doc, node, String("responses"))
+    for i in range(json_count(doc, answers)):  # small-loop(the answered lanes)
+        var row = json_item(doc, answers, i)
+        lanes.append(json_string(doc, json_member(doc, row, String("lane"))))
+        digests.append(json_string(doc, json_member(doc, row, String("digest"))))
+    var bump_node = json_member(doc, node, String("bump"))
+    var bump = Int(atol(doc.text[bump_node])) if bump_node >= 0 else 0
+    var again = _response_commitment(json_string(doc, json_member(doc, root, String("nonce"))),
+                                     json_string(doc, json_member(doc, node, String("challenge"))), bump, lanes, digests)
+    return String("MATCH") if again == published else String("MISMATCH")
+
+
+def verify_compare(a_path: String, b_path: String, commitment_a: String, commitment_b: String,
+                   challenge_a: String, challenge_b: String, as_json: Bool) raises -> String:
+    """The old --compare A B: DIFF TWO EVIDENCE DOCUMENTS with this library out of the loop (it runs nothing). Every
+    cell: AGREE (the same digest), DIFFER, or INCOMPARABLE (in one document only, or without a digest on a side: never
+    a match); the two provenance blocks side by side and whether the machines differ (another column or vendor); each
+    published commitment (and challenge line) checked against its document: a comparison without them is labelled the
+    weaker result. Exit 1 when a cell differs or a published line does not match its document, else 0."""
+    var ad = JsonDoc()
+    var ar = _parse_document(_read_text(a_path), ad, a_path)
+    var bd = JsonDoc()
+    var br = _parse_document(_read_text(b_path), bd, b_path)
+    var a_cells = _cells_of(ad, ar)
+    var b_cells = _cells_of(bd, br)
+    var agree = 0
+    var differ = 0
+    var incomparable = 0
+    var lines = List[String]()
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT) + "-comparison"))
+    var rows = json_add_array(doc)
+    for i in range(len(a_cells)):  # small-loop(the first document's cells)
+        var found = -1
+        for j in range(len(b_cells)):  # small-loop(the second document's cells)
+            if b_cells[j][0] == a_cells[i][0]:
+                found = j
+                break
+        var word = String("INCOMPARABLE")
+        var other = String("")
+        if found >= 0:
+            other = b_cells[found][2].copy()
+            if a_cells[i][2].byte_length() > 0 and other.byte_length() > 0:
+                word = String("AGREE") if a_cells[i][2] == other else String("DIFFER")
+        if word == "AGREE":
+            agree += 1
+        elif word == "DIFFER":
+            differ += 1
+            lines.append(String("DIFFER  ") + a_cells[i][0] + "  " + a_cells[i][2] + "  " + other)
+        else:
+            incomparable += 1
+        var row = json_add_object(doc)
+        json_put(doc, row, String("lane"), json_add_string(doc, a_cells[i][0]))
+        json_put(doc, row, String("a"), json_add_string(doc, a_cells[i][2]))
+        json_put(doc, row, String("b"), json_add_string(doc, other))
+        json_put(doc, row, String("verdict"), json_add_string(doc, word))
+        json_push(doc, rows, row)
+    for j in range(len(b_cells)):  # small-loop(the second document's cells): those only it holds
+        var found = False
+        for i in range(len(a_cells)):  # small-loop(the first document's cells)
+            if a_cells[i][0] == b_cells[j][0]:
+                found = True
+                break
+        if not found:
+            incomparable += 1
+            var row = json_add_object(doc)
+            json_put(doc, row, String("lane"), json_add_string(doc, b_cells[j][0]))
+            json_put(doc, row, String("a"), json_add_string(doc, String("")))
+            json_put(doc, row, String("b"), json_add_string(doc, b_cells[j][2]))
+            json_put(doc, row, String("verdict"), json_add_string(doc, String("INCOMPARABLE")))
+            json_push(doc, rows, row)
+    json_put(doc, root, String("cells"), rows)
+    var words: List[String] = [String("version"), String("schema_hash"), String("numeric_mode"), String("column"),
+                               String("vendor"), String("platform")]
+    var side = json_add_object(doc)
+    lines.append(String("provenance            A | B"))
+    for k in range(len(words)):  # small-loop(the provenance words)
+        var pa = _prov_word(ad, ar, words[k])
+        var pb = _prov_word(bd, br, words[k])
+        var pair = json_add_array(doc)
+        json_push(doc, pair, json_add_string(doc, pa))
+        json_push(doc, pair, json_add_string(doc, pb))
+        json_put(doc, side, words[k], pair)
+        lines.append(String("  ") + words[k] + ": " + pa + " | " + pb)
+    json_put(doc, root, String("provenance"), side)
+    var different = (_prov_word(ad, ar, String("column")) != _prov_word(bd, br, String("column"))
+                     or _prov_word(ad, ar, String("vendor")) != _prov_word(bd, br, String("vendor")))
+    json_put(doc, root, String("machines_differ"), json_add_bool(doc, different))
+    lines.append(String("the two documents come from ") + (String("different columns or vendors") if different
+                 else String("the same column and vendor: this comparison says nothing across hardware")))
+    var bad = False
+    var checks = json_add_object(doc)
+    var labels: List[String] = [String("commitment_a"), String("commitment_b"), String("challenge_commitment_a"),
+                                String("challenge_commitment_b")]
+    var given: List[String] = [commitment_a.copy(), commitment_b.copy(), challenge_a.copy(), challenge_b.copy()]
+    var weaker = False
+    for k in range(4):  # small-loop(the four published lines)
+        if given[k].byte_length() == 0:
+            weaker = True
+            json_put(doc, checks, labels[k], json_add_string(doc, String("NOT GIVEN")))
+            continue
+        var published = _published(given[k])
+        var word = String("")
+        if k == 0:
+            word = String("MATCH") if commitment_of(ad, ar) == published else String("MISMATCH")
+        elif k == 1:
+            word = String("MATCH") if commitment_of(bd, br) == published else String("MISMATCH")
+        elif k == 2:
+            word = _challenge_check(ad, ar, published)
+        else:
+            word = _challenge_check(bd, br, published)
+        if word != "MATCH":
+            bad = True
+        json_put(doc, checks, labels[k], json_add_string(doc, word))
+        lines.append(labels[k] + ": " + word)
+    json_put(doc, root, String("commitments"), checks)
+    if weaker:
+        lines.append(String("weaker result: not every commitment and challenge line was given, so the order of the "
+            + "exchange and the execution behind each document are not proven"))
+    var code = EXIT_MISMATCH if differ > 0 or bad else EXIT_VERIFIED
+    json_put(doc, root, String("agree"), json_add_int(doc, agree))
+    json_put(doc, root, String("differ"), json_add_int(doc, differ))
+    json_put(doc, root, String("incomparable"), json_add_int(doc, incomparable))
+    json_put(doc, root, String("weaker"), json_add_bool(doc, weaker))
+    json_put(doc, root, String("exit"), json_add_int(doc, code))
+    var text = _doc_text(doc, root)
+    lines.append(String("cells: ") + String(agree) + " agree, " + String(differ) + " differ, " + String(incomparable)
+        + " incomparable")
+    if as_json:
+        lines = List[String]()
+        lines.append(text)
+    return _answer(lines, code, text)
+
+
+# ---------------------------------------------------------------- report, env, check-fixture, install-reference
+
+
+def verify_report(as_json: Bool) raises -> String:
+    """The old --report (the identity ledger shipped beside the reference table): the references this library carries
+    (compiled into its verify table from core/verify_references.json), the lanes they back and the lanes OWED, the
+    schema the table was generated for (and whether it is this library's), and the rule they were admitted by. Runs
+    nothing."""
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT) + "-ledger"))
+    json_put(doc, root, String("provenance"), _provenance(doc))
+    json_put(doc, root, String("table_matches_library"), json_add_bool(doc, VERIFY_TABLE_SCHEMA_HASH == SCHEMA_HASH))
+    json_put(doc, root, String("admission"), json_add_string(doc, String(
+        "references are recorded only from an identical library of the CPU column, from a run of this schema, never "
+        + "from a failing column (tools/ops/gen_verify_table.py --record; --new-version when a version changes the "
+        + "bits on purpose, every column together); every GPU column is checked against them in the release's one "
+        + "verification")))
+    var backed = json_add_array(doc)
+    var owed = json_add_array(doc)
+    var n_backed = 0
+    var n_owed = 0
+    for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their references, nothing run)
+        var lane = verify_lane(k)
+        var row = json_add_object(doc)
+        json_put(doc, row, String("lane"), json_add_string(doc, lane.name))
+        json_put(doc, row, String("kind"), json_add_int(doc, lane.kind))
+        if lane.expected.byte_length() > 0:
+            json_put(doc, row, String("reference"), json_add_string(doc, lane.expected))
+            json_push(doc, backed, row)
+            n_backed += 1
+        else:
+            json_push(doc, owed, row)
+            n_owed += 1
+    json_put(doc, root, String("references"), backed)
+    json_put(doc, root, String("owed"), owed)
+    var text = _doc_text(doc, root)
+    var lines = List[String]()
+    if as_json:
+        lines.append(text)
+    else:
+        lines.append(_env_line())
+        lines.append(String("verify table of schema ") + String(VERIFY_TABLE_SCHEMA_HASH) + (String(" (this library's)")
+                     if VERIFY_TABLE_SCHEMA_HASH == SCHEMA_HASH else String(" (NOT this library's: regenerate it)")))
+        lines.append(String(n_backed) + " lanes backed by a recorded reference, " + String(n_owed) + " OWED")
+    return _answer(lines, EXIT_VERIFIED, text)
+
+
+def verify_env(as_json: Bool) raises -> String:
+    """The old `env`: what this library is, without running anything: its version, its numeric mode and how that is
+    established (a C library is built for one mode), its column and vendor, the schema it serves and its verify
+    table's, the number of lanes. Nothing is fitted, no device is touched."""
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT) + "-env"))
+    json_put(doc, root, String("provenance"), _provenance(doc))
+    json_put(doc, root, String("mode_source"), json_add_string(doc, String(
+        "this library's build: a core library is built for one numeric mode")))
+    json_put(doc, root, String("lanes"), json_add_int(doc, VERIFY_LANE_COUNT))
+    var text = _doc_text(doc, root)
+    var lines = List[String]()
+    if as_json:
+        lines.append(text)
+    else:
+        lines.append(_env_line())
+        lines.append(String("numeric mode established by: this library's build (one mode per core library)"))
+        lines.append(String("verify lanes: ") + String(VERIFY_LANE_COUNT) + " (table schema "
+            + String(VERIFY_TABLE_SCHEMA_HASH) + ")")
+    return _answer(lines, EXIT_VERIFIED, text)
+
+
+def _lane_input_digest(k: Int) raises -> String:
+    """Lane k's input bytes, rebuilt from the table and hashed: an estimator lane's fixture (its X, y and class codes;
+    its text bytes and lengths), a function lane's arrays (their keys, dtypes, extents and bytes), and every call's
+    and make's given arrays (a ramp array as its rule and shape)."""
+    var lane = verify_lane(k)
+    var h = Sha256()
+    h.update_text(lane.name + "\n")
+    if lane.kind != VERIFY_KIND_FUNCTION:
+        var fx = verify_fixture(lane.fixture)
+        h.update_text(String("fixture ") + fx.name + " " + String(fx.rows) + "x" + String(fx.cols) + "\n")
+        h.update(Int(fx.x.unsafe_ptr()), 4 * len(fx.x))
+        h.update(Int(fx.y.unsafe_ptr()), 4 * len(fx.y))
+        h.update(Int(fx.codes.unsafe_ptr()), 4 * len(fx.codes))
+        h.update(Int(fx.bytes.unsafe_ptr()), len(fx.bytes))
+        h.update(Int(fx.lengths.unsafe_ptr()), 8 * len(fx.lengths))
+        _ = len(fx.x)
+        _ = len(fx.y)
+        _ = len(fx.codes)
+        _ = len(fx.bytes)
+        _ = len(fx.lengths)
+    for j in range(len(lane.arrays)):  # small-loop(the lane's arrays)
+        h.update_text(String("array ") + lane.arrays[j].key + " " + String(lane.arrays[j].dtype) + "\n")
+        h.update(Int(lane.arrays[j].shape.unsafe_ptr()), 8 * len(lane.arrays[j].shape))
+        h.update(Int(lane.arrays[j].bytes.unsafe_ptr()), len(lane.arrays[j].bytes))
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls)
+        for j in range(len(lane.calls[c].arrays)):  # small-loop(one call's arrays)
+            ref a = lane.calls[c].arrays[j]
+            h.update_text(String("call ") + String(c) + " " + a.key + " " + String(a.dtype) + "\n")
+            h.update(Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
+            h.update(Int(a.bytes.unsafe_ptr()), len(a.bytes))
+    for m in range(len(lane.makes)):  # small-loop(the lane's makes)
+        for j in range(len(lane.makes[m].fit_arrays)):  # small-loop(one make's fit arrays)
+            ref a = lane.makes[m].fit_arrays[j]
+            h.update_text(String("make ") + String(m) + " " + a.key + " " + String(a.dtype) + "\n")
+            h.update(Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
+            h.update(Int(a.bytes.unsafe_ptr()), len(a.bytes))
+    for f in range(len(lane.file_texts)):  # small-loop(the lane's files)
+        h.update_text(String("file ") + lane.file_names[f] + "\n" + lane.file_texts[f] + "\n")
+    _ = len(lane.arrays)
+    return h.hexdigest()
+
+
+def verify_check_fixture(expect_path: String, as_json: Bool) raises -> String:
+    """The old `check-fixture`: no fit, no device call. Every lane's input bytes rebuilt from the verify table and
+    hashed (one SHA-256 per lane, one over all in lane order); with `expect_path` (another install's check-fixture JSON
+    answer or its report) every lane's input hash compared, so a comparison of digests across machines is known to
+    hash the same input bytes. Exit 0 (all equal or nothing to compare), 1 (an input differs)."""
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, String("format"), json_add_string(doc, String(CHECK_FIXTURE_FORMAT)))
+    json_put(doc, root, String("provenance"), _provenance(doc))
+    var rows = json_add_object(doc)
+    var all = Sha256()
+    var names = List[String]()
+    var hashes = List[String]()
+    for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their inputs hashed, nothing run)
+        var name = verify_lane_name(k)
+        var d = _lane_input_digest(k)
+        all.update_text(name + " " + d + "\n")
+        json_put(doc, rows, name, json_add_string(doc, d))
+        names.append(name^)
+        hashes.append(d^)
+    json_put(doc, root, String("inputs"), rows)
+    var total = all.hexdigest()
+    json_put(doc, root, String("all"), json_add_string(doc, total))
+    var lines = List[String]()
+    var code = EXIT_VERIFIED
+    if expect_path.byte_length() > 0:
+        var ed = JsonDoc()
+        var er = json_parse(ed, _text_list(_read_text(expect_path)))
+        var report = json_member(ed, er, String("report"))
+        if report >= 0:
+            er = report
+        if json_string(ed, json_member(ed, er, String("format"))) != CHECK_FIXTURE_FORMAT:
+            raise Error("ValueError: " + _WORDS + expect_path + " is not a check-fixture answer")
+        var theirs = json_member(ed, er, String("inputs"))
+        var differ = 0
+        var missing = 0
+        for k in range(len(names)):  # small-loop(the lanes)
+            var other = json_string(ed, json_member(ed, theirs, names[k]))
+            if other.byte_length() == 0:
+                missing += 1
+            elif other != hashes[k]:
+                differ += 1
+                lines.append(String("INPUT DIFFERS  ") + names[k] + "  " + hashes[k] + "  " + other)
+        json_put(doc, root, String("compared_with"), json_add_string(doc, expect_path))
+        json_put(doc, root, String("differ"), json_add_int(doc, differ))
+        json_put(doc, root, String("missing"), json_add_int(doc, missing))
+        if differ > 0:
+            code = EXIT_MISMATCH
+        lines.append(String("inputs: ") + String(len(names)) + " lanes, " + String(differ) + " differ, "
+            + String(missing) + " not in the other install")
+    var text = _doc_text(doc, root)
+    if as_json:
+        lines = List[String]()
+        lines.append(text)
+    else:
+        lines.append(String("all inputs: ") + total)
+    return _answer(lines, code, text)
+
+
+def verify_install_reference(produced_path: String, confirmed_path: String, out_path: String) raises -> String:
+    """The old `install-reference PRODUCED CONFIRMED`: a candidate made on the CPU column (the CPU column is recorded
+    first) and a confirming document from another column, refused for anything dishonest: not evidence documents,
+    another version, schema or table schema (between them or against this library), a fast library, a confirming
+    document of the same column, a produced document with a lane that DIFFERS, is UNSTABLE or REFUSED, or a DIVERGENT
+    pair (a lane both hold with two digests). Then the RECORD FILE is written to `out_path`: the lines
+    `tools/ops/gen_verify_table.py --record` reads (capi/tests/smoke_verify.h's form), so the references are recorded by
+    the one recording rule and compiled into the table; the next step is printed for the maintainer."""
+    var pd = JsonDoc()
+    var pr = _parse_document(_read_text(produced_path), pd, produced_path)
+    var cd = JsonDoc()
+    var cr = _parse_document(_read_text(confirmed_path), cd, confirmed_path)
+    var same: List[String] = [String("version"), String("schema_hash"), String("table_schema_hash")]
+    for k in range(len(same)):  # small-loop(the words that must agree)
+        var a = _prov_word(pd, pr, same[k])
+        if a != _prov_word(cd, cr, same[k]):
+            raise Error("ValueError: " + _WORDS + "the two documents differ in " + same[k] + " (" + a + " | "
+                + _prov_word(cd, cr, same[k]) + ")")
+    if _prov_word(pd, pr, String("schema_hash")) != String(SCHEMA_HASH):
+        raise Error("ValueError: " + _WORDS + "the documents are of schema " + _prov_word(pd, pr, String("schema_hash"))
+            + " and this library of schema " + String(SCHEMA_HASH))
+    if _prov_word(pd, pr, String("numeric_mode")) != "identical" or _prov_word(cd, cr, String("numeric_mode")) != "identical":
+        raise Error("ValueError: " + _WORDS + "a reference is installed from identical libraries only")
+    if _prov_word(pd, pr, String("column")) != "cpu":
+        raise Error("ValueError: " + _WORDS + "the produced document is of the " + _prov_word(pd, pr, String("column"))
+            + " column: references are recorded from the CPU column first and every GPU column is checked against them")
+    if (_prov_word(cd, cr, String("column")) == "cpu"
+            and _prov_word(cd, cr, String("vendor")) == _prov_word(pd, pr, String("vendor"))):
+        raise Error("ValueError: " + _WORDS + "the confirming document is of the same column: confirm on another one")
+    var produced = _cells_of(pd, pr)
+    var confirmed = _cells_of(cd, cr)
+    var vc = json_member(pd, json_member(pd, pr, String("provenance")), String("vendor_code"))
+    var record = String("capi_smoke: verify column device 1 vendor ") + (pd.text[vc] if vc >= 0 else String("0"))
+    record += " mode 1 schema " + _prov_word(pd, pr, String("schema_hash")) + "\n"
+    var cells = json_member(pd, pr, String("cells"))
+    for i in range(len(produced)):  # small-loop(the produced document's cells)
+        var outcome = produced[i][1]
+        if outcome == "DIFFERS" or outcome == "UNSTABLE" or outcome == "REFUSED":
+            raise Error("ValueError: " + _WORDS + "lane " + produced[i][0] + " is " + outcome + " in the produced "
+                + "document: a failing column is never installed")
+        for j in range(len(confirmed)):  # small-loop(the confirming document's cells)
+            if (confirmed[j][0] == produced[i][0] and confirmed[j][2].byte_length() > 0
+                    and produced[i][2].byte_length() > 0 and confirmed[j][2] != produced[i][2]):
+                raise Error("ValueError: " + _WORDS + "DIVERGENT pair: lane " + produced[i][0] + " is "
+                    + produced[i][2] + " on the CPU column and " + confirmed[j][2] + " on the confirming one")
+        var c = json_item(pd, cells, i)
+        var kind = json_member(pd, c, String("kind"))
+        var expected = json_string(pd, json_member(pd, c, String("expected")))
+        record += "capi_smoke: verify lane " + produced[i][0] + " kind " + (pd.text[kind] if kind >= 0 else String("0"))
+        record += " outcome " + _lower_word(outcome) + " digest "
+        record += (produced[i][2] if produced[i][2].byte_length() > 0 else String("-")) + " expected "
+        record += (expected if expected.byte_length() > 0 else String("-")) + "\n"
+    if out_path.byte_length() == 0:
+        raise Error("ValueError: " + _WORDS + "install-reference needs the record file's path (out)")
+    _write_text(out_path, record)
+    var lines = List[String]()
+    lines.append(String("the pair agrees on every lane both hold; the record is ") + out_path)
+    lines.append(String("next: python3 tools/ops/gen_verify_table.py --record ") + out_path
+        + "   (then rebuild the library: the references are compiled into its verify table)")
+    return _answer(lines, EXIT_VERIFIED, String(""))
+
+
+def verify_identity(lanes_text: String, keep_path: String, repeats: Int, check_only: Bool,
+                    as_json: Bool) raises -> String:
+    """The old `identity`: the selected lanes (default every lane) of the core verify run `repeats` times against the
+    references the library carries (a lane that moves between repeats is UNSTABLE); the local column (the evidence
+    document) kept at `keep_path`; the verdict line and the old exit codes. `check_only` (the old --check): resolve the
+    verify table and its references and run nothing: exit 0 ready, 5 nothing recorded (3 a fast library)."""
+    var lines = List[String]()
+    if check_only:
+        try:
+            verify_ready()
+        except error:
+            return _refusal_answer(error)
+        var recorded = 0
+        for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their references)
+            if verify_lane(k).expected.byte_length() > 0:
+                recorded += 1
+        lines.append(_env_line())
+        lines.append(String("verify table ready: ") + String(VERIFY_LANE_COUNT) + " lanes, " + String(recorded)
+            + " with a recorded reference")
+        return _answer(lines, EXIT_VERIFIED if recorded > 0 else EXIT_NO_REFERENCE, String(""))
+    try:
+        var r = run_selection(lanes_text, String(""), False, repeats, False)
+        var text = evidence_document(r)
+        if keep_path.byte_length() > 0:
+            _write_text(keep_path, text)
+        var v = verdict_of(_counts_of(r))
+        if as_json:
+            var t = String('{"local_column": ') + _quoted(keep_path) + ', "verdict": ' + _quoted(v[0])
+            t += ', "diff_exit": null, "comparison_exit": ' + String(v[1]) + "}"
+            lines.append(t^)
+        else:
+            lines = _run_lines(r, False)
+        return _answer(lines, v[1], text)
+    except error:
+        return _refusal_answer(error)
