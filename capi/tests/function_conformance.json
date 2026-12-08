@@ -3523,6 +3523,66 @@
     },
     {
       "function": "astro.propagate_orbits",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one circular low Earth orbit (two-body) stepped by RK4 at dt 10 s to t = 60 s (six fixed steps)",
+        "values": [
+          {
+            "key": "method",
+            "kind": "str",
+            "text": "RK4"
+          },
+          {
+            "key": "dt",
+            "kind": "float",
+            "number": 10.0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "r0",
+            "dtype": "F64",
+            "shape": [
+              1,
+              3
+            ],
+            "rows": 1,
+            "cols": 3,
+            "data": [
+              7000000.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "key": "v0",
+            "dtype": "F64",
+            "shape": [
+              1,
+              3
+            ],
+            "rows": 1,
+            "cols": 3,
+            "data": [
+              0.0,
+              7546.05329,
+              0.0
+            ]
+          },
+          {
+            "key": "t_eval",
+            "dtype": "F64",
+            "shape": [
+              2
+            ],
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0.0,
+              60.0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -3599,6 +3659,66 @@
     },
     {
       "function": "astro.ballistic_trajectory",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one projectile (v0 [10, 0, 10] m/s, no drag) stepped by leapfrog at dt 0.1 s to t = 1 s",
+        "values": [
+          {
+            "key": "method",
+            "kind": "str",
+            "text": "leapfrog"
+          },
+          {
+            "key": "dt",
+            "kind": "float",
+            "number": 0.1
+          }
+        ],
+        "arrays": [
+          {
+            "key": "r0",
+            "dtype": "F64",
+            "shape": [
+              1,
+              3
+            ],
+            "rows": 1,
+            "cols": 3,
+            "data": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "key": "v0",
+            "dtype": "F64",
+            "shape": [
+              1,
+              3
+            ],
+            "rows": 1,
+            "cols": 3,
+            "data": [
+              10.0,
+              0.0,
+              10.0
+            ]
+          },
+          {
+            "key": "t_eval",
+            "dtype": "F64",
+            "shape": [
+              2
+            ],
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -4133,6 +4253,326 @@
     },
     {
       "function": "ecg.pan_tompkins_detect",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one 3 s line at fs 100 Hz with a QRS-like spike each second (samples 47-53 of every 100), the default 5-15 Hz order-3 band-pass",
+        "values": [
+          {
+            "key": "fs",
+            "kind": "float",
+            "number": 100.0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "sig",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 300,
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.05,
+              0.2,
+              0.6,
+              1.0,
+              0.4,
+              -0.2,
+              -0.05,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.05,
+              0.2,
+              0.6,
+              1.0,
+              0.4,
+              -0.2,
+              -0.05,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.05,
+              0.2,
+              0.6,
+              1.0,
+              0.4,
+              -0.2,
+              -0.05,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -6976,6 +7416,28 @@
     },
     {
       "function": "chem.morgan_fingerprint",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, ethanol and benzene, radius 2, 64 bits",
+        "values": [
+          {
+            "key": "fp_size",
+            "kind": "int",
+            "integer": 64
+          }
+        ],
+        "arrays": [
+          {
+            "key": "molecules",
+            "dtype": "TEXT",
+            "rows": 2,
+            "cols": 13,
+            "data": [
+              "CCO",
+              "c1ccccc1"
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -7015,6 +7477,28 @@
     },
     {
       "function": "chem.path_fingerprint",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, ethanol and benzene, linear paths of 1 to 7 bonds, 64 bits",
+        "values": [
+          {
+            "key": "fp_size",
+            "kind": "int",
+            "integer": 64
+          }
+        ],
+        "arrays": [
+          {
+            "key": "molecules",
+            "dtype": "TEXT",
+            "rows": 2,
+            "cols": 13,
+            "data": [
+              "CCO",
+              "c1ccccc1"
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -12751,6 +13235,35 @@
     },
     {
       "function": "image.rescale",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, a 3 x 3 image rescaled by 2 (6 x 6, order None: bilinear for a float image, mode 'reflect')",
+        "values": [
+          {
+            "key": "scale",
+            "kind": "float",
+            "number": 2.0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "image",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 3,
+            "data": [
+              0.1,
+              0.5,
+              0.2,
+              0.9,
+              0.3,
+              0.4,
+              0.0,
+              0.7,
+              1.0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -13029,6 +13542,35 @@
     },
     {
       "function": "image.spline_filter",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, the cubic spline coefficients (order 3, mode 'mirror') of a 4 x 4 image",
+        "arrays": [
+          {
+            "key": "input",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 4,
+            "data": [
+              1,
+              2,
+              3,
+              4,
+              0,
+              1,
+              0,
+              2,
+              3,
+              3,
+              1,
+              0,
+              2,
+              0,
+              4,
+              1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -14511,6 +15053,7 @@
     },
     {
       "function": "linalg_fast.matmul_fused",
+      "verify_none": "Its kernel is the Apple fast simdgroup GEMM of a build with the fused-epilogue arm, with no identity claim; every identical library refuses it, and the core verify runs identical libraries only, so it has no lane.",
       "source": null,
       "cases": [
         {
@@ -14607,6 +15150,7 @@
     },
     {
       "function": "linalg_fast.to_bf16",
+      "verify_none": "A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.",
       "source": null,
       "cases": [
         {
@@ -14638,6 +15182,7 @@
     },
     {
       "function": "linalg_fast.from_bf16",
+      "verify_none": "A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.",
       "source": null,
       "cases": [
         {
@@ -14668,6 +15213,7 @@
     },
     {
       "function": "linalg_fast.matmul_bf16",
+      "verify_none": "A fast-only Apple GPU BF16 kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.",
       "source": null,
       "cases": [
         {
@@ -16830,6 +17376,35 @@
     },
     {
       "function": "lowbit.Int8Weight",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, a 2 x 3 weight of int8 codes with one int32 exponent per row (the fields and the repr digested)",
+        "arrays": [
+          {
+            "key": "codes",
+            "dtype": "I8",
+            "rows": 2,
+            "cols": 3,
+            "data": [
+              1,
+              -2,
+              3,
+              127,
+              -128,
+              0
+            ]
+          },
+          {
+            "key": "exponents",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              -7,
+              2
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -16875,6 +17450,60 @@
     },
     {
       "function": "manifold.spectral_embedding",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, two clusters of six points in the plane, the rbf affinity, two components, seed 0",
+        "values": [
+          {
+            "key": "n_components",
+            "kind": "int",
+            "integer": 2
+          },
+          {
+            "key": "affinity",
+            "kind": "str",
+            "text": "rbf"
+          },
+          {
+            "key": "random_state",
+            "kind": "int",
+            "integer": 0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "A",
+            "dtype": "F32",
+            "rows": 12,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.1,
+              0.2,
+              0.2,
+              0.1,
+              0.3,
+              0.3,
+              0.1,
+              0.4,
+              0.4,
+              0.0,
+              3.0,
+              3.0,
+              3.1,
+              3.2,
+              3.2,
+              3.1,
+              3.3,
+              3.3,
+              3.1,
+              3.4,
+              3.4,
+              3.0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -16919,6 +17548,48 @@
     },
     {
       "function": "manifold.diffusion_pseudotime",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, make 0 a DiffusionMap (n_comps 1) fitted on the conformance 'square' fixture's 3 x 3 connectivities, then the pseudotime of its three nodes from root 0",
+        "makes": [
+          {
+            "estimator": "DiffusionMap",
+            "construct": {
+              "n_comps": 1
+            },
+            "fit": true,
+            "fit_arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "rows": 3,
+                "cols": 3,
+                "data": [
+                  4.0,
+                  2.0,
+                  0.4,
+                  2.0,
+                  5.0,
+                  1.0,
+                  0.4,
+                  1.0,
+                  3.0
+                ]
+              }
+            ]
+          }
+        ],
+        "values": [
+          {
+            "key": "diffmap",
+            "ref": "make:0"
+          },
+          {
+            "key": "root",
+            "kind": "int",
+            "integer": 0
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -18788,6 +19459,66 @@
     },
     {
       "function": "mcrisk.mc_barrier",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, an up-and-out call (S 100, K 90, barrier 120, T 1, r 0.02, sigma 0.2) over 256 seeded paths of 16 steps",
+        "values": [
+          {
+            "key": "flag",
+            "kind": "str",
+            "text": "c"
+          },
+          {
+            "key": "S",
+            "kind": "float",
+            "number": 100.0
+          },
+          {
+            "key": "K",
+            "kind": "float",
+            "number": 90.0
+          },
+          {
+            "key": "T",
+            "kind": "float",
+            "number": 1.0
+          },
+          {
+            "key": "r",
+            "kind": "float",
+            "number": 0.02
+          },
+          {
+            "key": "sigma",
+            "kind": "float",
+            "number": 0.2
+          },
+          {
+            "key": "barrier",
+            "kind": "float",
+            "number": 120.0
+          },
+          {
+            "key": "barrier_type",
+            "kind": "str",
+            "text": "up-and-out"
+          },
+          {
+            "key": "n_steps",
+            "kind": "int",
+            "integer": 16
+          },
+          {
+            "key": "n_paths",
+            "kind": "int",
+            "integer": 256
+          },
+          {
+            "key": "random_state",
+            "kind": "int",
+            "integer": 7
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -18857,6 +19588,56 @@
     },
     {
       "function": "mcrisk.mc_american",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, an American put (S 100, K 100, T 1, r 0.05, sigma 0.2) by Longstaff-Schwartz over 256 seeded paths of 8 exercise steps",
+        "values": [
+          {
+            "key": "flag",
+            "kind": "str",
+            "text": "p"
+          },
+          {
+            "key": "S",
+            "kind": "float",
+            "number": 100.0
+          },
+          {
+            "key": "K",
+            "kind": "float",
+            "number": 100.0
+          },
+          {
+            "key": "T",
+            "kind": "float",
+            "number": 1.0
+          },
+          {
+            "key": "r",
+            "kind": "float",
+            "number": 0.05
+          },
+          {
+            "key": "sigma",
+            "kind": "float",
+            "number": 0.2
+          },
+          {
+            "key": "n_steps",
+            "kind": "int",
+            "integer": 8
+          },
+          {
+            "key": "n_paths",
+            "kind": "int",
+            "integer": 256
+          },
+          {
+            "key": "random_state",
+            "kind": "int",
+            "integer": 7
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -19235,6 +20016,70 @@
     },
     {
       "function": "mcrisk.monte_carlo_var",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, two risk factors (weights [0.6, 0.4], a correlated covariance), 512 seeded normal scenarios, confidence 0.95",
+        "values": [
+          {
+            "key": "confidence",
+            "kind": "float",
+            "number": 0.95
+          },
+          {
+            "key": "n_scenarios",
+            "kind": "int",
+            "integer": 512
+          },
+          {
+            "key": "random_state",
+            "kind": "int",
+            "integer": 7
+          }
+        ],
+        "arrays": [
+          {
+            "key": "weights",
+            "dtype": "F64",
+            "shape": [
+              2
+            ],
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0.6,
+              0.4
+            ]
+          },
+          {
+            "key": "mean",
+            "dtype": "F64",
+            "shape": [
+              2
+            ],
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0.01,
+              0.005
+            ]
+          },
+          {
+            "key": "cov",
+            "dtype": "F64",
+            "shape": [
+              2,
+              2
+            ],
+            "rows": 2,
+            "cols": 2,
+            "data": [
+              0.04,
+              0.01,
+              0.01,
+              0.09
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -20826,6 +21671,44 @@
     },
     {
       "function": "medimg.binary_closing",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, a 5 x 5 mask with a one-voxel hole closed by the face cross (one iteration)",
+        "arrays": [
+          {
+            "key": "input",
+            "dtype": "F32",
+            "rows": 5,
+            "cols": 5,
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -20870,6 +21753,181 @@
     },
     {
       "function": "medimg.register_rigid",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, an 8 x 8 blob and its copy one pixel right, one level (shrink 1, no smoothing), five steps of 0.1",
+        "values": [
+          {
+            "key": "learning_rate",
+            "kind": "float",
+            "number": 0.1
+          },
+          {
+            "key": "number_of_iterations",
+            "kind": "int",
+            "integer": 5
+          },
+          {
+            "key": "shrink_factors",
+            "kind": "numbers",
+            "tuple": [
+              1
+            ]
+          },
+          {
+            "key": "smoothing_sigmas",
+            "kind": "numbers",
+            "tuple": [
+              0.0
+            ]
+          }
+        ],
+        "arrays": [
+          {
+            "key": "fixed",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 8,
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              3,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "moving",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 8,
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              3,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -20960,6 +22018,181 @@
     },
     {
       "function": "medimg.register_affine",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, register_rigid's lane images (an 8 x 8 blob and its copy one pixel right), one level, five steps of 0.1",
+        "values": [
+          {
+            "key": "learning_rate",
+            "kind": "float",
+            "number": 0.1
+          },
+          {
+            "key": "number_of_iterations",
+            "kind": "int",
+            "integer": 5
+          },
+          {
+            "key": "shrink_factors",
+            "kind": "numbers",
+            "tuple": [
+              1
+            ]
+          },
+          {
+            "key": "smoothing_sigmas",
+            "kind": "numbers",
+            "tuple": [
+              0.0
+            ]
+          }
+        ],
+        "arrays": [
+          {
+            "key": "fixed",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 8,
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              3,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "moving",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 8,
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              3,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -21018,6 +22251,50 @@
     },
     {
       "function": "medimg.demons_registration",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, a 1-D bump and its copy one sample right, three demons iterations, sigma 1",
+        "values": [
+          {
+            "key": "number_of_iterations",
+            "kind": "int",
+            "integer": 3
+          }
+        ],
+        "arrays": [
+          {
+            "key": "fixed",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              1,
+              3,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "moving",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0,
+              1,
+              3,
+              2,
+              0,
+              0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -26915,6 +28192,70 @@
     },
     {
       "function": "model_selection.split_descriptor",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, make 0 a Ridge (a regressor: plain KFold) with cv 2 over eight rows of two features (the fold assignment and the inputs' hashes digested)",
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": {
+              "alpha": 0.5
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          },
+          {
+            "key": "cv",
+            "kind": "int",
+            "integer": 2
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0.0,
+              1.0,
+              1.0,
+              2.0,
+              10.0,
+              11.0,
+              11.0,
+              12.0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -27189,6 +28530,41 @@
     },
     {
       "function": "model_selection.check_cv",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, cv 3 (a KFold made by check_cv); the RESULT's cv field is that splitter STATE, digested as its split of six rows (fold indices only)",
+        "values": [
+          {
+            "key": "cv",
+            "kind": "int",
+            "integer": 3
+          }
+        ],
+        "state_fields": [
+          "cv"
+        ],
+        "after": [
+          {
+            "method": "split",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "rows": 6,
+                "cols": 1,
+                "data": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -27647,6 +29023,7 @@
     },
     {
       "function": "model_selection.get_scorer",
+      "verify_none": "Its answer is a make_scorer specification handle, a number that differs from run to run, and a specification has no method of its own to digest; make_scorer's lane (a GridSearchCV that reads one) covers the specification it makes.",
       "source": null,
       "cases": [
         {
@@ -28740,6 +30117,59 @@
     },
     {
       "function": "neuralops.sage_conv_backward",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, the sage_conv case's graph (edge 0 -> 1, x [1, 2], one-unit weights) with grad_out [1, 1]",
+        "arrays": [
+          {
+            "key": "grad_out",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              1,
+              1
+            ]
+          },
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              1,
+              2
+            ]
+          },
+          {
+            "key": "edge_index",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              0,
+              1
+            ]
+          },
+          {
+            "key": "lin_l_weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              0.5
+            ]
+          },
+          {
+            "key": "lin_r_weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              2
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -28818,6 +30248,60 @@
     },
     {
       "function": "neuralops.gat_conv",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one head over edges 0 -> 1 and 1 -> 0 of a two-node graph (self loops added), one-unit weight and attention vectors",
+        "arrays": [
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              1,
+              2
+            ]
+          },
+          {
+            "key": "edge_index",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 2,
+            "data": [
+              0,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "key": "weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              1.5
+            ]
+          },
+          {
+            "key": "att_src",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0.5
+            ]
+          },
+          {
+            "key": "att_dst",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              -0.25
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -28897,6 +30381,70 @@
     },
     {
       "function": "neuralops.gat_conv_backward",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, gat_conv's lane graph and weights with grad_out [1, -1]",
+        "arrays": [
+          {
+            "key": "grad_out",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              1,
+              -1
+            ]
+          },
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              1,
+              2
+            ]
+          },
+          {
+            "key": "edge_index",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 2,
+            "data": [
+              0,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "key": "weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              1.5
+            ]
+          },
+          {
+            "key": "att_src",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0.5
+            ]
+          },
+          {
+            "key": "att_dst",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              -0.25
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -29081,6 +30629,68 @@
     },
     {
       "function": "neuralops.gin_conv_backward",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, the gin_conv case's graph (edge 0 -> 1, x [1, 2]) through a one-unit perceptron (both ReLU units active) with grad_out [1, 1]",
+        "arrays": [
+          {
+            "key": "grad_out",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              1,
+              1
+            ]
+          },
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              1,
+              2
+            ]
+          },
+          {
+            "key": "edge_index",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 1,
+            "data": [
+              0,
+              1
+            ]
+          },
+          {
+            "key": "weight1",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              1.5
+            ]
+          },
+          {
+            "key": "bias1",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0.25
+            ]
+          },
+          {
+            "key": "weight2",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              0.5
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -29169,6 +30779,305 @@
     },
     {
       "function": "neuralops.mpnn",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one molecule of two carbons and one single bond (the refusal cases' graph) through a hidden width 1, one output network (every state_dict array at the shape fn_entry.mojo `_mpnn_shape` asks), one message-passing step and one Set2Set step",
+        "values": [
+          {
+            "key": "steps",
+            "kind": "int",
+            "integer": 1
+          },
+          {
+            "key": "processing_steps",
+            "kind": "int",
+            "integer": 1
+          }
+        ],
+        "arrays": [
+          {
+            "key": "graph.atom_ptr",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0,
+              2
+            ]
+          },
+          {
+            "key": "graph.atomic_num",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              6,
+              6
+            ]
+          },
+          {
+            "key": "graph.formal_charge",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0,
+              0
+            ]
+          },
+          {
+            "key": "graph.is_aromatic",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0,
+              0
+            ]
+          },
+          {
+            "key": "graph.num_hs",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              3,
+              3
+            ]
+          },
+          {
+            "key": "graph.bond_begin",
+            "dtype": "I32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0
+            ]
+          },
+          {
+            "key": "graph.bond_end",
+            "dtype": "I32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              1
+            ]
+          },
+          {
+            "key": "graph.bond_type",
+            "dtype": "I32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              1
+            ]
+          },
+          {
+            "key": "params.lin0.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 16,
+            "data": [
+              0.1,
+              -0.1,
+              0.2,
+              0,
+              0.05,
+              0,
+              0,
+              0,
+              0.1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.3
+            ]
+          },
+          {
+            "key": "params.lin0.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0.1
+            ]
+          },
+          {
+            "key": "params.conv.nn.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 4,
+            "data": [
+              0.2,
+              -0.1,
+              0.1,
+              0
+            ]
+          },
+          {
+            "key": "params.conv.nn.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0.5
+            ]
+          },
+          {
+            "key": "params.conv.lin.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              0.3
+            ]
+          },
+          {
+            "key": "params.conv.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0
+            ]
+          },
+          {
+            "key": "params.gru.weight_ih_l0",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 1,
+            "data": [
+              0.1,
+              0.2,
+              0.3
+            ]
+          },
+          {
+            "key": "params.gru.weight_hh_l0",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 1,
+            "data": [
+              0.1,
+              -0.1,
+              0.2
+            ]
+          },
+          {
+            "key": "params.gru.bias_ih_l0",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 0,
+            "data": [
+              0,
+              0.1,
+              0
+            ]
+          },
+          {
+            "key": "params.gru.bias_hh_l0",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0.1
+            ]
+          },
+          {
+            "key": "params.set2set.lstm.weight_ih_l0",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 2,
+            "data": [
+              0.1,
+              0,
+              0,
+              0.1,
+              0.2,
+              0,
+              0,
+              0.2
+            ]
+          },
+          {
+            "key": "params.set2set.lstm.weight_hh_l0",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 1,
+            "data": [
+              0.1,
+              0.1,
+              -0.1,
+              0.1
+            ]
+          },
+          {
+            "key": "params.set2set.lstm.bias_ih_l0",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "params.set2set.lstm.bias_hh_l0",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 0,
+            "data": [
+              0,
+              0.1,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "params.lin1.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 2,
+            "data": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "key": "params.lin1.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0
+            ]
+          },
+          {
+            "key": "params.lin2.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              1
+            ]
+          },
+          {
+            "key": "params.lin2.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -29479,6 +31388,314 @@
     },
     {
       "function": "neuralops.mpnn_backward",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, mpnn's lane (one two-carbon molecule, hidden width 1, one output, one step of each) with grad_out [[1]]",
+        "values": [
+          {
+            "key": "steps",
+            "kind": "int",
+            "integer": 1
+          },
+          {
+            "key": "processing_steps",
+            "kind": "int",
+            "integer": 1
+          }
+        ],
+        "arrays": [
+          {
+            "key": "grad_out",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              1
+            ]
+          },
+          {
+            "key": "graph.atom_ptr",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0,
+              2
+            ]
+          },
+          {
+            "key": "graph.atomic_num",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              6,
+              6
+            ]
+          },
+          {
+            "key": "graph.formal_charge",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0,
+              0
+            ]
+          },
+          {
+            "key": "graph.is_aromatic",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0,
+              0
+            ]
+          },
+          {
+            "key": "graph.num_hs",
+            "dtype": "I32",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              3,
+              3
+            ]
+          },
+          {
+            "key": "graph.bond_begin",
+            "dtype": "I32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0
+            ]
+          },
+          {
+            "key": "graph.bond_end",
+            "dtype": "I32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              1
+            ]
+          },
+          {
+            "key": "graph.bond_type",
+            "dtype": "I32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              1
+            ]
+          },
+          {
+            "key": "params.lin0.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 16,
+            "data": [
+              0.1,
+              -0.1,
+              0.2,
+              0,
+              0.05,
+              0,
+              0,
+              0,
+              0.1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.3
+            ]
+          },
+          {
+            "key": "params.lin0.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0.1
+            ]
+          },
+          {
+            "key": "params.conv.nn.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 4,
+            "data": [
+              0.2,
+              -0.1,
+              0.1,
+              0
+            ]
+          },
+          {
+            "key": "params.conv.nn.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0.5
+            ]
+          },
+          {
+            "key": "params.conv.lin.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              0.3
+            ]
+          },
+          {
+            "key": "params.conv.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0
+            ]
+          },
+          {
+            "key": "params.gru.weight_ih_l0",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 1,
+            "data": [
+              0.1,
+              0.2,
+              0.3
+            ]
+          },
+          {
+            "key": "params.gru.weight_hh_l0",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 1,
+            "data": [
+              0.1,
+              -0.1,
+              0.2
+            ]
+          },
+          {
+            "key": "params.gru.bias_ih_l0",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 0,
+            "data": [
+              0,
+              0.1,
+              0
+            ]
+          },
+          {
+            "key": "params.gru.bias_hh_l0",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0.1
+            ]
+          },
+          {
+            "key": "params.set2set.lstm.weight_ih_l0",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 2,
+            "data": [
+              0.1,
+              0,
+              0,
+              0.1,
+              0.2,
+              0,
+              0,
+              0.2
+            ]
+          },
+          {
+            "key": "params.set2set.lstm.weight_hh_l0",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 1,
+            "data": [
+              0.1,
+              0.1,
+              -0.1,
+              0.1
+            ]
+          },
+          {
+            "key": "params.set2set.lstm.bias_ih_l0",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "params.set2set.lstm.bias_hh_l0",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 0,
+            "data": [
+              0,
+              0.1,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "params.lin1.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 2,
+            "data": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "key": "params.lin1.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0
+            ]
+          },
+          {
+            "key": "params.lin2.weight",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 1,
+            "data": [
+              1
+            ]
+          },
+          {
+            "key": "params.lin2.bias",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -29599,6 +31816,63 @@
     },
     {
       "function": "neuralops.spectral_conv1d_backward",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one channel of 4 points, two modes (at most points // 2) of complex weight (re, im), grad_out of y's shape",
+        "arrays": [
+          {
+            "key": "grad_out",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 4,
+            "shape": [
+              1,
+              1,
+              4
+            ],
+            "data": [
+              1,
+              -1,
+              0.5,
+              2
+            ]
+          },
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 4,
+            "shape": [
+              1,
+              1,
+              4
+            ],
+            "data": [
+              1,
+              3,
+              2,
+              0
+            ]
+          },
+          {
+            "key": "weight",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 2,
+            "shape": [
+              1,
+              1,
+              2,
+              2
+            ],
+            "data": [
+              1,
+              0.5,
+              0.25,
+              -1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -29673,6 +31947,60 @@
     },
     {
       "function": "neuralops.spectral_conv2d",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one 4 x 4 channel, modes1 1 (2 * modes1 = 2 rows of weight) and modes2 1 of complex weight (re, im)",
+        "arrays": [
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 4,
+            "shape": [
+              1,
+              1,
+              4,
+              4
+            ],
+            "data": [
+              1,
+              3,
+              2,
+              0,
+              0,
+              1,
+              -1,
+              2,
+              2,
+              2,
+              1,
+              0,
+              -1,
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "key": "weight",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 2,
+            "shape": [
+              1,
+              1,
+              2,
+              1,
+              2
+            ],
+            "data": [
+              1,
+              0.5,
+              0.25,
+              -1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -29721,6 +32049,90 @@
     },
     {
       "function": "neuralops.spectral_conv2d_backward",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, spectral_conv2d's lane (one 4 x 4 channel, modes 1 and 1) with grad_out of y's shape",
+        "arrays": [
+          {
+            "key": "grad_out",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 4,
+            "shape": [
+              1,
+              1,
+              4,
+              4
+            ],
+            "data": [
+              1,
+              -1,
+              0.5,
+              2,
+              0,
+              1,
+              1,
+              -2,
+              0.5,
+              0,
+              0,
+              1,
+              2,
+              -1,
+              1,
+              0
+            ]
+          },
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 4,
+            "shape": [
+              1,
+              1,
+              4,
+              4
+            ],
+            "data": [
+              1,
+              3,
+              2,
+              0,
+              0,
+              1,
+              -1,
+              2,
+              2,
+              2,
+              1,
+              0,
+              -1,
+              0,
+              1,
+              3
+            ]
+          },
+          {
+            "key": "weight",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 2,
+            "shape": [
+              1,
+              1,
+              2,
+              1,
+              2
+            ],
+            "data": [
+              1,
+              0.5,
+              0.25,
+              -1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -30692,6 +33104,57 @@
     },
     {
       "function": "training.rms_norm_backward",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, two rows of three features, eps 1e-6, weight [2, 1, 0.5]",
+        "values": [
+          {
+            "key": "eps",
+            "kind": "float",
+            "number": 1e-06
+          }
+        ],
+        "arrays": [
+          {
+            "key": "dy",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 3,
+            "data": [
+              1,
+              -1,
+              0.5,
+              0.25,
+              2,
+              -1
+            ]
+          },
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 3,
+            "data": [
+              1,
+              3,
+              2,
+              -1,
+              0.5,
+              2
+            ]
+          },
+          {
+            "key": "weight",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 0,
+            "data": [
+              2,
+              1,
+              0.5
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -40195,6 +42658,59 @@
     },
     {
       "function": "pharmacometrics.npde",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, two subjects of two observations each against four simulated replicates (Cholesky decorrelation, ties smoothed)",
+        "arrays": [
+          {
+            "key": "observed",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 0,
+            "data": [
+              1.0,
+              2.0,
+              1.5,
+              0.5
+            ]
+          },
+          {
+            "key": "simulated",
+            "dtype": "F32",
+            "rows": 4,
+            "cols": 4,
+            "data": [
+              1.0,
+              2.2,
+              1.4,
+              0.6,
+              0.8,
+              1.9,
+              1.7,
+              0.4,
+              1.2,
+              2.5,
+              1.3,
+              0.7,
+              0.9,
+              1.6,
+              1.6,
+              0.5
+            ]
+          },
+          {
+            "key": "ids",
+            "dtype": "I32",
+            "rows": 4,
+            "cols": 0,
+            "data": [
+              1,
+              1,
+              2,
+              2
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -40469,6 +42985,16 @@
     },
     {
       "function": "pharmacometrics.read_nmtran",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, the one-compartment control stream of capi/tests/smoke_p3nlme.h `one` given as its text (ADVAN1 TRANS2, exponential ETAs, a proportional error, FOCE-I)",
+        "values": [
+          {
+            "key": "control_stream",
+            "kind": "str",
+            "text": "$PROBLEM one compartment\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  CL = THETA(1)*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1))\n$THETA (0, 2) (0, 20)\n$OMEGA 0.09 0.04\n$SIGMA 0.01\n$ESTIMATION METHOD=1 INTERACTION\n"
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -42816,6 +45342,58 @@
     },
     {
       "function": "mutual_info_classif",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one continuous feature against two classes of six samples each, three neighbors, seed 0",
+        "values": [
+          {
+            "key": "random_state",
+            "kind": "int",
+            "integer": 0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F64",
+            "rows": 12,
+            "cols": 1,
+            "data": [
+              0.1,
+              0.5,
+              0.9,
+              0.3,
+              0.7,
+              0.2,
+              1.4,
+              1.1,
+              1.9,
+              1.6,
+              1.2,
+              1.8
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "I64",
+            "rows": 12,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -42868,6 +45446,58 @@
     },
     {
       "function": "mutual_info_regression",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one continuous feature and a noisy linear target of twelve samples, three neighbors, seed 0",
+        "values": [
+          {
+            "key": "random_state",
+            "kind": "int",
+            "integer": 0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F64",
+            "rows": 12,
+            "cols": 1,
+            "data": [
+              0.1,
+              0.5,
+              0.9,
+              0.3,
+              0.7,
+              0.2,
+              1.4,
+              1.1,
+              1.9,
+              1.6,
+              1.2,
+              1.8
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "F64",
+            "rows": 12,
+            "cols": 0,
+            "data": [
+              0.3,
+              1.1,
+              1.7,
+              0.5,
+              1.5,
+              0.2,
+              2.9,
+              2.4,
+              3.7,
+              3.3,
+              2.2,
+              3.8
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -42969,6 +45599,51 @@
     },
     {
       "function": "rank_genes_groups",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, two groups of three cells over three genes (t-test against the rest, Benjamini-Hochberg)",
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F64",
+            "rows": 6,
+            "cols": 3,
+            "data": [
+              0.0,
+              1.0,
+              2.0,
+              0.5,
+              1.2,
+              2.1,
+              0.2,
+              0.8,
+              1.9,
+              2.0,
+              1.1,
+              0.1,
+              2.4,
+              0.9,
+              0.3,
+              1.8,
+              1.0,
+              0.0
+            ]
+          },
+          {
+            "key": "groupby",
+            "dtype": "I64",
+            "rows": 6,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0,
+              1,
+              1,
+              1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -43367,6 +46042,21 @@
     },
     {
       "function": "resample.resample_indices",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, ten bootstrap indices of 0 .. 9 with replacement, seed 7",
+        "values": [
+          {
+            "key": "n",
+            "kind": "int",
+            "integer": 10
+          },
+          {
+            "key": "random_state",
+            "kind": "int",
+            "integer": 7
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -44257,6 +46947,67 @@
     },
     {
       "function": "woe_binning",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one numerical feature of twenty samples whose event rate rises with it (CART prebinning, the default constraints)",
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 20,
+            "cols": 1,
+            "data": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "I64",
+            "rows": 20,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              1,
+              1,
+              0,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -45486,6 +48237,90 @@
     },
     {
       "function": "logistic_inference",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, make 0 a LogisticRegression fitted on eight overlapping binary samples of one feature, then its statsmodels-style inference on the same data (nothing refitted)",
+        "makes": [
+          {
+            "estimator": "LogisticRegression",
+            "construct": {},
+            "fit": true,
+            "fit_arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "rows": 8,
+                "cols": 1,
+                "data": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "F32",
+                "rows": 8,
+                "cols": 0,
+                "data": [
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 1,
+            "data": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "I64",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -45693,6 +48528,46 @@
     },
     {
       "function": "signal.filtfilt",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, a two-tap average filtered forward and backward (method 'pad', padlen 3 max(len(a), len(b)) = 6 < 8 samples)",
+        "arrays": [
+          {
+            "key": "b",
+            "dtype": "F64",
+            "rows": 2,
+            "cols": 0,
+            "data": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "key": "a",
+            "dtype": "F64",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              1
+            ]
+          },
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              1,
+              3,
+              2,
+              5,
+              4,
+              7,
+              6,
+              8
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -45809,6 +48684,41 @@
     },
     {
       "function": "signal.sosfiltfilt",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one smoothing section [0.5, 0.5, 0, 1, 0, 0] forward and backward (scipy's padlen 3 x 2 = 6 < 8 samples)",
+        "arrays": [
+          {
+            "key": "sos",
+            "dtype": "F64",
+            "rows": 1,
+            "cols": 6,
+            "data": [
+              0.5,
+              0.5,
+              0,
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              1,
+              3,
+              2,
+              5,
+              4,
+              7,
+              6,
+              8
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -46368,6 +49278,26 @@
     },
     {
       "function": "signal.cheby1",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, a second-order digital low-pass, 1 dB ripple, cutoff 0.5 (output 'ba')",
+        "values": [
+          {
+            "key": "N",
+            "kind": "int",
+            "integer": 2
+          },
+          {
+            "key": "rp",
+            "kind": "float",
+            "number": 1.0
+          },
+          {
+            "key": "Wn",
+            "kind": "float",
+            "number": 0.5
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -46419,6 +49349,26 @@
     },
     {
       "function": "signal.cheby2",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, a second-order digital low-pass, 20 dB stop band, edge 0.5 (output 'ba')",
+        "values": [
+          {
+            "key": "N",
+            "kind": "int",
+            "integer": 2
+          },
+          {
+            "key": "rs",
+            "kind": "float",
+            "number": 20.0
+          },
+          {
+            "key": "Wn",
+            "kind": "float",
+            "number": 0.5
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -46578,6 +49528,42 @@
     },
     {
       "function": "signal.welch",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, 16 samples in Hann segments of 8 (noverlap 4: three segments, mean average, density scaling)",
+        "values": [
+          {
+            "key": "nperseg",
+            "kind": "int",
+            "integer": 8
+          }
+        ],
+        "arrays": [
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 16,
+            "cols": 0,
+            "data": [
+              1,
+              3,
+              2,
+              5,
+              4,
+              7,
+              6,
+              8,
+              2,
+              0,
+              1,
+              -1,
+              3,
+              2,
+              4,
+              1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -46851,6 +49837,37 @@
     },
     {
       "function": "signal.istft",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, a one-sided complex STFT of 3 frequencies x 3 segments (nperseg 2 (3 - 1) = 4, Hann, noverlap 2: NOLA holds) inverted, boundary trimmed",
+        "arrays": [
+          {
+            "key": "Zxx",
+            "dtype": "C64",
+            "rows": 3,
+            "cols": 3,
+            "data": [
+              1,
+              0,
+              0.5,
+              -0.5,
+              2,
+              0,
+              0.25,
+              0.5,
+              -1,
+              0.5,
+              0,
+              1,
+              0.5,
+              0,
+              -0.5,
+              0,
+              1,
+              0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -46920,6 +49937,42 @@
     },
     {
       "function": "signal.spectrogram",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, 16 samples in Tukey(0.25) segments of 8 (noverlap 1: two segments, mode 'psd')",
+        "values": [
+          {
+            "key": "nperseg",
+            "kind": "int",
+            "integer": 8
+          }
+        ],
+        "arrays": [
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 16,
+            "cols": 0,
+            "data": [
+              1,
+              3,
+              2,
+              5,
+              4,
+              7,
+              6,
+              8,
+              2,
+              0,
+              1,
+              -1,
+              3,
+              2,
+              4,
+              1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -47422,6 +50475,42 @@
     },
     {
       "function": "signal.cwt",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, the Morlet transform of 8 samples at scales 1 and 2 (method 'conv')",
+        "values": [
+          {
+            "key": "scales",
+            "kind": "numbers",
+            "tuple": [
+              1.0,
+              2.0
+            ]
+          },
+          {
+            "key": "wavelet",
+            "kind": "str",
+            "text": "morl"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "data",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              1,
+              3,
+              2,
+              5,
+              4,
+              7,
+              6,
+              8
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -47536,6 +50625,32 @@
     },
     {
       "function": "signal.online_changepoint_detection",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, the Bayesian online run-length posterior of 6 samples with one level shift (lam 10, the default Student-t prior)",
+        "values": [
+          {
+            "key": "lam",
+            "kind": "float",
+            "number": 10.0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "data",
+            "dtype": "F64",
+            "rows": 6,
+            "cols": 0,
+            "data": [
+              0.1,
+              -0.2,
+              0.0,
+              3.1,
+              2.9,
+              3.2
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -47581,6 +50696,63 @@
     },
     {
       "function": "signal.csd_array_multitaper",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one epoch of two 16-sample channels at sfreq 16 (bandwidth None: half-bandwidth 4, low-bias tapers)",
+        "values": [
+          {
+            "key": "sfreq",
+            "kind": "float",
+            "number": 16.0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 2,
+            "cols": 16,
+            "shape": [
+              1,
+              2,
+              16
+            ],
+            "data": [
+              1,
+              3,
+              2,
+              5,
+              4,
+              7,
+              6,
+              8,
+              2,
+              0,
+              1,
+              -1,
+              3,
+              2,
+              4,
+              1,
+              0,
+              1,
+              0,
+              -1,
+              0,
+              1,
+              0,
+              -1,
+              1,
+              1,
+              -1,
+              -1,
+              1,
+              1,
+              -1,
+              -1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -47909,6 +51081,82 @@
     },
     {
       "function": "signal.tfr_array_multitaper",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one epoch of one 32-sample channel at sfreq 100, 25 Hz with 2 cycles (an 8-sample wavelet, time_bandwidth 4: three tapers), output 'power'",
+        "values": [
+          {
+            "key": "sfreq",
+            "kind": "float",
+            "number": 100.0
+          },
+          {
+            "key": "n_cycles",
+            "kind": "float",
+            "number": 2.0
+          },
+          {
+            "key": "output",
+            "kind": "str",
+            "text": "power"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "data",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 32,
+            "shape": [
+              1,
+              1,
+              32
+            ],
+            "data": [
+              1,
+              0,
+              -1,
+              0,
+              1,
+              0,
+              -1,
+              0,
+              1,
+              0,
+              -1,
+              0,
+              1,
+              0,
+              -1,
+              0,
+              2,
+              1,
+              0,
+              -1,
+              -2,
+              -1,
+              0,
+              1,
+              2,
+              1,
+              0,
+              -1,
+              -2,
+              -1,
+              0,
+              1
+            ]
+          },
+          {
+            "key": "freqs",
+            "dtype": "F64",
+            "rows": 1,
+            "cols": 0,
+            "data": [
+              25.0
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
@@ -48028,6 +51276,42 @@
     },
     {
       "function": "signal.multitaper_jackknife",
+      "verify": {
+        "note": "lane coverage (2026-12-08): the core verify's lane, one 16-sample signal at sfreq 16 (bandwidth None: half-bandwidth 4, the low-bias tapers, at least two), alpha 0.05",
+        "values": [
+          {
+            "key": "sfreq",
+            "kind": "float",
+            "number": 16.0
+          }
+        ],
+        "arrays": [
+          {
+            "key": "x",
+            "dtype": "F32",
+            "rows": 1,
+            "cols": 16,
+            "data": [
+              1,
+              3,
+              2,
+              5,
+              4,
+              7,
+              6,
+              8,
+              2,
+              0,
+              1,
+              -1,
+              3,
+              2,
+              4,
+              1
+            ]
+          }
+        ]
+      },
       "source": null,
       "cases": [
         {
