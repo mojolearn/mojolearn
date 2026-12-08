@@ -160,9 +160,8 @@ JULIA_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 JULIA_RULES = dict(plan.OFFER_RULES)  # (adapters4: "fitless" "rich" is the shared rule now)
 #: the buffer runtime's rule (plan.buffer_method_reason) as Julia's: the inputs it passes, its name in the words
 JULIA_BUFFER_RULES = {"inputs": JULIA_INPUTS, "language": "Julia"}
-#: the dtypes of a fit's keyword arrays in the rich block (every core real taken as given: ids and labels never
-#: narrowed; the core casts once, member_fit_arrays). (MATLAB states none: its block reads them as F32.)
-KEYWORD_ARRAY_DTYPES = ["F32", "F64", "I32", "I64"]
+#: (adapters4, difference 4: a fit's keyword arrays' dtypes are the plan's, plan.KEYWORD_ARRAY_DTYPES: every core real
+#: taken as given, the core casts once; the same block in MATLAB)
 #: the value forms of the keyword inputs (src/runtime.jl `_pack!`)
 KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "integers|array"}
 # (ABI 14, lane adapters2: the generated attribute table of ranks and dtypes is gone: every attribute is read in the
@@ -375,7 +374,7 @@ def rich_literal(m, keyword_arrays=False):
     if keyword_arrays:
         # (lane adapt2: an admit method's order is Python's, block_signature's: the plan's admit orders)
         order = m["keyword_admit_order"] if m["call"] == "admit" else m["rich_positional_order"]
-        block = [(a, KEYWORD_ARRAY_DTYPES) for a in m["keyword_arrays"]]
+        block = [(a, a["block_dtypes"]) for a in m["keyword_arrays"]]  # (adapters4: the plan's four core reals)
         listed = m["form_outputs"]
     else:
         # (adapters4, difference 2 closed: the shared rich slots, plan "rich_positional_order"; before
@@ -962,7 +961,7 @@ def method_def(e, m):
     akw = m["keyword_arrays"]
     if akw:
         # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays as a rich form used when one of them is given
-        # (every core real taken as given: KEYWORD_ARRAY_DTYPES)
+        # (every core real taken as given: plan.KEYWORD_ARRAY_DTYPES)
         kws.append("rich_kw = %s" % rich_literal(m, keyword_arrays=True))
         kws.append("array_kw = %s" % jl_strings([p["name"] for p in akw]))
     lines = ['const %s = _Method(%s, %s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,

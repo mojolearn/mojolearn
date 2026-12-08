@@ -491,8 +491,10 @@ def rich_kw_data(m):
     kws = [p for p in m["params"] if p["array_block"]]
     if not kws:
         return ""
-    arrays = ["list(name = %s, dtypes = c(), optional = TRUE, variadic = FALSE%s)" % (
-        json.dumps(p["name"]), ", tuple = TRUE" if p["tuple_items_given"] else "") for p in kws]
+    # (adapters4, difference 4: the plan's keyword-array dtypes, every core real taken as given, as MATLAB and Julia)
+    dtypes = ", ".join(json.dumps(d) for d in plan.KEYWORD_ARRAY_DTYPES)
+    arrays = ["list(name = %s, dtypes = c(%s), optional = TRUE, variadic = FALSE%s)" % (
+        json.dumps(p["name"]), dtypes, ", tuple = TRUE" if p["tuple_items_given"] else "") for p in kws]
     form = m["output_form"]
     out = "list(name = %s, kind = %s)" % (json.dumps(m["name"]), json.dumps("self" if form in (None, "self")
                                                                              else "array"))

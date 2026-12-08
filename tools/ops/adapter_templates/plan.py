@@ -619,6 +619,10 @@ def fields_by_key(o):
     return v if isinstance(v, str) and v else None
 
 
+#: the dtypes a fit's keyword arrays state (adapters4, difference 4): every core real taken as given, the core casts
+KEYWORD_ARRAY_DTYPES = ("F32", "F64", "I32", "I64")
+
+
 #: the C55 output kinds that make a method's call the rich form (the MATLAB runtime's call_rich, the Julia runtime's
 #: _call_rich: lane wire-gen G2)
 RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
@@ -657,7 +661,11 @@ def method_plan(m):
     output = m.get("output") or {}
     unused = set(unused_names(m))
     plain = [a["name"] for a in arrays if not a["variadic"]]
-    keyword_arrays = [dict(array_plan({"name": q["name"], "dtypes": [], "optional": True}), variadic=False)
+    # (adapters4, difference 4 closed: a fit's keyword arrays state the four core reals, every one passed as given and
+    # cast once by the core where it takes another; before, MATLAB's block stated none (read as float32: narrowed in
+    # the adapter) and Julia its own table)
+    keyword_arrays = [dict(array_plan({"name": q["name"], "dtypes": list(KEYWORD_ARRAY_DTYPES), "optional": True}),
+                           variadic=False)
                       for q in params if q["array_block"]]
     values = [q["name"] for q in params if not q["keyword_only"]]
     # the output list of the rich call: the method's outputs, or (none stated) one output of its output form
