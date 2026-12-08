@@ -24,12 +24,11 @@ full public fit time; cross-library model identity is not asserted.
 
 HOW WE ARE INVOKED, AND WHY THROUGH PYTHON
 --------------------------------------------
-Through the Python bindings, because that is how `gbdt/`, `ensemble/`,
-`extratrees/` and `isolation_forest/` are actually reached from outside
-Mojo: `bindings/_mojolearn_gbdt.mojo`, `_mojolearn_rf.mojo`,
-`_mojolearn_trees.mojo` and `_mojolearn_svm.mojo` (which carries the
-isolation forest) are built into extensions by `bindings/build_*.sh`, and
-`bindings/mojolearn/` is the surface every existing comparison already uses --
+Through the shipped Python adapter (`mojolearn_capi`, `python_capi/`) over
+the core's C library (`libmojolearn_core`), because that is how `gbdt/`,
+`ensemble/`, `extratrees/` and `isolation_forest/` are actually reached from
+outside Mojo; the library (column and mode) is chosen by MOJOLEARN_LIB_NAME
+and read back through `mojolearn_capi.column()`.
 `bench/external/gbm_bench/mojolearn_algorithm.py` calls exactly these
 classes. Shelling a Mojo entry point instead would time a different program
 than the one a user runs and would have no accuracy column at all.
@@ -95,20 +94,17 @@ import numpy as np
 
 # `tools/` is not a package and never has been, so the spec is imported by
 # path rather than by name. The repository root is two levels up from this
-# file (bench/speed/ -> bench/ -> root), and `bindings/` goes on the path too
-# so an in-repo, not-yet-installed `mojolearn` is importable exactly the way
-# `bench/external/run_gbm_bench.sh` arranges it.
+# file (bench/speed/ -> bench/ -> root), and `python_capi/` goes on the path too
+# so the in-repo, not-yet-installed adapter `mojolearn_capi` is importable.
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
 #
-# MOJOLEARN_BENCH_INSTALLED=1 (tools/bench_board.py) keeps `bindings/` OFF the
-# path, so `import mojolearn` resolves to the INSTALLED wheel. The shipped
-# tree carries `bindings/mojolearn/` without compiled bindings, so on a box that
-# measures the PyPI wheel the in-repo copy would shadow the wheel and then
-# refuse for a missing .so (or, worse, time a stale local build).
+# MOJOLEARN_BENCH_INSTALLED=1 (tools/bench_board.py) keeps `python_capi/` OFF
+# the path, so the adapter resolves to the INSTALLED wheel and an in-repo copy
+# never shadows it.
 _PATHS = [os.path.join(_ROOT, "tools")]
 if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
-    _PATHS.append(os.path.join(_ROOT, "bindings"))
+    _PATHS.append(os.path.join(_ROOT, "python_capi"))
 for _p in _PATHS:
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -188,7 +184,7 @@ class _LoopRead(object):
         return swallowed
 
 
-#: What each lane calls in `bindings/mojolearn/`, for the report and for the
+#: What each lane calls in `mojolearn_capi`, for the report and for the
 #: `--list-arms` output. `training/` is absent on purpose: it is the neural
 #: training-step lane and it has no boosting or forest estimator, so there is
 #: no entry point here to time.
@@ -202,31 +198,31 @@ class _LoopRead(object):
 #: boosting, nothing to time.
 OUR_ENTRY_POINTS = {
     "gbdt-symmetric": "mojolearn.GradientBoosting(grow_policy='SymmetricTree')"
-                      " -> gbdt/ via _mojolearn_gbdt",
+                      " -> gbdt/ via libmojolearn_core",
     "gbdt-symmetric-1000": "mojolearn.GradientBoosting(grow_policy='SymmetricTree',"
-                           " n_estimators=1000) -> gbdt/ via _mojolearn_gbdt",
+                           " n_estimators=1000) -> gbdt/ via libmojolearn_core",
     "gbdt-depthwise": "mojolearn.GradientBoosting(grow_policy='Depthwise')"
-                      " -> gbdt/ via _mojolearn_gbdt",
+                      " -> gbdt/ via libmojolearn_core",
     "gbdt-lossguide": "mojolearn.GradientBoosting(grow_policy='Lossguide')"
-                      " -> gbdt/ via _mojolearn_gbdt",
+                      " -> gbdt/ via libmojolearn_core",
     "rf": "mojolearn.RandomForest{Classifier,Regressor}(device='gpu')"
-          " -> ensemble/ via _mojolearn_rf",
+          " -> ensemble/ via libmojolearn_core",
     "et": "mojolearn.ExtraTrees{Classifier,Regressor}(device='gpu')"
-          " -> extratrees/ via _mojolearn_trees",
+          " -> extratrees/ via libmojolearn_core",
     "iforest": "mojolearn.IsolationForest()"
-               " -> isolation_forest/ via _mojolearn_svm",
+               " -> isolation_forest/ via libmojolearn_core",
     "gbdt-rank-yetirank": "mojolearn.GradientBoosting(loss='YetiRank',"
                           " grow_policy='SymmetricTree').fit(X, y, group_id=qid)"
-                          " -> gbdt/ via _mojolearn_gbdt",
+                          " -> gbdt/ via libmojolearn_core",
     "gbdt-rank-pairlogit": "mojolearn.GradientBoosting(loss='PairLogit',"
                            " grow_policy='SymmetricTree').fit(X, y, group_id=qid)"
-                           " -> gbdt/ via _mojolearn_gbdt",
+                           " -> gbdt/ via libmojolearn_core",
     "gbdt-multiclass": "mojolearn.GradientBoosting(loss='MultiClass',"
-                       " grow_policy='SymmetricTree') -> gbdt/ via _mojolearn_gbdt",
+                       " grow_policy='SymmetricTree') -> gbdt/ via libmojolearn_core",
     "gbdt-categorical": "mojolearn.GradientBoosting(grow_policy='Lossguide',"
-                        " cat_features=[...]) -> gbdt/ via _mojolearn_gbdt",
+                        " cat_features=[...]) -> gbdt/ via libmojolearn_core",
     "gbdt-ordered": "mojolearn.GradientBoosting(grow_policy='SymmetricTree',"
-                    " boosting_type='Ordered') -> gbdt/ via _mojolearn_gbdt",
+                    " boosting_type='Ordered') -> gbdt/ via libmojolearn_core",
 }
 
 
@@ -274,7 +270,7 @@ def our_gbdt_arm(lane, cfg, data, extra=None):
     `MultiClass`; this Python wrapper is one-dimensional, so a 7-class
     dataset cannot be run by this arm at all. It refuses rather than
     silently fitting a different problem than the CatBoost arm beside it."""
-    import mojolearn
+    import mojolearn_capi as mojolearn
 
     # The task lanes (speed_gbdt_arm.TASK_LANES) name their loss: YetiRank or
     # PairLogit on query groups, MultiClass, Logloss with categorical columns.
@@ -389,7 +385,7 @@ def our_rf_arm(lane, cfg, data, extra=None):
     comparisons must configure both arms. Mojolearn currently pipelines trees
     on one queue; cuML uses its CUDA stream pool, so these controls do not imply
     identical scheduling semantics."""
-    import mojolearn
+    import mojolearn_capi as mojolearn
 
     common = dict(
         n_estimators=cfg["n_estimators"],
@@ -431,7 +427,7 @@ def our_et_arm(lane, cfg, data, extra=None):
     The lane's `n_bins` therefore reaches the `rf` arms and not these, which
     is why `rf` and `et` are separate lanes rather than one forest lane with
     a flag."""
-    import mojolearn
+    import mojolearn_capi as mojolearn
 
     common = dict(
         n_estimators=cfg["n_estimators"],
@@ -478,7 +474,7 @@ def our_iforest_arm(lane, cfg, data, extra=None):
     None of that is corrected here. It is a property of the surface under
     test and correcting it in the harness would measure a library that does
     not exist."""
-    import mojolearn
+    import mojolearn_capi as mojolearn
 
     params = dict(
         n_estimators=cfg["n_estimators"],
@@ -568,13 +564,15 @@ HOST_DIGEST = [False]
 
 def host_digest_mode(lane):
     """--host-digest: OUR CPU IS NEVER RACED OR TIMED (Andrew, Oct 2 2026).
-    This process runs `ours` on the host column (MOJOLEARN_VENDOR=cpu, set by
-    the caller before start) for the same-bits check only. The runner's round
-    and warm-up lines are replaced by FSPEED-DIGEST lines that carry the
-    output hash and no time."""
-    if os.environ.get("MOJOLEARN_VENDOR", "").strip().lower() != "cpu":
-        raise SystemExit("forest_speed_arm: --host-digest needs MOJOLEARN_VENDOR=cpu set "
-                         "before start (the host column, digests only)")
+    This process runs `ours` on the host column (MOJOLEARN_LIB_NAME=mojolearn_core,
+    the CPU library, set by the caller before start) for the same-bits check only.
+    The runner's round and warm-up lines are replaced by FSPEED-DIGEST lines that
+    carry the output hash and no time."""
+    import mojolearn_capi as mojolearn
+    if mojolearn.column()["vendor"] != "cpu":
+        raise SystemExit("forest_speed_arm: --host-digest needs the CPU library "
+                         "(MOJOLEARN_LIB_NAME=mojolearn_core) set before start (the host column, "
+                         "digests only)")
     HOST_DIGEST[0] = True
 
     def _digest(lane_, arm, shape, index, ms, digest):
@@ -587,27 +585,18 @@ def host_digest_mode(lane):
 def verify_our_arm(arm, requested=None):
     """Resolve and verify this arm before any fit timer starts. `requested`
     overrides the environment's tier for an `--ours-ab numeric_mode=...` arm."""
+    # The C library is one column and one mode, chosen at import by MOJOLEARN_LIB_NAME; the core reads both
+    # back (mojolearn_capi.column()). The per-binding mode getters, the binding path and the per-round path
+    # readback of the old package are gone with its doors. An `--ours-ab numeric_mode=...` arm whose mode is
+    # not the loaded library's is refused below (one library per process).
+    import mojolearn_capi as mojolearn
     requested = (requested or os.environ.get("MOJOLEARN_NUMERIC_MODE", "")).strip().lower()
-    codes = {0: "fast", 1: "identical"}
-    if requested not in codes.values():
+    if requested not in ("fast", "identical"):
         raise RuntimeError("set MOJOLEARN_NUMERIC_MODE explicitly before benchmarking")
-    model = arm.make()
-    resolved = model.numeric_mode_used()
-    vendor = model.vendor_used()
-    # FOUND 2026-09-11 (lane forest-speed, H100): IsolationForest inherits the
-    # mixin's `_BINDING = "_mojolearn"` while its code is compiled into the
-    # svm extension, so this readback asked the base binding for
-    # `_numeric_mode` and REFUSED our iforest arm on taxi and Istella-S.
-    # Its tier and vendor are read from `_mojolearn_svm` (`svm_numeric_mode`).
-    binding_name = model._BINDING
-    if type(model).__name__ == "IsolationForest":
-        binding_name = "_mojolearn_svm"
-    binding = model._bind(binding_name)
-    prefix = binding_name.removeprefix("_mojolearn_")
-    getter = getattr(binding, prefix + "_numeric_mode", None)
-    if getter is None:
-        raise RuntimeError("native compiled-mode readback missing for " + model._BINDING)
-    compiled = codes.get(int(getter()), "unknown")
+    arm.make()                      # construction refuses before any timer, as before
+    col = mojolearn.column()
+    resolved = compiled = col["numeric_mode"]
+    vendor = col["vendor"]
     expected_vendor = os.environ.get("MOJOLEARN_SPEED_EXPECTED_VENDOR", "").strip().lower()
     if HOST_DIGEST[0]:
         # --host-digest: the host column, for a same-bits digest only (no time)
@@ -618,15 +607,9 @@ def verify_our_arm(arm, requested=None):
         raise RuntimeError("mode/vendor mismatch: requested=%s/%s resolved=%s compiled=%s/%s"
                            % (requested, expected_vendor, resolved, compiled, vendor))
     print("BENCH_BINDING arm=%s requested=%s resolved=%s compiled=%s vendor=%s path=%s"
-          % (arm.name, requested, resolved, compiled, vendor, binding.__file__), flush=True)
-    # CONTRIBUTING.md (Non-default paths): the compiled side of every opt-in
-    # switch this binding carries, beside the timing (DEVIATIONS 2550, 2551,
-    # 2580, 2581).
-    paths = getattr(binding, prefix + "_per_round_paths", None)
-    if paths is not None:
-        print("BENCH_PATHS arm=%s %s" % (arm.name, paths()), flush=True)
+          % (arm.name, requested, resolved, compiled, vendor, col["library"]), flush=True)
     return dict(requested=requested, resolved=resolved, compiled=compiled,
-                vendor=vendor, path=binding.__file__)
+                vendor=vendor, path=col["library"])
 
 
 def build_ours(lane, cfg, data, name="ours", extra=None):
@@ -1234,6 +1217,14 @@ def save_scored_forests(directory, retained, live_names):
     from pathlib import Path
     import hashlib
     from identical_forest_state_fixture import arrays_hash
+    # GAP (lane old-python-tools, 2026-12-08): this export reads the old package's forest export (an .npz with
+    # offsets/colid/quesval/left_child/leaves/meta) and its private native config `_cfg`. The adapter's `save`
+    # writes the core's model file and has no `_cfg`; refuse by name before writing anything.
+    for name in live_names:
+        if name.startswith("ours") and name in retained and not hasattr(retained[name][0], "_cfg"):
+            raise RuntimeError("--save-scored-models: the forest state export (npz members, _cfg) is the old "
+                               "package's; mojolearn_capi saves the core's model file (fitted_digest() is its "
+                               "state digest); not offered yet")
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=False)
     receipts = {}
