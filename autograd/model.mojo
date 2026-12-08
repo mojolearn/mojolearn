@@ -109,6 +109,8 @@ from autograd.amp import (
     AmpRules, amp_cast, amp_cell_open, amp_cell_read, amp_word_int, amp_scale_loss, amp_unscale, amp_step, amp_update,
 )
 from autograd.amp import amp_step_lamb, amp_step2, amp_adafactor_prepare, amp_adafactor_update  # lane mixed-precision2
+from autograd.amp import amp_prepare64_admit  # audit-amp: the float64-scalar refusal at admission
+from autograd.nn_optim import NN_OPT_NADAM, NN_OPT_RADAM
 from autograd.amp_words import AmpConfig, AMP_STATE_WORDS, nn_amp_admit, nn_amp_admit_fit
 # lane mixed-precision2: the half-precision Linear inside autocast (16-bit operands on the matrix unit)
 from autograd.amp_half import (
@@ -2587,6 +2589,11 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
         comptime if FAST_BUILD:
             nn_amp_admit_fit(cfg_in.amp, cfg_in.opt.kind, cfg_in.groups.on(), cfg_in.opt.kind == NN_OPT_ADAFACTOR,
                              cfg_in.opt.kind == NN_OPT_LAMB, nn_opt2_kind(cfg_in.opt.kind))
+            if cfg_in.amp.scaler:
+                # audit-amp: an Apple GPU refuses the float64 step scalars here, before the setup (was at the first
+                # optimizer step, after the uploads and the first forward and backward)
+                amp_prepare64_admit[E](cfg_in.opt.kind == NN_OPT_NADAM or cfg_in.opt.kind == NN_OPT_RADAM
+                                       or cfg_in.opt.kind == NN_OPT_ADAFACTOR)
             # lane mixed-precision2: autocast with param_groups (the grouped instances) and the scaler or autocast
             # with adafactor (the adafactor instances), as the float32 dispatch below selects them
             if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
@@ -3646,6 +3653,9 @@ def _model_fit_state[
     var amp_cell = dummy_ptr()
     var amp_best = dummy_ptr()
     var amp_half = AmpHalfPlan()  # lane mixed-precision2 (empty lists, no allocation; opened by the AMP instance only)
+    # audit-amp: the weight images trail P (set at the start and by every optimizer step; read and cleared before a
+    # forward; a constant in every instance but the AMP one)
+    var amp_stale = True
     comptime if T.AMP:
         # (the refusals ran in _dispatch_fit_state, which chose this instance)
         if cfg.amp.scaler:
@@ -3665,9 +3675,13 @@ def _model_fit_state[
                 amp_best = ex.alloc(AMP_CELL_WORDS)
                 _copy(ex, amp_best, amp_cell, AMP_CELL_WORDS)
         # lane mixed-precision2: the half plan (a GPU of a fast build: the Linears on the half kernels with 16-bit
-        # operands), its weight images made from the starting parameters; then once per optimizer step below
+        # operands). audit-amp (2026-12-07): its weight images are made lazily, before the first forward that reads
+        # them after the call's start or an optimizer step (`amp_stale` below): a call that runs no forward
+        # (apply_gradients) narrows nothing, and the step of the call's last batch is not narrowed when no forward
+        # follows it (train_step: one narrow a call, was two). Exactly once per step whose weights are read; never
+        # stale, because every write of P inside the call (the steps) sets the flag and no forward runs before the
+        # test.
         _amp_half_open_plan(amp_half, ex, spec, topology.layer_stop(), cfg.amp.kind, bs)
-        amp_half_refresh(amp_half, ex, P)
         topology.amp_setup(cfg.amp.kind, Int(amp_cell) if amp_scaled else 0, amp_half.address())
     # p090n-blocks: the block kinds' and tied heads' runtime, only for a description that has them (one scan of
     # the layer codes a fit; a model without them makes no entry and passes 0 everywhere, as before)
@@ -3882,6 +3896,12 @@ def _model_fit_state[
             var blens = Optional[FP]()
             if has_lens:
                 blens = Optional[FP](Lp + loff)
+            comptime if T.AMP:
+                # audit-amp: the half Linears' weight images from P before this batch's forward, when a step (or the
+                # call's start) left them behind; apply_gradients runs no forward
+                if amp_stale and not no_batch:
+                    amp_half_refresh(amp_half, ex, P)
+                    amp_stale = False
             # the batch's forward, loss and backward: one body for the fit and the stepped call (lane p090n-step
             # moved it into _fit_batch_backward unchanged, an always-inline function)
             comptime if stepped:
@@ -3973,7 +3993,7 @@ def _model_fit_state[
                         comptime if T.AMP:
                             if amp_scaled:
                                 # lane mixed-precision2: GradScaler.step(Adafactor): the taken count, w and rho
-                                amp_adafactor_prepare(ex, amp_cell, lr_t, Float32(-0.8))
+                                amp_adafactor_prepare(ex, amp_cell, lr_t, -0.8)
                         for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
                             var tensor = cfg.af_tensors[j]
                             var off = tensor[0]
@@ -4027,7 +4047,7 @@ def _model_fit_state[
                     comptime if T.AMP:
                         if amp_scaled:
                             # lane mixed-precision2: GradScaler.step(Adafactor): the taken count, w and rho
-                            amp_adafactor_prepare(ex, amp_cell, step_lr, Float32(-0.8))
+                            amp_adafactor_prepare(ex, amp_cell, step_lr, -0.8)
                     for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
                         var tensor = cfg.af_tensors[j]
                         var off = tensor[0]
@@ -4073,11 +4093,12 @@ def _model_fit_state[
                 _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
             comptime if T.AMP:
-                # lane mixed-precision2: the half Linears' weight images from the stepped masters, ONCE per optimizer
-                # step (a batch that only joined an accumulation group keeps the step's images; a skipped step
-                # narrows unchanged weights)
+                # lane mixed-precision2: the half Linears' weight images trail the stepped masters, renewed ONCE per
+                # optimizer step (a batch that only joined an accumulation group keeps the step's images; a skipped
+                # step narrows unchanged weights); audit-amp: lazily, by the next forward (the batch body and the
+                # validation pass), so a step no forward reads is not narrowed
                 if amp_stepped:
-                    amp_half_refresh(amp_half, ex, P)
+                    amp_stale = True
             comptime if planned:
                 # lane dist-train: the stepped parameters to every other rank, device to device (one copy a rank a
                 # batch, queued after the step on rank 0's queue); then a periodic checkpoint inside the epoch.
@@ -4141,6 +4162,11 @@ def _model_fit_state[
             if nv > 0 and not watched:
                 _fill(ex, vcurve + e, 1, nan[DType.float32]())
         if nv > 0 and watched:
+            comptime if T.AMP:
+                # audit-amp: the validation forward reads the images of the epoch's last step
+                if amp_stale:
+                    amp_half_refresh(amp_half, ex, P)
+                    amp_stale = False
             var nb = (nv + bs - 1) // bs
             for vi in range(nb):  # driver-loop: over validation batches
                 var off = vi * bs

@@ -233,7 +233,7 @@ def test_prepare_lamb_radam_adafactor_nadam() raises:
     p.p0 = _fp(f)
     p.i1 = AMP_PREP_ADAFACTOR
     p.f0 = Float32(0.01)
-    p.f3 = Float32(-0.8)
+    p.i3 = Int(bitcast[DType.int64](Float64(-0.8)))  # audit-amp: beta2_decay's float64 bits
     op_amp_prepare64(0, p)
     require(f[AMP_CELL_F5] == Float32(1.0) and abs(f[AMP_CELL_F6] - Float32(0.01)) < Float32(1e-9), "adafactor t=1")
     op_amp_prepare64(0, p)
