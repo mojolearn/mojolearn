@@ -329,7 +329,7 @@
         {"name": "distribution", "kind": "array", "dtype": "F32", "shape": "[r]", "pack": {"address": 5}, "capacity": {"int": 18}, "doc": "The bootstrap replicates, in replicate order."},
         {"name": "sorted_distribution", "kind": "array", "dtype": "F32", "shape": "[r]", "pack": {"address": 6}, "capacity": {"int": 19}, "doc": "The replicates sorted ascending."},
         {"name": "standard_error", "kind": "scalar", "dtype": "F64", "pack": {"address": 7}, "elements": 1, "doc": "Standard deviation of the bootstrap distribution."},
-        {"name": "confidence_interval", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 8}, "capacity": {"int": 21}, "doc": "(low, high): Python's ConfidenceInterval."},
+        {"name": "confidence_interval", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 8}, "capacity": {"int": 21}, "python_namedtuple": {"name": "ConfidenceInterval", "fields": ["low", "high"]}, "doc": "(low, high): Python's ConfidenceInterval."},
         {"name": "order_low", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "doc": "Position in sorted_distribution of the low end."},
         {"name": "order_high", "kind": "scalar", "dtype": "I64", "pack": {"address": 10}, "elements": 1, "doc": "Position in sorted_distribution of the high end."}
       ],

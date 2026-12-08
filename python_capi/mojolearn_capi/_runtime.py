@@ -5716,6 +5716,11 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = None
             if form.get("python_fields") and outputs[k] is not None:
                 outputs[k] = {n: float(x) for n, x in zip(form["python_fields"], _ints_of(outputs[k], float))}
+            nt = form.get("python_namedtuple")
+            if nt and outputs[k] is not None:
+                # (lane old-python-core) a fixed-length output as Python's named tuple of floats (scipy's
+                # ConfidenceInterval(low, high) of resample.bootstrap, as the old resample.py:65); layout only
+                outputs[k] = _bunch_class(nt["name"], tuple(nt["fields"]))(*_ints_of(outputs[k], float))
         if drop:
             keep = [k for k in range(no) if k not in drop]
             outputs = [outputs[k] for k in keep]
