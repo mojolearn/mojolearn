@@ -268,6 +268,7 @@ bookkeeping; the programs are the family's.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_rows_range_refusal
+from core.seed_u64 import seed_of_word
 from core.x_prep_native_owner_run import XprepRunInput
 from core.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_MAXABS_DIRECT, _PUT_WORDS, PrepXHeld, _resident_pinned, _x_record, _gathered_record,
@@ -6560,7 +6561,7 @@ def _fit_scrublet(slot: _Slot, call: _Call) raises:
     var comps = Int(w[5])
     var log_transform = w[6] != 0.0
     var automatic = w[7] == 0.0
-    var seed = Int(w[9])
+    var seed = seed_of_word(w[9])  # the seed's int64 bits (prep.json Scrublet pack word_bits; parity-wiring, seeds W9)
     var m = Int(Float64(n) * ratio)
     var k = db_round_half_even(0.5 * sqrt(Float64(n))) if w[10] == 0.0 else Int(w[2])
     var k_adj = db_round_half_even(Float64(k) * (1.0 + Float64(m) / Float64(max(n, 1))))

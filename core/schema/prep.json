@@ -1481,7 +1481,7 @@
           "doc": "Take ``log10(1 + x)`` of the normalized counts before standardizing."
         },
         {
-          "name": "random_state", "type": "number", "default": 0, "pack": {"word": 9},
+          "name": "random_state", "type": "number", "default": 0, "pack": {"word_bits": 9},
           "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn Scrublet: random_state must be a non-negative int, got {repr}"},
           "kind_texts": ["", "TypeError: random_state must be an integer, got {repr}", "TypeError: random_state must be an integer, got {repr}", "TypeError: random_state must be an integer, got {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
