@@ -248,6 +248,55 @@ def test_functions_and_namespaces():
     assert "namespace Mojolearn.RuntimeModule" in parts["Functions.Part00"]
 
 
+def test_container_forms():
+    # lane forms-b (plan.container_of): attribute containers (a typed tuple, a dict keyed by another attribute, a CSR
+    # record), a method's one output, a function output cut by its lengths output, a record argument's parts
+    attrs = [{"name": "fit_loop_", "shape": "[2]", "doc": "L.", "container": "tuple", "item_types": ["int", "float"]},
+             {"name": "runs_", "shape": "[r,4]", "doc": "R.", "container": "tuple", "item_types": ["int"],
+              "container_rows": True},
+             {"name": "fitters_", "shape": "scalar", "doc": "F.", "container": "dict", "item_types": ["int"],
+              "keys_from": "causes_"},
+             {"name": "graph_", "shape": "[n,n]", "doc": "G.", "container": "csr",
+              "csr_shape": ["rows", "n_features_in_"]}]
+    shape = method("shape", inputs=[], form="result",
+                   outputs=[{"name": "shape", "kind": "data", "container": "tuple", "item_types": ["int"]}])
+    text, left = offered_text(estimator([fit(), method("predict"), shape], attrs))
+    assert 'return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)' in text
+    assert 'Runtime.contain "tuple" #["int"] true (← Runtime.attr m.model "runs_" 0)' in text
+    assert ('Runtime.containDict #["int"] (← Runtime.attr m.model "causes_" 0) (← Runtime.attr m.model "fitters_" '
+            '0)') in text
+    assert ('Runtime.csrRecord Option.none (Runtime.natOf (← Runtime.attr m.model "n_features_in_" 0)) '
+            '(← Runtime.attr m.model "graph_" 0)') in text
+    if not any(n == "Toy.shape" or (n == "Toy" and w == "shape") for n, w, _ in left):
+        assert 'return Runtime.contain "tuple" #["int"] false (← Runtime.call' in text
+    f = {"path": "prep.bin_edges", "name": "bin_edges", "module": "prep", "doc": "E.",
+         "signature": [{"name": "x", "array": True}, {"name": "molecules", "array": True}],
+         "arrays": [{"name": "x", "dtypes": ["F64"], "optional": False},
+                    {"name": "molecules", "dtypes": ["text"], "optional": True, "none_positional": True},
+                    {"name": "atom_ptr", "dtypes": ["I32"], "optional": True, "part_of": "molecules"},
+                    {"name": "atomic_num", "dtypes": ["I32"], "optional": True, "part_of": "molecules"}],
+         "params": [],
+         "outputs": [{"name": "edges", "kind": "data", "split_by": "n_bins", "split_minus": -1},
+                     {"name": "n_bins", "kind": "data"},
+                     {"name": "pair", "kind": "data", "container": "tuple", "item_types": ["float"]}]}
+    m = manifest([], functions=[f])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert not left
+    text = "\n".join(ln.function_text(functions[0], 0))
+    assert "(moleculesParts : Array (String × NDArray) := #[])" in text
+    assert "++ Runtime.parts moleculesParts" in text
+    assert "atom_ptr, atomic_num" in text
+    assert ('(Runtime.shapeOutputs (#[("edges", "n_bins", -1)] : Array (String × String × Int)) '
+            '(#[("pair", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> '
+            'Runtime.function 0 "prep.bin_edges"') in text
+
+
+def test_named_value_param_documented():
+    p = {"name": "classes", "value": "array|None", "default": None, "doc": "Classes.", "named_value": True}
+    text, _ = offered_text(estimator([fit()], params=[p]))
+    assert "Texts (`#[\"a\", \"b\"]`), exact integers (`.integers`) or numbers (an `NDArray`)." in text
+
+
 def test_constants_typed():
     consts = [{"module": "astro", "name": "GM_EARTH", "value": 3.5, "doc": "G."},
               {"module": "chem", "name": "NAMES", "value": ["a", "b"], "doc": "N."},

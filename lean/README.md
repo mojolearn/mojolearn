@@ -86,6 +86,15 @@ cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean
   constructor goes to the core with it.
 - A function's `out=` is not an argument: a Lean array is a value, so the function returns its output.
 - `Mojolearn.digest v` takes any value (`Value.record "Class" fields` for an object) and answers its digest.
+- Where Python answers a tuple, a list, a dict or a sparse matrix, Lean answers `Value.tuple` / `Value.list` (items in
+  their Python types: `fit_loop_` is `(.int epochs, .float ms)`), a `Value.map` keyed by the attribute Python's dict is
+  keyed by, or a sparse `NDArray.csr`; a function output Python cuts into a list of arrays is a `Value.list` of them.
+- Explicit cross-validation folds are `Value.ofFolds #[(train, test), ...]` (row indices from 0), passed as `cv`.
+- A function argument Python also takes as a record (`read_smiles`' result) has a `<name>Parts` argument: the record's
+  arrays by name.
+- A Mamba or Transformer state's float32 pieces (`h`, `conv_window`) are copied once into an array the model keeps and
+  the core updates in place (a Lean value may be shared, so yours is never written); read them back as attributes.
+- A date-time parameter reads back as an `NDArray` of `datetimeNs`.
 
 ## Neural networks, sessions and tokenizers
 

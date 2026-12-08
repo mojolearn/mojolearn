@@ -323,6 +323,9 @@ def param_doc(p):
     text = str(p.get("doc") or "")
     if p.get("choices"):
         text += " One of: %s." % ", ".join(json.dumps(c, ensure_ascii=False) for c in p["choices"])
+    if p.get("named_value"):
+        # lane forms-b (plan "named_value": MultiLabelBinarizer classes): the value as Lean holds it, by its kind
+        text += " Texts (`#[\"a\", \"b\"]`), exact integers (`.integers`) or numbers (an `NDArray`)."
     d = default_text(p)
     text += " Required." if d is None else " Default: `%s`." % d
     return doc(text.strip())
@@ -595,6 +598,41 @@ def module_namespaces(plans, estimators):
 # ---- the estimators
 
 
+def lean_strings(items):
+    return "#[%s]" % ", ".join(lean_string(x) for x in items)
+
+
+def method_container(m):
+    """Lane forms-b (plan.container_of): the container of a method's ONE output (Session.shape a tuple of ints,
+    learning_rates a list), or None."""
+    outs = m["outputs"]
+    if len(outs) == 1 and outs[0]["container_form"] and not outs[0]["container_form"]["split_by"]:
+        return outs[0]["container_form"]
+    return None
+
+
+def contained(cf, expr):
+    """`expr` (a Value) in the container `cf` (Runtime.contain: a tuple / list of typed items, rows one per row)."""
+    return "Runtime.contain %s %s %s (%s)" % (lean_string(cf["container"]), lean_strings(cf["item_types"]),
+                                             "true" if cf["rows"] else "false", expr)
+
+
+def attribute_container(cf, expr):
+    """An attribute read `expr` in its container: a dict keyed by another attribute's values (Runtime.containDict, the
+    keys read beside it), a CSR record (Runtime.csrRecord, its shape from the named attributes, "rows" the count indptr
+    gives), else a tuple / list (`contained`)."""
+    if cf["container"] == "dict" and cf["keys_from"]:
+        return "Runtime.containDict %s (← Runtime.attr m.model %s 0) (%s)" % (
+            lean_strings(cf["item_types"]), lean_string(cf["keys_from"]), expr)
+    if cf["container"] == "csr":
+        dims = []
+        for s in (list(cf["csr_shape"]) + ["rows", "rows"])[:2]:
+            dims.append("Option.none" if s == "rows" else
+                        "(Runtime.natOf (← Runtime.attr m.model %s 0))" % lean_string(s))
+        return "Runtime.csrRecord %s %s (%s)" % (dims[0], dims[1], expr)
+    return contained(cf, expr)
+
+
 def method_doc(e, m):
     pname = m["public"]
     return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)))
@@ -666,6 +704,12 @@ def method_text(e, m, slot):
         return [method_doc(e, m),
                 "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args)),
                 "  let _ ← %s" % call]
+    cf = method_container(m)
+    if cf:
+        # lane forms-b (plan.container_of): the one output in its container (Runtime.contain)
+        return [method_doc(e, m),
+                "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args)),
+                "  return %s" % contained(cf, "← %s" % call)]
     return [method_doc(e, m),
             "def %s %s : IO Value :=" % (m["lean_name"], " ".join(args)),
             "  %s" % call]
@@ -789,6 +833,10 @@ def rich_method_text(e, m, slot):
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + body + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
+    cf = method_container(m)
+    if cf:
+        # lane forms-b (plan.container_of): the one output in its container (Runtime.contain)
+        call = "return %s" % contained(cf, "← %s" % call)
     return [method_doc(e, m),
             "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + body + ["  %s" % call]
 
@@ -912,8 +960,14 @@ def estimator_text(e, first_slot):
     for a in attrs:
         shape = a.get("shape")
         out.append(doc("%s (Python's `%s`%s.)" % (a.get("doc") or "", a["name"], ", shape %s" % shape if shape else "")))
-        out.append("def %s (m : %s) : IO Value := Runtime.attr m.model %s %d" % (
-            a["lean_name"], name, lean_string(a["name"]), 1 if a.get("result") else 0))
+        read = "Runtime.attr m.model %s %d" % (lean_string(a["name"]), 1 if a.get("result") else 0)
+        cf = a["container_form"]
+        if cf:
+            # lane forms-b (plan.container_of): the read in its container (Runtime.contain / containDict / csrRecord)
+            out += ["def %s (m : %s) : IO Value := do" % (a["lean_name"], name),
+                    "  return %s" % attribute_container(cf, "← %s" % read)]
+        else:
+            out.append("def %s (m : %s) : IO Value := %s" % (a["lean_name"], name, read))
         out.append("")
     out += for_in_lines(e, methods)
     out += [doc("scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can "
@@ -1062,6 +1116,15 @@ def lean_functions(plans, namespaces, estimators):
                                 else "optional", p))
             if filled and not any(w == "source" for w, _, _, _ in sig):
                 raise Refused("its filled argument %s is not in its signature" % filled[0])
+            # lane forms-b (parity-large-a W-b, the manifest's "part_of"): a whole argument Python also takes as a
+            # record (read_smiles' result) gets `<whole>Parts`, the record's C-only parts by name (Runtime.parts)
+            wholes = []
+            for a in f["arrays"]:
+                if a["part_of"] and a["part_of"] not in wholes:
+                    wholes.append(a["part_of"])
+            for w in wholes:
+                sig.append(("parts", w + "_parts", "optional",
+                            [a["name"] for a in f["arrays"] if a["part_of"] == w]))
             for _, pname, _, _ in sig:
                 c = camel(pname)
                 if c in binders or c == "kwargs":
@@ -1096,6 +1159,13 @@ def function_text(f, slot):
             shown.append("`%s` (any value: none, a bool, an int, a float, a text, bytes, a list, a map, a record, "
                          "arrays inside)" % camel(pname))
             continue
+        if what == "parts":
+            # lane forms-b: the whole argument's record as its named parts (Runtime.parts)
+            args.append("(%s : Array (String × NDArray) := #[])" % c)
+            arrays.append(("parts", pname, c))
+            shown.append("`%s` (the record of %s's parts by name: %s)" % (
+                camel(pname), camel(pname[:-len("_parts")]), ", ".join(spec)))
+            continue
         if what == "array":
             dt = "/".join(spec.get("dtypes") or [])
             if kind == "named":
@@ -1121,6 +1191,7 @@ def function_text(f, slot):
     singles = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), e) for k, n, e in arrays if k == "one")
     lists = ["%s.map (fun a => (%s, Option.some a))" % (e, lean_string(n)) for k, n, e in arrays if k == "list"]
     lists += ["Runtime.listNamed %s %s" % (lean_string(n), e) for k, n, e in arrays if k == "named"]
+    lists += ["Runtime.parts %s" % e for k, n, e in arrays if k == "parts"]
     arr = " ++ ".join([singles] + lists) if lists else singles
     kw = "(Runtime.given #[%s] kwargs)" % ", ".join(values) if values else "kwargs"
     outs = [o["name"] for o in f.get("outputs") or []]
@@ -1142,6 +1213,10 @@ def function_text(f, slot):
             ", ".join("(%s, %s)" % (lean_string(o), lean_string(i)) for o, i in f["follows"]))
     else:
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+    shaped = outputs_shaping(f)
+    if shaped:
+        # lane forms-b (plan.container_of): outputs in their containers, or cut by their lengths outputs
+        call = "(%s <$> %s)" % (shaped, call)
     forms = text_forms_literal(f)
     if forms:
         return [doc(text),
@@ -1150,6 +1225,27 @@ def function_text(f, slot):
     return [doc(text),
             "def %s %s : IO Value :=" % (f["lean_name"], " ".join(args)),
             "  %s" % call, ""]
+
+
+def outputs_shaping(f):
+    """Lane forms-b (plan.container_of on a function's outputs): `Runtime.shapeOutputs splits containers`, a pure
+    function of the call's answer, or None when no output has a container: each (output, lengths output, minus) cut, each
+    other (output, container, item types, rows) contained."""
+    splits, conts = [], []
+    for o in f.get("outputs") or []:
+        cf = o.get("container_form")
+        if not cf:
+            continue
+        if cf["split_by"]:
+            splits.append("(%s, %s, %d)" % (lean_string(o["name"]), lean_string(cf["split_by"]),
+                                            int(o.get("split_minus") or 0)))
+        else:
+            conts.append("(%s, %s, %s, %s)" % (lean_string(o["name"]), lean_string(cf["container"]),
+                                               lean_strings(cf["item_types"]), "true" if cf["rows"] else "false"))
+    if not splits and not conts:
+        return None
+    return "Runtime.shapeOutputs (#[%s] : Array (String × String × Int)) (#[%s] : Array (String × String × Array " \
+           "String × Bool))" % (", ".join(splits), ", ".join(conts))
 
 
 def function_parts(functions):
