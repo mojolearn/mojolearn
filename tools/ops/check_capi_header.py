@@ -147,7 +147,11 @@ WAVE1_DEFINES = {"MOJOLEARN_FAMILY_COUNT": 78,  # (the version itself is MOVE_DE
                  # A3.3: TENSORS is now taken (decoded into NUMBERS); BYTES a list of byte strings that may hold NUL
                  "MOJOLEARN_VALUE_TENSORS": 10, "MOJOLEARN_VALUE_BYTES": 15}
 
-DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
+#: genfix3 (2026-12-07): a define may carry a one-line comment after its number (`#define MOJOLEARN_DTYPE_BOOL 16
+#: /* one byte, 0 false */`, the strided descriptor's words). Before, such a define was not read at all, so its mirror
+#: went unchecked and MOVE_DEFINES saw None. A numeric define this cannot read is a problem (UNREAD_RE), never skipped.
+DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*(?:/\*[^\n]*?\*/[ \t]*|//[^\n]*)?$", re.M)
+UNREAD_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+-?\d+\b[^\n]*$", re.M)
 COMPTIME_RE = re.compile(r"^comptime[ \t]+(\w+)[ \t]*=[ \t]*(-?\d+)\b", re.M)
 PROTO_RE = re.compile(r"^int64_t[ \t]+(mojolearn_\w+)[ \t]*\(([^;]*)\)[ \t]*;", re.M)
 EXPORT_RE = re.compile(r"^@export[ \t]*\n(?:@\w+[^\n]*\n)*def[ \t]+(mojolearn_\w+)[ \t]*\(([^)]*)\)", re.M)
@@ -337,6 +341,10 @@ def main():
     values = {key: comptimes(texts[key]) for key in SOURCES}
     defines = {m.group(1): int(m.group(2)) for m in DEFINE_RE.finditer(texts["header"])}
     problems = []
+    for m in UNREAD_RE.finditer(texts["header"]):
+        if m.group(1) not in defines:
+            problems.append("%s: #define %s has a number this check cannot read (a decimal, then at most a one-line "
+                            "comment): %s" % (HEADER, m.group(1), m.group(0).strip()))
     for define, value in sorted(defines.items()):
         target = mojo_name(define)
         if target is None:
