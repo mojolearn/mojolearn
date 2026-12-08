@@ -121,7 +121,7 @@
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit_xy",
           "value": "str|None",
-          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (bindings/member_tree_boundary_door.mojo `forest_refresh` `_check_mode`); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
+          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (origin/main bindings/trees_public_forest_door.mojo:228 `_check_mode`, called first by `forest_refresh` :476); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
@@ -839,7 +839,7 @@
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit_xy",
           "value": "str|None",
-          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (bindings/member_tree_boundary_door.mojo `forest_refresh` `_check_mode`); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
+          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (origin/main bindings/trees_public_forest_door.mojo:228 `_check_mode`, called first by `forest_refresh` :476); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
