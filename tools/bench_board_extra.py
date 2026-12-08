@@ -1063,7 +1063,7 @@ def build(lane, arm, D, A):
         # the documents the timed call reads: encode the 2,048-character documents, train the first 1 MiB
         rec["input_arrays"] = input_arrays(lane, D, A, _text_arrays(np, docs if t == "bpeencode" else train))
         if t == "bpeencode":
-            import mojolearn as ml
+            ml = A["_ml"]()   # the shipped adapter over the C library (bench_board_algos._ml), resolved once
             vocab = ml.tokenizer.BpeVocabularyTrainer(vocab_size=p["vocab_size"],
                                                       min_frequency=p["min_frequency"]).train(train)
             info["vocabulary"] = "ours, trained before the clock on %d documents (%d tokens)" % (

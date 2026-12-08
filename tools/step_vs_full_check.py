@@ -28,16 +28,15 @@ transformer's k_cache absorbs it at every one of the first thirty-two cells
 while v_cache[7] does not), and an arm that silently absorbs its own
 perturbation is indistinguishable from a pass.
 
-It needs the shipped neural host binding
-(`sh bindings/build_neural_host.sh`), and nothing else: no GPU, no reference
-binding.
+It needs the CPU core library through the shipped adapter (`mojolearn_capi`,
+MOJOLEARN_LIB_NAME=mojolearn_core), and nothing else: no GPU, no reference.
 """
 import argparse
 import sys
 
 import numpy as np
 
-import mojolearn as ml
+import mojolearn_capi as ml
 
 _T_NAMES = ("input_layernorm.weight", "post_attention_layernorm.weight",
             "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight",

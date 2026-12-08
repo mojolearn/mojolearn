@@ -9,12 +9,14 @@ with every difference as a row and each difference's reason.
     python3 tools/api_twin_table.py --check         # exit 1 when a difference has no reason
     python3 tools/api_twin_table.py --write-snapshot  # (needs scikit-learn) refresh the snapshot
 
-OUR side is read from the package SOURCE with `ast` (no import, no binary;
-pattern: tools/device_class_table.py): the public names of
-bindings/mojolearn/__init__.py, each class's `__init__` (through its bases,
-resolved per module), the public methods in the class bodies, and the fitted
-attributes listed in the class docstring's ``Attributes`` section (the native
-PACK stores them; the docstring is their documented contract).
+OUR side is read from the shipped Python adapter's SOURCE with `ast` (no import,
+no library): the public estimator names of
+python_capi/mojolearn_capi/_generated_estimators.py (`ESTIMATORS`, generated
+from the core's schema), each class's `__init__` (through its bases, resolved
+per module: `_Estimator` is in _runtime.py), the public methods in the class
+bodies, and the fitted attributes listed in the class docstring's
+``Attributes`` section. (Lane old-python-tools, 2026-12-08: this read the old
+package bindings/mojolearn/ before; nothing reads that now.)
 
 SCIKIT-LEARN's side comes from the installed scikit-learn by introspection when
 it is importable, else from the checked-in snapshot docs/api/sklearn_snapshot.json
@@ -38,7 +40,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, ".."))
-ROOT = os.path.join(REPO, "bindings", "mojolearn")
+ROOT = os.path.join(REPO, "python_capi", "mojolearn_capi")
+ESTIMATORS_MODULE = "_generated_estimators"
 DOCS = os.path.join(REPO, "docs", "api")
 SNAPSHOT = os.path.join(DOCS, "sklearn_snapshot.json")
 REASONS = os.path.join(DOCS, "sklearn_twin_reasons.json")
@@ -107,21 +110,17 @@ def _load_modules():
 
 
 def _public_names(mods):
-    """{public name: module or None}, from __init__'s _LAZY_NAMES, __all__ and imports."""
-    init = ast.parse(open(os.path.join(ROOT, "__init__.py"), encoding="utf-8").read())
+    """{public name: module}: the adapter's `ESTIMATORS` tuple (every estimator is top-level in the package), the
+    private helper classes (a leading underscore) left out."""
+    path = os.path.join(ROOT, ESTIMATORS_MODULE + ".py")
+    tree = ast.parse(open(path, encoding="utf-8").read())
     where = {}
-    for node in init.body:
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
-            if node.targets[0].id == "_LAZY_NAMES":
-                for k, v in ast.literal_eval(node.value).items():
-                    if v:
-                        where[k] = v.lstrip(".").split(".")[0]
-            elif node.targets[0].id == "__all__":
-                for k in ast.literal_eval(node.value):
-                    where.setdefault(k, None)
-        elif isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
-            for a in node.names:
-                where.setdefault(a.asname or a.name, node.module.split(".")[0])
+    for node in tree.body:
+        if (isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id == "ESTIMATORS"):
+            for k in ast.literal_eval(node.value):
+                if not k.startswith("_"):
+                    where[k] = ESTIMATORS_MODULE
     return where
 
 
@@ -383,7 +382,7 @@ def write(table, sk_version, source):
           f"Differences: {total}. Without a reason: {open_rows}.", ""]
     for cls in sorted(table):
         t = table[cls]
-        md += [f"## {cls}", "", f"`mojolearn.{cls}` (`{t['module']}.py`) and `{t['twin']}`.", ""]
+        md += [f"## {cls}", "", f"`mojolearn.{cls}` (`mojolearn_capi/{t['module']}.py`) and `{t['twin']}`.", ""]
         md += ["| parameter | Mojolearn default | scikit-learn default | Mojolearn accepts | scikit-learn accepts |",
                "|---|---|---|---|---|"]
         names = list(t["sklearn"]["params"]) + [p for p in t["ours"]["params"] if p not in t["sklearn"]["params"]]

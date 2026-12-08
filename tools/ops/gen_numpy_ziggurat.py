@@ -19,9 +19,10 @@ It also proves the other pieces of randstreams/numpy_pcg64.mojo against NumPy, w
 
 checks/native_tests/recipe_data_expected.mojo holds NumPy's answers for the core's native check
 (checks/native_tests/recipe_data_numpy.mojo): the first raw words of a few seeds, the first normals' bits, and the
-`data_sha256` of every built-in generator recipe in bindings/mojolearn/_verify_recipe.py EXAMPLES (its own
-`generate` and `data_sha256`, loaded from the file with a stub for its package: the definitions that decided the bytes).
-It also checks that core/recipe_examples.mojo holds the same shipped recipes as EXAMPLES.
+`data_sha256` of every built-in generator recipe. Those hashes were computed once from the old package's recipe
+generators (bindings/mojolearn/_verify_recipe.py); they are a stored fixture now, read back from the file and written
+unchanged, never recomputed from the old package (old-python-tools, 2026-12-08). The tool checks that each names a
+shipped generator recipe of core/recipe_examples.mojo.
 
 PARALLEL PLAN: the proving draws are independent per seed: one process per seed, workers = the cores this process may
 use (MOJOLEARN_TEST_WORKERS caps it; the laptop sets 4). The table read and the file writes are serial by nature (one
@@ -32,14 +33,12 @@ A verification tool, never product execution: NumPy is the independent oracle he
 import argparse
 import concurrent.futures
 import hashlib
-import importlib.util
 import json
 import math
 import os
 import re
 import struct
 import sys
-import types
 from pathlib import Path
 
 import numpy as np
@@ -49,7 +48,6 @@ PCG_FILE = ROOT / "randstreams/numpy_pcg64.mojo"
 TABLES_FILE = ROOT / "randstreams/numpy_ziggurat_tables.mojo"
 EXPECTED_FILE = ROOT / "checks/native_tests/recipe_data_expected.mojo"
 EXAMPLES_FILE = ROOT / "core/recipe_examples.mojo"
-RECIPE_PY = ROOT / "bindings/mojolearn/_verify_recipe.py"
 TWO52 = float(2 ** 52)
 SEEDS = list(range(24))
 DRAWS = 40000
@@ -302,21 +300,7 @@ def prove(tables, c):
                 raise Disagree(why)
 
 
-# ---------------------------------------------------------------- the old runner's generators (the oracle)
-
-def load_recipe_module():
-    """bindings/mojolearn/_verify_recipe.py loaded by path, its package's `_check_both` a stub (the generators and
-    data_sha256 use NumPy only), so the wheel need not be built."""
-    pkg = types.ModuleType("mlrecipe_src")
-    pkg.__path__ = []
-    sys.modules["mlrecipe_src"] = pkg
-    sys.modules["mlrecipe_src._check_both"] = types.ModuleType("mlrecipe_src._check_both")
-    spec = importlib.util.spec_from_file_location("mlrecipe_src._verify_recipe", RECIPE_PY)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
+# ---------------------------------------------------------------- the shipped recipes (core/recipe_examples.mojo)
 
 def mojo_examples():
     """The shipped recipes of core/recipe_examples.mojo: name -> the parsed JSON text."""
@@ -351,18 +335,33 @@ def tables_text(tables, source):
             % (np.__version__, Path(source).name, words(ki), words(bits(wi)), words(bits(fi))))
 
 
+def stored_datas():
+    """[(recipe name, data_sha256)] as stored in EXPECTED_FILE (old-python-tools, 2026-12-08: they were computed from
+    the old package's bindings/mojolearn/_verify_recipe.py, which no tool runs any more; the stored values are the
+    fixture, carried over unchanged, and each must name a shipped recipe of core/recipe_examples.mojo)."""
+    if not EXPECTED_FILE.exists():
+        raise Disagree("%s is missing: its recipe data_sha256 values are a stored fixture, never regenerated from the "
+                       "old package" % EXPECTED_FILE.relative_to(ROOT))
+    text = EXPECTED_FILE.read_text()
+    lists = {}
+    for fn in ("expected_data_names", "expected_data_sha256"):
+        m = re.search(r"def %s\(\) -> List\[String\]:\n\s*var t: List\[String\] = \[(.*)\]\n" % fn, text)
+        if not m:
+            raise Disagree("%s has no %s list" % (EXPECTED_FILE.relative_to(ROOT), fn))
+        lists[fn] = re.findall(r'String\("([^"]*)"\)', m.group(1))
+    names, shas = lists["expected_data_names"], lists["expected_data_sha256"]
+    if len(names) != len(shas):
+        raise Disagree("%s: %d recipe names, %d data_sha256" % (EXPECTED_FILE.relative_to(ROOT), len(names), len(shas)))
+    return list(zip(names, shas))
+
+
 def expected_text(c, tables):
-    mod = load_recipe_module()
     raws = []
     for seed in (0, 1, 12345, 2 ** 40 + 7):
         raws.append((seed, np.random.PCG64(seed).random_raw(4).tolist()))
     normals = np.random.default_rng(0).standard_normal(8).view(np.uint64).tolist()
     ints = np.random.default_rng(3).integers(0, 5, 12).tolist()
-    datas = []
-    for name in sorted(mod.EXAMPLES):
-        spec = mod.EXAMPLES[name]["data"]
-        if "generator" in spec:
-            datas.append((name, mod.data_sha256(mod.generate(spec["generator"], spec.get("args")))))
+    datas = stored_datas()
     lines = ['# SPDX-License-Identifier: Apache-2.0',
              '# GENERATED by tools/ops/gen_numpy_ziggurat.py from NumPy %s; do not edit.' % np.__version__,
              '"""NumPy\'s answers for checks/native_tests/recipe_data_numpy.mojo: PCG64(seed).random_raw(4), the bits of',
@@ -393,16 +392,14 @@ def expected_text(c, tables):
     lines.append('    var t: List[String] = [%s]' % ", ".join('String("%s")' % h for _, h in datas))
     lines.append('    return t^')
     lines.append('')
-    # the shipped recipes: core's must be Python's
+    # every stored data hash names a shipped generator recipe of the core (core/recipe_examples.mojo is the reference
+    # now; the old package's EXAMPLES comparison went with it)
     have = mojo_examples()
-    for name, recipe in mod.EXAMPLES.items():
+    for name, _ in datas:
         if name not in have:
-            raise Disagree("core/recipe_examples.mojo has no shipped recipe %r" % name)
-        if json.dumps(have[name], sort_keys=True) != json.dumps(recipe, sort_keys=True):
-            raise Disagree("core/recipe_examples.mojo's %r differs from EXAMPLES[%r]" % (name, name))
-    extra = sorted(set(have) - set(mod.EXAMPLES))
-    if extra:
-        raise Disagree("core/recipe_examples.mojo has recipes EXAMPLES does not: %s" % extra)
+            raise Disagree("core/recipe_examples.mojo has no shipped recipe %r (a stored data_sha256 names it)" % name)
+        if "generator" not in (have[name].get("data") or {}):
+            raise Disagree("core/recipe_examples.mojo's %r is not a generator recipe" % name)
     return "\n".join(lines)
 
 

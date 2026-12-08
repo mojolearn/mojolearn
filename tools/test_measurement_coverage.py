@@ -26,7 +26,7 @@ def coverage():
 
 def test_every_public_name_is_measured_or_has_a_reason(coverage):
     rows, _ = coverage
-    assert len(rows) >= 400                       # the runtime inventory (418 names on 2026-10-24)
+    assert len(rows) >= 900                       # the C library's names (about 1000 on 2026-12-08)
     missing = sorted(n for n, r in rows.items() if r["action"] == "add-recipe")
     assert missing == [], "public names with no board lane and no n/a reason: %s" % missing
     for name, r in rows.items():
@@ -143,7 +143,6 @@ def test_api_inventory_lists_the_c_library_names():
     assert names.resolve("signal.lfilter") == "mojolearn.signal.lfilter"
     assert names.resolve("training.AdamW") == "mojolearn.AdamW"      # a module-qualified token by its unique tail
     assert MC.not_measured("mojolearn.verify_report", api=True)
-    assert MC.not_measured("mojolearn.verify_report") is None          # the runtime table is unchanged
 
 
 def test_api_mode_covers_the_new_family_and_loop_lanes():

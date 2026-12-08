@@ -30,24 +30,18 @@ class Provenance(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_nested_and_aliased_extensions_are_pinned_by_actual_file(self):
-        import types
-        gpu = self.root/'_mojolearn_linalg.so'; gpu.write_bytes(b'gpu')
-        host = self.root/'_mojolearn_training_host.so'; host.write_bytes(b'host')
-        core = self.root/'_mojolearn.so'; core.write_bytes(b'core')
-        modules = {
-            'mojolearn._mojolearn': types.SimpleNamespace(__file__=str(core)),
-            'mojolearn._sets.identical._mojolearn_linalg': types.SimpleNamespace(__file__=str(gpu)),
-            'mojolearn._host.training_alias': types.SimpleNamespace(__file__=str(host)),
-            'mojolearn.missing': types.SimpleNamespace(),
-            'other._mojolearn_fake': types.SimpleNamespace(__file__=str(gpu)),
-        }
-        with patch.dict(P.sys.modules, modules, clear=True):
-            rows = P.loaded_bindings()
-        self.assertEqual(len(rows), 3)
+    def test_mapped_core_libraries_are_pinned_by_actual_file(self):
+        # (2026-12-08, lane old-python-tools) the worker's loaded core library, read from the loader's own map
+        gpu = self.root/'libmojolearn_core_sm_89_identical.so'; gpu.write_bytes(b'gpu')
+        host = self.root/'libmojolearn_core.so'; host.write_bytes(b'host')
+        other = self.root/'libother.so'; other.write_bytes(b'other')
+        maps = self.root/'maps'
+        maps.write_text(''.join('0-1 r-xp 0 00:00 1 %s\n' % p for p in (gpu, host, other)) + '0-1 rw-p 0 00:00 0 [heap]\n')
+        rows = P.loaded_bindings(maps)
+        self.assertEqual(len(rows), 2)
         self.assertEqual({r['role'] for r in rows}, {'host', 'gpu'})
         self.assertEqual(next(r for r in rows if r['role']=='host')['sha256'], P.sha(host))
-        self.assertTrue(all(r['module'].startswith('mojolearn.') for r in rows))
+        self.assertTrue(all(r['module'].startswith('libmojolearn_core') for r in rows))
 
     def test_ptx_path_requires_manifest_and_no_opt_in(self):
         # Andrew 2026-10-10: PTX is a normal target; no flag. MOJOLEARN_GPU_ARCH=sm_80
@@ -136,32 +130,27 @@ class Provenance(unittest.TestCase):
         row['artifact_identity']=self.ptx;f.write_text(json.dumps(row))
         with self.assertRaisesRegex(ValueError,'Invalid final'):P.read_receipts(self.root,self.native,['ours'])
 
-    def test_actual_worker_native_and_ptx_selection_are_checked(self):
+    def test_actual_worker_library_and_column_are_checked(self):
+        # (2026-12-08, lane old-python-tools) the adapter's column and the mapped core library; a PTX board refuses
         import types
-        package = self.root / 'mojolearn'; package.mkdir()
+        package = self.root / 'mojolearn_capi'; (package/'lib').mkdir(parents=True)
         (package/'identity_columns').mkdir(); (package/'identity_columns/COMMIT').write_text('a'*40)
-        (package/'_mojolearn_x.so').write_bytes(b'kernel')
-        digest=P.sha(package/'_mojolearn_x.so')
-        manifest=dict(self.native,files={'_mojolearn_x.so':digest})
-        ml=types.ModuleType('mojolearn');ml.__file__=str(package/'__init__.py')
-        ml.vendor=lambda:'cuda';ml.numeric_mode=lambda:'identical'
-        backend=types.ModuleType('mojolearn._backend')
-        backend.gpu_plugin=lambda:{'code_format':'native'}
-        backend.baseline_selection_receipt=lambda:None
-        extension=types.ModuleType('mojolearn._sets.identical._mojolearn_x')
-        extension.__file__=str(package/'_mojolearn_x.so')
-        with patch.dict(P.sys.modules,{'mojolearn':ml,'mojolearn._backend':backend,'mojolearn._sets.identical._mojolearn_x':extension}), patch.object(P.subprocess,'check_output',return_value='GPU-123, RTX 4090, 8.9, 580.1'):
+        library = package/'lib'/'libmojolearn_core_sm_89_identical.so'; library.write_bytes(b'kernel')
+        digest=P.sha(library)
+        manifest=dict(self.native,files={'lib/libmojolearn_core_sm_89_identical.so':digest})
+        column={'device':'gpu','vendor':'cuda','numeric_mode':'identical','library':'mojolearn_core_sm_89_identical'}
+        ml=types.ModuleType('mojolearn_capi');ml.__file__=str(package/'__init__.py');ml.column=lambda:dict(column)
+        with patch.dict(P.sys.modules,{'mojolearn_capi':ml}), \
+                patch.object(P,'_mapped_files',return_value={str(library.resolve())}), \
+                patch.object(P.subprocess,'check_output',return_value='GPU-123, RTX 4090, 8.9, 580.1'):
             receipt=P.collect(manifest)
             self.assertEqual(receipt['loaded_files'][0]['sha256'],digest)
-            self.assertNotIn('identical_qualified', receipt)
-            backend.gpu_plugin=lambda:{'code_format':'ptx'}
-            with self.assertRaisesRegex(ValueError,'wrong code path'):P.collect(manifest)
-            manifest=dict(manifest,code_path='ptx')
-            with self.assertRaisesRegex(ValueError,'Missing PTX'):P.collect(manifest)
-            backend._BASELINE_ROOT=str(package)
-            backend.baseline_selection_receipt=lambda:dict(schema='mojolearn.ptx-selection.v2',selected='ptx',source_commit='a'*40,loaded_files=[{'file':'_mojolearn_x.so','sha256':digest}])
-            self.assertEqual(P.collect(manifest)['status'],'verified')
-            changed=dict(manifest,files={'_mojolearn_x.so':'d'*64})
+            self.assertEqual(receipt['library'],'mojolearn_core_sm_89_identical')
+            column['vendor']='hip'
+            with self.assertRaisesRegex(ValueError,'wrong vendor'):P.collect(manifest)
+            column['vendor']='cuda'
+            with self.assertRaisesRegex(ValueError,'PTX'):P.collect(dict(manifest,code_path='ptx'))
+            changed=dict(manifest,files={'lib/libmojolearn_core_sm_89_identical.so':'d'*64})
             with self.assertRaisesRegex(ValueError,'outside pinned'):P.collect(changed)
 
     def test_no_opponent_smoke_only_omits_explicitly_skipped_opponents(self):
@@ -173,7 +162,7 @@ class Provenance(unittest.TestCase):
 
     def test_source_native_requires_clean_exact_checkout_and_rejects_ptx(self):
         import subprocess
-        repo=self.root/'repo';package=repo/'bindings/mojolearn';package.mkdir(parents=True)
+        repo=self.root/'repo';package=repo/'python_capi/mojolearn_capi';package.mkdir(parents=True)
         (package/'__init__.py').write_text('# frozen source\n')
         subprocess.run(['git','init','-q',str(repo)],check=True)
         subprocess.run(['git','-C',str(repo),'add','.'],check=True)

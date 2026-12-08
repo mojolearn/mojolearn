@@ -62,10 +62,14 @@ def main():
     # OUR OWN EXTENSION, which is the one import that is never optional and the
     # one a fresh box is most likely to get wrong: it is built against an
     # interpreter and loaded by another.
-    sys.path.insert(0, "bindings")
+    # The product is the shipped adapter over the C library (python_capi/mojolearn_capi); the library it loads is
+    # named by MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME, and ml.column() says which column it is.
+    sys.path.insert(0, "python_capi")
     try:
-        import mojolearn
-        print(f"PREFLIGHT {TAG} mojolearn OK [REQUIRED] mode={mojolearn.numeric_mode()}")
+        import mojolearn_capi
+        col = mojolearn_capi.column()
+        print(f"PREFLIGHT {TAG} mojolearn OK [REQUIRED] mode={col.get('numeric_mode')} "
+              f"vendor={col.get('vendor')} library={col.get('library')}")
     except Exception as exc:
         print(f"PREFLIGHT {TAG} mojolearn ERROR [REQUIRED] "
               f"{type(exc).__name__}: {str(exc)[:70]}")

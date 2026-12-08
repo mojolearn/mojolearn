@@ -41,7 +41,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = ROOT / "transformer" / "model_catalog.json"  # lane old-python-core: moved from bindings/mojolearn/models/
+# lane old-python-tools (2026-12-08): the one catalog moved out of the old package (bindings/mojolearn/models/) to
+# beside its core reader; tools/ops/embed_model_catalog.py embeds it into transformer/model_catalog_data.mojo
+CATALOG = ROOT / "transformer" / "model_catalog.json"
 SCHEMA = "mojolearn-model-catalog/1"
 RUN_SCHEMA = "mojolearn-real-model/1"
 GPU_VENDORS = ("cuda", "hip")  # the two that must agree for `verified`

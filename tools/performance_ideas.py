@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -51,18 +50,6 @@ STAGES = {"build": "build_argv", "validate": "validation_argv", "time": "timing_
 
 class ExperimentError(ValueError):
     """An invalid recipe or evidence prerequisite."""
-
-
-def apple_neural_catalog():
-    # not tested: source-only AFN26 cards have a separate namespace/schema.
-    # Load metadata glue only; no compiler, binding, or numerical driver.
-    path = Path(__file__).with_name("apple_fast_neural_ideas.py")
-    spec = importlib.util.spec_from_file_location("performance_afn26_catalog", path)
-    if spec is None or spec.loader is None:
-        raise ExperimentError("Apple FAST neural catalog adapter is unavailable")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def mode_for(idea: str) -> str:
@@ -564,25 +551,11 @@ def main(argv: list[str] | None = None) -> int:
     root = args.root.resolve()
     # not tested: new ideas/combinations are discoverable and plannable here,
     # without claiming executable full-workload or quality recipes.
+    # The AFN26 card catalog (tools/apple_fast_neural_ideas.py) drove the old Python package and was deleted in lane
+    # old-python-tools (2026-12-08); its cards are refused here instead of loaded.
     if args.command in {"plan", "execute"} and args.id.startswith("AFN26-"):
-        if args.vendor != "apple":
-            raise ExperimentError("AFN26 experiments apply only to Apple GPU FAST")
-        if args.command == "execute":
-            raise ExperimentError(
-                "AFN26 is source-only and not tested: execution is disabled; "
-                "resolve frozen builds, full-workload coverage and quality recipes first"
-            )
-        try:
-            proposal = apple_neural_catalog().plan(args.id, args.variant, root)
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise ExperimentError(str(exc)) from exc
-        proposal.update(
-            source_sha=git(root, "rev-parse", "HEAD"),
-            requested_stage=args.stage, requested_arm=args.arm,
-            requested_output=str(args.output.resolve()),
-        )
-        print(json.dumps(proposal, indent=2))
-        return 0
+        raise ExperimentError("AFN26 cards: their catalog tools/apple_fast_neural_ideas.py was deleted "
+                              "(lane old-python-tools, 2026-12-08); recover it from git history to read them")
     if args.command in {"plan", "execute"} and args.variant is not None:
         raise ExperimentError("--variant selects AFN26 cards; legacy manifest recipes retain their own variant controls")
     records, errors = catalog(root)
@@ -604,11 +577,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "list":
         rows = [{"id": idea, "mode": mode_for(idea), **records.get(idea, {"status": "missing"})}
                 for idea in ALL_EXPECTED if (idea in EXPECTED or idea in records) and (args.mode is None or mode_for(idea) == args.mode)]
-        if args.mode in (None, "fast"):
-            try:
-                rows.extend(apple_neural_catalog().cards(root))
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                raise ExperimentError(str(exc)) from exc
         if args.json:
             print(json.dumps(rows, indent=2))
         else:

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """THE MODEL CATALOG IN CORE (lane LM3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7 `models.catalog`).
 
-transformer/model_catalog.json (until 2026-12-08 bindings/mojolearn/models/catalog.json) is the one catalog (the records `mojolearn.models.catalog()` returns: each
+transformer/model_catalog.json is the one catalog (moved from the old package's bindings/mojolearn/models/catalog.json,
+byte for byte, by lane old-python-tools 2026-12-08: the records `mojolearn.models.catalog()` returns: each
 model's import, inputs, outputs, check input digest and recorded output digests). The C library has no Python package
 beside it, so its `models.catalog` reads the same bytes from core: this tool writes them, unchanged, into
 
@@ -23,7 +24,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCE = "transformer/model_catalog.json"  # lane old-python-core: moved from bindings/mojolearn/models/catalog.json
+SOURCE = "transformer/model_catalog.json"
 OUT = "transformer/model_catalog_data.mojo"
 SCHEMA = "mojolearn-model-catalog/1"
 

@@ -183,7 +183,7 @@ def matrix(doc):
     return dict(schema='mojolearn.six-lane-matrix/1',base_main=doc['base_main'],configurations=configs,cells=cells,execution='NOT EXECUTED',qualification=doc['qualification'])
 
 
-BENCHMARK_FILES=['tools/bench_board.py','tools/bench_board_neural.py','tools/bench_board_algos.py','tools/bench_board_more.py','tools/classical_two_datasets.py','tools/classical_two_datasets_2.py','tools/speed_gbdt_arm.py','bench/speed/forest_speed_arm.py','tools/bench_neural_decode.py','tools/bench_board_state.py','tools/performance_measurement_board.py','experiments/performance_ideas/README.md','pixi.lock','pyproject.toml','tools/knn_datasets.py','tools/bench_board_params.py','tools/torch_lm_step_opponent.py','tools/speed_torch_seq.py']
+BENCHMARK_FILES=['tools/bench_board.py','tools/bench_board_neural.py','tools/bench_board_algos.py','tools/bench_board_more.py','tools/classical_two_datasets.py','tools/speed_gbdt_arm.py','bench/speed/forest_speed_arm.py','tools/bench_board_state.py','tools/performance_measurement_board.py','experiments/performance_ideas/README.md','pixi.lock','pyproject.toml','tools/knn_datasets.py','tools/bench_board_params.py','tools/torch_lm_step_opponent.py','tools/speed_torch_seq.py']
 
 
 def freeze_benchmarks(base=None):

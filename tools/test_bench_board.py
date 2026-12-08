@@ -2330,10 +2330,13 @@ _OURS_SPELLINGS = {"scale_pos_weight": {"class_weights": [1.0, 3.5], "scale_pos_
 
 
 def test_every_second_spelling_of_a_gradient_boosting_setting_reads_back_with_the_other_unset():
-    with open(os.path.join(HERE, "..", "bindings", "mojolearn", "ensemble.py")) as fh:
+    # the shipped adapter's GradientBoosting constructor names (its class's _PARAMS), read as text
+    with open(os.path.join(HERE, "..", "python_capi", "mojolearn_capi", "_generated_estimators.py")) as fh:
         src = fh.read()
-    m = re.search(r"^_INIT_NAMES = \(([^)]*)\)", src, re.M)
-    assert m, "ensemble.py _INIT_NAMES not found"
+    cls = re.search(r"^class GradientBoosting\(.*?(?=^class )", src, re.M | re.S)
+    assert cls, "_generated_estimators.py class GradientBoosting not found"
+    m = re.search(r"^\s+_PARAMS = \(([^)]*)\)", cls.group(0), re.M)
+    assert m, "GradientBoosting _PARAMS not found"
     names = re.findall(r"'([A-Za-z0-9_]+)'", m.group(1))
     P = bb._params_mod()
     own, shared = P.ALIASES.get("mojolearn", {}), P.ALIASES["*"]

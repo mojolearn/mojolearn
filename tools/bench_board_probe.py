@@ -55,7 +55,7 @@ import sys
 VENDOR_ENV = "MOJOLEARN_BOARD_VENDOR"
 #: one line naming the rule, for every refusal
 OUR_CPU_RULE = ("our CPU is never raced or timed (Andrew, Oct 2 2026); the host column gives "
-                "same-bits digests only (lq ID, tools/aft_idcheck.sh)")
+                "same-bits digests only (lq ID)")
 
 
 def is_our_cpu_arm(arm):

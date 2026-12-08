@@ -1,98 +1,82 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""AN INDEPENDENT ORACLE FOR THE `cross-val-folds` LANE (2026-09-16).
+"""AN INDEPENDENT ORACLE FOR THE `cross-val-folds` LANE (2026-09-16; held against the C library 2026-12-08).
 
     pixi run check-cross-val-folds-oracle
-    python3 tools/cross_val_folds_oracle_check.py [--sabotage-expected]
+    python3 tools/cross_val_folds_oracle_check.py [--sabotage-expected] [--encoding first-seen|sorted]
 
 WHY THIS FILE EXISTS. The oracle/applicability audit found four lanes a
-release record runs whose passing cell is a hash compared
-only against a previous hash of the same code. `cross-val-folds` is one of
-them, and like `bpe-trainer` its lane body is pure Python integer work, so
-every column of a record computes the same bytes by construction and a
-cross-column diff adds nothing. It has no second implementation in this tree
-and no CPU-versus-GPU pair.
+release record runs whose passing cell is a hash compared only against a
+previous hash of the same code. `cross-val-folds` is one of them: every
+column computes the same fold indices, so a cross-column diff adds nothing.
 
-WHAT THE LANE ALREADY HAS, AND WHY IT IS NOT ENOUGH. The lane hashes a
-`partition` part that is 1 when every fold is nonempty, train and test are
-disjoint, train is the complement, and the test blocks hold every row exactly
-once. That is a real in-cell property check, and the audit's `_same_bytes`
-derivation does not see it because the lane HASHES it instead of raising.
-It is still not an oracle for the thing that can go wrong, and the lane's own
-docstring says why: under
-`MOJOLEARN_FOLD_ORDER_SABOTAGE=1` every one of those invariants still holds
-and every fold keeps its size, because rotating the row-to-fold assignment by
-one is still a partition. `partition` stays 1. The assignment is wrong and
-nothing in the cell can tell.
+THE SUBJECT. The PRODUCT, through the shipped adapter over the C library
+(`mojolearn_capi`, on whichever library MOJOLEARN_LIB_NAME loads):
+`mojolearn_capi.model_selection.default_folds(y, n_splits, classifier=...)`
+(the folds cross_val_score and cross_validate use for an integer cv), the
+splitters `KFold(n_splits).split` and `StratifiedKFold(n_splits).split`, and
+`split_descriptor`. Nothing here imports the old Python package.
 
-THE TWO ORACLES HERE, AND WHY BOTH
+WHY AN IN-CELL PARTITION CHECK IS NOT ENOUGH. Under the core's dormant
+negative control (`MOJOLEARN_FOLD_ORDER_SABOTAGE=1` with
+`MOJOLEARN_HOST_ALLOW_SABOTAGE=1`, read by `core/split_member.mojo` at run
+time) every partition invariant still holds and every fold keeps its size,
+because rotating the row-to-fold assignment by one is still a partition. The
+assignment is wrong and only a recomputation can tell.
 
-  (1) A COMBINATORIAL INVARIANT ARM, which raises instead of hashing and adds
-      the checks the cell does not make: fold sizes differing by at most one,
-      per-class counts per fold differing by at most one on the stratified
-      branch, and reproducibility of the assignment.
+THE ARMS
 
-  (2) AN INDEPENDENT RECOMPUTATION ARM, which is the one that can catch a
-      wrong assignment. It rebuilds both branches from their definition by a
-      different route from ours:
+  (1) PARTITION: combinatorial invariants that RAISE instead of hashing, plus
+      fold sizes differing by at most one, per-class counts per fold
+      differing by at most one on the stratified branch, and reproducibility.
 
-      ours (`bindings/mojolearn/tests/_fold_reference.py::default_folds`)
-        the stratified branch never constructs the sorted encoded label
-        vector. It counts each residue modulo `n_splits` in closed form,
-        `first = (fold - offset) % n_splits` and
-        `count = 1 + (len(rows) - 1 - first) // n_splits`.
+  (2) REFERENCE: an independent recomputation of both branches from their
+      definition. The stratified branch MATERIALIZES the sorted encoded label
+      vector, takes the round-robin stripes `y_order[i::n_splits]`, counts
+      each class in each stripe and hands those fold numbers to the class's
+      rows in arrival order. The KFold branch is contiguous blocks with the
+      first `n % n_splits` folds one row longer. The product's default folds
+      AND its KFold / StratifiedKFold splitters are held to it.
 
-      this reference
-        MATERIALIZES the sorted encoded label vector, takes the round-robin
-        stripes `y_order[i::n_splits]`, counts each class in each stripe, and
-        repeats the fold number that many times, which is the definition the
-        closed form is a shortcut for. An off-by-one in the modular
-        arithmetic, an `offset` that does not accumulate, or a rotation of the
-        result all disagree with it.
+  (3) SWITCH: switches that must flip (n_splits, branch, one label) and the
+      documented hole that must NOT move (KFold reads len(y) alone).
 
-      The KFold branch is recomputed the same way, as contiguous blocks with
-      the first `n % n_splits` folds one row longer.
+  (4) ORDER: the fold indices do NOT pin the split. A within-class rotation
+      must leave the stratified indices identical and move the fold CONTENT,
+      and `split_descriptor`'s sha256 must MOVE under it (what catches a
+      descriptor that silently stopped reading X).
 
-  (3) AN ORDER ARM, because the lane's own finding is that the fold indices do
-      NOT pin the split. It holds the documented holes open on purpose: a
-      within-class permutation must leave the stratified indices identical and
-      must move the fold CONTENT, and `split_descriptor`'s sha256 must MOVE
-      under it. That last one is the check that catches a descriptor that
-      silently stopped reading X, which is the whole reason `split_descriptor`
-      exists.
+  (5) ENCODING: which class encoding the product implements (first seen or
+      sorted), measured rather than assumed; with scikit-learn importable,
+      whether the assignment equals scikit-learn's StratifiedKFold.
 
 WHAT THESE ORACLES CAN CATCH
 
-  * any wrong fold ASSIGNMENT, including the one-row rotation the lane's own
-    negative control applies and every invariant survives;
-  * an off-by-one in the residue arithmetic of the stratified branch;
-  * an `offset` that does not accumulate across classes, which makes every
-    class start its allocation at fold 0;
-  * a KFold branch that distributes the remainder to the wrong folds;
-  * folds that overlap, leave a row out, or are empty;
-  * a stratified branch that is not stratified (a class spread unevenly);
-  * an assignment that is not reproducible from the same arguments;
-  * a `split_descriptor` that does not read X, or does not read y, or whose
-    canonical encoding does not depend on the fields it names.
+  * any wrong fold ASSIGNMENT, including the one-row rotation of the core's
+    negative control, which every invariant survives;
+  * an off-by-one in the stratified allocation, an offset that does not
+    accumulate across classes, a KFold remainder given to the wrong folds;
+  * folds that overlap, leave a row out, or are empty; a stratified branch
+    that is not stratified; an assignment that is not reproducible;
+  * a splitter class whose folds differ from the default folds;
+  * a `split_descriptor` that does not read X.
 
 WHAT THEY CANNOT CATCH
 
-  * A ROW ORDER THAT IS WRONG FOR THE CALLER'S PURPOSE. `_default_folds`
-    never reads X and cannot; the order is the caller's. The order arm
-    RECORDS that hole rather than closing it.
-  * THE CLASS ENCODING ORDER, as a correctness question. Ours encodes classes
-    FIRST SEEN; scikit-learn encodes them SORTED. The reference here is
-    parameterized by that choice and arm ENCODING measures which one we
-    implement and whether the two differ on the lane's labels. It reports;
-    it does not decide, because which encoding is right is a compatibility
-    question and not an arithmetic one.
-  * a defect in `flatten_labels`, which both sides call.
-  * anything about `cross_val_score`'s scoring, cloning or fitting. The lane
-    is the fold partition alone.
+  * A ROW ORDER THAT IS WRONG FOR THE CALLER'S PURPOSE: the default folds
+    never read X; the order arm RECORDS that hole rather than closing it.
+  * THE CLASS ENCODING ORDER as a correctness question: arm ENCODING
+    reports which one the product implements; it does not decide.
+  * anything about cross_val_score's scoring, cloning or fitting.
 
-SEEN TO FAIL. `--sabotage-expected` requires at least one disagreement. The
-evidence includes the differing values printed by this program.
+SEEN TO FAIL. `--sabotage-expected` (pixi run
+check-cross-val-folds-oracle-sabotage, which sets the two variables above)
+requires at least one disagreement and exits nonzero on agreement.
+
+NOT SPLIT ACROSS CORES, AND WHY. Every unit is a sub-millisecond integer
+computation over 2,048 rows or one call into the one library the adapter
+loaded; starting worker processes would cost more than the whole check.
 """
 from __future__ import annotations
 
@@ -106,7 +90,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "bindings"))
+sys.path.insert(0, str(ROOT / "python_capi"))
 
 N_ROWS = 2048                 # the lane's row count, and the lane's fixture
 SPLITS = (2, 3, 5, 7)         # the lane hashes 3 and 5; 2 and 7 reach the
@@ -121,11 +105,25 @@ def _load_identity_break():
     return module
 
 
-class _FoldReg:
-    _estimator_type = "regressor"
+# --------------------------------------------------------------------------
+# the product, normalized to plain lists
+# --------------------------------------------------------------------------
 
-    def get_params(self, deep=False):
-        return {}
+def our_folds(ms, labels, n_splits, classifier):
+    """The product's default folds as `[(train, test), ...]` of int lists."""
+    return [([int(i) for i in train], [int(i) for i in test])
+            for train, test in ms.default_folds(labels, n_splits, classifier=classifier)]
+
+
+def our_tests(ms, labels, n_splits, classifier):
+    return [test for _, test in our_folds(ms, labels, n_splits, classifier)]
+
+
+def splitter_tests(ms, labels, n_splits, classifier, X):
+    """The test folds of the product's KFold / StratifiedKFold splitter."""
+    splitter = (ms.StratifiedKFold if classifier else ms.KFold)(n_splits=n_splits)
+    y = np.asarray(labels)
+    return [sorted(int(i) for i in test) for _, test in splitter.split(X, y)]
 
 
 # --------------------------------------------------------------------------
@@ -186,7 +184,7 @@ def ref_stratified(labels, n_splits, encoding="first-seen"):
 
 
 def ref_folds(labels, n_splits, classifier, encoding="first-seen"):
-    """`(train, test)` per fold, as `_default_folds` yields them."""
+    """`(train, test)` per fold, as the default folds give them."""
     n = len(labels)
     discrete = all(float(v).is_integer() for v in labels) if labels and not isinstance(labels[0], str) else True
     tests = (ref_stratified(labels, n_splits, encoding) if (classifier and discrete)
@@ -317,9 +315,9 @@ def arm_partition(rep, ms, work):
     for name, labels, classifier, _X in work:
         n = len(labels)
         for k in SPLITS:
-            folds = list(fold_ref.default_folds(labels, k, classifier))
-            train = [list(a) for a, _ in folds]
-            test = [list(b) for _, b in folds]
+            folds = our_folds(ms, labels, k, classifier)
+            train = [a for a, _ in folds]
+            test = [b for _, b in folds]
             rep.same("PARTITION", f"{name}/{k}: exactly {k} folds", len(folds), k)
             flat = sorted(i for b in test for i in b)
             rep.same("PARTITION", f"{name}/{k}: the test folds hold every row exactly once",
@@ -339,30 +337,35 @@ def arm_partition(rep, ms, work):
                     worst = max(worst, max(per) - min(per))
                 rep.same("PARTITION", f"{name}/{k}: every class is spread within one fold "
                                       f"(worst spread {worst})", worst <= 1, True)
-            again = [list(b) for _, b in fold_ref.default_folds(labels, k, classifier)]
+            again = our_tests(ms, labels, k, classifier)
             rep.same("PARTITION", f"{name}/{k}: the same arguments give the same assignment",
                      test, again, _show_folds)
 
 
 def arm_reference(rep, ms, work, encoding):
-    """The assignment against an independent recomputation."""
-    for name, labels, classifier, _X in work:
+    """The assignment against an independent recomputation, for the default
+    folds and for the splitter class of the same branch."""
+    for name, labels, classifier, X in work:
         for k in SPLITS:
-            ours = [list(b) for _, b in fold_ref.default_folds(labels, k, classifier)]
-            theirs = [list(b) for _, b in ref_folds(labels, k, classifier, encoding)]
-            rep.same("REFERENCE", f"{name}/{k}: the fold assignment agrees with the "
-                                  f"recomputation ({encoding} encoding)", ours, theirs, _show_folds)
+            theirs = [b for _, b in ref_folds(labels, k, classifier, encoding)]
+            rep.same("REFERENCE", f"{name}/{k}: the default fold assignment agrees with the "
+                                  f"recomputation ({encoding} encoding)",
+                     our_tests(ms, labels, k, classifier), theirs, _show_folds)
+            which = "StratifiedKFold" if classifier else "KFold"
+            rep.same("REFERENCE", f"{name}/{k}: {which}.split agrees with the "
+                                  f"recomputation ({encoding} encoding)",
+                     splitter_tests(ms, labels, k, classifier, X), theirs, _show_folds)
 
 
 def arm_switch(rep, ms, work):
     """Switches that MUST flip. A check whose two sides are always equal is
     the same non-check as a grep that always returns zero."""
     labels = work[0][1]
-    a = [list(b) for _, b in fold_ref.default_folds(labels, 5, True)]
+    a = our_tests(ms, labels, 5, True)
     rep.differ("SWITCH", "a different n_splits gives a different assignment",
-               a, [list(b) for _, b in fold_ref.default_folds(labels, 3, True)])
+               a, our_tests(ms, labels, 3, True))
     rep.differ("SWITCH", "the stratified branch differs from the KFold branch on the same labels",
-               a, [list(b) for _, b in fold_ref.default_folds(labels, 5, False)])
+               a, our_tests(ms, labels, 5, False))
     moved = list(labels)
     # Move ONE row across the class boundary, so the label SEQUENCE changes.
     for i, v in enumerate(moved):
@@ -370,21 +373,17 @@ def arm_switch(rep, ms, work):
             moved[i] = moved[0]
             break
     rep.differ("SWITCH", "changing one label moves the stratified assignment",
-               a, [list(b) for _, b in fold_ref.default_folds(moved, 5, True)])
+               a, our_tests(ms, moved, 5, True))
     # THE HOLE, HELD OPEN ON PURPOSE. The KFold branch is a function of
     # len(y) alone, so changing a label must leave it ALONE. If this ever
-    # starts to move, the branch began reading something it never read and
-    # the lane's docstring is stale.
+    # starts to move, the branch began reading something it never read.
     rep.same("SWITCH", "the KFold branch is unmoved by a changed label (a function of "
                        "len(y) alone, the lane's documented hole)",
-             [list(b) for _, b in fold_ref.default_folds(labels, 5, False)],
-             [list(b) for _, b in fold_ref.default_folds(moved, 5, False)], _show_folds)
+             our_tests(ms, labels, 5, False), our_tests(ms, moved, 5, False), _show_folds)
 
 
-def arm_order(rep, ms, work, rng):
+def arm_order(rep, ms, ml, work, rng):
     """What the assignment pins and what only `split_descriptor` pins."""
-    from mojolearn import LogisticRegression
-
     name, labels, _classifier, X = work[0]
     n = len(labels)
     # A permutation that keeps the LABEL SEQUENCE: rotate the rows of each
@@ -401,8 +400,8 @@ def arm_order(rep, ms, work, rng):
     rep.same("ORDER", f"{name}: the rotation preserves the label sequence",
              moved_labels, labels)
 
-    before = [list(b) for _, b in fold_ref.default_folds(labels, 5, True)]
-    after = [list(b) for _, b in fold_ref.default_folds(moved_labels, 5, True)]
+    before = our_tests(ms, labels, 5, True)
+    after = our_tests(ms, moved_labels, 5, True)
     rep.same("ORDER", f"{name}: the fold INDICES do not move under it "
                       "(the lane's finding, held open on purpose)", before, after, _show_folds)
 
@@ -412,9 +411,9 @@ def arm_order(rep, ms, work, rng):
                _sha(*[Xp[np.asarray(b)] for b in after]))
 
     y = np.ascontiguousarray(np.asarray(labels, dtype=np.int32))
-    # Exact native classifier metadata only: no fitting, RNG consumption or
-    # descriptor field depends on this estimator's parameters or identity.
-    classifier = LogisticRegression(numeric_mode="identical")
+    # A classifier for its default-fold kind only: nothing is fitted, and no
+    # descriptor field depends on this estimator's parameters.
+    classifier = ml.LogisticRegression(numeric_mode="identical")
     d0 = ms.split_descriptor(X, y, estimator=classifier, cv=5)
     d1 = ms.split_descriptor(Xp, y, estimator=classifier, cv=5)
     rep.same("ORDER", f"{name}: split_descriptor reproduces its own sha256",
@@ -433,15 +432,15 @@ def arm_order(rep, ms, work, rng):
 
 
 def arm_encoding(rep, ms, work):
-    """Which class encoding we implement, measured rather than assumed."""
+    """Which class encoding the product implements, measured rather than assumed."""
     disagreeing = []
     for name, labels, classifier, _X in work:
         if not classifier:
             continue
         for k in SPLITS:
-            ours = [list(b) for _, b in fold_ref.default_folds(labels, k, True)]
-            first_seen = [list(b) for _, b in ref_folds(labels, k, True, "first-seen")]
-            in_sorted = [list(b) for _, b in ref_folds(labels, k, True, "sorted")]
+            ours = our_tests(ms, labels, k, True)
+            first_seen = [b for _, b in ref_folds(labels, k, True, "first-seen")]
+            in_sorted = [b for _, b in ref_folds(labels, k, True, "sorted")]
             which = []
             if ours == first_seen:
                 which.append("first-seen")
@@ -465,7 +464,7 @@ def arm_encoding(rep, ms, work):
         if not classifier:
             continue
         for k in (3, 5):
-            ours = [list(b) for _, b in fold_ref.default_folds(labels, k, True)]
+            ours = our_tests(ms, labels, k, True)
             sk = [sorted(int(i) for i in b) for _, b in
                   StratifiedKFold(n_splits=k, shuffle=False).split(np.zeros((len(labels), 1)),
                                                                    np.asarray(labels))]
@@ -486,17 +485,14 @@ def main(argv=None, out=sys.stdout):
     parser.add_argument("--only", default="", help="comma separated arm names")
     args = parser.parse_args(argv)
 
-    global fold_ref
-    from mojolearn import model_selection as ms
-    # the Python fold reference (moved out of the runtime module, lane py-runtime-b)
-    from mojolearn.tests import _fold_reference as fold_ref
+    import mojolearn_capi as ml
+    from mojolearn_capi import model_selection as ms
 
-    identity_break = _load_identity_break()
-    work = cases(identity_break)
+    work = cases(_load_identity_break())
     rep = Report(out)
     rng = np.random.default_rng(20260916)
     print(f"cross_val_folds_oracle_check: {len(work)} label sequences, splits {SPLITS}, "
-          f"reference encoding {args.encoding!r}, "
+          f"reference encoding {args.encoding!r}, library {ml.column()}, "
           f"MOJOLEARN_FOLD_ORDER_SABOTAGE="
           f"{os.environ.get('MOJOLEARN_FOLD_ORDER_SABOTAGE', '')!r} "
           f"MOJOLEARN_HOST_ALLOW_SABOTAGE="
@@ -505,7 +501,7 @@ def main(argv=None, out=sys.stdout):
     arms = [("PARTITION", lambda: arm_partition(rep, ms, work)),
             ("REFERENCE", lambda: arm_reference(rep, ms, work, args.encoding)),
             ("SWITCH", lambda: arm_switch(rep, ms, work)),
-            ("ORDER", lambda: arm_order(rep, ms, work, rng)),
+            ("ORDER", lambda: arm_order(rep, ms, ml, work, rng)),
             ("ENCODING", lambda: arm_encoding(rep, ms, work))]
     wanted = set(filter(None, args.only.split(",")))
     for name, run in arms:
@@ -528,7 +524,7 @@ def main(argv=None, out=sys.stdout):
         for line in rep.failures:
             print(f"  {line}", file=out)
         return 1
-    print("\nOK: the invariants hold and the assignment agrees with the recomputation", file=out)
+    print("\nOK: the invariants hold and the product's assignment agrees with the recomputation", file=out)
     return 0
 
 

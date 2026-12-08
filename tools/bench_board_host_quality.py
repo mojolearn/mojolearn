@@ -1,7 +1,6 @@
 """Untimed, own-implementation host references for opponent-free boards."""
 import json
 import os
-import re
 from pathlib import Path
 import subprocess
 import sys
@@ -37,30 +36,10 @@ def compare(actual, reference):
     return {'relative_error_vs_own_host': max(errors)}
 
 
-# The two refusals a host reference prints when the race job built no host twin for a binding it loads
-# (bindings/mojolearn/_backend.py load_host_module: "<dir>/_mojolearn_<x>_host.so is not built. Build it with
-# bindings/build_<x>_host.sh"; _no_cpu_implementation: "no host binding covers _mojolearn_<x>").
-# The base binding `_mojolearn` is covered too ("no host binding covers _mojolearn;"): a layer constructor draws its
-# init through `_buffer.InitStream` -> `_mojolearn.uniform_init_f32`, which the CPU vendor serves from
-# `_mojolearn_core_host` (host_surface family "core"). Until 2026-10-12 the regex required `_mojolearn_<x>`, so that
-# refusal named nothing, the box never built the core twin, and resnet-block's reference failed on every run
-# (nv2 v0140, amd a1721: "Own host reference failed (... no GPU set is loaded, on request (flat layout))").
-_NOT_BUILT_RE = re.compile(r'(_mojolearn_[A-Za-z0-9_]+?_host)\.so is not built')
-_NO_COVER_RE = re.compile(r'no host binding covers (_mojolearn(?:_[A-Za-z0-9_]+)?)\b')
-_HOST_SURFACE = Path(__file__).resolve().parent.parent / 'bindings' / 'mojolearn' / 'host_surface.py'
-
-
-def _routed_host_bindings():
-    """Device binding name -> host twin basename (bindings/mojolearn/host_surface.py routed_modules, loaded by path:
-    the table `_backend._HOST_MODULES` routes a CPU-only install through). Empty when the file cannot be loaded."""
-    try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('bbhq_host_surface', _HOST_SURFACE)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return dict(module.routed_modules())
-    except Exception:  # noqa: BLE001  (a tree without the manifest falls back to <name>_host)
-        return {}
+# (2026-12-08, lane old-python-tools: the host-twin machinery -- the refusal regexes, host_surface routing and
+# missing_host_bindings, which named bindings/build_<x>_host.sh for the box to build -- is deleted with the old
+# package's doors. The own-host reference is the same adapter on the CPU core library, `mojolearn_core`.)
+HOST_LIBRARY = 'mojolearn_core'
 
 
 def failure_line(log_path, width=300):
@@ -79,54 +58,24 @@ def failure_line(log_path, width=300):
     return (lines[-1] if lines else 'host.log empty')[:width]
 
 
-def missing_host_bindings(log_path):
-    """Host binding basenames (`_mojolearn_<x>_host`) a failed reference could not load, in log order.
-
-    Text matching on our own refusal messages only; no data is read. The race prints one
-    `needs bindings/mojolearn/host/<basename>.so` line per name, the line the lq box job's retry loop
-    (overlay_race_job2.sh) reads to build `bindings/build_<x>_host.sh` and race again."""
-    try:
-        text = Path(log_path).read_text(errors='replace')
-    except OSError:
-        return []
-    out = []
-    for m in _NOT_BUILT_RE.finditer(text):
-        if m.group(1) not in out:
-            out.append(m.group(1))
-    routed = _routed_host_bindings() if _NO_COVER_RE.search(text) else {}
-    for m in _NO_COVER_RE.finditer(text):
-        name = routed.get(m.group(1)) or m.group(1) + '_host'
-        if name not in out:
-            out.append(name)
-    return out
-
-
 class ScorerUnavailable(RuntimeError):
     """The own-host reference (this lane's quality scorer) cannot run: the race is refused before any timing."""
 
 
 def _child_env():
-    env = dict(os.environ, MOJOLEARN_VENDOR='cpu', MOJOLEARN_NUMERIC_MODE='identical')
+    # the CPU column: the adapter on the CPU core library, identical (python_capi/README.md MOJOLEARN_LIB_NAME)
+    env = dict(os.environ, MOJOLEARN_LIB_NAME=HOST_LIBRARY, MOJOLEARN_NUMERIC_MODE='identical')
     for key in ('PYTHONPATH',
                 'MOJOLEARN_GPU_ARCH', 'MOJOLEARN_BOARD_ARTIFACT_MANIFEST', 'MOJOLEARN_BOARD_RECEIPTS'):
         env.pop(key, None)
-    # The race tree imports mojolearn through PYTHONPATH (not an installed wheel), so the host child gets the parent's
-    # package root back, and only that (2026-10-09: every optimizer cell on AMD a1141 failed 'No module named mojolearn').
+    # The race tree imports the adapter through PYTHONPATH (not an installed wheel), so the host child gets the
+    # parent's package root back, and only that (2026-10-09: every optimizer cell on AMD a1141 failed 'No module
+    # named mojolearn'). The library directory (MOJOLEARN_LIB_DIR) is inherited as it is.
     import importlib.util
-    spec = importlib.util.find_spec('mojolearn')
+    spec = importlib.util.find_spec('mojolearn_capi')
     if spec is not None and spec.origin:
         package = Path(spec.origin).resolve().parent
         env['PYTHONPATH'] = str(package.parent)
-        # The installed Linux wheel's host reference imports a host binding
-        # before the GPU loader opens bundled runtime libraries. On 0.8.62 this
-        # failed with missing libKGENCompilerRTShared.so (AMD full measurement
-        # 20261027-r2, retained host-quality/host.log). Give this untimed testing
-        # subprocess the wheel's own library directory at process startup.
-        libraries = package / '.libs'
-        if sys.platform.startswith('linux') and libraries.is_dir():
-            env['LD_LIBRARY_PATH'] = os.pathsep.join(
-                [str(libraries)] + [p for p in env.get('LD_LIBRARY_PATH', '').split(os.pathsep)
-                                   if p and p != str(libraries)])
     return env
 
 
@@ -156,7 +105,7 @@ def reference(lane, inputs, python, directory, timeout, *, fit_calls=1):
         proof = json.loads(receipt.read_text())
     except (OSError, ValueError) as error:
         raise ScorerUnavailable('Missing own host reference provenance (%r)' % (error,))
-    if proof.get('vendor') != 'cpu' or proof.get('numeric_mode') != 'identical' or not proof.get('bindings'):
+    if proof.get('vendor') != 'cpu' or proof.get('numeric_mode') != 'identical' or not proof.get('library'):
         raise ScorerUnavailable('Missing own host reference provenance')
     with np.load(ref, allow_pickle=False) as saved:
         return {key: saved[key] for key in saved.files}, str(receipt)
@@ -206,27 +155,6 @@ TORCH_REFERENCE_METRICS = ('rel_fro_vs_torch_eager_fp32', 'max_rel_diff_vs_torch
                            'optimizer_update_error_vs_torch_fp32')
 
 
-def host_binding_artifacts(modules=None):
-    """Hash actual loaded files, including the host loader's private aliases."""
-    import hashlib
-    modules = sys.modules if modules is None else modules
-    rows = []
-    for name, module in list(modules.items()):
-        filename = getattr(module, '__file__', None)
-        if not filename:
-            continue
-        path = Path(filename).resolve()
-        if not path.name.startswith('_mojolearn') or path.suffix != '.so':
-            continue
-        if not path.name.endswith('_host.so'):
-            raise RuntimeError('Reference loaded a non-host binding: ' + str(path))
-        rows.append({'module': name, 'file': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
-                     'size': path.stat().st_size, 'artifact_source_commit': 'unverified'})
-    if not rows:
-        raise RuntimeError('Reference loaded no host binding')
-    return sorted(rows, key=lambda row: row['module'])
-
-
 def run_reference(runner, fit_calls):
     """Replay the same warmup/sample history for stateful in-place calls."""
     if isinstance(fit_calls, bool) or not isinstance(fit_calls, int) or fit_calls < 1:
@@ -239,19 +167,20 @@ def run_reference(runner, fit_calls):
 
 def main():
     import numpy as np
-    import mojolearn as ml
+    import mojolearn_capi as ml
     import bench_board_algos as board
     lane, data, output, receipt = sys.argv[1:5]
     fit_calls = int(sys.argv[5]) if len(sys.argv) > 5 else 1
-    if ml.vendor() != 'cpu' or ml.numeric_mode() != 'identical':
-        raise RuntimeError('Reference must use our explicit IDENTICAL host column')
+    column = ml.column()
+    if column['vendor'] != 'cpu' or column['numeric_mode'] != 'identical':
+        raise RuntimeError('Reference must use our explicit IDENTICAL host column (loaded %r)' % (column,))
     with np.load(data, allow_pickle=False) as saved:
         inputs = {key: saved[key] for key in saved.files}
     runner = board.build(lane, 'ours', inputs)
     np.savez(output, **run_reference(runner, fit_calls))
-    bindings = host_binding_artifacts()
-    Path(receipt).write_text(json.dumps({'vendor': ml.vendor(), 'numeric_mode': ml.numeric_mode(),
-                                        'lane': lane, 'bindings': bindings, 'timed': False, 'fit_calls': fit_calls}, indent=2) + '\n')
+    Path(receipt).write_text(json.dumps({'vendor': column['vendor'], 'numeric_mode': column['numeric_mode'],
+                                        'library': column.get('library'), 'core_version': ml.core_version(),
+                                        'lane': lane, 'timed': False, 'fit_calls': fit_calls}, indent=2) + '\n')
 
 
 if __name__ == '__main__':

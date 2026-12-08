@@ -1217,20 +1217,22 @@ def _load_mamba_corpus():
 # ---------------------------------------------------------------------------
 
 def byte_stream():
-    """The installed mojolearn package's .py sources, sorted, concatenated.
-    find_spec locates the package WITHOUT importing it (no binding loads in
-    the conductor)."""
-    spec = importlib.util.find_spec("mojolearn")
+    """The installed adapter package's (mojolearn_capi) .py sources, sorted, concatenated.
+    find_spec locates the package WITHOUT importing it (no library loads in
+    the conductor). (2026-12-08, lane old-python-tools: the corpus was the old
+    package's sources; it is the shipped adapter's now, so its bytes and hash
+    change: the stored cells name the corpus sha256 they ran on.)"""
+    spec = importlib.util.find_spec("mojolearn_capi")
     roots = list(spec.submodule_search_locations) if spec and spec.submodule_search_locations else []
-    source = "installed mojolearn package .py sources, sorted by path, concatenated"
+    source = "installed mojolearn_capi package .py sources, sorted by path, concatenated"
     if not roots:
-        # Opponent-only environments need the byte fixture, not our GPU binding.
+        # Opponent-only environments need the byte fixture, not our library.
         # Use this checkout's frozen sources and retain their hash/provenance.
-        checkout = os.path.join(REPO, "bindings", "mojolearn")
+        checkout = os.path.join(REPO, "python_capi", "mojolearn_capi")
         if not os.path.isfile(os.path.join(checkout, "__init__.py")):
-            raise SystemExit("bench_board_neural: no installed or checkout mojolearn byte corpus in %s" % sys.executable)
+            raise SystemExit("bench_board_neural: no installed or checkout mojolearn_capi byte corpus in %s" % sys.executable)
         roots = [checkout]
-        source = "repository mojolearn package .py sources, sorted by path, concatenated"
+        source = "repository mojolearn_capi package .py sources, sorted by path, concatenated"
     root = roots[0]
     files = sorted(glob.glob(os.path.join(root, "**", "*.py"), recursive=True))
     raw = b"".join(open(f, "rb").read() for f in files)
@@ -1739,10 +1741,16 @@ def _ours_mode():
     return want
 
 
+_OURS = []
+
+
 def _ours_module():
+    """The shipped adapter over the C library (`mojolearn_capi`), once per worker process before any clock, on the
+    core library of this worker's mode (classical_two_datasets._ours_module; 2026-12-08, lane old-python-tools)."""
     _ours_mode()
-    import mojolearn
-    return mojolearn
+    if not _OURS:
+        _OURS.append(_load("classical_two_datasets")._ours_module())
+    return _OURS[0]
 
 
 def _ours_info(ml, module_path, mode_used, device="gpu"):
@@ -1753,7 +1761,7 @@ def _ours_info(ml, module_path, mode_used, device="gpu"):
             "module_path": module_path, "pre_clock_fit": False,
             "input_home": "host"}
     try:
-        info["vendor_used"] = ml.vendor()
+        info["vendor_used"] = ml.column()["vendor"]
     except Exception as exc:  # noqa: BLE001
         info["vendor_used"] = "unavailable (%r)" % (exc,)
     if mode_used != want:
@@ -1772,9 +1780,9 @@ def _mode_of(obj, ml):
     if callable(fn):
         try:
             return fn()
-        except Exception:  # noqa: BLE001  (an *Inference class holds the host binding)
+        except Exception:  # noqa: BLE001
             pass
-    return ml.numeric_mode()
+    return ml.column()["numeric_mode"]
 
 
 def _lane_params(lane):
@@ -2123,14 +2131,8 @@ def _neural_ab_receipt(runner, config, executed=False):
     return receipt
 
 
-#: lane flag-native-dispatch-gate (2026-11-15): the fields a neural model or
-#: block holds that name the route its scored call took. Native descriptor
-#: dispatch is the one form (its B arm -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF
-#: was deleted 2026-11-23): a connected provider field proves the native route,
-#: None the non-identical by-name route.
-_NEURAL_ROUTE_PRESENT = ("_native_primitives", "_resident_handle", "_native_block_provider_cache",
-                         "_native_mamba_block_provider_cache", "_native_mamba_state", "_native_session",
-                         "_prefill_session")
+# (2026-12-08, lane old-python-tools: _NEURAL_ROUTE_PRESENT, the old package's private provider fields read back as
+# the route a call took, is deleted with those doors; every call of the adapter is one call into the core library.)
 
 
 def _route_suffix(route):
@@ -2155,17 +2157,7 @@ def neural_route(runner):
         model = getattr(runner, "model", None)
     if model is None:
         return None
-    try:
-        fields = vars(model)
-    except TypeError:
-        return {"error": "no field dictionary on %s" % type(model).__name__}
-    route = {"class": type(model).__name__}
-    for name in _NEURAL_ROUTE_PRESENT:
-        if name in fields:
-            route[name.lstrip("_") + "_connected"] = fields[name] is not None
-    blocks = fields.get("_blocks")
-    if blocks:
-        route["layers"] = [neural_route(type("_Layer", (), {"block": block})()) for block in blocks]
+    route = {"class": type(model).__name__, "route": "core library (one C call per public call)"}
     if getattr(runner, "decode_session", None) is not None:
         route["decode_session"] = type(runner.decode_session).__name__
     return route
@@ -2227,7 +2219,7 @@ class OursLM(Ours):
                                                      data_schedule={"fixture": "tools/bench_board_neural.py"},
                                                      device="cpu")
             self.info = _ours_info(ml, getattr(sys.modules[type(self.model).__module__], "__file__",
-                                               None), ml.numeric_mode(), "cpu")
+                                               None), ml.column()["numeric_mode"], "cpu")
             self.info.update(call=LANE_TEXT[lane][0], cls=type(self.model).__name__)
             self.k = 0
             self.losses = []
@@ -2288,31 +2280,23 @@ class OursLM(Ours):
 
 
 def fast_bf16_capability():
-    """Read the actual installed native capability without submitting GPU work."""
+    """Read the loaded core library's capability without submitting GPU work (2026-12-08, lane old-python-tools:
+    asked of the library through the adapter, `linalg.numeric_mode()` and `linalg_fast.has_bf16()`; the old
+    package's binding readback and its private _linalg_impl loader are gone with its doors)."""
     ml = _ours_module()
-    import mojolearn.linalg as linalg
-    from mojolearn import _linalg_impl
-    binding = _linalg_impl._load()
-    getter = getattr(binding, "fast_bf16_available", None)
-    compiled_mode = int(binding.linalg_numeric_mode())
-    enabled = bool(getter()) if getter is not None else False
-    # A binary flag alone is insufficient: an older generic wrapper still
-    # calls require_identical. Verify the actual public entrypoint aliases.
-    aliases = {name: getattr(linalg, name, None) is getattr(binding, native, None)
-               and getattr(binding, native, None) is not None
-               for name, native in (("matmul_bf16", "fast_matmul_bf16"),
-                                    ("to_bf16", "public_fast_to_bf16"),
-                                    ("from_bf16", "public_fast_from_bf16"))}
-    supported = compiled_mode == 0 and enabled and all(aliases.values())
-    module_path = os.path.abspath(binding.__file__)
-    with open(module_path, "rb") as fh:
-        binary_sha256 = hashlib.sha256(fh.read()).hexdigest()
-    return dict(schema="mojolearn.fast-bf16-capability.v1", supported=supported,
-                native_enabled=enabled, compiled_mode=compiled_mode, aliases=aliases,
-                version=getattr(ml, "__version__", None), module_path=module_path,
-                binary_sha256=binary_sha256, gpu_work_submitted=False,
-                reason="native Apple FAST BF16 and generic aliases available" if supported else
-                       "installed binding lacks enabled Apple FAST BF16 or its native generic aliases")
+    linalg, fast = ml.linalg, getattr(ml, "linalg_fast", None)
+    mode = linalg.numeric_mode()
+    enabled = bool(fast.has_bf16()) if fast is not None and hasattr(fast, "has_bf16") else False
+    # the public entry points a FAST bf16 race calls must all be served
+    aliases = {name: callable(getattr(linalg, name, None)) for name in ("matmul_bf16", "to_bf16", "from_bf16")}
+    supported = mode == "fast" and enabled and all(aliases.values())
+    col = ml.column()
+    return dict(schema="mojolearn.fast-bf16-capability.v2", supported=supported,
+                native_enabled=enabled, numeric_mode=mode, aliases=aliases,
+                version=getattr(ml, "__version__", None), library=col.get("library"),
+                gpu_work_submitted=False,
+                reason="FAST BF16 and its public entry points available" if supported else
+                       "the loaded core library lacks FAST BF16 or one of its public entry points")
 
 
 class OursGEMM(Ours):
@@ -2320,7 +2304,7 @@ class OursGEMM(Ours):
         import numpy as np
         self.np = np
         ml = _ours_module()
-        import mojolearn.linalg as linalg
+        linalg = ml.linalg
         self.linalg = linalg
         self.lane = lane
         mode = linalg.numeric_mode()
@@ -2473,7 +2457,7 @@ class OursMLPSessions(Ours):
     """Full saved MLP inputs through the explicit native session operation."""
     def __init__(self, lane, shape, data, runtime):
         import numpy as np
-        from mojolearn import training
+        training = _ours_module().training
         if lane != "mlp-forward":
             raise RuntimeError("REFUSED: MLP sessions require the GPU mlp-forward lane")
         self.np, self.training = np, training
@@ -2487,7 +2471,7 @@ class OursMLPSessions(Ours):
         edges = [j * len(self.x) // count for j in range(count + 1)]
         self.sessions = [self.x[edges[j]:edges[j + 1]] for j in range(count)]
         ml = _ours_module()
-        self.info = _ours_info(ml, training.__file__, ml.numeric_mode(), "gpu")
+        self.info = _ours_info(ml, getattr(training, "__file__", None), ml.column()["numeric_mode"], "gpu")
         self.info.update(call="mojolearn.training.mlp_inference_sessions", operation_scope="complete stateless MLP forward over every saved input row")
         self.record = _ours_record(lane)
         self.neural_ab_runtime = dict(operation="mlp_inference_sessions", session_rows=[len(x) for x in self.sessions],
@@ -2502,7 +2486,7 @@ class OursResidualDropout(Ours):
     """An explicit layer plus VJP; never labeled a full transformer step."""
     def __init__(self, lane, shape, data, runtime):
         import numpy as np
-        from mojolearn import training
+        training = _ours_module().training
         if lane != "transformer-forward":
             raise RuntimeError("REFUSED: residual/dropout uses the complete transformer-forward input fixture")
         self.np, self.training = np, training
@@ -2513,7 +2497,7 @@ class OursResidualDropout(Ours):
                              seed=int(runtime.get("seed", SEED)), stream=int(runtime.get("stream", 0)),
                              offset=int(runtime.get("offset", 0)))
         ml = _ours_module()
-        self.info = _ours_info(ml, training.__file__, ml.numeric_mode(), "gpu")
+        self.info = _ours_info(ml, getattr(training, "__file__", None), ml.column()["numeric_mode"], "gpu")
         self.info.update(call="residual_dropout + residual_dropout_backward",
                          operation_scope="complete explicit residual/dropout layer and VJP; not a transformer block or model")
         self.record = {"__library__": "mojolearn", **self.settings}
@@ -2693,7 +2677,7 @@ class OursFit(Ours):
             if lane == "rnn-fit":
                 readback["nonlinearity"] = g["nonlinearity"]
         self.cls = cls
-        self.info = _ours_info(ml, getattr(sys.modules[cls.__module__], "__file__", None), ml.numeric_mode(), "gpu")
+        self.info = _ours_info(ml, getattr(sys.modules[cls.__module__], "__file__", None), ml.column()["numeric_mode"], "gpu")
         self.info.update(call=LANE_TEXT[lane][0], fit_rows=int(self.Xtr.shape[0]), held_out_rows=int(self.Xte.shape[0]),
                          training_path=("the autograd tape (MLPClassifier's default since 9542fadae)" if lane == "mlp-fit"
                                         else "the autograd tape (mojolearn.Sequential)" if MODEL_OF[lane] in ("tapefit", "seqfit")
@@ -2819,7 +2803,7 @@ class OursOpsStep(Ours):
         d_in, hidden = (int(v) for v in self.p0[0].shape)
         classes = int(self.p0[2].shape[1])
         self.info = _ours_info(ml, getattr(sys.modules[ops.Session.__module__], "__file__", None),
-                               ml.numeric_mode(), "gpu")
+                               ml.column()["numeric_mode"], "gpu")
         self.info.update(call=LANE_TEXT[lane][0], session="one Session(record=True) per worker; free + reset "
                          "at the start of every round, inside the clock",
                          update="SGD in place on the device: Session.step(optimizer('sgd', lr), params)")
@@ -2899,7 +2883,7 @@ class OursProgramRun(Ours):
         d_in, hidden = (int(v) for v in self.p0[0].shape)
         classes = int(self.p0[2].shape[1])
         self.info = _ours_info(ml, getattr(sys.modules[ops.Session.__module__], "__file__", None),
-                               ml.numeric_mode(), "gpu")
+                               ml.column()["numeric_mode"], "gpu")
         self.info.update(call=LANE_TEXT[lane][0], words_equal_eager=True,
                          timed=("the eager session, one call per operation (A/B operation program_eager)"
                                 if self.eager else "Program.run, one call"),
@@ -3121,16 +3105,16 @@ class OursGenerate(Ours):
         self.dm = DeviceMemory()
         ml = _ours_module()
         self.ml = ml
-        try:
-            from mojolearn.models import CausalLM, HFConfig, plan_for
-        except ImportError as exc:
-            raise ImportError("REFUSED: %s races mojolearn.models.CausalLM; this mojolearn (%s) has no models "
-                              "module (%r)" % (lane, getattr(ml, "__version__", "?"), exc))
+        models = getattr(ml, "models", None)
+        if models is None:
+            raise ImportError("REFUSED: %s races mojolearn.models.CausalLM; this mojolearn_capi (%s) has no models "
+                              "module" % (lane, getattr(ml, "__version__", "?")))
+        CausalLM, HFConfig, plan_for = models.CausalLM, models.HFConfig, models.plan_for
         self.CausalLM = CausalLM
         self.ids, self.n_new, self.ckpt_dir, self.key = _gen_inputs(np, data)
         plan = plan_for(HFConfig.from_json(self.ckpt_dir))     # refuses an unsupported checkpoint by name
         self.lm, self.resident, self.first, self.out, self.timing = None, None, None, None, None
-        self.info = _ours_info(ml, getattr(sys.modules[CausalLM.__module__], "__file__", None), ml.numeric_mode(),
+        self.info = _ours_info(ml, getattr(sys.modules[CausalLM.__module__], "__file__", None), ml.column()["numeric_mode"],
                                "gpu")
         self.info.update(call=LANE_TEXT[lane][0], checkpoint_dir=self.ckpt_dir, model_type=plan.model_type,
                          device_memory=self.dm.method(),
@@ -5871,8 +5855,10 @@ def _worker_env(arm):
     if arm in OUR_ARMS:
         # ours-fast fast; ours the board's mode (identical, or fast on a fast-only board off Apple)
         env["MOJOLEARN_NUMERIC_MODE"] = ctd.ours_arm_mode(arm)
+        # the core library of that mode, through the shipped adapter (python_capi/README.md)
+        env["MOJOLEARN_LIB_NAME"] = ctd.ours_library_name(env["MOJOLEARN_NUMERIC_MODE"], env)
         if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
-            tree = os.path.join(REPO, "bindings")
+            tree = os.path.join(REPO, "python_capi")
             env["PYTHONPATH"] = tree + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     return env
 
@@ -6406,8 +6392,8 @@ def build_parser():
                         % (LM_CKPT_ENV, LM_CKPT_DEFAULT))
     r.add_argument("--keep-outputs", action="store_true",
                    help="keep every arm's saved outputs as <out>/<lane>-<data>-<arm>.outputs.npz "
-                        "(y for a forward lane, losses for a train lane): tools/afn_ab.sh's judge "
-                        "compares two builds from these")
+                        "(y for a forward lane, losses for a train lane), so two builds can be "
+                        "compared from these")
     w = sub.add_parser("worker")
     w.add_argument("--params-only", action="store_true",
                    help="construct/read settings and exit without accepting any rounds")

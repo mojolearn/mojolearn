@@ -15,11 +15,12 @@ rule wants at least 5 seeds on at least 2 datasets; ANDREW'S ONE-SEED DEFAULT
 `compare --min-seeds 1`, or `pair` on two runs), because every A/B runs once
 and the paired rule below degenerates to its tolerance terms at n = 1.
 
-WHICH PACKAGE IT JUDGES. Every subcommand that imports mojolearn puts ONE
-package directory first on sys.path: `--package-dir DIR` (DIR holds
-`mojolearn/`), else $MOJOLEARN_NFQ_PACKAGE_DIR, else this checkout's python/.
-A judge of a particular build (tools/afn_ab.sh: arm A, then arm B) installs
-that build's .so into the package it names and runs the subcommand twice.
+WHICH LIBRARY IT JUDGES. Every subcommand that imports the product puts ONE
+adapter directory first on sys.path: `--package-dir DIR` (DIR holds
+`mojolearn_capi/`), else $MOJOLEARN_NFQ_PACKAGE_DIR, else this checkout's
+python_capi/. The core library judged is the one MOJOLEARN_LIB_DIR /
+MOJOLEARN_LIB_NAME load (a fast and an identical library: run the subcommand
+once per library).
 
 Subcommands (each writes one JSON; `compare` reads a directory of them):
 
@@ -63,14 +64,15 @@ SCHEMA = "mojolearn.neural-fast-quality.v1"
 
 
 def package_dir(args):
-    """The directory whose `mojolearn/` this process judges (see the module
-    docstring): --package-dir, $MOJOLEARN_NFQ_PACKAGE_DIR, else ROOT/python."""
+    """The directory whose `mojolearn_capi/` adapter this process imports (see the module docstring):
+    --package-dir, $MOJOLEARN_NFQ_PACKAGE_DIR, else ROOT/python_capi. The core library it drives is
+    MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME (python_capi/README.md)."""
     d = getattr(args, "package_dir", None) or os.environ.get("MOJOLEARN_NFQ_PACKAGE_DIR") \
-        or str(ROOT / "bindings")
+        or str(ROOT / "python_capi")
     d = str(Path(d).expanduser().resolve())
-    if not (Path(d) / "mojolearn" / "__init__.py").is_file():
-        sys.exit(f"neural_fast_quality: {d} holds no mojolearn package (--package-dir / "
-                 "MOJOLEARN_NFQ_PACKAGE_DIR names the directory that contains mojolearn/)")
+    if not (Path(d) / "mojolearn_capi" / "__init__.py").is_file():
+        sys.exit(f"neural_fast_quality: {d} holds no mojolearn_capi package (--package-dir / "
+                 "MOJOLEARN_NFQ_PACKAGE_DIR names the directory that contains mojolearn_capi/)")
     return d
 
 
@@ -119,20 +121,76 @@ def _llama64(x, w, nh, eps=1e-6, theta=10000.0):
     return x + ((g / (1 + np.exp(-g))) * (h @ f["up_proj.weight"].T)) @ f["down_proj.weight"].T
 
 
+def _f32(path, shape):
+    import numpy as np
+    return np.fromfile(path, dtype="<f4").reshape(shape)
+
+
+# The corpus weight readers (formerly imported from the old package's tests/test_mamba_surface.py; the old Python
+# is not run, so the fixture readers live here): the tensors of one committed case directory, by name and shape.
+def _m1_weights(case_dir, dm):
+    di, r = 2 * dm, (dm + 15) // 16
+    j = os.path.join
+    return {"norm.weight": _f32(j(case_dir, "norm.weight.f32"), (dm,)),
+            "in_proj.weight": _f32(j(case_dir, "in_proj.weight.f32"), (2 * di, dm)),
+            "conv1d.weight": _f32(j(case_dir, "conv1d.weight.f32"), (di, 1, 4)),
+            "conv1d.bias": _f32(j(case_dir, "conv1d.bias.f32"), (di,)),
+            "x_proj.weight": _f32(j(case_dir, "x_proj.weight.f32"), (r + 32, di)),
+            "dt_proj.weight": _f32(j(case_dir, "dt_proj.weight.f32"), (di, r)),
+            "dt_proj.bias": _f32(j(case_dir, "dt_proj.bias.f32"), (di,)),
+            "A_log": _f32(j(case_dir, "A_log.f32"), (di, 16)),
+            "D": _f32(j(case_dir, "D.f32"), (di,)),
+            "out_proj.weight": _f32(j(case_dir, "out_proj.weight.f32"), (dm, di))}
+
+
+def _m2_weights(case_dir, dm):
+    di = 2 * dm
+    h = di // 64
+    cd = di + 256
+    dip = 2 * di + 256 + h
+    j = os.path.join
+    return {"block_norm.weight": _f32(j(case_dir, "block_norm.weight.f32"), (dm,)),
+            "in_proj.weight": _f32(j(case_dir, "in_proj.weight.f32"), (dip, dm)),
+            "conv1d.weight": _f32(j(case_dir, "conv1d.weight.f32"), (cd, 1, 4)),
+            "conv1d.bias": _f32(j(case_dir, "conv1d.bias.f32"), (cd,)),
+            "dt_bias": _f32(j(case_dir, "dt_bias.f32"), (h,)),
+            "A_log": _f32(j(case_dir, "A_log.f32"), (h,)),
+            "D": _f32(j(case_dir, "D.f32"), (h,)),
+            "norm.weight": _f32(j(case_dir, "norm.weight.f32"), (di,)),
+            "out_proj.weight": _f32(j(case_dir, "out_proj.weight.f32"), (dm, di))}
+
+
+def _m3_weights_corpus(case_dir, dm):
+    di = 2 * dm
+    h = di // 64
+    dip = 2 * di + 256 + 3 * h + 32
+    j = os.path.join
+    return {"block_norm.weight": _f32(j(case_dir, "block_norm.weight.f32"), (dm,)),
+            "in_proj.weight": _f32(j(case_dir, "in_proj.weight.f32"), (dip, dm)),
+            "dt_bias": _f32(j(case_dir, "dt_bias.f32"), (h,)),
+            "B_norm.weight": _f32(j(case_dir, "B_norm.weight.f32"), (128,)),
+            "C_norm.weight": _f32(j(case_dir, "C_norm.weight.f32"), (128,)),
+            "B_bias": _f32(j(case_dir, "B_bias.f32"), (h, 128)),
+            "C_bias": _f32(j(case_dir, "C_bias.f32"), (h, 128)),
+            "D": _f32(j(case_dir, "D.f32"), (h,)),
+            "out_proj.weight": _f32(j(case_dir, "out_proj.weight.f32"), (dm, di))}
+
+
 def cmd_blocks(args):
     import numpy as np
-    env = os.environ.get("MOJOLEARN_NUMERIC_MODE", "").lower()
-    if env != args.mode:
-        sys.exit(f"neural_fast_quality blocks: MOJOLEARN_NUMERIC_MODE={env!r} but --mode {args.mode}")
     sys.path.insert(0, package_dir(args))
-    sys.path.insert(0, str(ROOT / "bindings" / "mojolearn" / "tests"))
-    from mojolearn import Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
-    import test_mamba_surface as tm
+    import mojolearn_capi as ml
+    from mojolearn_capi import Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
+    # The mode is the loaded core library's (MOJOLEARN_LIB_NAME=mojolearn_core_<target>_<mode>), read back.
+    got = ml.column()["numeric_mode"]
+    if got != args.mode:
+        sys.exit(f"neural_fast_quality blocks: the loaded core library ({ml.column()['library']}) is {got!r} "
+                 f"but --mode {args.mode}")
     cases = []
     root = ROOT / "checks" / "native_tests" / "fixtures" / "mamba"
-    fams = [("mamba1", root, Mamba1Block, tm.m1_weights, "block.out"),
-            ("mamba2", root / "mamba2", Mamba2Block, tm.m2_weights, "residual.out"),
-            ("mamba3", root / "mamba3", Mamba3Block, tm.m3_weights_corpus, "residual.out")]
+    fams = [("mamba1", root, Mamba1Block, _m1_weights, "block.out"),
+            ("mamba2", root / "mamba2", Mamba2Block, _m2_weights, "residual.out"),
+            ("mamba3", root / "mamba3", Mamba3Block, _m3_weights_corpus, "residual.out")]
     for fam, d, cls, weights_of, stage in fams:
         for case in sorted(p for p in d.iterdir() if (p / "manifest.json").is_file()):
             m = json.loads((case / "manifest.json").read_text())
@@ -152,7 +210,7 @@ def cmd_blocks(args):
                 if "dt_limit" in m:
                     kw["dt_limit"] = tuple(float(v["value"]) for v in m["dt_limit"])
                 blk = cls(weights_of(str(case), dm), **kw)
-                x = tm.f32(str(case / "x.f32"), (B, L, dm))
+                x = _f32(str(case / "x.f32"), (B, L, dm))
                 y = np.asarray(blk.forward(x, blk.allocate_state(B)), dtype=np.float64).reshape(-1)
             except Exception as exc:  # recorded, never a pass
                 cases.append(dict(rec, error=repr(exc)[:300]))
@@ -332,8 +390,8 @@ def main():
     for name, p in sub.choices.items():
         if name == "blocks":
             p.add_argument("--package-dir", default=None,
-                           help="directory that contains the mojolearn/ package to judge "
-                                "(default $MOJOLEARN_NFQ_PACKAGE_DIR, else this checkout's python/)")
+                           help="directory that contains the mojolearn_capi/ adapter to import "
+                                "(default $MOJOLEARN_NFQ_PACKAGE_DIR, else this checkout's python_capi/)")
     args = ap.parse_args()
     if args.cmd == "compare":
         return cmd_compare(args)
