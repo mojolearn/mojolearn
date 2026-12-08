@@ -93,9 +93,10 @@ THE RULES
     11: the open-region count was process-wide, so a split opened by one C
     caller made every other caller's top-level split run serially). A thread's
     own mark says whether it runs a pool task; `_record` and `_take` read a
-    mark above 1 as a record. The table's REGION word (`_REGIONS_AT`) is no
-    longer stepped or read; it stays in the layout so the slot keeps its name
-    and version.
+    mark above 1 as a record. The table's former REGION word is now the SPLIT
+    BUDGET (`_BUSY_AT`, lane host-par): the threads the process's open host
+    splits occupy, claimed and given back by `device_work_split_claim` /
+    `_release` (same place, so the slot keeps its layout, name and version).
 
 Serial by nature: the device's queue is the resource it guards.
 """
@@ -122,11 +123,16 @@ comptime _PLANS_AT = DEVICE_WORK_DEVICES * _REC
 comptime _BOUND_AT = _PLANS_AT + 2 * _PLAN_SLOTS
 #: How many records have an owner (host splits read it before any scan).
 comptime _HELD_AT = _BOUND_AT + 1
-#: was core/host_parallel.mojo's process-wide count of open host splits; unused since lane leftovers-a (per-thread
-#: task marks), kept so the table keeps its layout, name and version
-comptime _REGIONS_AT = _HELD_AT + 1
+#: THE SPLIT BUDGET (lane host-par, 2026-12-08): how many threads the process's open host splits occupy right now
+#: (each split counts its caller and its workers; core/host_parallel.mojo `host_parallelize`). A split claims its
+#: threads with one compare-exchange before it starts and gives them back after its join, so N callers side by side
+#: never put more threads to work than the host's worker ceiling. The word was core/host_parallel.mojo's
+#: process-wide count of open splits until lane leftovers-a and has been unused since; it keeps its place, so the
+#: table keeps its layout, name and version. A module built before leftovers-a stepped it by +1 / -1 around each
+#: split: in a mixed process that only makes this one's budget look one thread fuller while such a split runs.
+comptime _BUSY_AT = _HELD_AT + 1
 #: the guests' (and every host task's) pthread key plus one (0: no split has run yet)
-comptime _KEY_AT = _REGIONS_AT + 1
+comptime _KEY_AT = _BUSY_AT + 1
 #: a host task's mark when its split lent no device lock (core/host_parallel.mojo NESTED REGIONS); a lent split's
 #: tasks carry the lent record's address (never 0 or 1)
 comptime DEVICE_WORK_IN_TASK = 1
@@ -342,6 +348,47 @@ def device_work_words() -> Int:
 
 # lane leftovers-a: device_work_region_word removed (the region count is no longer kept: each host task marks its
 # own thread, module note HOST SPLITS)
+
+
+def device_work_split_claim(words: Int, want: Int, limit: Int) -> Int:
+    """Claim up to `want` threads (the caller included) for one host split out of the process budget `limit` (the
+    host's worker ceiling), from the SPLIT BUDGET word of the table at `words` (`device_work_words`). Answers the
+    threads claimed, at least 2; or 1 when fewer than two are free, `want` is below 2 or there is no table, and then
+    nothing was claimed and the split runs on its caller. One load and one uncontended compare-exchange; no lock,
+    no wait (a busy budget is a serial split, never a blocked one). Give the claim back with
+    `device_work_split_release` after the join."""
+    if words == 0 or want < 2:
+        return 1
+    var w = _Words(unsafe_from_address=words) + _BUSY_AT
+    var busy = Atomic.load[ordering=Ordering.ACQUIRE](w)
+    while True:  # driver-loop: retry a compare-exchange another split's claim beat (bounded by the callers)
+        var free = Int(Int64(limit) - busy)
+        var take = min(want, free)
+        if take < 2:
+            return 1
+        var expected = busy
+        if Atomic.compare_exchange[
+            success_ordering=Ordering.SEQUENTIAL,
+            failure_ordering=Ordering.ACQUIRE,
+        ](w, expected, busy + Int64(take)):
+            return take
+        busy = expected
+
+
+def device_work_split_busy(words: Int) -> Int:
+    """The threads the process's open host splits hold right now (0 with no table). For the checks: after every
+    split joined it must read 0 (no claim leaked)."""
+    if words == 0:
+        return 0
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](_Words(unsafe_from_address=words) + _BUSY_AT))
+
+
+@always_inline
+def device_work_split_release(words: Int, taken: Int):
+    """Give back what `device_work_split_claim` answered (1: nothing was claimed)."""
+    if words == 0 or taken < 2:
+        return
+    _ = Atomic[Int64].fetch_add(_Words(unsafe_from_address=words) + _BUSY_AT, Int64(-taken))
 
 
 def _guest_key(words: _Words) -> Int:

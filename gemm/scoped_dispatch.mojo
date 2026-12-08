@@ -18,7 +18,7 @@ from max.gpu.compute.arch.mma_apple import _mma_apple_8x8
 from max.gpu.host import DeviceContext
 from max.gpu import block_idx, lane_id, warp_id
 from std.atomic import Atomic
-from std.ffi import _Global
+from core.shared_slot import SharedSlot
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 
@@ -29,7 +29,10 @@ struct SharedSubAudit(Defaultable, Movable):
     def __init__(out self):
         self.lu = 0
         self.chol = 0
-comptime SUB_STATE = _Global[StorageType=SharedSubAudit, name="SharedSubtractAuditV1", init_fn=SharedSubAudit.__init__]
+# lane host-par (2026-12-08): was a raw `_Global` named "SharedSubtractAuditV1", the one process-wide slot of ours
+# without the "Mojolearn" prefix and the layout word, so another Mojo library in the same process could meet it by
+# name; now a SharedSlot under the prefix (core/shared_slot.mojo THE RULE).
+comptime SUB_STATE = SharedSlot[SharedSubAudit, "MojolearnSubtractAuditV1", 1]
 
 def shared_sub_record(cholesky: Bool) raises:
     if cholesky:

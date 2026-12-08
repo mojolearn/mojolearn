@@ -53,18 +53,38 @@ comptime HOST_PREDICT_MAX_TASKS = 1024
 comptime HOST_PREDICT_THREADS_ENV = "MOJOLEARN_CPU_THREADS"
 
 
-#: Lane perf-host-grain (2026-11-06): the smallest amount of work, in scalar
-#: element operations (one load plus one arithmetic step on one element), that
-#: one host task is given. Cost reasoning, not a shape: a `sync_parallelize`
-#: region enqueues its tasks, wakes parked pool workers (a futex wake each)
-#: and joins on a latch, which costs on the order of 5-50 microseconds before
-#: the first useful instruction, more when the workers are asleep. 2^16
-#: scalar operations at about 1 ns each is 30-70 microseconds, so a task this
-#: size is at least as large as the dispatch it pays for; below twice this
-#: amount a split cannot give two tasks a worthwhile share and the call runs
-#: on the calling thread. `core/host_lanes.mojo`'s HOST_ROW_TASK_MIN_WORK was
-#: already this value and now reads it from here.
-comptime HOST_MIN_TASK_WORK = 1 << 16
+#: THE ONE GRAIN RULE (lane perf-host-grain 2026-11-06; value from the
+#: measured dispatch, lane host-par 2026-12-08): the smallest amount of work,
+#: in scalar element operations (one load plus one arithmetic step on one
+#: element), that one host task is given. Below twice this amount a split
+#: cannot give two tasks a worthwhile share and runs on the calling thread;
+#: above it a split takes at most `work // HOST_MIN_TASK_WORK` tasks. Every
+#: split reads it through `host_grain_cap` (`host_predict_task_count_work`,
+#: gbdt `_gbdt_units`, core/host_parallel.mojo `host_split_threads` for a
+#: caller that passes its `work`); `core/host_lanes.mojo`'s
+#: HOST_ROW_TASK_MIN_WORK reads it from here.
+#:
+#: DERIVATION. A split pays one dispatch D: coroutine frames, the queue, the
+#: wake of parked runtime workers, the join. A split into t tasks of W total
+#: work takes about W / t + D instead of W, so it only gains when each task
+#: carries more than D: grain = D / (time per operation). The first estimate
+#: was D = 5-50 us (2^16 operations at ~1 ns). The orchestrator's measurement
+#: (32-core CPU box, the whowhen GradientBoosting repro, core/host_parallel.mojo
+#: THE COST OF A SPLIT) put the extra wall per fit at (11.13 - 4.06) / 4 =
+#: 1.77 s, the same at a cap of 2, 4 and the default, over 300 trees x 6
+#: levels whose multi-task splits under the old grain were the cosine gains at
+#: 8 or more leaves, the parent copies at 32 and the noise pass: about 4 to 20
+#: per tree, so D was about 0.3 to 1.5 ms per split on that box. The grain is
+#: the LOWER end of that range rounded to a power of two: 2^19 operations, about
+#: 0.5 ms at ~1 ns each, so every task carries at least one dispatch and a
+#: split pays only for work of 1 ms or more (2^20 operations). It is a
+#: dispatch cost, not a shape: it applies to every caller, every row count and
+#: every feature count alike (a 30000-row fit's histograms or a 1 M-cell
+#: predict split exactly when their own work clears it). A box whose dispatch
+#: is cheaper loses at most the split of calls under ~1 ms. A/B owed: this
+#: value against 2^16 on the repro table and on one large host predict
+#: (core/host_parallel_check.mojo FIT-SHAPED).
+comptime HOST_MIN_TASK_WORK = 1 << 19
 
 
 def _host_threads_env() -> Int:
