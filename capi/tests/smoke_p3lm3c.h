@@ -14,6 +14,9 @@
  *   - CausalLMState FROM NAMED ARRAYS: zero caches and a zero count make the fresh state: forward(prompt, state)
  *     equals forward(prompt) (Python: the layers ARE the state).
  *   - CausalLM.blocks(0): an NN_BLOCK state (family 65).
+ *   - THE ROUTES (lane causal-routes): two states' forwards on the kept resident set agree exactly; a sampled stream
+ *     read in pieces answers the sampled generate (the resident read on a GPU column); ParallelCausalLM (placed)
+ *     forwards as CausalLM (resident on a GPU column) to 1e-3 (Python: the parallel class computes the plain model).
  *   - numeric_profile as a per-part dict: the model's numeric_profile attribute is the canonical form, overrides equal
  *     to the preset's dropped ({'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'}).
  */
@@ -205,6 +208,125 @@ static void smoke_p3lm3c(void) {
         OK(p3lm3_callv(family, model, 16, 1, bk, bkinds, bint, NULL, 0, NULL, NULL, NULL, NULL, made, &result));
         CHECK(made[0] == 65 && made[1] != 0, "CausalLM.blocks(0): family %lld", (long long)made[0]);
         if (made[1]) OK(mojolearn_member_free(made[0], made[1]));
+    }
+
+    /* THE ROUTES (lane causal-routes): the core model's forward routes, each once on a GPU column (the CPU column runs
+       the local walk for every case, with the same expectations):
+       - two states of one shape: the second forward runs on the set the first kept (the resident route's DECODE_LOAD;
+         on the local route the state's own kept plan) and answers the first's logits exactly;
+       - a sampled stream (greedy=False, seed 7: the decode program does not serve policy-0 sampling, so a GPU
+         Transformer reads on the resident route) read 2 + 2 answers the sampled generate's ids (the second read takes
+         the kept set);
+       - ParallelCausalLM.load(dir, layer_devices=[0]) (the placed route: the layer walk) forwards the prompt as
+         CausalLM.load(dir) does (the resident route on a GPU column; the local walk on the CPU column), to 1e-3 */
+    {
+        static float r1[3 * P3LM3_VOCAB], r2[3 * P3LM3_VOCAB];
+        const char *ak[2] = {"batch_size", "max_tokens"};
+        int64_t akinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+        int64_t aint[2] = {1, 8};
+        int64_t s1[2] = {-1, 0}, s2[2] = {-1, 0};
+        OK(p3lm3_callv(family, model, 2, 2, ak, akinds, aint, NULL, 0, NULL, NULL, NULL, NULL, s1, &result));
+        if (result) OK(mojolearn_result_free(result));
+        OK(p3lm3_callv(family, model, 2, 2, ak, akinds, aint, NULL, 0, NULL, NULL, NULL, NULL, s2, &result));
+        if (result) OK(mojolearn_result_free(result));
+        if (s1[1] && s2[1]) {
+            const char *sk[1] = {"state"};
+            int64_t skinds[1] = {MOJOLEARN_VALUE_ESTIMATOR};
+            int64_t sint1[1] = {s1[1]};
+            int64_t sint2[1] = {s2[1]};
+            int64_t n1 = -1, n2 = -2;
+            OK(p3lm3_callv(family, model, 0, 1, sk, skinds, sint1, NULL, 1, arrays, ranks, shapes, dtypes, NULL,
+                           &result));
+            if (result) {
+                n1 = p3lm3_f32(result, "logits", r1, 3 * P3LM3_VOCAB);
+                OK(mojolearn_result_free(result));
+            }
+            OK(p3lm3_callv(family, model, 0, 1, sk, skinds, sint2, NULL, 1, arrays, ranks, shapes, dtypes, NULL,
+                           &result));
+            if (result) {
+                n2 = p3lm3_f32(result, "logits", r2, 3 * P3LM3_VOCAB);
+                OK(mojolearn_result_free(result));
+            }
+            CHECK(n1 == 3 * P3LM3_VOCAB && n1 == n2 && memcmp(r1, r2, sizeof r1) == 0,
+                  "routes: a second state's forward on the kept set differs from the first's");
+        }
+        if (s1[1]) OK(mojolearn_member_free(s1[0], s1[1]));
+        if (s2[1]) OK(mojolearn_member_free(s2[0], s2[1]));
+
+        const char *gk[3] = {"max_new_tokens", "greedy", "seed"};
+        int64_t gkinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT};
+        int64_t gint[3] = {4, 0, 7};
+        int32_t sampled[16] = {0};
+        int64_t ns = -1;
+        OK(p3lm3_callv(family, model, 4, 3, gk, gkinds, gint, NULL, 1, arrays, ranks, shapes, dtypes, NULL, &result));
+        if (result) {
+            ns = p3lm3_i32(result, "ids", sampled, 16);
+            OK(mojolearn_result_free(result));
+        }
+        CHECK(ns == 7, "routes: sampled generate answered %lld ids", (long long)ns);
+        int64_t made[2] = {-1, 0};
+        OK(p3lm3_callv(family, model, 5, 3, gk, gkinds, gint, NULL, 1, arrays, ranks, shapes, dtypes, made, &result));
+        if (made[1] && ns == 7) {
+            int32_t piece[4];
+            for (int r = 0; r < 2; r++) {
+                OK(p3lm3_callv(made[0], made[1], 0, 1, rk, rkinds, rint, NULL, 0, NULL, NULL, NULL, NULL, NULL,
+                               &result));
+                if (result) {
+                    int64_t n = p3lm3_i32(result, "ids", piece, 4);
+                    CHECK(n == 2 && piece[0] == sampled[3 + 2 * r] && piece[1] == sampled[4 + 2 * r],
+                          "routes: sampled read(2) #%d differs from the sampled generate", r);
+                    OK(mojolearn_result_free(result));
+                }
+            }
+        }
+        if (made[1]) OK(mojolearn_member_free(made[0], made[1]));
+
+        static float plain[3 * P3LM3_VOCAB], placed[3 * P3LM3_VOCAB];
+        int64_t np_ = -1, nq = -2;
+        {
+            const char *keys[1] = {"path"};
+            int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
+            const char *texts[1] = {dir};
+            int64_t fam = -1, m1 = 0;
+            OK(p3lm3_new("CausalLM.load", 1, keys, kinds, NULL, texts, NULL, &fam, &m1));
+            if (m1) {
+                OK(p3lm3_callv(fam, m1, 0, 0, NULL, NULL, NULL, NULL, 1, arrays, ranks, shapes, dtypes, NULL, &result));
+                if (result) {
+                    np_ = p3lm3_f32(result, "logits", plain, 3 * P3LM3_VOCAB);
+                    OK(mojolearn_result_free(result));
+                }
+                OK(mojolearn_member_free(fam, m1));
+            }
+        }
+        {
+            const double owners[1] = {0.0};
+            const char *keys[2] = {"path", "layer_devices"};
+            int64_t kinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NUMBERS};
+            double numbers[2] = {0.0, 0.0};
+            int64_t integers[2] = {0, 1};
+            const char *texts[2] = {dir, NULL};
+            const double *tuples[2] = {NULL, owners};
+            int64_t fam = -1, m2 = 0;
+            OK(mojolearn_estimator_new_with_handles("ParallelCausalLM.load", 2, keys, kinds, numbers, integers, texts,
+                                                    tuples, NULL, &fam, &m2));
+            if (m2) {
+                OK(p3lm3_callv(fam, m2, 0, 0, NULL, NULL, NULL, NULL, 1, arrays, ranks, shapes, dtypes, NULL, &result));
+                if (result) {
+                    nq = p3lm3_f32(result, "logits", placed, 3 * P3LM3_VOCAB);
+                    OK(mojolearn_result_free(result));
+                }
+                OK(mojolearn_member_free(fam, m2));
+            }
+        }
+        float worst = 0.0f;
+        for (int k = 0; k < 3 * P3LM3_VOCAB && np_ == nq; k++) {
+            float e = plain[k] - placed[k];
+            if (e < 0) e = -e;
+            if (e > worst) worst = e;
+        }
+        CHECK(np_ == 3 * P3LM3_VOCAB && np_ == nq && worst < 1e-3f,
+              "routes: ParallelCausalLM's forward (placed) differs from CausalLM's (resident / local) by %g",
+              (double)worst);
     }
 
     /* the hold rule: the stream outlives its freed model */

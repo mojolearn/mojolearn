@@ -17,6 +17,9 @@ class documents (bindings/mojolearn/models/causal_lm.py), never this code's outp
   5  the position rule: a state of capacity 3 refuses a forward of 4 tokens in the door's words
   6  CausalLMState from named arrays steps as the state whose arrays it took; a wrong shape is refused (lane lm3c)
   7  the per-part numeric_profile dict: canonical form, mask, the block family's parts, the model's parts (lane lm3c)
+  8  the state's kept forward plan (lane causal-routes): two steps after a forward (the second runs on the plan the
+     first built) equal forward of the whole sequence at its last row (to 1e-4); the CPU column's route is the local
+     walk (the door's rule: no resident session image on a CPU column)
 
 The cases are independent (each builds its own model) and run across the host cores.
 """
@@ -31,8 +34,9 @@ from transformer.causal_lm_core import (
 )
 from core.member_abi import MEMBER_F32, MEMBER_I64
 from core.numeric_profile_spec import np_spec_resolve, NP_FAMILY_TRANSFORMER, NP_FAMILY_BLOCK
+from transformer.causal_route_core import CAUSAL_CORE_ROUTE_LOCAL
 
-comptime CAUSAL_CASES = 8
+comptime CAUSAL_CASES = 9
 comptime _V = 260
 comptime _D = 8
 comptime _CONFIG = ('{"model_type": "llama", "hidden_size": 8, "num_attention_heads": 2, "num_key_value_heads": 2, '
@@ -247,6 +251,25 @@ def run_case(index: Int) raises:
         var dict_model = _model_profile(String("{'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'}"), spec.mask)
         require(not dict_model.head_packed and dict_model.layers[0].parts != 0,
                 label + ": the dict's parts did not reach the model")
+    elif index == 8:
+        require(m.route == CAUSAL_CORE_ROUTE_LOCAL, label + ": the CPU column's route is " + String(m.route))
+        var st = causal_core_allocate(m, 1, 8)
+        var logits = List[Float32](length=3 * _V, fill=Float32(0))
+        causal_core_forward(m, st, _prompt(), 1, 3, Int(logits.unsafe_ptr()))
+        var first: List[Int32] = [7]
+        var second: List[Int32] = [9]
+        var stepped = List[Float32](length=_V, fill=Float32(0))
+        causal_core_forward(m, st, first, 1, 1, Int(stepped.unsafe_ptr()))
+        causal_core_forward(m, st, second, 1, 1, Int(stepped.unsafe_ptr()))
+        var longer: List[Int32] = [1, 2, 3, 7, 9]
+        var fresh = causal_core_allocate(m, 1, 5)
+        var whole = List[Float32](length=5 * _V, fill=Float32(0))
+        causal_core_forward(m, fresh, longer, 1, 5, Int(whole.unsafe_ptr()))
+        var worst = Float32(0)
+        for k in range(_V):  # small-loop(one row of logits)
+            worst = max(worst, abs(stepped[k] - whole[4 * _V + k]))
+        require(worst < Float32(1e-4), label + ": the second step on the kept plan differs by " + String(worst))
+        require(st.positions == 5, label + ": positions " + String(st.positions))
     else:
         var st = causal_core_allocate(m, 1, 3)
         var longer: List[Int32] = [1, 2, 3, 4]

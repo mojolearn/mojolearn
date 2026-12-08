@@ -1,7 +1,7 @@
 diff --git a/transformer/hf_config_plan.mojo b/transformer/hf_config_plan.mojo
 --- a/transformer/hf_config_plan.mojo
 +++ b/transformer/hf_config_plan.mojo
-@@ -398,7 +398,7 @@
+@@ -399,7 +399,7 @@
      plan.d_model = dm
      plan.n_heads = nh
      plan.n_kv_heads = n_kv

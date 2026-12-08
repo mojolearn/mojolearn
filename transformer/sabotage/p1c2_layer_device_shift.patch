@@ -1,6 +1,6 @@
 --- a/transformer/causal_member.mojo
 +++ b/transformer/causal_member.mojo
-@@ -672,7 +672,7 @@
+@@ -770,7 +770,7 @@
          var value = Float64(v.exact[i]) if len(v.exact) > 0 else v.numbers[i]
          if Float64(Int(value)) != value or value < 0:
              raise Error("layer_devices requires one nonnegative device index per layer")
