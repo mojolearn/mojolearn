@@ -299,6 +299,20 @@ currently does. "Protected" forbids leaving verify broken, weakened or unable to
 reason to hold the product back. The verify smoke (`tools/ops/wheel_verify_smoke.sh`) is how a change shows verify
 still works.
 
+### Public verify and evidence tests (Andrew, 2026-12-08)
+
+Andrew: "i want verifier to be public ONLY ONLY the multi gpu should be internal".
+
+- **Public verify** is what any user runs from the installed package: `python -m mojolearn verify`, every verify
+  command and function, their schema rows, adapter entries and docs. All of it stays public, whole.
+- An **evidence test** is what we run ad hoc on special hardware or setup (several GPUs, every language toolchain,
+  model files); its stored record in the repository is what people inspect. It is not in CI, the release gate, the
+  adapters or docs-site. The list, one row per test, is `verification/EVIDENCE.md`; the front door is
+  `tools/ops/evidence.py`; the shared stamp and record are `tools/ops/evidence_record.py`.
+- An evidence test is never a reason to take anything out of public verify. A public verify entry becomes internal
+  only on Andrew's explicit word naming that entry. An evidence test's library entry is admitted by name in
+  `INTERNAL_EXPORTS` of `tools/ops/check_capi_header.py`, never by weakening that check.
+
 ### One body per operation (Andrew, 2026-11-22)
 
 The math of an operation is written ONCE, as an `@always_inline` function, and every form of that operation calls

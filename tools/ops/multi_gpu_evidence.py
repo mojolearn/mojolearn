@@ -4,8 +4,9 @@ ONLY the multi gpu should be internal"). An INTERNAL evidence test in the form o
 ad hoc and run by hand; not part of `python -m mojolearn verify`, the release gate, merge_checks, the push hooks or CI.
 Every check is the core's (core/multi_gpu_evidence.mojo, reached through the library's one internal symbol
 `mojolearn_verify_multi_gpu`, which has no schema row and no adapter): this tool only probes the host, starts the
-entry, runs the existing native-faults runner and stores the record. Its helpers (the library and box probes, run_cmd,
-the library name) are tools/ops/xlang_identity.py's, as custom_model_evidence.py's are (one implementation).
+entry, runs the existing native-faults runner and stores the record. An evidence test (verification/EVIDENCE.md;
+front door `tools/ops/evidence.py run multi-gpu`): the stamp, the host, GPU and library probes, run_cmd and the
+record layout and one-copy write are tools/ops/evidence_record.py's (one implementation).
 
     python3 tools/ops/multi_gpu_evidence.py run --device cpu|metal|sm_80|sm_89|gfx942 --out <dir>
             [--devices N] [--processes P] [--faults] [--write <record_dir>]
@@ -36,22 +37,18 @@ the PROCESSES unit runs P + 1 concurrent host tasks.
 import argparse
 import concurrent.futures
 import ctypes
-import datetime
 import json
 import os
-import platform
 import shutil
-import socket
-import subprocess
 import sys
 import time
 import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import xlang_identity as xl  # noqa: E402  the box probe, the library probe, run_cmd, lib_name: one implementation
+import evidence_record as er  # noqa: E402  the stamp, the probes, run_cmd, the record: one implementation
 
-ROOT = xl.ROOT
+ROOT = er.ROOT
 RECORD = ROOT / "verification/records/multi_gpu_composed/latest"
 MODE = "identical"
 TOOL = "tools/ops/multi_gpu_evidence.py"
@@ -60,27 +57,10 @@ PART_DEVICES, PART_PROCESSES, PART_OPTIMIZER, PART_PROFILES = 1, 2, 4, 8
 FAULT_ROWS = "dist_"
 
 
-def gpu_count(device):
-    """The GPUs this host shows for the column (1 on cpu / metal; 1 when no probe answers)."""
-    if device in ("sm_80", "sm_89") and shutil.which("nvidia-smi"):
-        p = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=60)
-        return max(1, sum(1 for ln in p.stdout.splitlines() if ln.startswith("GPU ")))
-    if device == "gfx942" and shutil.which("rocm-smi"):
-        p = subprocess.run(["rocm-smi", "--showid"], capture_output=True, text=True, timeout=60)
-        ids = {ln.split("]")[0] for ln in p.stdout.splitlines() if ln.startswith("GPU[")}
-        return max(1, len(ids))
-    return 1
-
-
 def cmd_entry(args):
-    """One unit: the Mojo runtime libraries opened first (as python_capi and xlang_identity.library_info do), then the
-    core library, then its internal symbol."""
-    mode = getattr(os, "RTLD_NOW", 2) | getattr(os, "RTLD_LOCAL", 0)
-    for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings"):
-        p = Path(args.rtdir) / ("%s.%s" % (rt, xl.EXT))
-        if p.is_file():
-            ctypes.CDLL(str(p), mode=mode)
-    lib = ctypes.CDLL(args.library, mode=mode)
+    """One unit: the library opened as evidence_record.open_library opens it (the Mojo runtime libraries first), then
+    its internal symbol."""
+    lib = er.open_library(args.library, args.rtdir)
     fn = getattr(lib, SYMBOL)
     fn.argtypes = (ctypes.c_char_p, ctypes.c_int64, ctypes.c_int64, ctypes.c_int64)
     fn.restype = ctypes.c_int64
@@ -115,7 +95,7 @@ def one_unit(unit, ctx):
     if kind == "faults":
         argv = [sys.executable, str(ROOT / "tools/algos_lane_check.py"), "--native-faults", "--rows", FAULT_ROWS,
                 "--column", "cpu", "--out", str(ctx.out / "faults")]
-        rc = xl.run_cmd(argv, log, env, timeout=ctx.timeout)
+        rc = er.run_cmd(argv, log, env, timeout=ctx.timeout)
         return dict(unit=name, rc=rc, seconds=round(time.time() - t0, 1), doc=None,
                     verdict="MATCH" if rc == 0 else "DIFFER",
                     why="" if rc == 0 else "a dist fault was not caught or the runner failed: logs/faults.log")
@@ -125,7 +105,7 @@ def one_unit(unit, ctx):
     argv = [sys.executable, str(Path(__file__).resolve()), "entry", "--library", str(ctx.library),
             "--rtdir", str(ctx.rtdir), "--out", str(doc), "--devices", str(opt_devices or ctx.n),
             "--processes", str(ctx.processes), "--parts", str(parts)]
-    rc = xl.run_cmd(argv, log, env, timeout=ctx.timeout)
+    rc = er.run_cmd(argv, log, env, timeout=ctx.timeout)
     status = None
     if doc.is_file():
         status = json.loads(doc.read_text()).get("status")
@@ -160,34 +140,28 @@ def case_lines(unit_result, device):
 
 
 def cmd_run(args):
-    if args.device not in xl.DEVICES:
-        print("multi_gpu_evidence: --device is one of %s" % (xl.DEVICES,))
+    if args.device not in er.DEVICES:
+        print("multi_gpu_evidence: --device is one of %s" % (er.DEVICES,))
         return 2
     if args.faults and args.device != "cpu":
         print("multi_gpu_evidence: --faults runs on the CPU column only (it rebuilds once per patch)")
         return 2
     out = Path(args.out).resolve()
-    libdir = Path(os.environ.get("MOJOLEARN_LIB_DIR") or ROOT / "build/capi").resolve()
-    rtdir = Path(os.environ.get("MOJOLEARN_RUNTIME_LIB_DIR") or ROOT / ".pixi/envs/default/lib").resolve()
-    library = libdir / ("lib%s.%s" % (xl.lib_name(args.device, MODE), xl.EXT))
+    _libdir, rtdir, _libname, library = er.column_library(args.device, MODE)
     if not library.is_file():
-        print("multi_gpu_evidence: %s is missing: tools/ops/capi_build.sh --target %s --mode %s builds it" % (
-            library, "host" if args.device == "cpu" else args.device, MODE))
+        print("multi_gpu_evidence: " + er.missing_library(library, args.device, MODE))
         return 2
     for d in (out / "logs", out / "units"):
         d.mkdir(parents=True, exist_ok=True)
-    gpus = gpu_count(args.device)
+    gpus = max(1, er.gpu_probe(args.device)["count"])  # 1 on cpu / metal or when no probe answers
     n = args.devices or gpus
     ctx = types.SimpleNamespace(out=out, library=library, rtdir=rtdir, n=n, processes=args.processes,
                                 timeout=args.timeout)
     units = units_of(args.device, n, args.processes, args.faults)
     shared = [u for u in units if not u[3]]
     alone = [u for u in units if u[3]]
-    cores = xl.usable_cores()
-    workers = max(1, min(cores, len(shared)))
-    if os.environ.get("MOJOLEARN_TEST_WORKERS"):
-        workers = max(1, min(workers, int(os.environ["MOJOLEARN_TEST_WORKERS"])))
-    started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    workers, cores = er.workers(len(shared))
+    started = er.now()
     print("multi_gpu_evidence: %s, %d GPU(s) shown, devices %d, processes %d, %d unit(s) (%d alone), %d worker(s) of "
           "%d core(s), library %s" % (args.device, gpus, n, args.processes, len(units), len(alone), workers, cores,
                                       library.name), flush=True)
@@ -207,26 +181,14 @@ def cmd_run(args):
     for u in units:
         lines.extend(case_lines(results[u[0]], args.device))
     failed = [ln for ln in lines if ln["verdict"] not in ("MATCH", "SKIPPED")]
-    probe = types.SimpleNamespace(library=library, rtdir=rtdir)
     record = dict(
-        tool="%s run" % TOOL, argv=sys.argv, started=started,
-        date=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        commit=xl.git("rev-parse", "HEAD"), dirty=bool(subprocess.run(
-            ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], capture_output=True,
-            text=True).stdout.strip()),
-        device=args.device, mode=MODE, host=socket.gethostname(), os=platform.platform(), cpu=xl.cpu_model(),
-        gpu=xl.gpu_model(args.device), gpu_count=gpus, devices=n, processes=args.processes, cores=cores,
-        workers=workers, library=xl.library_info(probe),
+        er.stamp("%s run" % TOOL, args.device, MODE, library, rtdir, started),
+        devices=n, processes=args.processes, workers=workers,
         units={k: {kk: vv for kk, vv in v.items() if kk != "doc"} for k, v in results.items()},
         cases=len(lines), failed=len(failed), status="PASS" if not failed else "FAIL")
-    target = Path(args.write) / args.device
-    if target.exists():
-        shutil.rmtree(target)  # ONE copy per column: the previous record is replaced whole
-    (target / "units").mkdir(parents=True)
-    (target / "record.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
-    with open(target / "cases.jsonl", "w") as f:
-        for ln in lines:
-            f.write(json.dumps(ln, sort_keys=True) + "\n")
+    # ONE copy per column: the previous record of this column is replaced whole (evidence_record.write_record)
+    target = er.write_record(Path(args.write) / args.device, record, lines)
+    (target / "units").mkdir(parents=True, exist_ok=True)
     for r in results.values():
         if r.get("doc") and Path(r["doc"]).is_file():
             shutil.copy(r["doc"], target / "units" / Path(r["doc"]).name)
@@ -241,7 +203,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("run", help="every part on this host's column; the record of the core's verdicts")
-    p.add_argument("--device", required=True, choices=xl.DEVICES)
+    p.add_argument("--device", required=True, choices=er.DEVICES)
     p.add_argument("--out", required=True)
     p.add_argument("--devices", type=int, default=0, help="device counts N .. 1 (default: the GPUs the host shows)")
     p.add_argument("--processes", type=int, default=2, help="workers joined to the Coordinator (default 2)")
