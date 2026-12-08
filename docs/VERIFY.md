@@ -460,6 +460,36 @@ The same check is `verify_model(model)` in every language's package, through the
 model on the library's device and returns the report, with each output judged MATCH or DIFFER against the
 report saved beside the model (or the one given as `expect`).
 
+## Verify from any language
+
+The core library carries its own verify: its lanes (one or more fixed fits per estimator family and per
+function module), their recorded references, the tamper and the comparisons. Every language package calls it
+by the same function names, each returning the lines the command prints, its exit code (the table under
+[Exit codes](#exit-codes)) and its evidence document:
+
+| Function | Command-line equivalent |
+|---|---|
+| `verify_lanes(lanes=, profile=, quick=, repeats=, tamper=, smoke=, out=)` | `verify` |
+| `verify_tamper_test(lanes=)` | `verify --tamper-test` |
+| `verify_cross_check(scope, lanes=, library=)` | `verify --cross-check` (a GPU library against the CPU library) |
+| `verify_compare(a, b, ...)`, `verify_commitment(doc)`, `verify_challenge(doc, a, b)` | `verify --compare`, `--commitment`, `--challenge` |
+| `verify_report()`, `verify_env()`, `verify_check_fixture(expect=)` | `verify --report`, `env`, `check-fixture` |
+| `verify_identity(lanes=, keep=, repeats=, check=)` | `identity` |
+| `verify_model(...)`, `verify_recipe(recipe, against=, record_out=, tamper_test=)` | `verify-model`, `verify --recipe` |
+| `verify_generation`, `verify_causal_lm`, `verify_graph`, `verify_distributed_program`, `verify_partitioned_program` | the commands of the same names |
+| `conformance_export(out)`, `conformance_validate(bundle, report=)`, `conformance_diff(bundle, ...)` | `conformance export`, `validate`, `diff` |
+
+A library is one device and one numeric mode, so the old `--device` and `--vendor` options name the library
+that is loaded; a `fast` library's verify exits 3, as the command line does for `fast` binaries.
+
+## The same bytes from every language
+
+`tools/ops/xlang_identity.py` runs a set of estimators through each language package's generated wrapper (C,
+C++, Go, Rust, Julia, Python, R, Mojo, MATLAB) on one device column and writes each output's bytes; `compare`
+joins the runs of any number of machines into one table, one column per language and device, and exits 1 when
+an output has more than one hash. The cases and how to add a device are in
+`verification/records/cross_language_identity/README.md`.
+
 ## Custom and imported models across devices
 
 `tools/ops/custom_model_evidence.py` runs a fixed set of custom and imported models through the C library on one

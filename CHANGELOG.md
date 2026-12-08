@@ -2,6 +2,56 @@
 
 All notable changes to mojolearn are recorded here, newest first, in the style of Keep a Changelog.
 
+## Unreleased
+
+### Every language, one library
+
+- **One core library behind a C interface.** Every estimator and function runs in one library written in Mojo,
+  `libmojolearn_core`, reached through a plain C header (`capi/mojolearn_core.h`): 433 estimators and 540 functions,
+  with their parameters, defaults, methods, fitted attributes and error messages described by the library itself
+  (`capi/mojolearn_api.json`).
+- **Packages for C, C++, R, Rust, Go, Julia, Mojo, MATLAB and GNU Octave, and Python over C.** Each is generated
+  from that description, so names, defaults and errors are the same in every language; arrays are passed as the
+  language holds them (row- or column-major, float32, float64, int32 or int64), labels may be numbers or text, and
+  a model file saved in one language loads in another. One library per device and numeric mode:
+  `libmojolearn_core` for the CPU, `libmojolearn_core_<target>_identical` and `_fast` for a GPU.
+- **Verify from any language.** The verifier is part of the core library: `verify_lanes`, `verify_tamper_test`,
+  `verify_cross_check`, `verify_compare`, `verify_model`, `verify_recipe` and the other verify commands are
+  functions of every package, with the command line's exit codes and evidence documents.
+
+### Models you build
+
+- **Composition in every language.** Sessions and captured programs, `Sequential` and its layers, the optimizers
+  (`SGD`, `Adam`, `AdamW`, `RMSprop`, `Adagrad`, `Adamax`, `NAdam`, `Lion`, `Adafactor`, `LAMB`) and parameter
+  groups, the learning-rate schedules, and the transformer and Mamba blocks with their decode sessions are classes of
+  the core library. Meta-estimators take estimators of your language as parameters.
+- **Recipes.** A JSON recipe names a model (an estimator, or a `Sequential`'s layers and compile options) and its
+  data; `verify_recipe` fits it from scratch in any language and compares it with another machine's record.
+- **Language models and tokenizers** (`CausalLM`, `ParallelCausalLM`, generation streams and checkpoints,
+  `Tokenizer`, `BpeTokenizer`, `GPT2Tokenizer`, BPE vocabulary training, tokenized corpora) in every language.
+
+### Data
+
+- **Sparse input.** CSR, CSC and COO matrices (float32, float64, int32 or int64 values; 0- or 1-based indices; pattern
+  matrices) go to the estimators that take them as they are: PCA, TruncatedSVD, the naive Bayes count models, the
+  single-cell steps, spectral and diffusion embeddings on a precomputed affinity, UMAP on a precomputed graph, the
+  graph clusterings and AgglomerativeClustering's connectivity. Element-wise single-cell steps return a sparse matrix
+  of the same structure.
+- **Medical image formats in the core.** NIfTI, Analyze, FreeSurfer MGH / MGZ and Philips PAR/REC volumes, and DICOM
+  series uncompressed or compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS, are
+  read; label maps are written as NIfTI, Analyze, MGH or a derived DICOM series aligned with the scan.
+
+### Devices and modes
+
+- **Several GPUs in `fast` too.** `fast` accepts the multi-GPU drivers for k-means, Gaussian mixtures, DBSCAN,
+  IsolationForest, nearest neighbors (including reference-sharded and distributed IVF search), logistic regression,
+  Gaussian processes, resampling, scalers, forecasting, Gram matrices, least-squares QR, Cholesky, hierarchical
+  clustering, gradient boosting, forest prediction, graph fits and UMAP transforms, and distributed or partitioned
+  programs. A multi-GPU request `fast` has no kernel for raises an error that says so.
+- **`fast` training on device arrays.** Device-resident optimizer parameters, training primitives on device arrays,
+  residual dropout, MLP inference sessions and byte-level language-model training run in `fast` on every GPU.
+- **Bits change.** Results can differ in bits from 0.9.1; they are the same across vendors within one version.
+
 ## 0.9.1 (published 2026-12-03)
 
 - **New modules.** `mojolearn.geostat` (variograms and kriging) and `mojolearn.randstreams`, compiled like the rest of

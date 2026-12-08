@@ -16,7 +16,7 @@ between languages and machines.
 |---|---|---|
 | Python | `pip install mojolearn` | Python 3.10 or later |
 | Python over the C library | `python_capi/` (`import mojolearn_capi`) | Python 3.10 or later, no other dependency |
-| C | `capi/mojolearn_core.h` and `libmojolearn_core` | a C11 compiler |
+| C | `capi/mojolearn_core.h` and `libmojolearn_core` | a C compiler |
 | C++ | `cpp/` (header-only, `mojolearn::cpp` CMake target) | C++17 |
 | R | `r/mojolearn` (`R CMD INSTALL`) | R 4.0 or later |
 | Rust | `rust/` (`mojolearn` and `mojolearn-sys` crates) | Rust 1.77 or later |
