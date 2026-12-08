@@ -1089,14 +1089,34 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_challenge_bu
 checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.patch
 
 # ---- seq-dtypes (lane seq-dtypes, 2026-12-07): Sequential in float64 and float16 (sequence/seq_wide.mojo)
-# faults-seq-wide-bias-sub: sequence/seq_wide.mojo:562 W_LINEAR_FWD subtracts the bias (both columns); Sequential
+# faults-seq-wide-bias-sub: sequence/seq_wide.mojo:1793 W_LINEAR_FWD subtracts the bias (both columns); Sequential
 # .to(dtype='float64'|'float16') then predict / fit. Caught by seq_wide_check test_seq_wide_predict_by_hand (5.875 for
 # 6.125). C smoke: capi/tests/smoke_seq_dtypes.h sdt_convert_case (the hand-derived float64 predict) catches it
 checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_bias_sub.patch
-# faults-seq-wide-sgd-ascent: sequence/seq_wide.mojo:491 the sgd step adds lr g (both columns); Sequential fit of a
+# faults-seq-wide-sgd-ascent: sequence/seq_wide.mojo:561 the sgd step adds lr g (both columns); Sequential fit of a
 # float64 / float16 model with optimizer='sgd' or 'momentum'. Caught by seq_wide_check test_seq_wide_fit_descends.
 # C smoke: smoke_seq_dtypes.h (adam fits only) does not catch it
 checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_sgd_ascent.patch
+# ---- seq-dtypes2 (lane seq-dtypes2, 2026-12-07): the next layers, losses and optimizers of a float64 / float16 model;
+# every row is caught by seq_wide_check's hand-derived values (test_seq_wide_next_layers_by_hand: conv1d -13.75,
+# pools 35 / 28, batch_norm 4.5, embedding 5, attention 4, multiply 18), test_seq_wide_gru_by_hand or
+# test_seq_wide_rmsprop_huber_descends. C smoke: smoke_seq_dtypes.h sdt_conv_case catches conv-bias and pool-min
+# faults-seq-wide-conv-bias: seq_wide.mojo:830 the convolution body subtracts its bias
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_conv_bias.patch
+# faults-seq-wide-pool-min: seq_wide.mojo:916 the max pool keeps the minimum
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_pool_min.patch
+# faults-seq-wide-bn-eps: seq_wide.mojo:1010 batch_norm's eval subtracts eps
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_bn_eps.patch
+# faults-seq-wide-gru-z: seq_wide.mojo:1166 the GRU's update gate pulls the wrong way
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_gru_z.patch
+# faults-seq-wide-att-denominator: seq_wide.mojo:1325 the attention weights do not sum to 1
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_att_denominator.patch
+# faults-seq-wide-rmsprop-ascent: seq_wide.mojo:1690 rmsprop climbs the gradient
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_rmsprop_ascent.patch
+# faults-seq-wide-emb-row: seq_wide.mojo:2047 the embedding reads the neighbouring row
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_emb_row.patch
+# faults-seq-wide-mul-add: seq_wide.mojo:2108 the multiply container adds
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_mul_add.patch
 # ---- fast-kernels2 (lane fast-kernels2, 2026-12-07): the options a fast library opened with a new kernel; one arm each
 # faults-fk2-cd-fast-soft: solver/impl/cd.mojo:1175 cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # parallel_classical.fit_coordinate_descent with several devices in a fast library. Caught by fast_kernels2_device

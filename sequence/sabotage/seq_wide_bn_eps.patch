@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -1007,7 +1007,7 @@
+     var eps = _fw[A](a.f0)
+     if a.i3 == 0:
+         _sta[A](a.p1, t, _lds[S, A](a.p3, t))
+-        _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](_lds[S, A](a.p4, t), eps))))
++        _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_sub[A](_lds[S, A](a.p4, t), eps))))  # SABOTAGE faults-seq-wide-bn-eps (lane seq-dtypes2, 2026-12-07): batch_norm's eval subtracts eps from the running variance, both columns
+         return
+     var N = Bn * R
+     var s = Scalar[A](0)
