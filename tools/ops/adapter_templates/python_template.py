@@ -2033,7 +2033,11 @@ def ctor_slot_lines(c):
     params = c["params"]
     slot = ctor_slot(c)
     types = special_types(params)
-    return ["%sD = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else default_literal(p)
+    # adapters3 (wire6 W6-5; leftovers3 (a), from_nmtran): a None default is the sentinel `_UNSET`, so the maker sends
+    # ONLY the keywords the caller gave, a given None included (Python's `**params`); the core tells a None left out
+    # (its own value stands) from a None given (it wins)
+    return ["%sD = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else
+                                              "_UNSET" if p.get("default") is None else default_literal(p)
                                               for p in params), "," if len(params) == 1 else ""),
             "%sS = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (p["name"].encode("utf-8"), types.get(p["name"], ""),
                                                                 # parity-par W-PAR2: JSON text, encoded once (lane
@@ -2086,7 +2090,7 @@ def estimators_py(manifest):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

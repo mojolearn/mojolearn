@@ -2399,6 +2399,19 @@ def _usable(slot):
 
 
 _REQUIRED = object()
+
+
+class _Unset:
+    """adapters3 (wire6 W6-5): the default object of a named constructor's keyword whose default is None: a keyword
+    left out is not sent (the core's own value stands); a None the caller gives is sent (Python's `**params`)."""
+
+    __slots__ = ()
+
+    def __repr__(self):
+        return "None"
+
+
+_UNSET = _Unset()
 _FREED = 0
 #: {the core's estimator name: its generated class} (filled once at import by `_Estimator.__init_subclass__`; a name
 #: the package offers no class for gets a plain holder class once, `_class_for`)
