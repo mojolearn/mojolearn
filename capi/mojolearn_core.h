@@ -389,6 +389,16 @@ extern "C" {
  * OUTPUT's (fit_transform / fit_predict), answered from the constructor settings and the given rows / features
  * whether the state is fitted or not (a refit on new X is never sized by the last fit). */
 #define MOJOLEARN_SIZE_FIT_OUTPUT 281474976710656
+/* interface version 14 (lane wire6): THE PER-CALL NOTICE CHANNEL. Or-ed into the flags of mojolearn_member_call,
+ * mojolearn_member_call_named or mojolearn_member_fit (a partial step) by a caller that reads a CALL's warnings (bit
+ * 61; the sizing entries ignore it): a call that raised a warning then answers MOJOLEARN_NOTICED (success; its outputs
+ * are written) in place of 0, and mojolearn_estimator_notice answers that call's warnings (before any fit's) until the
+ * state's next call or fit. A call that raises none answers 0 and costs nothing more. The warnings today: the old
+ * Python package's two feature-name UserWarnings ("X has feature names, but <Class> was fitted without feature
+ * names"; "X does not have valid feature names, but <Class> was fitted with feature names"), raised only under the
+ * names convention of "feature_names_in" (never under "feature_names_by_name", R's: R never warned). */
+#define MOJOLEARN_CALL_NOTICES 2305843009213693952
+#define MOJOLEARN_NOTICED 3
 /* 7 (2026-12-06, lane CAPI-DEVICES, ONE BUMP for all of it): one library per column and mode ("DEVICE AND NUMERIC
  * MODE" above: GPU columns and `fast`); MOJOLEARN_DEVICE_DEFAULT; MOJOLEARN_MODE_*; MOJOLEARN_VENDOR_*;
  * mojolearn_core_column; mojolearn_member_route_check takes `mode`; mojolearn_member_capabilities answers `devices`

@@ -90,8 +90,8 @@ from core.member_state_table import MemberStatePtr
 from core.member_host_door import member_host_grid
 from core.member_schema import schema_find
 from core.member_param_tree import (
-    SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_nested_of, tree_param_groups,
-    TreeGroup,
+    SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_grid_listed, tree_nested_of,
+    tree_param_groups, TreeGroup,
 )
 from core.member_parsnip import parsnip_translate
 
@@ -760,6 +760,7 @@ def _swap_grid(mut a: MemberSchemaRecord, mut b: MemberSchemaRecord):
     swap(a.grid_keys, b.grid_keys)
     swap(a.grid_counts, b.grid_counts)
     swap(a.grid_values, b.grid_values)
+    swap(a.grid_listed, b.grid_listed)  # lane wire6 (audit-move-a W3)
 
 
 def _drop_folds(mut record: MemberSchemaRecord):
@@ -781,6 +782,7 @@ def _wait(mut record: MemberSchemaRecord, var made: MemberNamed, var words: Stri
         made.record.grid_keys = record.grid_keys.copy()
         made.record.grid_counts = record.grid_counts.copy()
         made.record.grid_values = record.grid_values.copy()
+        made.record.grid_listed = record.grid_listed  # lane wire6 (audit-move-a W3)
     if not cv_given:
         made.record.fold_train = record.fold_train.copy()
         made.record.fold_train_ends = record.fold_train_ends.copy()
@@ -875,6 +877,8 @@ def member_host_grid_value(mut record: MemberSchemaRecord, key: String, value: S
         swap(saved_counts, record.grid_counts)
         swap(saved_values, record.grid_values)
         raise error^
+    # lane wire6 (audit-move-a W3): a list of one dict reads back as a list (get_params answers the caller's form)
+    record.grid_listed = tree_grid_listed(value)
 
 
 def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int,
@@ -964,7 +968,8 @@ def _param_of(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
         if e.params[j].name == key:
             if e.params[j].reads == SCHEMA_PARAM_GRID and len(record.grid_dicts) > 0:
-                return tree_grid_value(record.grid_dicts, record.grid_keys, record.grid_counts, record.grid_values)
+                return tree_grid_value(record.grid_dicts, record.grid_keys, record.grid_counts, record.grid_values,
+                                       record.grid_listed)
             return e.params[j].default_value.copy()
     var member = _member_value(e, record.keys, record.values, key)
     if member >= 0:

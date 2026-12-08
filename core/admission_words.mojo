@@ -90,6 +90,13 @@ def admission_tensor_form(e: SchemaEstimator, method: Int, x_given: Bool, keys: 
     var sibling = admission_tensor_sibling(e, method)
     if sibling < 0:
         return method
+    return admission_tensor_choice(e, method, sibling, keys)
+
+
+def admission_tensor_choice(e: SchemaEstimator, method: Int, sibling: Int, keys: List[String]) -> Int:
+    """`admission_tensor_form` once the caller has found the sibling (`admission_tensor_sibling`, >= 0) and X is not
+    given (lane wire6, audit-move-a W2: the C entry asks for the sibling first, so a method without one builds no
+    keyword names, and the sibling is not looked up twice)."""
     for k in range(len(keys)):  # small-loop(the call's keywords)
         if _has_param(e, sibling, keys[k]) and not _has_param(e, method, keys[k]):
             return sibling
