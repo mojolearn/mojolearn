@@ -276,7 +276,7 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
             answer[1] = 1
             answer[2] = n
         return answer^
-    if a.rank_at >= 0 or rank >= 3:
+    if a.rank_at >= 0 or rank >= 3 or a.shape_block >= 0:  # (shape_block: parity-large-c W5, the state's full shape)
         # the state's own rank and extents (GaussianMixture covariances_ by covariance_type; a rank-3 attribute)
         var shape = schema_attribute_shape(plan, record, state, e, which)
         if shape[0] == 0 and n == 1:
@@ -287,7 +287,10 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
             answer[1] = 1
             answer[2] = n
             return answer^
-        for k in range(shape[0]):  # small-loop(the extents: up to three)
+        # (lane parity-wiring, parity-large-c W5: a "shape_block" attribute may have up to eight extents; the form holds
+        # three, the caller reads every one with mojolearn_estimator_attribute_shape_n; the dtype word is never
+        # overwritten)
+        for k in range(min(shape[0], 3)):  # small-loop(the extents: up to three in the form)
             answer[2 + k] = shape[1 + k]
         return answer^
     if rank == 0 and n == 1:

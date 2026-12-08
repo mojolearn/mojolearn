@@ -253,7 +253,8 @@ extern "C" {
 #define MOJOLEARN_CORE_ABI_VERSION 15
 /* 15 (2026-12-08, wave 3, ONE BUMP for the wave's additions; lane parity-wiring): every ABI 14 signature is unchanged.
  * New entry: mojolearn_estimator_get_param_times (a DATETIMES parameter's elements in the caller's tick and epoch:
- * the core converts, Julia's get_params no longer turns nanoseconds back into DateTime ticks itself). Meaning widens:
+ * the core converts, Julia's get_params no longer turns nanoseconds back into DateTime ticks itself);
+ * mojolearn_estimator_attribute_shape_n (up to MOJOLEARN_SHAPE_MAX 8 extents). Meaning widens:
  * an array block's MOJOLEARN_DTYPE_BOOL (16) array is taken where the method declares BOOL / U8 (it was refused). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
@@ -1475,6 +1476,15 @@ int64_t mojolearn_estimator_attribute_item(const char *estimator, int64_t state,
  * copies. */
 int64_t mojolearn_estimator_attribute_shape(const char *estimator, int64_t state, const char *attribute,
                                             int64_t *rank, int64_t *extents);
+
+/* ABI 15: mojolearn_estimator_attribute_shape with an extents buffer of `capacity` words (MOJOLEARN_SHAPE_MAX 8 holds
+ * every attribute): *rank 0 .. 8 and extents[0 .. rank - 1] (the rest 0). An attribute whose state holds its full
+ * shape (Conv2d weight_ (out, in / groups, kh, kw), a pool's indices_, Dropout2d mask_) answers its own rank; the
+ * three-extent entry above answers such a rank with its first three extents only. A capacity below the rank is
+ * refused (*rank written). */
+#define MOJOLEARN_SHAPE_MAX 8
+int64_t mojolearn_estimator_attribute_shape_n(const char *estimator, int64_t state, const char *attribute,
+                                              int64_t *rank, int64_t *extents, int64_t capacity);
 
 /* ABI 10 (decision (d)): A HANDLE-VALUED ATTRIBUTE (an attribute whose value is an estimator: a GP's fitted kernel_,
  * a meta-estimator's fitted estimators_, a search's best_estimator_) as a RESULT: *result receives its handle (read it

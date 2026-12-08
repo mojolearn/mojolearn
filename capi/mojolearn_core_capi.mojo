@@ -3040,6 +3040,35 @@ def mojolearn_estimator_attribute_shape(estimator: Int, state: Int, attribute: I
         return _refused(String(error))
 
 
+@export
+def mojolearn_estimator_attribute_shape_n(estimator: Int, state: Int, attribute: Int, rank: Int, extents: Int,
+                                          capacity: Int) abi("C") -> Int:
+    """ABI 15 (lane parity-wiring; parity-large-c W5): mojolearn_estimator_attribute_shape with an extents buffer of
+    `capacity` int64 words: *rank (0 .. 8) and extents[0 .. min(rank, capacity) - 1] (the rest of the buffer 0). A
+    "shape_block" attribute (Conv2d weight_ (out, in / groups, kh, kw)) answers its full rank; a capacity below the
+    rank is refused before anything is written past *rank. Once per read."""
+    if attribute == 0 or rank == 0 or extents == 0 or capacity < 0:
+        return _arguments("mojolearn_estimator_attribute_shape_n: attribute, rank and extents must not be NULL, "
+            + "capacity >= 0")
+    if state == 0:
+        return _arguments("mojolearn_estimator_attribute_shape_n: state is 0 (a fitted state)")
+    try:
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
+        var which = _attribute_index(e, attribute)
+        var entry = _entry(e.family, state)
+        var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
+        _put(rank, shape[0])
+        if capacity < shape[0]:
+            return _arguments("mojolearn_estimator_attribute_shape_n: the attribute has rank " + String(shape[0])
+                + ", extents holds " + String(capacity))
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
+        for a in range(capacity):  # small-loop(the extents: up to eight)
+            out[a] = Int64(shape[1 + a]) if a < shape[0] and 1 + a < len(shape) else Int64(0)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def _mint(var made: MemberNamed) raises -> Int:
     """A state the core made (a clone, a handle-valued attribute's state) into this library's state table: its handle.
     The table's refusal (full) frees the member state (and a META's plan store entry) first. Once per state. Lane

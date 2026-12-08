@@ -745,7 +745,11 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # (with "item_types": the Python type of each element, cycled: ["int", "float"] fit_loop_, ["int"]
                   # a kernel_size, ["bool"]; "rows": true one container per row) and the dict's keys ("keys_from": the
                   # attribute whose values key each item: CauseSpecificCoxFitter.fitters_ by causes_)
-                  "container", "item_types", "container_rows", "keys_from"}
+                  "container", "item_types", "container_rows", "keys_from",
+                  # lane parity-wiring (parity-large-c W5): the export block whose float64 words are the attribute's
+                  # FULL shape for this state (SchemaAttribute.shape_block; up to MOJOLEARN_SHAPE_MAX 8 extents, read
+                  # with mojolearn_estimator_attribute_shape_n)
+                  "shape_block"}
 #: lane parity-wiring: SchemaAttribute.present_bits by schema key (core/member_schema_types.mojo SCHEMA_PRESENT_*), and
 #: SchemaAttribute.rank3_kind by "rank3" key (SCHEMA_RANK3_*)
 PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8}
@@ -4894,6 +4898,9 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.ragged_block = %d" % (k, _block_number(a["ragged_lengths"], _ABI)))
         # lane parity-wiring (wave 3): the presented forms the core answers (SchemaAttribute.present_bits, the
         # SCHEMA_PRESENT_* bits of core/member_schema_types.mojo) and a rank-3 attribute's extents (rank3_at / _kind)
+        if "shape_block" in a:
+            # parity-large-c W5 (SchemaAttribute.shape_block): the state's full shape of the attribute
+            body.append("    a%d.shape_block = %d" % (k, _block_number(a["shape_block"], _ABI)))
         bits = sum(bit for key, bit in PRESENT_BITS.items() if a.get(key))
         if bits:
             body.append("    a%d.present_bits = %d" % (k, bits))

@@ -47,9 +47,9 @@
         {"name": "backward_tensor", "op": "PREDICT", "query": 14, "python_name": "backward", "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "grad_out", "type": "tensor", "what": "grad_out", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session`, the forward output's shape."}, {"name": "x", "type": "tensor", "what": "x", "none": true, "default": null, "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: backward(grad_out, x=) of a device tensor reads the forward's own input; a given x is not supported through C yet", "stage": "call", "value": "int|None", "doc": "The forward input to differentiate at (None: the last forward's)."}, {"name": "session", "c_added": "grad_out", "type": "estimator", "family": "NN_SESSION", "kinds": ["Session"], "fitted": "borrow", "default": null, "keyword_only": true, "kind_texts": ["TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", ""], "stage": "call", "value": "estimator|None", "doc": "The ops.Session that holds grad_out."}], "outputs": [{"name": "dx", "kind": "tensor"}], "note": "lane nn-graph2: Python's backward of a DeviceTensor grad_out: dx a new tensor of the session; the weight gradients stay resident until read"}
       ],
       "attributes": [
-        {"name": "weight_", "block": "FAMILY", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "The weights (out, in / groups, kh, kw), row-major."},
+        {"name": "weight_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "The weights (out, in / groups, kh, kw), row-major."},
         {"name": "bias_", "block": "FAMILY+1", "shape": "[out_channels]", "dtype": "F32", "doc": "The bias (zeros without one)."},
-        {"name": "grad_weight_", "block": "FAMILY+2", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
+        {"name": "grad_weight_", "block": "FAMILY+2", "shape_block": "FAMILY+52", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
         {"name": "grad_bias_", "block": "FAMILY+3", "shape": "[out_channels]", "dtype": "F32", "doc": "Gradient of the bias from the last backward; None before one."},
         {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
@@ -105,10 +105,10 @@
         {"name": "backward_tensor", "op": "PREDICT", "query": 14, "python_name": "backward", "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "grad_out", "type": "tensor", "what": "grad_out", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session`, (N, out_channels, L_out)."}, {"name": "x", "type": "tensor", "what": "x", "none": true, "default": null, "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: backward(grad_out, x=) of a device tensor reads the forward's own input; a given x is not supported through C yet", "stage": "call", "value": "int|None", "doc": "The forward input to differentiate at (None: the last forward's)."}, {"name": "session", "c_added": "grad_out", "type": "estimator", "family": "NN_SESSION", "kinds": ["Session"], "fitted": "borrow", "default": null, "keyword_only": true, "kind_texts": ["TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", ""], "stage": "call", "value": "estimator|None", "doc": "The ops.Session that holds grad_out."}], "outputs": [{"name": "dx", "kind": "tensor"}], "note": "lane nn-graph2: Python's backward of a DeviceTensor grad_out: dx a new tensor of the session"}
       ],
       "attributes": [
-        {"name": "weight_", "block": "FAMILY", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "The weights (out, in / groups, 1, k), row-major."},
-        {"name": "weight1d_", "block": "FAMILY", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "The weights as (out, in / groups, k): the same words."},
+        {"name": "weight_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "The weights (out, in / groups, 1, k), row-major."},
+        {"name": "weight1d_", "block": "FAMILY", "shape_block": "FAMILY+49", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "The weights as (out, in / groups, k): the same words."},
         {"name": "bias_", "block": "FAMILY+1", "shape": "[out_channels]", "dtype": "F32", "doc": "The bias (zeros without one)."},
-        {"name": "grad_weight_", "block": "FAMILY+2", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
+        {"name": "grad_weight_", "block": "FAMILY+2", "shape_block": "FAMILY+52", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
         {"name": "grad_bias_", "block": "FAMILY+3", "shape": "[out_channels]", "dtype": "F32", "doc": "Gradient of the bias from the last backward; None before one."},
         {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
@@ -154,7 +154,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "indices_", "block": "FAMILY", "shape": "[n,c*oh*ow]", "dtype": "I32", "doc": "The flat h * W + w of each winner of the last forward; None before one."},
+        {"name": "indices_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*oh*ow]", "dtype": "I32", "doc": "The flat h * W + w of each winner of the last forward; None before one."},
         {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as a pair (height, width).", "note": "lane parity-large-c (G18, Andrew 2026-12-08: origin/main's normalized config restored, produced by the core): x_cnn/nn_cnn_layer_member.mojo NN_CNN_B_KERNEL_SIZE, by name (origin/main bindings/xcnn_pool_native_door.mojo:461, :476 `_pool_pair`). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
         {"name": "stride", "container": "tuple", "item_types": ["int"], "block": "FAMILY+42", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The step between windows as a pair (kernel_size when None was given).", "note": "lane parity-large-c (G18): NN_CNN_B_STRIDE, as kernel_size."},
         {"name": "padding", "container": "tuple", "item_types": ["int"], "block": "FAMILY+44", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The padding as a pair.", "note": "lane parity-large-c (G18): NN_CNN_B_PADDING, as kernel_size."},
@@ -230,7 +230,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "indices_", "block": "FAMILY", "shape": "[n,c*ol]", "dtype": "I32", "doc": "The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one."},
+        {"name": "indices_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*ol]", "dtype": "I32", "doc": "The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one."},
         {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as the pair (1, length).", "note": "lane parity-large-c (G18, Andrew 2026-12-08): NN_CNN_B_KERNEL_SIZE, origin/main's `_pool_pair(..., one=True)` (1, n) (bindings/xcnn_pool_native_door.mojo:392, :476). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
         {"name": "stride", "container": "tuple", "item_types": ["int"], "block": "FAMILY+42", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The step between windows as the pair (1, step).", "note": "lane parity-large-c (G18): NN_CNN_B_STRIDE, as kernel_size."},
         {"name": "padding", "container": "tuple", "item_types": ["int"], "block": "FAMILY+44", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The padding as the pair (0, length).", "note": "lane parity-large-c (G18): NN_CNN_B_PADDING, as kernel_size."},
@@ -401,7 +401,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "mask_", "block": "FAMILY", "shape": "[n,c*h*w]", "dtype": "F32", "doc": "The scale of every element in the last training forward; None otherwise."},
+        {"name": "mask_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*h*w]", "dtype": "F32", "doc": "The scale of every element in the last training forward; None otherwise."},
         {"name": "p", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Probability that a channel is zeroed."},
         {"name": "calls_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Training forwards so far (the mask stream's counter)."},
         {"name": "training", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "1 in training mode, 0 after eval()."}
@@ -466,7 +466,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "indices_", "block": "FAMILY", "shape": "[n,c*oh*ow]", "dtype": "I32", "doc": "The winners' positions of the last forward; None before one."}
+        {"name": "indices_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*oh*ow]", "dtype": "I32", "doc": "The winners' positions of the last forward; None before one."}
       ]
     },
     {

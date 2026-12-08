@@ -327,6 +327,8 @@ _SIGNATURES = {
     "mojolearn_estimator_param_names": (_I, _I, _V, _I, _PI, _PI),
     "mojolearn_estimator_new_framework": (_S, _S, _S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI, _PI),
     "mojolearn_estimator_method_for": (_I, _I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI),
+    # ABI 15 (lane parity-wiring): a rank-4+ attribute's full shape
+    "mojolearn_estimator_attribute_shape_n": (_S, _I, _S, _PI, _PI, _I),
 }
 
 
@@ -427,6 +429,7 @@ _model_load_as = _C["mojolearn_model_load_as"]
 _device_word_c = _C["mojolearn_device_word"]
 _output_form = _C["mojolearn_member_output_form"]
 _attribute_form = _C["mojolearn_estimator_attribute_form"]
+_attribute_shape_n = _C["mojolearn_estimator_attribute_shape_n"]
 _param_names = _C["mojolearn_estimator_param_names"]
 _new_framework = _C["mojolearn_estimator_new_framework"]
 _method_for = _C["mojolearn_estimator_method_for"]
@@ -4150,6 +4153,13 @@ class _Estimator:
                 _raise("attribute_form", rc)
             kind, r, code = form[0], form[1], form[5]
             ext = tuple(form[2 + j] for j in range(max(min(r, 3), 0)))
+            if r > 3 and kind == _W["PRESENT_ARRAY"]:
+                # ABI 15 (lane parity-wiring, parity-large-c W5): the full shape of a rank-4+ attribute (Conv2d weight_)
+                rk, full = c_int64(), (c_int64 * 8)()
+                rc = _attribute_shape_n(self._NAME_B, h, key, byref(rk), full, 8)
+                if rc:
+                    _raise("attribute_shape_n", rc)
+                ext = tuple(full[j] for j in range(rk.value))
             if kind in (_W["PRESENT_STATE"], _W["PRESENT_STATES"]):
                 return self._read_state(key)
             if kind == _W["PRESENT_NONE"]:
