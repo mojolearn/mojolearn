@@ -748,6 +748,26 @@ def base_call(m, var, x_arg, y_arg):
     return "_, err := e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg)
 
 
+def method_forms_doc(m):
+    """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): what the caller hands over;
+    the runtime adds nothing (a rank-4 Tensor is already n rows of c*h*w in C order: Tensor.view)."""
+    out = ""
+    if m.get("x_rank4"):
+        # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
+        out += (" X may be a rank-4 *Tensor (n x c x h x w, a CNN's images): it goes as n rows of c*h*w values in C "
+                "order (MOJOLEARN_INPUT_X4).")
+    if m.get("fit_keywords_of"):
+        # the nested estimator's fit keywords (Python's **fit_params), forwarded by the core by that estimator's names
+        out += (" Keyword(name, v) passes a fit keyword of the estimator given as %s (Python's **fit_params): the "
+                "core forwards it and refuses an unknown name in that estimator's words." % m["fit_keywords_of"])
+    if isinstance(m.get("exog_rows"), dict):
+        # the C form of exog: (series x steps) x n_exog rows, the series count from y or the named attribute
+        out += (" exog goes as the core's rows: (series x steps) x n_exog, the series as %s holds them (one "
+                "regressor: one column)." % ("y" if m["exog_rows"].get("series_from") == "y"
+                                             else m["exog_rows"].get("series_from")))
+    return out
+
+
 def method_go(t, m, var, call_options, record=None):
     """The Go method of an offered Python method. record: (struct type, its builder method) of a "result_object"
     method (ABI 11: Python returns that object, here the struct of its attribute reads after the call)."""
@@ -764,6 +784,7 @@ def method_go(t, m, var, call_options, record=None):
         opts = " Its keyword options: %s." % ", ".join(call_options)
     if m.get("python_name") and m["python_name"] != m["name"]:
         opts += " (The core's method %s.)" % m["name"]
+    opts += method_forms_doc(m)
     if record is not None:
         struct, builder = record
         lines = ["// %s runs the Python method %s%s and returns its result, Python's %s: the fitted state's %s read "
@@ -1068,8 +1089,8 @@ def container_parts(a):
     Go's slices and small structs, read from the same plan entry Python / Julia / R render), or None (no container, or
     a labels list Go's Array already is). A "dict" is DICT_BODY: accessor_go writes its body (two reads)."""
     cf = a.get("container_form")
-    if cf is None:
-        return None
+    if cf is None or cf["container"] not in plan.LANGUAGE_CONTAINERS:
+        return None  # (lane wiring-core: records / named / ragged / labels_dict are Python's: the read kept)
     key = go_str(a["name"])
     if cf["container"] == "csr":
         shape = (list(cf["csr_shape"]) + ["rows", "rows"])[:2]
@@ -1108,6 +1129,7 @@ def output_container(o):
         return None
     if word == "text":
         return "[]string", "textsOf(%s)"
+    # (tuple / list only above: the Python-only containers keep the read)
     width = container_width(cf)
     if word == "mixed":
         if cf["rows"]:
@@ -1123,13 +1145,30 @@ def function_forms(f):
     """The `forms` literal of a function (runtime_forms.go outputForm; lane forms-a): each output the plan presents in
     a container or cuts by its lengths output, or "" when none."""
     items = []
+    bools = set(f.get("bool_outputs") or [])
     for o in f["outputs"]:
+        # lane forms-a round 2 (lane wiring-core's function output keys): a flag read as Go's bool (plan
+        # `bool_outputs`); NEW state handles with their families output (state_family); one handle of a known family
+        # (handle_family), the caller's own model when it is the one given as given_param
+        if o["name"] in bools:
+            items.append("{name: %s, boolean: true}" % go_str(o["name"]))
+            continue
+        if o.get("state_family"):
+            items.append("{name: %s, family: %s}" % (go_str(o["name"]), go_str(o["state_family"])))
+            continue
+        if "handle_family" in o:
+            items.append("{name: %s, handle: true, handleFamily: %d, given: %s}" % (
+                go_str(o["name"]), int(o["handle_family"]), go_str(o.get("given_param") or "")))
+            continue
         cf = o.get("container_form")
         if cf is None:
             continue
         if cf["split_by"]:
-            items.append("{name: %s, by: %s, minus: %d}" % (go_str(o["name"]), go_str(cf["split_by"]),
-                                                            int(o.get("split_minus", 0) or 0)))
+            # (split_ends: the lengths output holds each item's END; "offsets": a leading 0, then each END)
+            ends = {True: 1, "offsets": 2}.get(o.get("split_ends"), 0)
+            items.append("{name: %s, by: %s, minus: %d%s}" % (
+                go_str(o["name"]), go_str(cf["split_by"]), int(o.get("split_minus", 0) or 0),
+                ", ends: %d" % ends if ends else ""))
         elif cf["container"] in ("tuple", "list"):
             items.append("{name: %s, container: %s, items: %s, rows: %s, width: %d}" % (
                 go_str(o["name"]), go_str(cf["container"]), go_strings(cf["item_types"]),

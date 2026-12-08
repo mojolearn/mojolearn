@@ -338,41 +338,88 @@ type outputForm struct {
 	width     int
 	by        string
 	minus     int
+	// round 2 (lane wiring-core's function output keys): ends 1: `by` holds each item's END (split_ends), 2: a leading
+	// 0 then each END (CSR offsets); boolean: a flag read as Go's bool (plan bool_outputs); family: the output of the
+	// member family of each state handle this output holds (state_family); handleFamily / given: one handle of that
+	// family, the caller's own model when it is the one given as that param (handle_family / given_param)
+	ends         int
+	boolean      bool
+	family       string
+	handle       bool
+	handleFamily int64
+	given        string
 }
 
-// cutMatrix is m's elements cut into consecutive vectors of the given lengths (views of m's data, no copy).
-func cutMatrix[T Number](m *Matrix[T], lengths []int64, minus int) ([]Array, error) {
-	out := make([]Array, 0, len(lengths))
+// cutMatrix is m's elements cut into consecutive vectors (views of m's data, no copy): by lengths (less minus), or
+// (ends) at each item's end, the next item starting where the last ended.
+func cutMatrix[T Number](m *Matrix[T], marks []int64, minus int, ends bool) ([]Array, error) {
+	out := make([]Array, 0, len(marks))
 	at := 0
-	for _, n := range lengths { // small-loop(the items of one split output)
-		k := int(n) - minus
-		if k < 0 || at+k > len(m.Data) {
-			return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: an output of %d elements cut by lengths %v",
-				len(m.Data), lengths))
+	for _, n := range marks { // small-loop(the items of one split output)
+		stop := at + int(n) - minus
+		if ends {
+			stop = int(n)
 		}
-		out = append(out, &Matrix[T]{Rows: k, Cols: 1, Data: m.Data[at : at+k : at+k]})
-		at += k
+		if stop < at || stop > len(m.Data) {
+			return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: an output of %d elements cut by %v",
+				len(m.Data), marks))
+		}
+		out = append(out, &Matrix[T]{Rows: stop - at, Cols: 1, Data: m.Data[at:stop:stop]})
+		at = stop
 	}
 	return out, nil
 }
 
 // splitBy is a flat output cut into a list of per-item arrays by its lengths output (plan "split_by": scorecard's
-// splits / categories, CSI's edges with "split_minus" 1). Views, no copy.
-func splitBy(flat, lengths Array, minus int) ([]Array, error) {
+// splits / categories, CSI's edges with "split_minus" 1), or by its ends (ends 1; 2: CSR offsets, the leading 0
+// skipped). Views, no copy.
+func splitBy(flat, lengths Array, minus, ends int) ([]Array, error) {
 	ns := elementsOf[int64](lengths)
+	if ends == 2 && len(ns) > 0 {
+		ns = ns[1:]
+	}
 	switch v := flat.(type) {
 	case *Matrix[float32]:
-		return cutMatrix(v, ns, minus)
+		return cutMatrix(v, ns, minus, ends > 0)
 	case *Matrix[float64]:
-		return cutMatrix(v, ns, minus)
+		return cutMatrix(v, ns, minus, ends > 0)
 	case *Matrix[int32]:
-		return cutMatrix(v, ns, minus)
+		return cutMatrix(v, ns, minus, ends > 0)
 	case *Matrix[int64]:
-		return cutMatrix(v, ns, minus)
+		return cutMatrix(v, ns, minus, ends > 0)
 	case nil:
 		return nil, nil
 	}
 	return nil, newError("TypeError", fmt.Sprintf("mojolearn: an output of dtype %d cannot be split", flat.DType()))
+}
+
+// firstWord is an output's one number (its Scalar, or the first element of its array): a flag or a handle.
+func firstWord(o Output) int64 {
+	if o.Array != nil {
+		if w := elementsOf[int64](o.Array); len(w) > 0 {
+			return w[0]
+		}
+	}
+	return int64(o.Scalar)
+}
+
+// answeredModel is a handle a function answers as a model (lane wiring-core, handle_family / given_param: check_cv's
+// splitter, get_scorer's specification): nil for 0; the caller's own model when the handle is the one it gave as
+// `given`; else a NEW model of the class the core names, which the caller owns.
+func answeredModel(h, family int64, given string, keys []string, values []Value) (Estimator, error) {
+	if h == 0 {
+		return nil, nil
+	}
+	for i, k := range keys { // small-loop(the call's named values, a handful)
+		if given != "" && k == given && values[i].model != nil && values[i].model.state.Load() == h {
+			return typed(values[i].model), nil
+		}
+	}
+	m, err := wrapClass(C.int64_t(family), C.int64_t(h))
+	if err != nil {
+		return nil, err
+	}
+	return typed(m), nil
 }
 
 // containerOf is an output presented in its container (the forms vectorOf / tupleOf / rowsOf / textsOf): Go's typed
@@ -405,8 +452,10 @@ func containerOf(a Array, f outputForm) (any, error) {
 }
 
 // applyForms presents a function's outputs in their forms (once per call, after the outputs are read): a container
-// in Output.Container, a split in Output.Parts (its lengths output then leaves the outputs).
-func applyForms(out Outputs, forms []outputForm) (Outputs, error) {
+// in Output.Container, a split in Output.Parts (its lengths output then leaves the outputs); round 2: a flag as a bool
+// in Container, state handles as Estimators in Container ([]Estimator with their families output, which then leaves;
+// one Estimator for a handle_family output). keys / values: the call's named values (a given_param's model).
+func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) (Outputs, error) {
 	drop := map[string]bool{}
 	for _, f := range forms { // small-loop(the function's output forms, a handful)
 		k := -1
@@ -415,7 +464,42 @@ func applyForms(out Outputs, forms []outputForm) (Outputs, error) {
 				k = i
 			}
 		}
-		if k < 0 || out[k].Absent || out[k].Array == nil {
+		if k < 0 || out[k].Absent {
+			continue
+		}
+		switch {
+		case f.boolean:
+			out[k].Container = firstWord(out[k]) != 0
+			continue
+		case f.handle:
+			m, err := answeredModel(firstWord(out[k]), f.handleFamily, f.given, keys, values)
+			if err != nil {
+				return nil, err
+			}
+			out[k].Container = m
+			continue
+		case f.family != "":
+			fams, ok := out.Get(f.family)
+			drop[f.family] = true
+			if !ok || out[k].Array == nil || fams.Array == nil {
+				continue
+			}
+			hs, fs := elementsOf[int64](out[k].Array), elementsOf[int64](fams.Array)
+			models := make([]Estimator, len(hs))
+			for i, h := range hs { // small-loop(the call's fitted models, one per fold)
+				if h == 0 || i >= len(fs) {
+					continue // (a failed fit: nil)
+				}
+				m, err := wrapClass(C.int64_t(fs[i]), C.int64_t(h))
+				if err != nil {
+					return nil, err
+				}
+				models[i] = typed(m)
+			}
+			out[k].Container = models
+			continue
+		}
+		if out[k].Array == nil {
 			continue
 		}
 		if f.by != "" {
@@ -423,7 +507,7 @@ func applyForms(out Outputs, forms []outputForm) (Outputs, error) {
 			if !ok || lengths.Array == nil {
 				continue
 			}
-			parts, err := splitBy(out[k].Array, lengths.Array, f.minus)
+			parts, err := splitBy(out[k].Array, lengths.Array, f.minus, f.ends)
 			if err != nil {
 				return nil, err
 			}
@@ -460,7 +544,8 @@ type FoldPair struct {
 // FoldPairs is a cv given as explicit folds (scikit-learn's list of (train, test) index pairs; TargetEncoder's,
 // cross_validate's, a search's cv): MOJOLEARN_VALUE_FOLD_PAIRS (ABI 15), THE FOLDS WORDS [P, the P train counts, the P
 // test counts, every train side, every test side] built once here. The core makes its splitter of them (a function
-// call's for the call, a construction's for the model) and checks them in scikit-learn's words.
+// call's for the call, a construction's for the model) and checks them in scikit-learn's words. The rows are 0-based,
+// as Go counts, so MOJOLEARN_VALUE_BASE1 (512: a 1-based language's rows) is never set here.
 func FoldPairs(pairs ...FoldPair) Value {
 	total := 1 + 2*len(pairs)
 	for _, p := range pairs {

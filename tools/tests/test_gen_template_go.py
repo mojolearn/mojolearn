@@ -229,6 +229,52 @@ def test_function_outputs_split_and_container():
             'items: []string{"float"}, rows: false, width: 0}}') in text
 
 
+def test_round2_bool_outputs():
+    f = function(outputs=[{"name": "converged", "kind": "scalar", "dtype": "I64", "text": "bool"}])
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert 'forms: []outputForm{{name: "converged", boolean: true}}' in text
+
+
+def test_round2_state_family_and_handle_family():
+    outputs = [{"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "estimator_family"},
+               {"name": "estimator_family", "kind": "data", "dtype": "I64"},
+               {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}]
+    text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
+    assert '{name: "estimator", family: "estimator_family"}' in text
+    assert '{name: "cv", handle: true, handleFamily: 7, given: "cv"}' in text
+
+
+def test_round2_split_ends():
+    outputs = [{"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets", "split_ends": "offsets"},
+               {"name": "offsets", "kind": "data", "dtype": "I64"}]
+    text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
+    assert '{name: "members", by: "offsets", minus: 0, ends: 2}' in text
+
+
+def test_round2_x_rank4():
+    text = render(manifest([estimator(methods=[method(x_rank4=True)])]))[ESTIMATORS]
+    assert "X may be a rank-4 *Tensor (n x c x h x w" in text and "MOJOLEARN_INPUT_X4" in text
+
+
+def test_round2_fit_keywords_of():
+    text = render(manifest([estimator(methods=[method(fit_keywords_of="estimator")])]))[ESTIMATORS]
+    assert "a fit keyword of the estimator given as estimator (Python's **fit_params)" in text
+
+
+def test_round2_exog_rows():
+    fit = method(inputs=[x_input(), {"name": "exog", "dtype": "F32", "shape": "[n,e]"}],
+                 exog_rows={"series_from": "y"})
+    text = render(manifest([estimator(methods=[fit])]))[ESTIMATORS]
+    assert "exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them" in text
+
+
+def test_round2_python_only_containers_keep_the_read():
+    attrs = [{"name": "last_state", "container": "named", "item_keys": ["a", "b"], "dtype": "F64", "rank": 1,
+              "shape": "[2]", "doc": "S."}]
+    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+    assert 'attributeVector[float64](e.base(), "last_state")' in text
+
+
 def test_named_value_is_a_value_kept_as_given():
     p = {"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "stage": "fit",
          "doc": "Classes.", "named_value": True}
