@@ -47,6 +47,13 @@ generate=1
 # arms of one column and mode never overwrite each other. An adapter loads it with MOJOLEARN_LIB_DIR=DIR.
 extra_defines=""
 out_dir=""
+# --split [--split-args "..."] (lane split-build, 2026-12-08; default off): THE SPLIT C LIBRARY, a front library and family
+# units behind the same header, exports and library name (core/split_unit.mojo; map tools/ops/capi_units.json): each a
+# separate `mojo build --emit shared-lib -j 1`, side by side up to the memory (tools/ops/capi_split.py build, which this
+# hands the column's flags, the out directory and --split-args: --units a,b --workers N --reserve-gib G --peaks TSV
+# --slot --keep-stage DIR). Without --split this script builds the single library exactly as before.
+split=0
+split_args=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
@@ -60,6 +67,8 @@ while [ $# -gt 0 ]; do
         --compile-check) check=1; shift ;;
         --print-flags) print_flags=1; shift ;;
         --no-generate) generate=0; shift ;;
+        --split) split=1; shift ;;
+        --split-args) split_args=${2?--split-args needs a string}; shift 2 ;;
         *) echo "capi_build: unknown argument '$1' (--target T --mode M [--define D]... [--out-dir DIR])" >&2; exit 2 ;;
     esac
 done
@@ -125,6 +134,21 @@ out="$out_dir/$name.$ext"
 if [ "$generate" = 1 ]; then
     sh tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
     python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
+fi
+if [ "$split" = 1 ]; then
+    [ "$check" = 0 ] || { echo "capi_build: --split builds the libraries; the -O0 check is the single library's (--compile-check)" >&2; exit 2; }
+    # $split_args is word-split on purpose (bash)
+    # shellcheck disable=SC2086
+    python3 tools/ops/capi_split.py build --target "$target" --mode "$mode" --out-dir "$out_dir" --flags="$flags" \
+        $split_args || { echo "capi_build: the split library did not build ($target $mode): $out_dir/peaks.tsv, $out_dir/logs"; exit 1; }
+    sel_flags="-shared -fPIC"; [ "$ext" = dylib ] && sel_flags="-dynamiclib"
+    # the library choice and the columns file beside the front, as for the single library (below)
+    # shellcheck disable=SC2086
+    ${CC:-cc} -O2 $sel_flags -o "$out_dir/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
+        && ${CC:-cc} -O2 -DMOJOLEARN_SELECT_MAIN -o "$out_dir/mojolearn_select" adapters/select/mojolearn_select.c -ldl \
+        && python3 tools/ops/capi_wheel.py columns "$out_dir" || { echo "capi_build: the selector or columns.json beside the split library failed"; exit 1; }
+    echo "capi_build: PASS (split: $out_dir/libmojolearn_core*.$ext and its units, $out_dir/units.json)"
+    exit 0
 fi
 stage_dir=$(mktemp -d)
 trap 'rm -rf "$stage_dir"' EXIT

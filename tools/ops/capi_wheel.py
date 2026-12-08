@@ -91,6 +91,18 @@ EXT = {"linux": ".so", "macos": ".dylib"}
 
 # the core libraries (capi_build.sh names): the CPU column, and one per GPU target and mode
 LIB_RE = re.compile(r"^libmojolearn_core(?:_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?\.(so|dylib)$")
+# THE SPLIT LIBRARY'S FAMILY UNITS (lane split-build, 2026-12-08; core/split_unit.mojo, tools/ops/capi_split.py): a front
+# library named as above loads libmojolearn_unit_<unit><suffix> from its own directory, <suffix> being the front's name
+# after libmojolearn_core; the units ship beside their front in the front's wheel, never in columns.json (the selector
+# chooses fronts only), and units.json lists them (unit, file, front, sha256 of the shipped bytes, what each serves)
+UNIT_RE = re.compile(r"^libmojolearn_unit_([a-z]+)((?:_(?:metal|sm_[0-9]+|gfx[0-9]+)_(?:identical|fast))?\.(?:so|dylib))$")
+UNITS_FILE = "units.json"
+
+
+def units_of(libs, front_name):
+    """The family units built beside the front library `front_name` in `libs` (an empty list: a single library)."""
+    suffix = front_name[len("libmojolearn_core"):]
+    return [p for p in sorted(libs.iterdir()) if UNIT_RE.match(p.name) and UNIT_RE.match(p.name).group(2) == suffix]
 GPU_TARGETS = {"macos": ("metal",), "linux": ("sm_80", "sm_89", "gfx942")}
 VENDOR_OF = {"metal": "metal", "sm_80": "cuda", "sm_89": "cuda", "gfx942": "hip"}
 
@@ -491,6 +503,13 @@ def pack(args):
             if platform == "linux":
                 extra_roots += [runtime_dir / c for c in LINUX_CODECS if (runtime_dir / c).is_file()]
         package_targets = PROJECTS[platform][0][2]
+        # a split front's units are closure roots with it (their runtime is the front's; capi_split.py builds both)
+        roots = {t: ps + [u for p in ps for u in units_of(libs, p.name)] for t, ps in roots.items()}
+        built_units = {}
+        if (libs / UNITS_FILE).is_file():
+            for row in json.loads((libs / UNITS_FILE).read_text()).get("units", []):
+                built_units[row["file"]] = row
+        unit_rows = []
         base_roots = [p for t in package_targets for p in roots.get(t, [])]
         base = closure(platform, base_roots + extra_roots, runtime_dir)
         for r in extra_roots:
@@ -523,10 +542,23 @@ def pack(args):
                 dst = stage / p.name
                 relocate(platform, p, dst, tools)
                 files[LIBDIR + "/" + p.name] = dst.read_bytes()
+                if UNIT_RE.match(p.name):
+                    # a split front's unit: beside its front, listed in units.json with its shipped bytes' digest
+                    row = dict(built_units.get(p.name, {"unit": UNIT_RE.match(p.name).group(1), "file": p.name}))
+                    row["sha256"] = sha256_bytes(files[LIBDIR + "/" + p.name])
+                    row["project"] = project
+                    unit_rows.append(row)
+                    continue
                 row = column_row(dst, project)   # the shipped (relocated) bytes' digest
                 row["file"] = p.name
                 columns.append(row)
             per_project[project] = (role, files)
+        if unit_rows:
+            # units.json, one unit per line (as columns.json), in the package's wheel beside columns.json
+            per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + UNITS_FILE] = (
+                '{"schema": "mojolearn.capi-units.v1", "version": %s, "units": [\n%s\n]}\n'
+                % (json.dumps(version), ",\n".join(" " + json.dumps(r, sort_keys=True)
+                                                   for r in sorted(unit_rows, key=lambda r: r["file"])))).encode()
         # columns.json: every core library of the platform, in the package's wheel (the vendor wheels' libraries are
         # listed there too: the selector skips a listed library whose file is not installed)
         per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + COLUMNS_FILE] = \
@@ -669,7 +701,8 @@ def audit_one(path, version):
     if path.stat().st_size > limit:
         problems.append("%s: %d bytes, over PyPI's %d for %s" % (path.name, path.stat().st_size, limit, project))
     return problems, {"project": project, "role": role, "platform": platform, "libs": libs,
-                      "columns": data.get(LIBDIR + "/columns.json"), "sha256": sha256_file(path)}
+                      "columns": data.get(LIBDIR + "/columns.json"), "units": data.get(LIBDIR + "/" + UNITS_FILE),
+                      "sha256": sha256_file(path)}
 
 
 def audit_set(infos):
@@ -681,8 +714,27 @@ def audit_set(infos):
         shipped = {}
         for i in group:
             shipped.update(i["libs"])
+        # the split library's units (lane split-build): each beside its front, and units.json naming exactly them
+        units = {n for n in shipped if UNIT_RE.match(n)}
+        for n in sorted(units):
+            front = "libmojolearn_core" + UNIT_RE.match(n).group(2)
+            if front not in shipped:
+                problems.append("%s: the unit %s ships without its front %s" % (platform, n, front))
+        unit_docs = [i["units"] for i in group if i.get("units")]
+        if units or unit_docs:
+            if len(unit_docs) != 1:
+                problems.append("%s: %d units.json for %d units (one, in the package's wheel)"
+                                % (platform, len(unit_docs), len(units)))
+            else:
+                listed_units = {r["file"]: r["sha256"] for r in json.loads(unit_docs[0]).get("units", [])}
+                if set(listed_units) != units:
+                    problems.append("%s: units.json lists %s, the wheels ship %s"
+                                    % (platform, sorted(listed_units), sorted(units)))
+                for n in units & set(listed_units):
+                    if listed_units[n] != sha256_bytes(shipped[n]):
+                        problems.append("%s: units.json sha256 of %s is not its bytes" % (platform, n))
         for name, data in sorted(shipped.items()):
-            if name == "columns.json":
+            if name in ("columns.json", UNITS_FILE):
                 continue
             try:
                 needed, paths = dependencies(platform, data)
