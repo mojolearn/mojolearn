@@ -710,7 +710,7 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                 group.ids.append(ids[members[t][j]])
             group.block = block_index
             group.trial = t
-            group.local = members[t].copy()
+            swap(group.local, members[t])  # moved, not copied (members[t] is not read again)
             found.groups.append(group^)
         if has_block:
             # has_block holds only with the grouped likelihoods (the plain grouped branch), read above by address

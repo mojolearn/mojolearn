@@ -260,15 +260,6 @@ struct CoxFitRequest(Copyable, Movable):
         w.putb(self.tv_concordance)
 
     @staticmethod
-    def write_many(requests: List[CoxFitRequest]) -> Words:
-        """One RUN_COX_FIT_MANY request of fits sharing x, t, w, the codes and the entry times (decision 2)."""
-        var w = Words(RUN_COX_FIT_MANY)
-        w.put(len(requests))
-        for i in range(len(requests)):  # small-loop(the fits: a handful of causes)
-            requests[i].put_fields(w)
-        return w^
-
-    @staticmethod
     def read(mut r: WordReader) raises -> CoxFitRequest:
         var q = CoxFitRequest()
         q.n = r.int()

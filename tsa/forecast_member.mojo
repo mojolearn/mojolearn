@@ -402,7 +402,7 @@ def _transpose(src: Int, dst: Int, rows: Int, cols: Int):
 
 def _order(slot: _SlotP) -> List[Int]:
     """[p, d, q, P, D, Q, s]."""
-    var w = slot[].words.copy()
+    ref w = slot[].words  # read in place (care-trees-stats: the state's NEW words were copied per call)
     var out: List[Int] = [Int(w[1]), Int(w[2]), Int(w[3]), Int(w[4]), Int(w[5]), Int(w[6]), Int(w[7])]
     return out^
 

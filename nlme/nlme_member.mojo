@@ -346,6 +346,10 @@ def _nul_ended(mut bytes: List[UInt8], text: String):
 def _nm_keep(slot: _SlotPtr, var rp: NmFitReport):
     """The NONMEM-order outputs of this fit into the state (replacing the previous fit's); a fit whose model no
     longer matches the stream keeps only the message, as the door sets nm_bounds_message_ alone."""
+    # care-trees-stats: the last save walk's packed blocks describe the previous fit; dropped here so an export of
+    # FAMILY + 40 by name after this fit packs again instead of answering the stale words (`_export`'s length test)
+    slot[].nm_walk_bytes = List[UInt8]()
+    slot[].nm_walk_words = List[Float64]()
     slot[].nm_message = List[UInt8]()
     _nul_ended(slot[].nm_message, rp.message)
     slot[].nm_set = rp.matched
@@ -400,14 +404,18 @@ def _run_predict[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
     var pred = _option(call, 0, 0.0) == 1.0
     var table = _records(slot, call, False, NLME_PREDICT_FIRST)
     var fitted = NlmeFitted()
-    fitted.phi = slot[].phi.copy()
-    swap(fitted.f32, slot[].f32)  # the fitted ids and etas read in place (moved, never copied), given back below
+    # the fitted phi, ids and etas read in place (moved, never copied), given back below (care-trees-stats: phi was
+    # copied per predict call)
+    swap(fitted.phi, slot[].phi)
+    swap(fitted.f32, slot[].f32)
     try:
         var out = nlme_predict_run[C](req^, table, fitted, pred)
+        swap(fitted.phi, slot[].phi)
         swap(fitted.f32, slot[].f32)
         _write_dst(call, out, "predict")
     except error:
-        if len(fitted.f32) > 0:
+        if len(fitted.f32) > 0 or len(fitted.phi) > 0:
+            swap(fitted.phi, slot[].phi)
             swap(fitted.f32, slot[].f32)
         raise error^
     _ = table^
@@ -417,11 +425,16 @@ def _run_simulate[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
     # the door's order (`_nlme_simulate`): the constructor values, the fitted phi when fitted, seed, n_replicates
     # (checked by the schema's call stage, its keywords' words), the records, the size
     var req = nlme_request_of_words(slot[].words)
-    var phi = slot[].phi.copy() if slot[].fitted else List[Float64]()
     var seed = Int(_option(call, 0, 0.0))
     var reps = Int(_option(call, 1, 0.0))
     var table = _records(slot, call, False, NLME_SIMULATE_FIRST)
-    var out = nlme_simulate_run[C](req^, table, phi, seed, reps if reps >= 1 else 1)
+    # the fitted phi read in place (care-trees-stats: it was copied per simulate call); empty when not fitted
+    var none = List[Float64]()
+    var out: List[Float32]
+    if slot[].fitted:
+        out = nlme_simulate_run[C](req^, table, slot[].phi, seed, reps if reps >= 1 else 1)
+    else:
+        out = nlme_simulate_run[C](req^, table, none, seed, reps if reps >= 1 else 1)
     _ = table^
     _write_dst(call, out, "simulate")
 

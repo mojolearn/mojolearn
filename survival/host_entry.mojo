@@ -158,16 +158,18 @@ def _put_i64(address: Int, value: Int):
         _I64P(unsafe_from_address=address)[0] = Int64(value)
 
 
-def _finite(address: Int, n: Int, who: String, name: String) raises:
-    """bindings/survival_unpack.mojo `_vec`'s finiteness refusal (one parallel scan)."""
+def _finite(address: Int, n: Int, who: String, name: String, part: StaticString = "") raises:
+    """bindings/survival_unpack.mojo `_vec`'s finiteness refusal (one parallel scan). The refusal names `name` +
+    `part`, built only when it refuses (care-trees-stats: the callers built "<name> event" per call on the
+    accepting path)."""
     if n > 0 and not host_all_finite_f64(F64P(unsafe_from_address=address), n):
-        raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
+        raise Error("ValueError: " + who + ": " + name + String(part) + " must be finite (NaN or infinity found)")
 
 
-def _flags(address: Int, n: Int, who: String, name: String) raises:
-    """bindings/survival_metrics_door.mojo `_flags`."""
+def _flags(address: Int, n: Int, who: String, name: String, part: StaticString = "") raises:
+    """bindings/survival_metrics_door.mojo `_flags` (`part`: `_finite`'s)."""
     if any_not_binary(F64P(unsafe_from_address=address), n):
-        raise Error("ValueError: " + who + ": " + name + " must hold 0 and 1 (or False and True)")
+        raise Error("ValueError: " + who + ": " + name + String(part) + " must hold 0 and 1 (or False and True)")
 
 
 def _one_column(a: _IP, q: _IP, slot: Int, who: String, name: String) raises:
@@ -207,11 +209,11 @@ def _pair(address: Int, rows: Int, n: Int, who: String, name: String) raises -> 
                     + "with the two fields (event, time)")
     var event = address
     var time = address + 8 * n
-    _finite(event, n, who, name + " event")
-    _finite(time, n, who, name + " time")
+    _finite(event, n, who, name, " event")
+    _finite(time, n, who, name, " time")
     if n < 1:
         raise Error("ValueError: " + who + ": " + name + " must hold at least one subject")
-    _flags(event, n, who, name + " event")
+    _flags(event, n, who, name, " event")
     return _Pair(event, time, n)
 
 

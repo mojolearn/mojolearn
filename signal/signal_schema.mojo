@@ -50,7 +50,7 @@ def _not_text(e: SchemaEstimator, at: Int, value: SchemaValue, validate: Bool) r
 def pelt_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                     validate: Bool) raises:
     """Pelt `model` (module note): 'l2' (any case) packs 0; another str is refused naming its lower-cased text."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (care-trees-stats: was a whole SchemaValue copy per hook call)
     if value.kind != SCHEMA_VALUE_TEXT:
         _not_text(e, at, value, validate)
         return
@@ -67,7 +67,7 @@ def wavelet_name_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     """WaveletPacket `wavelet` (module note): a derived discrete wavelet packs its order (haar / db1 1, db2 .. db8,
     sym2 2, sym3 3); pywt's other names and unknown names are refused in the door's words (the name as given: the
     door does not lower-case it)."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (care-trees-stats: was a whole SchemaValue copy per hook call)
     if value.kind != SCHEMA_VALUE_TEXT:
         _not_text(e, at, value, validate)
         return
@@ -89,7 +89,7 @@ def wave_mode_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
     """WaveletPacket `mode` (module note): pywt's extension modes and short names, lower-cased first as the door's
     `_text` does; the five pywt modes the family does not build are refused by name; any other name in pywt's
     words."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (care-trees-stats: was a whole SchemaValue copy per hook call)
     if value.kind != SCHEMA_VALUE_TEXT:
         _not_text(e, at, value, validate)
         return
@@ -122,7 +122,7 @@ def wp_path_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wor
     """WaveletPacket.__getitem__ `path` (module note): packs a node path's level and natural index, or -1 and the
     bytes of the value's repr for a path that names no node (the member refuses it with its maxlevel). Never
     refuses itself: the door's refusal needs the tree's maxlevel, which the state holds."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (care-trees-stats: was a whole SchemaValue copy per hook call)
     var base = e.params[at].index
     if value.kind == SCHEMA_VALUE_TEXT:
         var bytes = value.text.as_bytes()

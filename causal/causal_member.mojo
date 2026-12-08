@@ -1098,11 +1098,13 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     # PACK: the pairs and, with an outcome, the effect on the treated (a call without y keeps the previous att_)
     var m = len(tw)
     var att_block = CausalBlock()
-    if slot[].fitted and len(slot[].blocks) > CAUSAL_B_M_ATT:
-        att_block = slot[].blocks[CAUSAL_B_M_ATT].copy()
     if has_y:
         var a: List[Float64] = [res.att.estimate, res.att.stderr, res.att.pvalue]
         att_block = _f64_block(a)
+    elif slot[].fitted and len(slot[].blocks) > CAUSAL_B_M_ATT:
+        # the previous att_ moved out of the blocks replaced below (care-trees-stats: it was copied, and copied even
+        # when this call's outcome replaced it)
+        swap(att_block, slot[].blocks[CAUSAL_B_M_ATT])
     slot[].scalars = [Float64(res.n_matched), res.caliper]
     slot[].blocks = List[CausalBlock]()
     slot[].blocks.append(CausalBlock(Int(tw.unsafe_ptr()), MEMBER_I64, 1, m))

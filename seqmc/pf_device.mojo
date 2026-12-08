@@ -49,34 +49,37 @@ def k_pf(op: Int32, count: Int32, t: Int32, cur: Int32, tab: I64P, fb: F32P, ib:
 # ================================================================ the slabs' areas
 
 
-def _up_into(ctx: DeviceContext, slab: DeviceBuffer[DType.float32], offset: Int, addr: Int, n: Int) raises:
-    """`n` host float32 words at `addr` into the slab's area at word `offset`; waits. Nothing when absent."""
+def _up_into(ctx: DeviceContext, slab: DeviceBuffer[DType.float32], offset: Int, addr: Int, n: Int,
+             mut held: List[DeviceBuffer[DType.float32]]) raises:
+    """`n` host float32 words at `addr` into the slab's area at word `offset`, QUEUED (no wait): the view is kept in
+    `held` and the host words must stay alive until the caller's one wait. Nothing when absent. (care-trees-stats:
+    was one wait per copy, four per request; the caller now waits once after the last one.)"""
     if addr == 0 or n <= 0:
         return
     var view = slab.create_sub_buffer[DType.float32](offset, n)
     ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr))
-    ctx.synchronize()
-    _ = view^
+    held.append(view^)
 
 
-def _down_f_at(ctx: DeviceContext, slab: DeviceBuffer[DType.float32], offset: Int, n: Int, addr: Int) raises:
-    """Words [offset, offset + n) of the float32 slab into the host buffer at `addr`; waits."""
+def _down_f_at(ctx: DeviceContext, slab: DeviceBuffer[DType.float32], offset: Int, n: Int, addr: Int,
+               mut held: List[DeviceBuffer[DType.float32]]) raises:
+    """Words [offset, offset + n) of the float32 slab into the host buffer at `addr`, QUEUED (no wait; the view kept
+    in `held` until the caller's one wait: care-trees-stats, was one wait per output, seven per request)."""
     if n <= 0 or addr == 0:
         return
     var view = slab.create_sub_buffer[DType.float32](offset, n)
     ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
+    held.append(view^)
 
 
-def _down_i_at(ctx: DeviceContext, slab: DeviceBuffer[DType.int32], offset: Int, n: Int, addr: Int) raises:
-    """Words [offset, offset + n) of the int32 slab into the host buffer at `addr`; waits."""
+def _down_i_at(ctx: DeviceContext, slab: DeviceBuffer[DType.int32], offset: Int, n: Int, addr: Int,
+               mut held: List[DeviceBuffer[DType.int32]]) raises:
+    """Words [offset, offset + n) of the int32 slab into the host buffer at `addr`, QUEUED (`_down_f_at`'s rule)."""
     if n <= 0 or addr == 0:
         return
     var view = slab.create_sub_buffer[DType.int32](offset, n)
     ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
+    held.append(view^)
 
 
 struct PfDevice(PfColumn, Movable):
@@ -120,11 +123,14 @@ struct PfDevice(PfColumn, Movable):
         var islab = new_i(ctx, itotal)
         # the inputs, each into its area (one upload each, as before): the observations, the parameter block, the
         # user plans (UserStateSpace; absent plans stay unread: PT_HAS_UT / PT_HAS_UO)
-        _up_into(ctx, fslab, Int(host_tab[PT_Y]), r.y, steps * r.dy)
-        _up_into(ctx, fslab, Int(host_tab[PT_MP]), Int(host_params.unsafe_ptr()), len(host_params))
-        _up_into(ctx, fslab, Int(host_tab[PT_UT]), r.user_t, r.user_tn)
-        _up_into(ctx, fslab, Int(host_tab[PT_UO]), r.user_o, r.user_on)
+        var views = List[DeviceBuffer[DType.float32]](capacity=4)
+        _up_into(ctx, fslab, Int(host_tab[PT_Y]), r.y, steps * r.dy, views)
+        _up_into(ctx, fslab, Int(host_tab[PT_MP]), Int(host_params.unsafe_ptr()), len(host_params), views)
+        _up_into(ctx, fslab, Int(host_tab[PT_UT]), r.user_t, r.user_tn, views)
+        _up_into(ctx, fslab, Int(host_tab[PT_UO]), r.user_o, r.user_on, views)
+        ctx.synchronize()  # the four queued uploads: one wait
         _ = len(host_params)  # alive until its upload above waited
+        _ = views^
         var tab = transfer_upload_ptr[DType.int64](
             ctx, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(host_tab.unsafe_ptr())),
             PT_WORDS, PT_WORDS,
@@ -160,18 +166,24 @@ struct PfDevice(PfColumn, Movable):
             step *= 2
 
     def publish(mut self) raises:
-        """The outputs into the door's buffers (one download each; waits)."""
+        """The outputs into the door's buffers (one download each, queued; ONE wait after the last: care-trees-stats,
+        was a wait per output)."""
         var r = self.r.copy()
         var ctx = self.ctx.copy()
         var steps = r.b * r.t
         var units = r.b * r.n
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LOGLTS]), steps, r.out_loglts)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_ESS]), steps, r.out_ess)
-        _down_i_at(ctx, self.islab, Int(self.host_tab[PT_OUT_RS]), steps, r.out_rs)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_MEANS]), steps * r.dx, r.out_means)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_VARS]), steps * r.dx, r.out_vars)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_X]), units * r.dx, r.out_x)
-        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LW]), units, r.out_lw)
+        var fviews = List[DeviceBuffer[DType.float32]](capacity=6)
+        var iviews = List[DeviceBuffer[DType.int32]](capacity=1)
+        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LOGLTS]), steps, r.out_loglts, fviews)
+        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_ESS]), steps, r.out_ess, fviews)
+        _down_i_at(ctx, self.islab, Int(self.host_tab[PT_OUT_RS]), steps, r.out_rs, iviews)
+        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_MEANS]), steps * r.dx, r.out_means, fviews)
+        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_VARS]), steps * r.dx, r.out_vars, fviews)
+        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_X]), units * r.dx, r.out_x, fviews)
+        _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LW]), units, r.out_lw, fviews)
+        ctx.synchronize()
+        _ = fviews^  # the views the queued copies read, kept past the wait
+        _ = iviews^
 
 
 def pf_device(r: PfRequest) raises:

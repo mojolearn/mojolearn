@@ -84,7 +84,7 @@ from survival.run import (
     Words, run_host, KmFitRequest, KmAtRequest, CoxFitRequest, CoxPredictRequest, KM_OUT_ROWS, KM_OUT_POINTS,
     KM_OUT_MEDIAN, KM_OUT_MEDIAN_LOWER, KM_OUT_EXHAUSTED, KM_OUT_WORDS, COX_OUT_LOGLIK, COX_OUT_LL_NULL,
     COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS,
-    COX_OUT_FAILED,
+    COX_OUT_FAILED, RUN_COX_FIT_MANY,
 )
 from survival.km import KM_TABLE_COLUMNS, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS, km_sorted
 from survival.door_run import surv_check_probabilities
@@ -719,14 +719,16 @@ def surv_cox_fit_causes(inp: SurvCoxInputs, on_cpu: Bool, entry: EntryRef, event
     .mojo `cox_fit_device_many`); was one whole upload per cause. `runs` receives one run per cause, in order; on a
     refusal the refused fit's run reports `failed()` (the caller names its cause) and the fits after it did not run."""
     var shared = 0
+    runs.reserve(len(events))
+    # the request's words written straight from each run's request (care-trees-stats: was a copy of every request
+    # into a second list, then `CoxFitRequest.write_many` over the copies)
+    var words = Words(RUN_COX_FIT_MANY)
+    words.put(len(events))
     for c in range(len(events)):  # small-loop(the causes: a handful)
         runs.append(SurvCoxRun(inp, events[c], shared))
         if c == 0:
             shared = Int(runs[0].out_scalars.unsafe_ptr())
-    var requests = List[CoxFitRequest]()
-    for c in range(len(runs)):  # small-loop(the causes: a handful; a request is ~40 words)
-        requests.append(runs[c].req.copy())
-    var words = CoxFitRequest.write_many(requests)
+        runs[c].req.put_fields(words)
     surv_run_words(on_cpu, entry, words)
     _ = words^
 

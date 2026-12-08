@@ -689,13 +689,21 @@ def _end_borrow(slot: _SlotPtr):
     slot[].lent_counts = List[Int]()
 
 
-def _model_addresses(slot: _SlotPtr) -> List[Int]:
+def _model_addresses(slot: _SlotPtr, extra: Int = 0) -> List[Int]:
     """The five model arrays' addresses [offsets, colid, quesval, left_child, leaves]: the borrowed words (THE
-    BORROWED BLOCKS) or the slot's own Lists. The same one small List every caller built before."""
+    BORROWED BLOCKS) or the slot's own Lists. The same one small List every caller built before. `extra`: room for
+    that many more words the caller appends (care-trees-stats: `_host_vote` appended x and dst per predict, a
+    second allocation and copy of the list each call)."""
+    var model = List[Int](capacity=5 + extra)
     if slot[].lent:
-        return slot[].lent_addrs.copy()
-    var model: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
-        Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+        for i in range(5):  # small-loop(the five model arrays)
+            model.append(slot[].lent_addrs[i])
+        return model^
+    model.append(Int(slot[].offsets.unsafe_ptr()))
+    model.append(Int(slot[].colid.unsafe_ptr()))
+    model.append(Int(slot[].quesval.unsafe_ptr()))
+    model.append(Int(slot[].left.unsafe_ptr()))
+    model.append(Int(slot[].leaves.unsafe_ptr()))
     return model^
 
 
@@ -1740,7 +1748,7 @@ def _host_vote(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
         var op = FH_ET_PREDICT
         if family == 0:
             op = FH_RF_PREDICT_PROBA if slot[].classifier else FH_RF_PREDICT_REG
-        var addresses = _model_addresses(slot)
+        var addresses = _model_addresses(slot, 2)  # room for x and dst: one allocation per predict
         addresses.append(x.data)
         addresses.append(dst)
         wrote = fh_vote(slot[].host, op, addresses, x.rows, x.cols, slot[].trees, slot[].outputs, slot[].nodes)
