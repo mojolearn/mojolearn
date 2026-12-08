@@ -18,6 +18,13 @@ from sequence.ops import (
     FP, Args, OP_COPY, OP_FILL, OP_GATHER_ROWS, OP_MLP_PERM, OP_ONE_HOT, OP_PROBA2, OP_SEQ_IOTA,
     OPT_ADAM, OPT_ADAMW, OPT_SGD, dummy_ptr,
 )
+# lane dist-train (2026-12-07): the PLANNED instance of the fit loop (THE FIT PLAN, autograd/model_fit_plan.mojo):
+# logical shards over devices, the fixed shard fold, the periodic checkpoint and the mid-epoch position
+from sequence.ops import OP_SCALE
+from autograd.ops import OP_AG_ACCUMULATE
+from autograd.loss_fold import LossFold
+from autograd.model_fit_plan import FitPlan, FitCheckpointHook, fit_checkpoint_call, fit_peer_copy
+from core.host_parallel import host_parallelize
 from sequence.mlp import mlp_epoch_key, mlp_perm_args
 from sequence.adafactor_update import adafactor_partial_words, adafactor_update
 from sequence.recurrent import OptConfig, OptState, opt_step
@@ -2006,6 +2013,20 @@ comptime FS_PL_COOL = 15   # cooldown epochs left
 # the consumed position and the source's binding words, SOURCE_PART_WORDS words), so save_checkpoint and a resume
 # in a fresh process continue on the same next batch; all 0 after a fit on arrays
 comptime FS_SOURCE = 16
+# THE ARRAY POSITION (lane dist-train, 2026-12-07). An ARRAY fit has no batch source, so its source part's present
+# word (FS_SOURCE) stays 0 and `source_part_load` reads "no source" without looking further; three of the part's
+# other words, all 0 after every fit before this lane (old checkpoints carry 0), hold the array fit's data position
+# when a periodic checkpoint (Sequential.fit(checkpoint_every=)) is taken inside an epoch:
+#   FS_ARRAY_BATCH   the next batch of epoch FS_EPOCH (0: an epoch boundary, as every state before)
+#   FS_ARRAY_PART    the float32 bits of the epoch's curve words of the batches already trained (their sum)
+#   FS_ARRAY_SHARDS  the logical shards the state was trained with (0: the one-batch body; information only)
+# The epoch's row order is keyed by (seed, FS_EPOCH) and the dropout masks by the step counter, so a resume continues
+# at batch FS_ARRAY_BATCH with no step lost or repeated; the parameters, optimizer state and every later word equal
+# an uninterrupted run's bit for bit. The split epoch's loss_curve_ word adds the saved partial sum to the rest's
+# blocked sum (the same rows' mean folded in two parts).
+comptime FS_ARRAY_BATCH = FS_SOURCE + 2
+comptime FS_ARRAY_PART = FS_SOURCE + 3
+comptime FS_ARRAY_SHARDS = FS_SOURCE + 4
 
 # lane p090n-step (2026-12-01): the parts of a stepped call (model_step_state), Sequential's public training step.
 # Each is the fit's own batch body on one batch of the caller's rows, read in place:
@@ -2068,9 +2089,13 @@ def model_fit_state[E: Exec](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, curve: FP,
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
     validation: Optional[FitValidation] = None, codes_dev: Int = 0, lengths: Optional[FP] = None,
-    target_lengths: Optional[FP] = None, loop_words: Int = 0, Wio: Int = 0,
+    target_lengths: Optional[FP] = None, loop_words: Int = 0, Wio: Int = 0, plan: Int = 0,
 ) raises -> Int:
     """Train the model (the loop is `_model_fit_state`, documented there).
+
+    `plan` (lane dist-train): 0, or the address of a FitPlan (autograd/model_fit_plan.mojo): devices and logical
+    shards, a periodic checkpoint. A plan, or a resume whose state stands inside an epoch (THE ARRAY POSITION), runs
+    the loop's PLANNED instance; every other fit runs the instances it ran before (one compare a fit).
 
     nn-blocks-zerocost (2026-11-25): an optimizer with parameter groups (Sequential.compile(param_groups=),
     autograd/nn_pgseq.mojo) is decided here, once per fit, as the loop's instance: the ungrouped instance's epoch
@@ -2078,6 +2103,10 @@ def model_fit_state[E: Exec](
 
     `Wio` (lane stream-fits): the address of the third optimizer state buffer (n_params float32, `optimizer_w_`)
     when the optimizer keeps one (autograd/nn_optim.mojo nn_opt_keeps_third: centered RMSprop), else 0."""
+    if plan != 0 or (resume and St[FS_ARRAY_BATCH] != 0):
+        return _dispatch_planned_fit_state[E](
+            ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation, codes_dev,
+            lengths, target_lengths, loop_words, Wio, plan)
     return _dispatch_fit_state[E, False](
         ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation, codes_dev,
         lengths, target_lengths, loop_words, Wio, 0, 0, 0)
@@ -2200,6 +2229,340 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
         part, step_loss, step_grads, session)
 
 
+def _dispatch_planned_fit_state[E: Exec](
+    mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, curve: FP,
+    Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
+    validation: Optional[FitValidation], codes_dev: Int, lengths: Optional[FP],
+    target_lengths: Optional[FP], loop_words: Int, Wio: Int, plan: Int,
+) raises -> Int:
+    """Lane dist-train: the PLANNED instance of an array fit (THE FIT PLAN), selected once a fit like the others:
+    the same four optimizer instances (Adafactor or not, grouped or not), `planned` True."""
+    if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
+        if cfg_in.groups.on():
+            return _model_fit_state[E, True, False, True, False, True](
+                ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+                codes_dev, lengths, target_lengths, loop_words, Wio, 0, 0, 0, 0, 0, 0, 0, plan)
+        return _model_fit_state[E, False, False, True, False, True](
+            ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+            codes_dev, lengths, target_lengths, loop_words, Wio, 0, 0, 0, 0, 0, 0, 0, plan)
+    if cfg_in.groups.on():
+        return _model_fit_state[E, True, False, False, False, True](
+            ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+            codes_dev, lengths, target_lengths, loop_words, Wio, 0, 0, 0, 0, 0, 0, 0, plan)
+    return _model_fit_state[E, False, False, False, False, True](
+        ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+        codes_dev, lengths, target_lengths, loop_words, Wio, 0, 0, 0, 0, 0, 0, 0, plan)
+
+
+struct _FitReplica(Movable):
+    """Lane dist-train: one rank > 0 of a planned fit on several devices (THE FIT PLAN): its executor's address (the
+    dispatch owns the executor for the call) and its device-resident model state, placed ONCE a fit: the parameters
+    (copied from rank 0 after every optimizer step), its shard gradient (n_params words and the shard's curve word),
+    the training rows and targets (copied once from rank 0's prepared buffers, device to device), its row order, its
+    epoch copy or batch buffers, its lengths, and its own tape and topology."""
+    var exec: Int
+    var P: FP
+    var Gs: FP
+    var dX: FP
+    var dY: FP
+    var didx: FP
+    var Xp: FP
+    var Yp: FP
+    var xb: FP
+    var yb: FP
+    var yc: FP
+    var dLen: FP
+    var Lp: FP
+    var tape: Tape
+    var topology: _ModelForwardTopology
+
+    def __init__(out self, exec: Int, spec: ModelSpec):
+        self.exec = exec
+        self.P = dummy_ptr()
+        self.Gs = dummy_ptr()
+        self.dX = dummy_ptr()
+        self.dY = dummy_ptr()
+        self.didx = dummy_ptr()
+        self.Xp = dummy_ptr()
+        self.Yp = dummy_ptr()
+        self.xb = dummy_ptr()
+        self.yb = dummy_ptr()
+        self.yc = dummy_ptr()
+        self.dLen = dummy_ptr()
+        self.Lp = dummy_ptr()
+        self.tape = Tape()
+        self.topology = _ModelForwardTopology(spec)
+
+
+comptime _RepP = MutPointer[_FitReplica, MutUntrackedOrigin]
+
+
+def _fit_replicas_place[E: Exec](
+    mut ex: E, mut reps: List[_FitReplica], replicas: List[Int], spec: ModelSpec, P: FP, dX: FP, dY: FP, dLen: FP,
+    N: Int, D: Int, SW: Int, TW: Int, bs: Int, np_: Int, epoch_gather: Bool, expand: Bool, has_lens: Bool,
+    token: Bool,
+) raises:
+    """Lane dist-train: ranks 1 .. D-1's state, placed once a fit after rank 0's setup has drained: buffers on each
+    rank's device and rank 0's prepared rows, targets, lengths and parameters copied device to device (no host
+    round trip). # driver-loop: over the plan's replica devices."""
+    for r in range(len(replicas)):  # driver-loop: over the plan's replica devices (placement, once a fit)
+        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=replicas[r])
+        var rep = _FitReplica(replicas[r], spec)
+        if token:
+            rep.topology.stop = spec.n_layers() - 1
+        rep.P = rex[].alloc(np_)
+        rep.Gs = rex[].alloc(np_ + 1)  # zeroed: a batch norm's state words have no gradient and stay 0
+        rep.dX = rex[].alloc(N * D)
+        rep.dY = rex[].alloc(N * SW)
+        rep.didx = rex[].alloc(N)
+        rep.yb = rex[].alloc(bs * TW)
+        if epoch_gather:
+            rep.Xp = rex[].alloc(N * D)
+            rep.Yp = rex[].alloc(N * SW)
+        else:
+            rep.xb = rex[].alloc(bs * D)
+            if expand:
+                rep.yc = rex[].alloc(bs)
+        if has_lens:
+            rep.dLen = rex[].alloc(N)
+            rep.Lp = rex[].alloc(N)
+        rex[].sync()
+        fit_peer_copy(ex, P, rex[], rep.P, np_)
+        fit_peer_copy(ex, dX, rex[], rep.dX, N * D)
+        fit_peer_copy(ex, dY, rex[], rep.dY, N * SW)
+        if has_lens:
+            fit_peer_copy(ex, dLen, rex[], rep.dLen, N)
+        reps.append(rep^)
+
+
+def _fit_replicas_epoch[E: Exec](
+    mut reps: List[_FitReplica], cfg: FitConfig, epoch: Int, e: Int, N: Int, D: Int, SW: Int,
+    epoch_gather: Bool, has_lens: Bool,
+) raises:
+    """Lane dist-train: each replica's epoch setup, the launches rank 0's loop makes (the row order keyed by the
+    seed and the epoch, the epoch copy, the lengths in the epoch's order) on its own device: the same words."""
+    var rp = rebind[_RepP](reps.unsafe_ptr())
+    for r in range(len(reps)):  # driver-loop: over the plan's replica devices
+        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[r].exec)
+        if cfg.shuffle:
+            rex[].launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(cfg.seed, epoch), rp[r].didx), N)
+        elif e == 0:
+            var ia = Args()
+            ia.p0 = rp[r].didx
+            rex[].launch[OP_SEQ_IOTA](ia, N)
+        if cfg.shuffle or e == 0:
+            if epoch_gather:
+                gather_epoch(rex[], rp[r].dX, rp[r].dY, rp[r].didx, N, D, SW, rp[r].Xp, rp[r].Yp)
+            if has_lens:
+                var gl = Args()
+                gl.p0 = rp[r].dLen
+                gl.p1 = rp[r].didx
+                gl.p2 = rp[r].Lp
+                gl.p3 = rp[r].dLen
+                gl.p4 = rp[r].Lp
+                gl.i0 = N
+                gl.i1 = 1
+                gl.i2 = 0
+                gl.i3 = 0
+                rex[].launch[OP_GATHER_ROWS](gl, N)
+
+
+def _fit_shard_rows[E: Exec](
+    mut rex: E, r: _RepP, at: Int, rows: Int, D: Int, SW: Int, TW: Int, epoch_gather: Bool, expand: Bool,
+) raises -> Tuple[FP, FP]:
+    """Lane dist-train: a replica's shard rows [at, at + rows) of the epoch order, the forms rank 0's batch takes
+    (an epoch copy's slice, or one gather launch; an expanded fit's one-hot rows from its codes); (x, y)."""
+    var xs = r[].xb
+    var ys = r[].yb
+    var codes = r[].yc
+    if epoch_gather:
+        xs = r[].Xp + at * D
+        if expand:
+            codes = r[].Yp + at
+        else:
+            ys = r[].Yp + at * TW
+    else:
+        var gx = Args()
+        gx.p0 = r[].dX
+        gx.p1 = r[].didx
+        gx.p2 = r[].xb
+        gx.p3 = r[].dY
+        gx.p4 = r[].yb
+        if expand:  # an if, never a pointer ternary
+            gx.p4 = r[].yc
+        gx.i0 = rows
+        gx.i1 = D
+        gx.i2 = at
+        gx.i3 = SW
+        rex.launch[OP_GATHER_ROWS](gx, rows * (D + SW))
+    if expand:
+        var bo = Args()
+        bo.p0 = codes
+        bo.p1 = r[].yb
+        bo.i0 = TW
+        bo.i1 = 2
+        rex.launch[OP_ONE_HOT](bo, rows * TW)
+    return (xs, ys)
+
+
+def _fit_shard_waves[E: Exec](
+    mut ex: E, mut reps: List[_FitReplica], inc: List[FP], mut tape: Tape, topology: _ModelForwardTopology,
+    spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, Gs0: FP, Sv: FP, ranges: List[Int], xb: FP, yb: FP, lens0: FP,
+    off: Int, B: Int, D: Int, TW: Int, SW: Int, np_: Int, step: Int, L: Int, token: Bool, ctc: Bool,
+    ctc_dims: Tuple[Int, Int], curve_word: FP, epoch_gather: Bool, expand: Bool, has_lens: Bool,
+) raises:
+    """Lane dist-train: one minibatch of a planned fit with logical shards (THE DEVICE-COUNT RULE).
+
+    The batch's B rows are S = min(L, B) logical shards, shard s the rows [B s / S, B (s + 1) / S); shard s runs on
+    rank s mod D in waves of D (one host thread per rank, every device at once), each the fit's own batch body
+    (`_fit_batch_backward`: forward, the fit's loss and backward on the shard's rows, dropout keyed by step L + s)
+    into its rank's shard gradient. After each wave rank 0 folds the wave's shards in ascending order into Gr: Gr
+    starts at 0, then Gr += w_s g_s (one scale launch, one accumulate launch: DistributedProgram's `fold`, w_s =
+    rows_s / B for a mean loss by autograd/loss_fold.mojo, 1 for reduction='sum') and the batch's curve word += the
+    shard's. A rank > 0's gradient and curve word come to rank 0 device to device (`fit_peer_copy`). A batch norm's
+    running statistics are logical shard 0's (PyTorch DistributedDataParallel's broadcast_buffers: the buffers of
+    the first replica), saved into Sv after the first wave. The caller then steps the optimizer on rank 0 and copies
+    the parameters to the other ranks."""
+    var shards = min(L, B)
+    var mean = cfg.reduction != REDUCTION_SUM
+    var fold = LossFold(True, shards, Float32(B))
+    _fill(ex, Gr, np_, Float32(0))
+    _fill(ex, curve_word, 1, Float32(0))
+    var devices = 1 + len(reps)
+    var exp = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=ex)))
+    var tp = UnsafePointer[Tape, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=tape)))
+    var top = UnsafePointer[_ModelForwardTopology, MutUntrackedOrigin](
+        unsafe_from_address=Int(UnsafePointer(to=topology)))
+    var sp = UnsafePointer[ModelSpec, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=spec)))
+    var cp = UnsafePointer[FitConfig, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=cfg)))
+    var rp = rebind[_RepP](reps.unsafe_ptr())
+    var ctc_t = ctc_dims[0]
+    var ctc_c = ctc_dims[1]
+    var base = 0
+    while base < shards:  # driver-loop: over the fixed logical shard waves
+        var active = min(devices, shards - base)
+        var failed = List[String](length=active, fill=String())
+        var fails = rebind[MutPointer[String, MutUntrackedOrigin]](failed.unsafe_ptr())
+
+        def task(rank: Int) {imm exp, imm tp, imm top, imm sp, imm cp, imm rp, imm fails, imm base, imm shards,
+                             imm B, imm D, imm TW, imm SW, imm np_, imm step, imm L, imm token, imm ctc,
+                             imm ctc_t, imm ctc_c, imm off, imm P, imm Gs0, imm xb, imm yb, imm lens0, imm has_lens,
+                             imm epoch_gather, imm expand}:
+            try:
+                var dims = (ctc_t, ctc_c)
+                var s = base + rank
+                var lo = B * s // shards
+                var hi = B * (s + 1) // shards
+                var key = step * L + s  # the dropout key is logical: independent of the device count
+                if rank == 0:
+                    var blens = Optional[FP]()
+                    if has_lens:
+                        blens = Optional[FP](lens0 + lo)
+                    _fit_batch_backward[E, False](tp[], exp[], sp[], cp[], P, Gs0, xb + lo * D, yb + lo * TW,
+                                                  hi - lo, D, TW, blens, key, top[], token, ctc, dims,
+                                                  Gs0 + np_, Gs0 + np_)
+                    exp[].sync()
+                else:
+                    var r = rp + (rank - 1)
+                    var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=r[].exec)
+                    var rows = _fit_shard_rows(rex[], r, off + lo, hi - lo, D, SW, TW, epoch_gather, expand)
+                    var blens = Optional[FP]()
+                    if has_lens:
+                        blens = Optional[FP](r[].Lp + off + lo)
+                    _fit_batch_backward[E, False](r[].tape, rex[], sp[], cp[], r[].P, r[].Gs, rows[0], rows[1],
+                                                  hi - lo, D, TW, blens, key, r[].topology, token, ctc, dims,
+                                                  r[].Gs + np_, r[].Gs + np_)
+                    rex[].sync()
+            except err:
+                fails[rank] = String(err)
+
+        if active == 1:
+            task(0)
+        else:
+            host_parallelize(task, active)
+        for rank in range(active):  # driver-loop: propagate every failed shard
+            if failed[rank].byte_length() > 0:
+                raise Error("Sequential.fit: logical shard " + String(base + rank) + ": " + failed[rank])
+        if base == 0:
+            # the running statistics of logical shard 0 (rank 0 ran it in this wave and no other shard yet)
+            var so = 0
+            for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
+                _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
+                so += ranges[2 * r + 1]
+        for rank in range(active):  # driver-loop: the fixed logical fold, ascending shard order
+            var s = base + rank
+            var rows = B * (s + 1) // shards - B * s // shards
+            var w = fold.weight[E](Float32(rows)) if mean else Float32(1)
+            var src = Gs0
+            if rank > 0:
+                var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[rank - 1].exec)
+                fit_peer_copy(rex[], rp[rank - 1].Gs, ex, inc[rank - 1], np_ + 1)
+                src = inc[rank - 1]
+            if w != Float32(1):
+                var sa = Args()
+                sa.p0 = src
+                sa.f0 = w
+                ex.launch[OP_SCALE](sa, np_)
+            var acc = Args()
+            acc.p0 = src
+            acc.p1 = Gr
+            ex.launch[OP_AG_ACCUMULATE](acc, np_)
+            var cw = Args()
+            cw.p0 = src + np_
+            cw.p1 = curve_word
+            ex.launch[OP_AG_ACCUMULATE](cw, 1)
+        _ = len(failed)
+        base += active
+    _ = len(inc)
+
+
+def _fit_period_checkpoint[E: Exec](
+    mut ex: E, plan: Int, St: IP64, cfg: FitConfig, P: FP, s1: FP, s2: FP, s3: FP, three: Bool, np_: Int,
+    Pio: FP, Mio: FP, Vio: FP, Wio: Int, curve: FP, curve_prev: FP, dcurve: FP, resume: Bool, start: Int,
+    n_done: Int, epoch: Int, next_batch: Int, part: Float32, step: Int, st: OptState, monitor: EpochMonitor,
+    validated: Bool, plateau: NnPlateau, plateau_on: Bool, L: Int,
+) raises:
+    """Lane dist-train: a periodic checkpoint at a batch boundary (THE ARRAY POSITION; autograd/
+    fit_checkpoint_write.mojo writes the file). The fit's result arrays receive the state now, as the end of the
+    fit writes them: the parameters and optimizer buffers read back once (rank 0's), the completed epochs' loss
+    words, and the training state with the position (epoch `epoch`, next batch `next_batch`, the partial curve
+    sum). Once a period, never per batch."""
+    ex.sync()
+    ex.download(Pio, P, np_)
+    ex.download(Mio, s1, np_)
+    ex.download(Vio, s2, np_)
+    if three:
+        ex.download(FP(unsafe_from_address=Wio), s3, np_)
+    if resume and start > 0:
+        unsafe_memcpy(dest=curve, src=curve_prev, count=start)
+    if n_done > 0:
+        ex.download(curve + start, dcurve, n_done)
+    St[FS_VALID] = 1
+    St[FS_EPOCH] = Int64(epoch)
+    St[FS_STEP] = Int64(step)
+    St[FS_STALL] = Int64(0 if validated else monitor.stall)
+    St[FS_BEST] = bitcast[DType.int64](Float64(1.0e308) if validated else monitor.best)
+    St[FS_PW1] = _f32_word(st.pw1)
+    St[FS_PW2] = _f32_word(st.pw2)
+    St[FS_MU] = _f32_word(st.mu_prod)
+    St[FS_OPT] = Int64(cfg.opt.kind)
+    St[FS_NPARAMS] = Int64(np_)
+    St[FS_SEED_LO] = Int64(cfg.seed & UInt64(0xFFFFFFFF))
+    St[FS_SEED_HI] = Int64(cfg.seed >> 32)
+    St[FS_PL_LR] = bitcast[DType.int64](plateau.lr) if plateau_on else Int64(0)
+    St[FS_PL_BEST] = bitcast[DType.int64](plateau.best) if plateau_on else Int64(0)
+    St[FS_PL_BAD] = Int64(plateau.bad) if plateau_on else Int64(0)
+    St[FS_PL_COOL] = Int64(plateau.cool) if plateau_on else Int64(0)
+    source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
+    St[FS_ARRAY_BATCH] = Int64(next_batch)
+    St[FS_ARRAY_PART] = _f32_word(part) if next_batch > 0 else Int64(0)
+    St[FS_ARRAY_SHARDS] = Int64(L)
+    var pp = UnsafePointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
+    var hook = UnsafePointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=pp[].hook)
+    hook[].n_run = start + n_done
+    fit_checkpoint_call(pp[].hook)
+
+
 @always_inline
 def _fit_batch_backward[E: Exec, keep_loss: Bool](
     mut tape: Tape, mut ex: E, spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, xb: FP, yb: FP, B: Int, D: Int,
@@ -2242,12 +2605,13 @@ def _fit_batch_backward[E: Exec, keep_loss: Bool](
         _copy(ex, curve_word, tape.value(weighted), 1)
 
 
-def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = False, stepped: Bool = False](
+def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = False, stepped: Bool = False,
+                     planned: Bool = False](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, curve: FP,
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
     validation: Optional[FitValidation], codes_dev: Int, lengths: Optional[FP],
     target_lengths: Optional[FP], loop_words: Int, Wio: Int, stream_address: Int, max_steps: Int,
-    source_out: Int, part: Int = 0, step_loss: Int = 0, step_grads: Int = 0, session: Int = 0,
+    source_out: Int, part: Int = 0, step_loss: Int = 0, step_grads: Int = 0, session: Int = 0, plan: Int = 0,
 ) raises -> Int:
     """Train the model on X (N, n_inputs) and Y; returns the epochs run.
 
@@ -2317,6 +2681,25 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     views take storage the executor does not own as a non-owning view,
     autograd/block_step_ops.mojo _view, so nothing is copied). The fits
     pay one Bool test a call for it (`on_session`).
+
+    `planned` (lane dist-train, 2026-12-07): the instance of a fit with a FitPlan (`plan`, autograd/model_fit_plan.mojo
+    THE FIT PLAN) or one resumed inside an epoch (THE ARRAY POSITION), an array fit only. Every
+    `comptime if planned` below is its only difference; the other instances compile the loop as they were. With L
+    logical shards each batch is `_fit_shard_waves` (THE DEVICE-COUNT RULE) instead of the one-batch body; with
+    `every` a checkpoint is written every `every` batches (`_fit_period_checkpoint`); a resumed state's
+    FS_ARRAY_BATCH starts the first epoch at that batch.
+
+    THE DEVICE-COUNT RULE (identical). With logical_shards L the fit's bits depend on L, never on the device count
+    D (1 <= D <= L): the shards, their rows, their dropout keys (step L + s), the fold order (ascending shard) and
+    each shard's arithmetic are the same whichever rank runs a shard, every rank runs the same kernels, and the one
+    optimizer step runs on rank 0. So fit(devices=[0], logical_shards=L) on one GPU, on two, or on the CPU library
+    (devices=(0,)) give the same parameters, and a checkpoint taken on D devices resumes on any other D' <= L with
+    the same bits (the checkpoint holds no device id; FS_ARRAY_SHARDS records L). A fit WITHOUT devices is the
+    one-batch body: one backward over the whole batch, a different fold of the same gradient, so it equals the
+    planned fit only for L = 1 (one shard, weight 1, the same dropout key) up to the sign of an exactly zero
+    gradient word (the fold adds it to +0). Changing L changes the fold: the run continues, its bits differ from an
+    uninterrupted run with the old L. This is DistributedProgram's rule (autograd/distributed_program.mojo: logical
+    microbatches never depend on GPU count).
     """
     var stream = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
     var cfg = cfg_in.copy()
@@ -2352,6 +2735,27 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             plateau.cool = Int(St[FS_PL_COOL])
         if start < 0 or step < 0 or start + cfg.epochs >= MODEL_MAX_ROWS:
             raise Error("model fit: the saved epoch and step counters are out of range")
+    # lane dist-train: the planned instance's words (THE FIT PLAN), read once a fit; 0 for every other instance
+    var plan_shards = 0
+    var plan_every = 0
+    var start_batch = 0
+    var part_carry = Float32(0)
+    comptime if planned:
+        if plan != 0:
+            var pp = UnsafePointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
+            plan_shards = pp[].logical_shards
+            plan_every = pp[].every
+            if plan_shards < 0 or plan_every < 0 or (plan_shards == 0 and len(pp[].replicas) > 0):
+                raise Error("RuntimeError: mojolearn core: damaged fit plan words")
+            if plan_shards > 0 and 1 + len(pp[].replicas) > plan_shards:
+                raise Error("ValueError: Sequential.fit requires 1 <= devices <= logical_shards")
+            if plan_every > 0 and pp[].hook == 0:
+                raise Error("RuntimeError: mojolearn core: a periodic checkpoint without its writer")
+        if resume:
+            start_batch = Int(St[FS_ARRAY_BATCH])
+            part_carry = _word_f32(St[FS_ARRAY_PART])
+            if start_batch < 0:
+                raise Error("model fit: the saved batch position is out of range")
     check_fit(spec, cfg, N)
     # lane p090n-loss2: a labels fit whose labels held ignore_index trains the masked form of its loss, a code past
     # every older one (model_loss reaches it at the end of its chain): one Bool test a call, nothing a batch
@@ -2617,6 +3021,18 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var rate_first = step + 1
     if lane.accum > 1:
         rate_first = lane.first_step(start, 0)
+        comptime if planned:
+            # lane dist-train: a resume inside an epoch starts at its saved batch, which must start a group (a
+            # periodic checkpoint is taken only at a group's end: the period is a multiple of accumulation_steps)
+            if plan_every > 0 and plan_every % lane.accum != 0:
+                raise Error("ValueError: Sequential.fit: checkpoint_every=" + String(plan_every)
+                            + " must be a multiple of accumulation_steps=" + String(lane.accum)
+                            + " (a checkpoint inside a group would lose its accumulated gradient)")
+            if start_batch > 0:
+                if start_batch % lane.accum != 0:
+                    raise Error("ValueError: model fit: the saved position stands at batch " + String(start_batch)
+                                + ", inside a group of accumulation_steps=" + String(lane.accum) + " batches")
+                rate_first = lane.first_step(start, start_batch)
         comptime if streamed:
             if max_steps > 0:
                 raise Error("ValueError: model fit: accumulation_steps > 1 trains whole groups of batches; "
@@ -2798,6 +3214,41 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     comptime if stepped:
         if step_classes:
             model_step_class_refuse(word[0], cfg.target, O)
+    # lane dist-train: the planned instance's per-device state, placed ONCE a fit, after rank 0's setup drained
+    # (THE FIT PLAN); nothing for the other instances
+    var reps = List[_FitReplica]()
+    var inc = List[FP]()  # rank 0's landing buffer of each replica's shard gradient (n_params + the curve word)
+    var Gs0 = dummy_ptr()  # rank 0's shard gradient (n_params + the curve word)
+    var part_dev = dummy_ptr()  # the resumed epoch's partial curve sum, one word
+    var since_ck = 0
+    comptime if planned:
+        if start_batch >= n_batches:
+            raise Error("model fit: the saved batch position " + String(start_batch) + " is past the epoch's "
+                        + String(n_batches) + " batches")
+        if start_batch > 0:
+            part_dev = ex.alloc(1)
+            var carry = List[Float32](length=1, fill=part_carry)
+            ex.upload(part_dev, FP(unsafe_from_address=Int(carry.unsafe_ptr())), 1)
+            ex.sync()
+            _ = len(carry)
+        if plan_shards > 0:
+            # the layers whose kernels run on a process context of their own (the block kinds' and graph layers'
+            # entries) are not placed per device, and a masked loss's denominator is not its rows: refused, never
+            # folded wrongly (THE DEVICE-COUNT RULE folds a mean by rows)
+            if has_blocks or cfg.graph != 0:
+                raise Error("ValueError: Sequential.fit(devices=) trains the layers that run on the executor; a "
+                            + "model with fused block kinds, a tied lm_head or graph layers trains on one device "
+                            + "(fit without devices)")
+            if cfg.masked:
+                raise Error("ValueError: Sequential.fit(devices=): the labels hold ignore_index, so a shard's loss "
+                            + "is a mean over its valid rows, not its rows; fit without devices")
+            Gs0 = ex.alloc(np_ + 1)
+            var pp = UnsafePointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
+            _fit_replicas_place(ex, reps, pp[].replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, epoch_gather,
+                                expand, has_lens, token)
+            for r in range(len(reps)):  # driver-loop: over the plan's replica devices (placement, once a fit)
+                inc.append(ex.alloc(np_ + 1))
+            ex.sync()
     # lane stream-fits: the streamed instance's batches trained in this call, the iteration's first and end batch,
     # its rows, and the upload words staged since the loop's last wait (autograd/batch_source.mojo THE WAIT)
     var taken = 0
@@ -2854,6 +3305,12 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 gl.i2 = 0
                 gl.i3 = 0
                 ex.launch[OP_GATHER_ROWS](gl, N)
+        comptime if planned:
+            # lane dist-train: a resumed epoch starts at its saved batch (THE ARRAY POSITION); each replica draws
+            # the same row order on its own device
+            first_b = start_batch if e == 0 else 0
+            if plan_shards > 0:
+                _fit_replicas_epoch[E](reps, cfg, epoch, e, N, D, SW, epoch_gather, has_lens)
         for bi in range(first_b, last_b):  # driver-loop: over batches
             var jb = bi - first_b  # the batch's word of dloss (bi for the array instances)
             var off = bi * bs
@@ -2954,16 +3411,36 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     if part == STEP_PART_GRADS:
                         break  # loss_and_grads: no optimizer step, the step counter stays
             else:
-                _fit_batch_backward[E, False](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
-                                              token, ctc, ctc_dims, dloss + jb, dloss + jb, rt, rules_scratch)
-                if has_blocks:
-                    # p090n-blocks: a tied table's gradient += its head's, before the optimizer reads it
-                    blocks.fold_ties(ex, Gr)
+                comptime if planned:
+                    if plan_shards > 0:
+                        # lane dist-train: the batch as logical shards over the plan's devices (THE DEVICE-COUNT
+                        # RULE): Gr receives their fixed fold, dloss + jb their curve words, Sv shard 0's statistics
+                        _fit_shard_waves[E](ex, reps, inc, tape, topology, spec, cfg, P, Gr, Gs0, Sv, ranges, xb, yb,
+                                            Lp + loff, off, B, D, TW, SW, np_, step, plan_shards, token, ctc,
+                                            ctc_dims, dloss + jb, epoch_gather, expand, has_lens)
+                    else:
+                        _fit_batch_backward[E, False](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
+                                                      topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
+                                                      rules_scratch)
+                        if has_blocks:
+                            blocks.fold_ties(ex, Gr)
+                else:
+                    _fit_batch_backward[E, False](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
+                                                  token, ctc, ctc_dims, dloss + jb, dloss + jb, rt, rules_scratch)
+                    if has_blocks:
+                        # p090n-blocks: a tied table's gradient += its head's, before the optimizer reads it
+                        blocks.fold_ties(ex, Gr)
             step += 1
             var so = 0
-            for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
-                _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
-                so += ranges[2 * r + 1]
+            comptime if planned:
+                if plan_shards == 0:  # (with shards the waves saved logical shard 0's statistics)
+                    for r in range(len(ranges) // 2):  # driver-loop: over state ranges (one a batch-norm layer)
+                        _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
+                        so += ranges[2 * r + 1]
+            else:
+                for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
+                    _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
+                    so += ranges[2 * r + 1]
             if lane.on:
                 # lane p090n-optim (autograd/nn_optim.mojo NnTrainLane): the batch joins its accumulation group and,
                 # when the group is complete, its mean gradient is clipped and stepped at the optimizer step t_opt
@@ -3032,6 +3509,27 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
+            comptime if planned:
+                # lane dist-train: the stepped parameters to every other rank, device to device (one copy a rank a
+                # batch, queued after the step on rank 0's queue); then a periodic checkpoint inside the epoch
+                for r in range(len(reps)):  # driver-loop: over the plan's replica devices
+                    var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=reps[r].exec)
+                    fit_peer_copy(ex, P, rex[], reps[r].P, np_)
+                if plan_every > 0:
+                    since_ck += 1
+                    if since_ck >= plan_every and bi + 1 < last_b:
+                        since_ck = 0
+                        # the epoch's curve words so far (and a resumed epoch's carried sum), read back once
+                        epoch_tape.reset()
+                        var sofar = epoch_tape.variable(ex, dloss, 1, jb + 1, False)
+                        var total = epoch_tape.sum(ex, sofar)
+                        if e == 0 and first_b > 0:
+                            total = epoch_tape.add(ex, total, epoch_tape.variable(ex, part_dev, 1, 1, False))
+                        ex.sync()
+                        ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), epoch_tape.value(total), 1)
+                        _fit_period_checkpoint(ex, plan, St, cfg, P, s1, s2, s3, three, np_, Pio, Mio, Vio, Wio,
+                                               curve, curve_prev, dcurve, resume, start, e, epoch, bi + 1, word[0],
+                                               step, st, monitor, Bool(validation), plateau, plateau_on, plan_shards)
             comptime if streamed:
                 # this batch is consumed (its step is queued); then the next batch is read ahead while the device
                 # trains this one. The training state records the consumed position, never the read-ahead.
@@ -3049,6 +3547,15 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             inv_rows = ftz(identical_div(Float32(1), Float32(rows_run)))
         var mean = epoch_tape.scale(ex, epoch_tape.sum(ex, parts), inv_rows)
         _copy(ex, dcurve + e, epoch_tape.value(mean), 1)
+        comptime if planned:
+            if e == 0 and first_b > 0:
+                # lane dist-train: a resumed epoch's word adds the saved sum of its earlier batches (THE ARRAY
+                # POSITION): (saved + this call's words) / N
+                epoch_tape.reset()
+                var rest = epoch_tape.variable(ex, dloss, 1, last_b - first_b, False)
+                var carried = epoch_tape.variable(ex, part_dev, 1, 1, False)
+                var whole = epoch_tape.add(ex, epoch_tape.sum(ex, rest), carried)
+                _copy(ex, dcurve + e, epoch_tape.value(epoch_tape.scale(ex, whole, inv_rows)), 1)
         n_iter = e + 1
         var monitored = dcurve + e
         # lane stream-fits-2: a streamed iteration is watched only when it ends a pass over the source (an iteration
@@ -3113,6 +3620,14 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                         best_src_epoch = stream[].epoch  # this pass's source epoch (its end is the kept position)
             if monitor.stop():
                 break
+        comptime if planned:
+            # lane dist-train: a period that ended on the epoch's last batch is written at the epoch's end, once its
+            # curve word and monitoring are done (an epoch boundary: the next epoch, batch 0)
+            if plan_every > 0 and since_ck >= plan_every:
+                since_ck = 0
+                _fit_period_checkpoint(ex, plan, St, cfg, P, s1, s2, s3, three, np_, Pio, Mio, Vio, Wio, curve,
+                                       curve_prev, dcurve, resume, start, e + 1, epoch + 1, 0, Float32(0), step, st,
+                                       monitor, Bool(validation), plateau, plateau_on, plan_shards)
     if validation:
         var v = validation.value().copy()
         ex.sync()
@@ -3189,6 +3704,16 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         out[1] = Int64(stream[].consumed)
     else:
         source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
+    comptime if planned:
+        # lane dist-train: an epoch boundary (FS_ARRAY_BATCH 0, written above), and the logical shards it was
+        # trained with (THE ARRAY POSITION); the replicas' tapes and the call's buffers go with their executors
+        St[FS_ARRAY_SHARDS] = Int64(plan_shards)
+        for r in range(len(reps)):  # driver-loop: over the plan's replica devices
+            var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=reps[r].exec)
+            reps[r].tape.release(rex[])
+        _ = len(inc)
+        _ = Gs0
+        _ = part_dev
     lamb.release(ex)
     lane.release(ex)  # lane p090n-optim
     pg_lamb.release(ex)  # nn-blocks-pgseq
