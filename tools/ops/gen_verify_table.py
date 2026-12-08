@@ -498,12 +498,31 @@ def fixture_array(a, fixture, where):
         raise TableError("%s: no conformance fixture %r" % (where, fixture))
     which = a["from"]
     if which == "x":
-        return {"key": a["key"], "dtype": "F32", "rows": fx["rows"], "cols": fx["cols"], "data": fx["x"]}
-    if which == "y":
-        return {"key": a["key"], "dtype": "F32", "rows": len(fx["y"]), "cols": 0, "data": fx["y"]}
-    if which == "codes":
-        return {"key": a["key"], "dtype": "I32", "rows": len(fx["y_codes"]), "cols": 0, "data": fx["y_codes"]}
-    raise TableError("%s: a call array's \"from\" is x / y / codes" % where)
+        out = {"key": a["key"], "dtype": "F32", "rows": fx["rows"], "cols": fx["cols"], "data": fx["x"]}
+    elif which == "y":
+        out = {"key": a["key"], "dtype": "F32", "rows": len(fx["y"]), "cols": 0, "data": fx["y"]}
+    elif which == "codes":
+        out = {"key": a["key"], "dtype": "I32", "rows": len(fx["y_codes"]), "cols": 0, "data": fx["y_codes"]}
+    else:
+        raise TableError("%s: a call array's \"from\" is x / y / codes" % where)
+    if "shape" in a:
+        # genfix6 (lane driver-gaps W-DG7): {"from", "shape"}: the fixture column laid out in this shape, the whole
+        # column repeated along the leading axis when the shape holds k times its values (Sequential.train_steps' stacked
+        # batches: shape [2, 12, 3] is the shared fixture's 12 x 3 rows twice, the two batches of fit(epochs=2,
+        # batch_size=12, shuffle=False)). Not leniency: the count must be a whole multiple of the column's, row-major
+        # order is kept, and array_bytes checks the bytes against the shape.
+        shape = a["shape"]
+        if not isinstance(shape, list) or not shape or not all(isinstance(e, int) and e > 0 for e in shape):
+            raise TableError("%s: array %s's shape is a list of positive extents" % (where, a["key"]))
+        count = 1
+        for e in shape:
+            count *= e
+        data = list(out["data"])
+        if not data or count % len(data):
+            raise TableError("%s: array %s's shape %s holds %d values, not a whole multiple of the fixture's %d"
+                             % (where, a["key"], shape, count, len(data)))
+        out = {"key": out["key"], "dtype": out["dtype"], "shape": list(shape), "data": data * (count // len(data))}
+    return out
 
 
 def keyword_values(keywords, where):
@@ -584,6 +603,15 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
         for c in keyword_values(call.get("keywords"), w):
             out += construct_value_lines("", c, w, owner=var)
         for a in call.get("arrays", []):
+            if a.get("absent") is True:
+                # genfix6 (lane driver-gaps W-DG7): an optional array the call does not give, in its declared place
+                # (DistributedProgram.fit's targets with loss='output'): dtype -1, address 0, as core/core_verify.mojo
+                # `_run_method` reads an absent one. Only {"key", "absent": true}: no shape, no data
+                if set(a) != {"key", "absent"}:
+                    raise TableError("%s: an absent array is {\"key\", \"absent\": true}" % w)
+                out.append("    %s.arrays.append(VerifyArray(String(%s), -1, List[Int64](), verify_hex_bytes(String(\"\"))))"
+                           % (var, mojo_string(a["key"])))
+                continue
             if a.get("fill") == "ramp":
                 # lane wire-gen2 (nn-cnn W5): an array the core fills by nn3's ramp over its shape (VERIFY_FILL_RAMP -7,
                 # core/core_verify.mojo): no data in the table
