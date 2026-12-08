@@ -39,6 +39,8 @@ wave2="$wave2 lack_b2 lack_b3 p3nn2a p3nncnn p3nngraph p3nnscvi"
 # the list must equal capi_smoke.c's PARTS) and the second wave's parts
 wave2="$wave2 p3nn1 p3nn3 p3nn2b p3lm1 p3lm2 p3lm3 p1b p1c misc_b sparse lacka lack_b causal"
 wave2="$wave2 misc_b2 p3nn1b p3nn2b2 p3lm3c p1c2 p3nngraph2 sparse2 misca2"
+# the move lanes (lane wire5-core, interface version 14): core-params' and recipe-core's parts
+wave2="$wave2 core_params recipe"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
   echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'

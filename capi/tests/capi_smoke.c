@@ -2011,6 +2011,9 @@ static void restore_case(void) {
 #include "smoke_p3nngraph2.h" /* lane nn-graph2: device tensors (session ids), Embedding model file, MoE weight check */
 #include "smoke_sparse2.h"   /* lane sparse2: sparse RESULT, sparse keyword arrays */
 #include "smoke_misca2.h"    /* lane misc-a2: the conformal classes and the explainers (55, 56) */
+/* the move lanes (lane wire5-core, interface version 14) */
+#include "smoke_core_params.h" /* lane core-params: nested set_params / get_params keys, parsnip (after smoke_p3vote.h) */
+#include "smoke_recipe.h"    /* lane recipe-core: verify_recipe */
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2151,7 +2154,9 @@ int main(int argc, char **argv) {
         /* wave 2 (lane wire-core2) */
         "lack_b2", "lack_b3", "p3nn2a", "p3nncnn", "p3nngraph", "p3nnscvi",
         /* the second wave (lane integ2) */
-        "misc_b2", "p3nn1b", "p3nn2b2", "p3lm3c", "p1c2", "p3nngraph2", "sparse2", "misca2"};
+        "misc_b2", "p3nn1b", "p3nn2b2", "p3lm3c", "p1c2", "p3nngraph2", "sparse2", "misca2",
+        /* the move lanes (lane wire5-core) */
+        "core_params", "recipe"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2291,6 +2296,9 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3nngraph2")) smoke_p3nngraph2();
     if (!part || !strcmp(part, "sparse2")) smoke_sparse2();
     if (!part || !strcmp(part, "misca2")) smoke_misca2();
+    /* the move lanes (lane wire5-core, interface version 14) */
+    if (!part || !strcmp(part, "core_params")) smoke_core_params();
+    if (!part || !strcmp(part, "recipe")) smoke_recipe();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;
