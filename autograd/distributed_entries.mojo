@@ -68,8 +68,10 @@ def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, device_ids: List[Int], logical_shards: Int,
     opt: Int, parameters: List[Int], seed_int: Int, var executors: List[E],
 ) raises -> Int:
-    if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("distributed programs require identical mode")
+    # fast-refusals2 (2026-12-07): the refusal outside IDENTICAL is gone. The
+    # replicas run this library's own executors (`E`) and the fixed shard fold;
+    # a `fast` library has both, so it distributes too (its checkpoints carry
+    # the fast slot name, `_DISTRIBUTED_NAME`).
     var s = ops_session[E, KIND](sid)
     var p = s[].program(pid)
     var o = s[].optimizer_settings(opt)

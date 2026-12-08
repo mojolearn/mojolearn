@@ -144,7 +144,7 @@ from max.gpu.sync import barrier
 from max.gpu import thread_idx, block_idx
 from std.memory import stack_allocation
 
-from checks.numerics import ftz, identical_mul_add, identical_sqrt, identical_div, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import ftz, identical_mul_add, identical_sqrt, identical_div
 from core.xtdz_coalesced import column_mean_launch
 from core.column_stats import (
     STATS_TPB,
@@ -420,25 +420,12 @@ def pca_full_validate(n_rows: Int, n_cols: Int, n_components: Int) raises:
         # a one-feature PCA there (lane sk-kernels, 2026-10-15)
         raise Error("Parameter n_cols: number of columns cannot be less than two")
     pca_validate(n_rows, n_cols, n_components)
-    if n_rows < n_cols:
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-            if n_components > n_rows:
-                raise Error("full SVD n_components cannot exceed min(n_samples, n_features)")
-            return
-        raise Error(
-            "mojolearn PCA(svd_solver='full') needs at least as many samples"
-            " as features and got "
-            + String(n_rows)
-            + " x "
-            + String(n_cols)
-            + ". The dense route is an R-SVD, which needs a TALL matrix; the"
-            " portable route for a wide one is an LQ factorization of the"
-            " transpose and it is not written (DEVIATION 593,"
-            " decomposition/NOT_IMPLEMENTED.tsv). svd_solver='covariance_eigh'"
-            " handles this shape. Silently substituting it here is the"
-            " substitution this class refuses to make for the solver name"
-            " itself, so this raises instead"
-        )
+    # fast-refusals2 (2026-12-07): a `fast` library refused a wide X here
+    # ("needs at least as many samples as features"); the wide route
+    # (`_pca_wide_basis`: the transposed QR, the R-SVD, the reflector apply)
+    # is the build's own kernels in either mode, so `fast` takes it too.
+    if n_rows < n_cols and n_components > n_rows:
+        raise Error("full SVD n_components cannot exceed min(n_samples, n_features)")
 
 
 def pca_fit_full(

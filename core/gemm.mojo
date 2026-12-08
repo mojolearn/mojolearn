@@ -45,6 +45,9 @@ from gemm.checks.gemm_identical import (
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.device_plan import DevicePlan
+from core.driver_device_ctx import driver_device_ctx
+from core.host_parallel import host_parallelize
+from core.multi_gpu import peer_clone
 from core.gram_multi_gpu import gram_plan_current, pinned_gemm_nt_gram_kernel, parallel_gram_outputs
 from core.strided_walk import NV_AMD_IDENTICAL_STEPS
 
@@ -480,6 +483,98 @@ def gemm_nt(
     matmul[transpose_b=True, target="gpu"](tz, tx, ty, ctx)
 
 
+@fieldwise_init
+struct _FastGramRowShard(Movable):
+    """One owner of `fast_gram_output_rows`: a full copy of `xt` on its device
+    and its block of output rows."""
+    var ctx: DeviceContext
+    var xt: DeviceBuffer[DType.float32]
+    var rows: DeviceBuffer[DType.float32]
+    var output: DeviceBuffer[DType.float32]
+    var first: Int
+    var width: Int
+
+    def __deinit__(deinit self):
+        _ = self.output^
+        _ = self.rows^
+        _ = self.xt^
+        try:
+            self.ctx.synchronize()
+        except:
+            pass
+        _ = self.ctx^
+
+
+def fast_gram_output_rows(
+    plan: DevicePlan,
+    ctx: DeviceContext,
+    mut z: DeviceBuffer[DType.float32],
+    xt: DeviceBuffer[DType.float32],
+    m: Int,
+    k: Int,
+) raises -> Bool:
+    """FAST self-Gram `z[m x m] = xt . xt^T` over the plan's devices.
+
+    fast-refusals2 (2026-12-07): a `fast` library ran the Gram past the
+    split-K capacity (`gemm_tn_via_transpose`, more than 128 features) on ONE
+    device whatever the bound plan said, and said nothing. Here the output
+    rows are split into whole row blocks, one per owner (rank r: rows
+    `[m r / a, m (r + 1) / a)`, `a = min(count, m)`); each owner holds a full
+    copy of `xt` and runs the one-device fast `gemm_nt` (the same kernel the
+    one-device call takes) for its rows against all of `xt`, and its block
+    comes back to the root. False (nothing done) on a one-device plan. The
+    decision is one `plan.single()` per call, outside every kernel loop.
+    IDENTICAL never reaches this (`parallel_gram_outputs` shards there).
+    """
+    if plan.single():
+        return False
+    var count = Int(plan.setting)
+    if count < 1 or count > 64:
+        raise Error("parallel Gram requires 1..64 devices")
+    if m < 2 or k < 1:
+        return False
+    count = min(count, m)
+    var source = xt  # mutable view; the buffer stays caller-owned
+    ctx.synchronize()
+    var shards = List[_FastGramRowShard]()
+    for rank in range(count):  # driver-loop: over the plan's device shards
+        var first = m * rank // count
+        var width = m * (rank + 1) // count - first
+        var device = driver_device_ctx(plan, rank)
+        var local_xt = peer_clone(ctx, device, source)
+        var rows = device.enqueue_create_buffer[DType.float32](width * k)
+        var block = local_xt.create_sub_buffer[DType.float32](first * k, width * k)
+        block.enqueue_copy_to(rows)
+        var output = device.enqueue_create_buffer[DType.float32](width * m)
+        device.synchronize()
+        _ = block^
+        shards.append(_FastGramRowShard(device^, local_xt^, rows^, output^, first, width))
+    var failed = List[Int](length=count, fill=0)
+    var sp = rebind[MutPointer[_FastGramRowShard, MutUntrackedOrigin]](shards.unsafe_ptr())
+    var fp = rebind[MutPointer[Int, MutUntrackedOrigin]](failed.unsafe_ptr())
+    def task(rank: Int) {imm sp, imm fp, imm m, imm k}:
+        try:
+            ref s = sp[rank]
+            gemm_nt(s.ctx, s.output, s.rows, s.xt, s.width, m, k)
+            s.ctx.synchronize()
+        except:
+            fp[rank] = 1
+    host_parallelize(task, count)
+    for rank in range(count):  # driver-loop: over the plan's device shards
+        if failed[rank] != 0:
+            raise Error("Gram output shard failed: " + String(rank))
+    for rank in range(count):  # driver-loop: over the plan's device shards
+        ref s = shards[rank]
+        var target = z.create_sub_buffer[DType.float32](s.first * m, s.width * m)
+        s.output.enqueue_copy_to(target)
+        s.ctx.synchronize()
+    _ = shards^
+    _ = failed^
+    _ = source^
+    ctx.synchronize()
+    return True
+
+
 def gemm_nt_gram(
     ctx: DeviceContext,
     mut z: DeviceBuffer[DType.float32],
@@ -524,6 +619,10 @@ def gemm_nt_gram(
             grid_dim=((m * n + PINNED_GEMM_TPB - 1) // PINNED_GEMM_TPB, 1, 1),
             block_dim=(PINNED_GEMM_TPB, 1, 1),
         )
+        return
+    # fast-refusals2 (2026-12-07): a multi-device plan shards the output rows
+    # (one `plan.single()` test per call; before, the plan was ignored here).
+    if m == n and fast_gram_output_rows(plan, ctx, z, xt, m, k):
         return
     # True alias Gram retains its original lifetime and plain NT epilogue.
     var scoped_xt = xt  # mutable view; shared buffer remains caller-owned

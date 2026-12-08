@@ -30,7 +30,6 @@ back one row late; offsets and lengths otherwise keep the true block range. A
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan, device_plan_current
 from core.multi_gpu import peer_clone
 from x_decomp.cells import F32Ptr
@@ -86,9 +85,10 @@ def ts_factor_dispatch(
     if plan.single() or nb < 2:
         # one device, or one block: the one-device factor, unchanged
         return ts_factor_device(ctx, da, m, n, r, keep)
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        # FAST keeps the one-device factor it ran before the plan reached it
-        return ts_factor_device(ctx, da, m, n, r, keep)
+    # fast-refusals2 (2026-12-07): FAST used to return the
+    # one-device factor here whatever the plan said, silently. The leaf, the
+    # finish and the copies below are the build's own one-device kernels, so
+    # FAST shards the same blocks over the plan's devices.
     var count = Int(plan.setting)
     if count < 1 or count > 64:
         raise Error("parallel TSQR requires 1..64 devices")
