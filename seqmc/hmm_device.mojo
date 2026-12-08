@@ -32,8 +32,7 @@ from seqmc.hmm_em import (
     hmm_tables_body, hmm_init_body, hmm_mstep_body, hmm_control_body, hmm_guard_body, hmm_refusal, HMM_P_EMIT,
     HMM_KMEANS_N_INIT, HMM_KMEANS_MAX_ITER, HMM_KMEANS_TOL, HMM_KMEANS_OVERSAMPLING,
 )
-from std.memory import unsafe_memcpy
-from cluster.estimator import kmeans_fit
+from cluster.estimator import kmeans_fit_rows_resident
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from seqmc.hmm_run import (
     HmmRequest, SeqPlan, centered_row_body, slab_in, slab_out, RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI,
@@ -414,10 +413,11 @@ def em_fit_device(ctx: DeviceContext, r: HmmRequest) raises:
     if r.kind == EMIT_GAUSSIAN and (r.iflags & HMM_P_COVARS) != 0:
         cov = col.moments(r.spherical)
     # lane design-choices (decision 6): hmmlearn's k-means means (seqmc/hmm_em.mojo HMM_KMEANS_*), once per fit, by
-    # Mojolearn's device k-means (cluster/estimator.mojo `kmeans_fit`, the host column's `host_kmeans_fit` twin)
+    # Mojolearn's device k-means (cluster/estimator.mojo, the host column's `host_kmeans_fit` twin) on the X this fit
+    # already uploaded (`col.x`)
     var centers = new_f(ctx, 1)
     if r.kind == EMIT_GAUSSIAN and (r.iflags & HMM_P_EMIT) != 0:
-        centers = _kmeans_centers_device(ctx, r)
+        centers = _kmeans_centers_device(ctx, r, col.x)
     ctx.enqueue_function[k_init](
         Int32(r.kind), Int32(k), Int32(dm), Int32(r.n), Int32(r.iflags), Int64(r.seed),
         Int32(1) if r.spherical else Int32(0), Float32(r.min_covar), centers.unsafe_ptr(), cov.unsafe_ptr(),
@@ -467,29 +467,33 @@ def em_fit_device(ctx: DeviceContext, r: HmmRequest) raises:
     _ = col^
 
 
-def _kmeans_centers_device(ctx: DeviceContext, r: HmmRequest) raises -> DeviceBuffer[DType.float32]:
+def _kmeans_centers_device(ctx: DeviceContext, r: HmmRequest,
+                           mut x: DeviceBuffer[DType.float32]) raises -> DeviceBuffer[DType.float32]:
     """GaussianHMM's initial means on a GPU column (seqmc/hmm_em.mojo HMM_KMEANS_*: hmmlearn's `KMeans(n_clusters=
-    n_components, random_state=random_state, n_init=10)` on every row) by Mojolearn's device k-means, as the GMM's
-    kmeans init calls it (mixture/estimator.mojo `gmm_initial_resp_host`: host buffers in, K x D centres out); the
-    centres uploaded once for the init launch. Once per fit."""
+    n_components, random_state=random_state, n_init=10)` on every row) by Mojolearn's device k-means on the fit's X
+    ALREADY ON THE DEVICE (`x`, the DeviceHmm's upload; read only): cluster/estimator.mojo `kmeans_fit_rows_resident`,
+    `kmeans_fit`'s unit-weight scale and tail (the same words), the labels left on the device. Lane audit-late-a: was a
+    host copy of X into a pinned buffer and a second upload of it by `kmeans_fit`, plus an n-word labels download that
+    nothing read. Only the K x D centres come down (the tail's read-back) and go up for the init launch. Once per
+    fit."""
     var n = r.n
     var dm = r.dm
-    var hx = ctx.enqueue_create_host_buffer[DType.float32](max(n * dm, 1))
-    var hc = ctx.enqueue_create_host_buffer[DType.float32](max(r.k * dm, 1))
-    var hl = ctx.enqueue_create_host_buffer[DType.uint32](max(n, 1))
-    ctx.synchronize()
-    if n * dm > 0:
-        unsafe_memcpy(dest=hx.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.x),
-                      count=n * dm)
-    _ = kmeans_fit(
-        ctx, hx.unsafe_ptr(), n, dm, r.k, hc.unsafe_ptr(), hl.unsafe_ptr(), hx.unsafe_ptr(), 0,
+    # `kmeans_fit`'s own refusals, in its words, before the resident fit (whose shape refusal is worded otherwise)
+    if n < 1 or dm < 1 or r.k < 1:
+        raise Error("kmeans_fit needs n_samples, n_features and n_clusters >= 1: got " + String(n) + ", "
+            + String(dm) + ", " + String(r.k))
+    if r.k > n:
+        raise Error("kmeans_fit cannot form more clusters than samples: " + String(r.k) + " > " + String(n))
+    var hc = List[Float32](length=r.k * dm, fill=Float32(0.0))
+    var labels = ctx.enqueue_create_buffer[DType.uint32](n)
+    _ = kmeans_fit_rows_resident(
+        ctx, x, n, dm, r.k, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(hc.unsafe_ptr())), labels,
         max_iter=HMM_KMEANS_MAX_ITER, tol=HMM_KMEANS_TOL, seed=UInt64(r.seed), n_init=HMM_KMEANS_N_INIT,
         init=INIT_KMEANS_PLUS_PLUS, metric=METRIC_L2_EXPANDED, oversampling_factor=HMM_KMEANS_OVERSAMPLING,
     )
     var centers = up_f(ctx, Int(hc.unsafe_ptr()), r.k * dm)
-    _ = hx^
-    _ = hc^
-    _ = hl^
+    _ = len(hc)  # read by the upload above (it waits)
+    _ = labels^  # written by the fit's queued launches, drained by its read-back
     return centers^
 
 

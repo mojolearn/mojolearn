@@ -406,10 +406,11 @@ def _hold_set(entry: MemberStatePtr, want: List[Int]) raises:
     for k in range(len(want)):  # small-loop(the handles to hold: one to three)
         if _has_int(have, want[k]):
             continue
-        try:
-            member_state_hold(want[k])
-        except:
-            continue  # already freed by its caller: nothing to keep alive
+        # lane audit-late-a: a caller estimator whose C free is DEFERRED (free-pending, still held by another holder:
+        # the original conformal state when THIS one is its clone) is held too, so it outlives both holders as the
+        # Python reference did; one gone for good (no holder left) is skipped
+        if not _hold_alive(lock, want[k]):
+            continue
         shared_slot_lock(lock)
         entry[].held.append(want[k])
         shared_slot_unlock(lock)
@@ -423,6 +424,26 @@ def _hold_set(entry: MemberStatePtr, want: List[Int]) raises:
                 break
         shared_slot_unlock(lock)
         member_state_unhold(have[k])
+
+
+def _hold_alive(lock: MutPointer[Int64, MutUntrackedOrigin], handle: Int) -> Bool:
+    """One more holder of `handle` when it is live, or free-pending while another state still holds it (its slot is
+    kept until the last holder goes, so one more holder only delays that); False otherwise (nothing held). Lane
+    audit-late-a, for `_hold_set` only: `member_state_hold` keeps refusing a free-pending state for every other
+    holder. One locked update."""
+    var held = False
+    shared_slot_lock(lock)
+    try:
+        var address = _entry_address(handle)
+        if address != 0:
+            var entry = MemberStatePtr(unsafe_from_address=address)
+            if entry[].live or (entry[].free_pending and entry[].holders > 0):
+                entry[].holders += 1
+                held = True
+    except:
+        held = False
+    shared_slot_unlock(lock)
+    return held
 
 
 def member_state_keep_owned(handle: Int, held: Int) raises:

@@ -39,9 +39,9 @@ THE CONTRACT (core/meta_admit_named.mojo; the wiring lane adds the two dispatch 
                                        best_index_, best_score_, best_estimator_ (a NEW state handle the caller owns),
                                        n_splits_, multimetric_ (the C entry that mints a result of them is the wiring
                                        lane's: RESULT "WIRING LINES")
-  meta_search_notices(entry)           the warnings a fitted search raises (the sampler's, its units' notices with the
+  meta_search_notices_keep(entry)      the warnings a fitted search raises (the sampler's, its units' notices with the
                                        failed scores' words, the FitFailedWarning, the non-finite means) in the fit's
-                                       order, read (not taken) at each call
+                                       order, rendered once per fit into the record (notice_texts), read in place
 
 THE TWO-STEP FIT. The C ABI gives a search's grid AFTER its construction (`mojolearn_estimator_grid(state, ...)`,
 spec 3.3) and its folds likewise; the plan store entry NEW copies is fixed at NEW (core/ensemble_member.mojo `_new`).
@@ -1824,15 +1824,8 @@ def meta_search_notices_keep(entry: MemberStatePtr) raises:
     entry[].record.notice_epoch = entry[].record.fit_epoch
 
 
-def meta_search_notices(entry: MemberStatePtr) raises -> MemberNoticeTexts:
-    """REPLACED by `meta_search_notices_keep` + the record's kept texts (design-choices RESULT, WIRING row W1: the C
-    entry reads `entry[].record.notice_texts[index]`); kept only so capi compiles until the WIRE lane applies W1, then
-    deleted with its import. One copy of the kept texts, no rendering."""
-    meta_search_notices_keep(entry)
-    var found = MemberNoticeTexts()
-    for i in range(len(entry[].record.notice_texts)):  # small-loop(the kept warnings; gone with W1)
-        found.add(entry[].record.notice_categories[i], entry[].record.notice_texts[i].copy())
-    return found^
+# `meta_search_notices` (the copy-out wrapper kept until WIRING W1) is removed by lane audit-late-a: the C entry reads
+# the record's kept texts in place after `meta_search_notices_keep`.
 
 
 def _search_notices_render(entry: MemberStatePtr) raises -> MemberNoticeTexts:
