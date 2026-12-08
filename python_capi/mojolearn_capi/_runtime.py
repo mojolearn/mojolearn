@@ -1065,23 +1065,23 @@ def _int64_buffer(values, arg="classes"):
         raise TypeError("%s holds a value that is not an int" % arg) from None
 
 
-def _target_in(y):
-    """A regressor's y: a vector, or a matrix of one column per target (float32 / float64 by pointer; an integer y
-    would be read as class codes, so it is copied once into float64)."""
-    found = _array_in(y, _FLOATS, (1, 2), "y")
-    return found, found.ndim == 2
+def _y_in(y):
+    """ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT (passed with MOJOLEARN_CLASSES_GIVEN to a fit): text
+    labels as one TEXT buffer (`_labels_in`), any array by pointer or described; the core decides labels / targets /
+    as-given and every cast. (Deleted: `_target_in`'s int-to-float copy and the y_codes refusal: the core's.)"""
+    return _labels_in(y)[0]
 
 
 def _weights_in(w):
     return _vector_in(w, "sample_weight", _FLOATS)
 
 
-# THE LABELS RULE (capi/mojolearn_core.h `classes`; no adapter encodes labels): a classifier's y goes to the core as
-# the caller's labels with classes = MOJOLEARN_CLASSES_LABELS. NUMERIC labels (float32 / float64 / int32 / int64 by
-# pointer; any other numeric dtype copied once into int64 or float64) come back from predict as labels. TEXT labels
-# (str: a list or tuple of str, a numpy array of str or object) are packed ONCE into one buffer of NUL-ended UTF-8
-# values (the join and the encode are single C-level passes); predict writes each row's class INDEX and the runtime maps
-# it through classes_, read once after the fit (one numpy take; a list lookup without numpy).
+# THE LABELS RULE (capi/mojolearn_core.h `classes`; ABI 14, core-labels-out rows 4-7: no adapter encodes, maps or
+# types labels): a y goes to the core as the caller holds it with classes = MOJOLEARN_CLASSES_GIVEN. NUMERIC labels by
+# pointer (or described); TEXT labels (str: a list or tuple of str, a numpy array of str or object) are packed ONCE
+# into one buffer of NUL-ended UTF-8 values (the join and the encode are single C-level passes: layout). predict on
+# TEXT labels answers the LABELS in a RESULT field (mojolearn_member_output_form: MOJOLEARN_CALL_FORM_RESULT), numeric
+# labels in the fit's dtype; the runtime keeps no classes_ and maps nothing.
 
 LABELS_TEXT = "text"
 
@@ -1127,10 +1127,10 @@ def _labels_in(y):
             packed = array.array("q", y)
         except TypeError:
             packed = array.array("d", y)
-        found = _vector_in(packed, "y", _CORE_REALS)
+        found = _array_in(packed, _CORE_REALS, (1, 2), "y")
         found.copied = True
         return found, found.dtype
-    found = _vector_in(y, "y", _CORE_REALS, integer_to=True)
+    found = _array_in(y, _CORE_REALS, (1, 2), "y")
     return found, found.dtype
 
 
@@ -1636,6 +1636,78 @@ def _pack_bytes(named, key, items):
     lengths = (c_int64 * max(len(items), 1))(*[len(b) for b in items])
     named.keep.append((buf, lengths))
     named.push(key, _BYTES_KIND, integer=len(items), text=buf, handles_addr=ctypes.addressof(lengths))
+    return named
+
+
+_TREE_KIND = _VALUE.get("tree", _W["VALUE_TREE"])
+
+
+def _pack_tree(named, key, value, arrays=None):
+    """ABI 14 (core-params W9; WIRE_MOVE_CONTRACT.md A2): a NESTED value of Python (a param_grid, a (host, port) pair,
+    a list of commit dicts, a checkpoint dict, torch's param groups, a state dict's non-array rest) as ONE TREE value,
+    laid out pre-order: per node two int64 words (its kind | (its child count << 8); an INT's exact value, an
+    ESTIMATOR's handle or an ARRAY's position in the call's array block), one double (a FLOAT's / BOOL's value) and one
+    NUL-ended text (a TEXT's). A dict's children are its entries, each a key node then its value node. `arrays` (a list)
+    receives the arrays the value holds, in order, for the call's array block; None: an array inside is refused (the
+    call has no block). The core reads every node: JSON text, grid checks and group lifting are the core's. Layout
+    only: one walk of the value."""
+    words, numbers, texts, held = [], [], [], []
+
+    def node(v):  # driver-loop: over the value's nodes (its structure, never its array elements)
+        j = len(numbers)
+        words.extend((0, 0))
+        numbers.append(0.0)
+        texts.append(b"")
+        kind, count, exact = None, 0, 0
+        if v is None:
+            kind = _VALUE["None"]
+        elif _is_bool(v):
+            kind, numbers[j] = _VALUE["bool"], (1.0 if v else 0.0)
+        elif _is_int(v):
+            i = int(v)
+            if _INT64_MIN <= i <= _INT64_MAX:
+                kind, exact, numbers[j] = _VALUE["int"], i, float(i)
+            else:
+                kind, texts[j] = _STR_KIND, str(i).encode("ascii")  # (W-LO3: a seed beyond int64 as its digits)
+        elif _is_real(v):
+            kind, numbers[j] = _VALUE["float"], float(v)
+        elif isinstance(v, str):
+            if "\0" in v:
+                raise ValueError("%s holds a text with a NUL character" % key.decode())
+            kind, texts[j] = _STR_KIND, v.encode("utf-8")
+        elif isinstance(v, _Estimator):
+            held.append((v, _lent_now(v)))
+            kind, exact = _VALUE["estimator"], v._live()
+        elif isinstance(v, dict):
+            kind, count = _W["TREE_DICT"], len(v)
+            for k, x in v.items():
+                node(k)
+                node(x)
+        elif isinstance(v, (list, tuple)):
+            kind, count = (_W["TREE_TUPLE"] if isinstance(v, tuple) else _W["TREE_LIST"]), len(v)
+            for x in v:
+                node(x)
+        elif hasattr(v, "__array_interface__") or _has_buffer(v):
+            if arrays is None:
+                raise TypeError("%s: an array inside a nested value is not taken by this call" % key.decode())
+            kind, exact = _W["TREE_ARRAY"], len(arrays)
+            arrays.append(v)
+        elif isinstance(v, (bytes, bytearray)):
+            kind, texts[j] = _STR_KIND, bytes(v)
+        else:
+            raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
+                                                                                           type(v).__name__))
+        words[2 * j] = kind | (count << 8)
+        words[2 * j + 1] = exact
+
+    node(value)
+    n = len(numbers)
+    w = (c_int64 * (2 * n))(*words)
+    dd = (c_double * n)(*numbers)
+    buf = b"".join(t + b"\0" for t in texts)
+    named.keep.append((w, dd, buf, held))
+    named.push(key, _TREE_KIND, integer=n, text=buf, tuple_addr=ctypes.addressof(dd),
+               handles_addr=ctypes.addressof(w))
     return named
 
 
@@ -2283,6 +2355,30 @@ def _class_for(name):
     return cls
 
 
+def _note_nested(nested, values):
+    """{state handle: the Python estimator} of the estimators these values pass (one, a list, (name, estimator)
+    pairs), so a parameter the core answers as a handle reads back as the object the caller gave. Layout only."""
+    for v in values:
+        items = v if isinstance(v, (list, tuple)) else (v,)
+        for it in items:
+            est = it[1] if isinstance(it, tuple) and len(it) == 2 else it
+            if isinstance(est, _Estimator) and est.__dict__.get("_handle"):
+                nested[est.__dict__["_handle"]] = est
+
+
+def _grid_entries(given, grid_params):
+    """The candidate lists of the grid params given, in the order the core numbers a grid's entries (dict by dict,
+    key by key): the caller's own values that a grid's candidate positions are mapped back onto (`_grid_candidates`;
+    layout, no check: ABI 14, core-params row 18, the core checks the grid's shape in its words). None: no grid."""
+    out = []
+    for name, grid in given:
+        if name in grid_params:
+            for g in ((grid,) if isinstance(grid, dict) else (grid or ())):
+                if isinstance(g, dict):
+                    out.extend(g.items())
+    return out or None
+
+
 def _wrap_state(family, state, cls=None, fitted=True, lent=None):
     """A state the core minted for this process (a model load, a handle-valued attribute) as an estimator of ITS
     class (`cls`, or the class `_class_name` names), its parameters read once as the state holds them. The state is
@@ -2303,13 +2399,10 @@ def _wrap_state(family, state, cls=None, fitted=True, lent=None):
         _release_adopted(obj, family, state)
         raise
     d["_extra"] = None
-    for name, dflt in zip(cls._PARAMS, cls._DEFAULTS):
-        try:
-            d[name] = obj._core_param(name)
-        except Exception:  # noqa: BLE001 - a parameter the core keeps no value for keeps its default
-            d[name] = None if dflt is _REQUIRED else dflt
-    if fitted:
-        obj._restore_labels()
+    # ABI 14 (core-params row 20): the core answers every parameter of every state made by name (its default where
+    # none was given): no Python default is substituted here
+    for name in cls._PARAMS:
+        d[name] = obj._core_param(name)
     return obj
 
 
@@ -2677,35 +2770,53 @@ class _Estimator:
 
     # ---- construction and lifetime
 
-    def _construct(self, values, extra=None):
+    def _construct(self, values, extra=None, arrays=None, x=None, trees=None):
         """`extra`: the alias keywords of a class whose constructor takes **kwargs (the manifest's "kwargs": another
-        library's spelling of a parameter, which the core maps onto the class's own: GradientBoosting)."""
+        library's spelling of a parameter, which the core maps onto the class's own: GradientBoosting). ABI 14 (lane
+        wire5-gen, core-state row 28): `arrays` ((key, array) pairs: the construction's array block, delivered by the
+        core to the methods the schema names: named arrays, an optimizer's params, a dict form's tensors), `x` (the data
+        a class fits on at construction: WaveletPacket(data)) and `trees` ({param: nested value whose arrays are in the
+        block: torch's param groups}) make it ONE C call, mojolearn_estimator_new_with_block."""
         d = self.__dict__
         d["_handle"] = 0
         for name, v in zip(self._PARAMS, values):
             d[name] = v
         d["_extra"] = dict(extra) if extra else None
-        self._make(values)
+        self._make(values, arrays, x, trees)
 
-    def _make(self, values):
-        """A new state from the given values (those that are not their default object)."""
+    def _pack_params(self, named, held, pairs, trees=None, block=None):
+        """The named values of a construction / set_params: a grid or a JSON-text param's structured value as ONE TREE
+        value (ABI 14, core-params rows 11 / 18: the core checks the grid and writes the JSON), `trees` likewise with
+        its arrays in `block`; every other value packed as itself (lent where the schema says)."""
+        cls = type(self)
+        for name, v in pairs:
+            key = name.encode("utf-8")
+            if name in (trees or {}):
+                _pack_tree(named, key, v, block)
+            elif (name in cls._GRID_PARAMS or name in cls._JSON_TEXT_PARAMS) and v is not None \
+                    and isinstance(v, (dict, list, tuple)):
+                _pack_tree(named, key, v)
+            else:
+                _pack_held(named, key, v, cls._VALUE_TYPES.get(name, ""), held, name)
+
+    def _make(self, values, arrays=None, x=None, trees=None):
+        """A new state from the given values (those that are not their default object), in ONE C call."""
         cls = type(self)
         named = _Named()
-        grids = []
+        folds = None
         held = {}
-        for key, name, v, dflt in zip(cls._PARAM_KEYS, cls._PARAMS, values, cls._DEFAULTS):
-            if v is dflt or name in cls._DELIVERED:
+        given = []
+        for name, v, dflt in zip(cls._PARAMS, values, cls._DEFAULTS):
+            if v is dflt or (name in cls._DELIVERED and name not in (trees or {})):
                 continue
-            if name in cls._GRID_PARAMS:
-                grids.append((name, v))  # handed to the core entry by entry after the construction
-            elif name in cls._FOLD_PARAMS and _explicit_folds(v):
-                grids.append((name, v))  # explicit (train, test) folds: handed fold by fold after the construction
+            if name in cls._FOLD_PARAMS and _explicit_folds(v):
+                folds = v  # explicit (train, test) folds: handed fold by fold after the construction
             else:
-                if name in cls._JSON_TEXT_PARAMS and v is not None and not isinstance(v, str):
-                    # parity-par W-PAR2 (lane parity): a parameter the core reads as JSON text (Worker's address pair,
-                    # expected_commits), encoded once per construction, as a function's json_text params
-                    v = _json.dumps(v)
-                _pack_held(named, key, v, cls._VALUE_TYPES.get(name, ""), held, name)
+                given.append((name, v))
+        block = list(arrays or ())
+        tree_arrays = []
+        self._pack_params(named, held, given, trees, tree_arrays)
+        block += [(None, a) for a in tree_arrays]  # (the TREE_ARRAY positions follow the given block's arrays)
         extra = self.__dict__.get("_extra")
         if extra:
             for k, v in extra.items():
@@ -2713,16 +2824,29 @@ class _Estimator:
         named.lend(getattr(cls, "_LENT_PARAMS", ()))  # ABI 11: every ARRAY / INTEGERS value is lent (held beside the handle)
         family, state = c_int64(-1), c_int64(0)
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-        rc = _new_with_handles(cls._NAME_B, n, keys, kinds, numbers, integers, texts, tuples, handles, byref(family),
-                               byref(state))
+        if block or x is not None:
+            specs = tuple((k or "", 0, (), False, False) for k, _a in block)
+            na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _k2, a in block))
+            # (keys NULL: the declared order of the delivering method's block; else each array's name)
+            akeys = (c_char_p * na)(*[(k or "").encode("utf-8") for k, _a in block]) \
+                if na and any(k is not None for k, _a in block) else None
+            xa = _NO_IN if x is None else _x_in(x)
+            rc = _new_with_block(cls._NAME_B, n, keys, kinds, numbers, integers, texts, tuples, handles, na, akeys,
+                                 aaddr, aranks, ashapes, adtypes, xa.addr, xa.rows, xa.cols, xa.dtype, byref(family),
+                                 byref(state))
+            del akeep, akeys, xa
+        else:
+            rc = _new_with_handles(cls._NAME_B, n, keys, kinds, numbers, integers, texts, tuples, handles,
+                                   byref(family), byref(state))
         if rc:
             _raise("estimator_new", rc)
-        self._adopt(family.value, state.value, lent=held)
-        for name, g in grids:
-            if name in cls._GRID_PARAMS:
-                self._grids(name, g)
-            else:
-                self._give_folds(g)
+        # (a class that fits on its data at construction is fitted: the core ran that fit in the same call)
+        self._adopt(family.value, state.value, fitted=cls._CONSTRUCT_INPUT is not None and (x is not None or bool(block)),
+                    lent=held)
+        self.__dict__["_grid_entries"] = _grid_entries(given, cls._GRID_PARAMS)
+        _note_nested(self.__dict__["_nested"], [v for _n, v in given])
+        if folds is not None:
+            self._give_folds(folds)
 
     def _adopt(self, family, state, fitted=False, lent=None):
         """Hold a state the core minted (a construction, a clone, a model load): its finalizer, its capabilities and
@@ -2735,40 +2859,14 @@ class _Estimator:
         lent = {} if lent is None else lent
         fin = weakref.finalize(self, _free, family, state, lent)
         fin.atexit = False  # at exit the process takes the core's table with it; no C call into a closing runtime
-        d.update(_handle=state, _family=family, _finalizer=fin, _fitted=fitted, _labels=None, _classes=None,
-                 _y_matrix=False, _pending=None, _cached=[], _grid_entries=None, _lent=lent)
+        d.update(_handle=state, _family=family, _finalizer=fin, _fitted=fitted, _cached=[], _grid_entries=None,
+                 _lent=lent, _nested={})
         mask = c_int64(0)
         rc = _member_capabilities(family, state, byref(mask), None, None)
         if rc:
             _raise("member_capabilities", rc)
         d["_mask"] = mask.value
         d["_lock"] = _lock_for(mask.value)
-
-    def _grids(self, key, grid):
-        """A search's param_grid / param_distributions, or a ParameterGrid's (one dict of candidate lists, or a list
-        of them): each (dict, key) entry to the core (mojolearn_estimator_grid), which checks the candidates in its
-        words. The entries are kept in the order given (a grid's candidates come back as positions into them)."""
-        nested = next((v for v in (self.__dict__[p] for p in self._PARAMS) if isinstance(v, _Estimator)), None)
-        types = type(nested)._VALUE_TYPES if nested is not None else {}
-        dicts = (grid,) if isinstance(grid, dict) else grid
-        entries = []
-        for i, entry in enumerate(dicts):
-            if not isinstance(entry, dict):
-                raise TypeError("%s: a grid is a dict of candidate lists, or a list of them" % key)
-            for k, candidates in entry.items():
-                if isinstance(candidates, str) or not hasattr(candidates, "__len__"):
-                    raise TypeError("%s: the candidates of %s are a list or a tuple" % (key, k))
-                named = _Named()
-                kb = k.encode("utf-8")
-                for c in candidates:
-                    _pack(named, kb, c, types.get(k, ""))
-                n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-                with self._lock:
-                    rc = _grid(self._handle, i, kb, n, kinds, numbers, integers, texts, tuples, handles)
-                if rc:
-                    _raise("estimator_grid", rc)
-                entries.append((k, candidates))
-        self.__dict__["_grid_entries"] = entries
 
     def _give_folds(self, folds):
         """Explicit folds of a `cv` parameter (a list of (train, test) row-number arrays): each to the core in order
@@ -2812,16 +2910,11 @@ class _Estimator:
     # ---- scikit-learn's parameter surface
 
     def __setattr__(self, name, value):
-        """Setting a parameter attribute (scikit-learn allows `est.alpha = 2.0`) takes effect at the next fit, as in
-        scikit-learn: it is sent to the core then."""
-        d = self.__dict__
-        if name in self._PARAM_SET and "_handle" in d:
-            d[name] = value
-            pending = d["_pending"]
-            if pending is None:
-                d["_pending"] = {name}
-            else:
-                pending.add(name)
+        """Setting a parameter attribute (scikit-learn allows `est.alpha = 2.0`) is set_params of it: ABI 14
+        (core-params row 16) the core keeps a fitted state's fit and, where it cannot carry the fit into the value,
+        makes the new state wait for the next fit (scikit-learn's: the next fit uses it). (Deleted: the pending set.)"""
+        if name in self._PARAM_SET and "_handle" in self.__dict__:
+            self.set_params(**{name: value})
             return
         object.__setattr__(self, name, value)
 
@@ -2831,43 +2924,43 @@ class _Estimator:
 
     def get_params(self, deep=True):
         """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With
-        deep=True a nested estimator's parameters are included as `name__key`."""
+        deep=True a nested estimator's parameters are included as `name__key`, and the named members of a list
+        parameter (VotingClassifier's estimators=[('lr', ...)] answers 'lr' and 'lr__C')."""
         d = self.__dict__
         out = {}
         names = self._SIGNATURE if self._SIGNATURE is not None else self._PARAMS
         for name in names:
-            value = d[name] if name in self._PARAM_SET else getattr(self, name, None)
-            out[name] = value
-            if deep and hasattr(value, "get_params") and not isinstance(value, type):
-                for k, v in value.get_params(deep=True).items():
-                    out["%s__%s" % (name, k)] = v
-        if deep:
-            # the named members of a list parameter (scikit-learn's _BaseComposition: VotingClassifier's
-            # estimators=[('lr', ...)] answers 'lr' and 'lr__C'), so a search's grid can name them
-            for member, (_param, est) in self._list_members().items():
-                if member in out:
-                    continue
-                out[member] = est
-                if hasattr(est, "get_params") and not isinstance(est, type):
-                    for k, v in est.get_params(deep=True).items():
-                        out["%s__%s" % (member, k)] = v
+            out[name] = d[name] if name in self._PARAM_SET else getattr(self, name, None)
+        if deep and d.get("_handle"):
+            # ABI 14 (core-params rows 17 / 20): the deep KEYS are the core's (mojolearn_estimator_param_names, depth
+            # first), each value the Python object this estimator holds for it, else the core's (get_param takes
+            # name__key); a state handle is answered as the Python estimator it was given as. (Deleted: the walk of
+            # nested estimators and of list members.)
+            for k in self._param_keys(True):
+                if k not in out:
+                    out[k] = self._param_object(k)
         return out
 
-    def _list_members(self):
-        """{name: (parameter, estimator)} of every list parameter given as (name, estimator) pairs (a
-        meta-estimator's `estimators`): the names scikit-learn's get_params(deep=True) and set_params read. Empty for
-        an estimator with no such value (one pass over its parameters)."""
-        d = self.__dict__
-        found = {}
-        for name in self._PARAMS:
-            value = d[name]
-            if isinstance(value, (list, tuple)) and value and all(
-                    isinstance(e, tuple) and len(e) == 2 and isinstance(e[0], str)
-                    and (isinstance(e[1], _Estimator) or isinstance(e[1], str)) for e in value) and any(
-                    isinstance(e[1], _Estimator) for e in value):
-                for member, est in value:
-                    found.setdefault(member, (name, est))
-        return found
+    def _param_keys(self, deep):
+        """mojolearn_estimator_param_names: the core's parameter keys (the text buffer protocol, joined by \\x1f)."""
+        length, count = c_int64(0), c_int64(0)
+        with self._lock:
+            h = self._live()
+            rc = _param_names(h, 1 if deep else 0, None, 0, byref(length), byref(count))
+            if rc:
+                _raise("estimator_param_names", rc)
+            buf = ctypes.create_string_buffer(length.value + 1)
+            rc = _param_names(h, 1 if deep else 0, ctypes.addressof(buf), length.value + 1, byref(length),
+                              byref(count))
+            if rc:
+                _raise("estimator_param_names", rc)
+        text = buf.raw[:length.value].decode("utf-8")
+        return text.split("\x1f") if text else []
+
+    def _param_object(self, key):
+        """A deep parameter's value: the core's (`_core_param`: a state handle answered as the Python estimator it
+        was given as). Layout only."""
+        return self._core_param(key)
 
     def set_params(self, **params):
         """Set the estimator's parameters (scikit-learn's set_params).
@@ -2880,106 +2973,20 @@ class _Estimator:
         if not params:
             return self
         d = self.__dict__
-        nested = {}
-        plain = {}
-        member_of = self._list_members()
+        sent = []
         for key, value in params.items():
-            head, sep, rest = key.partition("__")
-            if sep and (head in self._PARAM_SET or head in member_of):
-                nested.setdefault(head, {})[rest] = value
-            elif not sep and key in member_of and key not in self._PARAM_SET:
-                # a named member replaced whole (scikit-learn's set_params(lr=LogisticRegression(C=2)), or 'drop')
-                param, _ = member_of[key]
-                plain[param] = [(n, value if n == key else e) for n, e in plain.get(param, d[param])]
-            elif key in self._PARAM_SET:
-                plain[key] = value
-            elif key in self._OWN_PARAMS:
+            if key in self._OWN_PARAMS and key not in self._PARAM_SET:
                 object.__setattr__(self, key, value)  # a user subclass's own parameter: the core never sees it
-            elif self._KWARGS:
-                # a **kwargs class (the manifest's "kwargs"): another library's spelling, which the core maps onto
-                # the class's own parameter or refuses in its words
-                named, held = _Named(), {}
-                _pack_held(named, key.encode("utf-8"), value, "", held, key)
-                named.lend(getattr(type(self), "_LENT_PARAMS", ()))
-                n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-                with d["_lock"]:
-                    rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
-                    if rc:
-                        _raise("estimator_set_params", rc)
-                    d["_lent"].update(held)  # the value the core took: its buffer held, the old one released
-                extra = d.get("_extra") or {}
-                extra[key] = value
-                d["_extra"] = extra
             else:
-                # not a parameter: the core refuses it as scikit-learn does, in its words (the key is what is
-                # refused; its value is sent as None so that a value the runtime cannot pack does not raise first)
-                named = _pack(_Named(), key.encode("utf-8"), None, "")
-                n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-                with d["_lock"]:
-                    rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
-                if rc:
-                    _raise("estimator_set_params", rc)
-                raise ValueError("Invalid parameter %r for estimator %r" % (key, self))  # pragma: no cover
-        for head, sub in nested.items():
-            if head not in self._PARAM_SET:
-                # a named member of a list parameter (VotingClassifier's estimators=[('lr', ...)]: `lr__C`), as
-                # scikit-learn's _BaseComposition sets it: on that member, then the list is sent again
-                param, member = member_of[head]
-                member.set_params(**sub)
-                plain.setdefault(param, d[param])
-            else:
-                d[head].set_params(**sub)
-                plain.setdefault(head, d[head])
-        if not d["_fitted"]:
-            self._send_params(plain)  # checked by the core now, in its words
+                sent.append((key, value))
+        if not sent:
             return self
-        if not set(plain) & (self._GRID_PARAMS | self._FOLD_PARAMS):
-            try:
-                # ABI 10: a fitted state keeps its fit under the new values (predict answers from it; a partial_fit
-                # or a warm start continues it)
-                self._send_params(plain)
-                return self
-            except Exception:  # noqa: BLE001 - told apart below, never swallowed
-                pass
-        # The core cannot carry this fit into these values (they change what its blocks mean), or a grid / explicit
-        # folds value (a state takes those only when it is made): scikit-learn keeps the fit (its attributes and
-        # predictions) until the next fit. Every value is checked NOW, by a state made from all of them and freed at
-        # once (the construct-stage checks, in the core's words): a bad value is raised here, as the old package's
-        # set_params raised it, never hidden until the next fit. The values then take effect at the next fit.
-        self._check_values(plain)
-        for key, value in plain.items():
-            setattr(self, key, value)
-        return self
-
-    def _check_values(self, plain):
-        """Raise the core's refusal of these values (with the estimator's others) by making a state of them, which is
-        freed at once: the construct-stage checks of scikit-learn's constructor, without touching this state. Paid only
-        by a set_params whose fit the core cannot carry (once per such call)."""
-        d = self.__dict__
-        values = {p: plain.get(p, d[p]) for p in self._PARAMS}
-        probe = type(self).__new__(type(self))
-        probe.__dict__["_handle"] = 0
-        try:
-            probe._construct(tuple(values[p] for p in self._PARAMS), d.get("_extra"))
-        finally:
-            probe.close()
-
-    def _send_params(self, plain):
-        """{name: value} to the core's set_params (ABI 10: a fitted state keeps its fit), then kept as the
-        estimator's attributes. A grid or explicit-folds parameter is handed entry by entry to a NEW state made from
-        every value instead (mojolearn_estimator_grid / _folds have no set_params form)."""
-        d = self.__dict__
-        if set(plain) & (self._GRID_PARAMS | self._FOLD_PARAMS):
-            self._replace_state(tuple(plain.get(p, d[p]) for p in self._PARAMS))
-            for key, value in plain.items():
-                d[key] = value
-            return
-        named = _Named()
-        held = {}
-        for key, value in plain.items():
-            if key in self._JSON_TEXT_PARAMS and value is not None and not isinstance(value, str):
-                value = _json.dumps(value)  # parity-par W-PAR2: as at construction
-            _pack_held(named, key.encode("utf-8"), value, self._VALUE_TYPES.get(key, ""), held, key)
+        # ABI 14 (core-params rows 16, 18, 35): ONE call with every key as given (`a__b` at any depth, a list
+        # member's name, a whole grid as one TREE value, another library's spelling of a **kwargs class): the core
+        # routes, checks, carries the fit or makes the new state wait for the next fit, and refuses in its words.
+        # (Deleted: the nested / member routing, the scratch state, the pending set, the grid's new state.)
+        named, held = _Named(), {}
+        self._pack_params(named, held, sent)
         named.lend(getattr(type(self), "_LENT_PARAMS", ()))  # ABI 11: lent until the next set_params of it
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         with d["_lock"]:
@@ -2987,18 +2994,37 @@ class _Estimator:
             if rc:
                 _raise("estimator_set_params", rc)
             d["_lent"].update(held)  # in place: the finalizer holds the same dict
-            for key, value in plain.items():
-                d[key] = value
-            pending = d["_pending"]
-            if pending:
-                pending.difference_update(plain)
+            for key, value in sent:
+                if key in self._PARAM_SET:
+                    d[key] = value
+                elif self._KWARGS and "__" not in key:
+                    d["_extra"] = dict(d.get("_extra") or {}, **{key: value})  # (another library's spelling)
+                else:
+                    self._mirror_nested(key, value)
             for name in d["_cached"]:  # a fitted attribute may read a setting (scikit-learn reads them at fit)
                 d.pop(name, None)
             d["_cached"] = []
-            if d["_labels"] == LABELS_TEXT and d["_fitted"]:
-                self._read_text_classes()
+        entries = _grid_entries(sent, self._GRID_PARAMS)
+        if entries is not None:
+            d["_grid_entries"] = entries
+        _note_nested(d["_nested"], [v for _k, v in sent])
         # the state's kind may change with a setting (its thread word with it): read once per set_params
         d["_lock"] = _lock_for(self._read_mask())
+        return self
+
+    def _mirror_nested(self, key, value):
+        """`a__b` the core set: the Python attribute b of the nested estimator this estimator holds as a, kept as the
+        language's copy of what the core now holds (no C call: the core changed that state). Layout only."""
+        head, _sep, rest = key.partition("__")
+        nested = self.__dict__.get(head) if head in self._PARAM_SET else None
+        if isinstance(nested, _Estimator) and rest:
+            if "__" in rest:
+                nested._mirror_nested(rest, value)
+            elif rest in nested._PARAM_SET:
+                nested.__dict__[rest] = value
+                for name in nested.__dict__.get("_cached", ()):
+                    nested.__dict__.pop(name, None)
+                nested.__dict__["_cached"] = []
 
     def _read_mask(self):
         mask = c_int64(0)
@@ -3007,67 +3033,6 @@ class _Estimator:
             _raise("member_capabilities", rc)
         self.__dict__["_mask"] = mask.value
         return mask.value
-
-    def _restore_settings(self, settings):
-        """lane parity29 (manifest "python_dict_settings"): the constructor settings a saved state names (SCVI
-        get_state's init_params) set on the estimator before its state is restored, as the old set_state merged them;
-        they take effect now (the restore replaces the fit), so the core checks the state against them. None or {}:
-        the estimator's own settings. Once per restore."""
-        if settings is None:
-            return
-        if not isinstance(settings, dict):
-            raise TypeError("init_params must be a dict")
-        self.set_params(**settings)
-        if self.__dict__["_pending"]:
-            self._apply_pending(carry=False)
-
-    def _apply_pending(self, carry=True):
-        """Parameters set as attributes (scikit-learn's `est.alpha = 2.0`), or by set_params on a fitted estimator
-        whose fit the core cannot carry, take effect at the next fit, on the SAME state where the core takes them
-        (mojolearn_estimator_set_params; ABI 10 carries a fit into them, so a warm_start fit continues it, as
-        scikit-learn's does). Before a partial_fit (`carry`), or on an unfitted state, the core's refusal is raised
-        in its words. Before a full fit of a fitted state whose fit the core cannot carry into the values: a new
-        state made from every value (made FIRST: a value the core refuses raises its words and leaves the estimator
-        as it was, its names still pending, so the next fit refuses again, as scikit-learn's does)."""
-        d = self.__dict__
-        plain = {name: d[name] for name in d["_pending"]}
-        if carry or not d["_fitted"]:
-            self._send_params(plain)
-            return
-        try:
-            self._send_params(plain)
-            return
-        except Exception:  # noqa: BLE001 - the full fit replaces the fit: a state made from every value instead
-            pass
-        self._replace_state(tuple(d[p] for p in self._PARAMS))
-
-    def _replace_state(self, values):
-        """This estimator's state replaced by a new one made from `values` (the old one freed). The new state is
-        made on a scratch object FIRST, its grid entries and folds included: a refusal raises the core's words and
-        leaves this estimator and its state exactly as they were. One construction and one capabilities read, once
-        per replacement (a fit after a change the core cannot carry, a grid parameter set)."""
-        d = self.__dict__
-        cls = type(self)
-        fresh = cls.__new__(cls)
-        fresh.__dict__["_handle"] = 0
-        try:
-            fresh._construct(values, d.get("_extra"))
-        except BaseException:
-            fresh.close()
-            raise
-        fd = fresh.__dict__
-        family, state, entries, lent = fd["_family"], fd["_handle"], fd["_grid_entries"], fd["_lent"]
-        fd["_finalizer"].detach()  # the new state is this estimator's now: freed by its finalizer, never the scratch's
-        fd["_handle"] = _FREED
-        old = d["_finalizer"]
-        with d["_lock"]:
-            try:
-                self._adopt(family, state, lent=lent)  # the new state's lent buffers move with it
-            except BaseException:
-                _release_adopted(self, family, state)
-                raise
-            d["_grid_entries"] = entries
-            old()
 
     def _core_param(self, key):
         """get_params()[key] as the core keeps it (mojolearn_estimator_get_param, and for a value with elements
@@ -3101,7 +3066,8 @@ class _Estimator:
         if k == _VALUE["None"]:
             return None
         if k == _VALUE["estimator"]:
-            return handle.value
+            # (the Python estimator this one passed for that handle, when it did: `_nested`, layout)
+            return (self.__dict__.get("_nested") or {}).get(handle.value, handle.value)
         return integer.value
 
     def _core_param_items(self, h, kb, kind, number, count):
@@ -3137,8 +3103,10 @@ class _Estimator:
             return tuple(ints[:count])
         if kind == _VALUE["texts"]:
             return words
-        # an ESTIMATOR_LIST: its handles, with their names when the list was of (name, estimator) pairs
-        handles = list(ints[:count])
+        # an ESTIMATOR_LIST: its handles (each the Python estimator passed for it, `_nested`), with their names when
+        # the list was of (name, estimator) pairs
+        nested = self.__dict__.get("_nested") or {}
+        handles = [nested.get(x, x) for x in ints[:count]]
         return list(zip(words, handles)) if words else handles
 
     def __repr__(self):
@@ -3298,26 +3266,13 @@ class _Estimator:
             # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
-        if d["_pending"]:
-            self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)  # a full fit replaces the fit: a new state
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
                                                                              xdtype=slot.xdtype)
-        ya = _NO_IN
-        classes = 0
-        label_kind = None
-        y_matrix = False
-        if y is not None and slot.takes_y:
-            if slot.inputs & _IN["y_raw"]:
-                ya = _array_in(y, _CORE_REALS, (1, 2), "y")  # handed to the member as given (Harmony's batch)
-                y_matrix = ya.ndim == 2
-            elif slot.inputs & _IN["y_codes"]:
-                if not slot.inputs & _IN["y_labels"]:
-                    raise NotImplementedError("%s.%s takes class codes, not labels, through the C library"
-                                              % (self._NAME, slot.name.decode()))
-                ya, label_kind = _labels_in(y)
-                classes = CLASSES_LABELS
-            else:
-                ya, y_matrix = _target_in(y)
+        # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
+        # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
+        # a waiting set_params is applied by the core before the fit (core-params row 16)
+        ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)
+        classes = CLASSES_GIVEN if ya.addr is not None else 0
         wa = _NO_IN if w is None else _weights_in(w)
         named = _keywords(kw)
         if inputs:
@@ -3330,82 +3285,80 @@ class _Estimator:
         dst, dst_rows, dst_cols, dst_dtype = None, 0, 0, 0
         with d["_lock"]:
             h = self._live()
+            form = None
             if slot.fit_output:
-                o_rows, o_cols, o_dtype = c_int64(), c_int64(), c_int64(-1)
-                rc = _member_outputs(d["_family"], h, slot.fit_output, SIZE_FIT_OUTPUT | steps, x.rows, x.cols,
-                                     ya.cols if ya.addr else 0, byref(o_rows), byref(o_cols), byref(o_dtype))
+                # ABI 14 (core-labels-out rows 5, 7): the output's presented form, asked once (as member_outputs was)
+                form = self._output_form(h, slot.fit_output, SIZE_FIT_OUTPUT | steps, x.rows, x.cols, ya)
+                if form[7] != _W["CALL_FORM_RESULT"]:
+                    out, dst = _empty(form[2], form[4:4 + form[3]])
+                    dst_rows, dst_cols, dst_dtype = form[0], form[1], form[2]
+            if form is not None and form[7] == _W["CALL_FORM_RESULT"]:
+                # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here)
+                out = self._result_call(h, slot.op, x, ya, wa, named, slot.fit_output | steps)
+            else:
+                rc = _member_fit(d["_family"], h, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
+                                 ya.dtype, wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows,
+                                 dst_cols, dst_dtype, n, keys, kinds, numbers, integers, texts, tuples)
                 if rc:
-                    _raise("member_outputs", rc)
-                code = o_dtype.value if o_dtype.value >= 0 else (slot.output_dtype if slot.output_dtype >= 0
-                                                                 else DTYPE_F32)
-                if label_kind is not None and label_kind != LABELS_TEXT and slot.role == _ROLE["class_codes"]:
-                    code = label_kind  # numeric labels come back in the dtype the fit gave them
-                dst_rows = o_rows.value if o_rows.value > 0 else x.rows
-                dst_cols = o_cols.value
-                vector = slot.shape == 1 or (slot.shape == 3 and dst_cols == 1 and not y_matrix)
-                out, dst = _empty(code, (dst_rows,) if vector else (dst_rows, dst_cols))
-                dst_dtype = code
-            rc = _member_fit(d["_family"], h, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols, ya.dtype,
-                             wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows, dst_cols,
-                             dst_dtype, n, keys, kinds, numbers, integers, texts, tuples)
-            if rc:
-                _raise("fit", rc)
-            if slot.op != OP_PARTIAL_FIT or ya.addr is not None:
-                d["_labels"], d["_y_matrix"] = label_kind, y_matrix
+                    _raise("fit", rc)
             d["_fitted"] = True
             for name in d["_cached"]:
                 d.pop(name, None)
             d["_cached"] = []
-            d["_classes"] = None
-            if label_kind == LABELS_TEXT:
-                self._read_text_classes()
             if d["_mask"] & CAN_NOTICES:
                 found = self._notices(h)
         if d["_mask"] & CAN_NOTICES:
             for text, category in found:
                 warnings.warn(text, category, stacklevel=3)
-        if out is None:
-            return self
-        if label_kind == LABELS_TEXT and slot.role == _ROLE["class_codes"]:
-            return self._map_classes(out)
-        return out
+        return self if out is None else out
 
-    def _read_text_classes(self):
-        """classes_ of a fit on TEXT labels, read once (its whole TEXT attribute) and kept for predict's mapping; only
-        for an estimator that HAS classes_ (lane W1C-GEN, audit-a2-r SN 2: HighlyVariableGenes takes text batches and
-        has no classes_, so the read would refuse its fit and its restore)."""
-        d = self.__dict__
-        if "classes_" not in getattr(type(self), "_ATTRIBUTE_NAMES", ("classes_",)):
-            d["_classes"] = None
-            return
-        dtype, rows, cols, data = self._attribute_bytes(b"classes_")
-        values = _as_language(_texts_of(data))
-        d["_classes"] = values
-        d["classes_"] = values
-        d["_cached"].append("classes_")
+    def _output_form(self, h, op, flags, rows, cols, ya):
+        """ABI 14 (core-labels-out W2): mojolearn_member_output_form, the core's presented form of an output: [rows,
+        cols, dtype, rank, extent0, extent1, extent2, call form]. Called under the estimator's lock."""
+        form = (c_int64 * 8)()
+        y_dtype = -1
+        if ya.addr is not None:
+            y_dtype = ya.dtype | (LAYOUT_Y_MATRIX if ya.ndim == 2 and not ya.dtype & LAYOUT_STRIDED else 0)
+        rc = _output_form(self.__dict__["_family"], h, op, flags, rows, cols, ya.cols if ya.addr else 0, y_dtype,
+                          form)
+        if rc:
+            _raise("member_output_form", rc)
+        return list(form)
+
+    def _result_call(self, h, op, x, ya, wa, named, flags):
+        """An output the core answers in a RESULT (MOJOLEARN_CALL_FORM_RESULT: TEXT labels, a fit's TEXT labels):
+        mojolearn_member_call_named with no dst, the RESULT's one output field read and the RESULT freed. Called under
+        the estimator's lock."""
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (named or _EMPTY).c()
+        value = c_double(0.0)
+        result = c_int64(0)
+        rc = _member_call_named(self.__dict__["_family"], h, op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
+                                ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
+                                texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None, None,
+                                flags, byref(value), byref(result))
+        text = _text_of_error("call_named", rc) if rc else None
+        try:
+            if text is not None:
+                raise _exception(text)
+            names = [k for k in _result_names(result.value) if not k.startswith("@")] if result.value else []
+            return _result_field(result.value, names[0]) if names else None
+        finally:
+            if result.value:
+                _result_free(result.value)
 
     def _ragged_out(self, result, values, counts):
         """parity-classic W3 (lane parity; manifest "python_ragged_output": MultiLabelBinarizer.inverse_transform):
-        the RESULT's flat class codes `values` cut by its per-row `counts` into Python's list of tuples, each code read
-        through classes_ (an index lookup, not an encoding). One pass over the codes."""
-        codes = getattr(result, values)
+        the RESULT's flat LABELS `values` (ABI 14, core-labels-out row 6: the core decodes them) cut by its per-row
+        `counts` into Python's list of tuples. Layout only: one pass over the counts."""
+        labels = getattr(result, values)
         sizes = getattr(result, counts)
-        classes = self.classes_
-        codes = codes.tolist() if hasattr(codes, "tolist") else list(codes)
+        labels = labels.tolist() if hasattr(labels, "tolist") else list(labels)
         sizes = sizes.tolist() if hasattr(sizes, "tolist") else list(sizes)
-        items = classes.tolist() if hasattr(classes, "tolist") else list(classes)
         out, at = [], 0
-        for size in sizes:
-            out.append(tuple(items[c] for c in codes[at:at + size]))
+        for size in sizes:  # driver-loop: over the result's rows (the list Python returns)
+            out.append(tuple(labels[at:at + size]))
             at += size
         return out
-
-    def _map_classes(self, index):
-        """The class index of each row through classes_ (an index lookup, not an encoding)."""
-        classes = self.__dict__["_classes"]
-        if _np is not None:
-            return classes.take(_np.asarray(index))
-        return [classes[i] for i in index.tolist()]  # without numpy: one lookup per row, no numpy take to call
 
     def _notices(self, h):
         """The warnings a fit left (mojolearn_estimator_notice) with their Python warning class, in Python's order."""
@@ -3428,25 +3381,13 @@ class _Estimator:
             found.append((buf.raw[:length.value].decode("utf-8"), _warning_class(category.value)))
         return found
 
-    def _score_y(self, slot, y):
-        if slot.inputs & _IN["y_codes"] and not slot.inputs & _IN["y_labels"]:
-            # lack-b W10: a SCORE whose y is the codes predict returns (EllipticEnvelope's +-1), passed as int32 as
-            # given: no encoding (the core compares codes with codes)
-            return _vector_in(y, "y", (DTYPE_I32,), integer_to=True)
-        if slot.inputs & _IN["y_codes"]:
-            return _labels_in(y)[0]
-        return _target_in(y)[0]
-
     def _call_y(self, slot, y):
-        """The y of a non-fit call: SCORE's (labels or targets), or a TRANSFORM's labels (ABI 10: a label
-        transformer's transform, a stratified splitter's split: TEXT labels as a TEXT y, numbers as they are)."""
+        """The y of a non-fit call (SCORE's labels / targets / codes, a label transformer's labels, a stratified
+        splitter's): as the caller holds it (ABI 14, core-labels-out row 4: the core casts, encodes or compares; TEXT
+        labels one TEXT buffer). (Deleted: `_score_y`'s int32 codes copy and float targets copy.)"""
         if y is None or not slot.takes_y:
             return _NO_IN
-        if slot.op == OP_SCORE:
-            return self._score_y(slot, y)
-        if _is_text_labels(y):
-            return _labels_in(y)[0]
-        return _array_in(y, _CORE_REALS, (1, 2), "y")
+        return _y_in(y)
 
     def _call_x(self, slot, X):
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
@@ -3478,39 +3419,19 @@ class _Estimator:
             with d["_lock"]:
                 self._call(slot, self._live(), x, ya, wa, named, None, 0, 0, 0, byref(value), block=block)
             return value.value
-        text_labels = d["_labels"] == LABELS_TEXT and slot.role == _ROLE["class_codes"]
         with d["_lock"]:
             h = self._live()
-            o_rows, o_cols, o_dtype = c_int64(), c_int64(), c_int64(-1)
             rows_in = x.rows if x.addr is not None else ya.rows  # a method of y only (a label transformer)
-            rc = _member_outputs(d["_family"], h, slot.op, slot.flags | (x.steps << X_STEPS_SHIFT), rows_in, x.cols,
-                                 ya.cols if ya.addr else 0,
-                                 byref(o_rows), byref(o_cols), byref(o_dtype))
-            if rc:
-                _raise("member_outputs", rc)
-            code = o_dtype.value if o_dtype.value >= 0 else (slot.output_dtype if slot.output_dtype >= 0
-                                                             else DTYPE_F32)
-            labels = d["_labels"]
-            if labels == LABELS_TEXT and o_dtype.value == DTYPE_TEXT:
-                # a label transformer's inverse on TEXT labels answers the labels' TEXT dtype, which no dst holds:
-                # the class index, mapped through classes_ below, as predict's (an index lookup, not an encoding)
-                text_labels = True
-            if labels is not None and labels != LABELS_TEXT and slot.role == _ROLE["class_codes"]:
-                code = labels  # numeric labels come back in the dtype the fit gave them (the core converts once)
-            elif text_labels:
-                code = DTYPE_I32  # the class index, mapped through classes_ below (the core writes no TEXT dst)
-            rows = o_rows.value if o_rows.value > 0 else rows_in
-            cols = o_cols.value
-            vector = slot.shape == 1 or (slot.shape == 3 and cols == 1 and not d["_y_matrix"])
-            if slot.rank3 and x.steps and cols % x.steps == 0:
-                # ABI 13 (wire-core contract A3.2): a rank-3 output (n, t, f) of a rank-3 X, which the core writes as
-                # n x (t * f) row-major: the same bytes, the caller's shape
-                out, dst = _empty(code, (rows, x.steps, cols // x.steps))
-            else:
-                out, dst = _empty(code, (rows,) if vector else (rows, cols))
-            self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, vector, block=block)
-        if text_labels:
-            return self._map_classes(out)
+            # ABI 14 (core-labels-out rows 5, 7): the core's presented form of the output (rows, cols, dtype, rank and
+            # extents, call form), one call where mojolearn_member_outputs was: the fit's label dtype, a vector or a
+            # matrix by the fit's y, a rank-3 output of a rank-3 X, TEXT labels answered in a RESULT (decided there)
+            form = self._output_form(h, slot.op, slot.flags | (x.steps << X_STEPS_SHIFT), rows_in, x.cols, ya)
+            if form[7] == _W["CALL_FORM_RESULT"]:
+                return self._result_call(h, slot.op, x, ya, _NO_IN, named,
+                                         slot.flags | (x.steps << X_STEPS_SHIFT))
+            rows, cols, code, rank = form[0], form[1], form[2], form[3]
+            out, dst = _empty(code, form[4:4 + rank])
+            self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, rank == 1, block=block)
         return out
 
     def _named(self, slot, X, y, w, kw, inputs=None):
@@ -3524,15 +3445,8 @@ class _Estimator:
         _usable(slot)
         d = self.__dict__
         fit = slot.op == OP_FIT
-        if fit and d["_pending"]:
-            self._apply_pending(carry=False)
         x = self._call_x(slot, X)
-        if y is None or not slot.takes_y:
-            ya = _NO_IN
-        elif not fit and _is_text_labels(y):
-            ya = _labels_in(y)[0]  # a splitter's text labels (TEXT y: SCORE's and TRANSFORM's)
-        else:
-            ya = _array_in(y, _CORE_REALS, (1, 2), "y")  # labels or targets as given; the member reads them
+        ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # as the caller holds it (the core routes it)
         wa = _NO_IN if w is None else _weights_in(w)
         named = _keywords(kw)
         if inputs:
@@ -3581,7 +3495,6 @@ class _Estimator:
                 for name in d["_cached"]:
                     d.pop(name, None)
                 d["_cached"] = []
-                d["_labels"], d["_classes"] = None, None
             if d["_mask"] & CAN_NOTICES:
                 found = self._notices(h)
         for message, category in notes:
@@ -3779,8 +3692,6 @@ class _Estimator:
         repeated key: eval_set=[(X_val, y_val)] or (X_val, y_val, w_val)); the other keywords as named values; no
         RESULT (the plain fit). The arrays are passed by pointer in their own dtype (the core casts once)."""
         d = self.__dict__
-        if d["_pending"]:
-            self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)
         # (lane parity29: kw is `_given`'s list of (key bytes, value, vtype); the keywords that are not arrays go on as
         # that list, `_keywords`' form)
         pairs, rest = [], []
@@ -3806,12 +3717,7 @@ class _Estimator:
         akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
                                                                              xdtype=slot.xdtype)
-        ya, label_kind, y_matrix = _NO_IN, None, False
-        if y is not None and slot.takes_y:
-            if slot.inputs & _IN["y_codes"]:
-                ya, label_kind = _labels_in(y)
-            else:
-                ya, y_matrix = _target_in(y)
+        ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # ABI 14: as the caller holds it
         wa = _NO_IN if w is None else _weights_in(w)
         named = _keywords(rest) or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
@@ -3826,14 +3732,10 @@ class _Estimator:
             text = _text_of_error("call_named", rc) if rc else None
             if text is not None:
                 raise _exception(text)
-            d["_labels"], d["_y_matrix"] = label_kind, y_matrix
             d["_fitted"] = True
             for name in d["_cached"]:
                 d.pop(name, None)
             d["_cached"] = []
-            d["_classes"] = None
-            if label_kind == LABELS_TEXT:
-                self._read_text_classes()
         del akeep, keep
         return self
 
@@ -3935,12 +3837,11 @@ class _Estimator:
             finally:
                 if result.value:
                     _result_free(result.value)
-        data = fields.get("data")
-        indices = fields.get("indices", getattr(X, "indices", None))
-        indptr = fields.get("indptr", getattr(X, "indptr", None))
+        # ABI 14 (core-labels-out row 25): the RESULT always answers its structure (a result sharing X's structure
+        # carries X's indices / indptr itself); nothing is taken from X here
+        data, indices, indptr = fields.get("data"), fields.get("indices"), fields.get("indptr")
         shape = fields.get("shape")
-        shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape)) if shape is not None \
-            else tuple(getattr(X, "shape", ()))
+        shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape))
         try:
             return type(X)((data, indices, indptr), shape=shape)
         except Exception:  # noqa: BLE001 - X's class takes no (data, indices, indptr) form: the parts themselves
@@ -4048,114 +3949,96 @@ class _Estimator:
 
     # ---- attributes by name
 
-    def _read_attribute(self, key, rank, want):
-        """One fitted attribute: a Python number (a scalar), a vector or matrix in the dtype the core keeps (or the
-        attribute's presented dtype), a list of str (a TEXT attribute), a bool array (a byte attribute), or a list of
-        arrays (a list attribute)."""
+    def _read_attribute(self, key, rank=None, want=None):
+        """One fitted attribute, laid out by the core's PRESENTED FORM (ABI 14, core-labels-out rows 8 / 9:
+        mojolearn_estimator_attribute_form, once per first read after a fit): its kind (array, scalar, texts, bool,
+        list, None, state(s), optional integers), rank, extents and dtype (classes_ in the fit's label dtype). `rank` /
+        `want` (the manifest's) are kept for the callers' signature: the core decides both now. (Deleted: the rank /
+        bool / labels-dtype rules and the sentinel decoding.)"""
         d = self.__dict__
-        labels = d["_labels"]
-        if key == b"classes_" and labels is not None and labels != LABELS_TEXT:
-            want = labels  # classes_ in the dtype the fit's labels had (the core converts once)
         with d["_lock"]:
             h = self._live()
-            if rank == -1:
-                items = c_int64(-1)
-                rc = _attribute_items(self._NAME_B, h, key, byref(items))
-                if rc:
-                    _raise("attribute", rc)
-                if items.value >= 0:
-                    return [self._read_one(h, key, i, -1, want) for i in range(items.value)]
-            extents = None
-            if rank == -2 or rank >= 3:
-                # ABI 10 (decision (f)): the state's own rank and extents (GaussianMixture's covariances_ by
-                # covariance_type; a rank-3 attribute): one call more at the first read after a fit
-                r = c_int64(0)
-                ext = (c_int64 * 3)()
-                rc = _attribute_shape(self._NAME_B, h, key, byref(r), ext)
-                if rc:
-                    _raise("attribute_shape", rc)
-                rank = r.value
-                extents = tuple(ext[j] for j in range(rank))
-            return self._read_one(h, key, -1, rank, want, extents)
+            form = (c_int64 * 6)()
+            rc = _attribute_form(self._NAME_B, h, key, form)
+            if rc:
+                _raise("attribute_form", rc)
+            kind, r, code = form[0], form[1], form[5]
+            ext = tuple(form[2 + j] for j in range(max(min(r, 3), 0)))
+            if kind in (_W["PRESENT_STATE"], _W["PRESENT_STATES"]):
+                return self._read_state(key)
+            if kind == _W["PRESENT_NONE"]:
+                return None
+            if kind in (_W["PRESENT_LIST"], _W["PRESENT_OPTIONAL"]):
+                n = form[2]
+                return [self._read_item(h, key, i, kind == _W["PRESENT_OPTIONAL"]) for i in range(n)]
+            return self._read_present(h, key, -1, kind, ext, code)
 
-    def _read_one(self, h, key, item, rank, want, extents=None):
-        rows, cols, dtype = c_int64(), c_int64(), c_int64()
-        self._attribute_copy(h, key, item, None, 0, -1, rows, cols, dtype)
-        r, c, code = rows.value, cols.value, dtype.value
-        if code == DTYPE_NONE:
-            # ABI 11 (audit-p3-n-rand N-1): an attribute whose value is Python's None (rows 0, cols 0): no copy
-            return None
-        if extents is not None and rank != 2 and code not in (DTYPE_TEXT, DTYPE_U8) and (rank != 0 or r * c != 1):
-            # a shape the state decides: the row-major words copied once into that shape
-            if want >= 0:
-                code = want
-            out, addr = _empty(code, extents if rank else (r * c,))
-            if r * c:
-                self._attribute_copy(h, key, item, addr, r * c * _ITEM[code], code, rows, cols, dtype)
-            return out
-        if code in (DTYPE_TEXT, DTYPE_U8):
-            n = r * c
+    def _read_present(self, h, key, item, kind, ext, code):
+        """One value in its presented form: the bytes copied once into the language's array of that shape (a
+        rank-0 scalar a Python number; TEXT values a list of str; U8 booleans a bool array). Layout only."""
+        count = 1
+        for e in ext:
+            count *= e
+        if kind == _W["PRESENT_TEXTS"]:
+            rows, cols, dtype = c_int64(), c_int64(), c_int64()
+            self._attribute_copy(h, key, item, None, 0, -1, rows, cols, dtype)
+            n = rows.value * cols.value
             buf = ctypes.create_string_buffer(max(n, 1))
             if n:
                 self._attribute_copy(h, key, item, ctypes.addressof(buf), n, -1, rows, cols, dtype)
-            if code == DTYPE_TEXT:
-                return _as_language(_texts_of(buf.raw[:n]))
-            data = buf.raw[:n]
+            return _as_language(_texts_of(buf.raw[:n]))
+        rows, cols, dtype = c_int64(), c_int64(), c_int64()
+        if kind == _W["PRESENT_BOOL"]:
+            buf = ctypes.create_string_buffer(max(count, 1))
+            if count:
+                self._attribute_copy(h, key, item, ctypes.addressof(buf), count, DTYPE_U8, rows, cols, dtype)
+            data = buf.raw[:count]
+            if not ext:
+                return data[:1] != b"\0"
             if _np is not None:
-                flat = _np.frombuffer(data, dtype=_np.uint8).astype(bool)
-                return flat.reshape(r, c) if (rank == 2 or (rank < 0 and r > 1)) else (
-                    bool(flat[0]) if rank == 0 and n == 1 else flat)
-            if rank == 0 and n == 1:
-                return data[0] != 0  # a bool scalar, as with numpy
+                return _np.frombuffer(data, dtype=_np.uint8).astype(bool).reshape(ext)
             return [b != 0 for b in data]
-        if want >= 0:
-            code = want
-        if rank == 0 and r * c == 1:
-            cell = c_int64() if code in (DTYPE_I32, DTYPE_I64) else c_double()
-            ask = DTYPE_I64 if code in (DTYPE_I32, DTYPE_I64) else DTYPE_F64
-            self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, ask, rows, cols, dtype)
+        if kind == _W["PRESENT_SCALAR"] or not ext:
+            integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8)
+            cell = c_int64() if integer else c_double()
+            self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, DTYPE_I64 if integer else DTYPE_F64, rows,
+                                 cols, dtype)
             return cell.value
-        matrix = rank == 2 or (rank < 0 and r != 1)
-        out, addr = _empty(code, (r, c) if matrix else (r * c,))
-        if r * c:
-            self._attribute_copy(h, key, item, addr, r * c * _ITEM[code], code, rows, cols, dtype)
+        out, addr = _empty(code, ext)
+        if count:
+            self._attribute_copy(h, key, item, addr, count * _ITEM[code], code, rows, cols, dtype)
         return out
+
+    def _read_item(self, h, key, i, optional):
+        """Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item (core-labels-out row 9)
+        is MOJOLEARN_DTYPE_NONE (the language's None) or one integer; any other item its stored rows x cols (a TEXT
+        item a list of str). Layout only."""
+        rows, cols, dtype = c_int64(), c_int64(), c_int64()
+        self._attribute_copy(h, key, i, None, 0, -1, rows, cols, dtype)
+        r, c, code = rows.value, cols.value, dtype.value
+        if code == DTYPE_NONE:
+            return None
+        if optional:
+            return self._read_present(h, key, i, _W["PRESENT_SCALAR"], (), DTYPE_I64)
+        if code == DTYPE_TEXT:
+            return self._read_present(h, key, i, _W["PRESENT_TEXTS"], (r, c), code)
+        return self._read_present(h, key, i, _W["PRESENT_ARRAY"], (r, c) if r != 1 else (c,), code)
 
     def _read_state(self, key):
         """A HANDLE-VALUED attribute (ABI 10 mojolearn_estimator_result; ABI 11 mojolearn_estimator_class): each
         state handle the RESULT gives (field `key`: rank 0 one handle, rank 1 one per item; field "family" each
         state's family) wrapped in ITS class; the RESULT freed. Every handle is a new state: one the wrapping did not
         take is freed here, never leaked."""
-        d = self.__dict__
-        result = c_int64(0)
-        with d["_lock"]:
-            rc = _estimator_result(self._live(), key, byref(result))
-            text = _text_of_error("estimator_result", rc) if rc else None
-        if text is not None:
-            raise _exception(text)
-        try:
-            rank, handles = _result_int64s(result.value, key)
-            _r, families = _result_int64s(result.value, b"family")
-        finally:
-            _result_free(result.value)
-        out = []
-        # the minted states are clones of this state's nested estimators: they borrow what this state was lent
-        lent = d["_lent"]
-        try:
-            for i, (h, fam) in enumerate(zip(handles, families)):
-                out.append(_wrap_state(fam, h, lent=dict(lent) if lent else None))
-        except BaseException:
-            for h, fam in list(zip(handles, families))[len(out) + 1:]:
-                _member_free(fam, h)  # the handles not wrapped yet (the failing one was freed by _wrap_state)
-            raise
-        return out if rank else (out[0] if out else None)
+        return self._read_result(key)
 
     def _read_result(self, key):
-        """A meta-estimator's RESULT attribute (ABI 11 mojolearn_estimator_result): its fields read by name, the
-        RESULT freed. One field named as the attribute: its value (best_score_, best_index_); state handles beside a
-        "family" field: each wrapped in its class (a list, or a dict by the RESULT's TEXT names: named_estimators_);
-        else a dict {field: value} (cv_results_, best_params_). Every handle is a new state: one the wrapping did not
-        take is freed here, never leaked."""
+        """A RESULT attribute (mojolearn_estimator_result) laid out by the form the core DECLARES in it (ABI 14,
+        core-labels-out row 24: "@form", "@handles", "@names"): VALUE the field named as the attribute; FIELDS a dict of
+        every field not starting with '@' (cv_results_, best_params_); STATE / STATES / NAMED_STATES the handle field's
+        states (each beside the "family" field) wrapped in their classes, one, a list, or a dict by the "@names" field
+        (named_estimators_); a handle 0 of family -1 is None (leftovers3 W-LO16: scorer_). The RESULT is freed; every
+        handle is a new state, and one the wrapping did not take is freed here, never leaked. (Deleted: the guessing of
+        the handle field and of the names field.)"""
         d = self.__dict__
         result = c_int64(0)
         with d["_lock"]:
@@ -4163,48 +4046,43 @@ class _Estimator:
             text = _text_of_error("estimator_result", rc) if rc else None
         if text is not None:
             raise _exception(text)
-        handles = families = label_values = None
+        handles = families = names = None
         rank = 0
         try:
-            names = _result_names(result.value)
-            hkey = None
-            if "family" in names:
-                # the state handles: the attribute's own field, else the one int64 field beside "family"
-                handle_fields = [n for n in names if n != "family"
-                                 and _result_dtype(result.value, n) in (DTYPE_I64, DTYPE_ESTIMATOR)]
-                name = key.decode("utf-8")
-                hkey = name if name in handle_fields else (handle_fields[0] if len(handle_fields) == 1 else None)
-            if hkey is not None:
-                rank, handles = _result_int64s(result.value, hkey.encode("utf-8"))
-                _r, families = _result_int64s(result.value, b"family")
-                labels = [n for n in names if n not in (hkey, "family")
-                          and _result_dtype(result.value, n) == DTYPE_TEXT]
-                label_values = _result_field(result.value, labels[0]) if len(labels) == 1 else None
-                fields = None
-            else:
-                fields = {n: _result_field(result.value, n) for n in names}
+            form = int(_result_field(result.value, "@form"))
+            if form == _W["RESULT_FORM_VALUE"]:
+                return _result_field(result.value, key.decode("utf-8"))
+            if form == _W["RESULT_FORM_FIELDS"]:
+                return {n: _result_field(result.value, n) for n in _result_names(result.value)
+                        if not n.startswith("@")}
+            hkey = str(_result_field(result.value, "@handles")[0]).encode("utf-8")
+            rank, handles = _result_int64s(result.value, hkey)
+            _r, families = _result_int64s(result.value, b"family")
+            if form == _W["RESULT_FORM_NAMED_STATES"]:
+                names = [str(v) for v in _result_field(result.value, str(_result_field(result.value, "@names")[0]))]
         except BaseException:
             if handles is not None and families is not None:
                 for h, fam in zip(handles, families):
-                    _member_free(fam, h)  # read, never wrapped: freed here
+                    if h:
+                        _member_free(fam, h)  # read, never wrapped: freed here
             raise
         finally:
             _result_free(result.value)
-        if fields is not None:
-            name = key.decode("utf-8")
-            return fields[name] if list(fields) == [name] else fields
         lent = d["_lent"]
         out = []
         try:
-            for h, fam in zip(handles, families):
-                out.append(_wrap_state(fam, h, lent=dict(lent) if lent else None))
+            for h, fam in zip(handles, families):  # driver-loop: over the states the RESULT names
+                out.append(None if h == 0 and fam < 0 else _wrap_state(fam, h, lent=dict(lent) if lent else None))
         except BaseException:
             for h, fam in list(zip(handles, families))[len(out) + 1:]:
-                _member_free(fam, h)
+                if h:
+                    _member_free(fam, h)
             raise
-        if label_values is not None and len(label_values) == len(out):
-            return dict(zip([str(v) for v in label_values], out))
-        return out if rank else (out[0] if out else None)
+        if names is not None:
+            return dict(zip(names, out))
+        if form == _W["RESULT_FORM_STATE"]:
+            return out[0] if out else None
+        return out
 
     def _result_object(self, slot, returned):
         """The result object of a method that answers one (the manifest's "result_object": STL's fit returns
