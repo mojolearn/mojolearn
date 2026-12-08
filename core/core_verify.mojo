@@ -1681,18 +1681,22 @@ def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
         return VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), lane.expected.copy(), String(error))
 
 
-def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: Int, bump: Int = 1) -> VerifyOutcome:
+def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: Int, mut same_as: String,
+                      bump: Int = 1) -> VerifyOutcome:
     """A pool task's lane (module note, PARALLEL PLAN): an estimator lane of a GIL_FREE kind runs here; any other
     lane is left for the serial pass (`deferred`). The kind is known only once a state exists (a construction is safe
     on any thread, capi/mojolearn_core.h THREADS): a GIL_FREE lane's state is the one its digest fits, and a lane
     whose state is not GIL_FREE hands its unfitted state to the serial pass in `kept` (lane AUDIT-VERIFY: both were
     freed here and made again, one wasted construction per estimator lane); `kept` 0: nothing handed. `bump`: the
-    tamper's units (lane core-verify-commands: a challenge run's; 1 otherwise)."""
+    tamper's units (lane core-verify-commands: a challenge run's; 1 otherwise). `same_as`: the lane's
+    VerifyLane.same_as, read from the lane built here (audit-move-b: the same-run pass reads it from the runs, never
+    builds every lane a second time)."""
     deferred = True
     kept = 0
     try:
         var lane = verify_lane(which)
         lane.bump = bump
+        same_as = lane.same_as.copy()
         if lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or lane.builds():
             # lane VERIFY-COVER: a lane that makes other states first (or gives a grid) runs on the calling thread
             return VerifyOutcome()
@@ -1728,9 +1732,12 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
     var out = List[VerifyOutcome]()
     if which != VERIFY_ALL:
         _ = verify_lane_kind(which)  # the range check, in its words
-        out.append(_outcome_of(verify_lane(which), tamper, 0))
-        var one: List[Int] = [which]
-        _same_as_pass(one, out)  # lane core-verify-commands: a lane that names another is judged with it
+        var lane = verify_lane(which)
+        var sames: List[String] = [lane.same_as.copy()]
+        out.append(_outcome_of(lane, tamper, 0))
+        if not tamper:
+            var one: List[Int] = [which]
+            _same_as_pass(one, sames, out)  # lane core-verify-commands: a lane that names another is judged with it
         return out^
     return _outcomes_of(verify_all_lanes(), tamper, 1)
 
@@ -1754,6 +1761,9 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
     var later = List[Int](length=n, fill=1)
     # an unfitted state a pool task made for a lane it left to the serial pass (0 none; lane AUDIT-VERIFY)
     var made = List[Int](length=n, fill=0)
+    # each run lane's VerifyLane.same_as, read from the lane its run built (audit-move-b: `_same_as_pass` built every
+    # lane of the run a second time, fixtures included, to read this one word; empty Strings hold no heap)
+    var sames = List[String](length=n, fill=String(""))
     # the positions (in `selected`) of the estimator lanes: the pool's units
     var pooled = List[Int](capacity=n)
     for i in range(n):  # small-loop(the selected lanes, once per run)
@@ -1764,14 +1774,18 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
     var made_at = Int(made.unsafe_ptr())
     var pooled_at = Int(pooled.unsafe_ptr())
     var selected_at = Int(selected.unsafe_ptr())
+    var sames_at = Int(sames.unsafe_ptr())
 
-    def task(u: Int) {imm out_at, imm later_at, imm made_at, imm pooled_at, imm selected_at, imm tamper, imm bump}:
+    def task(u: Int) {imm out_at, imm later_at, imm made_at, imm pooled_at, imm selected_at, imm sames_at, imm tamper,
+                      imm bump}:
         var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pooled_at)[u]
         var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=selected_at)[i]
         var deferred = True
         var kept = 0
-        var got = _parallel_outcome(k, tamper, deferred, kept, bump)
+        var same = String("")
+        var got = _parallel_outcome(k, tamper, deferred, kept, same, bump)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=made_at)[i] = kept
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=sames_at)[i] = same^
         if not deferred:
             MutPointer[VerifyOutcome, MutUntrackedOrigin](unsafe_from_address=out_at)[i] = got^
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=later_at)[i] = 0
@@ -1783,6 +1797,7 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
             try:
                 var lane = verify_lane(selected[i])
                 lane.bump = bump
+                sames[i] = lane.same_as.copy()
                 out[i] = _outcome_of(lane, tamper, made[i])
             except error:
                 # verify_lane refused (an index out of range, or the pool read the same lane, so never expected): a
@@ -1797,27 +1812,33 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
     _ = len(made)  # read through made_at by the tasks
     _ = len(pooled)  # read through pooled_at by the tasks
     _ = len(selected)  # read through selected_at by the tasks
-    _same_as_pass(selected, out)
+    _ = len(sames)  # written through sames_at by the tasks
+    if not tamper:
+        # audit-move-b: the same-run equality judges honest runs only. Under a tamper (or a challenge's bump) the
+        # pass would turn a lane that failed to see its own moved input (its digest still the reference: MATCHED)
+        # into DIFFERS against its tampered partner, which is the tamper test's PASS word: a missed tamper hidden.
+        _same_as_pass(selected, sames, out)
     return out^
 
 
-def _same_as_pass(selected: List[Int], mut out: List[VerifyOutcome]):
+def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[VerifyOutcome]):
     """Lane core-verify-commands (VerifyLane.same_as): a lane that names another lane must give that lane's digest in
     the same run; a pair that ran to two digests turns the naming lane DIFFERS (its text names the other lane), what
     the references said notwithstanding. A named lane outside the selection is run here for the comparison (its own
-    outcome is not reported). Once per run; one table read per selected lane (the names), nothing per element."""
-    var names = _lines(VERIFY_LANE_NAMES)
+    outcome is not reported). `sames[i]`: lane `selected[i]`'s same_as, read by its run (audit-move-b: never a second
+    build of every lane). Once per run; a run with no same_as lane reads nothing more (not even the names table)."""
+    var names = List[String]()
+    var names_read = False
     for i in range(len(selected)):  # small-loop(the selected lanes, once per run)
         var k = selected[i]
-        if k < 0 or k >= VERIFY_LANE_COUNT:
+        if k < 0 or k >= VERIFY_LANE_COUNT or i >= len(sames):
             continue
-        var other = String("")
-        try:
-            other = verify_lane(k).same_as.copy()
-        except:
-            continue
+        ref other = sames[i]
         if other.byte_length() == 0 or out[i].digest.byte_length() == 0:
             continue
+        if not names_read:
+            names = _lines(VERIFY_LANE_NAMES)  # once, and only when some lane names another
+            names_read = True
         var theirs = String("")
         for j in range(len(selected)):  # small-loop(the selected lanes)
             if selected[j] >= 0 and selected[j] < len(names) and names[selected[j]] == other:
