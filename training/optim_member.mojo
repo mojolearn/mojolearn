@@ -2138,10 +2138,11 @@ def _param_count(slot: _SlotPtr) -> Int:
     return len(slot[].sizes)
 
 
-def _ar_host_params(slot: _SlotPtr, method: String) raises:
-    if _torch(slot[].kind) and len(slot[].groups) > 0 and slot[].groups[0].params_device:
-        raise Error("RuntimeError: " + _ar_where(slot, method) + ": the parameters live on the device "
-            + "(params_to_device); the all-reduce steps the host parameters: call params_to_host() first")
+# lane dist-train (2026-12-07): the refusal of device-resident parameters ("call params_to_host() first") is gone.
+# The fold runs on the plan's devices from the replica gradients as before; the optimizer's own `step` then updates
+# the parameters where they live (training/optimizer_public.mojo `public_step`, its p_dev arm: the mean is uploaded
+# into the slot's gradient buffer once, as `step(grads)` on device parameters does), and a joined worker's per-step
+# state is THE STATE CHAIN (training/optimizer_cross_worker.mojo), which reads no parameter back from the device.
 
 
 def _ar_digest(slot: _SlotPtr, arr: _Arrays, J: Int, t: Int) -> String:
@@ -2230,7 +2231,6 @@ def _step_all_reduce(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: " + _ar_where(slot, "step_all_reduce") + ": world_size=" + String(world) + " with "
             + String(R) + " replica gradient lists: the other replicas' gradients are in other processes; join() "
             + "their Coordinator first")
-    _ar_host_params(slot, "step_all_reduce")
     slot[].ar_offsets.clear()
     slot[].ar_offsets.append(0)
     for j in range(J):  # driver-loop: over the parameter tensors (the registry's flat offsets)
@@ -2278,7 +2278,7 @@ def _step_all_reduce(slot: _SlotPtr, call: _CallPtr) raises:
     try:
         _step_reduced(slot, call, J, base)
         if slot[].worker.joined:
-            optimizer_worker_commit(slot[].worker, _ar_digest(slot, arr, J, slot[].worker.round + 1))
+            optimizer_worker_commit(slot[].worker)  # THE STATE CHAIN: the total's hash, no parameter read
     except error:
         if slot[].worker.joined:
             optimizer_worker_close(slot[].worker)
@@ -2299,7 +2299,6 @@ def _join(slot: _SlotPtr, call: _CallPtr) raises:
     var v = _Vals(call[].values, call[].value_count)
     var J = _param_count(slot)
     _held_params(slot, arr, J, Q_STEP)
-    _ar_host_params(slot, "join")
     var address = _ar_text(v, 0, "address")
     var colon = address.rfind(":")
     if colon <= 0 or colon == address.byte_length() - 1:

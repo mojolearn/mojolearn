@@ -17,9 +17,15 @@ with is the same bits as one process holding all W replicas (ALL_REDUCE_FOLD). S
 per step, in the Coordinator's fixed order; the arithmetic runs on the devices (the quotients) and in the
 Coordinator's fold entry.
 
-The state digest a worker declares (hello, and after every committed step) is SHA-256 over every parameter tensor's
-float32 bytes in registry order, then the step count's decimal text: replicas that agree on it agree on their
-parameters; the moments are a function of the same gradient history and are not read back from a device per step.
+THE STATE CHAIN (lane dist-train, 2026-12-07; was a digest of the host parameters after every step). A worker
+declares at hello the SHA-256 over its parameter tensors' float32 bytes in registry order, then the step count's
+decimal text (`optimizer_state_digest`): the group starts from the same parameters. After every committed step it
+declares state_t = SHA-256(state_{t-1} text, the received total's SHA-256 text, t's decimal text)
+(`optimizer_worker_commit`): workers that agree on it started equal and stepped with the same totals, so, the step
+being the same kernels on the same column (identical), they hold the same parameters and moments. Nothing is read
+back from a device for it: the parameters may live on the device (params_to_device) or in a DistributedProgram's
+workers (autograd/distributed_join.mojo), and per step only the total, already on the host from the network, is
+hashed.
 """
 from std.math import isfinite
 from core.sha256 import Sha256, sha256_hex_addr
@@ -47,6 +53,7 @@ struct OptimizerWorker(Movable):
     var pending: Bool
     var round: Int
     var world: Int
+    var state: String  # THE STATE CHAIN's current state (the hello digest at join)
 
     def __init__(out self):
         self.w = CrossWorkerState()
@@ -54,6 +61,7 @@ struct OptimizerWorker(Movable):
         self.pending = False
         self.round = 0
         self.world = 0
+        self.state = String("")
 
 
 def optimizer_state_digest(addresses: List[Int], nbytes: List[Int], t: Int) -> String:
@@ -148,6 +156,7 @@ def optimizer_worker_join(mut ow: OptimizerWorker, host: String, port: Int, name
     ow.pending = True
     ow.round = 0
     ow.world = world
+    ow.state = state.copy()
 
 
 def optimizer_worker_exchange(mut ow: OptimizerWorker, quotients: Int) raises -> Int:
@@ -201,12 +210,18 @@ def optimizer_worker_exchange(mut ow: OptimizerWorker, quotients: Int) raises ->
     return source
 
 
-def optimizer_worker_commit(mut ow: OptimizerWorker, state: String) raises:
-    """After the optimizer stepped with the total: "completed" and the state digest."""
+def optimizer_worker_commit(mut ow: OptimizerWorker) raises:
+    """After the optimizer stepped with the total (the received payload, still held): "completed" and the next
+    state of THE STATE CHAIN. One SHA-256 over the total's n float32 words a step, no device read."""
     ow.round += 1
+    var hasher = Sha256()
+    hasher.update_text(ow.state)
+    hasher.update_text(sha256_hex_addr(Int(ow.w.payload.unsafe_ptr()), ow.w.n * 4))
+    hasher.update_text(String(ow.round))
+    ow.state = hasher.hexdigest()
     var reply = TransportHeader()
     reply.put_int("completed", ow.round)
-    reply.put_text("state", state)
+    reply.put_text("state", ow.state)
     _send(ow.w, reply, 0, 0)
 
 
