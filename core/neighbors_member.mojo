@@ -179,6 +179,9 @@ from neighbors.neighbors_knn_run import knn_finite_status
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
 from neighbors.radius_run import radius_widen_run
 from neighbors.fp_run import fp_query_admit_run, fp_radius_count_into, fp_radius_emit_from
+# lane parity-large-a: the member form's fingerprint metrics (fit admission, radius request check, offsets' size)
+from neighbors.fp_run import fp_admit_run, fp_shape_check, fp_radius_request_check, fp_radius_cells
+from x_neighbors.fp_cells import FP_MINMAX
 # The radius estimators' vote (lane L4f, wave 6): NB_QUERY_RADIUS_VOTE.
 from neighbors.radius_vote import RnVoteRequest, nb_radius_classify_call, nb_radius_regress_call
 # THE IVF KIND (lane IVF, wave 6): `IVFIndex`'s resident index, owned by a state of this member.
@@ -1023,6 +1026,144 @@ def _put_fold(call: _CallPtr, wide: List[Int64], n: Int) raises -> NbFold:
     return NbFold(1, put.store_id, x.rows, index_id)
 
 
+# ---------------------------------------------------------------- THE MEMBER FORM's FINGERPRINT METRICS
+# Lane parity-large-a (G07; origin/main python/mojolearn/neighbors.py:125-140, bindings/neighbors_fp_knn_door.mojo
+# `knn_fp_fit` :81, the fp radius door): a state made by name with metric 'tanimoto' / 'jaccard' (code
+# KNN_DIST_FP_TANIMOTO) or 'minmax' (KNN_DIST_FP_MINMAX) fits and queries FINGERPRINT ROWS on the member form, through
+# the door route's bodies: the fingerprint search (`fp_knn_fitted_run`, the fp radius count / emit over the x_neighbors
+# entry `route.second`) and the neighbors table's vote on given neighbours (`knn_vote_*_run`, `nb_radius_*_call`).
+# X: Tanimoto / Jaccard packed bytes (uint8 rows, `features` bytes each; the C ABI's bool dtype is not taken: pack it);
+# MinMax float32 counts (any number the core cast; uint8 counts widened once over the host's cores), the fit's counts
+# checked once (`fp_admit_run`) and each query's (`fp_query_admit_run`). The fit OWNS one copy of the rows (the C
+# caller's X lives for the call only), in `points` (its bytes in float32 words). save refuses such a model in the old
+# words (core/archive_member_neighbors.mojo).
+
+
+struct _FpX(Movable):
+    """Fingerprint rows as the search reads them: their address, rows and width, and the float32 counts this call
+    made when MinMax was given uint8 counts (empty otherwise)."""
+    var address: Int
+    var rows: Int
+    var width: Int
+    var held: List[Float32]
+
+    def __init__(out self, address: Int, rows: Int, width: Int, var held: List[Float32]):
+        self.address = address
+        self.rows = rows
+        self.width = width
+        self.held = held^
+
+
+def _fp_state(slot: _SlotPtr) -> Bool:
+    """A member-form state whose metric is a fingerprint metric (its NEW word [2], kept in `metric`)."""
+    return slot[].metric >= KNN_DIST_FP_TANIMOTO
+
+
+def _fp_x(slot: _SlotPtr, x: MemberMatrix, estimator: String, fitted: Bool) raises -> _FpX:
+    """The member form's fingerprint X (section note), admitted as the door's `fp_input` (the words of
+    chem/host_entry.mojo `_prints`, the same admission): its shape, its dtype by the metric, and on a query the
+    fitted width. Once per call; the uint8 -> float32 widening of MinMax counts runs over row tasks."""
+    fp_shape_check(estimator, x.rows if x.given() else 0, x.cols if x.given() else 0, "X")
+    if x.home != MEMBER_HOME_HOST or x.data == 0:
+        raise Error("TypeError: a " + estimator + " member reads fingerprint rows as host words")
+    if fitted:
+        knn_check_width(x.cols, slot[].features)
+    var minmax = fp_knn_metric_word(slot[].metric) == FP_MINMAX
+    if minmax:
+        if x.dense_host(MEMBER_F32):
+            return _FpX(x.data, x.rows, x.cols, List[Float32]())
+        if not x.dense_host(MEMBER_U8):
+            raise Error("TypeError: " + estimator + ": X must hold the MinMax counts as numbers")
+        var n = x.rows
+        var c = x.cols
+        var held = List[Float32](length=max(n * c, 1), fill=Float32(0.0))
+        var src = x.data
+        var dst = Int(held.unsafe_ptr())
+        var tasks = max(host_predict_task_count_work(n, n * c), 1)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def _widen(t: Int) {imm src, imm dst, imm n, imm c, imm chunk}:
+            var bytes = _U8P(unsafe_from_address=src)
+            var words = _F32P(unsafe_from_address=dst)
+            var lo = t * chunk
+            var hi = min(lo + chunk, n)
+            for i in range(lo * c, hi * c):  # native input marshaling: this task's rows' counts
+                words[i] = Float32(Int(bytes[i]))
+
+        if tasks <= 1:
+            _widen(0)
+        else:
+            host_parallelize(_widen, tasks)
+        return _FpX(dst, n, c, held^)
+    if not x.dense_host(MEMBER_U8):
+        raise Error("TypeError: " + estimator + ": X must hold bit-packed fingerprints as an integer array "
+                    + "(numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve) or boolean "
+                    + "rows with one column per bit, got an array of kind 'f'")
+    return _FpX(x.data, x.rows, x.cols, List[Float32]())
+
+
+def _fp_fit_rows(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
+    """THE MEMBER FORM's fingerprint fit of the rows (section note): admitted, MinMax counts checked once on the
+    route's x_neighbors entry, ONE owned copy into `points` (bytes in float32 words), the fp words set."""
+    if call[].row_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits fingerprint rows whole (no row index)")
+    if not call[].route.has_second:
+        raise Error("RuntimeError: mojolearn core: the fingerprint metrics need the x_neighbors entry, which this "
+            + "route does not hold")
+    var fx = _fp_x(slot, call[].x, estimator, False)
+    var metric = fp_knn_metric_word(slot[].metric)
+    fp_admit_run(XnDriver(call[].route.second.call), FpRows(fx.address, fx.address, fx.rows, fx.rows, fx.width,
+                 metric), estimator)
+    var bytes = fx.rows * fx.width * (4 if metric == FP_MINMAX else 1)
+    _release_index(slot)
+    slot[].points = List[Float32](length=max((bytes + 3) // 4, 1), fill=Float32(0.0))
+    unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(slot[].points.unsafe_ptr())),
+                  src=_U8P(unsafe_from_address=fx.address), count=bytes)
+    _ = len(fx.held)  # read by the copy above
+    slot[].points_addr = Int(slot[].points.unsafe_ptr())
+    slot[].fold_base = 0
+    slot[].fold_base_rows = 0
+    slot[].fold_rows = List[Int64]()
+    slot[].rows = fx.rows
+    slot[].features = fx.width
+    slot[].fp = True
+    slot[].fp_metric = metric
+
+
+def _fp_neighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, dist: Int, idx: Int) raises -> Int:
+    """The k nearest fitted rows of every query row (the door route's `fp_knn_fitted_run`): `call.x` admitted as
+    fingerprint queries, k checked against the fitted rows; distances into `dist`, int32 ids into `idx` (n x k).
+    Returns the query count."""
+    var fx = _fp_x(slot, call[].x, estimator, True)
+    neighbor_k_admit(k, slot[].rows)
+    var rows = FpRows(fx.address, slot[].points_addr, fx.rows, slot[].rows, fx.width, slot[].fp_metric)
+    fp_knn_fitted_run(XnDriver(call[].route.second.call), rows, dist, idx, k, estimator)
+    _ = len(fx.held)  # the widened counts, read by the search above
+    return fx.rows
+
+
+def _fp_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, labels: Int, proba: Int, want_proba: Bool,
+             regress_dst: Int) raises:
+    """THE MEMBER FORM's fingerprint predict / predict_proba (the door route's `_door_fp_query` body): the search, then
+    the neighbors table's vote on those neighbours over the state's targets (the regressor's mean into
+    `regress_dst`, n x outputs; the classifier's labels / probabilities, the class set the state's `uniq`, the counts
+    its `counts`). The neighbour buffers are this call's, as the door's."""
+    var nq = call[].x.rows
+    var k = slot[].k
+    var dist = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
+    var idx = List[Int32](length=max(nq * k, 1), fill=Int32(0))
+    _ = _fp_neighbors(slot, call, estimator, k, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()))
+    var entry = call[].route.entry.call
+    if slot[].regressor:
+        knn_vote_regress_run(entry, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), slot[].targets_addr, regress_dst,
+            slot[].rows, nq, k, slot[].outputs, slot[].weights)
+    else:
+        knn_vote_classify_run(entry, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), slot[].targets_addr, labels,
+            proba, Int(slot[].uniq.unsafe_ptr()), slot[].rows, nq, k, want_proba, slot[].counts, slot[].weights)
+    _ = len(dist) + len(idx)
+    slot[].report_tile = -1  # the fingerprint search reports no query tile (the door's -1)
+
+
 def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
     """Lane mf-member8: NearestNeighbors / RadiusNeighbors `fit(X, y=None)`:
     the estimator's own fit over the caller's admitted X (its metric input
@@ -1034,6 +1175,13 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    if _fp_state(slot):
+        # the fingerprint metrics (lane parity-large-a): one owned copy of the admitted rows
+        slot[].fitted = False
+        slot[].targets_addr = 0
+        _fp_fit_rows(slot, call, estimator)
+        slot[].fitted = True
+        return
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = call[].x.rows
     var cols = call[].x.cols
@@ -1150,7 +1298,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits no sample_weight")
-    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var fp = _fp_state(slot)  # the fingerprint metrics (lane parity-large-a): X is fingerprint rows
+    if not fp:
+        _dense(call[].x, MEMBER_F32, "X", estimator)
     var base_rows = call[].x.rows
     var rows = call[].row_index.rows if indexed else base_rows
     var cols = call[].x.cols
@@ -1166,7 +1316,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
         if outputs == 1 and call[].classes < 1:
             raise Error("ValueError: a " + estimator + " member needs the class count at fit")
-    if not indexed:
+    if not indexed and not fp:
         knn_check_metric_input(estimator, slot[].metric, call[].x.data, rows * cols)
     _release_index(slot)
     slot[].fitted = False
@@ -1183,6 +1333,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].rows = rows
     slot[].features = cols
     slot[].outputs = outputs
+    if fp:
+        _fp_fit_rows(slot, call, estimator)  # the admitted rows, owned (sets points, rows, features, fp)
     if indexed:
         _fit_indexed(slot, call, estimator, rows, cols, outputs)
     elif outputs > 1:
@@ -1446,6 +1598,8 @@ def _indexed_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         raise Error("NotFittedError: mojolearn: call fit before predict")
     if call[].column_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member reads every column of X (no column index)")
+    if slot[].fp:
+        raise Error("TypeError: a " + estimator + " member queries fingerprint rows whole (no row index)")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var index = call[].row_index
     var x = call[].x
@@ -1482,6 +1636,9 @@ def _indexed_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 
 def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     var estimator = _name(slot)
+    if slot[].fp:
+        _fp_predict(slot, call, estimator)  # the fingerprint metrics (lane parity-large-a)
+        return
     var request = _request(slot, call)
     var rows = call[].x.rows
     var entry = call[].route.entry.call
@@ -1505,10 +1662,46 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].report_tile = outcome.used  # lane M-NBR: `used_query_tile_`, as the estimator's predict reports it
 
 
+def _counts_total(slot: _SlotPtr) -> Int:
+    """The sum of the state's class counts (the vote's probability block width; a handful of outputs)."""
+    var total = 0
+    for j in range(len(slot[].counts)):  # small-loop(the outputs' class counts)
+        total += slot[].counts[j]
+    return total
+
+
+def _fp_predict(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
+    """`_predict` of a fingerprint-metric state (lane parity-large-a): the same output checks, then `_fp_vote`."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: mojolearn: call fit before predict")
+    _whole(call, estimator)
+    var rows = call[].x.rows
+    var outputs = slot[].outputs
+    if slot[].regressor:
+        _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != outputs:
+            raise Error("ValueError: the prediction buffer holds one value per row of X"
+                        + (String("") if outputs == 1 else String(" and output")))
+        _fp_vote(slot, call, estimator, 0, 0, False, call[].dst.data)
+        return
+    _dense(call[].dst, MEMBER_I32, "the prediction buffer (class codes)", estimator)
+    if call[].dst.rows != rows or call[].dst.cols != outputs:
+        raise Error("ValueError: the prediction buffer holds one class code per row of X"
+                    + (String("") if outputs == 1 else String(" and output")))
+    # the vote writes both outputs of the classifier (the door's): the probabilities into this call's scratch, rows x
+    # the class counts' sum (the door's `proba` of nq * total words)
+    var proba = List[Float32](length=max(rows * _counts_total(slot), 1), fill=Float32(0.0))
+    _fp_vote(slot, call, estimator, call[].dst.data, Int(proba.unsafe_ptr()), False, 0)
+    _ = len(proba)
+
+
 def _predict_proba(slot: _SlotPtr, call: _CallPtr) raises:
     var estimator = _name(slot)
     if slot[].regressor:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
+    if slot[].fp:
+        _fp_predict_proba(slot, call, estimator)  # the fingerprint metrics (lane parity-large-a)
+        return
     if slot[].outputs > 1:
         _predict_proba_outputs(slot, call)
         return
@@ -1553,6 +1746,57 @@ def _predict_proba(slot: _SlotPtr, call: _CallPtr) raises:
         _scatter(0)
     else:
         host_parallelize(_scatter, tasks)
+
+
+def _fp_predict_proba(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
+    """`_predict_proba` of a fingerprint-metric state, one output or several (lane parity-large-a): the vote's
+    per-output blocks of the present classes (rows x the output's present count, output after output: the layout of
+    the member form's own vote) into this call's scratch, then placed into `dst` (rows x the class counts' sum, each
+    output's columns in turn, an absent class 0), as `_predict_proba_outputs` places them. Parallel over rows."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: mojolearn: call fit before predict")
+    _whole(call, estimator)
+    var rows = call[].x.rows
+    var outputs = slot[].outputs
+    var width = slot[].class_off[outputs]
+    var present = slot[].present_off[outputs]
+    _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
+    if call[].dst.rows != rows or call[].dst.cols != width:
+        raise Error("ValueError: the probability buffer holds one row of " + String(width)
+            + " class probabilities" + (String("") if outputs == 1 else String(" (every output's)")) + " per row of X")
+    var blocks = List[Float32](length=max(rows * present, 1), fill=Float32(0.0))
+    var labels = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
+    _fp_vote(slot, call, estimator, Int(labels.unsafe_ptr()), Int(blocks.unsafe_ptr()), True, 0)
+    var dst_ptr = _F32P(unsafe_from_address=call[].dst.data)
+    var src_ptr = _F32P(unsafe_from_address=Int(blocks.unsafe_ptr()))
+    var present_ptr = _I32P(unsafe_from_address=Int(slot[].present.unsafe_ptr()))
+    var class_off = _IntP(unsafe_from_address=Int(slot[].class_off.unsafe_ptr()))
+    var present_off = _IntP(unsafe_from_address=Int(slot[].present_off.unsafe_ptr()))
+    var tasks = max(host_predict_task_count_work(rows, rows * width), 1)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _place(t: Int) {imm dst_ptr, imm src_ptr, imm present_ptr, imm class_off, imm present_off, imm rows,
+                        imm outputs, imm width, imm chunk}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, rows)
+        for r in range(lo, hi):  # member predict_proba: this task's rows
+            for c in range(width):
+                dst_ptr.unsafe_store(r * width + c, Float32(0.0))
+            for j in range(outputs):
+                var first = present_off.unsafe_load(j)
+                var m = present_off.unsafe_load(j + 1) - first
+                var block = rows * first + r * m
+                var column = r * width + class_off.unsafe_load(j)
+                for q in range(m):
+                    dst_ptr.unsafe_store(column + Int(present_ptr.unsafe_load(first + q)),
+                        src_ptr.unsafe_load(block + q))
+
+    if tasks <= 1:
+        _place(0)
+    else:
+        host_parallelize(_place, tasks)
+    _ = len(blocks)  # read through src_ptr above
+    _ = len(labels)
 
 
 def _predict_proba_outputs(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2251,8 +2495,8 @@ def _rbc_refuse_p(estimator: String, p: Float64) raises:
 def _member_family(slot: _SlotPtr, call: _CallPtr) raises:
     """THE MEMBER FORM's family queries (MEMBER_FAMILY_QUERY on MEMBER_OP_PREDICT, `call.block`)."""
     var which = call[].block
-    if slot[].fp:
-        raise Error("member ABI: a " + _name(slot) + " member fitted on fingerprint rows answers the door's form only")
+    # a fingerprint-metric state answers kneighbors and the radius queries through the fingerprint search (lane
+    # parity-large-a; was refused "answers the door's form only")
     if which == NB_QUERY_KNEIGHBORS:
         if slot[].kind >= 3:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'kneighbors'")
@@ -2287,6 +2531,9 @@ def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     var return_distance = _option(call, 1, 1.0) != 0.0
     _whole(call, estimator)
     var x = call[].x
+    if slot[].fp:
+        _fp_kneighbors(slot, call, estimator, k, return_distance)  # the fingerprint metrics (lane parity-large-a)
+        return
     _dense(x, MEMBER_F32, "X", estimator)
     var rbc = slot[].rbc
     if not rbc:
@@ -2330,6 +2577,75 @@ def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     call[].value = Float64(used)
 
 
+def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, return_distance: Bool) raises:
+    """`_member_kneighbors` of a fingerprint-metric state (lane parity-large-a; the door's `knn_fp_kneighbors` body,
+    `_door_kneighbors`' fingerprint branch): the search, its int32 ids widened into the caller's int64 ids; the
+    distances into `dst` (or this call's scratch under return_distance=False)."""
+    var nq = call[].x.rows
+    if not call[].y.dense_host(MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
+        raise Error("ValueError: kneighbors writes its indices into the second output, int64 n_queries x n_neighbors ("
+            + String(nq) + " x " + String(k) + ")")
+    var scratch = List[Float32]()
+    var distances = call[].dst.data
+    if call[].dst.given():
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nq or call[].dst.cols != k:
+            raise Error("ValueError: kneighbors writes its distances into the call's output, float32 n_queries x "
+                + "n_neighbors (" + String(nq) + " x " + String(k) + ")")
+    elif return_distance:
+        raise Error("ValueError: kneighbors writes its distances into the call's output (float32 n_queries x "
+            + "n_neighbors); pass return_distance=False to read the indices only")
+    else:
+        scratch = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
+        distances = Int(scratch.unsafe_ptr())
+    var ids = List[Int32](length=max(nq * k, 1), fill=Int32(0))
+    _ = _fp_neighbors(slot, call, estimator, k, distances, Int(ids.unsafe_ptr()))
+    radius_widen_run(Int(ids.unsafe_ptr()), call[].y.data, nq * k)
+    _ = len(ids)
+    _ = len(scratch)  # written through `distances` above
+    slot[].report_tile = -1
+    call[].value = -1.0
+
+
+def _fp_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, self_query: Bool, sort: Bool,
+                   mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
+    """`_radius_csr` of a fingerprint-metric state (lane parity-large-a; the door's `_fp_radius_triple` passes,
+    `_door_radius`' fingerprint branch): the queries' MinMax admission, the count into `starts` with the per-cell
+    offsets this call keeps between its two passes, the emit, the optional row sort, the widening. Every row keeps
+    its own id (the caller's compaction leaves it out for an X-less query, as for the dense metrics)."""
+    var nq = len(starts) - 1
+    var fx = _FpX(slot[].points_addr, nq, slot[].features, List[Float32]())
+    if not self_query:
+        fx = _fp_x(slot, call[].x, estimator, True)
+    var rows = FpRows(fx.address, slot[].points_addr, nq, slot[].rows, slot[].features, slot[].fp_metric)
+    fp_radius_request_check(estimator, rows, r)
+    var driver = XnDriver(call[].route.second.call)
+    fp_query_admit_run(driver, rows, estimator)
+    var off = List[Int32](length=max(fp_radius_cells(rows), 1), fill=Int32(0))
+    var edges = fp_radius_count_into(driver, rows, Int(starts.unsafe_ptr()), Int(off.unsafe_ptr()), r, False)
+    ids = List[Int64](length=max(edges, 1), fill=Int64(0))
+    dist = List[Float32](length=max(edges, 1), fill=Float32(0.0))
+    var raw_ids = List[Int32](length=max(edges, 1), fill=Int32(0))
+    if sort and edges > 0:
+        # sort_results: each row ascending by distance; the emit writes a row's ids ascending, so a distance tie breaks
+        # by the lower index (the door's)
+        var raw_dist = List[Float32](length=edges, fill=Float32(0.0))
+        var sorted_ids = List[Int32](length=edges, fill=Int32(0))
+        var shape = RadiusRequest(0, 0, Int(starts.unsafe_ptr()), rows.m, nq, rows.width, 0, r, 0.0, False)
+        fp_radius_emit_from(driver, rows, Int(off.unsafe_ptr()), edges, r, False, Int(raw_ids.unsafe_ptr()),
+                            Int(raw_dist.unsafe_ptr()))
+        radius_sort_run(driver, shape, edges, Int(raw_ids.unsafe_ptr()), Int(raw_dist.unsafe_ptr()),
+                        Int(sorted_ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
+        radius_widen_run(Int(sorted_ids.unsafe_ptr()), Int(ids.unsafe_ptr()), edges)
+        _ = len(raw_dist) + len(sorted_ids)
+    elif edges > 0:
+        fp_radius_emit_from(driver, rows, Int(off.unsafe_ptr()), edges, r, False, Int(raw_ids.unsafe_ptr()),
+                            Int(dist.unsafe_ptr()))
+        radius_widen_run(Int(raw_ids.unsafe_ptr()), Int(ids.unsafe_ptr()), edges)
+    _ = len(raw_ids) + len(off)
+    _ = len(fx.held)  # the widened query counts, read by the passes above
+    return edges
+
+
 def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, self_query: Bool, sort: Bool,
                 mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
     """THE MEMBER FORM's radius search (the door's `radius_query_csr` RUN, one call): the count pass into `starts`
@@ -2337,6 +2653,8 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     sized to the edge count, then the second pass (`_radius_fill_wide`: the fill, the optional row sort, the
     widening). The queries are `call.x`, or the fitted rows (`self_query`). The ball cover's metric code and p are
     the state's (`rbc_metric`, `metric_arg`). Returns the edge count. `estimator`: the caller's class name."""
+    if slot[].fp:
+        return _fp_radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist)  # lane parity-large-a
     if slot[].fold_base != 0:
         _own_points(slot)  # a fold-built index has no host rows of its own until this gathers them (once)
     if sort and not call[].route.has_second:
@@ -2380,8 +2698,8 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
     var connectivity = graph and second == 0.0
     if not graph and kind != 3 and sort and not distances:
         raise Error("ValueError: return_distance must be True if sort_results is True.")
-    if kind < 3:
-        _rbc_refuse(slot, estimator)
+    if kind < 3 and not slot[].fp:
+        _rbc_refuse(slot, estimator)  # (a fingerprint metric searches by brute force: no cover metric)
     var r = slot[].radius if given_radius < 0.0 else given_radius
     neighbor_radius_admit(r)
     if kind == 3:
@@ -2389,8 +2707,9 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
     var self_query = not call[].x.given()
     if not self_query:
         _whole(call, estimator)
-        _dense(call[].x, MEMBER_F32, "X", estimator)
-        neighbor_features_admit(call[].x.cols, slot[].features)
+        if not slot[].fp:  # fingerprint queries: admitted by the fingerprint search (`_fp_radius_csr`)
+            _dense(call[].x, MEMBER_F32, "X", estimator)
+            neighbor_features_admit(call[].x.cols, slot[].features)
     var nq = slot[].rows if self_query else call[].x.rows
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var ids = List[Int64]()
@@ -2447,9 +2766,11 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
     _whole(call, estimator)
     var x = call[].x
-    _dense(x, MEMBER_F32, "X", estimator)
+    if not slot[].fp:  # fingerprint queries: admitted by the fingerprint search (`_fp_radius_csr`, lane parity-large-a)
+        _dense(x, MEMBER_F32, "X", estimator)
     neighbor_radius_admit(slot[].radius)
-    neighbor_features_admit(x.cols, slot[].features)
+    if not slot[].fp:
+        neighbor_features_admit(x.cols, slot[].features)
     var nq = x.rows
     var outputs = slot[].outputs
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
@@ -2554,6 +2875,8 @@ def _own_points(slot: _SlotPtr):
     """Copy borrowed points into the slot once (first export); the state
     reads its own copy from then on. A resident device index is a copy of
     the same words and stays valid."""
+    if slot[].fp and not slot[].door_route:
+        return  # a member-form fingerprint fit owns its rows already (`_fp_fit_rows`; lane parity-large-a)
     var count = slot[].rows * slot[].features
     if slot[].fold_base != 0:
         # THE FOLD INDEX: the fold's rows gathered from the borrowed base once.
@@ -2641,6 +2964,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if block == NEIGHBORS_BLOCK_TARGETS and slot[].unsupervised:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted targets")
     if block == NEIGHBORS_BLOCK_POINTS:
+        if slot[].fp and not slot[].door_route:
+            # lane parity-large-a: a member-form fingerprint fit holds fingerprint words, no float32 points block (its
+            # save is refused in origin/main's words: core/archive_member_neighbors.mojo)
+            raise Error("ValueError: mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', "
+                + "'jaccard', 'minmax'); keep the fingerprints and call fit again")
         _own_points(slot)
         call[].dst = MemberMatrix(Int(slot[].points.unsafe_ptr()), slot[].rows, slot[].features)
     elif block == NEIGHBORS_BLOCK_TARGETS:

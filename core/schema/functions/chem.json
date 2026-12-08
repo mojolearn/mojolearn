@@ -1,7 +1,7 @@
 {
   "module": "chem",
   "source": "lane P3-F6B FN-BAYESCHEM (2026-12-06): the six functions of bindings/mojolearn/chem.py, served through the typed entry chem/host_entry.mojo (the door's sequence of bindings/chem_door.mojo moved into core over chem/'s bodies). chem.DESCRIPTOR_NAMES is a manifest constant (core/schema/constants/constants.json).",
-  "note": "SMILES pass as a TEXT array (audit-p3-f6b-RESULT.md SHARED NEED S-TEXT, the ABI's one TEXT buffer form, MOJOLEARN_DTYPE_TEXT): rows the strings, cols the buffer's byte count (every NUL included, as a TEXT attribute is read), each string NUL-ended (one str is one row). Python's graph-record form of `molecules` (read_smiles' record) is refused in words by each molecules array's dtype_text until its C form lands (audit-p3-f6b-RESULT.md SN-GRAPH: read_smiles' RESULT handle passed back). Packed fingerprints are uint8 (F9 SN5 / SN6 and SN-U8IN); counts are uint32 as Python's (SN-U32).",
+  "note": "SMILES pass as a TEXT array (audit-p3-f6b-RESULT.md SHARED NEED S-TEXT, the ABI's one TEXT buffer form, MOJOLEARN_DTYPE_TEXT): rows the strings, cols the buffer's byte count (every NUL included, as a TEXT attribute is read), each string NUL-ended (one str is one row). Python's graph-record form of `molecules` (read_smiles' record; audit-p3-f6b-RESULT.md SN-GRAPH, lane parity-large-a) is its ten int32 arrays, each `part_of` molecules (addresses 16 .. 25, lengths gm / ga / gb at ints 12 .. 14), read by chem/host_entry.mojo `_graph` (origin/main `_graph_batch` + `host_check`); the adapter lays a record's fields out as those arrays. Packed fingerprints are uint8 (F9 SN5 / SN6 and SN-U8IN); counts are uint32 as Python's (SN-U32).",
   "functions": [
     {
       "name": "read_smiles",
@@ -9,7 +9,7 @@
       "doc": "Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).",
       "signature": ["smiles"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 0, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 16, "ints": 12, "floats": 1},
+      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 0, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 26, "ints": 15, "floats": 1},
       "dims": {"m": {"int": 0}, "t": {"int": 1}},
       "result_object": true,
       "arrays": [
@@ -37,11 +37,21 @@
       "doc": "Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.",
       "signature": ["molecules", "radius", "fp_size", "*", "count", "include_chirality", "include_redundant_environments", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 1, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 16, "ints": 12, "floats": 1},
+      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 1, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 26, "ints": 15, "floats": 1},
       "sizes": {"address": 15},
-      "dims": {"m": {"int": 0}, "t": {"int": 1}, "w": {"int": 9}, "f": {"int": 10}},
+      "dims": {"m": {"int": 0}, "t": {"int": 1}, "w": {"int": 9}, "f": {"int": 10}, "gm": {"int": 12}, "ga": {"int": 13}, "gb": {"int": 14}},
       "arrays": [
-        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "dtype_text": "TypeError: morgan_fingerprint: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."}
+        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "optional": true, "pack": {"address": 0}, "dtype_text": "TypeError: morgan_fingerprint: molecules must be SMILES strings (a TEXT array) or a molecular graph record (read_smiles) as its ten arrays", "note": "lane parity-large-a (G05): optional in C: a graph record's ten arrays (part_of molecules) take its place (chem/host_entry.mojo `_molecules`)", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."},
+        {"name": "atom_ptr", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gm]", "optional": true, "pack": {"address": 16}, "doc": "A read_smiles record's atom_ptr (molecules + 1 entries)."},
+        {"name": "atomic_num", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 17}, "doc": "A read_smiles record's atomic_num."},
+        {"name": "formal_charge", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 18}, "doc": "A read_smiles record's formal_charge."},
+        {"name": "is_aromatic", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 19}, "doc": "A read_smiles record's is_aromatic."},
+        {"name": "num_hs", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 20}, "doc": "A read_smiles record's num_hs."},
+        {"name": "isotope", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 21}, "doc": "A read_smiles record's isotope."},
+        {"name": "bond_ptr", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gm]", "optional": true, "pack": {"address": 22}, "doc": "A read_smiles record's bond_ptr (molecules + 1 entries)."},
+        {"name": "bond_begin", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 23}, "doc": "A read_smiles record's bond_begin."},
+        {"name": "bond_end", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 24}, "doc": "A read_smiles record's bond_end."},
+        {"name": "bond_type", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 25}, "doc": "A read_smiles record's bond_type."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
@@ -63,11 +73,21 @@
       "doc": "Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.",
       "signature": ["molecules", "min_path", "max_path", "fp_size", "*", "count", "branched_paths", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 2, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 16, "ints": 12, "floats": 1},
+      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 2, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 26, "ints": 15, "floats": 1},
       "sizes": {"address": 15},
-      "dims": {"m": {"int": 0}, "t": {"int": 1}, "w": {"int": 9}, "f": {"int": 10}},
+      "dims": {"m": {"int": 0}, "t": {"int": 1}, "w": {"int": 9}, "f": {"int": 10}, "gm": {"int": 12}, "ga": {"int": 13}, "gb": {"int": 14}},
       "arrays": [
-        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "dtype_text": "TypeError: path_fingerprint: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."}
+        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "optional": true, "pack": {"address": 0}, "dtype_text": "TypeError: path_fingerprint: molecules must be SMILES strings (a TEXT array) or a molecular graph record (read_smiles) as its ten arrays", "note": "lane parity-large-a (G05): optional in C: a graph record's ten arrays (part_of molecules) take its place (chem/host_entry.mojo `_molecules`)", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."},
+        {"name": "atom_ptr", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gm]", "optional": true, "pack": {"address": 16}, "doc": "A read_smiles record's atom_ptr (molecules + 1 entries)."},
+        {"name": "atomic_num", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 17}, "doc": "A read_smiles record's atomic_num."},
+        {"name": "formal_charge", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 18}, "doc": "A read_smiles record's formal_charge."},
+        {"name": "is_aromatic", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 19}, "doc": "A read_smiles record's is_aromatic."},
+        {"name": "num_hs", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 20}, "doc": "A read_smiles record's num_hs."},
+        {"name": "isotope", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 21}, "doc": "A read_smiles record's isotope."},
+        {"name": "bond_ptr", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gm]", "optional": true, "pack": {"address": 22}, "doc": "A read_smiles record's bond_ptr (molecules + 1 entries)."},
+        {"name": "bond_begin", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 23}, "doc": "A read_smiles record's bond_begin."},
+        {"name": "bond_end", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 24}, "doc": "A read_smiles record's bond_end."},
+        {"name": "bond_type", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 25}, "doc": "A read_smiles record's bond_type."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
@@ -89,12 +109,22 @@
       "doc": "QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.",
       "signature": ["molecules", "names", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 3, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 16, "ints": 12, "floats": 1},
+      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 3, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 26, "ints": 15, "floats": 1},
       "sizes": {"address": 15},
       "fixture": "checks/oracle_fixtures/chem/molecular_descriptors.oracle",
-      "dims": {"m": {"int": 0}, "t": {"int": 1}, "q": {"int": 9}, "u": {"int": 10}, "c": {"int": 11}},
+      "dims": {"m": {"int": 0}, "t": {"int": 1}, "q": {"int": 9}, "u": {"int": 10}, "c": {"int": 11}, "gm": {"int": 12}, "ga": {"int": 13}, "gb": {"int": 14}},
       "arrays": [
-        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "dtype_text": "TypeError: molecular_descriptors: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."},
+        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "optional": true, "pack": {"address": 0}, "dtype_text": "TypeError: molecular_descriptors: molecules must be SMILES strings (a TEXT array) or a molecular graph record (read_smiles) as its ten arrays", "note": "lane parity-large-a (G05): optional in C: a graph record's ten arrays (part_of molecules) take its place (chem/host_entry.mojo `_molecules`)", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."},
+        {"name": "atom_ptr", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gm]", "optional": true, "pack": {"address": 16}, "doc": "A read_smiles record's atom_ptr (molecules + 1 entries)."},
+        {"name": "atomic_num", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 17}, "doc": "A read_smiles record's atomic_num."},
+        {"name": "formal_charge", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 18}, "doc": "A read_smiles record's formal_charge."},
+        {"name": "is_aromatic", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 19}, "doc": "A read_smiles record's is_aromatic."},
+        {"name": "num_hs", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 20}, "doc": "A read_smiles record's num_hs."},
+        {"name": "isotope", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ga]", "optional": true, "pack": {"address": 21}, "doc": "A read_smiles record's isotope."},
+        {"name": "bond_ptr", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gm]", "optional": true, "pack": {"address": 22}, "doc": "A read_smiles record's bond_ptr (molecules + 1 entries)."},
+        {"name": "bond_begin", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 23}, "doc": "A read_smiles record's bond_begin."},
+        {"name": "bond_end", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 24}, "doc": "A read_smiles record's bond_end."},
+        {"name": "bond_type", "role": "data", "part_of": "molecules", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[gb]", "optional": true, "pack": {"address": 25}, "doc": "A read_smiles record's bond_type."},
         {"name": "names", "role": "labels", "dtypes": ["text"], "shape": "[q,u]", "optional": true, "pack": {"address": 1}, "doc": "The columns to return, in this order (TEXT); None: every column of DESCRIPTOR_NAMES."}
       ],
       "params": [
@@ -111,7 +141,7 @@
       "doc": "Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.",
       "signature": ["fingerprints", "dist_thresh", "*", "reordering", "metric", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 4, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 16, "ints": 12, "floats": 1},
+      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 4, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 26, "ints": 15, "floats": 1},
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "texts": [{"param": "metric", "address": 13, "length": {"int": 8}}],
       "arrays": [
@@ -136,7 +166,7 @@
       "doc": "MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.",
       "signature": ["fingerprints", "pick_size", "*", "first_picks", "seed", "metric", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 5, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 16, "ints": 12, "floats": 1},
+      "entry": {"table": "mojolearn.chem.functions.v1", "operation": 5, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 26, "ints": 15, "floats": 1},
       "sizes": {"address": 15},
       "dims": {"n": {"int": 0}, "c": {"int": 1}, "p": {"int": 9}},
       "texts": [{"param": "metric", "address": 13, "length": {"int": 8}}],

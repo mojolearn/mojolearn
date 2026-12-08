@@ -61,9 +61,21 @@ def _i32_bytes(values: List[Int]) -> List[UInt8]:
     return bytes^
 
 
+def _fingerprint_refuse(record: MemberSchemaRecord) raises:
+    """origin/main's save refusal of a model fitted on a fingerprint metric (python/mojolearn/neighbors.py:1205-1209,
+    :1615-1619; lane parity-large-a, G07): the fit holds fingerprint words, which the format does not store. One read
+    of the named metric, once per save."""
+    var value = archive_named_value(record, String("metric"))
+    if value.kind == SCHEMA_VALUE_TEXT and (value.text == "tanimoto" or value.text == "jaccard"
+                                           or value.text == "minmax"):
+        raise Error("ValueError: mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', "
+            + "'jaccard', 'minmax'); keep the fingerprints and call fit again")
+
+
 def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, kind: Int) raises -> List[NativeArchiveMember]:
     """`kind` 0 NearestNeighbors, 1 KNeighborsClassifier, 2 KNeighborsRegressor (the reader's numbering)."""
     archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    _fingerprint_refuse(record)
     var est = record.name.copy()
     var points = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
     var n = points.rows
@@ -219,6 +231,7 @@ def _int_param(record: MemberSchemaRecord, name: String) raises -> Int:
 def archive_save_radius(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     """RadiusNeighbors.save: algorithm, index, metric; radius, p; meta [n_features_in_, n_samples_fit_]."""
     archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    _fingerprint_refuse(record)  # lane parity-large-a
     var est = record.name.copy()
     var points = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
     var admitted = List[NativeArchiveMember]()
