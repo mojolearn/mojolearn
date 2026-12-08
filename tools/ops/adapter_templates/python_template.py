@@ -1115,6 +1115,10 @@ def special_types(params):
         parts = p.get("value", "").split("|")
         if any(s in parts for s in SPECIAL_VALUES):
             found[p["name"]] = p["value"]
+        if p.get("named_value"):
+            # lane parity-wiring (round 2): a named-value array keeps an integer array exact (INTEGERS), a text list
+            # TEXTS, numbers ARRAY: typed as a list so `_pack` never forces the float64 ARRAY form on integers
+            found[p["name"]] = "list|None"
         # lane parity-wiring (the manifest's "callable_by_name" / "type_as_name"): the runtime's `_pack` sends one of
         # this package's functions, or a class / numpy dtype, as the text of its name
         marks = (["callable_by_name"] if p.get("callable_by_name") else []) + (

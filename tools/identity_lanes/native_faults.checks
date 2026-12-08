@@ -1328,3 +1328,14 @@ checks/native_tests/parity_core_reads_check.mojo	x_cnn/sabotage/c_config_stride_
 # AdditiveChi2Sampler.transform / AdditiveChi2Sampler.fit_transform of a sparse X. Caught by parity_core_reads_check
 # test_achi2_sparse_csr_fill
 checks/native_tests/parity_core_reads_check.mojo	neighbors/sabotage/c_achi2_csr_rows.patch
+
+# ---- parity-large-c W7 (registered by lane parity-wiring, 2026-12-08): caught by their OWN core verify lanes
+# (checks/native_tests/verify_lane_faults.mojo, release-only driver, CPU column).
+# parity-c-search-score-sign: core/ensemble_member.mojo search SCORE with `scoring`: the scorer's sign dropped;
+# GridSearchCV.score / RandomizedSearchCV.score with scoring (lane GridSearchCV.score_scoring)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/search_score_sign.patch	# column: cpu
+# parity-c-search-nested-key-dropped: a search over a meta base drops a nested `a__b` key (lane GridSearchCV.meta_base_nested)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/search_nested_key_dropped.patch	# column: cpu
+# parity-c-split-listed-sides: core/msel_split_spec_run.mojo msel_listed_sides_of_words train and test swapped;
+# _IterableCV.split, check_cv / split_descriptor and every search over explicit folds (lane _IterableCV)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/split_listed_sides.patch	# column: cpu

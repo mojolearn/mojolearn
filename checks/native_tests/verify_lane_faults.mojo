@@ -86,6 +86,19 @@ def test_rank_genes_groups_logreg() raises:
     _matched(String("rank_genes_groups"))
 
 
+def test_search_scoring_lanes() raises:
+    # lane parity-large-c (round 2, W7 registered by lane parity-wiring): a search's score with `scoring` and its
+    # nested meta base (core/sabotage/search_score_sign.patch, search_nested_key_dropped.patch)
+    _matched(String("GridSearchCV.score_scoring"))
+    _matched(String("GridSearchCV.meta_base_nested"))
+
+
+def test_iterable_cv_lane() raises:
+    # lane parity-large-c (G18): the explicit folds' splitter `_IterableCV` (its schema lane: split over the
+    # conformance fold words; core/sabotage/split_listed_sides.patch swaps train and test)
+    _matched(String("_IterableCV"))
+
+
 def test_verify_graph_lanes() raises:
     # the 19 lanes of parity-large-c (G16); the five with kept picks (`also`) read their restored / checkpointed
     # states through core/core_verify.mojo `_keep_picks`
