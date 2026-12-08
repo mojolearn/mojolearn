@@ -76,8 +76,8 @@
          "stage": "construct", "value": "str|None", "doc": "Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: y is ignored, as scikit-learn ignores it, but checked as the old door checked it, right after X (bindings/manifold_native_pack.mojo:123-128 `manifold_ignored_target`): a float y with NaN or infinity and a y whose length is not X's rows refused in its words (core/decomp_families_host_admit.mojo `manifold_ignored_y`); the member never reads it (its call.y is the lent init array, core/member_host_door.mojo `_aux_lend`, set after the admission)"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},

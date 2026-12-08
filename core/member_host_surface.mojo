@@ -66,6 +66,7 @@ from core.classify_xprep_admit import xprep_classify_admit_x, xprep_classify_hos
 from core.trees_member_admit import trees_member_admit, trees_member_admit_targets, trees_member_admit_weights
 from core.decomp_families_host_admit import (
     pls_host_admit, decomposition_host_admit, xdecomp_host_admit, tsne_host_after_fit_xy, cholesky_host_admit,
+    manifold_ignored_y,
     decomp_families_host_shape, XDECOMP_HOST_KIND_DL, XDECOMP_HOST_KIND_ENVELOPE, XDECOMP_HOST_KIND_ALS,
 )
 from core.prep_admit import prep_host_admit_x, prep_host_admit_data
@@ -411,9 +412,14 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
     if family == MEMBER_FAMILY_XDECOMP:
         if not _xdecomp_kit(kind):
             xdecomp_host_admit(kind, operation, x, est)
+        # Isomap / LLE / MDS / ClassicalMDS: the ignored y's checks right after X (old-python-core r2 F14)
+        manifold_ignored_y(kind, family, operation, x.rows, y, est)
         return
-    # Tsne (42): no value-part check here: its sample floor is made after the FIT_XY stage
-    # (`member_host_admit_after_xy`, afam1-e2 A12)
+    # Tsne (42): the ignored y's checks right after X (old-python-core r2 F14, the old pack's order); its sample floor
+    # is made after the FIT_XY stage (`member_host_admit_after_xy`, afam1-e2 A12)
+    if family == MEMBER_FAMILY_TSNE:
+        manifold_ignored_y(kind, family, operation, x.rows, y, est)
+        return
     if family == MEMBER_FAMILY_HDBSCAN:
         # the fit's non-finite X refusal where the Python door makes it: first, before the FIT_XY / FIT_DATA stages
         # and the row floor, and its y's (audit-p3-m-hdb SHARED NEED A: the lane's body, hdbscan/hdbscan_admit.mojo, in
