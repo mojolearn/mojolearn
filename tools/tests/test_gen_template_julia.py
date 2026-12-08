@@ -138,7 +138,8 @@ def test_attributes_none_positions_compose_model_file():
     params = [{"name": "cats", "doc": "Columns.", "value": "array|None", "default": None, "keyword_only": False,
                "positions": True}]
     text = estimators_text(manifest([estimator(attributes=attrs, params=params, model_file=False)]))
-    assert '"best_" => (-4, -1)' in text
+    # ABI 14 (lane adapters2): no attribute table: the core presents every attribute (attribute_form)
+    assert "_A_Est" not in text and "_attributes(" not in text
     assert '_positions(::Type{Estimator{:Est}}) = ("support_",)' in text
     assert '_position_params(::Type{Estimator{:Est}}) = ("cats",)' in text
     assert ('"monitor_" => (Pair{Symbol,String}[Symbol("n_iter") => "n_iter_"], '
@@ -152,9 +153,9 @@ def test_call_protocol_and_construct_input():
     text = estimators_text(manifest([e]))
     assert ("(model::WaveletPacket)(X = nothing; kwargs...) = _apply(model, _M_WaveletPacket___call__, X, nothing, "
             "nothing, kwargs)") in text
-    assert ("(::Type{Estimator{:WaveletPacket}})(data; alpha = _UNSET, kwargs...) = _fit!(_construct("
-            "Estimator{:WaveletPacket}, (alpha = alpha,), kwargs), _M_WaveletPacket_fit, "
-            "data isa AbstractVector ? reshape(data, 1, :) : data, nothing, nothing, NamedTuple())") in text
+    # ABI 14 (lane adapters2, core-state row 28): the state and its fit on the data in ONE construction call
+    assert ("(::Type{Estimator{:WaveletPacket}})(data; alpha = _UNSET, kwargs...) = _construct("
+            "Estimator{:WaveletPacket}, (alpha = alpha,), kwargs; x = data, fits = true)") in text
     assert "function fit! end" not in text           # no fit! of its own
 
 
