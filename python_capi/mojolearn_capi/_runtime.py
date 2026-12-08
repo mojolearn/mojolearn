@@ -96,8 +96,17 @@ _W = dict({"CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "LAYOUT_STRIDED": 2048,
            "PRESENT_BOOL": 3, "PRESENT_LIST": 4, "PRESENT_NONE": 5, "PRESENT_STATE": 6, "PRESENT_STATES": 7,
            "PRESENT_OPTIONAL": 8, "RESULT_FORM_VALUE": 0, "RESULT_FORM_FIELDS": 1, "RESULT_FORM_STATE": 2,
            "RESULT_FORM_STATES": 3, "RESULT_FORM_NAMED_STATES": 4, "NESTING_LIST": 1, "NESTING_TUPLE": 2,
-           "NONE_NAN_BITS": 0x7FF800004E4F4E45}, **getattr(_K, "CORE_WORDS", {}))
+           "NONE_NAN_BITS": 0x7FF800004E4F4E45,
+           # adapters3 (wire6 W6-2): the per-call notice channel (capi/mojolearn_core.h MOJOLEARN_CALL_NOTICES, bit 61,
+           # or-ed into a call's flags; rc MOJOLEARN_NOTICED: success, the call left warnings to read)
+           "CALL_NOTICES": 1 << 61, "NOTICED": 3}, **getattr(_K, "CORE_WORDS", {}))
 CLASSES_GIVEN = _W["CLASSES_GIVEN"]
+CALL_NOTICES = _W["CALL_NOTICES"]
+NOTICED = _W["NOTICED"]
+#: adapters3 (wire6 W6-1, audit-move-a W1): the reserved TEXTS keyword of the caller's column names (old
+#: `_sk_validate._column_names`); the core keeps them at fit, compares them at every later call and raises the old
+#: package's ValueError / warnings (core/admission_feature_names.mojo)
+_FEATURE_NAMES_IN = b"feature_names_in"
 LAYOUT_Y_MATRIX = _W["LAYOUT_Y_MATRIX"]
 LAYOUT_STRIDED = _W["LAYOUT_STRIDED"]
 VALUE_STRIDED = _W["VALUE_STRIDED"]
@@ -1573,6 +1582,32 @@ def _with_inputs(named, inputs):
             if not hasattr(value, "__array_interface__") and _np is not None and not _is_bool(value):
                 value = _np.asarray(value, dtype=_np.float64)  # a list / DataFrame: converted once
             _pack_array(named, key.encode("utf-8"), value, "array")
+    return named
+
+
+def _column_names(X):
+    """adapters3 (wire6 W6-1): the column names of a DataFrame-like X when all are str, else None (the old package's
+    `_sk_validate._column_names`, the same test). Layout only: the names are read, never compared here."""
+    columns = getattr(X, "columns", None)
+    if columns is None or not hasattr(X, "iloc"):
+        return None
+    names = list(columns)  # (once per call, as the old package read them)
+    if not names or not all(isinstance(n, str) for n in names):
+        return None
+    return names
+
+
+def _with_feature_names(named, X):
+    """adapters3 (wire6 W6-1): a call's named values with the reserved TEXTS keyword "feature_names_in" (X's column
+    names) added when X has them; the core keeps them at fit and checks them at every later call, raising the old
+    ValueError and warnings itself. Returns the named values (a new `_Named` when there were none; never the shared
+    empty one)."""
+    names = _column_names(X)
+    if names is None:
+        return named
+    if named is None or named is _EMPTY:
+        named = _Named()
+    _texts_value(named, _FEATURE_NAMES_IN, names)
     return named
 
 
@@ -3228,12 +3263,17 @@ class _Estimator:
         named = _keywords(kw)
         if inputs:
             named = _with_inputs(named, inputs)
+        # adapters3 (wire6 W6-1): X's column names as the reserved "feature_names_in" (none: the core forgets old ones)
+        named = _with_feature_names(named, X)
         named = named or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, _h, keep = named.c()
         steps = x.steps << X_STEPS_SHIFT  # MOJOLEARN_X_STEPS(t) for X of rank 3, 0 for a matrix
-        flags = (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | steps
+        # (adapters3, wire6 W6-2: a partial step asks for its warnings by MOJOLEARN_CALL_NOTICES; a whole fit reads
+        # them after the fit, below, as before)
+        flags = (OP_PARTIAL_FIT | CALL_NOTICES if slot.op == OP_PARTIAL_FIT else 0) | steps
         out = None
         dst, dst_rows, dst_cols, dst_dtype = None, 0, 0, 0
+        rc = 0
         with d["_lock"]:
             h = self._live()
             form = None
@@ -3250,15 +3290,17 @@ class _Estimator:
                 rc = _member_fit(d["_family"], h, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                                  y_word, wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows,
                                  dst_cols, dst_dtype, n, keys, kinds, numbers, integers, texts, tuples)
-                if rc:
+                if rc and rc != NOTICED:
                     _raise("fit", rc)
             d["_fitted"] = True
             for name in d["_cached"]:
                 d.pop(name, None)
             d["_cached"] = []
-            if d["_mask"] & CAN_NOTICES:
+            # (wire6 W6-2: rc MOJOLEARN_NOTICED is success with warnings to read, the partial step's channel)
+            noticed = bool(d["_mask"] & CAN_NOTICES) or rc == NOTICED
+            if noticed:
                 found = self._notices(h)
-        if d["_mask"] & CAN_NOTICES:
+        if noticed:
             for text, category in found:
                 warnings.warn(text, category, stacklevel=3)
         return self if out is None else out
@@ -3294,16 +3336,27 @@ class _Estimator:
         rc = _member_call_named(self.__dict__["_family"], h, op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                 ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
                                 texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None, None,
-                                flags, byref(value), byref(result))
-        text = _text_of_error("call_named", rc) if rc else None
+                                flags | CALL_NOTICES, byref(value), byref(result))
+        text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
         try:
             if text is not None:
                 raise _exception(text)
             names = [k for k in _result_names(result.value) if not k.startswith("@")] if result.value else []
-            return _result_field(result.value, names[0]) if names else None
+            out = _result_field(result.value, names[0]) if names else None
         finally:
             if result.value:
                 _result_free(result.value)
+        self._warn_noticed(h, rc, 4)  # (the user's line: _result_call <- _apply / _fit <- the method)
+        return out
+
+    def _warn_noticed(self, h, rc, stacklevel):
+        """adapters3 (wire6 W6-2): a call made with MOJOLEARN_CALL_NOTICES that answered MOJOLEARN_NOTICED (success,
+        outputs written) left warnings: read them (mojolearn_estimator_notice, `_notices`) and raise each as Python's
+        warning at the user's line (`stacklevel` counted from the caller of this method). Any other rc: nothing."""
+        if rc != NOTICED:
+            return
+        for message, category in self._notices(h):
+            warnings.warn(message, category, stacklevel=stacklevel + 1)
 
     def _ragged_out(self, result, values, counts):
         """parity-classic W3 (lane parity; manifest "python_ragged_output": MultiLabelBinarizer.inverse_transform):
@@ -3372,6 +3425,7 @@ class _Estimator:
         named = _keywords(kw)
         if inputs:
             named = _with_inputs(named, inputs)
+        named = _with_feature_names(named, X)  # (adapters3, wire6 W6-1: the core checks them against the fit's)
         if slot.output == _OUT["scalar"]:
             wa = _NO_IN if w is None else _weights_in(w)
             value = c_double(0.0)
@@ -3410,6 +3464,7 @@ class _Estimator:
         named = _keywords(kw)
         if inputs:
             named = _with_inputs(named, inputs)
+        named = _with_feature_names(named, X)  # (adapters3, wire6 W6-1)
         if named is None:
             n, keys, kinds, numbers, integers, texts, tuples, handles, keep = 0, None, None, None, None, None, None, \
                 None, None
@@ -3423,9 +3478,10 @@ class _Estimator:
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                     ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
                                     texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None,
-                                    None, (slot.fit_output if fit else slot.flags) | (x.steps << X_STEPS_SHIFT),
-                                    byref(value), byref(result))
-            text = _text_of_error("call_named", rc) if rc else None  # read before any other call on this thread
+                                    None, (slot.fit_output if fit else slot.flags) | (x.steps << X_STEPS_SHIFT)
+                                    | CALL_NOTICES, byref(value), byref(result))
+            # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
+            text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             notes = ()
             try:
                 if text is not None:
@@ -3454,7 +3510,7 @@ class _Estimator:
                 for name in d["_cached"]:
                     d.pop(name, None)
                 d["_cached"] = []
-            if d["_mask"] & CAN_NOTICES:
+            if d["_mask"] & CAN_NOTICES or rc == NOTICED:
                 found = self._notices(h)
         for message, category in notes:
             warnings.warn(message, category, stacklevel=3)
@@ -3553,8 +3609,10 @@ class _Estimator:
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0, 0, None, 0,
                                     0, n, keywords, kinds, numbers, integers, texts, tuples, handles, na, akeys, aaddr,
                                     aranks, ashapes, adtypes, *dst_args,
-                                    slot.flags | (x.steps << X_STEPS_SHIFT), byref(value), byref(result))
-            text = _text_of_error("call_named", rc) if rc else None  # read before any other call on this thread
+                                    slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, byref(value),
+                                    byref(result))
+            # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
+            text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             notes = ()
             fields = {}
             try:
@@ -3579,7 +3637,7 @@ class _Estimator:
             finally:
                 if result.value:
                     _result_free(result.value)
-            if d["_mask"] & CAN_NOTICES:
+            if d["_mask"] & CAN_NOTICES or rc == NOTICED:
                 found = self._notices(h)
         del keep, akeep, dkeep
         for message, category in notes:
@@ -3688,7 +3746,8 @@ class _Estimator:
                                                                              xdtype=slot.xdtype)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # ABI 14: as the caller holds it
         wa = _NO_IN if w is None else _weights_in(w)
-        named = _keywords(rest) or _EMPTY
+        # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
+        named = _with_feature_names(_keywords(rest), X) or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         steps = x.steps << X_STEPS_SHIFT
         with d["_lock"]:
@@ -3696,15 +3755,16 @@ class _Estimator:
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                     ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
                                     texts, tuples, handles, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
-                                    None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | steps,
-                                    None, None)
-            text = _text_of_error("call_named", rc) if rc else None
+                                    None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | steps
+                                    | CALL_NOTICES, None, None)
+            text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             if text is not None:
                 raise _exception(text)
             d["_fitted"] = True
             for name in d["_cached"]:
                 d.pop(name, None)
             d["_cached"] = []
+            self._warn_noticed(h, rc, 4)  # (wire6 W6-2; the user's line: here <- _fit <- fit)
         del akeep, keep
         return self
 
@@ -3719,8 +3779,8 @@ class _Estimator:
             h = self._live()
             rc = _member_call_named(d["_family"], h, slot.op, None, 0, 0, 0, None, 0, 0, 0, None, 0, 0, 0, None, None,
                                     None, None, None, None, None, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
-                                    None, None, None, slot.fit_output, None, byref(result))
-            text = _text_of_error("call_named", rc) if rc else None
+                                    None, None, None, slot.fit_output | CALL_NOTICES, None, byref(result))
+            text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             if result.value:
                 _result_free(result.value)
             if text is not None:
@@ -3729,6 +3789,7 @@ class _Estimator:
             for name in d["_cached"]:
                 d.pop(name, None)
             d["_cached"] = []
+            self._warn_noticed(h, rc, 3)  # (wire6 W6-2; the user's line: here <- the method)
         del akeep
         return self
 
@@ -3777,11 +3838,13 @@ class _Estimator:
         value = c_double(0.0)
         result = c_int64(0)
         with d["_lock"]:
-            rc = _member_call_named(d["_family"], self._live(), slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0,
+            h = self._live()
+            rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0,
                                     0, None, 0, 0, n, keys, kinds, numbers, integers, texts, tuples, handles, 0, None,
-                                    None, None, None, None, 0, None, None, None, None, slot.flags, byref(value),
-                                    byref(result))
-            text = _text_of_error("call_named", rc) if rc else None
+                                    None, None, None, None, 0, None, None, None, None, slot.flags | CALL_NOTICES,
+                                    byref(value), byref(result))
+            # (wire6 W6-2: MOJOLEARN_NOTICED is success; its warnings read below)
+            text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             fields = {}
             try:
                 if text is not None:
@@ -3794,6 +3857,7 @@ class _Estimator:
             finally:
                 if result.value:
                     _result_free(result.value)
+            self._warn_noticed(h, rc, 4)  # (the user's line: _sparse_call <- _apply <- the method)
         # ABI 14 (core-labels-out row 25): the RESULT always answers its structure (a result sharing X's structure
         # carries X's indices / indptr itself); nothing is taken from X here
         data, indices, indptr = fields.get("data"), fields.get("indices"), fields.get("indptr")
@@ -3885,9 +3949,10 @@ class _Estimator:
         if named is None and block is None:
             rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                               ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code,
-                              slot.flags | (x.steps << X_STEPS_SHIFT), value)
-            if rc:
+                              slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, value)
+            if rc and rc != NOTICED:
                 _raise("call", rc)
+            self._warn_noticed(h, rc, 4)  # (wire6 W6-2; the user's line: _call <- _apply <- the method)
             return
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (_EMPTY if named is None else named).c()
         result = c_int64(0)
@@ -3903,11 +3968,12 @@ class _Estimator:
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
-                                slot.flags | (x.steps << X_STEPS_SHIFT), value, byref(result))
+                                slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, value, byref(result))
         del block  # (the arrays' words were read through the block's pointers during the call)
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
-        # mojolearn_core_last_error ... before that thread's next call that may refuse")
-        text = _text_of_error("call_named", rc) if rc else None
+        # mojolearn_core_last_error ... before that thread's next call that may refuse"); wire6 W6-2: MOJOLEARN_NOTICED
+        # is success
+        text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
         notes = ()
         if result.value:
             try:
@@ -3919,6 +3985,7 @@ class _Estimator:
             raise _exception(text)
         for message, category in notes:
             warnings.warn(message, category, stacklevel=4)  # the user's line: _call <- _apply <- the method
+        self._warn_noticed(h, rc, 4)
 
     # ---- attributes by name
 
