@@ -59,6 +59,7 @@ comptime MEMBER_SPARSE_CSC = 2
 comptime MEMBER_SPARSE_COO = 3
 comptime MEMBER_SPARSE_ONE_BASED = 1
 comptime MEMBER_SPARSE_CANONICAL = 2
+comptime MEMBER_SPARSE_DENSIFY = 4  # core/sparse_admit.mojo SPARSE_DENSIFY (lane core-admission)
 #: The descriptor's twelve int64 words and the admitted form's four Int words (`MemberCsr.words`: indptr int64,
 #: indices int32, data float32 addresses, nnz).
 comptime MEMBER_SPARSE_WORDS = 12
@@ -195,9 +196,14 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
         raise Error("ValueError: mojolearn core C API: a sparse X's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 or _COO 3 ("
             + String(layout) + " given)")
     var flags = Int(w[10])
-    if (flags & ~(MEMBER_SPARSE_ONE_BASED | MEMBER_SPARSE_CANONICAL)) != 0 or Int(w[11]) != 0:
-        raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1 and "
-            + "MOJOLEARN_SPARSE_CANONICAL 2, and its reserved word is 0")
+    # lane core-admission (row 34): MOJOLEARN_SPARSE_DENSIFY 4 asks a dense copy only where the method takes dense X;
+    # a member that reads the descriptor itself ignores it (and its limit word)
+    var densify = (flags & MEMBER_SPARSE_DENSIFY) != 0
+    if (flags & ~(MEMBER_SPARSE_ONE_BASED | MEMBER_SPARSE_CANONICAL | MEMBER_SPARSE_DENSIFY)) != 0 or (
+            Int(w[11]) != 0 and not densify) or Int(w[11]) < 0:
+        raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1, "
+            + "MOJOLEARN_SPARSE_CANONICAL 2 and MOJOLEARN_SPARSE_DENSIFY 4, and its last word is 0 (with "
+            + "MOJOLEARN_SPARSE_DENSIFY: the densify limit, 0 the default)")
     var shift = 1 if (flags & MEMBER_SPARSE_ONE_BASED) != 0 else 0
     var rows = Int(w[1])
     var cols = Int(w[2])

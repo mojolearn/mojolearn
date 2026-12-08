@@ -39,7 +39,7 @@ from core.member_schema_types import (
 from core.sparse_admit import (
     SparseDesc, SparseCsr32, SparseCoo32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_coo_triples,
     sparse_densify, sparse_rows_canonical, sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT,
-    SPARSE_CSC,
+    SPARSE_CSC, SPARSE_DENSIFY,
 )
 from core.decomposition_member import pca_csr_plan, DECOMP_KIND_PCA
 from core.naive_bayes_member import NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY
@@ -141,6 +141,34 @@ def _densify(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) rais
         call.flags |= MEMBER_X_FROM_SPARSE  # the random projections' sparse route (bindings/member_xdecomp_boundary_door.mojo:2549)
 
 
+def _densify_asked(address: Int) -> Bool:
+    """The descriptor at `address` carries MOJOLEARN_SPARSE_DENSIFY (one load; only on a refusing rule's path)."""
+    if address == 0:
+        return False
+    return (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[10]) & SPARSE_DENSIFY) != 0
+
+
+def member_densify_limit_text(est: String, rows: Int, cols: Int, limit: Int) -> String:
+    """The refusal of a dense copy above the caller's limit (lane core-admission, row 34; R's
+    `.sce_cells_by_genes` words, its own function and assay names left to R's context): the elements, the memory the
+    float32 copy needs, the limit and the ways out."""
+    var n = rows * cols
+    var tenths = (4 * n + 50000000) // 100000000  # GB to one decimal: 4 bytes per float32 element
+    return ("ValueError: " + est + ": a sparse X of " + String(rows) + " x " + String(cols) + " (" + String(n)
+            + " values) is made dense for this method, which takes dense X only, and a dense copy would need about "
+            + String(tenths // 10) + "." + String(tenths % 10) + " GB, above the limit of " + String(limit)
+            + " values. Subset the features first, or make X dense yourself, or raise the limit (R: "
+            + "options(mojolearn.densify_limit = " + String(n) + "))")
+
+
+def _densify_asked_copy(mut call: MemberCall, mut held: MemberSparseHeld, family: Int) raises:
+    """MOJOLEARN_SPARSE_DENSIFY on a method that takes dense X only: the dense float32 copy, refused above the
+    descriptor's limit (r/mojolearn/R/single_cell.R `.sce_densify_limit`, 5e7 elements by default). Once per call."""
+    if held.desc.rows * held.desc.cols > held.desc.densify_limit:
+        raise Error(member_densify_limit_text(held.est, held.desc.rows, held.desc.cols, held.desc.densify_limit))
+    _densify(call, held, family)
+
+
 def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], operation: Int, query: Int,
                          mut call: MemberCall, mut held: MemberSparseHeld) raises:
     """THE RULE (module docstring) for `call`'s sparse X, once per public call, before the door's cast. `e` the
@@ -152,10 +180,22 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
     ref m = e.methods[at]
     var rule = m.sparse_rule
     if rule == SCHEMA_SPARSE_UNSET:
+        if _densify_asked(call.x.data):
+            # lane core-admission (row 34): no sparse rule written, and the caller asked a dense copy for a dense
+            # method: the copy, as REFUSE below (the member never sees a descriptor it did not declare)
+            held.est = e.name.copy()
+            held.desc = sparse_desc_read(call.x.data, call.x.rows, call.x.cols, e.name)
+            _densify_asked_copy(call, held, family)
         return
     held.est = e.name.copy()
     if rule == SCHEMA_SPARSE_REFUSE:
-        raise Error(sparse_refuse_text(e.name))
+        if not _densify_asked(call.x.data):
+            raise Error(sparse_refuse_text(e.name))
+        # lane core-admission (row 34): the caller asked a dense copy for a dense-only method (R's single-cell
+        # functions): made here, under the limit, where R made it with as.matrix()
+        held.desc = sparse_desc_read(call.x.data, call.x.rows, call.x.cols, e.name)
+        _densify_asked_copy(call, held, family)
+        return
     held.desc = sparse_desc_read(call.x.data, call.x.rows, call.x.cols, e.name)
     if rule == SCHEMA_SPARSE_DENSIFY:
         _densify(call, held, family)
@@ -166,7 +206,10 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
         return
     if rule == SCHEMA_SPARSE_KERNEL_OR_REFUSE and not _hook_kernel(m.sparse_hook, words, call.x.rows, call.x.cols,
                                                                      call.route.flags, operation, call.weights.given()):
-        raise Error(sparse_refuse_text(e.name))
+        if (held.desc.flags & SPARSE_DENSIFY) == 0:
+            raise Error(sparse_refuse_text(e.name))
+        _densify_asked_copy(call, held, family)  # lane core-admission (row 34)
+        return
     if m.sparse_form == SCHEMA_SPARSE_FORM_DESCRIPTOR:
         return  # the member admits the descriptor itself (`member_csr_admit`: every layout)
     if m.sparse_form == SCHEMA_SPARSE_FORM_COO:
