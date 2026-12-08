@@ -2023,6 +2023,7 @@ static void restore_case(void) {
 #include "smoke_dist_optim.h" /* lane dist-optim: step_all_reduce / join / leave of the optimizers */
 #include "smoke_dist_train.h" /* lane dist-train: Sequential.fit(devices=, logical_shards=, checkpoint_every=) */
 #include "smoke_seq_dtypes.h" /* lane seq-dtypes (+2): Sequential in float64 and float16 (wired by genfix5) */
+#include "smoke_index_base.h" /* lane coverage (round 4): the index base of positions outputs (wired by verify-forms) */
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2169,7 +2170,9 @@ int main(int argc, char **argv) {
         /* the late lanes (genfix4; "wire6" was run below but missing here, so `capi_smoke wire6` was refused) */
         "mixed_precision", "dist_optim", "dist_train",
         /* genfix5 */
-        "seq_dtypes"};
+        "seq_dtypes",
+        /* lane verify-forms: lane coverage's index base part */
+        "index_base"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2319,6 +2322,7 @@ int main(int argc, char **argv) {
     /* (on a two-GPU pod run it with MOJOLEARN_SMOKE_DEVICES=0,1: dist-train W-1) */
     if (!part || !strcmp(part, "dist_train")) smoke_dist_train();
     if (!part || !strcmp(part, "seq_dtypes")) smoke_seq_dtypes();
+    if (!part || !strcmp(part, "index_base")) smoke_index_base();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

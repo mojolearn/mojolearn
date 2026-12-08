@@ -14,6 +14,8 @@
  * same in both. Base 0 restores the core's values; a base other than 0 or 1 is refused.
  * Fault arm: capi/sabotage/c_index_base_not_applied.patch (the I32 and I64 branches of `_add_base` add 0) fails
  * every "B is A plus one" check here.
+ * The function side (lane verify-forms): resample.resample_indices' "positions" output read at base 0 and with the
+ * reserved "__index_base__" 1 (`ib_function_side`); the same fault arm fails it (its RESULT field is I32).
  */
 #ifndef MOJOLEARN_SMOKE_INDEX_BASE_H
 #define MOJOLEARN_SMOKE_INDEX_BASE_H
@@ -83,7 +85,56 @@ static void ib_plus_one(int64_t sa, int64_t sb, const char *name, int as_i64) {
            as_i64 ? "I64" : "as stored", IB_ROWS - bad, none);
 }
 
+/* lane verify-forms (2026-12-08): THE FUNCTION SIDE of the index base (capi `_take_index_base`, `_function_add_base`):
+ * resample.resample_indices(n=IB_ROWS, replace=False, random_state=0) is a permutation of the rows; its output
+ * "indices" is marked "positions" (core/schema/functions/resample.json, FunctionOutputSpec.positions). Called without
+ * a base and with the reserved "__index_base__" 1, read from the RESULT by name (no dst: the RESULT path of
+ * `_function_add_base`) as I64. Modelled on smoke_recipe.h `recipe_verify` (a function found by name, called with no
+ * dst, its RESULT read by name). Returns 0 when read. */
+static int ib_resample(int base, int64_t *values) {
+    int64_t id = -1;
+    OK(mojolearn_function_find("resample.resample_indices", &id));
+    if (id < 0) return 1;
+    const char *keys[4] = {"n", "replace", "random_state", "__index_base__"};
+    int64_t kinds[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double numbers[4] = {(double)IB_ROWS, 0.0, 0.0, (double)base};
+    int64_t integers[4] = {IB_ROWS, 0, 0, base};
+    const char *texts[4] = {NULL, NULL, NULL, NULL};
+    int64_t result = 0;
+    int64_t rc = mojolearn_function_call(id, base ? 4 : 3, keys, kinds, numbers, integers, texts, NULL, NULL, 0, NULL,
+                                         NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, &result);
+    CHECK(rc == 0, "resample.resample_indices (base %d) refused: %s", base, last_error());
+    if (rc != 0) return 1;
+    int64_t r = 0, c = 0, t = -1;
+    rc = mojolearn_result_get(result, "indices", values, (int64_t)(IB_ROWS * sizeof(int64_t)), MOJOLEARN_DTYPE_I64, &r,
+                              &c, &t);
+    CHECK(rc == 0, "resample.resample_indices (base %d) RESULT field indices refused: %s", base, last_error());
+    CHECK(rc != 0 || r * (c > 0 ? c : 1) == IB_ROWS, "resample.resample_indices holds %lld x %lld values, not %d",
+          (long long)r, (long long)c, IB_ROWS);
+    if (result != 0) mojolearn_result_free(result);
+    return rc != 0 || r * (c > 0 ? c : 1) != IB_ROWS;
+}
+
+static void ib_function_side(void) {
+    int64_t a[IB_ROWS], b[IB_ROWS];
+    if (ib_resample(0, a) || ib_resample(1, b)) return;
+    int seen[IB_ROWS] = {0}, bad = 0;
+    for (int i = 0; i < IB_ROWS; i++) {
+        CHECK(a[i] >= 0 && a[i] < IB_ROWS, "resample_indices[%d] = %lld at base 0 is no row position", i,
+              (long long)a[i]);
+        if (a[i] >= 0 && a[i] < IB_ROWS) seen[a[i]]++;
+        if (b[i] != a[i] + 1 && bad++ < 3)
+            CHECK(0, "resample_indices at base 1: [%d] is %lld, base 0 gave %lld (want %lld)", i, (long long)b[i],
+                  (long long)a[i], (long long)(a[i] + 1));
+    }
+    for (int i = 0; i < IB_ROWS; i++)
+        CHECK(seen[i] == 1, "resample_indices(replace=False) at base 0 holds row %d %d times", i, seen[i]);
+    CHECK(bad == 0, "resample_indices: %d of %d positions not moved to base 1", bad, IB_ROWS);
+    printf("capi_smoke: index_base resample.resample_indices: %d positions plus one at base 1\n", IB_ROWS - bad);
+}
+
 static void smoke_index_base(void) {
+    ib_function_side();
     const float *fx = MOJOLEARN_CONFORMANCE_X;
     int64_t fa = -1, sa = 0, fb = -1, sb = 0;
     ib_optics(fx, &fa, &sa);

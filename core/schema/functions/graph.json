@@ -140,7 +140,7 @@
       ],
       "outputs": [
         {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]", "pack": {"address": 5}, "capacity": {"int": 9}, "when": {"int": 8, "equals": 1}, "doc": "Distances to the neighbors, nearest first (only with return_distance)."},
-        {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]", "pack": {"address": 6}, "capacity": {"int": 10}, "doc": "Row indices into Y (into X without Y), int64; an equal distance lists the lower row first."}
+        {"name": "indices", "kind": "array", "dtype": "I64", "shape": "[n,k]", "pack": {"address": 6}, "capacity": {"int": 10}, "positions": true, "doc": "Row indices into Y (into X without Y), int64; an equal distance lists the lower row first."}
       ],
       "conformance": {"refusal": {"param": "n_neighbors", "kind": "bool", "value": true, "text": "TypeError: fingerprint_kneighbors: n_neighbors does not take bool value, enter integer value"}}
     },

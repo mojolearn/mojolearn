@@ -43,6 +43,9 @@ wave2="$wave2 misc_b2 p3nn1b p3nn2b2 p3lm3c p1c2 p3nngraph2 sparse2 misca2"
 wave2="$wave2 core_params recipe"
 # lane wire6: the per-call notice channel, the conformal hold
 wave2="$wave2 wire6"
+# lane verify-forms (2026-12-08): the late parts capi_smoke.c's PARTS already held (genfix4, genfix5) but this list did
+# not, and lane coverage's index base part (capi/tests/smoke_index_base.h)
+wave2="$wave2 mixed_precision dist_optim dist_train seq_dtypes index_base"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
   echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'

@@ -54,7 +54,7 @@
       ],
       "outputs": [
         {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]", "pack": {"address": 5}, "capacity": {"int": 9}, "doc": "Distance from each row to each of its neighbors, ascending."},
-        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[n,k]", "pack": {"address": 6}, "capacity": {"int": 10}, "doc": "Row ids of the neighbors (int32)."}
+        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[n,k]", "pack": {"address": 6}, "capacity": {"int": 10}, "positions": true, "doc": "Row ids of the neighbors (int32)."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "hnsw", "text": "ValueError: mojolearn knn_graph: method must be 'exact' or 'ivf', got 'hnsw'"}}
     },
