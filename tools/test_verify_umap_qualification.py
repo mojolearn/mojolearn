@@ -140,49 +140,9 @@ class QualificationArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'release version'):
             self.check()
 
-    def test_workflow_digest_refuses_replacement_before_recording_upload_hash(self):
-        repo = Path(__file__).resolve().parents[1]
-        steps = yaml.safe_load((repo / '.github/workflows/release-provenance.yml').read_text())['jobs']['build']['steps']
-        gate = next(i for i, step in enumerate(steps) if step.get('name') ==
-                    'Verify qualified UMAP artifact before recording upload digests')
-        self.assertEqual(steps[gate + 1]['id'], 'digest')
-        self.assertNotIn('if', steps[gate])
-        self.assertFalse(steps[gate].get('continue-on-error', False))
-        command = steps[gate]['run'] + '\n' + steps[gate + 1]['run']
-        dist = self.root / 'bindings/dist'
-        dist.mkdir()
-        self.wheel = self.wheel.rename(dist / 'mojolearn-0.6.0-py3-none-macosx_11_0_arm64.whl')
-        output = self.root / 'umap-qualification-123-1'
-        output.mkdir()
-        self.results = output / 'results.json'
-        self.results.write_text(json.dumps(self.record))
-        (self.root / 'bindings/mojolearn/_version.py').write_text('__version__ = "0.6.0"\n')
-        for name in ('verify_umap_qualification.py', 'qualify_umap_wheel.py'):
-            (self.root / 'tools' / name).symlink_to(repo / 'tools' / name)
-        bindir = self.root / 'bin'
-        bindir.mkdir()
-        python = bindir / 'python3'
-        python.write_text('#!/bin/sh\nexec ' + shlex.quote(sys.executable) + ' "$@"\n')
-        python.chmod(0o755)
-        github_output = self.root / 'github-output'
-        env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ['PATH'],
-                   GITHUB_WORKSPACE=str(self.root), RUNNER_TEMP=str(self.root),
-                   GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1', GITHUB_OUTPUT=str(github_output))
-        for changed in (False, True):
-            with self.subTest(changed=changed):
-                if changed:
-                    github_output.unlink()
-                    with self.wheel.open('ab') as handle:
-                        handle.write(b'replaced after qualification')
-                result = subprocess.run(['bash', '-e', '-c', command], cwd=self.root,
-                                        env=env, capture_output=True, text=True, timeout=10)
-                if changed:
-                    self.assertNotEqual(result.returncode, 0)
-                    self.assertIn('differs from the qualified wheel', result.stderr)
-                    self.assertFalse(github_output.exists())
-                else:
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertIn('wheel_sha256=' + sha(self.wheel), github_output.read_text())
+    # test_workflow_digest_refuses_replacement_before_recording_upload_hash ran the OLD release-provenance.yml's build
+    # job steps (the old wheel's UMAP qualification); that job is gone with the old package's publication (lane
+    # old-python-release, 2026-12-08). The case is at 78147d0095.
 
 
 if __name__ == '__main__':

@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/capi_wheel.py without a built library: the wheel writer and the audit's refusals (lane old-python-release,
+2026-12-08). Pure Python; each case writes its wheels in its own temporary directory, so the cases run in parallel
+under pytest -n."""
+import importlib.util
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("capi_wheel_tested", ROOT / "tools/ops/capi_wheel.py")
+W = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(W)
+
+META = {"description": "Machine learning in Mojo.", "requires-python": ">=3.10", "authors": [{"name": "A"}],
+        "license": {"text": "Apache-2.0"}, "urls": {}, "classifiers": []}
+TAG = W.PLATFORM_TAG["linux"]
+
+
+def wheel(tmp, project, files, requires=()):
+    text = W.metadata(project, "9.9.9", "x", META, list(requires), {})
+    return W.write_wheel(tmp, project, "9.9.9", TAG, files, text, "")
+
+
+def test_the_file_free_mojolearn_passes(tmp_path):
+    w = wheel(tmp_path, "mojolearn", {}, ["mojolearn-core==9.9.9", "mojolearn-nvidia==9.9.9", "mojolearn-amd==9.9.9"])
+    problems, info = W.audit_one(w, "9.9.9")
+    assert problems == []
+    assert info["role"] == "meta" and info["libs"] == {}
+
+
+def test_a_door_of_the_old_package_is_refused(tmp_path):
+    w = wheel(tmp_path, "mojolearn-nvidia", {"mojolearn/lib/_mojolearn_native.so": b"\x7fELF",
+                                             "mojolearn/cuda/sm_89/x.so": b"\x7fELF"}, ["mojolearn-core==9.9.9"])
+    problems, _ = W.audit_one(w, "9.9.9")
+    assert any("_mojolearn_native.so belongs to the old Python package" in p for p in problems)
+    assert any("mojolearn/cuda/sm_89/x.so belongs to the old Python package" in p for p in problems)
+
+
+def test_a_module_that_is_not_the_adapters_is_refused(tmp_path):
+    w = wheel(tmp_path, "mojolearn-amd", {"mojolearn/_extra.py": b"x = 1\n"}, ["mojolearn-core==9.9.9"])
+    problems, _ = W.audit_one(w, "9.9.9")
+    assert any("_extra.py is not a module of the adapter" in p for p in problems)
+
+
+def test_bytes_that_differ_from_record_are_refused(tmp_path):
+    w = wheel(tmp_path, "mojolearn-amd", {"mojolearn/lib/libmojolearn_core_gfx942_identical.so": b"one"},
+              ["mojolearn-core==9.9.9"])
+    bad = tmp_path / "bad" / w.name
+    bad.parent.mkdir()
+    with zipfile.ZipFile(w) as src, zipfile.ZipFile(bad, "w") as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename.endswith(".so"):
+                data = b"two"
+            dst.writestr(item, data)
+    assert W.audit_one(w, "9.9.9")[0] == []
+    problems, _ = W.audit_one(bad, "9.9.9")
+    assert any("does not match its bytes" in p for p in problems)
+
+
+def test_a_vendor_wheel_must_require_its_core_at_the_same_version(tmp_path):
+    w = wheel(tmp_path, "mojolearn-nvidia", {}, ["mojolearn-core==9.9.8"])
+    problems, _ = W.audit_one(w, "9.9.9")
+    assert any("Requires-Dist" in p for p in problems)
+
+
+def test_the_writer_is_deterministic(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    a = wheel(tmp_path / "a", "mojolearn", {}, [])
+    b = wheel(tmp_path / "b", "mojolearn", {}, [])
+    assert a.read_bytes() == b.read_bytes()

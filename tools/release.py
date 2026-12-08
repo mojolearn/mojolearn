@@ -52,6 +52,13 @@ both vendor candidate gates must pass for the actual packed wheel hashes:
   amd         gpu-column-amd -> publish-amd (after publish-core-linux)
   meta-linux  publish-meta-linux (the file-free Linux `mojolearn`; LAST, after
               publish-core-linux, publish-nvidia AND publish-amd)
+
+THIS STEP GRAPH IS NOT RUN (lane old-python-release, 2026-12-08; Andrew: "DO NOT USE OLD PYTHON ONLY CODE"). It builds,
+packs, installs and smokes the OLD Python package (bindings/mojolearn, its Python doors, bindings/merged_build.sh).
+`python3 tools/release.py ...` and `pixi run release ...` run tools/release_capi.py: the release of the core's C
+library and the Python adapter over it. The Release class below is kept only until its deletion with the old package
+and its tests (owed deletion list: ~/mojolearn-evidence/briefs-20261208/old-python-release-RESULT.md).
+
 ONE IDENTITY CHECK PER RELEASE (Andrew 2026-10-10: identity runs ONCE; a mismatch is a bug to fix, never a reason to rerun).
 The admitted reference table (tools/record_identity_column.sh on NVIDIA and AMD,
 tools/admit_identity_columns.sh: NVIDIA == AMD) IS the release's identity check,
@@ -295,6 +302,14 @@ PyPI project); column and ledger entries stay keyed to one wheel's sha256
 (the plugin's, with the core's recorded beside it). macOS is unchanged: the
 one complete `mojolearn` wheel.
 """
+if __name__ == "__main__":
+    # the command line runs the C library's release (tools/release_capi.py), before any import of the old package's
+    # release machinery below (which reads bindings/mojolearn and fails once it is deleted)
+    import os as _os
+    import sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import release_capi as _release_capi
+    raise SystemExit(_release_capi.main())
 import os
 import argparse
 import ssl as _ssl

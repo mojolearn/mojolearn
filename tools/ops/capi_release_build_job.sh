@@ -1,0 +1,190 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# tools/ops/capi_release_build_job.sh <sha> -- THE LINUX RELEASE BUILD of the core's C library and the Python adapter over
+# it, on the rented CPU box (tools/cpu_central.sh build; lane old-python-release, 2026-12-08: the release builds and ships
+# the C library, never the old Python package or a Python door).
+#
+#   env CAPI_SHA      the 40-hex source commit (tools/cpu_central.sh build seeds it into $BASE/src)
+#       CAPI_TARGETS  comma list of host, sm_80, sm_89, gfx942 (default all four)
+#       CAPI_MODES    comma list of identical, fast (default both; the host column is identical only)
+#       CAPI_VERSION  the release version the wheels must carry (default: the adapter's, checked against it)
+#       CAPI_PACK     1 (default) packs, audits and smokes the wheels once every library is built; 0 builds only
+#       CAPI_VERIFY   quick (default: a measurement build) or full (the release: every lane of the CPU column, must pass)
+#
+# 1. one worktree of the sha, `pixi install`, the two generated sources written ONCE (tools/ops/capi_build.sh then runs
+#    with --no-generate);
+# 2. every column x mode (host identical; sm_80, sm_89, gfx942 in each mode) built by tools/ops/capi_build.sh: ONE unit
+#    each, one compiler thread each (AGENTS.md "Compiles", -j 1), several at once as MEMORY admits them
+#    (tools/ops/box_mem_sched.sh; one ledger shared with every job on the box);
+# 3. each library copied into the results at once (it leaves the box with them: tools/box_persist_run.sh uploads the
+#    results dir to R2);
+# 4. tools/ops/capi_wheel.py pack --platform linux (mojolearn-core, mojolearn-nvidia, mojolearn-amd, the file-free
+#    mojolearn) with the pixi environment's runtime libraries and patchelf, then `audit`, then `smoke` (the installed
+#    wheels in a fresh venv: import mojolearn, python -m mojolearn verify --quick on the CPU column; the GPU columns are
+#    smoked on the GPU boxes by tools/release_capi.py gate-nvidia / gate-amd).
+#
+# PARALLEL PLAN (AGENTS.md hard rules). The units are the libraries (up to 7: one host, three GPU targets x two modes),
+# independent compiles of one root each. A unit is serial inside by the 2026-12-06 rule (-j 1: the default thread count
+# produced wrong constants), so the cores are filled by running units side by side, as many as the memory admits: a
+# full library peaked at 93 GiB (2026-12-08, handoff BEFORE_FIRST_COMPILE: host 93, gfx942 90+ when killed) against a
+# 238 GiB cgroup limit, so two run at once on that pod and the busy cores are memory-bound (stated in SUMMARY.md with
+# the measured peaks: each unit runs under /usr/bin/time -v and its peak goes to $BASE/peaks.tsv for the next job).
+# Pack, audit and smoke are one short unit after the builds (seconds to minutes; serial by nature: one directory of
+# wheels), parallel inside (tools/ops/capi_wheel.py).
+#
+# Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 3: libraries: N built: N failed: N not run: N; line 4: result: green
+# | red: ...), libs/ (the libraries), dist/ (the wheels and SHA256SUMS), audit.json, smoke/ (smoke.json, logs),
+# logs/<unit>.log, time/<unit>.txt, busy_cores.txt. Exit 0 green, 1 red, 2 setup failure.
+set -u
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+TOOLS="$(cd "$(dirname "$SELF")/../.." && pwd)"
+BASE=${CPU_CHECKS_HOME:-/root/cpu-checks}
+SRC=$BASE/src
+SHA=${1:-${CAPI_SHA:-}}
+[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: capi_release_build_job.sh <40-hex sha> (or CAPI_SHA)" >&2; exit 2; }
+TARGETS=${CAPI_TARGETS:-host,sm_80,sm_89,gfx942}
+MODES=${CAPI_MODES:-identical,fast}
+PACK=${CAPI_PACK:-1}
+export PATH="/root/.pixi/bin:$PATH"
+
+. "$TOOLS/tools/ops/box_cores_lib.sh"
+RES=${MOJOLEARN_RESULTS_DIR:?capi_release_build_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
+mkdir -p "$RES" && RES="$(cd "$RES" && pwd)"
+mkdir -p "$RES/logs" "$RES/time" "$RES/rc" "$RES/libs" "$RES/dist" "$BASE/ledger" "$BASE/wt"
+TAG=$(basename "$RES")
+# the release reads the libraries and the wheels back (tools/release_capi.py build-linux): pinned into the persisted
+# bundle whole (tools/box_persist.py: the bundle's allow-list otherwise drops binaries and wheels)
+printf '%s\n' 'libs/*' 'dist/*' 'audit.json' 'smoke/*.json' > "$RES/persist-keep.txt"
+say() { echo "[$(date -u +%H:%M:%S) capi-release-build] $*"; }
+CORES=$(alloc_cores)
+TOTAL_KB=$(alloc_mem_total_kb)
+BUDGET_KB=$(( TOTAL_KB * 85 / 100 ))
+START=$(date +%s)
+GIB=1048576
+say "sha $SHA targets $TARGETS modes $MODES on $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB, budget $(( BUDGET_KB / GIB )) GiB (85%)"
+[ -x /usr/bin/time ] || apt-get install -y -q time > "$RES/logs/apt-time.log" 2>&1 || say "/usr/bin/time unavailable: peaks not measured"
+
+WT=$BASE/wt/$TAG
+( flock 9; git -C "$SRC" worktree prune; git -C "$SRC" worktree add -q --detach --force "$WT" "$SHA" ) 9> "$BASE/src.lock" \
+    > "$RES/logs/worktree.log" 2>&1 || { say "worktree of $SHA failed: $(tail -n 3 "$RES/logs/worktree.log")"; exit 2; }
+cd "$WT" || exit 2
+pixi install --locked -e default > "$RES/logs/pixi-install.log" 2>&1 \
+    || { say "pixi install failed: $(tail -n 5 "$RES/logs/pixi-install.log")"; exit 2; }
+ENV_DIR="$WT/.pixi/envs/default"
+[ -x "$ENV_DIR/bin/python3" ] && export PATH="$ENV_DIR/bin:$PATH"
+# the generated sources, once for every unit of this tree
+{ sh tokenizer/tools/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py; } > "$RES/logs/generate.log" 2>&1 \
+    || { say "generated sources failed: $(tail -n 5 "$RES/logs/generate.log")"; exit 2; }
+
+# ---- the units: capi-<target>-<mode>, estimate measured on this box (else 100 GiB: the 2026-12-08 peak was 93) ----
+peak_of() {
+    local v; v=$(awk -F'\t' -v c="$1" '$1 == c && $2 ~ /^[0-9]+$/ {a = b; b = d; d = $2} END {m = a; if (b > m) m = b; if (d > m) m = d; if (m > 0) print m}' "$BASE/peaks.tsv" 2> /dev/null)
+    [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt 0 ] && echo "$v" || echo "$2"
+}
+QUEUE=()
+UNITS=()
+IFS=, read -ra TS <<< "$TARGETS"
+IFS=, read -ra MS <<< "$MODES"
+for t in "${TS[@]}"; do
+    case "$t" in host|sm_80|sm_89|gfx942) ;; *) say "unknown target $t (host, sm_80, sm_89, gfx942)"; exit 2 ;; esac
+    for m in "${MS[@]}"; do
+        case "$m" in identical|fast) ;; *) say "unknown mode $m"; exit 2 ;; esac
+        [ "$t" = host ] && [ "$m" != identical ] && continue
+        u="capi-$t-$m"
+        UNITS+=("$u")
+        QUEUE+=("$u	capi-$t	$(peak_of "capi-$t" $(( 100 * GIB )))")
+    done
+done
+libname() {  # <target> <mode>
+    [ "$1" = host ] && echo "libmojolearn_core.so" || echo "libmojolearn_core_$1_$2.so"
+}
+run_unit() {
+    local name=$1 rest t m
+    rest=${name#capi-}; t=${rest%-*}; m=${rest##*-}
+    rm -f "$RES/rc/$name"
+    (
+        ulimit -s unlimited 2> /dev/null   # the GPU targets' compile needs it (2026-12-08 handoff)
+        if [ -x /usr/bin/time ]; then
+            /usr/bin/time -v -o "$RES/time/$name.txt" env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$t" --mode "$m" --no-generate
+        else
+            env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$t" --mode "$m" --no-generate
+        fi
+        rc=$?
+        # the library leaves the box with the results, at once
+        [ "$rc" = 0 ] && { cp -p "build/capi/$(libname "$t" "$m")" "$RES/libs/" || rc=3; }
+        echo $rc > "$RES/rc/$name"
+    ) > "$RES/logs/$name.log" 2>&1 < /dev/null 8>&- 9>&- &
+    UNIT_PID=$!
+}
+. "$TOOLS/tools/ops/box_mem_sched.sh"
+SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
+SAMPLER=$(busy_sampler "$BUSY_FILE" 60)
+say "PARALLEL PLAN: ${#QUEUE[@]} libraries, one compiler thread each, side by side as memory admits (estimates per unit" \
+    "from this box's peaks.tsv, else 100 GiB) within $(( BUDGET_KB / GIB )) GiB; $CORES cores; then pack, audit, smoke"
+sched_loop
+kill "$SAMPLER" 2> /dev/null
+
+for t in "$RES"/time/*.txt; do
+    [ -f "$t" ] || continue
+    name=$(basename "$t" .txt); kb=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$t")
+    [[ "$kb" =~ ^[0-9]+$ ]] || continue
+    rest=${name#capi-}; printf 'capi-%s\t%s\n' "${rest%-*}" "$kb"
+done > "$RES/peaks.tsv"
+( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
+
+BUILT=0; FAILED=0; NOTRUN=0; LINES=()
+for u in "${UNITS[@]}"; do
+    rc=$(cat "$RES/rc/$u" 2> /dev/null || echo none)
+    case "$rc" in
+        0) BUILT=$(( BUILT + 1 )); LINES+=("- $u: built ($(awk -F': *' '/Maximum resident set size/ {printf "%.0f GiB peak", $2 / 1048576}' "$RES/time/$u.txt" 2> /dev/null))") ;;
+        none) NOTRUN=$(( NOTRUN + 1 )); LINES+=("- $u: not run ($(cat "$RES/notrun/$u" 2> /dev/null || echo 'the job ended first'))") ;;
+        *) FAILED=$(( FAILED + 1 )); LINES+=("- $u (rc $rc): $(grep -m 1 -a ' error: ' "$RES/logs/$u.log" | cut -c1-220)") ;;
+    esac
+done
+
+PACK_RESULT="not run (CAPI_PACK=0)"
+if [ "$PACK" = 1 ]; then
+    if [ "$FAILED" -gt 0 ] || [ "$NOTRUN" -gt 0 ]; then
+        PACK_RESULT="not run: $FAILED libraries failed and $NOTRUN were not run"
+    else
+        python3 -m venv "$BASE/patchelf-venv" > "$RES/logs/patchelf.log" 2>&1 && "$BASE/patchelf-venv/bin/pip" install -q patchelf >> "$RES/logs/patchelf.log" 2>&1
+        PATCHELF="$BASE/patchelf-venv/bin/patchelf"
+        if python3 tools/ops/capi_wheel.py pack --platform linux --libs "$RES/libs" --out "$RES/dist" --modes "$MODES" \
+                --runtime-dir "$ENV_DIR/lib" --patchelf "$PATCHELF" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/pack.log" 2>&1; then
+            if python3 tools/ops/capi_wheel.py audit "$RES"/dist/*.whl --json "$RES/audit.json" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/audit.log" 2>&1; then
+                # the installed smoke: a fresh venv of the pixi environment's python (the box image's may lack venv),
+                # run from outside the worktree with no PYTHONPATH or library variables (capi_wheel.py clean_env)
+                # CAPI_VERIFY=full (the release: the CPU column of its one verification) verifies every lane and must
+                # pass; otherwise (a measurement build) --quick, its exit recorded, a stale reference never red
+                vflags=(); [ "${CAPI_VERIFY:-quick}" = full ] && vflags=(--full --verify-must-pass)
+                if python3 "$WT/tools/ops/capi_wheel.py" smoke --python "$ENV_DIR/bin/python3" --wheels "$RES/dist" --out "$RES/smoke" ${vflags[@]+"${vflags[@]}"} > "$RES/logs/smoke.log" 2>&1; then
+                    PACK_RESULT="green: packed, audited, smoked (CPU column)"
+                else PACK_RESULT="red: smoke: $(tail -n 3 "$RES/logs/smoke.log" | tr '\n' ' ' | cut -c1-200)"; fi
+            else PACK_RESULT="red: audit: $(grep -m 3 'capi_wheel audit:' "$RES/logs/audit.log" | tr '\n' ' ' | cut -c1-200)"; fi
+        else PACK_RESULT="red: pack: $(tail -n 3 "$RES/logs/pack.log" | tr '\n' ' ' | cut -c1-200)"; fi
+    fi
+fi
+WALL=$(( $(date +%s) - START ))
+BUSY=$(busy_of "$RES/busy_cores.txt")
+RESULT=green
+{ [ "$FAILED" -gt 0 ] || [ "$NOTRUN" -gt 0 ]; } && RESULT="red: $FAILED failed, $NOTRUN not run"
+case "$PACK_RESULT" in red:*) RESULT="red: $PACK_RESULT" ;; esac
+{
+    # the first line in the form tools/cpu_central.sh summary reads (`# CPU box checks <sha> suite <suite>`)
+    echo "# CPU box checks $SHA suite capi-release-build"
+    echo
+    echo "libraries: ${#UNITS[@]} built: $BUILT failed: $FAILED not run: $NOTRUN"
+    echo "result: $RESULT"
+    if [ "$FAILED" = 0 ] && [ "$NOTRUN" = 0 ]; then echo "verdict compile: green ($BUILT)"
+    else echo "verdict compile: red: $FAILED failed, $NOTRUN not run of ${#UNITS[@]}"; fi
+    echo "wheels: $PACK_RESULT"
+    echo
+    printf '%s\n' "${LINES[@]}"
+    echo
+    [ -f "$RES/dist/SHA256SUMS" ] && { echo "## SHA256SUMS"; cat "$RES/dist/SHA256SUMS"; echo; }
+    echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (memory-bound: one library per ~100 GiB)"
+    echo "- wall ${WALL}s; tools tree $(git -C "$TOOLS" rev-parse --short=10 HEAD 2> /dev/null)"
+} > "$RES/SUMMARY.md"
+cat "$RES/SUMMARY.md"
+# the worktree (and its pixi environment) stays: caches are kept (AGENTS.md "Keep caches")
+[ "$RESULT" = green ] && exit 0 || exit 1

@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import pathlib
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -385,109 +384,11 @@ class RunTests(unittest.TestCase):
         self.assertEqual(r.go(), 0)
         self.assertEqual(calls, [])
 
-    def dry_run(self, *extra):
-        # The identity cache lives under the evidence root; the dry run must
-        # write nothing under the state directory.
-        env = dict(os.environ, MOJOLEARN_EVIDENCE_ROOT=str(pathlib.Path(self._evidence.name) / "evidence"),
-                   MOJOLEARN_AMD_PROVIDER="do")   # no DigitalOcean probe from a test
-        out = subprocess.run([sys.executable, str(ROOT / "tools/release.py"), "0.8.14", "--dry-run",
-                              "--state-dir", str(self.state), *extra],
-                             capture_output=True, text=True, timeout=600, env=env)
-        self.assertEqual(out.returncode, 0, out.stderr)
-        # every step is planned
-        for step in release.Release.STEPS:
-            self.assertIn("-- " + step, out.stdout)
-        self.assertFalse(self.state.exists())
-        # THE READINESS ANALYSIS GOES FIRST (lane post-readiness-off-mac, 2026-11-07): the step runs, and is
-        # reported done, before linux-builds or macos-build starts, so neither waits on it beside the Mac build.
-        planned = out.stdout.index("would run the frozen dependency analysis")
-        self.assertLess(out.stdout.index("-- readiness"), planned)
-        self.assertLess(planned, out.stdout.index("-- linux-builds"))
-        self.assertLess(planned, out.stdout.index("-- macos-build"))
-        return out
-
-    def dry_run_raw(self, *extra):
-        env = dict(os.environ, MOJOLEARN_EVIDENCE_ROOT=str(pathlib.Path(self._evidence.name) / "evidence"),
-                   MOJOLEARN_AMD_PROVIDER="do")
-        out = subprocess.run([sys.executable, str(ROOT / "tools/release.py"), "0.8.14", "--dry-run",
-                              "--state-dir", str(self.state), *extra],
-                             capture_output=True, text=True, timeout=600, env=env)
-        self.assertEqual(out.returncode, 0, out.stderr[-2000:])
-        return out.stdout
-
-    def test_dry_run_of_the_default_path_runs_no_reuse_machinery(self):
-        # On the wheels no dependency workers run and no step evaluates the ledger, identity-admit and after
-        # included: reuse is decided by the families (AGENTS.md part 4, 2026-11-28), never by the ledger.
-        out = self.dry_run_raw("--identity-on-wheels")
-        self.assertIn("-- readiness", out)
-        self.assertIn(release.Release.LEDGER_OFF, out)
-        self.assertNotIn("would run the frozen dependency analysis", out)
-        self.assertNotIn(release.Release.DRY_READINESS, out)
-        self.assertNotIn("ledger evidence", out)
-        self.assertIn("-- identity-admit", out)
-
-    def test_dry_run_with_rebuild_all_runs_no_ledger_either_and_checks_stock_first(self):
-        # --rebuild-all (the full rebuild and record) replaces --reuse-unchanged, which the parser refuses
-        out = self.dry_run_raw("--identity-on-wheels", "--rebuild-all")
-        self.assertIn(release.Release.LEDGER_OFF, out)
-        self.assertNotIn("would run the frozen dependency analysis", out)
-        self.assertLess(out.index("-- box-stock"), out.index("-- freeze-version"))
-        with self.assertRaises(SystemExit):
-            release.release_parser().parse_args(["0.8.14", "--reuse-unchanged"])
-
-    def test_dry_run_without_gpu_smoke_skips_every_gpu_column(self):
-        # Andrew 2026-10-13 (8109d122d): identity and behavior are checked before merge;
-        # by default a release builds, checks artifact integrity and publishes, and every
-        # gpu-column-* step is SKIPPED: nothing rented, no lq.
-        out = self.dry_run()
-        gpu = out.stdout.split("-- gpu-column-nvidia", 1)[1].split("-- publish-core-linux", 1)[0]
-        columns = [step for step in release.Release.STEPS if step.startswith("gpu-column-")]
-        self.assertTrue(columns)
-        self.assertEqual(gpu.count(release.Release.NO_GPU_SKIP), len(columns))
-        self.assertNotIn("would launch", gpu)
-        self.assertNotIn("release_lq_smoke.py", gpu)
-        self.assertNotIn("--rent", gpu)
-
-    def test_dry_run_plans_every_step_and_writes_nothing(self):
-        # --gpu-smoke restores the GPU wheel smokes (8109d122d); this is that route's plan.
-        out = self.dry_run("--gpu-smoke")
-        # the decision table, in full, and a leg command for every leg it launches
-        self.assertIn("== binding reuse plan for", out.stdout)
-        self.assertIn("legs to launch:", out.stdout)
-        legs = out.stdout.split("legs to launch:", 1)[1].splitlines()[0]
-        # one column step per vendor, each installing mojolearn-core and every
-        # vendor and payload package (PLUGIN_PACKAGES); the smoke only (Andrew 2026-10-10: identity runs ONCE; the
-        # admitted table is the identity check, no Apple column, no joint diff)
-        gpu = out.stdout.split("-- gpu-column-nvidia", 1)[1].split("-- publish-core-linux", 1)[0]
-        self.assertIn("nvidia: ", gpu)
-        self.assertIn("amd: ", gpu)
-        self.assertIn("would launch nvidia", gpu)
-        self.assertIn("would launch amd", gpu)
-        # releases rent nothing (2026-10-08): the Ada and AMD columns go through
-        # lq to the boxes we hold; the Hopper column is skipped with no Hopper box
-        self.assertEqual(gpu.count("--plugin"), 2 * len(release.PLUGIN_PACKAGES))
-        self.assertEqual(gpu.count("tools/release_lq_smoke.py"), 2)
-        self.assertNotIn("--rent", gpu)
-        self.assertIn("--box nv", gpu)
-        self.assertIn("--box amd", gpu)
-        self.assertIn("no Hopper box held", gpu)
-        self.assertNotIn("column.json", gpu)
-        self.assertNotIn("--ref-column", gpu)
-        self.assertNotIn("-- linux-joint-diff", out.stdout)
-        self.assertNotIn("-- release-check", out.stdout)
-        # the default route is GitHub's free runners for either layout (2026-10-26); no box is rented to build
-        self.assertNotIn("gemm_remote_leg.sh", out.stdout.split("-- linux-builds", 1)[1].split("-- ", 1)[0])
-        route = ("release_linux_build.sh" if release.default_build_backend(release.git("rev-parse", "HEAD")) == "cpu-box"
-                 else "release_github_build.py run")
-        for name in ("cuda-sm_89", "cuda-sm_80", "hip-gfx942"):
-            if name in legs:
-                self.assertIn(route, out.stdout)
-        if not any(n in legs for n in ("cuda-", "hip-")):
-            self.assertIn("no build leg", out.stdout)
-        self.assertIn("pack-linux-wheel", out.stdout)
-        self.assertIn("release_lq_smoke.py", out.stdout)   # runs release_wheel_smoke.sh --local on the held box
-        self.assertIn("--publish", out.stdout)
-        self.assertFalse(self.state.exists())
+    # The dry runs of the old step graph through the command line (dry_run, dry_run_raw and the four
+    # test_dry_run_* cases) are gone with that command line (lane old-python-release, 2026-12-08): `tools/release.py`
+    # runs tools/release_capi.py, the release of the C library and the Python adapter; the old graph built and packed
+    # the old Python package. The cases above test the old Release class in-process until it is deleted with the old
+    # package (last commit holding the dry-run cases: 78147d0095).
 
 
 if __name__ == "__main__":

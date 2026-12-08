@@ -232,23 +232,7 @@ def test_private_r2_fetch_binds_content_hash_without_network(tmp_path, monkeypat
         A.fetch_bundle(expected, tmp_path / "bad")
 
 
-def test_all_eight_pypi_publishers_require_real_ledger_guard_and_exact_bytes():
-    workflow = yaml.safe_load((A.ROOT / ".github/workflows/release-provenance.yml").read_text())
-    jobs = workflow["jobs"]
-    guard = jobs["ledger_admission"]
-    assert guard["needs"] == "validate_inputs"
-    # Andrew 2026-10-26: CI never reads R2; the ledger is admitted on the release Mac before dispatch,
-    # and the guard job records that admission (no storage credentials in CI).
-    assert any("ledger admitted on the release Mac" in step.get("run", "") for step in guard["steps"])
-    assert "secrets.R2_" not in json.dumps(guard)
-    count = 0
-    for job in jobs.values():
-        steps = job.get("steps", [])
-        for i, step in enumerate(steps):
-            if "pypa/gh-action-pypi-publish@" not in step.get("uses", ""):
-                continue
-            count += 1
-            assert "ledger_admission" in job["needs"]
-            assert "needs.ledger_admission.result == 'success'" in job["if"]
-            assert "publication bytes admitted on the release Mac" in steps[i - 1]["run"]
-    assert count == 8
+# test_all_eight_pypi_publishers_require_real_ledger_guard_and_exact_bytes read the OLD release-provenance.yml (its
+# ledger_admission job and eight publishers); the workflow publishes the C library's release since 2026-12-08 (lane
+# old-python-release; its graph is tested in tools/test_gpu_release_projects.py PublishingGraph). The case is at
+# 78147d0095.

@@ -1,0 +1,834 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE RELEASED PYTHON WHEELS: the core's C library and the Python adapter over it (lane old-python-release,
+2026-12-08; Andrew: "MOVE EVERYTHING ... from old python into mojo core", "DO NOT USE OLD PYTHON ONLY CODE").
+
+What users install is the generated Python adapter (python_capi/mojolearn_capi, installed as the import package
+`mojolearn`) with the core libraries of capi/mojolearn_core.h beside it (tools/ops/capi_build.sh, one library per column
+and mode). Nothing of the old package (bindings/mojolearn, its _mojolearn_* doors, identity tables or merged indexes) is
+read, packed or allowed: `audit` refuses a wheel that carries any of it.
+
+    capi_wheel.py pack --platform linux|macos --libs DIR --out DIR [--runtime-dir DIR] [--modes identical,fast]
+                       [--version V] [--patchelf PATH]
+        the wheels of one platform from the libraries in DIR (build/capi of tools/ops/capi_build.sh):
+          macos  mojolearn          the adapter, libmojolearn_core (CPU column) and libmojolearn_core_metal_<mode>
+          linux  mojolearn-core     the adapter and libmojolearn_core (CPU column)
+                 mojolearn-nvidia   libmojolearn_core_sm_80_<mode>, libmojolearn_core_sm_89_<mode> (requires the core)
+                 mojolearn-amd      libmojolearn_core_gfx942_<mode> (requires the core)
+                 mojolearn          file-free: requires mojolearn-core, mojolearn-nvidia and mojolearn-amd
+        (the same four PyPI projects and Trusted Publisher environments the old package used; `pip install mojolearn`
+        installs every column, `pip install mojolearn-nvidia` the core and NVIDIA). Every library lands in
+        mojolearn/lib/, where the adapter loads it (python_capi/mojolearn_capi/_runtime.py `_load`), with its runtime
+        closure (the Mojo runtime libraries and, on Linux, the archive codecs the core opens by name), RUNPATH `$ORIGIN`
+        (Linux, patchelf) or LC_RPATH `@loader_path` (macOS, install_name_tool + an ad-hoc re-sign), and
+        mojolearn/lib/columns.json naming each library's column. Writes SHA256SUMS beside the wheels.
+    capi_wheel.py audit WHEEL... [--version V] [--json PATH]
+        RECORD (every file once, its sha256 and size), METADATA (project, version, Requires-Python), WHEEL (tag,
+        Root-Is-Purelib), the adapter's version, columns.json against lib/, every core library's dependencies closed
+        within the audited wheels (system and GPU-driver libraries excepted; no libpython; no absolute RUNPATH), the
+        PyPI file limit, and NOTHING of the old package. Pure Python: runs anywhere.
+    capi_wheel.py smoke --wheels DIR --out DIR [--column NAME]... [--python PY] [--verify-must-pass]
+        the INSTALLED wheels: a fresh venv, `pip install --no-index --find-links DIR mojolearn`, then per column
+        (MOJOLEARN_LIB_NAME; default the CPU column) `import mojolearn` and `python -m mojolearn verify --quick
+        --json-out` (the core verify through the adapter; lane verify-in-core owns what it runs), from a directory
+        outside the checkout with no MOJOLEARN_LIB_DIR, PYTHONPATH or MOJOLEARN_RUNTIME_LIB_DIR. smoke.json per column.
+    capi_wheel.py published --version V --manifest SHA256SUMS --out DIR [--index-url URL]
+        after a publish: each wheel the manifest names downloaded by its own platform tag (no deps), sha256 equal to
+        the manifest; then `pip install mojolearn==V` in a fresh venv, `import mojolearn`, `verify --quick` (CPU).
+
+PARALLEL PLAN (AGENTS.md hard rules): the wheels of `pack` are independent units, written at once (one thread per
+wheel, workers = min(wheels, cores)); `audit` reads every wheel at once the same way; `smoke` runs the CPU columns at
+once (one process each, workers = min(columns, cores)) and the columns of one GPU one after another (they share the
+device: running them together measures nothing and can exhaust its memory); `published` downloads every file at once.
+"""
+
+import argparse
+import base64
+import concurrent.futures
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
+PYPROJECT = ROOT / "python_capi" / "pyproject.toml"
+README = ROOT / "README.md"
+LICENSES = (ROOT / "LICENSE", ROOT / "NOTICE")
+IMPORT = "mojolearn"
+LIBDIR = IMPORT + "/lib"
+
+# the platform tags. Linux: the glibc of the build box's image (runpod/base ubuntu 22.04: glibc 2.35, the tag the old
+# split wheels measured with auditwheel); macOS: the minimum capi_build.sh links for (-platform_version macos 11.0).
+PLATFORM_TAG = {"linux": "manylinux_2_35_x86_64", "macos": "macosx_11_0_arm64"}
+EXT = {"linux": ".so", "macos": ".dylib"}
+
+# the core libraries (capi_build.sh names): the CPU column, and one per GPU target and mode
+LIB_RE = re.compile(r"^libmojolearn_core(?:_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?\.(so|dylib)$")
+GPU_TARGETS = {"macos": ("metal",), "linux": ("sm_80", "sm_89", "gfx942")}
+VENDOR_OF = {"metal": "metal", "sm_80": "cuda", "sm_89": "cuda", "gfx942": "hip"}
+
+# the projects of each platform: (project, role, the targets whose libraries it carries). The four Linux projects and
+# their Trusted Publisher environments are the old package's (pypi, pypi-core, pypi-nvidia, pypi-amd): the order of
+# publication is core, then the vendors, then the file-free mojolearn.
+PROJECTS = {
+    "macos": (("mojolearn", "full", ("host", "metal")),),
+    "linux": (("mojolearn-core", "core", ("host",)),
+              ("mojolearn-nvidia", "nvidia", ("sm_80", "sm_89")),
+              ("mojolearn-amd", "amd", ("gfx942",)),
+              ("mojolearn", "meta", ())),
+}
+PUBLISH_ORDER = ("mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "mojolearn")
+ENVIRONMENT_SUFFIX = {"mojolearn": "", "mojolearn-core": "-core", "mojolearn-nvidia": "-nvidia", "mojolearn-amd": "-amd"}
+
+# the Mojo runtime libraries the adapter opens first by full path (_runtime.py `_load`), and the archive codecs the core
+# opens BY NAME on Linux (core/native_archive_codec.mojo, core/native_archive_write.mojo): DT_NEEDED cannot find those,
+# so they are closure roots when the runtime directory holds them (else the system's are used)
+RUNTIME_ROOTS = ("libKGENCompilerRTShared", "libAsyncRTMojoBindings")
+LINUX_CODECS = ("libz.so.1", "libbz2.so.1.0", "liblzma.so.5", "libzstd.so.1")
+SYSTEM_PREFIXES = ("libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", "libstdc++.so", "libgcc_s.so",
+                   "ld-linux", "libutil.so", "libresolv.so")
+# the GPU driver's own libraries: never shipped (they belong to the installed driver)
+DRIVER_PREFIXES = ("libcuda.so", "libnvidia-", "libcudart", "libnvrtc", "libnvptxcompiler", "libamdhip64.so",
+                   "libhsa-runtime64.so", "libhsakmt", "libdrm", "libhiprtc", "libamd_comgr", "librocm")
+MACOS_SYSTEM = ("/usr/lib/", "/System/")
+
+# what the old package shipped and the new wheels must never carry (audit): its compiled doors, their merged
+# indexes, the per-vendor binding trees, the identity tables, its diagnostics module and its .libs closure
+OLD_PACKAGE = re.compile(r"(^|/)(_mojolearn_[A-Za-z0-9_]*\.(so|dylib)|_mojolearn_merged\.json|identity_columns/|"
+                         r"verify_reference/|reference_cards/|\.libs/|\.dylibs/|mojolearn_diagnostics\.py|"
+                         r"gpu_plugin\.json|_backend\.py|_verify[A-Za-z0-9_]*\.py)|^mojolearn/(host|cuda|hip|identical)/")
+
+# PyPI's per-file limits: the values PyPI granted (packaging/pypi_limits.json, else the old tree's copy)
+DEFAULT_FILE_LIMIT = 100 * 1024 * 1024
+
+
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def record_hash(data):
+    return "sha256=" + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
+
+
+def workers(units):
+    return max(1, min(units, os.cpu_count() or 1))
+
+
+def file_limits():
+    for path in (ROOT / "packaging" / "pypi_limits.json", ROOT / "bindings" / "pypi_limits.json"):
+        if path.is_file():
+            doc = json.loads(path.read_text())
+            default = int(doc.get("defaults", {}).get("file_bytes", DEFAULT_FILE_LIMIT))
+            return default, {k: int(v.get("file_bytes", default)) for k, v in doc.get("projects", {}).items()}
+    return DEFAULT_FILE_LIMIT, {}
+
+
+def pyproject():
+    """The project table of python_capi/pyproject.toml (the one place for name, summary, extras, URLs, classifiers)."""
+    try:
+        import tomllib
+    except ImportError:  # Python 3.10
+        try:
+            import tomli as tomllib
+        except ImportError:
+            raise SystemExit("capi_wheel: needs Python 3.11+ (tomllib) or tomli; run it with `pixi run python3`")
+    return tomllib.loads(PYPROJECT.read_text())["project"]
+
+
+def adapter_version():
+    found = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", (ADAPTER / "_generated_constants.py").read_text(), re.M)
+    if not found:
+        raise SystemExit("capi_wheel: python_capi/mojolearn_capi/_generated_constants.py has no __version__")
+    return found.group(1)
+
+
+def adapter_files():
+    """The adapter's own modules (the generated and the hand-written ones): every .py of python_capi/mojolearn_capi."""
+    return sorted(p for p in ADAPTER.glob("*.py") if p.is_file())
+
+
+# ---------------------------------------------------------------- dependency readers (pure Python: run anywhere)
+
+DT_NULL, DT_NEEDED, DT_RPATH, DT_RUNPATH = 0, 1, 15, 29
+
+
+def elf_dynamic(data):
+    """(needed, runpath) of an ELF64 little-endian image (bytes)."""
+    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+        raise ValueError("not an ELF64 little-endian file")
+    e_shoff = struct.unpack_from("<Q", data, 0x28)[0]
+    e_shentsize, e_shnum = struct.unpack_from("<HH", data, 0x3A)
+    secs = []
+    for i in range(e_shnum):
+        (_n, sh_type, _f, _a, sh_offset, sh_size, sh_link, _i, _al, _es) = struct.unpack_from(
+            "<IIQQQQIIQQ", data, e_shoff + i * e_shentsize)
+        secs.append((sh_type, sh_offset, sh_size, sh_link))
+    dyn = [s for s in secs if s[0] == 6]
+    if not dyn:
+        return [], []
+    _t, off, size, link = dyn[0]
+    strs = data[secs[link][1]:secs[link][1] + secs[link][2]]
+    needed, paths = [], []
+    for i in range(size // 16):
+        tag, val = struct.unpack_from("<qQ", data, off + i * 16)
+        if tag == DT_NULL:
+            break
+        if tag in (DT_NEEDED, DT_RUNPATH, DT_RPATH):
+            text = strs[val:strs.index(b"\0", val)].decode()
+            if tag == DT_NEEDED:
+                needed.append(text)
+            else:
+                paths += [p for p in text.split(":") if p]
+    return needed, paths
+
+
+LC_REQ_DYLD = 0x80000000
+LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_RPATH = 0xC, 0x18 | LC_REQ_DYLD, 0x1F | LC_REQ_DYLD, 0x1C | LC_REQ_DYLD
+
+
+def macho_dynamic(data):
+    """(dylibs, rpaths) of a 64-bit Mach-O image (bytes); a fat image is read at its arm64 slice."""
+    magic = struct.unpack_from("<I", data, 0)[0]
+    if magic in (0xBEBAFECA,):  # fat, big-endian header
+        n = struct.unpack_from(">I", data, 4)[0]
+        for i in range(n):
+            cputype, _s, offset, size, _a = struct.unpack_from(">iiIII", data, 8 + 20 * i)
+            if cputype == 0x0100000C:  # arm64
+                return macho_dynamic(data[offset:offset + size])
+        raise ValueError("fat Mach-O without an arm64 slice")
+    if magic != 0xFEEDFACF:
+        raise ValueError("not a 64-bit Mach-O file")
+    ncmds = struct.unpack_from("<I", data, 16)[0]
+    off, dylibs, rpaths = 32, [], []
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, off)
+        if cmd in (LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_RPATH):
+            name_off = struct.unpack_from("<I", data, off + 8)[0]
+            raw = data[off + name_off:off + size]
+            text = raw[:raw.index(b"\0")].decode()
+            (rpaths if cmd == LC_RPATH else dylibs).append(text)
+        off += size
+    return dylibs, rpaths
+
+
+def dependencies(platform, data):
+    """(names it needs, its search paths): basenames for every non-system dependency, with the system ones marked."""
+    if platform == "linux":
+        return elf_dynamic(data)
+    dylibs, rpaths = macho_dynamic(data)
+    return dylibs, rpaths
+
+
+def classify(platform, name):
+    if platform == "linux":
+        if name.startswith(SYSTEM_PREFIXES):
+            return "system"
+        if name.startswith(DRIVER_PREFIXES):
+            return "driver"
+        return "bundle"
+    if name.startswith(MACOS_SYSTEM):
+        return "system"
+    return "bundle"
+
+
+def basename(platform, name):
+    return name.rsplit("/", 1)[-1] if platform == "macos" else name
+
+
+# ---------------------------------------------------------------- pack
+
+def core_libraries(platform, libs, modes):
+    """{target: [Path]} of the core libraries in `libs` for this platform, every required one present."""
+    ext = EXT[platform]
+    found = {}
+    for p in sorted(libs.iterdir()):
+        m = LIB_RE.match(p.name)
+        if not m or not p.name.endswith(ext):
+            continue
+        target, mode = m.group(1) or "host", m.group(2) or "identical"
+        if target != "host" and target not in GPU_TARGETS[platform]:
+            continue
+        if mode not in modes:
+            continue
+        found.setdefault(target, []).append(p)
+    missing = []
+    if "host" not in found:
+        missing.append("libmojolearn_core" + ext)
+    for target in GPU_TARGETS[platform]:
+        for mode in modes:
+            name = "libmojolearn_core_%s_%s%s" % (target, mode, ext)
+            if not (libs / name).is_file():
+                missing.append(name)
+    if missing:
+        raise SystemExit("capi_wheel: %s has no %s (tools/ops/capi_build.sh --target T --mode M builds each)"
+                         % (libs, ", ".join(missing)))
+    return found
+
+
+def closure(platform, roots, runtime_dir, already=()):
+    """The runtime libraries the `roots` need, walked to the end: {basename: Path in runtime_dir}. A dependency that is
+    neither system, driver, already shipped nor in runtime_dir fails the pack (the build box would find it through its
+    own RUNPATH and hide the gap; every user's machine would not)."""
+    staged, unresolved, queue, seen = {}, [], list(roots), set(already)
+    while queue:
+        frontier, queue = queue, []
+        for path in frontier:
+            needed, _paths = dependencies(platform, path.read_bytes())
+            for dep in needed:
+                if classify(platform, dep) != "bundle":
+                    continue
+                name = basename(platform, dep)
+                if name in seen or LIB_RE.match(name):
+                    continue
+                src = runtime_dir / name if runtime_dir else None
+                if src is None or not src.is_file():
+                    unresolved.append("%s -> %s" % (path.name, dep))
+                    continue
+                seen.add(name)
+                staged[name] = src.resolve()
+                queue.append(src.resolve())
+    if unresolved:
+        raise SystemExit("capi_wheel: dependencies neither system, driver nor in the runtime directory %s:\n  %s"
+                         % (runtime_dir, "\n  ".join(unresolved)))
+    return staged
+
+
+def relocate(platform, src, dst, tools):
+    """Copy `src` to `dst` and point its library search at its own directory: RUNPATH $ORIGIN (Linux) or LC_RPATH
+    @loader_path in place of every absolute one (macOS, then an ad-hoc re-sign: arm64 refuses an image whose
+    signature no longer matches)."""
+    shutil.copyfile(src, dst)
+    data = dst.read_bytes()
+    if platform == "linux":
+        _needed, paths = elf_dynamic(data)
+        if paths != ["$ORIGIN"]:
+            if not tools.get("patchelf"):
+                raise SystemExit("capi_wheel: %s has RUNPATH %s; --patchelf (pip install patchelf) sets $ORIGIN"
+                                 % (src.name, ":".join(paths) or "(none)"))
+            subprocess.run([tools["patchelf"], "--set-rpath", "$ORIGIN", str(dst)], check=True)
+        return
+    _dylibs, rpaths = macho_dynamic(data)
+    changed = False
+    for rp in rpaths:
+        if rp.startswith("/"):
+            subprocess.run(["install_name_tool", "-delete_rpath", rp, str(dst)], check=True)
+            changed = True
+    if "@loader_path" not in rpaths:
+        subprocess.run(["install_name_tool", "-add_rpath", "@loader_path", str(dst)], check=True)
+        changed = True
+    if changed:
+        subprocess.run(["codesign", "--force", "--sign", "-", str(dst)], check=True)
+
+
+def metadata(project, version, role, meta, requires, extras):
+    lines = ["Metadata-Version: 2.1", "Name: " + project, "Version: " + version,
+             "Summary: " + meta["description"]]
+    for a in meta.get("authors", []):
+        lines.append("Author: " + a["name"])
+    for a in meta.get("maintainers", []):
+        lines.append("Maintainer: " + a["name"])
+    lic = meta.get("license", {})
+    lines.append("License: " + (lic.get("text", "") if isinstance(lic, dict) else str(lic)))
+    for label, url in meta.get("urls", {}).items():
+        lines.append("Project-URL: %s, %s" % (label, url))
+    for c in meta.get("classifiers", []):
+        lines.append("Classifier: " + c)
+    lines.append("Requires-Python: " + meta["requires-python"])
+    for r in requires:
+        lines.append("Requires-Dist: " + r)
+    for extra, reqs in extras.items():
+        lines.append("Provides-Extra: " + extra)
+        for r in reqs:
+            lines.append('Requires-Dist: %s; extra == "%s"' % (r, extra))
+    lines.append("Description-Content-Type: text/markdown")
+    body = README.read_text() if README.is_file() else meta["description"]
+    return ("\n".join(lines) + "\n\n" + body).encode()
+
+
+def write_wheel(out, project, version, tag, files, meta_text, entry_points):
+    """A wheel from {arcname: bytes}: deterministic (sorted, fixed time, fixed modes), RECORD last."""
+    dist = project.replace("-", "_")
+    info = "%s-%s.dist-info" % (dist, version)
+    entries = dict(files)
+    entries[info + "/METADATA"] = meta_text
+    entries[info + "/WHEEL"] = ("Wheel-Version: 1.0\nGenerator: mojolearn tools/ops/capi_wheel.py\n"
+                                "Root-Is-Purelib: false\nTag: py3-none-%s\n" % tag).encode()
+    if entry_points:
+        entries[info + "/entry_points.txt"] = entry_points.encode()
+    for lic in LICENSES:
+        if lic.is_file():
+            entries[info + "/licenses/" + lic.name] = lic.read_bytes()
+    record = io.StringIO()
+    for name in sorted(entries):
+        record.write("%s,%s,%d\n" % (name, record_hash(entries[name]), len(entries[name])))
+    record.write(info + "/RECORD,,\n")
+    entries[info + "/RECORD"] = record.getvalue().encode()
+    path = out / ("%s-%s-py3-none-%s.whl" % (dist, version, tag))
+    order = sorted(n for n in entries if not n.startswith(info)) + sorted(n for n in entries if n.startswith(info)
+                                                                         and not n.endswith("/RECORD"))
+    order.append(info + "/RECORD")
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name in order:
+            zi = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            executable = name.endswith((".so", ".dylib")) or ".so." in name
+            zi.external_attr = ((0o100755 if executable else 0o100644) << 16)
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(zi, entries[name])
+    return path
+
+
+def pack(args):
+    platform = args.platform
+    libs = Path(args.libs).resolve()
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    modes = tuple(m for m in args.modes.split(",") if m)
+    if not modes or set(modes) - {"identical", "fast"}:
+        raise SystemExit("capi_wheel: --modes is identical, fast or both")
+    version = args.version or adapter_version()
+    if version != adapter_version():
+        raise SystemExit("capi_wheel: --version %s but the adapter says %s (regenerate it: tools/ops/gen_adapters.py "
+                         "--lang python)" % (version, adapter_version()))
+    runtime_dir = Path(args.runtime_dir).resolve() if args.runtime_dir else None
+    tools = {"patchelf": args.patchelf or shutil.which("patchelf")}
+    meta = pyproject()
+    if meta["name"] != "mojolearn":
+        raise SystemExit("capi_wheel: python_capi/pyproject.toml names %r, not mojolearn" % meta["name"])
+    found = core_libraries(platform, libs, modes)
+    tag = PLATFORM_TAG[platform]
+    stage = Path(tempfile.mkdtemp(prefix="capi-wheel-", dir=str(out)))
+    try:
+        # the closure: the host library's runtime goes with the package (core / full); what a vendor library needs
+        # beyond it goes with that vendor
+        roots = {t: ps for t, ps in found.items()}
+        extra_roots = []
+        if runtime_dir:
+            extra_roots = [runtime_dir / (r + EXT[platform]) for r in RUNTIME_ROOTS
+                           if (runtime_dir / (r + EXT[platform])).is_file()]
+            if platform == "linux":
+                extra_roots += [runtime_dir / c for c in LINUX_CODECS if (runtime_dir / c).is_file()]
+        package_targets = PROJECTS[platform][0][2]
+        base_roots = [p for t in package_targets for p in roots.get(t, [])]
+        base = closure(platform, base_roots + extra_roots, runtime_dir)
+        for r in extra_roots:
+            base.setdefault(r.name, r.resolve())
+        per_project, columns = {}, []
+        for project, role, targets in PROJECTS[platform]:
+            files = {}
+            if role in ("full", "core"):
+                for p in adapter_files():
+                    files[IMPORT + "/" + p.name] = p.read_bytes()
+                for name, src in sorted(base.items()):
+                    dst = stage / name
+                    relocate(platform, src, dst, tools)
+                    files[LIBDIR + "/" + name] = dst.read_bytes()
+            mine = [p for t in targets for p in roots.get(t, [])]
+            if role not in ("full", "core") and mine:
+                for name, src in sorted(closure(platform, mine, runtime_dir, already=base).items()):
+                    dst = stage / name
+                    relocate(platform, src, dst, tools)
+                    files[LIBDIR + "/" + name] = dst.read_bytes()
+            for p in mine:
+                dst = stage / p.name
+                relocate(platform, p, dst, tools)
+                data = dst.read_bytes()
+                files[LIBDIR + "/" + p.name] = data
+                m = LIB_RE.match(p.name)
+                target = m.group(1) or "host"
+                columns.append({"library": p.name[3:].rsplit(".", 1)[0], "file": p.name, "project": project,
+                                "target": target, "vendor": "cpu" if target == "host" else VENDOR_OF[target],
+                                "numeric_mode": m.group(2) or "identical", "sha256": sha256_bytes(data)})
+            per_project[project] = (role, files)
+        # columns.json: every core library of the platform, in the package's wheel (the vendor wheels' libraries are
+        # listed there too: the index is the platform's, installed with the package)
+        columns_doc = json.dumps({"schema": "mojolearn.capi-columns.v1", "version": version, "platform": platform,
+                                  "columns": sorted(columns, key=lambda c: c["file"])}, indent=1, sort_keys=True)
+        per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/columns.json"] = (columns_doc + "\n").encode()
+        extras = {k: v for k, v in meta.get("optional-dependencies", {}).items()}
+        script = "[console_scripts]\nmojolearn = mojolearn.__main__:main\n"
+
+        def one(item):
+            project, (role, files) = item
+            requires = []
+            if role in ("nvidia", "amd"):
+                requires = ["mojolearn-core==" + version]
+            elif role == "meta":
+                requires = ["mojolearn-core==" + version, "mojolearn-nvidia==" + version, "mojolearn-amd==" + version]
+            text = metadata(project, version, role, meta, requires, extras if role in ("full", "core") else {})
+            return write_wheel(out, project, version, tag, files, text, script if role in ("full", "core") else "")
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(per_project))) as pool:
+            wheels = list(pool.map(one, sorted(per_project.items())))
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    sums = out / "SHA256SUMS"
+    lines = {}
+    if sums.is_file():
+        for line in sums.read_text().splitlines():
+            if line.strip():
+                h, n = line.split(None, 1)
+                lines[n.strip()] = h
+    for w in wheels:
+        lines[w.name] = sha256_file(w)
+    sums.write_text("".join("%s  %s\n" % (lines[n], n) for n in sorted(lines)))
+    for w in wheels:
+        print("capi_wheel: %s %s (%d bytes)" % (lines[w.name], w.name, w.stat().st_size))
+    return 0
+
+
+# ---------------------------------------------------------------- audit
+
+WHEEL_NAME = re.compile(r"^(?P<dist>[A-Za-z0-9_]+)-(?P<version>[^-]+)-py3-none-(?P<plat>[A-Za-z0-9_.]+)\.whl$")
+
+
+def audit_one(path, version):
+    """The problems of one wheel (a list of strings) and what it ships: (problems, info)."""
+    problems = []
+    m = WHEEL_NAME.match(path.name)
+    if not m:
+        return ["%s: not a py3-none-<platform> wheel name" % path.name], {}
+    dist, wver, plat = m.group("dist"), m.group("version"), m.group("plat")
+    project = dist.replace("_", "-")
+    platform = "macos" if plat.startswith("macosx") else "linux" if "linux" in plat else None
+    if platform is None or PLATFORM_TAG[platform] != plat:
+        problems.append("%s: platform tag %s is not one this release writes (%s)" % (path.name, plat,
+                                                                                    ", ".join(PLATFORM_TAG.values())))
+        platform = platform or "linux"
+    if version and wver != version:
+        problems.append("%s: version %s, the release is %s" % (path.name, wver, version))
+    roles = {p: r for p, r, _t in PROJECTS[platform]}
+    if project not in roles:
+        problems.append("%s: project %s is not one of %s" % (path.name, project, ", ".join(roles)))
+    role = roles.get(project, "?")
+    info_dir = "%s-%s.dist-info/" % (dist, wver)
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        data = {n: z.read(n) for n in names}
+    # RECORD: every file once, hash and size; nothing outside it
+    record = data.get(info_dir + "RECORD")
+    if record is None:
+        problems.append("%s: no RECORD" % path.name)
+    else:
+        listed = {}
+        for row in record.decode().splitlines():
+            if not row.strip():
+                continue
+            name, digest, size = row.rsplit(",", 2)
+            if name in listed:
+                problems.append("%s: RECORD lists %s twice" % (path.name, name))
+            listed[name] = (digest, size)
+        for n in names:
+            if n.endswith("/"):
+                continue
+            if n not in listed:
+                problems.append("%s: %s is not in RECORD" % (path.name, n))
+            elif n != info_dir + "RECORD":
+                digest, size = listed[n]
+                if digest != record_hash(data[n]) or size != str(len(data[n])):
+                    problems.append("%s: RECORD hash or size of %s does not match its bytes" % (path.name, n))
+        for n in listed:
+            if n not in data:
+                problems.append("%s: RECORD lists %s, which the wheel does not hold" % (path.name, n))
+    # METADATA and WHEEL
+    meta = data.get(info_dir + "METADATA", b"").decode()
+    head = dict(line.split(": ", 1) for line in meta.split("\n\n", 1)[0].splitlines() if ": " in line)
+    if head.get("Name") != project or head.get("Version") != wver:
+        problems.append("%s: METADATA says %s %s" % (path.name, head.get("Name"), head.get("Version")))
+    if head.get("Requires-Python") != ">=3.10":
+        problems.append("%s: Requires-Python %r" % (path.name, head.get("Requires-Python")))
+    wheel = data.get(info_dir + "WHEEL", b"").decode()
+    if "Root-Is-Purelib: false" not in wheel or ("Tag: py3-none-%s" % plat) not in wheel:
+        problems.append("%s: WHEEL does not say Root-Is-Purelib false and Tag py3-none-%s" % (path.name, plat))
+    requires = [line.split(": ", 1)[1] for line in meta.split("\n\n", 1)[0].splitlines()
+                if line.startswith("Requires-Dist: ") and "extra ==" not in line]
+    want = {"nvidia": ["mojolearn-core==" + wver], "amd": ["mojolearn-core==" + wver],
+            "meta": ["mojolearn-core==" + wver, "mojolearn-nvidia==" + wver, "mojolearn-amd==" + wver]}.get(role, [])
+    if sorted(requires) != sorted(want):
+        problems.append("%s: Requires-Dist %s, expected %s" % (path.name, requires, want))
+    # contents: the package and the libraries only; nothing of the old package
+    allowed_py = {IMPORT + "/" + p.name for p in adapter_files()}
+    payload = [n for n in names if not n.startswith(info_dir) and not n.endswith("/")]
+    if role == "meta" and payload:
+        problems.append("%s: the file-free mojolearn carries %s" % (path.name, ", ".join(payload[:5])))
+    libs = {}
+    for n in payload:
+        if OLD_PACKAGE.search(n):
+            problems.append("%s: %s belongs to the old Python package" % (path.name, n))
+        elif n.endswith(".py"):
+            if n not in allowed_py:
+                problems.append("%s: %s is not a module of the adapter (python_capi/mojolearn_capi)" % (path.name, n))
+            elif role not in ("full", "core"):
+                problems.append("%s: a vendor wheel carries the module %s" % (path.name, n))
+        elif n.startswith(LIBDIR + "/"):
+            libs[n[len(LIBDIR) + 1:]] = data[n]
+        else:
+            problems.append("%s: %s is outside mojolearn/ and mojolearn/lib/" % (path.name, n))
+    if role in ("full", "core"):
+        missing = allowed_py - set(payload)
+        if missing:
+            problems.append("%s: the adapter's %s missing" % (path.name, ", ".join(sorted(missing))))
+        consts = data.get(IMPORT + "/_generated_constants.py", b"").decode()
+        found = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", consts, re.M)
+        if not found or found.group(1) != wver:
+            problems.append("%s: the adapter's __version__ is %s, the wheel %s"
+                            % (path.name, found.group(1) if found else None, wver))
+    limit_default, limits = file_limits()
+    limit = limits.get(project, limit_default)
+    if path.stat().st_size > limit:
+        problems.append("%s: %d bytes, over PyPI's %d for %s" % (path.name, path.stat().st_size, limit, project))
+    return problems, {"project": project, "role": role, "platform": platform, "libs": libs,
+                      "columns": data.get(LIBDIR + "/columns.json"), "sha256": sha256_file(path)}
+
+
+def audit_set(infos):
+    """Across the wheels of one platform: every core library's bundle dependencies are shipped, no libpython, no
+    absolute search path, and columns.json names exactly the core libraries shipped, with their bytes."""
+    problems = []
+    for platform in sorted({i["platform"] for i in infos}):
+        group = [i for i in infos if i["platform"] == platform]
+        shipped = {}
+        for i in group:
+            shipped.update(i["libs"])
+        for name, data in sorted(shipped.items()):
+            if name == "columns.json":
+                continue
+            try:
+                needed, paths = dependencies(platform, data)
+            except ValueError as e:
+                problems.append("%s: %s" % (name, e))
+                continue
+            for dep in needed:
+                base = basename(platform, dep)
+                if "python" in base.lower():
+                    problems.append("%s links %s (the core holds no Python)" % (name, dep))
+                elif classify(platform, dep) == "bundle" and base not in shipped:
+                    problems.append("%s needs %s, which no audited %s wheel ships" % (name, dep, platform))
+            for p in paths:
+                if p.startswith("/"):
+                    problems.append("%s searches the absolute path %s" % (name, p))
+        cores = {n for n in shipped if LIB_RE.match(n)}
+        docs = [i["columns"] for i in group if i["columns"]]
+        if len(docs) != 1:
+            problems.append("%s: %d columns.json (one, in the package's wheel)" % (platform, len(docs)))
+            continue
+        doc = json.loads(docs[0])
+        listed = {c["file"]: c["sha256"] for c in doc.get("columns", [])}
+        if set(listed) != cores:
+            problems.append("%s: columns.json lists %s, the wheels ship %s" % (platform, sorted(listed), sorted(cores)))
+        for n in cores & set(listed):
+            if listed[n] != sha256_bytes(shipped[n]):
+                problems.append("%s: columns.json sha256 of %s is not its bytes" % (platform, n))
+        roles = {i["role"] for i in group}
+        want = {r for _p, r, _t in PROJECTS[platform]}
+        if roles != want:
+            problems.append("%s: audited %s, a release ships %s" % (platform, sorted(roles), sorted(want)))
+    return problems
+
+
+def audit(args):
+    wheels = [Path(w).resolve() for w in args.wheels]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(wheels))) as pool:
+        results = list(pool.map(lambda w: audit_one(w, args.version), wheels))
+    problems = [p for ps, _i in results for p in ps]
+    infos = [i for _ps, i in results if i]
+    problems += audit_set(infos)
+    report = {"schema": "mojolearn.capi-wheel-audit.v1", "version": args.version,
+              "wheels": [{"file": w.name, "sha256": i.get("sha256"), "project": i.get("project")}
+                         for w, (_p, i) in zip(wheels, results)],
+              "problems": problems, "passed": not problems}
+    if args.json:
+        Path(args.json).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    for p in problems:
+        print("capi_wheel audit: " + p)
+    print("capi_wheel audit: %s (%d wheels, %d problems)" % ("PASS" if not problems else "FAIL", len(wheels),
+                                                             len(problems)))
+    return 0 if not problems else 1
+
+
+# ---------------------------------------------------------------- smoke (installed wheels)
+
+def clean_env():
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("PYTHONPATH", "MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME",
+                        "PYTHONHOME", "VIRTUAL_ENV")}
+    env["PYTHONNOUSERSITE"] = "1"
+    return env
+
+
+def venv(python, where, wheels_dir, requirement, index_url=None):
+    subprocess.run([python, "-m", "venv", str(where)], check=True)
+    py = where / "bin" / "python"
+    cmd = [str(py), "-m", "pip", "install", "--disable-pip-version-check", "--no-cache-dir", requirement]
+    if wheels_dir:
+        cmd[5:5] = ["--no-index", "--find-links", str(wheels_dir)]
+    if index_url:
+        cmd[5:5] = ["--index-url", index_url]
+    subprocess.run(cmd, check=True, env=clean_env())
+    return py
+
+
+IMPORT_PROBE = ("import json, mojolearn; "
+                "print(json.dumps({'version': mojolearn.__version__, 'file': mojolearn.__file__, "
+                "'column': mojolearn.column(), 'library': mojolearn._runtime.LIBRARY_NAME}, default=str))")
+
+
+def smoke_column(py, column, out, quick=True, verify=True):
+    """One column of the installed package: import, then (verify) the core verify through `python -m mojolearn verify`.
+    A `fast` column is imported only: `fast` is never compared against references (AGENTS.md part 4)."""
+    env = clean_env()
+    if column != "mojolearn_core":
+        env["MOJOLEARN_LIB_NAME"] = column
+    cwd = out  # outside the checkout: the installed package, never python_capi/
+    row = {"column": column}
+    p = subprocess.run([str(py), "-c", IMPORT_PROBE], cwd=cwd, env=env, capture_output=True, text=True)
+    row["import_rc"] = p.returncode
+    (out / ("import-%s.log" % column)).write_text(p.stdout + p.stderr)
+    if p.returncode == 0:
+        row["imported"] = json.loads(p.stdout.strip().splitlines()[-1])
+        if not str(row["imported"].get("file", "")).startswith(str(py.parent.parent)):
+            row["import_rc"] = 99
+            row["why"] = "imported %s, not the venv's package" % row["imported"].get("file")
+    if row["import_rc"] != 0 or not verify:
+        return row
+    report = out / ("verify-%s.json" % column)
+    cmd = [str(py), "-m", "mojolearn", "verify", "--json-out", str(report)] + (["--quick"] if quick else [])
+    with open(out / ("verify-%s.log" % column), "w") as log:
+        v = subprocess.run(cmd, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT)
+    row["verify_rc"] = v.returncode
+    row["verify_report"] = str(report) if report.is_file() else None
+    return row
+
+
+def smoke(args):
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    wheels = Path(args.wheels).resolve()
+    py = venv(args.python, out / "venv", wheels, "mojolearn")
+    columns = args.column or ([] if args.import_column else ["mojolearn_core"])
+    imports = list(args.import_column)
+    cpu = [c for c in columns if c == "mojolearn_core"]
+    gpu = [(c, True) for c in columns if c != "mojolearn_core"] + [(c, False) for c in imports]
+
+    def serial(cols):
+        return [smoke_column(py, c, out, quick=not args.full, verify=v) for c, v in cols]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(cpu) + (1 if gpu else 0))) as pool:
+        futures = [pool.submit(smoke_column, py, c, out, not args.full) for c in cpu]
+        gpu_future = pool.submit(serial, gpu) if gpu else None
+        rows = [f.result() for f in futures] + (gpu_future.result() if gpu_future else [])
+    verified = set(columns)
+    failed = [r for r in rows if r.get("import_rc") != 0
+              or (r["column"] in verified and ((args.verify_must_pass and r.get("verify_rc") != 0)
+                                               or r.get("verify_report") is None))]
+    doc = {"schema": "mojolearn.capi-wheel-smoke.v1", "wheels": sorted(p.name for p in wheels.glob("*.whl")),
+           "sha256": {p.name: sha256_file(p) for p in sorted(wheels.glob("*.whl"))}, "columns": rows,
+           "verify_must_pass": bool(args.verify_must_pass), "passed": not failed}
+    (out / "smoke.json").write_text(json.dumps(doc, indent=1, sort_keys=True, default=str) + "\n")
+    for r in rows:
+        print("capi_wheel smoke: %s import rc=%s verify rc=%s %s" % (r["column"], r.get("import_rc"),
+                                                                    r.get("verify_rc"), r.get("why", "")))
+    print("capi_wheel smoke: %s (%d columns)" % ("PASS" if not failed else "FAIL", len(rows)))
+    return 0 if not failed else 1
+
+
+# ---------------------------------------------------------------- published (after a publish)
+
+def published(args):
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    expected = {}
+    for line in Path(args.manifest).read_text().splitlines():
+        if line.strip():
+            h, n = line.split(None, 1)
+            expected[n.strip()] = h
+    index = args.index_url or "https://pypi.org/simple"
+
+    def fetch(name):
+        m = WHEEL_NAME.match(name)
+        dest = out / "download" / m.group("plat")
+        dest.mkdir(parents=True, exist_ok=True)
+        req = "%s==%s" % (m.group("dist").replace("_", "-"), m.group("version"))
+        p = subprocess.run([args.python, "-m", "pip", "download", "--disable-pip-version-check", "--no-deps",
+                            "--no-cache-dir", "--only-binary", ":all:", "--platform", m.group("plat"),
+                            "--index-url", index, "-d", str(dest), req], capture_output=True, text=True)
+        got = dest / name
+        return {"file": name, "rc": p.returncode, "sha256": sha256_file(got) if got.is_file() else None,
+                "expected": expected[name], "log": (p.stdout + p.stderr)[-2000:]}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(expected))) as pool:
+        rows = list(pool.map(fetch, sorted(expected)))
+    bad = [r for r in rows if r["sha256"] != r["expected"]]
+    install = {}
+    if not bad:
+        try:
+            py = venv(args.python, out / "venv", None, "mojolearn==" + args.version, index_url=index)
+            install = smoke_column(py, "mojolearn_core", out)
+        except subprocess.CalledProcessError as e:
+            install = {"error": str(e)}
+    ok = not bad and install.get("import_rc") == 0 and install.get("verify_rc") == 0
+    doc = {"schema": "mojolearn.capi-published-check.v1", "version": args.version, "index": index,
+           "downloads": rows, "install": install, "passed": ok}
+    (out / "published-report.json").write_text(json.dumps(doc, indent=1, sort_keys=True, default=str) + "\n")
+    for r in bad:
+        print("capi_wheel published: %s sha256 %s, expected %s" % (r["file"], r["sha256"], r["expected"]))
+    print("capi_wheel published: %s" % ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("pack")
+    p.add_argument("--platform", required=True, choices=sorted(PLATFORM_TAG))
+    p.add_argument("--libs", required=True, help="the directory of the built core libraries (build/capi)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--runtime-dir", default="", help="the Mojo runtime libraries (<pixi env>/lib)")
+    p.add_argument("--modes", default="identical,fast")
+    p.add_argument("--version", default="")
+    p.add_argument("--patchelf", default="")
+    a = sub.add_parser("audit")
+    a.add_argument("wheels", nargs="+")
+    a.add_argument("--version", default="")
+    a.add_argument("--json", default="")
+    s = sub.add_parser("smoke")
+    s.add_argument("--wheels", required=True)
+    s.add_argument("--out", required=True)
+    s.add_argument("--column", action="append", default=[],
+                   help="a core library name (mojolearn_core, mojolearn_core_<target>_<mode>) to import and verify; "
+                        "repeatable")
+    s.add_argument("--import-column", action="append", default=[],
+                   help="a core library to import only (a fast column: never compared against references)")
+    s.add_argument("--python", default=sys.executable)
+    s.add_argument("--full", action="store_true", help="verify every lane (default --quick)")
+    s.add_argument("--verify-must-pass", action="store_true",
+                   help="a nonzero verify exit fails the smoke (the release); default: recorded only (a round)")
+    q = sub.add_parser("published")
+    q.add_argument("--version", required=True)
+    q.add_argument("--manifest", required=True)
+    q.add_argument("--out", required=True)
+    q.add_argument("--python", default=sys.executable)
+    q.add_argument("--index-url", default="")
+    args = ap.parse_args(argv)
+    return {"pack": pack, "audit": audit, "smoke": smoke, "published": published}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
