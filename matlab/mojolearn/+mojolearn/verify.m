@@ -18,7 +18,7 @@ if p.Results.tamper
 end
 [names, values] = mojolearn.Model.verify_fields(false, flags);
 columns = {'lane', 'text'; 'kind', 'int64'; 'outcome', 'int64'; 'digest', 'text'; 'expected', 'text'; 'text', 'text'};
-outcomes = {'matched', 'differs', 'owed', 'refused', 'not_on_column'};
+outcomes = {'matched', 'differs', 'owed', 'refused', 'not_on_column', 'unstable'};
 kinds = {'estimator', 'function'};
 t = table();
 for k = 1:size(columns, 1)

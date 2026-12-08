@@ -4,7 +4,7 @@
 \title{Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element)}
 \description{Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).}
 \usage{
-check(estimator, X, ..., method = NULL, fit = NULL, fit_both = FALSE, max_rows = NULL, library = NULL)
+check(estimator, X, ..., method = NULL, fit = NULL, fit_both = FALSE, max_rows = NULL, library = NULL, result_class = NULL)
 }
 \arguments{
 \item{X}{an array (F32/F64/I32/I64).}
@@ -14,6 +14,7 @@ check(estimator, X, ..., method = NULL, fit = NULL, fit_both = FALSE, max_rows =
 \item{fit_both}{With fit: run the same fit once on each side, one estimator of the same class and parameters in each library (this one, and its settings rebuilt by name in the other), and compare what the two fitted models answer (default FALSE).}
 \item{max_rows}{With fit_both: fit both sides on the first max_rows training rows only (default NULL).}
 \item{library}{The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names (default NULL).}
+\item{result_class}{The class name of a result object to check: nothing is compared, the report says why (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}

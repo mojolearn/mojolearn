@@ -1849,10 +1849,10 @@ def _top__qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_qini_a
 _top__qini_auc_score.__name__ = _top__qini_auc_score.__qualname__ = 'qini_auc_score'
 
 _F_check = _Function('check', {}, json_outputs=('value',), dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'fit': ('F32', 'F64', 'I32', 'I64')}, lists={'fit': 'list'})
-_FD_F_check = (None, False, None, None)
+_FD_F_check = (None, False, None, None, None)
 
 
-def check(estimator, X, *, method=_FD_F_check[0], fit=None, fit_both=_FD_F_check[1], max_rows=_FD_F_check[2], library=_FD_F_check[3]):
+def check(estimator, X, *, method=_FD_F_check[0], fit=None, fit_both=_FD_F_check[1], max_rows=_FD_F_check[2], library=_FD_F_check[3], result_class=_FD_F_check[4]):
     """Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This
     library answers on its own column; the other column's library (library=, else the CPU column's library in
     MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON
@@ -1863,7 +1863,7 @@ def check(estimator, X, *, method=_FD_F_check[0], fit=None, fit_both=_FD_F_check
     ----------
     X : array (F32/F64/I32/I64)
     fit : list of arrays (F32/F64/I32/I64), optional
-    estimator : estimator
+    estimator : estimator or None
         A Mojolearn estimator, fitted unless fit is given.
     method : str or None, default=None
         The method to check, for example 'predict', 'predict_proba' or 'transform'. Default: predict when the
@@ -1876,12 +1876,14 @@ def check(estimator, X, *, method=_FD_F_check[0], fit=None, fit_both=_FD_F_check
     library : str or None, default=None
         The other column's core library by path; None: the CPU column's libmojolearn_core in the directory
         MOJOLEARN_LIB_DIR names.
+    result_class : str or None, default=None
+        The class name of a result object to check: nothing is compared, the report says why.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_check, (('X', X), ('fit', fit)), (('estimator', estimator, _REQUIRED), ('method', method, _FD_F_check[0]), ('fit_both', fit_both, _FD_F_check[1]), ('max_rows', max_rows, _FD_F_check[2]), ('library', library, _FD_F_check[3])))
+    return _function_call(_F_check, (('X', X), ('fit', fit)), (('estimator', estimator, _REQUIRED), ('method', method, _FD_F_check[0]), ('fit_both', fit_both, _FD_F_check[1]), ('max_rows', max_rows, _FD_F_check[2]), ('library', library, _FD_F_check[3]), ('result_class', result_class, _FD_F_check[4])))
 
 _F_recipe = _Function('recipe', {'data': 'dict|None', 'fit_params': 'dict|None', 'parameters': 'bool|list|None'}, json_outputs=('value',), dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'y': ('F32', 'F64', 'I32', 'I64'), 'X_test': ('F32', 'F64', 'I32', 'I64')}, json_text=('data', 'fit_params', 'parameters'))
 _FD_F_recipe = (None, None, 'predict', None, False, True, None, None)
@@ -5740,6 +5742,180 @@ def stress_test(positions, scenarios, *, numeric_mode=_FD_F_mcrisk_stress_test[0
     """
     return _function_call(_F_mcrisk_stress_test, (('positions', positions), ('scenarios', scenarios)), (('numeric_mode', numeric_mode, _FD_F_mcrisk_stress_test[0]), ('device', device, _FD_F_mcrisk_stress_test[1])))
 
+_F_adapters_medimage_read_image = _Function('adapters.medimage.read_image', {'source': 'str|list'}, result_class=('MedicalImage', ('array', 'affine', 'spacing', 'orientation', 'slice_axis', 'format', 'header', 'datasets', 'dtype'), ()), texts={'header': 'uint8'})
+_FD_F_adapters_medimage_read_image = (2,)
+
+
+def read_image(source, *, slice_axis=_FD_F_adapters_medimage_read_image[0]):
+    """Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along
+    slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of
+    its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the
+    image and the file's geometry (affine, spacing, orientation).
+
+    Parameters
+    ----------
+    source : str or list
+        A NIfTI file, or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
+    slice_axis : int, default=2
+        For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always
+        read slice by slice.
+
+    Returns
+    -------
+    a tuple of its outputs (array, affine, spacing, orientation, slice_axis, format, header, files, dtype); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_adapters_medimage_read_image, (), (('source', source, _REQUIRED), ('slice_axis', slice_axis, _FD_F_adapters_medimage_read_image[0])))
+
+_F_adapters_medimage_read_mask = _Function('adapters.medimage.read_mask', {'source': 'str|list'}, result_class=('MedicalImage', ('array', 'affine', 'spacing', 'orientation', 'slice_axis', 'format', 'header', 'datasets', 'dtype'), ()), texts={'header': 'uint8'})
+_FD_F_adapters_medimage_read_mask = (2,)
+
+
+def read_mask(source, *, slice_axis=_FD_F_adapters_medimage_read_mask[0]):
+    """Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to
+    classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+
+    Parameters
+    ----------
+    source : str or list
+        A NIfTI file or a DICOM series, as for read_image.
+    slice_axis : int, default=2
+        As for read_image; use the same value as for the images.
+
+    Returns
+    -------
+    a tuple of its outputs (array, affine, spacing, orientation, slice_axis, format, header, files, dtype); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_adapters_medimage_read_mask, (), (('source', source, _REQUIRED), ('slice_axis', slice_axis, _FD_F_adapters_medimage_read_mask[0])))
+
+_F_adapters_medimage_one_hot = _Function('adapters.medimage.one_hot', {}, dtypes={'labels': ('I32', 'I64', 'U8', 'U32', 'I8')})
+_FD_F_adapters_medimage_one_hot = (None,)
+
+
+def one_hot(labels, classes, *, device=_FD_F_adapters_medimage_one_hot[0]):
+    """One channel per class from a label map, the masks a U-Net fit takes: (n_samples, classes, *spatial) float32,
+    channel c 1.0 where the label is c and 0.0 elsewhere. A label outside [0, classes) raises an error that names it
+    and its position.
+
+    Parameters
+    ----------
+    labels : array (I32/I64/U8/U32/I8)
+    classes : int
+        Number of classes (the model's output channels).
+    device : str or None, default=None
+        Accepted as the Session's device; the masks are written where they are returned.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_adapters_medimage_one_hot, (('labels', labels),), (('classes', classes, _REQUIRED), ('device', device, _FD_F_adapters_medimage_one_hot[0])))
+
+_F_adapters_medimage_read_pairs = _Function('adapters.medimage.read_pairs', {'images': 'str|list', 'masks': 'str|list'})
+_FD_F_adapters_medimage_read_pairs = (2, None)
+
+
+def read_pairs(images, masks, classes, *, slice_axis=_FD_F_adapters_medimage_read_pairs[0], device=_FD_F_adapters_medimage_read_pairs[1]):
+    """Training arrays from image files and their mask files: X, the slices of every image in order, (n_slices,
+    channels, height, width) float32, and masks, their one-hot label maps (n_slices, classes, height, width) float32
+    for fit(X, masks) with loss='dice' or 'dice_ce'.
+
+    Parameters
+    ----------
+    images : str or list
+        One image per entry, each as read_image takes it (a DICOM series given as files: its files joined by chr(30)
+        in one entry).
+    masks : str or list
+        The label map of each image, in the same order, with the same number of slices and in-plane size.
+    classes : int
+        Number of classes.
+    slice_axis : int, default=2
+        As for read_image, for every file.
+    device : str or None, default=None
+        As for one_hot.
+
+    Returns
+    -------
+    a tuple of its outputs (X, masks); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_adapters_medimage_read_pairs, (), (('images', images, _REQUIRED), ('masks', masks, _REQUIRED), ('classes', classes, _REQUIRED), ('slice_axis', slice_axis, _FD_F_adapters_medimage_read_pairs[0]), ('device', device, _FD_F_adapters_medimage_read_pairs[1])))
+
+_F_adapters_medimage_write_nifti = _Function('adapters.medimage.write_nifti', {}, dtypes={'labels': ('I32', 'I64', 'U8', 'F32', 'F64')})
+_FD_F_adapters_medimage_write_nifti = ('uint8',)
+
+
+def write_nifti(labels, like, path, *, dtype=_FD_F_adapters_medimage_write_nifti[0]):
+    """Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file:
+    the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan.
+    Returns path.
+
+    Parameters
+    ----------
+    labels : array (I32/I64/U8/F32/F64)
+    like : int
+        The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file).
+    path : str
+        The file to write (.nii or .nii.gz).
+    dtype : str or None, default='uint8'
+        The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_adapters_medimage_write_nifti, (('labels', labels),), (('like', like, _REQUIRED), ('path', path, _REQUIRED), ('dtype', dtype, _FD_F_adapters_medimage_write_nifti[0])))
+
+_F_adapters_medimage_write_dicom = _Function('adapters.medimage.write_dicom', {}, dtypes={'labels': ('I32', 'I64', 'U8', 'F32', 'F64')})
+_FD_F_adapters_medimage_write_dicom = ('Mojolearn segmentation',)
+
+
+def write_dicom(labels, like, directory, *, series_description=_FD_F_adapters_medimage_write_dicom[0]):
+    """Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the
+    source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series
+    of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.
+
+    Parameters
+    ----------
+    labels : array (I32/I64/U8/F32/F64)
+    like : int
+        The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM).
+    directory : str
+        Directory for the new files (created when missing).
+    series_description : str, default='Mojolearn segmentation'
+        The new series' description.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_adapters_medimage_write_dicom, (('labels', labels),), (('like', like, _REQUIRED), ('directory', directory, _REQUIRED), ('series_description', series_description, _FD_F_adapters_medimage_write_dicom[0])))
+
+_F_adapters_medimage_write_mask = _Function('adapters.medimage.write_mask', {}, dtypes={'labels': ('I32', 'I64', 'U8', 'F32', 'F64')})
+_FD_F_adapters_medimage_write_mask = (None, None)
+
+
+def write_mask(labels, like, destination, *, dtype=_FD_F_adapters_medimage_write_mask[0], series_description=_FD_F_adapters_medimage_write_mask[1]):
+    """Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an
+    image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and
+    series_description are passed on to the one that takes them. Returns what that writer returns.
+
+    Parameters
+    ----------
+    labels : array (I32/I64/U8/F32/F64)
+    like : int
+        The image the labels were predicted from (read_image's RESULT handle).
+    destination : str
+        A file for a NIfTI image, a directory for a DICOM series.
+    dtype : str or None, default=None
+        write_nifti's dtype (None: its default, 'uint8').
+    series_description : str or None, default=None
+        write_dicom's series_description (None: its default).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_adapters_medimage_write_mask, (('labels', labels),), (('like', like, _REQUIRED), ('destination', destination, _REQUIRED), ('dtype', dtype, _FD_F_adapters_medimage_write_mask[0]), ('series_description', series_description, _FD_F_adapters_medimage_write_mask[1])))
+
 _F_medimg_compute_dice = _Function('medimg.compute_dice', {}, dtypes={'y_pred': ('F32',), 'y': ('F32',)})
 _FD_F_medimg_compute_dice = (True, True, None, None, None)
 
@@ -8319,7 +8495,7 @@ def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selec
     """
     return _function_call(_F_model_selection_cross_val_predict, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_model_selection_cross_val_predict[0]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_predict[1]), ('method', method, _FD_F_model_selection_cross_val_predict[2]), ('device', device, _FD_F_model_selection_cross_val_predict[3])))
 
-_F_model_selection_validation_curve = _Function('model_selection.validation_curve', {'param_range': 'list|tuple|array'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_F_model_selection_validation_curve = _Function('model_selection.validation_curve', {'param_range': 'list|tuple|array'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, ints_exact=('param_range',))
 _FD_F_model_selection_validation_curve = (None, None, None, (float('nan')), None)
 
 
@@ -8355,7 +8531,7 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
     """
     return _function_call(_F_model_selection_validation_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('param_name', param_name, _REQUIRED), ('param_range', param_range, _REQUIRED), ('cv', cv, _FD_F_model_selection_validation_curve[0]), ('scoring', scoring, _FD_F_model_selection_validation_curve[1]), ('n_jobs', n_jobs, _FD_F_model_selection_validation_curve[2]), ('error_score', error_score, _FD_F_model_selection_validation_curve[3]), ('device', device, _FD_F_model_selection_validation_curve[4])))
 
-_F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, ints_exact=('train_sizes',))
 _FD_F_model_selection_learning_curve = ([0.1, 0.325, 0.55, 0.775, 1.0], None, None, None, False, None, (float('nan')), False, None)
 
 
@@ -9299,7 +9475,7 @@ _FD_F_training_residual_dropout = (0.5, 0, 0, 0, None)
 
 
 def residual_dropout(values, residual, *, p=_FD_F_training_residual_dropout[0], seed=_FD_F_training_residual_dropout[1], stream=_FD_F_training_residual_dropout[2], offset=_FD_F_training_residual_dropout[3], device=_FD_F_training_residual_dropout[4]):
-    """residual + dropout(values) as one explicit identical-mode layer.
+    """residual + dropout(values) as one explicit layer.
 
     Parameters
     ----------
@@ -11727,6 +11903,47 @@ def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], referenc
     one result object with the attributes groups, names, scores, pvals, pvals_adj, logfoldchanges, pts, pts_groups, pts_rest
     """
     return _function_call(_F_rank_genes_groups, (('X', X), ('groupby', groupby)), (('method', method, _FD_F_rank_genes_groups[0]), ('reference', reference, _FD_F_rank_genes_groups[1]), ('tie_correct', tie_correct, _FD_F_rank_genes_groups[2]), ('corr_method', corr_method, _FD_F_rank_genes_groups[3]), ('device', device, _FD_F_rank_genes_groups[4]), ('n_genes', n_genes, _FD_F_rank_genes_groups[5]), ('rankby_abs', rankby_abs, _FD_F_rank_genes_groups[6]), ('pts', pts, _FD_F_rank_genes_groups[7]), ('groups', groups, _FD_F_rank_genes_groups[8])))
+
+_F_verify_recipe = _Function('verify_recipe', {}, json_outputs=('value',))
+_FD_F_verify_recipe = (None, None, False, None, None, False)
+
+
+def verify_recipe(recipe, *, against=_FD_F_verify_recipe[0], record_out=_FD_F_verify_recipe[1], tamper_test=_FD_F_verify_recipe[2], save=_FD_F_verify_recipe[3], library=_FD_F_verify_recipe[4], result_only=_FD_F_verify_recipe[5]):
+    """Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a
+    Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as
+    NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted
+    parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU
+    installation, and this machine with another machine's record (against). Writes the record (record_out, else
+    <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
+
+    Parameters
+    ----------
+    recipe : str
+        The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or
+        example:<name> for a shipped one (example:ridge, example:seq-transformer, ...).
+    against : str or None, default=None
+        A record another machine wrote for the same recipe (its path or JSON text): its results are compared with
+        this run's, within one version.
+    record_out : str or None, default=None
+        Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a
+        shipped recipe; none for a recipe given as JSON text).
+    tamper_test : bool, default=False
+        Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe
+        is refused, a data file of another hash is refused, a record of another version is refused.
+    save : str or None, default=None
+        Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar),
+        an estimator's model file.
+    library : str or None, default=None
+        On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory
+        MOJOLEARN_LIB_DIR names). Read only by a GPU column's library.
+    result_only : bool, default=False
+        Answer this column's result record alone (no record written, nothing compared).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_recipe, (), (('recipe', recipe, _REQUIRED), ('against', against, _FD_F_verify_recipe[0]), ('record_out', record_out, _FD_F_verify_recipe[1]), ('tamper_test', tamper_test, _FD_F_verify_recipe[2]), ('save', save, _FD_F_verify_recipe[3]), ('library', library, _FD_F_verify_recipe[4]), ('result_only', result_only, _FD_F_verify_recipe[5])))
 
 _F_resample_bootstrap = _Function('resample.bootstrap', {}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()))
 _FD_F_resample_bootstrap = ('mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True, None)
@@ -14212,6 +14429,481 @@ def select_d(y, D=_FD_F_select_d[0], s=_FD_F_select_d[1], d_max=_FD_F_select_d[2
     """
     return _function_call(_F_select_d, (('y', y),), (('D', D, _FD_F_select_d[0]), ('s', s, _FD_F_select_d[1]), ('d_max', d_max, _FD_F_select_d[2]), ('pval_threshold', pval_threshold, _FD_F_select_d[3]), ('device', device, _FD_F_select_d[4])))
 
+_F_verify_lanes = _Function('verify_lanes', {}, json_outputs=('value',))
+_FD_F_verify_lanes = (None, None, False, 1, False, False, None, False)
+
+
+def verify_lanes(*, lanes=_FD_F_verify_lanes[0], profile=_FD_F_verify_lanes[1], quick=_FD_F_verify_lanes[2], repeats=_FD_F_verify_lanes[3], tamper=_FD_F_verify_lanes[4], smoke=_FD_F_verify_lanes[5], out=_FD_F_verify_lanes[6], as_json=_FD_F_verify_lanes[7]):
+    """Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with
+    quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between
+    runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must
+    catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the
+    verdict), the lines the command prints and its exit code; out writes the document.
+
+    Parameters
+    ----------
+    lanes : str or None, default=None
+        The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the
+        profile's).
+    profile : str or None, default=None
+        Run the lanes whose name starts with this prefix (graph., distributed., partitioned.).
+    quick : bool, default=False
+        One lane per estimator family and per function module.
+    repeats : int, default=1
+        Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine.
+    tamper : bool, default=False
+        Move each lane's first input word one unit in its last place: every lane must then differ from its
+        reference.
+    smoke : bool, default=False
+        Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke,
+        never as verified.
+    out : str or None, default=None
+        Write the evidence document there.
+    as_json : bool, default=False
+        Print the evidence document instead of the human report.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_lanes, (), (('lanes', lanes, _FD_F_verify_lanes[0]), ('profile', profile, _FD_F_verify_lanes[1]), ('quick', quick, _FD_F_verify_lanes[2]), ('repeats', repeats, _FD_F_verify_lanes[3]), ('tamper', tamper, _FD_F_verify_lanes[4]), ('smoke', smoke, _FD_F_verify_lanes[5]), ('out', out, _FD_F_verify_lanes[6]), ('as_json', as_json, _FD_F_verify_lanes[7])))
+
+_F_verify_tamper_test = _Function('verify_tamper_test', {}, json_outputs=('value',))
+_FD_F_verify_tamper_test = (None, False)
+
+
+def verify_tamper_test(*, lanes=_FD_F_verify_tamper_test[0], as_json=_FD_F_verify_tamper_test[1]):
+    """Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its
+    first input word moved one unit in its last place; passes only if the first run matches its reference (or gives
+    its digest while the reference is owed) and the second differs.
+
+    Parameters
+    ----------
+    lanes : str or None, default=None
+        The lanes to test, comma-separated. Default: the first lane.
+    as_json : bool, default=False
+        Print the report as JSON.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_tamper_test, (), (('lanes', lanes, _FD_F_verify_tamper_test[0]), ('as_json', as_json, _FD_F_verify_tamper_test[1])))
+
+_F_verify_cross_check = _Function('verify_cross_check', {}, json_outputs=('value',))
+_FD_F_verify_cross_check = ('default', None, None, False)
+
+
+def verify_cross_check(scope=_FD_F_verify_cross_check[0], *, lanes=_FD_F_verify_cross_check[1], library=_FD_F_verify_cross_check[2], as_json=_FD_F_verify_cross_check[3]):
+    """Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every
+    lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else
+    libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library
+    it says there is no GPU side.
+
+    Parameters
+    ----------
+    scope : str, default='default'
+        quick, default or all.
+    lanes : str or None, default=None
+        The lanes to compare, comma-separated (instead of the scope).
+    library : str or None, default=None
+        The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR).
+    as_json : bool, default=False
+        Print the report as JSON.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_cross_check, (), (('scope', scope, _FD_F_verify_cross_check[0]), ('lanes', lanes, _FD_F_verify_cross_check[1]), ('library', library, _FD_F_verify_cross_check[2]), ('as_json', as_json, _FD_F_verify_cross_check[3])))
+
+_F_verify_compare = _Function('verify_compare', {}, json_outputs=('value',))
+_FD_F_verify_compare = (None, None, None, None, False)
+
+
+def verify_compare(a, b, *, commitment_a=_FD_F_verify_compare[0], commitment_b=_FD_F_verify_compare[1], challenge_commitment_a=_FD_F_verify_compare[2], challenge_commitment_b=_FD_F_verify_compare[3], as_json=_FD_F_verify_compare[4]):
+    """Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable
+    (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each
+    published commitment and challenge line checked against its document (without them the result is labelled
+    weaker).
+
+    Parameters
+    ----------
+    a : str
+        The first evidence document.
+    b : str
+        The second evidence document.
+    commitment_a : str or None, default=None
+        The commitment published for the first document before the exchange.
+    commitment_b : str or None, default=None
+        The same, for the second document.
+    challenge_commitment_a : str or None, default=None
+        The second line the first party published, over its challenge response.
+    challenge_commitment_b : str or None, default=None
+        The same, for the second party.
+    as_json : bool, default=False
+        Print the comparison as JSON.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_compare, (), (('a', a, _REQUIRED), ('b', b, _REQUIRED), ('commitment_a', commitment_a, _FD_F_verify_compare[0]), ('commitment_b', commitment_b, _FD_F_verify_compare[1]), ('challenge_commitment_a', challenge_commitment_a, _FD_F_verify_compare[2]), ('challenge_commitment_b', challenge_commitment_b, _FD_F_verify_compare[3]), ('as_json', as_json, _FD_F_verify_compare[4])))
+
+_F_verify_commitment = _Function('verify_commitment', {}, json_outputs=('value',))
+
+
+def verify_commitment(doc):
+    """Commit to your own evidence document before you see the other party's: a random nonce is written into the
+    document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written
+    beside it (DOC.commitment). Publish that line before the two documents are exchanged.
+
+    Parameters
+    ----------
+    doc : str
+        Your evidence document (verify_lanes' out).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_commitment, (), (('doc', doc, _REQUIRED),))
+
+_F_verify_challenge = _Function('verify_challenge', {}, json_outputs=('value',))
+
+
+def verify_challenge(doc, challenge_from_a, challenge_from_b):
+    """Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted
+    order; the document's lanes run again with their first input word moved by a number of units derived from it,
+    the answers are appended to the document and a second commitment, over the response, is printed and written
+    beside it (DOC.challenge.commitment).
+
+    Parameters
+    ----------
+    doc : str
+        Your evidence document, committed.
+    challenge_from_a : str
+        One of the two published commitments.
+    challenge_from_b : str
+        The other published commitment.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_challenge, (), (('doc', doc, _REQUIRED), ('challenge_from_a', challenge_from_a, _REQUIRED), ('challenge_from_b', challenge_from_b, _REQUIRED)))
+
+_F_verify_report = _Function('verify_report', {}, json_outputs=('value',))
+_FD_F_verify_report = (False,)
+
+
+def verify_report(*, as_json=_FD_F_verify_report[0]):
+    """The references this library carries, without running anything: the lanes backed by a recorded reference and the
+    lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule
+    references are recorded by.
+
+    Parameters
+    ----------
+    as_json : bool, default=False
+        Print the report as JSON.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_report, (), (('as_json', as_json, _FD_F_verify_report[0]),))
+
+_F_verify_env = _Function('verify_env', {}, json_outputs=('value',))
+_FD_F_verify_env = (False,)
+
+
+def verify_env(*, as_json=_FD_F_verify_env[0]):
+    """What this library is, without touching a device: its version, numeric mode and how that is established, its
+    column and vendor, the schema it serves and its verify table's.
+
+    Parameters
+    ----------
+    as_json : bool, default=False
+        Print the block as JSON.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_env, (), (('as_json', as_json, _FD_F_verify_env[0]),))
+
+_F_verify_check_fixture = _Function('verify_check_fixture', {}, json_outputs=('value',))
+_FD_F_verify_check_fixture = (None, False)
+
+
+def verify_check_fixture(*, expect=_FD_F_verify_check_fixture[0], as_json=_FD_F_verify_check_fixture[1]):
+    """Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and
+    one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison
+    of digests across machines is known to hash the same inputs.
+
+    Parameters
+    ----------
+    expect : str or None, default=None
+        Another installation's check-fixture answer to compare with.
+    as_json : bool, default=False
+        Print the hashes as JSON.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_check_fixture, (), (('expect', expect, _FD_F_verify_check_fixture[0]), ('as_json', as_json, _FD_F_verify_check_fixture[1])))
+
+_F_verify_install_reference = _Function('verify_install_reference', {}, json_outputs=('value',))
+
+
+def verify_install_reference(produced, confirmed, out):
+    """Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from
+    another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing
+    lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references
+    from, and says the next step.
+
+    Parameters
+    ----------
+    produced : str
+        The CPU column's evidence document.
+    confirmed : str
+        The confirming column's evidence document.
+    out : str
+        Where the record file is written.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_install_reference, (), (('produced', produced, _REQUIRED), ('confirmed', confirmed, _REQUIRED), ('out', out, _REQUIRED)))
+
+_F_verify_identity = _Function('verify_identity', {}, json_outputs=('value',))
+_FD_F_verify_identity = (None, None, 1, False, False)
+
+
+def verify_identity(*, lanes=_FD_F_verify_identity[0], keep=_FD_F_verify_identity[1], repeats=_FD_F_verify_identity[2], check=_FD_F_verify_identity[3], as_json=_FD_F_verify_identity[4]):
+    """Run identity checks on this machine against the references this library carries: the lanes named (default every
+    lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify
+    table and its references and runs nothing.
+
+    Parameters
+    ----------
+    lanes : str or None, default=None
+        The lanes to run, comma-separated. Default: every lane.
+    keep : str or None, default=None
+        Write the local column (the evidence document) there.
+    repeats : int, default=1
+        Runs per lane, 1 to 8.
+    check : bool, default=False
+        Resolve the verify table and its references and run nothing.
+    as_json : bool, default=False
+        Print the verdict as JSON.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_identity, (), (('lanes', lanes, _FD_F_verify_identity[0]), ('keep', keep, _FD_F_verify_identity[1]), ('repeats', repeats, _FD_F_verify_identity[2]), ('check', check, _FD_F_verify_identity[3]), ('as_json', as_json, _FD_F_verify_identity[4])))
+
+_F_verify_generation = _Function('verify_generation', {}, json_outputs=('value',))
+_FD_F_verify_generation = (None, None)
+
+
+def verify_generation(*, device=_FD_F_verify_generation[0], out, expect=_FD_F_verify_generation[1]):
+    """Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba,
+    Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed
+    and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256
+    and each property) written to out and compared with expect when given.
+
+    Parameters
+    ----------
+    device : str or None, default=None
+        'cpu' or 'gpu': this library's column (None: the column).
+    out : str
+        Where the capture is written.
+    expect : str or None, default=None
+        Another capture to compare byte for byte.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_generation, (), (('device', device, _FD_F_verify_generation[0]), ('out', out, _REQUIRED), ('expect', expect, _FD_F_verify_generation[1])))
+
+_F_verify_causal_lm = _Function('verify_causal_lm', {}, json_outputs=('value',))
+_FD_F_verify_causal_lm = (None, None, None, None, None)
+
+
+def verify_causal_lm(*, device=_FD_F_verify_causal_lm[0], formats=_FD_F_verify_causal_lm[1], output=_FD_F_verify_causal_lm[2], compare_left=_FD_F_verify_causal_lm[3], compare_right=_FD_F_verify_causal_lm[4]):
+    """Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral,
+    Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward,
+    prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed
+    block that must change the logits; the capture written to output (never overwritten), or two captures compared
+    without running anything.
+
+    Parameters
+    ----------
+    device : str or None, default=None
+        'cpu' or 'gpu': this library's column (None: the column).
+    formats : str or None, default=None
+        float32, bfloat16 and int8, comma-separated (None: all three).
+    output : str or None, default=None
+        Where a fresh capture is written (it must not exist).
+    compare_left : str or None, default=None
+        With compare_right: compare two captures instead of capturing.
+    compare_right : str or None, default=None
+        The second capture.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_causal_lm, (), (('device', device, _FD_F_verify_causal_lm[0]), ('formats', formats, _FD_F_verify_causal_lm[1]), ('output', output, _FD_F_verify_causal_lm[2]), ('compare_left', compare_left, _FD_F_verify_causal_lm[3]), ('compare_right', compare_right, _FD_F_verify_causal_lm[4])))
+
+_F_verify_graph = _Function('verify_graph', {}, json_outputs=('value',))
+_FD_F_verify_graph = (None, None, None, False)
+
+
+def verify_graph(*, vendor=_FD_F_verify_graph[0], expect=_FD_F_verify_graph[1], out=_FD_F_verify_graph[2], as_json=_FD_F_verify_graph[3]):
+    """Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a
+    saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and
+    the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by
+    output with another vendor's report (expect).
+
+    Parameters
+    ----------
+    vendor : str or None, default=None
+        This library's vendor (checked); None: this library's.
+    expect : str or None, default=None
+        Another vendor's report to compare every output with.
+    out : str or None, default=None
+        Write the complete report there.
+    as_json : bool, default=False
+        Print the report as JSON.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_graph, (), (('vendor', vendor, _FD_F_verify_graph[0]), ('expect', expect, _FD_F_verify_graph[1]), ('out', out, _FD_F_verify_graph[2]), ('as_json', as_json, _FD_F_verify_graph[3])))
+
+_F_verify_distributed_program = _Function('verify_distributed_program', {}, json_outputs=('value',))
+_FD_F_verify_distributed_program = (None, None)
+
+
+def verify_distributed_program(*, compare=_FD_F_verify_distributed_program[0], output=_FD_F_verify_distributed_program[1]):
+    """Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a
+    checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram
+    lane; the report written to output and compared case by case with another install's (compare).
+
+    Parameters
+    ----------
+    compare : str or None, default=None
+        A report from another install to compare each case's digest with.
+    output : str or None, default=None
+        Where the complete report is written (required).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_distributed_program, (), (('compare', compare, _FD_F_verify_distributed_program[0]), ('output', output, _FD_F_verify_distributed_program[1])))
+
+_F_verify_partitioned_program = _Function('verify_partitioned_program', {}, json_outputs=('value',))
+_FD_F_verify_partitioned_program = (None, None)
+
+
+def verify_partitioned_program(*, compare=_FD_F_verify_partitioned_program[0], output=_FD_F_verify_partitioned_program[1]):
+    """Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic
+    tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an
+    uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with
+    another install's (compare).
+
+    Parameters
+    ----------
+    compare : str or None, default=None
+        A report from another install to compare each case's digest with.
+    output : str or None, default=None
+        Where the complete report is written (required).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_verify_partitioned_program, (), (('compare', compare, _FD_F_verify_partitioned_program[0]), ('output', output, _FD_F_verify_partitioned_program[1])))
+
+_F_conformance_export = _Function('conformance_export', {}, json_outputs=('value',))
+_FD_F_conformance_export = (None, False)
+
+
+def conformance_export(out, *, from_card=_FD_F_conformance_export[0], force=_FD_F_conformance_export[1]):
+    """Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and
+    this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself
+    against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+
+    Parameters
+    ----------
+    out : str
+        The bundle directory to create.
+    from_card : str or None, default=None
+        Assemble from this evidence document instead of running the lanes.
+    force : bool, default=False
+        Write into a non-empty directory.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformance_export, (), (('out', out, _REQUIRED), ('from_card', from_card, _FD_F_conformance_export[0]), ('force', force, _FD_F_conformance_export[1])))
+
+_F_conformance_validate = _Function('conformance_validate', {}, json_outputs=('value',))
+_FD_F_conformance_validate = (None,)
+
+
+def conformance_validate(bundle, *, report=_FD_F_conformance_validate[0]):
+    """Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated
+    hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch
+    or a report without provenance is refused before any digest is compared).
+
+    Parameters
+    ----------
+    bundle : str
+        The bundle directory.
+    report : str or None, default=None
+        An external implementation's report to grade.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformance_validate, (), (('bundle', bundle, _REQUIRED), ('report', report, _FD_F_conformance_validate[0])))
+
+_F_conformance_diff = _Function('conformance_diff', {}, json_outputs=('value',))
+_FD_F_conformance_diff = (None, False, False)
+
+
+def conformance_diff(bundle, *, report=_FD_F_conformance_diff[0], self_check=_FD_F_conformance_diff[1], all_lanes=_FD_F_conformance_diff[2]):
+    """Localize the first divergence between a conformance bundle and an implementation's report (or, with self,
+    between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+
+    Parameters
+    ----------
+    bundle : str
+        The bundle directory.
+    report : str or None, default=None
+        The implementation's report.
+    self_check : bool, default=False
+        Diff the bundle's run digests against its references (the corruption witness).
+    all_lanes : bool, default=False
+        List every divergent lane, not only the first.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformance_diff, (), (('bundle', bundle, _REQUIRED), ('report', report, _FD_F_conformance_diff[0]), ('self_check', self_check, _FD_F_conformance_diff[1]), ('all_lanes', all_lanes, _FD_F_conformance_diff[2])))
+
 
 # ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables)
 
@@ -14219,7 +14911,7 @@ from ._runtime import _verify_columns  # noqa: E402
 
 _VERIFY_REPORT = (('lane', 'text'), ('kind', 'int64'), ('outcome', 'int64'), ('digest', 'text'), ('expected', 'text'), ('text', 'text'))
 _VERIFY_COVERAGE = (('name', 'text'), ('kind', 'int64'), ('lane', 'int64'), ('fixture', 'int64'), ('digest', 'int64'), ('reference', 'int64'), ('why', 'text'))
-_VERIFY_OUTCOMES = {0: 'matched', 1: 'differs', 2: 'owed', 3: 'refused', 4: 'not_on_column'}
+_VERIFY_OUTCOMES = {0: 'matched', 1: 'differs', 2: 'owed', 3: 'refused', 4: 'not_on_column', 5: 'unstable'}
 _VERIFY_KINDS = {0: 'estimator', 1: 'function'}
 _VERIFY_TAMPER = 1
 
@@ -14291,7 +14983,7 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'compute_propensity_score': _top__compute_propensity_score, 'trim_propensity': _top__trim_propensity, 'overlap_diagnostics': _top__overlap_diagnostics, 'uplift_curve': _top__uplift_curve, 'qini_curve': _top__qini_curve, 'perfect_uplift_curve': _top__perfect_uplift_curve, 'perfect_qini_curve': _top__perfect_qini_curve, 'uplift_auc_score': _top__uplift_auc_score, 'qini_auc_score': _top__qini_auc_score, 'check': check, 'recipe': recipe, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'host_model': host_model, 'host_predict': host_predict, 'host_predict_proba': host_predict_proba, 'matmul': _top__matmul, 'cross_val_score': _top__cross_val_score, 'verify_model': verify_model, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'OverlapResult': _record_class('OverlapResult')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'compute_propensity_score': _top__compute_propensity_score, 'trim_propensity': _top__trim_propensity, 'overlap_diagnostics': _top__overlap_diagnostics, 'uplift_curve': _top__uplift_curve, 'qini_curve': _top__qini_curve, 'perfect_uplift_curve': _top__perfect_uplift_curve, 'perfect_qini_curve': _top__perfect_qini_curve, 'uplift_auc_score': _top__uplift_auc_score, 'qini_auc_score': _top__qini_auc_score, 'check': check, 'recipe': recipe, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'host_model': host_model, 'host_predict': host_predict, 'host_predict_proba': host_predict_proba, 'matmul': _top__matmul, 'cross_val_score': _top__cross_val_score, 'verify_model': verify_model, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'verify_recipe': verify_recipe, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify_lanes': verify_lanes, 'verify_tamper_test': verify_tamper_test, 'verify_cross_check': verify_cross_check, 'verify_compare': verify_compare, 'verify_commitment': verify_commitment, 'verify_challenge': verify_challenge, 'verify_report': verify_report, 'verify_env': verify_env, 'verify_check_fixture': verify_check_fixture, 'verify_install_reference': verify_install_reference, 'verify_identity': verify_identity, 'verify_generation': verify_generation, 'verify_causal_lm': verify_causal_lm, 'verify_graph': verify_graph, 'verify_distributed_program': verify_distributed_program, 'verify_partitioned_program': verify_partitioned_program, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'verify': verify, 'verify_coverage': verify_coverage, 'OverlapResult': _record_class('OverlapResult')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
@@ -14312,6 +15004,7 @@ FUNCTIONS = {
     'lowbit': {'pack': pack, 'unpack': unpack, 'materialize': materialize, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
     'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime},
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
+    'adapters.medimage': {'read_image': read_image, 'read_mask': read_mask, 'one_hot': one_hot, 'read_pairs': read_pairs, 'write_nifti': write_nifti, 'write_dicom': write_dicom, 'write_mask': write_mask, 'MedicalImage': _record_class('MedicalImage')},
     'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'affine_transform': affine_transform, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
     'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'trustworthiness': trustworthiness, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix},
     'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score, 'cross_val_score': _top__cross_val_score},
@@ -14355,4 +15048,4 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('SmallByteLanguageModelTrainer', 'parameter_registry', SmallByteLanguageModelTrainer__parameter_registry), ('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_host_model, _F_host_predict, _F_host_predict_proba, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_matmul_fused, _F_linalg_fast_has_fused, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verify_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_activity_begin, _F_activity_end, _F_check_verdict, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_host_model, _F_host_predict, _F_host_predict_proba, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_matmul_fused, _F_linalg_fast_has_fused, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verify_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verify_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_activity_begin, _F_activity_end, _F_check_verdict, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verify_lanes, _F_verify_tamper_test, _F_verify_cross_check, _F_verify_compare, _F_verify_commitment, _F_verify_challenge, _F_verify_report, _F_verify_env, _F_verify_check_fixture, _F_verify_install_reference, _F_verify_identity, _F_verify_generation, _F_verify_causal_lm, _F_verify_graph, _F_verify_distributed_program, _F_verify_partitioned_program, _F_conformance_export, _F_conformance_validate, _F_conformance_diff)

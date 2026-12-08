@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 433
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 771482051692638260LL
+#define MOJOLEARN_SCHEMA_HASH 807385705447266470LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -742,8 +742,8 @@
  *   random_state               union                  construct default null
  *   device                     device                 construct default null
  * SplitConformalRegressor methods:
- *   fit                MOJOLEARN_OP_PREDICT query 1 admit (X_train[], y_train[], *, fit_params=null) -> (self self)
- *   conformalize       MOJOLEARN_OP_PREDICT query 2 admit (X_conformalize[], y_conformalize[], *, predict_params=null) -> (self self)
+ *   fit                MOJOLEARN_OP_PREDICT query 1 admit (X_train[], y_train[], fit_params_arrays[], *, fit_params=null) -> (self self)
+ *   conformalize       MOJOLEARN_OP_PREDICT query 2 admit (X_conformalize[], y_conformalize[], predict_params_arrays[], *, predict_params=null) -> (self self)
  *   predict_interval   MOJOLEARN_OP_PREDICT query 3 admit (X[], *, minimize_interval_width=false, *, allow_infinite_bounds=false) -> (y_pred entry, y_pred_intervals F64)
  *   predict            MOJOLEARN_OP_PREDICT query 4 admit (X[]) -> (y_pred entry)
  * SplitConformalRegressor attributes:
@@ -769,8 +769,8 @@
  *   lambda_reg                 number                 construct default 0.01
  *   device                     device                 construct default null
  * SplitConformalClassifier methods:
- *   fit                MOJOLEARN_OP_PREDICT query 1 admit (X_train[], y_train[], *, fit_params=null) -> (self self)
- *   conformalize       MOJOLEARN_OP_PREDICT query 2 admit (X_conformalize[], y_conformalize[], *, predict_params=null) -> (self self)
+ *   fit                MOJOLEARN_OP_PREDICT query 1 admit (X_train[], y_train[], fit_params_arrays[], *, fit_params=null) -> (self self)
+ *   conformalize       MOJOLEARN_OP_PREDICT query 2 admit (X_conformalize[], y_conformalize[], predict_params_arrays[], *, predict_params=null) -> (self self)
  *   predict_set        MOJOLEARN_OP_PREDICT query 3 admit (X[], *, conformity_score_params=null) -> (y_pred entry, y_pred_set U8)
  *   predict            MOJOLEARN_OP_PREDICT query 4 admit (X[]) -> (y_pred entry)
  * SplitConformalClassifier attributes:
@@ -795,7 +795,7 @@
  *   random_state               union                  construct default null
  *   device                     device                 construct default null
  * CrossConformalRegressor methods:
- *   fit_conformalize   MOJOLEARN_OP_PREDICT query 2 admit (X[], y[], *, groups=null, *, fit_params=null, *, predict_params=null) -> (self self)
+ *   fit_conformalize   MOJOLEARN_OP_PREDICT query 2 admit (X[], y[], params_arrays[], *, groups=null, *, fit_params=null, *, predict_params=null) -> (self self)
  *   predict_interval   MOJOLEARN_OP_PREDICT query 3 admit (X[], *, aggregate_predictions="mean", *, minimize_interval_width=false, *, allow_infinite_bounds=false) -> (y_pred entry, y_pred_intervals F64)
  *   predict            MOJOLEARN_OP_PREDICT query 4 admit (X[], *, aggregate_predictions="mean") -> (y_pred entry)
  * CrossConformalRegressor attributes:
@@ -817,8 +817,8 @@
  *   prefit                     truthy                 construct default false
  *   device                     device                 construct default null
  * ConformalizedQuantileRegressor methods:
- *   fit                MOJOLEARN_OP_PREDICT query 1 admit (X_train[], y_train[], *, fit_params=null) -> (self self)
- *   conformalize       MOJOLEARN_OP_PREDICT query 2 admit (X_conformalize[], y_conformalize[], *, predict_params=null) -> (self self)
+ *   fit                MOJOLEARN_OP_PREDICT query 1 admit (X_train[], y_train[], fit_params_arrays[], *, fit_params=null) -> (self self)
+ *   conformalize       MOJOLEARN_OP_PREDICT query 2 admit (X_conformalize[], y_conformalize[], predict_params_arrays[], *, predict_params=null) -> (self self)
  *   predict_interval   MOJOLEARN_OP_PREDICT query 3 admit (X[], *, minimize_interval_width=false, *, allow_infinite_bounds=false, *, symmetric_correction=false) -> (y_pred entry, y_pred_intervals F64)
  *   predict            MOJOLEARN_OP_PREDICT query 4 admit (X[]) -> (y_pred entry)
  * ConformalizedQuantileRegressor attributes:
@@ -6269,7 +6269,7 @@
  *   padding_mode               ignored                construct default "zeros"
  *   random_state               ignored                construct default 0
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * Conv2d methods:
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[], x[]) -> (dx F32)
@@ -6292,7 +6292,7 @@
  *   in_channels            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   out_channels           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   groups                 MOJOLEARN_BLOCK_SCALARS scalar F64
- *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         MOJOLEARN_BLOCK_FAMILY+40 scalar F64
  */
 
 #define MOJOLEARN_EST_CONV1D "Conv1d"
@@ -6314,7 +6314,7 @@
  *   padding_mode               ignored                construct default "zeros"
  *   random_state               ignored                construct default 0
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * Conv1d methods:
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[], x[]) -> (dx F32)
@@ -6338,7 +6338,7 @@
  *   in_channels            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   out_channels           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   groups                 MOJOLEARN_BLOCK_SCALARS scalar F64
- *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         MOJOLEARN_BLOCK_FAMILY+40 scalar F64
  */
 
 #define MOJOLEARN_EST_MAXPOOL2D "MaxPool2d"
@@ -6356,10 +6356,12 @@
  *   ceil_mode                  ignored                construct default false
  *   count_include_pad          ignored                construct default true
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * MaxPool2d methods:
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  * MaxPool2d attributes:
@@ -6381,10 +6383,12 @@
  *   count_include_pad          ignored                construct default true
  *   divisor_override           ignored                construct default null
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * AvgPool2d methods:
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  * AvgPool2d attributes:
@@ -6404,10 +6408,12 @@
  *   dilation                   ignored                construct default 1
  *   ceil_mode                  ignored                construct default false
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * MaxPool1d methods:
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  * MaxPool1d attributes:
@@ -6428,10 +6434,12 @@
  *   ceil_mode                  ignored                construct default false
  *   count_include_pad          ignored                construct default true
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * AvgPool1d methods:
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  * AvgPool1d attributes:
@@ -6451,12 +6459,14 @@
  *   affine                     ignored                construct default true
  *   track_running_stats        ignored                construct default true
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * BatchNorm2d methods:
  *   train              MOJOLEARN_OP_PREDICT query 11 admit (, *, mode=true) -> (self self)
  *   eval               MOJOLEARN_OP_PREDICT query 12 admit () -> (self self)
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  *   state_dict         MOJOLEARN_OP_PREDICT query 5 admit () -> (state F32)
@@ -6489,12 +6499,14 @@
  *   affine                     ignored                construct default true
  *   track_running_stats        ignored                construct default true
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * BatchNorm1d methods:
  *   train              MOJOLEARN_OP_PREDICT query 11 admit (, *, mode=true) -> (self self)
  *   eval               MOJOLEARN_OP_PREDICT query 12 admit () -> (self self)
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  *   state_dict         MOJOLEARN_OP_PREDICT query 5 admit () -> (state F32)
@@ -6524,12 +6536,14 @@
  *   p                          hook                   construct default 0.5
  *   random_state               ignored                construct default 0
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * Dropout2d methods:
  *   train              MOJOLEARN_OP_PREDICT query 11 admit (, *, mode=true) -> (self self)
  *   eval               MOJOLEARN_OP_PREDICT query 12 admit () -> (self self)
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  * Dropout2d attributes:
@@ -6549,10 +6563,12 @@
  *   device                     device                 construct default null
  *   output_size                hook                   construct default 1
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * AdaptiveAvgPool2d methods:
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  * AdaptiveAvgPool2d attributes:
@@ -6569,10 +6585,12 @@
  *   device                     device                 construct default null
  *   output_size                hook                   construct default 1
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * AdaptiveMaxPool2d methods:
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
  * AdaptiveMaxPool2d attributes:
@@ -6593,12 +6611,14 @@
  *   downsample                 ignored                construct default null
  *   random_state               ignored                construct default 0
  *   input_shape                ignored                construct default null
- *   numeric_mode               mode                   construct default null
+ *   numeric_mode               mode                   call      default null
  * BasicBlock methods:
  *   train              MOJOLEARN_OP_PREDICT query 11 admit (, *, mode=true) -> (self self)
  *   eval               MOJOLEARN_OP_PREDICT query 12 admit () -> (self self)
  *   forward            MOJOLEARN_OP_PREDICT query 0 admit (x[]) -> (y F32)
  *   backward           MOJOLEARN_OP_PREDICT query 1 admit (grad_out[]) -> (dx F32)
+ *   forward_tensor     MOJOLEARN_OP_PREDICT query 13 admit (, *, x=null, *, session=null) -> (y tensor)
+ *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   parameters         MOJOLEARN_OP_PREDICT query 6 admit () -> (parameters F32)
  *   named_parameters   MOJOLEARN_OP_PREDICT query 7 admit () -> (parameters F32)
  *   state_dict         MOJOLEARN_OP_PREDICT query 5 admit () -> (state F32)
@@ -7590,36 +7610,36 @@
 #define MOJOLEARN_EST_SCVI_DEVICES 3
 #define MOJOLEARN_EST_SCVI_MODES 3
 /* SCVI parameters:
+ *   random_state               number                 fit       default 0
+ *   use_batch_norm             enum                   fit       default "both"
+ *   use_layer_norm             enum                   fit       default "none"
  *   n_hidden                   number                 fit       default 128
  *   n_latent                   number                 fit       default 10
  *   n_layers                   number                 fit       default 1
- *   dropout_rate               number                 fit       default 0.1
  *   dispersion                 enum                   fit       default "gene"
  *   gene_likelihood            enum                   fit       default "zinb"
  *   latent_distribution        enum                   fit       default "normal"
  *   use_observed_lib_size      truthy                 fit       default true
  *   encode_covariates          truthy                 fit       default false
  *   deeply_inject_covariates   truthy                 fit       default true
- *   use_batch_norm             enum                   fit       default "both"
- *   use_layer_norm             enum                   fit       default "none"
+ *   dropout_rate               number                 fit       default 0.1
  *   max_epochs                 number                 fit       default null
  *   batch_size                 number                 fit       default 128
- *   train_size                 number                 fit       default null
- *   validation_size            number                 fit       default null
  *   shuffle_set_split          truthy                 fit       default true
+ *   n_epochs_kl_warmup         number                 fit       default 400
+ *   n_steps_kl_warmup          number                 fit       default null
  *   early_stopping             truthy                 fit       default false
  *   early_stopping_patience    number                 fit       default 45
- *   early_stopping_min_delta   number                 fit       default 0.0
  *   check_val_every_n_epoch    number                 fit       default null
  *   lr                         number                 fit       default 0.001
  *   weight_decay               number                 fit       default 1e-06
  *   eps                        number                 fit       default 0.01
- *   n_epochs_kl_warmup         number                 fit       default 400
- *   n_steps_kl_warmup          number                 fit       default null
- *   max_kl_weight              number                 fit       default 1.0
  *   min_kl_weight              number                 fit       default 0.0
+ *   max_kl_weight              number                 fit       default 1.0
+ *   early_stopping_min_delta   number                 fit       default 0.0
+ *   train_size                 number                 fit       default null
+ *   validation_size            number                 fit       default null
  *   warm_start                 truthy                 fit       default false
- *   random_state               number                 fit       default 0
  *   device                     device                 construct default null
  * SCVI methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], batch[], labels[]) -> self
@@ -7631,7 +7651,7 @@
  *   get_reconstruction_error MOJOLEARN_OP_TRANSFORM query 5 admit (X[], batch[], labels[], *, indices=null, *, batch_size=null, *, return_mean=true, *, dataloader=null) -> (reconstruction_loss F64)
  *   get_marginal_ll    MOJOLEARN_OP_TRANSFORM query 7 admit (X[], batch[], labels[], *, indices=null, *, n_mc_samples=1000, *, batch_size=null, *, return_mean=true, *, n_mc_samples_per_pass=1, *, dataloader=null) -> (marginal_ll scalar, marginal_ll F32)
  *   get_state          MOJOLEARN_OP_TRANSFORM query 8 admit () -> (params F32, n_genes I64, n_batch I64, n_labels I64, n_epochs I64, loss_curve F32, validation_curve F32)
- *   set_state          MOJOLEARN_OP_TRANSFORM query 9 admit (params[], loss_curve[], validation_curve[], *, n_genes=null, *, n_batch=null, *, n_labels=null, *, n_epochs=null) -> (self self)
+ *   set_state          MOJOLEARN_OP_TRANSFORM query 9 admit (params[], loss_curve[], validation_curve[], *, n_genes=null, *, n_batch=null, *, n_labels=null, *, n_epochs=null, *, init_params=null) -> (self self)
  *   save               MOJOLEARN_OP_TRANSFORM query 10 admit (, *, dir_path=null, *, prefix=null, *, overwrite=false, *, save_anndata=false) -> (result none)
  * SCVI attributes:
  *   params_                MOJOLEARN_BLOCK_FAMILY [n_params] F32
@@ -7779,7 +7799,7 @@
  *   pixel_unshuffle    MOJOLEARN_OP_TRANSFORM query 106 (, *, downscale_factor=null) -> self
  *   layers             MOJOLEARN_OP_TRANSFORM query 107 () -> (records F64)
  *   compile            MOJOLEARN_OP_TRANSFORM query 108 (, *, loss="mse", *, optimizer="adam", *, lr=0.001, *, momentum=null, *, nesterov=false, *, beta1=0.9, *, beta2=0.999, *, eps=null, *, weight_decay=null, *, schedule="constant", *, step_size=1, *, gamma=null, *, huber_delta=1.0, *, tol=0.0001, *, n_iter_no_change=0, *, reduction="mean", *, pos_weight=1.0, *, beta=1.0, *, blank=0, *, zero_infinity=false, *, alpha=0.99, *, centered=false, *, lr_decay=0.0, *, initial_accumulator_value=0.0, *, max_grad_norm="auto", *, trust_clip=false, *, always_adapt=false, *, milestones=null, *, T_max=null, *, eta_min=0.0, *, T_0=null, *, T_mult=1, *, warmup_steps=0, *, total_steps=null, *, pct_start=0.3, *, anneal_strategy="cos", *, div_factor=25.0, *, final_div_factor=10000.0, *, three_phase=false, *, factor=null, *, patience=10, *, threshold=0.0001, *, cooldown=0, *, min_lr=0.0, *, cycle_momentum=true, *, param_groups=null, *, no_decay=null, *, start_factor=0.3333333333333333, *, end_factor=1.0, *, total_iters=5, *, power=1.0, *, base_lr=null, *, max_lr=null, *, step_size_up=2000, *, step_size_down=null, *, mode="triangular", *, scale_fn=null, *, scale_mode="cycle", *, momentum_decay=0.004, *, decoupled_weight_decay=false, *, rho=0.9, *, clip_grad_value=null, *, accumulation_steps=1, *, log_input=true, *, full=false, *, margin=1.0, *, ignore_index=null, *, p=1) -> self
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,o]?, lengths[], target_lengths[], graph[], graph_weight[], validation_data[], *, epochs=10, *, batch_size=null, *, shuffle=null, *, seed=0, *, resume=false, *, restore_best_weights=false, *, source=null, *, steps=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,o]?, lengths[], target_lengths[], graph[], graph_weight[], validation_data[], *, epochs=10, *, batch_size=null, *, shuffle=null, *, seed=0, *, resume=false, *, restore_best_weights=false, *, source=null, *, steps=null, *, y_ndim=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], lengths[], graph[], graph_weight[], *, dtype="float32") -> F32[n,o]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d], lengths[], graph[], graph_weight[], *, dtype="float32") -> F32[n,c]
  *   add                MOJOLEARN_OP_TRANSFORM query 109 (, *, kind=null) -> self
@@ -7790,8 +7810,10 @@
  *   forward            MOJOLEARN_OP_TRANSFORM query 111 admit (X[], lengths[]) -> (output F32)
  *   evaluate           MOJOLEARN_OP_TRANSFORM query 112 admit (X[], y[], lengths[], target_lengths[]) -> (loss scalar)
  *   next_tokens        MOJOLEARN_OP_TRANSFORM query 113 admit (X[], lengths[]) -> (tokens I32)
+ *   predict_labels     MOJOLEARN_OP_TRANSFORM query 126 admit (X[], *, dtype="float32") -> (labels I32)
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 114 admit () -> (state F32)
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 115 admit (state[], *, state=null, *, source=null, *, names=null, *, prefix="", *, strict=true) -> (self self)
+ *   load_registry      MOJOLEARN_OP_TRANSFORM query 125 admit (parameters[]) -> (self self)
  *   parameters         MOJOLEARN_OP_TRANSFORM query 116 admit () -> (state F32)
  *   named_parameters   MOJOLEARN_OP_TRANSFORM query 117 admit () -> (state F32)
  *   to                 MOJOLEARN_OP_TRANSFORM query 118 admit (, *, device=null, *, dtype=null) -> (self self)

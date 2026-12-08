@@ -7948,7 +7948,10 @@ def signature_problems(estimators, function_paths=None):
                     problems.append("%s.%s(%s): form_of names no array of the method" % (e["name"], m["name"],
                                                                                          q["name"]))
             names = [q["name"] for q in m["params"] if not q.get("python_pending") and "form_of" not in q
-                     and not q.get("python_hidden") and "c_added" not in q and not q.get("c_only")]
+                     and not q.get("python_hidden") and "c_added" not in q and not q.get("c_only")
+                     # (a keyword the ADAPTER fills from another argument (Sequential.fit's y_ndim from y) is no Python
+                     # argument)
+                     and not q.get("adapter_filled")]
             # (genfix: "python_tuple_keyword" {P: [k1, k2]}: Python's ONE tuple argument P is the C form's keywords k1,
             # k2 (the recurrent step's state = (h_0, c_0)), at the first item's place, as gen_function_schema's
             # python_tuple folds arrays)
@@ -7974,7 +7977,7 @@ def signature_problems(estimators, function_paths=None):
                 continue
             for q in m["params"]:
                 if (q.get("python_pending") or q["name"] in extra or "form_of" in q or q["name"] in folded
-                        or q.get("python_hidden") or "c_added" in q or q.get("c_only")):
+                        or q.get("python_hidden") or "c_added" in q or q.get("c_only") or q.get("adapter_filled")):
                     continue  # (an extra keyword through **kwargs: its default is the forwarded method's)
                 node = py_kw[q["name"]]
                 if node is None:

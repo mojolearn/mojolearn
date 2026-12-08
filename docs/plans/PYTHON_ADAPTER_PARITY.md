@@ -12,13 +12,13 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 
 ## Counts
 
-938 public names; 937 served with nothing lacking; 1 served with something lacking.
+938 public names; 933 served with nothing lacking; 5 served with something lacking.
 
 | kind | names | served, nothing lacking |
 |---|---|---|
 | MS | 143 | 143 |
 | MP | 15 | 15 |
-| META | 28 | 28 |
+| META | 28 | 24 |
 | FN | 394 | 394 |
 | NM | 147 | 146 |
 | CU | 75 | 75 |
@@ -359,10 +359,10 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | conformal.cross_conformal_interval | FN | CONF | yes |  |
 | conformal.conformalized_quantile_interval | FN | CONF | yes |  |
 | conformal.adaptive_conformal_interval | FN | CONF | yes |  |
-| conformal.SplitConformalRegressor | META | CONFORMAL | yes |  |
-| conformal.SplitConformalClassifier | META | CONFORMAL | yes |  |
-| conformal.CrossConformalRegressor | META | CONFORMAL | yes |  |
-| conformal.ConformalizedQuantileRegressor | META | CONFORMAL | yes |  |
+| conformal.SplitConformalRegressor | META | CONFORMAL | yes | method arguments keyword-only or moved here, positional in the old method: fit(X_train, y_train, fit_params); conformalize(X_conformalize, y_conformalize, predict_params) |
+| conformal.SplitConformalClassifier | META | CONFORMAL | yes | method arguments keyword-only or moved here, positional in the old method: fit(X_train, y_train, fit_params); conformalize(X_conformalize, y_conformalize, predict_params) |
+| conformal.CrossConformalRegressor | META | CONFORMAL | yes | method arguments keyword-only or moved here, positional in the old method: fit_conformalize(X, y, groups, fit_params, predict_params) |
+| conformal.ConformalizedQuantileRegressor | META | CONFORMAL | yes | method arguments keyword-only or moved here, positional in the old method: fit(X_train, y_train, fit_params); conformalize(X_conformalize, y_conformalize, predict_params) |
 | bayes.MultivariateNormalModel | CU | BAYES | yes |  |
 | bayes.LinearRegressionModel | CU | BAYES | yes |  |
 | bayes.LogisticRegressionModel | CU | BAYES | yes |  |
@@ -703,7 +703,7 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | ensemble.SCORE_FUNCTION_SOLAR_L2 | CONST | GBDTX | yes |  |
 | ensemble.SCORE_FUNCTION_COSINE | CONST | GBDTX | yes |  |
 | SGD | NM | NN_OPTIM | yes |  |
-| Sequential | NM | NN_SEQUENTIAL | yes | method arguments keyword-only or moved here, positional in the old method: load_state_dict(state); attributes: layers |
+| Sequential | NM | NN_SEQUENTIAL | yes | attributes: layers |
 | Adam | NM | NN_OPTIM | yes |  |
 | UNet | NM | NN_SEQUENTIAL | yes |  |
 | AdamW | NM | NN_OPTIM | yes |  |

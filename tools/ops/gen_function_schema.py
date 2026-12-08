@@ -2321,7 +2321,7 @@ def load_cases(gen, functions):
         for k, c in enumerate(doc["cases"]):
             w = "%s case %d" % (where, k)
             if column == "gpu" and isinstance(c, dict):
-                if c.get("column", "gpu") != "gpu":
+                if c.get("column", "gpu") not in ("gpu", "gpu_identical"):  # a GPU library's, or its identical one only
                     gen.problem(w, "a case of a function_gpu_cases file is a GPU library's (\"column\": \"gpu\")")
                 c = dict(c, column="gpu")
             if check_case(gen, c, w, paths):

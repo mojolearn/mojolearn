@@ -31,12 +31,14 @@
 
 #include "mojolearn.hpp"
 
-static_assert(771482051692638260LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(807385705447266470LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
 /// Python's OverlapResult: the outputs of causal.overlap_diagnostics by name.
 using OverlapResult = Outputs;
+/// Python's MedicalImage: the outputs of adapters.medimage.read_image by name.
+using MedicalImage = Outputs;
 /// Python's QPResult: the outputs of optimize.solve_qp by name.
 using QPResult = Outputs;
 /// Python's OptimizeResult: the outputs of optimize.linprog by name.
@@ -2486,7 +2488,7 @@ inline double qini_auc_score(const Input &y_true, const Input &uplift, const Inp
 
 /// The parameters of check (Python's names); a field left unset is not sent: the core's default applies.
 struct check_params {
-    /// estimator, required: A Mojolearn estimator, fitted unless fit is given.
+    /// estimator or None, required: A Mojolearn estimator, fitted unless fit is given.
     std::optional<Value> estimator;
     /// str or None, default None: The method to check, for example 'predict', 'predict_proba' or 'transform'. Default: predict when the estimator has it, else transform.
     std::optional<Value> method;
@@ -2496,22 +2498,25 @@ struct check_params {
     std::optional<Value> max_rows;
     /// str or None, default None: The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names.
     std::optional<Value> library;
+    /// str or None, default None: The class name of a result object to check: nothing is compared, the report says why.
+    std::optional<Value> result_class;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
     detail::Pack pack() const {
         detail::Pack pack_values;
-        pack_values.reserve(5);
+        pack_values.reserve(6);
         if (estimator) pack_values.add("estimator", *estimator);
         if (method) pack_values.add("method", *method);
         if (fit_both) pack_values.add("fit_both", *fit_both);
         if (max_rows) pack_values.add("max_rows", *max_rows);
         if (library) pack_values.add("library", *library);
+        if (result_class) pack_values.add("result_class", *result_class);
         return pack_values;
     }
 };
 
 /// Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
-/// Python: check(estimator, X, *, method=None, fit=None, fit_both=False, max_rows=None, library=None). Returns the array value (U8 [m]).
+/// Python: check(estimator, X, *, method=None, fit=None, fit_both=False, max_rows=None, library=None, result_class=None). Returns the array value (U8 [m]).
 inline AnyArray check(const Input &X, const std::vector<Input> &fit = {}, const check_params &params = check_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("check");  // found once per process
     std::vector<const char *> names;
@@ -7336,6 +7341,266 @@ inline AnyArray stress_test(const Input &positions, const Input &scenarios, cons
 }
 
 } // namespace mcrisk
+
+namespace adapters {
+namespace medimage {
+
+/// The parameters of read_image (Python's names); a field left unset is not sent: the core's default applies.
+struct read_image_params {
+    /// str or list of numbers, required: A NIfTI file, or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
+    std::optional<Value> source;
+    /// int, default 2: For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice.
+    std::optional<Value> slice_axis;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (source) pack_values.add("source", *source);
+        if (slice_axis) pack_values.add("slice_axis", *slice_axis);
+        return pack_values;
+    }
+};
+
+/// Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/// Python: read_image(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
+inline Outputs read_image(const read_image_params &params = read_image_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.medimage.read_image");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace medimage
+} // namespace adapters
+
+namespace adapters {
+namespace medimage {
+
+/// The parameters of read_mask (Python's names); a field left unset is not sent: the core's default applies.
+struct read_mask_params {
+    /// str or list of numbers, required: A NIfTI file or a DICOM series, as for read_image.
+    std::optional<Value> source;
+    /// int, default 2: As for read_image; use the same value as for the images.
+    std::optional<Value> slice_axis;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (source) pack_values.add("source", *source);
+        if (slice_axis) pack_values.add("slice_axis", *slice_axis);
+        return pack_values;
+    }
+};
+
+/// Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+/// Python: read_mask(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
+inline Outputs read_mask(const read_mask_params &params = read_mask_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.medimage.read_mask");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace medimage
+} // namespace adapters
+
+namespace adapters {
+namespace medimage {
+
+/// The parameters of one_hot (Python's names); a field left unset is not sent: the core's default applies.
+struct one_hot_params {
+    /// int, required: Number of classes (the model's output channels).
+    std::optional<Value> classes;
+    /// str or None, default None: Accepted as the Session's device; the masks are written where they are returned. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (classes) pack_values.add("classes", *classes);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// One channel per class from a label map, the masks a U-Net fit takes: (n_samples, classes, *spatial) float32, channel c 1.0 where the label is c and 0.0 elsewhere. A label outside [0, classes) raises an error that names it and its position.
+/// Python: one_hot(labels, classes, *, device=None). Returns the array out (F32 [...]).
+inline AnyArray one_hot(const Input &labels, const one_hot_params &params = one_hot_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.medimage.one_hot");  // found once per process
+    static const char *const names[] = {"labels"};
+    const Input arrays[] = {labels};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace medimage
+} // namespace adapters
+
+namespace adapters {
+namespace medimage {
+
+/// The parameters of read_pairs (Python's names); a field left unset is not sent: the core's default applies.
+struct read_pairs_params {
+    /// str or list of numbers, required: One image per entry, each as read_image takes it (a DICOM series given as files: its files joined by chr(30) in one entry).
+    std::optional<Value> images;
+    /// str or list of numbers, required: The label map of each image, in the same order, with the same number of slices and in-plane size.
+    std::optional<Value> masks;
+    /// int, required: Number of classes.
+    std::optional<Value> classes;
+    /// int, default 2: As for read_image, for every file.
+    std::optional<Value> slice_axis;
+    /// str or None, default None: As for one_hot. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(5);
+        if (images) pack_values.add("images", *images);
+        if (masks) pack_values.add("masks", *masks);
+        if (classes) pack_values.add("classes", *classes);
+        if (slice_axis) pack_values.add("slice_axis", *slice_axis);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// Training arrays from image files and their mask files: X, the slices of every image in order, (n_slices, channels, height, width) float32, and masks, their one-hot label maps (n_slices, classes, height, width) float32 for fit(X, masks) with loss='dice' or 'dice_ce'.
+/// Python: read_pairs(images, masks, classes, *, slice_axis=2, device=None). Returns the outputs by name: X (data), masks (data).
+inline Outputs read_pairs(const read_pairs_params &params = read_pairs_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.medimage.read_pairs");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace medimage
+} // namespace adapters
+
+namespace adapters {
+namespace medimage {
+
+/// The parameters of write_nifti (Python's names); a field left unset is not sent: the core's default applies.
+struct write_nifti_params {
+    /// int, required: The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file).
+    std::optional<Value> like;
+    /// str, required: The file to write (.nii or .nii.gz).
+    std::optional<Value> path;
+    /// str or None, default 'uint8': The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64).
+    std::optional<Value> dtype;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(3);
+        if (like) pack_values.add("like", *like);
+        if (path) pack_values.add("path", *path);
+        if (dtype) pack_values.add("dtype", *dtype);
+        return pack_values;
+    }
+};
+
+/// Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file: the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Returns path.
+/// Python: write_nifti(labels, like, path, *, dtype='uint8'). Returns the texts path.
+inline std::vector<std::string> write_nifti(const Input &labels, const write_nifti_params &params = write_nifti_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.medimage.write_nifti");  // found once per process
+    static const char *const names[] = {"labels"};
+    const Input arrays[] = {labels};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.texts("path");
+}
+
+} // namespace medimage
+} // namespace adapters
+
+namespace adapters {
+namespace medimage {
+
+/// The parameters of write_dicom (Python's names); a field left unset is not sent: the core's default applies.
+struct write_dicom_params {
+    /// int, required: The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM).
+    std::optional<Value> like;
+    /// str, required: Directory for the new files (created when missing).
+    std::optional<Value> directory;
+    /// str, default 'Mojolearn segmentation': The new series' description.
+    std::optional<Value> series_description;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(3);
+        if (like) pack_values.add("like", *like);
+        if (directory) pack_values.add("directory", *directory);
+        if (series_description) pack_values.add("series_description", *series_description);
+        return pack_values;
+    }
+};
+
+/// Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.
+/// Python: write_dicom(labels, like, directory, *, series_description='Mojolearn segmentation'). Returns the texts files.
+inline std::vector<std::string> write_dicom(const Input &labels, const write_dicom_params &params = write_dicom_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.medimage.write_dicom");  // found once per process
+    static const char *const names[] = {"labels"};
+    const Input arrays[] = {labels};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.texts("files");
+}
+
+} // namespace medimage
+} // namespace adapters
+
+namespace adapters {
+namespace medimage {
+
+/// The parameters of write_mask (Python's names); a field left unset is not sent: the core's default applies.
+struct write_mask_params {
+    /// int, required: The image the labels were predicted from (read_image's RESULT handle).
+    std::optional<Value> like;
+    /// str, required: A file for a NIfTI image, a directory for a DICOM series.
+    std::optional<Value> destination;
+    /// str or None, default None: write_nifti's dtype (None: its default, 'uint8').
+    std::optional<Value> dtype;
+    /// str or None, default None: write_dicom's series_description (None: its default).
+    std::optional<Value> series_description;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (like) pack_values.add("like", *like);
+        if (destination) pack_values.add("destination", *destination);
+        if (dtype) pack_values.add("dtype", *dtype);
+        if (series_description) pack_values.add("series_description", *series_description);
+        return pack_values;
+    }
+};
+
+/// Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
+/// Python: write_mask(labels, like, destination, *, dtype=None, series_description=None). Returns the texts written.
+inline std::vector<std::string> write_mask(const Input &labels, const write_mask_params &params = write_mask_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.medimage.write_mask");  // found once per process
+    static const char *const names[] = {"labels"};
+    const Input arrays[] = {labels};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.texts("written");
+}
+
+} // namespace medimage
+} // namespace adapters
 
 namespace medimg {
 
@@ -12513,7 +12778,7 @@ struct residual_dropout_params {
     }
 };
 
-/// residual + dropout(values) as one explicit identical-mode layer.
+/// residual + dropout(values) as one explicit layer.
 /// Python: residual_dropout(values, residual, *, p=0.5, seed=0, stream=0, offset=0, device=None). Returns the array y (F32 [...]).
 inline AnyArray residual_dropout(const Input &values_, const Input &residual, const residual_dropout_params &params = residual_dropout_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("training.residual_dropout");  // found once per process
@@ -15845,6 +16110,50 @@ inline Outputs rank_genes_groups(const Input &X, const Input &groupby, const ran
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
     return answer;
+}
+
+
+
+/// The parameters of verify_recipe (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_recipe_params {
+    /// str, required: The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...).
+    std::optional<Value> recipe;
+    /// str or None, default None: A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version.
+    std::optional<Value> against;
+    /// str or None, default None: Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text).
+    std::optional<Value> record_out;
+    /// bool, default False: Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused.
+    std::optional<Value> tamper_test;
+    /// str or None, default None: Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file.
+    std::optional<Value> save;
+    /// str or None, default None: On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library.
+    std::optional<Value> library;
+    /// bool, default False: Answer this column's result record alone (no record written, nothing compared).
+    std::optional<Value> result_only;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(7);
+        if (recipe) pack_values.add("recipe", *recipe);
+        if (against) pack_values.add("against", *against);
+        if (record_out) pack_values.add("record_out", *record_out);
+        if (tamper_test) pack_values.add("tamper_test", *tamper_test);
+        if (save) pack_values.add("save", *save);
+        if (library) pack_values.add("library", *library);
+        if (result_only) pack_values.add("result_only", *result_only);
+        return pack_values;
+    }
+};
+
+/// Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
+/// Python: verify_recipe(recipe, *, against=None, record_out=None, tamper_test=False, save=None, library=None, result_only=False). Returns the array value (U8 [m]).
+inline AnyArray verify_recipe(const verify_recipe_params &params = verify_recipe_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_recipe");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
 }
 
 
@@ -19255,13 +19564,636 @@ inline AnyArray select_d(const Input &y, const select_d_params &params = select_
 }
 
 
+
+/// The parameters of verify_lanes (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_lanes_params {
+    /// str or None, default None: The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's).
+    std::optional<Value> lanes;
+    /// str or None, default None: Run the lanes whose name starts with this prefix (graph., distributed., partitioned.).
+    std::optional<Value> profile;
+    /// bool, default False: One lane per estimator family and per function module.
+    std::optional<Value> quick;
+    /// int, default 1: Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine.
+    std::optional<Value> repeats;
+    /// bool, default False: Move each lane's first input word one unit in its last place: every lane must then differ from its reference.
+    std::optional<Value> tamper;
+    /// bool, default False: Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified.
+    std::optional<Value> smoke;
+    /// str or None, default None: Write the evidence document there.
+    std::optional<Value> out;
+    /// bool, default False: Print the evidence document instead of the human report.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(8);
+        if (lanes) pack_values.add("lanes", *lanes);
+        if (profile) pack_values.add("profile", *profile);
+        if (quick) pack_values.add("quick", *quick);
+        if (repeats) pack_values.add("repeats", *repeats);
+        if (tamper) pack_values.add("tamper", *tamper);
+        if (smoke) pack_values.add("smoke", *smoke);
+        if (out) pack_values.add("out", *out);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
+/// Python: verify_lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_lanes(const verify_lanes_params &params = verify_lanes_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_lanes");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_tamper_test (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_tamper_test_params {
+    /// str or None, default None: The lanes to test, comma-separated. Default: the first lane.
+    std::optional<Value> lanes;
+    /// bool, default False: Print the report as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (lanes) pack_values.add("lanes", *lanes);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+/// Python: verify_tamper_test(*, lanes=None, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_tamper_test(const verify_tamper_test_params &params = verify_tamper_test_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_tamper_test");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_cross_check (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_cross_check_params {
+    /// str, default 'default': quick, default or all.
+    std::optional<Value> scope;
+    /// str or None, default None: The lanes to compare, comma-separated (instead of the scope).
+    std::optional<Value> lanes;
+    /// str or None, default None: The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR).
+    std::optional<Value> library;
+    /// bool, default False: Print the report as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (scope) pack_values.add("scope", *scope);
+        if (lanes) pack_values.add("lanes", *lanes);
+        if (library) pack_values.add("library", *library);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
+/// Python: verify_cross_check(scope='default', *, lanes=None, library=None, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_cross_check(const verify_cross_check_params &params = verify_cross_check_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_cross_check");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_compare (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_compare_params {
+    /// str, required: The first evidence document.
+    std::optional<Value> a;
+    /// str, required: The second evidence document.
+    std::optional<Value> b;
+    /// str or None, default None: The commitment published for the first document before the exchange.
+    std::optional<Value> commitment_a;
+    /// str or None, default None: The same, for the second document.
+    std::optional<Value> commitment_b;
+    /// str or None, default None: The second line the first party published, over its challenge response.
+    std::optional<Value> challenge_commitment_a;
+    /// str or None, default None: The same, for the second party.
+    std::optional<Value> challenge_commitment_b;
+    /// bool, default False: Print the comparison as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(7);
+        if (a) pack_values.add("a", *a);
+        if (b) pack_values.add("b", *b);
+        if (commitment_a) pack_values.add("commitment_a", *commitment_a);
+        if (commitment_b) pack_values.add("commitment_b", *commitment_b);
+        if (challenge_commitment_a) pack_values.add("challenge_commitment_a", *challenge_commitment_a);
+        if (challenge_commitment_b) pack_values.add("challenge_commitment_b", *challenge_commitment_b);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
+/// Python: verify_compare(a, b, *, commitment_a=None, commitment_b=None, challenge_commitment_a=None, challenge_commitment_b=None, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_compare(const verify_compare_params &params = verify_compare_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_compare");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_commitment (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_commitment_params {
+    /// str, required: Your evidence document (verify_lanes' out).
+    std::optional<Value> doc;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (doc) pack_values.add("doc", *doc);
+        return pack_values;
+    }
+};
+
+/// Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
+/// Python: verify_commitment(doc). Returns the array value (U8 [m]).
+inline AnyArray verify_commitment(const verify_commitment_params &params = verify_commitment_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_commitment");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_challenge (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_challenge_params {
+    /// str, required: Your evidence document, committed.
+    std::optional<Value> doc;
+    /// str, required: One of the two published commitments.
+    std::optional<Value> challenge_from_a;
+    /// str, required: The other published commitment.
+    std::optional<Value> challenge_from_b;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(3);
+        if (doc) pack_values.add("doc", *doc);
+        if (challenge_from_a) pack_values.add("challenge_from_a", *challenge_from_a);
+        if (challenge_from_b) pack_values.add("challenge_from_b", *challenge_from_b);
+        return pack_values;
+    }
+};
+
+/// Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
+/// Python: verify_challenge(doc, challenge_from_a, challenge_from_b). Returns the array value (U8 [m]).
+inline AnyArray verify_challenge(const verify_challenge_params &params = verify_challenge_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_challenge");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_report (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_report_params {
+    /// bool, default False: Print the report as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
+/// Python: verify_report(*, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_report(const verify_report_params &params = verify_report_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_report");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_env (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_env_params {
+    /// bool, default False: Print the block as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
+/// Python: verify_env(*, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_env(const verify_env_params &params = verify_env_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_env");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_check_fixture (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_check_fixture_params {
+    /// str or None, default None: Another installation's check-fixture answer to compare with.
+    std::optional<Value> expect;
+    /// bool, default False: Print the hashes as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (expect) pack_values.add("expect", *expect);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
+/// Python: verify_check_fixture(*, expect=None, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_check_fixture(const verify_check_fixture_params &params = verify_check_fixture_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_check_fixture");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_install_reference (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_install_reference_params {
+    /// str, required: The CPU column's evidence document.
+    std::optional<Value> produced;
+    /// str, required: The confirming column's evidence document.
+    std::optional<Value> confirmed;
+    /// str, required: Where the record file is written.
+    std::optional<Value> out;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(3);
+        if (produced) pack_values.add("produced", *produced);
+        if (confirmed) pack_values.add("confirmed", *confirmed);
+        if (out) pack_values.add("out", *out);
+        return pack_values;
+    }
+};
+
+/// Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
+/// Python: verify_install_reference(produced, confirmed, out). Returns the array value (U8 [m]).
+inline AnyArray verify_install_reference(const verify_install_reference_params &params = verify_install_reference_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_install_reference");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_identity (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_identity_params {
+    /// str or None, default None: The lanes to run, comma-separated. Default: every lane.
+    std::optional<Value> lanes;
+    /// str or None, default None: Write the local column (the evidence document) there.
+    std::optional<Value> keep;
+    /// int, default 1: Runs per lane, 1 to 8.
+    std::optional<Value> repeats;
+    /// bool, default False: Resolve the verify table and its references and run nothing.
+    std::optional<Value> check;
+    /// bool, default False: Print the verdict as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(5);
+        if (lanes) pack_values.add("lanes", *lanes);
+        if (keep) pack_values.add("keep", *keep);
+        if (repeats) pack_values.add("repeats", *repeats);
+        if (check) pack_values.add("check", *check);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
+/// Python: verify_identity(*, lanes=None, keep=None, repeats=1, check=False, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_identity(const verify_identity_params &params = verify_identity_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_identity");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_generation (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_generation_params {
+    /// str or None, default None: 'cpu' or 'gpu': this library's column (None: the column). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+    /// str, required: Where the capture is written.
+    std::optional<Value> out;
+    /// str or None, default None: Another capture to compare byte for byte.
+    std::optional<Value> expect;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(3);
+        if (device) pack_values.add("device", *device);
+        if (out) pack_values.add("out", *out);
+        if (expect) pack_values.add("expect", *expect);
+        return pack_values;
+    }
+};
+
+/// Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
+/// Python: verify_generation(*, device=None, out, expect=None). Returns the array value (U8 [m]).
+inline AnyArray verify_generation(const verify_generation_params &params = verify_generation_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_generation");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_causal_lm (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_causal_lm_params {
+    /// str or None, default None: 'cpu' or 'gpu': this library's column (None: the column). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+    /// str or None, default None: float32, bfloat16 and int8, comma-separated (None: all three).
+    std::optional<Value> formats;
+    /// str or None, default None: Where a fresh capture is written (it must not exist).
+    std::optional<Value> output;
+    /// str or None, default None: With compare_right: compare two captures instead of capturing.
+    std::optional<Value> compare_left;
+    /// str or None, default None: The second capture.
+    std::optional<Value> compare_right;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(5);
+        if (device) pack_values.add("device", *device);
+        if (formats) pack_values.add("formats", *formats);
+        if (output) pack_values.add("output", *output);
+        if (compare_left) pack_values.add("compare_left", *compare_left);
+        if (compare_right) pack_values.add("compare_right", *compare_right);
+        return pack_values;
+    }
+};
+
+/// Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
+/// Python: verify_causal_lm(*, device=None, formats=None, output=None, compare_left=None, compare_right=None). Returns the array value (U8 [m]).
+inline AnyArray verify_causal_lm(const verify_causal_lm_params &params = verify_causal_lm_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_causal_lm");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_graph (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_graph_params {
+    /// str or None, default None: This library's vendor (checked); None: this library's.
+    std::optional<Value> vendor;
+    /// str or None, default None: Another vendor's report to compare every output with.
+    std::optional<Value> expect;
+    /// str or None, default None: Write the complete report there.
+    std::optional<Value> out;
+    /// bool, default False: Print the report as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (vendor) pack_values.add("vendor", *vendor);
+        if (expect) pack_values.add("expect", *expect);
+        if (out) pack_values.add("out", *out);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
+/// Python: verify_graph(*, vendor=None, expect=None, out=None, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_graph(const verify_graph_params &params = verify_graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_graph");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_distributed_program (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_distributed_program_params {
+    /// str or None, default None: A report from another install to compare each case's digest with.
+    std::optional<Value> compare;
+    /// str or None, default None: Where the complete report is written (required).
+    std::optional<Value> output;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (compare) pack_values.add("compare", *compare);
+        if (output) pack_values.add("output", *output);
+        return pack_values;
+    }
+};
+
+/// Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
+/// Python: verify_distributed_program(*, compare=None, output=None). Returns the array value (U8 [m]).
+inline AnyArray verify_distributed_program(const verify_distributed_program_params &params = verify_distributed_program_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_distributed_program");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_partitioned_program (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_partitioned_program_params {
+    /// str or None, default None: A report from another install to compare each case's digest with.
+    std::optional<Value> compare;
+    /// str or None, default None: Where the complete report is written (required).
+    std::optional<Value> output;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (compare) pack_values.add("compare", *compare);
+        if (output) pack_values.add("output", *output);
+        return pack_values;
+    }
+};
+
+/// Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
+/// Python: verify_partitioned_program(*, compare=None, output=None). Returns the array value (U8 [m]).
+inline AnyArray verify_partitioned_program(const verify_partitioned_program_params &params = verify_partitioned_program_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_partitioned_program");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of conformance_export (Python's names); a field left unset is not sent: the core's default applies.
+struct conformance_export_params {
+    /// str, required: The bundle directory to create.
+    std::optional<Value> out;
+    /// str or None, default None: Assemble from this evidence document instead of running the lanes.
+    std::optional<Value> from_card;
+    /// bool, default False: Write into a non-empty directory.
+    std::optional<Value> force;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(3);
+        if (out) pack_values.add("out", *out);
+        if (from_card) pack_values.add("from_card", *from_card);
+        if (force) pack_values.add("force", *force);
+        return pack_values;
+    }
+};
+
+/// Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+/// Python: conformance_export(out, *, from_card=None, force=False). Returns the array value (U8 [m]).
+inline AnyArray conformance_export(const conformance_export_params &params = conformance_export_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("conformance_export");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of conformance_validate (Python's names); a field left unset is not sent: the core's default applies.
+struct conformance_validate_params {
+    /// str, required: The bundle directory.
+    std::optional<Value> bundle;
+    /// str or None, default None: An external implementation's report to grade.
+    std::optional<Value> report;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (bundle) pack_values.add("bundle", *bundle);
+        if (report) pack_values.add("report", *report);
+        return pack_values;
+    }
+};
+
+/// Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+/// Python: conformance_validate(bundle, *, report=None). Returns the array value (U8 [m]).
+inline AnyArray conformance_validate(const conformance_validate_params &params = conformance_validate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("conformance_validate");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of conformance_diff (Python's names); a field left unset is not sent: the core's default applies.
+struct conformance_diff_params {
+    /// str, required: The bundle directory.
+    std::optional<Value> bundle;
+    /// str or None, default None: The implementation's report.
+    std::optional<Value> report;
+    /// bool, default False: Diff the bundle's run digests against its references (the corruption witness).
+    std::optional<Value> self_check;
+    /// bool, default False: List every divergent lane, not only the first.
+    std::optional<Value> all_lanes;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (bundle) pack_values.add("bundle", *bundle);
+        if (report) pack_values.add("report", *report);
+        if (self_check) pack_values.add("self_check", *self_check);
+        if (all_lanes) pack_values.add("all_lanes", *all_lanes);
+        return pack_values;
+    }
+};
+
+/// Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+/// Python: conformance_diff(bundle, *, report=None, self_check=False, all_lanes=False). Returns the array value (U8 [m]).
+inline AnyArray conformance_diff(const conformance_diff_params &params = conformance_diff_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("conformance_diff");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; mojolearn.hpp detail::verify_columns)
 
 namespace detail {
 inline std::string verify_word(std::int64_t code, bool outcome) {
-    static const char *const outcomes[5] = {"matched", "differs", "owed", "refused", "not_on_column"};
+    static const char *const outcomes[6] = {"matched", "differs", "owed", "refused", "not_on_column", "unstable"};
     static const char *const kinds[2] = {"estimator", "function"};
-    const std::int64_t n = outcome ? 5 : 2;
+    const std::int64_t n = outcome ? 6 : 2;
     if (code < 0 || code >= n) return "unknown";
     return outcome ? outcomes[code] : kinds[code];
 }

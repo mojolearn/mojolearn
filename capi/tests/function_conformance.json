@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 771482051692638260,
+  "schema_hash": 807385705447266470,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -14840,7 +14840,346 @@
     },
     {
       "function": "lm_corpus.prepare",
-      "verify_none": "It reads a corpus file and writes a cache directory, and the core verify holds no file and digests a function's new state by its handle only (lane lm1b RESULT WIRING W-V2, W-V3), so the smoke part p3lm1 prepares a committed corpus and checks the ids it caches.",
+      "verify": {
+        "files": [
+          {
+            "name": "corpus-prepare.txt",
+            "text": "the hearth and the heather: then the theme of the other thing.\n"
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "TrainedBpeVocabulary",
+            "construct": {
+              "tokens": {
+                "bytes": [
+                  "00",
+                  "01",
+                  "02",
+                  "03",
+                  "04",
+                  "05",
+                  "06",
+                  "07",
+                  "08",
+                  "09",
+                  "0a",
+                  "0b",
+                  "0c",
+                  "0d",
+                  "0e",
+                  "0f",
+                  "10",
+                  "11",
+                  "12",
+                  "13",
+                  "14",
+                  "15",
+                  "16",
+                  "17",
+                  "18",
+                  "19",
+                  "1a",
+                  "1b",
+                  "1c",
+                  "1d",
+                  "1e",
+                  "1f",
+                  "20",
+                  "21",
+                  "22",
+                  "23",
+                  "24",
+                  "25",
+                  "26",
+                  "27",
+                  "28",
+                  "29",
+                  "2a",
+                  "2b",
+                  "2c",
+                  "2d",
+                  "2e",
+                  "2f",
+                  "30",
+                  "31",
+                  "32",
+                  "33",
+                  "34",
+                  "35",
+                  "36",
+                  "37",
+                  "38",
+                  "39",
+                  "3a",
+                  "3b",
+                  "3c",
+                  "3d",
+                  "3e",
+                  "3f",
+                  "40",
+                  "41",
+                  "42",
+                  "43",
+                  "44",
+                  "45",
+                  "46",
+                  "47",
+                  "48",
+                  "49",
+                  "4a",
+                  "4b",
+                  "4c",
+                  "4d",
+                  "4e",
+                  "4f",
+                  "50",
+                  "51",
+                  "52",
+                  "53",
+                  "54",
+                  "55",
+                  "56",
+                  "57",
+                  "58",
+                  "59",
+                  "5a",
+                  "5b",
+                  "5c",
+                  "5d",
+                  "5e",
+                  "5f",
+                  "60",
+                  "61",
+                  "62",
+                  "63",
+                  "64",
+                  "65",
+                  "66",
+                  "67",
+                  "68",
+                  "69",
+                  "6a",
+                  "6b",
+                  "6c",
+                  "6d",
+                  "6e",
+                  "6f",
+                  "70",
+                  "71",
+                  "72",
+                  "73",
+                  "74",
+                  "75",
+                  "76",
+                  "77",
+                  "78",
+                  "79",
+                  "7a",
+                  "7b",
+                  "7c",
+                  "7d",
+                  "7e",
+                  "7f",
+                  "80",
+                  "81",
+                  "82",
+                  "83",
+                  "84",
+                  "85",
+                  "86",
+                  "87",
+                  "88",
+                  "89",
+                  "8a",
+                  "8b",
+                  "8c",
+                  "8d",
+                  "8e",
+                  "8f",
+                  "90",
+                  "91",
+                  "92",
+                  "93",
+                  "94",
+                  "95",
+                  "96",
+                  "97",
+                  "98",
+                  "99",
+                  "9a",
+                  "9b",
+                  "9c",
+                  "9d",
+                  "9e",
+                  "9f",
+                  "a0",
+                  "a1",
+                  "a2",
+                  "a3",
+                  "a4",
+                  "a5",
+                  "a6",
+                  "a7",
+                  "a8",
+                  "a9",
+                  "aa",
+                  "ab",
+                  "ac",
+                  "ad",
+                  "ae",
+                  "af",
+                  "b0",
+                  "b1",
+                  "b2",
+                  "b3",
+                  "b4",
+                  "b5",
+                  "b6",
+                  "b7",
+                  "b8",
+                  "b9",
+                  "ba",
+                  "bb",
+                  "bc",
+                  "bd",
+                  "be",
+                  "bf",
+                  "c0",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6",
+                  "c7",
+                  "c8",
+                  "c9",
+                  "ca",
+                  "cb",
+                  "cc",
+                  "cd",
+                  "ce",
+                  "cf",
+                  "d0",
+                  "d1",
+                  "d2",
+                  "d3",
+                  "d4",
+                  "d5",
+                  "d6",
+                  "d7",
+                  "d8",
+                  "d9",
+                  "da",
+                  "db",
+                  "dc",
+                  "dd",
+                  "de",
+                  "df",
+                  "e0",
+                  "e1",
+                  "e2",
+                  "e3",
+                  "e4",
+                  "e5",
+                  "e6",
+                  "e7",
+                  "e8",
+                  "e9",
+                  "ea",
+                  "eb",
+                  "ec",
+                  "ed",
+                  "ee",
+                  "ef",
+                  "f0",
+                  "f1",
+                  "f2",
+                  "f3",
+                  "f4",
+                  "f5",
+                  "f6",
+                  "f7",
+                  "f8",
+                  "f9",
+                  "fa",
+                  "fb",
+                  "fc",
+                  "fd",
+                  "fe",
+                  "ff",
+                  "7468",
+                  "6865"
+                ]
+              },
+              "merges": [
+                [
+                  116,
+                  104,
+                  256
+                ],
+                [
+                  104,
+                  101,
+                  257
+                ]
+              ],
+              "stats": "{\"n_ties_broken\": 0, \"tie_break\": \"highest count, then smallest (left_id, right_id)\"}"
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "corpus",
+            "kind": "str",
+            "text": "{verify_dir}/corpus-prepare.txt"
+          },
+          {
+            "key": "cache_dir",
+            "kind": "str",
+            "text": "{verify_dir}/lm-cache"
+          },
+          {
+            "key": "vocab",
+            "ref": "make:0"
+          }
+        ],
+        "state_fields": [
+          "corpus"
+        ],
+        "after": [
+          {
+            "method": "batches",
+            "values": [
+              {
+                "key": "batch",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "length",
+                "kind": "int",
+                "integer": 3
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "on": "$b",
+            "method": "ids",
+            "values": [
+              {
+                "key": "step_index",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "note": "lane leftovers3 (lm1b W-V2 / W-V3): the verify writes a light corpus file (a tamper run changes its first byte), prepares it with TrainedBpeVocabulary's lane vocabulary (make 0) into its scratch cache; the RESULT's corpus field is the TokenizedCorpus state, digested as batches(1, 3).ids(0) run on it (token ids only: its member digest walks the cache paths)"
+      },
       "source": null,
       "cases": [
         {
@@ -18996,6 +19335,354 @@
         "pnl"
       ],
       "twice": true
+    },
+    {
+      "function": "adapters.medimage.read_image",
+      "verify_none": "It reads a file, which a function conformance case cannot state; capi/tests/function_conformance_core_formats.json holds its refusals and checks/native_tests/medimage_formats_check.mojo reads NIfTI and DICOM files it writes from light fixtures.",
+      "source": null,
+      "cases": [
+        {
+          "source": "a missing NIfTI file: nibabel.load's FileNotFoundError (its existence checked before its type)",
+          "values": [
+            {
+              "key": "source",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_image.nii"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_image.nii'"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "source",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: expected str, bytes or os.PathLike object, not NoneType"
+      },
+      "unknown_keyword": "TypeError: read_image() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "array",
+        "affine",
+        "spacing",
+        "orientation",
+        "slice_axis",
+        "format",
+        "header",
+        "files",
+        "dtype"
+      ],
+      "twice": false
+    },
+    {
+      "function": "adapters.medimage.read_mask",
+      "verify_none": "It reads a file, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo reads the label maps it writes from light fixtures.",
+      "source": null,
+      "cases": [
+        {
+          "source": "a missing DICOM file: pydicom's open (its words through Python's FileNotFoundError)",
+          "values": [
+            {
+              "key": "source",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_slice.dcm"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "FileNotFoundError: [Errno 2] No such file or directory: 'mojolearn_conformance_no_such_slice.dcm'"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "source",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: expected str, bytes or os.PathLike object, not NoneType"
+      },
+      "unknown_keyword": "TypeError: read_mask() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "array",
+        "affine",
+        "spacing",
+        "orientation",
+        "slice_axis",
+        "format",
+        "header",
+        "files",
+        "dtype"
+      ],
+      "twice": false
+    },
+    {
+      "function": "adapters.medimage.one_hot",
+      "source": null,
+      "cases": [
+        {
+          "source": "definition: labels (2, 3) [[0, 1, 2], [2, 2, 0]], classes 3: out[i, c, s] = 1.0 where labels[i, s] == c, shape (2, 3, 3)",
+          "values": [
+            {
+              "key": "classes",
+              "kind": "int",
+              "integer": 3
+            }
+          ],
+          "arrays": [
+            {
+              "key": "labels",
+              "dtype": "I64",
+              "shape": [
+                2,
+                3
+              ],
+              "rows": 2,
+              "cols": 3,
+              "data": [
+                0,
+                1,
+                2,
+                2,
+                2,
+                0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "out",
+              "shape": [
+                2,
+                3,
+                3
+              ],
+              "values": [
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ],
+              "tolerance": 0.0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "definition: uint8 labels (2,) [1, 0], classes 2: shape (2, 2) (a one-axis label map: Python's permute (0, 1))",
+          "values": [
+            {
+              "key": "classes",
+              "kind": "int",
+              "integer": 2
+            }
+          ],
+          "arrays": [
+            {
+              "key": "labels",
+              "dtype": "U8",
+              "shape": [
+                2
+              ],
+              "rows": 2,
+              "cols": 0,
+              "data": [
+                1,
+                0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "out",
+              "shape": [
+                2,
+                2
+              ],
+              "values": [
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ],
+              "tolerance": 0.0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "a label outside [0, classes): the Session take's refusal at its first position (autograd/embedding_ops.mojo embedding_refuse_ids)",
+          "values": [
+            {
+              "key": "classes",
+              "kind": "int",
+              "integer": 3
+            }
+          ],
+          "arrays": [
+            {
+              "key": "labels",
+              "dtype": "I32",
+              "shape": [
+                1,
+                3
+              ],
+              "rows": 1,
+              "cols": 3,
+              "data": [
+                0,
+                3,
+                1
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: embedding: id 3 at position 1 is outside [0, 3)"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "classes",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "TypeError: one_hot: classes must be an integer, got 'bogus'"
+      },
+      "unknown_keyword": "TypeError: one_hot() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "out"
+      ],
+      "twice": true
+    },
+    {
+      "function": "adapters.medimage.read_pairs",
+      "verify_none": "It reads files, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo reads pairs it writes from light fixtures.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "images",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: 'NoneType' object is not iterable"
+      },
+      "unknown_keyword": "TypeError: read_pairs() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "X",
+        "masks"
+      ],
+      "twice": false
+    },
+    {
+      "function": "adapters.medimage.write_nifti",
+      "verify_none": "It writes a file next to an image a read answered, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo writes and reads back light label maps.",
+      "source": null,
+      "cases": [
+        {
+          "source": "like is not a live RESULT handle (core/result_store.mojo result_at's words)",
+          "values": [
+            {
+              "key": "like",
+              "kind": "int",
+              "integer": 3
+            },
+            {
+              "key": "path",
+              "kind": "str",
+              "text": "mojolearn_conformance_unwritten.nii"
+            }
+          ],
+          "arrays": [
+            {
+              "key": "labels",
+              "dtype": "I32",
+              "shape": [
+                1,
+                2,
+                2
+              ],
+              "rows": 1,
+              "cols": 4,
+              "data": [
+                0,
+                1,
+                1,
+                0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: mojolearn core C API: result 3 is not a live result"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "like",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned"
+      },
+      "unknown_keyword": "TypeError: write_nifti() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "path"
+      ],
+      "twice": false
+    },
+    {
+      "function": "adapters.medimage.write_dicom",
+      "verify_none": "It writes files next to a series a read answered, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo writes and reads back a light series.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "like",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "TypeError: write_dicom: like is the MedicalImage read_image or read_mask returned"
+      },
+      "unknown_keyword": "TypeError: write_dicom() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "files"
+      ],
+      "twice": false
+    },
+    {
+      "function": "adapters.medimage.write_mask",
+      "verify_none": "It writes the file(s) of write_nifti / write_dicom, whose lanes are checks/native_tests/medimage_formats_check.mojo.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "like",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "TypeError: write_mask: like is the MedicalImage read_image or read_mask returned"
+      },
+      "unknown_keyword": "TypeError: write_mask() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "written"
+      ],
+      "twice": false
     },
     {
       "function": "medimg.compute_dice",
@@ -42183,6 +42870,83 @@
       "twice": true
     },
     {
+      "function": "verify_recipe",
+      "verify_none": "It fits a model from a recipe and writes a record file, which a function conformance case cannot state as one digest; capi/tests/function_conformance_recipe.json holds its light cases (the tiny recipe of tests/custom_models/recipe_tiny.json and its refusals), capi/tests/smoke_recipe.h runs it, and checks/native_tests/recipe_data_numpy.mojo checks the data against NumPy.",
+      "source": null,
+      "cases": [
+        {
+          "source": "tests/custom_models/recipe_tiny.json: Ridge on 24 + 6 rows of the regression generator (NumPy's default_rng(0) stream, made in core); the call succeeds (report exit 0)",
+          "values": [
+            {
+              "key": "recipe",
+              "kind": "str",
+              "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 24, \"features\": 3, \"test_rows\": 6, \"seed\": 0}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": true}}"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        },
+        {
+          "source": "tests/custom_models/recipe_tiny_seq.json with the tamper test: a four-layer Sequential, two epochs, on the sequence generator; the call succeeds (report exit 0, TAMPER-TEST PASS)",
+          "values": [
+            {
+              "key": "recipe",
+              "kind": "str",
+              "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"sequential\": {\"numeric_mode\": \"identical\", \"input_shape\": [4, 3], \"layers\": [[\"linear\", 6], [\"tanh\"], [\"flatten\"], [\"linear\", 1]], \"compile\": {\"loss\": \"mse\", \"optimizer\": \"sgd\", \"lr\": 0.01}}}, \"seed\": 0, \"fit\": {\"epochs\": 2, \"batch_size\": 8, \"shuffle\": false}, \"data\": {\"generator\": \"sequence\", \"args\": {\"rows\": 16, \"test_rows\": 4, \"shape\": [4, 3], \"seed\": 7}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": false}}"
+            },
+            {
+              "key": "tamper_test",
+              "kind": "bool",
+              "integer": 1
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        },
+        {
+          "source": "bindings/mojolearn/_verify_recipe.py check_recipe: a recipe in fast mode is refused in its words; the call itself succeeds (report exit 3)",
+          "values": [
+            {
+              "key": "recipe",
+              "kind": "str",
+              "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0, \"numeric_mode\": \"fast\"}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 8}}, \"outputs\": {\"digest\": true}}"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        },
+        {
+          "source": "bindings/mojolearn/_verify_recipe.py generate: an unknown generator is refused in its words; the call itself succeeds (report exit 3)",
+          "values": [
+            {
+              "key": "recipe",
+              "kind": "str",
+              "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"spiral\"}, \"outputs\": {\"digest\": true}}"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "recipe",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)"
+      },
+      "unknown_keyword": "TypeError: verify_recipe() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
       "function": "resample.bootstrap",
       "source": null,
       "cases": [
@@ -49584,6 +50348,539 @@
       "unknown_keyword": "TypeError: select_d() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
       "twice": true
+    },
+    {
+      "function": "verify_lanes",
+      "verify_none": "It runs the core verify itself (its lanes are the verify's own, recorded and compared by mojolearn_verify_run); capi/tests/function_conformance_verify_commands.json holds its light cases (an unknown lane's usage answer).",
+      "source": null,
+      "cases": [
+        {
+          "source": "an unknown lane: the usage answer (exit 2), nothing run",
+          "values": [
+            {
+              "key": "lanes",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_lane"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "lanes",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_lanes: lanes is comma-separated lane names (str) or None"
+      },
+      "unknown_keyword": "TypeError: verify_lanes() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_tamper_test",
+      "verify_none": "It runs core verify lanes twice (untouched and tampered), which the verify's own tamper flag already covers (capi/tests/smoke_verify.h).",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "lanes",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_tamper_test: lanes is comma-separated lane names (str) or None"
+      },
+      "unknown_keyword": "TypeError: verify_tamper_test() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_cross_check",
+      "verify_none": "It compares two columns' libraries, which a one-library function case cannot hold; its CPU-column answer (no GPU side, exit 4) is a light case in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "the CPU column's library: no GPU side, said in words (exit 4); a GPU column's library: no CPU library named (exit 4)",
+          "values": [
+            {
+              "key": "scope",
+              "kind": "str",
+              "text": "quick"
+            },
+            {
+              "key": "library",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_library"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "scope",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_cross_check: scope is quick, default or all (str)"
+      },
+      "unknown_keyword": "TypeError: verify_cross_check() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_compare",
+      "verify_none": "It reads two evidence document files, which a function case cannot state; the native check checks/native_tests/verify_commands_check.mojo checks the commitment it verifies (the same document gives one commitment, a moved digest another) and the challenge (order-free, its bump).",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "a",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: verify_compare: a is an evidence document's path (str)"
+      },
+      "unknown_keyword": "TypeError: verify_compare() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_commitment",
+      "verify_none": "Its nonce is random by design (a commitment no one can precompute), so it has no digest to record; checks/native_tests/verify_commands_check.mojo checks a commitment is recomputed from its document.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "doc",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: verify_commitment: doc is an evidence document's path (str)"
+      },
+      "unknown_keyword": "TypeError: verify_commitment() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_challenge",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "challenge_from_a",
+        "kind": "int",
+        "value": 3,
+        "text": "TypeError: verify_challenge: a commitment is its 64-digit line or a file's path (str)"
+      },
+      "unknown_keyword": "TypeError: verify_challenge() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_report",
+      "verify_none": "It describes the library (its references and table), whose bits differ by version by design; its light succeeding case is in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "the old `verify --report`: the references the library carries, nothing run",
+          "values": [],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": null,
+      "unknown_keyword": "TypeError: verify_report() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_env",
+      "verify_none": "It describes the library (its column, vendor and mode), whose answer differs by column by design; its light succeeding case is in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "the old `env`: this library's block, nothing run (succeeds on every column)",
+          "values": [
+            {
+              "key": "as_json",
+              "kind": "bool",
+              "integer": 1
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": null,
+      "unknown_keyword": "TypeError: verify_env() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_check_fixture",
+      "verify_none": "Its answer carries the library's provenance block (column, vendor) beside the input hashes; its light succeeding case is in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "expect",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_check_fixture: expect is the path of another check-fixture answer (str) or None"
+      },
+      "unknown_keyword": "TypeError: verify_check_fixture() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_install_reference",
+      "source": null,
+      "cases": [
+        {
+          "source": "core/schema/functions/verify_commands.json produced kind text",
+          "values": [
+            {
+              "key": "produced",
+              "kind": "int",
+              "integer": 3
+            },
+            {
+              "key": "confirmed",
+              "kind": "str",
+              "text": "b.json"
+            },
+            {
+              "key": "out",
+              "kind": "str",
+              "text": "r.txt"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "TypeError: verify_install_reference: produced is an evidence document's path (str)"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "produced",
+        "kind": "int",
+        "value": 3,
+        "text": "TypeError: verify_install_reference: produced is an evidence document's path (str)"
+      },
+      "unknown_keyword": "TypeError: verify_install_reference() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_identity",
+      "verify_none": "It runs the core verify itself; its check form is a light succeeding case in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "the old `identity --check`: the verify table resolved, nothing run (exit 0 ready or 5 nothing recorded, an answer either way)",
+          "values": [
+            {
+              "key": "check",
+              "kind": "bool",
+              "integer": 1
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "lanes",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_identity: lanes is comma-separated lane names (str) or None"
+      },
+      "unknown_keyword": "TypeError: verify_identity() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_generation",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/mojolearn/_verify_generation.py add_parser: --out is required (here: a kind refusal of a value that is not a path)",
+          "values": [
+            {
+              "key": "out",
+              "kind": "int",
+              "integer": 3
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "TypeError: verify_generation: out is a path (str)"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "out",
+        "kind": "int",
+        "value": 3,
+        "text": "TypeError: verify_generation: out is a path (str)"
+      },
+      "unknown_keyword": "TypeError: verify_generation() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_causal_lm",
+      "verify_none": "It writes checkpoints and a capture file; capi/tests/function_conformance_verify_commands.json holds its light cases (neither output nor compare: the usage refusal) and the fault arm faults-verify-lm-lcg moves its fixture's weights.",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/mojolearn/__main__.py verify-causal-lm: one of --output or --compare is required",
+          "values": [],
+          "arrays": [],
+          "expect": [],
+          "refusal": "ValueError: mojolearn verify: verify-causal-lm: one of --output or --compare is required"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_causal_lm: device is 'cpu' or 'gpu' (str) or None"
+      },
+      "unknown_keyword": "TypeError: verify_causal_lm() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_graph",
+      "verify_none": "Its cases are core verify lanes (graph.*: recorded and compared by mojolearn_verify_run); a vendor of another library is a light refusal case in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/mojolearn/_verify_graph.py run_checks: the vendor asked is not the library's (the old assertion inside its try): cannot run, exit 4, an answer; nothing runs",
+          "values": [
+            {
+              "key": "vendor",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_vendor"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "vendor",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_graph: vendor is cpu, metal, cuda or hip (str) or None"
+      },
+      "unknown_keyword": "TypeError: verify_graph() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_distributed_program",
+      "verify_none": "Its cases are core verify lanes (distributed.*); its missing output is a light refusal case in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/mojolearn/_verify_distributed_program.py add_parser: --output is required",
+          "values": [],
+          "arrays": [],
+          "expect": [],
+          "refusal": "ValueError: mojolearn verify: verify-distributed-program: --output is required"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "compare",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_distributed_program: compare is a report's path (str) or None"
+      },
+      "unknown_keyword": "TypeError: verify_distributed_program() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_partitioned_program",
+      "verify_none": "Its cases are core verify lanes (partitioned.*); its missing output is a light refusal case in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/mojolearn/_verify_partitioned_program.py add_parser: --output is required",
+          "values": [],
+          "arrays": [],
+          "expect": [],
+          "refusal": "ValueError: mojolearn verify: verify-partitioned-program: --output is required"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "compare",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "TypeError: verify_partitioned_program: compare is a report's path (str) or None"
+      },
+      "unknown_keyword": "TypeError: verify_partitioned_program() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "conformance_export",
+      "source": null,
+      "cases": [
+        {
+          "source": "core/schema/functions/verify_commands.json out kind text (a value that is not a path)",
+          "values": [
+            {
+              "key": "out",
+              "kind": "int",
+              "integer": 3
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "TypeError: conformance_export: out is a directory's path (str)"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "out",
+        "kind": "int",
+        "value": 3,
+        "text": "TypeError: conformance_export: out is a directory's path (str)"
+      },
+      "unknown_keyword": "TypeError: conformance_export() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "conformance_validate",
+      "verify_none": "It reads a bundle directory; its could-not-judge answer for a path that is no bundle is a light case in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/mojolearn/_conformance.py cmd_validate: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)",
+          "values": [
+            {
+              "key": "bundle",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_bundle"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "bundle",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: conformance_validate: bundle is a directory's path (str)"
+      },
+      "unknown_keyword": "TypeError: conformance_validate() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "conformance_diff",
+      "verify_none": "It reads a bundle directory; its could-not-judge answer for a path that is no bundle is a light case in capi/tests/function_conformance_verify_commands.json.",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/mojolearn/_conformance.py cmd_diff: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)",
+          "values": [
+            {
+              "key": "bundle",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_bundle"
+            },
+            {
+              "key": "self_check",
+              "kind": "bool",
+              "integer": 1
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "bundle",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: conformance_diff: bundle is a directory's path (str)"
+      },
+      "unknown_keyword": "TypeError: conformance_diff() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
     }
   ]
 }

@@ -9,6 +9,9 @@ package mojolearn
 // OverlapResult is Python's OverlapResult: the outputs of causal.overlap_diagnostics by name.
 type OverlapResult = Outputs
 
+// MedicalImage is Python's MedicalImage: the outputs of adapters.medimage.read_image by name.
+type MedicalImage = Outputs
+
 // QPResult is Python's QPResult: the outputs of optimize.solve_qp by name; its parts (info) are Sub(part, field).
 type QPResult = Outputs
 
@@ -2353,7 +2356,7 @@ var fnCheck = &function{path: "check"}
 
 // Check is check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
 // Its arrays: x (F32/F64/I32/I64); fit (a list of arrays, F32/F64/I32/I64).
-// Its options: CheckEstimator, CheckMethod, CheckFitBoth, CheckMaxRows, CheckLibrary.
+// Its options: CheckEstimator, CheckMethod, CheckFitBoth, CheckMaxRows, CheckLibrary, CheckResultClass.
 // It returns the function's outputs by name: value (data).
 func Check(x Array, fit []Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 2)
@@ -2365,6 +2368,11 @@ func Check(x Array, fit []Array, opts ...Option) (Outputs, error) {
 // CheckEstimator sets estimator: A Mojolearn estimator, fitted unless fit is given. Required.
 func CheckEstimator(v Estimator) Option {
 	return With("estimator", Nested(v))
+}
+
+// CheckEstimatorNone sets estimator to None.
+func CheckEstimatorNone() Option {
+	return With("estimator", None())
 }
 
 // CheckMethod sets method: The method to check, for example 'predict', 'predict_proba' or 'transform'. Default: predict when the estimator has it, else transform. Default: None.
@@ -2400,6 +2408,16 @@ func CheckLibrary(v string) Option {
 // CheckLibraryNone sets library to None.
 func CheckLibraryNone() Option {
 	return With("library", None())
+}
+
+// CheckResultClass sets result_class: The class name of a result object to check: nothing is compared, the report says why. Default: None.
+func CheckResultClass(v string) Option {
+	return With("result_class", Str(v))
+}
+
+// CheckResultClassNone sets result_class to None.
+func CheckResultClassNone() Option {
+	return With("result_class", None())
 }
 
 var fnRecipe = &function{path: "recipe"}
@@ -7936,6 +7954,203 @@ func McriskStressTestDeviceNone() Option {
 	return With("device", None())
 }
 
+var fnAdaptersMedimageReadImage = &function{path: "adapters.medimage.read_image"}
+
+// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+// Its options: AdaptersMedimageReadImageSource, AdaptersMedimageReadImageSliceAxis.
+// It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
+func AdaptersMedimageReadImage(opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageReadImage.call(nil, opts)
+}
+
+// AdaptersMedimageReadImageSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A NIfTI file, or a DICOM series: a directory of its files, a list of the files, or one .dcm file. Required.
+func AdaptersMedimageReadImageSource(v Value) Option {
+	return With("source", v)
+}
+
+// AdaptersMedimageReadImageSliceAxis sets slice_axis: For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice. Default: 2.
+func AdaptersMedimageReadImageSliceAxis(v int64) Option {
+	return With("slice_axis", Int(v))
+}
+
+var fnAdaptersMedimageReadMask = &function{path: "adapters.medimage.read_mask"}
+
+// AdaptersMedimageReadMask is adapters.medimage.read_mask: Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+// Its options: AdaptersMedimageReadMaskSource, AdaptersMedimageReadMaskSliceAxis.
+// It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
+func AdaptersMedimageReadMask(opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageReadMask.call(nil, opts)
+}
+
+// AdaptersMedimageReadMaskSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A NIfTI file or a DICOM series, as for read_image. Required.
+func AdaptersMedimageReadMaskSource(v Value) Option {
+	return With("source", v)
+}
+
+// AdaptersMedimageReadMaskSliceAxis sets slice_axis: As for read_image; use the same value as for the images. Default: 2.
+func AdaptersMedimageReadMaskSliceAxis(v int64) Option {
+	return With("slice_axis", Int(v))
+}
+
+var fnAdaptersMedimageOneHot = &function{path: "adapters.medimage.one_hot"}
+
+// AdaptersMedimageOneHot is adapters.medimage.one_hot: One channel per class from a label map, the masks a U-Net fit takes: (n_samples, classes, *spatial) float32, channel c 1.0 where the label is c and 0.0 elsewhere. A label outside [0, classes) raises an error that names it and its position.
+// Its arrays: labels (I32/I64/U8/U32/I8).
+// Its options: AdaptersMedimageOneHotClasses, AdaptersMedimageOneHotDevice.
+// It returns the function's outputs by name: out (data).
+func AdaptersMedimageOneHot(labels Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageOneHot.call([]fnArray{{"labels", labels, rankAsGiven}}, opts)
+}
+
+// AdaptersMedimageOneHotClasses sets classes: Number of classes (the model's output channels). Required.
+func AdaptersMedimageOneHotClasses(v int64) Option {
+	return With("classes", Int(v))
+}
+
+// AdaptersMedimageOneHotDevice sets device: Accepted as the Session's device; the masks are written where they are returned. One of 'gpu', 'cpu'. Default: None.
+func AdaptersMedimageOneHotDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// AdaptersMedimageOneHotDeviceNone sets device to None.
+func AdaptersMedimageOneHotDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnAdaptersMedimageReadPairs = &function{path: "adapters.medimage.read_pairs"}
+
+// AdaptersMedimageReadPairs is adapters.medimage.read_pairs: Training arrays from image files and their mask files: X, the slices of every image in order, (n_slices, channels, height, width) float32, and masks, their one-hot label maps (n_slices, classes, height, width) float32 for fit(X, masks) with loss='dice' or 'dice_ce'.
+// Its options: AdaptersMedimageReadPairsImages, AdaptersMedimageReadPairsMasks, AdaptersMedimageReadPairsClasses, AdaptersMedimageReadPairsSliceAxis, AdaptersMedimageReadPairsDevice.
+// It returns the function's outputs by name: X (data), masks (data).
+func AdaptersMedimageReadPairs(opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageReadPairs.call(nil, opts)
+}
+
+// AdaptersMedimageReadPairsImages sets images (str|list: give a Value, such as Int, Float, Str, Dict or None): One image per entry, each as read_image takes it (a DICOM series given as files: its files joined by chr(30) in one entry). Required.
+func AdaptersMedimageReadPairsImages(v Value) Option {
+	return With("images", v)
+}
+
+// AdaptersMedimageReadPairsMasks sets masks (str|list: give a Value, such as Int, Float, Str, Dict or None): The label map of each image, in the same order, with the same number of slices and in-plane size. Required.
+func AdaptersMedimageReadPairsMasks(v Value) Option {
+	return With("masks", v)
+}
+
+// AdaptersMedimageReadPairsClasses sets classes: Number of classes. Required.
+func AdaptersMedimageReadPairsClasses(v int64) Option {
+	return With("classes", Int(v))
+}
+
+// AdaptersMedimageReadPairsSliceAxis sets slice_axis: As for read_image, for every file. Default: 2.
+func AdaptersMedimageReadPairsSliceAxis(v int64) Option {
+	return With("slice_axis", Int(v))
+}
+
+// AdaptersMedimageReadPairsDevice sets device: As for one_hot. One of 'gpu', 'cpu'. Default: None.
+func AdaptersMedimageReadPairsDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// AdaptersMedimageReadPairsDeviceNone sets device to None.
+func AdaptersMedimageReadPairsDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnAdaptersMedimageWriteNifti = &function{path: "adapters.medimage.write_nifti"}
+
+// AdaptersMedimageWriteNifti is adapters.medimage.write_nifti: Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file: the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Returns path.
+// Its arrays: labels (I32/I64/U8/F32/F64).
+// Its options: AdaptersMedimageWriteNiftiLike, AdaptersMedimageWriteNiftiPath, AdaptersMedimageWriteNiftiDtype.
+// It returns the function's outputs by name: path (data).
+func AdaptersMedimageWriteNifti(labels Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageWriteNifti.call([]fnArray{{"labels", labels, rankAsGiven}}, opts)
+}
+
+// AdaptersMedimageWriteNiftiLike sets like: The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file). Required.
+func AdaptersMedimageWriteNiftiLike(v int64) Option {
+	return With("like", Int(v))
+}
+
+// AdaptersMedimageWriteNiftiPath sets path: The file to write (.nii or .nii.gz). Required.
+func AdaptersMedimageWriteNiftiPath(v string) Option {
+	return With("path", Str(v))
+}
+
+// AdaptersMedimageWriteNiftiDtype sets dtype: The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64). Default: 'uint8'.
+func AdaptersMedimageWriteNiftiDtype(v string) Option {
+	return With("dtype", Str(v))
+}
+
+// AdaptersMedimageWriteNiftiDtypeNone sets dtype to None.
+func AdaptersMedimageWriteNiftiDtypeNone() Option {
+	return With("dtype", None())
+}
+
+var fnAdaptersMedimageWriteDicom = &function{path: "adapters.medimage.write_dicom"}
+
+// AdaptersMedimageWriteDicom is adapters.medimage.write_dicom: Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.
+// Its arrays: labels (I32/I64/U8/F32/F64).
+// Its options: AdaptersMedimageWriteDicomLike, AdaptersMedimageWriteDicomDirectory, AdaptersMedimageWriteDicomSeriesDescription.
+// It returns the function's outputs by name: files (data).
+func AdaptersMedimageWriteDicom(labels Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageWriteDicom.call([]fnArray{{"labels", labels, rankAsGiven}}, opts)
+}
+
+// AdaptersMedimageWriteDicomLike sets like: The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM). Required.
+func AdaptersMedimageWriteDicomLike(v int64) Option {
+	return With("like", Int(v))
+}
+
+// AdaptersMedimageWriteDicomDirectory sets directory: Directory for the new files (created when missing). Required.
+func AdaptersMedimageWriteDicomDirectory(v string) Option {
+	return With("directory", Str(v))
+}
+
+// AdaptersMedimageWriteDicomSeriesDescription sets series_description: The new series' description. Default: 'Mojolearn segmentation'.
+func AdaptersMedimageWriteDicomSeriesDescription(v string) Option {
+	return With("series_description", Str(v))
+}
+
+var fnAdaptersMedimageWriteMask = &function{path: "adapters.medimage.write_mask"}
+
+// AdaptersMedimageWriteMask is adapters.medimage.write_mask: Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
+// Its arrays: labels (I32/I64/U8/F32/F64).
+// Its options: AdaptersMedimageWriteMaskLike, AdaptersMedimageWriteMaskDestination, AdaptersMedimageWriteMaskDtype, AdaptersMedimageWriteMaskSeriesDescription.
+// It returns the function's outputs by name: written (data).
+func AdaptersMedimageWriteMask(labels Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersMedimageWriteMask.call([]fnArray{{"labels", labels, rankAsGiven}}, opts)
+}
+
+// AdaptersMedimageWriteMaskLike sets like: The image the labels were predicted from (read_image's RESULT handle). Required.
+func AdaptersMedimageWriteMaskLike(v int64) Option {
+	return With("like", Int(v))
+}
+
+// AdaptersMedimageWriteMaskDestination sets destination: A file for a NIfTI image, a directory for a DICOM series. Required.
+func AdaptersMedimageWriteMaskDestination(v string) Option {
+	return With("destination", Str(v))
+}
+
+// AdaptersMedimageWriteMaskDtype sets dtype: write_nifti's dtype (None: its default, 'uint8'). Default: None.
+func AdaptersMedimageWriteMaskDtype(v string) Option {
+	return With("dtype", Str(v))
+}
+
+// AdaptersMedimageWriteMaskDtypeNone sets dtype to None.
+func AdaptersMedimageWriteMaskDtypeNone() Option {
+	return With("dtype", None())
+}
+
+// AdaptersMedimageWriteMaskSeriesDescription sets series_description: write_dicom's series_description (None: its default). Default: None.
+func AdaptersMedimageWriteMaskSeriesDescription(v string) Option {
+	return With("series_description", Str(v))
+}
+
+// AdaptersMedimageWriteMaskSeriesDescriptionNone sets series_description to None.
+func AdaptersMedimageWriteMaskSeriesDescriptionNone() Option {
+	return With("series_description", None())
+}
+
 var fnMedimgComputeDice = &function{path: "medimg.compute_dice"}
 
 // MedimgComputeDice is medimg.compute_dice: Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
@@ -13063,7 +13278,7 @@ func TrainingMlpInferenceSessionsDeviceNone() Option {
 
 var fnTrainingResidualDropout = &function{path: "training.residual_dropout"}
 
-// TrainingResidualDropout is training.residual_dropout: residual + dropout(values) as one explicit identical-mode layer.
+// TrainingResidualDropout is training.residual_dropout: residual + dropout(values) as one explicit layer.
 // Its arrays: values (F32); residual (F32).
 // Its options: TrainingResidualDropoutP, TrainingResidualDropoutSeed, TrainingResidualDropoutStream, TrainingResidualDropoutOffset, TrainingResidualDropoutDevice.
 // It returns the function's outputs by name: y (data).
@@ -16213,6 +16428,70 @@ func RankGenesGroupsPts(v bool) Option {
 // RankGenesGroupsGroups sets groups (str|list|array: give a Value, such as Int, Float, Str, Dict or None): 'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS, or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS). Default: 'all'.
 func RankGenesGroupsGroups(v Value) Option {
 	return With("groups", v)
+}
+
+var fnVerifyRecipe = &function{path: "verify_recipe"}
+
+// VerifyRecipe is verify_recipe: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
+// Its options: VerifyRecipeRecipe, VerifyRecipeAgainst, VerifyRecipeRecordOut, VerifyRecipeTamperTest, VerifyRecipeSave, VerifyRecipeLibrary, VerifyRecipeResultOnly.
+// It returns the function's outputs by name: value (data).
+func VerifyRecipe(opts ...Option) (Outputs, error) {
+	return fnVerifyRecipe.call(nil, opts)
+}
+
+// VerifyRecipeRecipe sets recipe: The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...). Required.
+func VerifyRecipeRecipe(v string) Option {
+	return With("recipe", Str(v))
+}
+
+// VerifyRecipeAgainst sets against: A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version. Default: None.
+func VerifyRecipeAgainst(v string) Option {
+	return With("against", Str(v))
+}
+
+// VerifyRecipeAgainstNone sets against to None.
+func VerifyRecipeAgainstNone() Option {
+	return With("against", None())
+}
+
+// VerifyRecipeRecordOut sets record_out: Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text). Default: None.
+func VerifyRecipeRecordOut(v string) Option {
+	return With("record_out", Str(v))
+}
+
+// VerifyRecipeRecordOutNone sets record_out to None.
+func VerifyRecipeRecordOutNone() Option {
+	return With("record_out", None())
+}
+
+// VerifyRecipeTamperTest sets tamper_test: Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused. Default: False.
+func VerifyRecipeTamperTest(v bool) Option {
+	return With("tamper_test", Bool(v))
+}
+
+// VerifyRecipeSave sets save: Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file. Default: None.
+func VerifyRecipeSave(v string) Option {
+	return With("save", Str(v))
+}
+
+// VerifyRecipeSaveNone sets save to None.
+func VerifyRecipeSaveNone() Option {
+	return With("save", None())
+}
+
+// VerifyRecipeLibrary sets library: On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library. Default: None.
+func VerifyRecipeLibrary(v string) Option {
+	return With("library", Str(v))
+}
+
+// VerifyRecipeLibraryNone sets library to None.
+func VerifyRecipeLibraryNone() Option {
+	return With("library", None())
+}
+
+// VerifyRecipeResultOnly sets result_only: Answer this column's result record alone (no record written, nothing compared). Default: False.
+func VerifyRecipeResultOnly(v bool) Option {
+	return With("result_only", Bool(v))
 }
 
 var fnResampleBootstrap = &function{path: "resample.bootstrap"}
@@ -19828,9 +20107,640 @@ func SelectDDeviceNone() Option {
 	return With("device", None())
 }
 
+var fnVerifyLanes = &function{path: "verify_lanes"}
+
+// VerifyLanes is verify_lanes: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
+// Its options: VerifyLanesLanes, VerifyLanesProfile, VerifyLanesQuick, VerifyLanesRepeats, VerifyLanesTamper, VerifyLanesSmoke, VerifyLanesOut, VerifyLanesAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyLanes(opts ...Option) (Outputs, error) {
+	return fnVerifyLanes.call(nil, opts)
+}
+
+// VerifyLanesLanes sets lanes: The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's). Default: None.
+func VerifyLanesLanes(v string) Option {
+	return With("lanes", Str(v))
+}
+
+// VerifyLanesLanesNone sets lanes to None.
+func VerifyLanesLanesNone() Option {
+	return With("lanes", None())
+}
+
+// VerifyLanesProfile sets profile: Run the lanes whose name starts with this prefix (graph., distributed., partitioned.). Default: None.
+func VerifyLanesProfile(v string) Option {
+	return With("profile", Str(v))
+}
+
+// VerifyLanesProfileNone sets profile to None.
+func VerifyLanesProfileNone() Option {
+	return With("profile", None())
+}
+
+// VerifyLanesQuick sets quick: One lane per estimator family and per function module. Default: False.
+func VerifyLanesQuick(v bool) Option {
+	return With("quick", Bool(v))
+}
+
+// VerifyLanesRepeats sets repeats: Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine. Default: 1.
+func VerifyLanesRepeats(v int64) Option {
+	return With("repeats", Int(v))
+}
+
+// VerifyLanesTamper sets tamper: Move each lane's first input word one unit in its last place: every lane must then differ from its reference. Default: False.
+func VerifyLanesTamper(v bool) Option {
+	return With("tamper", Bool(v))
+}
+
+// VerifyLanesSmoke sets smoke: Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified. Default: False.
+func VerifyLanesSmoke(v bool) Option {
+	return With("smoke", Bool(v))
+}
+
+// VerifyLanesOut sets out: Write the evidence document there. Default: None.
+func VerifyLanesOut(v string) Option {
+	return With("out", Str(v))
+}
+
+// VerifyLanesOutNone sets out to None.
+func VerifyLanesOutNone() Option {
+	return With("out", None())
+}
+
+// VerifyLanesAsJson sets as_json: Print the evidence document instead of the human report. Default: False.
+func VerifyLanesAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyTamperTest = &function{path: "verify_tamper_test"}
+
+// VerifyTamperTest is verify_tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+// Its options: VerifyTamperTestLanes, VerifyTamperTestAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyTamperTest(opts ...Option) (Outputs, error) {
+	return fnVerifyTamperTest.call(nil, opts)
+}
+
+// VerifyTamperTestLanes sets lanes: The lanes to test, comma-separated. Default: the first lane. Default: None.
+func VerifyTamperTestLanes(v string) Option {
+	return With("lanes", Str(v))
+}
+
+// VerifyTamperTestLanesNone sets lanes to None.
+func VerifyTamperTestLanesNone() Option {
+	return With("lanes", None())
+}
+
+// VerifyTamperTestAsJson sets as_json: Print the report as JSON. Default: False.
+func VerifyTamperTestAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyCrossCheck = &function{path: "verify_cross_check"}
+
+// VerifyCrossCheck is verify_cross_check: Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
+// Its options: VerifyCrossCheckScope, VerifyCrossCheckLanes, VerifyCrossCheckLibrary, VerifyCrossCheckAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyCrossCheck(opts ...Option) (Outputs, error) {
+	return fnVerifyCrossCheck.call(nil, opts)
+}
+
+// VerifyCrossCheckScope sets scope: quick, default or all. Default: 'default'.
+func VerifyCrossCheckScope(v string) Option {
+	return With("scope", Str(v))
+}
+
+// VerifyCrossCheckLanes sets lanes: The lanes to compare, comma-separated (instead of the scope). Default: None.
+func VerifyCrossCheckLanes(v string) Option {
+	return With("lanes", Str(v))
+}
+
+// VerifyCrossCheckLanesNone sets lanes to None.
+func VerifyCrossCheckLanesNone() Option {
+	return With("lanes", None())
+}
+
+// VerifyCrossCheckLibrary sets library: The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR). Default: None.
+func VerifyCrossCheckLibrary(v string) Option {
+	return With("library", Str(v))
+}
+
+// VerifyCrossCheckLibraryNone sets library to None.
+func VerifyCrossCheckLibraryNone() Option {
+	return With("library", None())
+}
+
+// VerifyCrossCheckAsJson sets as_json: Print the report as JSON. Default: False.
+func VerifyCrossCheckAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyCompare = &function{path: "verify_compare"}
+
+// VerifyCompare is verify_compare: Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
+// Its options: VerifyCompareA, VerifyCompareB, VerifyCompareCommitmentA, VerifyCompareCommitmentB, VerifyCompareChallengeCommitmentA, VerifyCompareChallengeCommitmentB, VerifyCompareAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyCompare(opts ...Option) (Outputs, error) {
+	return fnVerifyCompare.call(nil, opts)
+}
+
+// VerifyCompareA sets a: The first evidence document. Required.
+func VerifyCompareA(v string) Option {
+	return With("a", Str(v))
+}
+
+// VerifyCompareB sets b: The second evidence document. Required.
+func VerifyCompareB(v string) Option {
+	return With("b", Str(v))
+}
+
+// VerifyCompareCommitmentA sets commitment_a: The commitment published for the first document before the exchange. Default: None.
+func VerifyCompareCommitmentA(v string) Option {
+	return With("commitment_a", Str(v))
+}
+
+// VerifyCompareCommitmentANone sets commitment_a to None.
+func VerifyCompareCommitmentANone() Option {
+	return With("commitment_a", None())
+}
+
+// VerifyCompareCommitmentB sets commitment_b: The same, for the second document. Default: None.
+func VerifyCompareCommitmentB(v string) Option {
+	return With("commitment_b", Str(v))
+}
+
+// VerifyCompareCommitmentBNone sets commitment_b to None.
+func VerifyCompareCommitmentBNone() Option {
+	return With("commitment_b", None())
+}
+
+// VerifyCompareChallengeCommitmentA sets challenge_commitment_a: The second line the first party published, over its challenge response. Default: None.
+func VerifyCompareChallengeCommitmentA(v string) Option {
+	return With("challenge_commitment_a", Str(v))
+}
+
+// VerifyCompareChallengeCommitmentANone sets challenge_commitment_a to None.
+func VerifyCompareChallengeCommitmentANone() Option {
+	return With("challenge_commitment_a", None())
+}
+
+// VerifyCompareChallengeCommitmentB sets challenge_commitment_b: The same, for the second party. Default: None.
+func VerifyCompareChallengeCommitmentB(v string) Option {
+	return With("challenge_commitment_b", Str(v))
+}
+
+// VerifyCompareChallengeCommitmentBNone sets challenge_commitment_b to None.
+func VerifyCompareChallengeCommitmentBNone() Option {
+	return With("challenge_commitment_b", None())
+}
+
+// VerifyCompareAsJson sets as_json: Print the comparison as JSON. Default: False.
+func VerifyCompareAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyCommitment = &function{path: "verify_commitment"}
+
+// VerifyCommitment is verify_commitment: Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
+// Its options: VerifyCommitmentDoc.
+// It returns the function's outputs by name: value (data).
+func VerifyCommitment(opts ...Option) (Outputs, error) {
+	return fnVerifyCommitment.call(nil, opts)
+}
+
+// VerifyCommitmentDoc sets doc: Your evidence document (verify_lanes' out). Required.
+func VerifyCommitmentDoc(v string) Option {
+	return With("doc", Str(v))
+}
+
+var fnVerifyChallenge = &function{path: "verify_challenge"}
+
+// VerifyChallenge is verify_challenge: Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
+// Its options: VerifyChallengeDoc, VerifyChallengeChallengeFromA, VerifyChallengeChallengeFromB.
+// It returns the function's outputs by name: value (data).
+func VerifyChallenge(opts ...Option) (Outputs, error) {
+	return fnVerifyChallenge.call(nil, opts)
+}
+
+// VerifyChallengeDoc sets doc: Your evidence document, committed. Required.
+func VerifyChallengeDoc(v string) Option {
+	return With("doc", Str(v))
+}
+
+// VerifyChallengeChallengeFromA sets challenge_from_a: One of the two published commitments. Required.
+func VerifyChallengeChallengeFromA(v string) Option {
+	return With("challenge_from_a", Str(v))
+}
+
+// VerifyChallengeChallengeFromB sets challenge_from_b: The other published commitment. Required.
+func VerifyChallengeChallengeFromB(v string) Option {
+	return With("challenge_from_b", Str(v))
+}
+
+var fnVerifyReport = &function{path: "verify_report"}
+
+// VerifyReport is verify_report: The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
+// Its options: VerifyReportAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyReport(opts ...Option) (Outputs, error) {
+	return fnVerifyReport.call(nil, opts)
+}
+
+// VerifyReportAsJson sets as_json: Print the report as JSON. Default: False.
+func VerifyReportAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyEnv = &function{path: "verify_env"}
+
+// VerifyEnv is verify_env: What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
+// Its options: VerifyEnvAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyEnv(opts ...Option) (Outputs, error) {
+	return fnVerifyEnv.call(nil, opts)
+}
+
+// VerifyEnvAsJson sets as_json: Print the block as JSON. Default: False.
+func VerifyEnvAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyCheckFixture = &function{path: "verify_check_fixture"}
+
+// VerifyCheckFixture is verify_check_fixture: Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
+// Its options: VerifyCheckFixtureExpect, VerifyCheckFixtureAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyCheckFixture(opts ...Option) (Outputs, error) {
+	return fnVerifyCheckFixture.call(nil, opts)
+}
+
+// VerifyCheckFixtureExpect sets expect: Another installation's check-fixture answer to compare with. Default: None.
+func VerifyCheckFixtureExpect(v string) Option {
+	return With("expect", Str(v))
+}
+
+// VerifyCheckFixtureExpectNone sets expect to None.
+func VerifyCheckFixtureExpectNone() Option {
+	return With("expect", None())
+}
+
+// VerifyCheckFixtureAsJson sets as_json: Print the hashes as JSON. Default: False.
+func VerifyCheckFixtureAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyInstallReference = &function{path: "verify_install_reference"}
+
+// VerifyInstallReference is verify_install_reference: Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
+// Its options: VerifyInstallReferenceProduced, VerifyInstallReferenceConfirmed, VerifyInstallReferenceOut.
+// It returns the function's outputs by name: value (data).
+func VerifyInstallReference(opts ...Option) (Outputs, error) {
+	return fnVerifyInstallReference.call(nil, opts)
+}
+
+// VerifyInstallReferenceProduced sets produced: The CPU column's evidence document. Required.
+func VerifyInstallReferenceProduced(v string) Option {
+	return With("produced", Str(v))
+}
+
+// VerifyInstallReferenceConfirmed sets confirmed: The confirming column's evidence document. Required.
+func VerifyInstallReferenceConfirmed(v string) Option {
+	return With("confirmed", Str(v))
+}
+
+// VerifyInstallReferenceOut sets out: Where the record file is written. Required.
+func VerifyInstallReferenceOut(v string) Option {
+	return With("out", Str(v))
+}
+
+var fnVerifyIdentity = &function{path: "verify_identity"}
+
+// VerifyIdentity is verify_identity: Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
+// Its options: VerifyIdentityLanes, VerifyIdentityKeep, VerifyIdentityRepeats, VerifyIdentityCheck, VerifyIdentityAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyIdentity(opts ...Option) (Outputs, error) {
+	return fnVerifyIdentity.call(nil, opts)
+}
+
+// VerifyIdentityLanes sets lanes: The lanes to run, comma-separated. Default: every lane. Default: None.
+func VerifyIdentityLanes(v string) Option {
+	return With("lanes", Str(v))
+}
+
+// VerifyIdentityLanesNone sets lanes to None.
+func VerifyIdentityLanesNone() Option {
+	return With("lanes", None())
+}
+
+// VerifyIdentityKeep sets keep: Write the local column (the evidence document) there. Default: None.
+func VerifyIdentityKeep(v string) Option {
+	return With("keep", Str(v))
+}
+
+// VerifyIdentityKeepNone sets keep to None.
+func VerifyIdentityKeepNone() Option {
+	return With("keep", None())
+}
+
+// VerifyIdentityRepeats sets repeats: Runs per lane, 1 to 8. Default: 1.
+func VerifyIdentityRepeats(v int64) Option {
+	return With("repeats", Int(v))
+}
+
+// VerifyIdentityCheck sets check: Resolve the verify table and its references and run nothing. Default: False.
+func VerifyIdentityCheck(v bool) Option {
+	return With("check", Bool(v))
+}
+
+// VerifyIdentityAsJson sets as_json: Print the verdict as JSON. Default: False.
+func VerifyIdentityAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyGeneration = &function{path: "verify_generation"}
+
+// VerifyGeneration is verify_generation: Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
+// Its options: VerifyGenerationDevice, VerifyGenerationOut, VerifyGenerationExpect.
+// It returns the function's outputs by name: value (data).
+func VerifyGeneration(opts ...Option) (Outputs, error) {
+	return fnVerifyGeneration.call(nil, opts)
+}
+
+// VerifyGenerationDevice sets device: 'cpu' or 'gpu': this library's column (None: the column). Default: None.
+func VerifyGenerationDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// VerifyGenerationDeviceNone sets device to None.
+func VerifyGenerationDeviceNone() Option {
+	return With("device", None())
+}
+
+// VerifyGenerationOut sets out: Where the capture is written. Required.
+func VerifyGenerationOut(v string) Option {
+	return With("out", Str(v))
+}
+
+// VerifyGenerationExpect sets expect: Another capture to compare byte for byte. Default: None.
+func VerifyGenerationExpect(v string) Option {
+	return With("expect", Str(v))
+}
+
+// VerifyGenerationExpectNone sets expect to None.
+func VerifyGenerationExpectNone() Option {
+	return With("expect", None())
+}
+
+var fnVerifyCausalLm = &function{path: "verify_causal_lm"}
+
+// VerifyCausalLm is verify_causal_lm: Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
+// Its options: VerifyCausalLmDevice, VerifyCausalLmFormats, VerifyCausalLmOutput, VerifyCausalLmCompareLeft, VerifyCausalLmCompareRight.
+// It returns the function's outputs by name: value (data).
+func VerifyCausalLm(opts ...Option) (Outputs, error) {
+	return fnVerifyCausalLm.call(nil, opts)
+}
+
+// VerifyCausalLmDevice sets device: 'cpu' or 'gpu': this library's column (None: the column). Default: None.
+func VerifyCausalLmDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// VerifyCausalLmDeviceNone sets device to None.
+func VerifyCausalLmDeviceNone() Option {
+	return With("device", None())
+}
+
+// VerifyCausalLmFormats sets formats: float32, bfloat16 and int8, comma-separated (None: all three). Default: None.
+func VerifyCausalLmFormats(v string) Option {
+	return With("formats", Str(v))
+}
+
+// VerifyCausalLmFormatsNone sets formats to None.
+func VerifyCausalLmFormatsNone() Option {
+	return With("formats", None())
+}
+
+// VerifyCausalLmOutput sets output: Where a fresh capture is written (it must not exist). Default: None.
+func VerifyCausalLmOutput(v string) Option {
+	return With("output", Str(v))
+}
+
+// VerifyCausalLmOutputNone sets output to None.
+func VerifyCausalLmOutputNone() Option {
+	return With("output", None())
+}
+
+// VerifyCausalLmCompareLeft sets compare_left: With compare_right: compare two captures instead of capturing. Default: None.
+func VerifyCausalLmCompareLeft(v string) Option {
+	return With("compare_left", Str(v))
+}
+
+// VerifyCausalLmCompareLeftNone sets compare_left to None.
+func VerifyCausalLmCompareLeftNone() Option {
+	return With("compare_left", None())
+}
+
+// VerifyCausalLmCompareRight sets compare_right: The second capture. Default: None.
+func VerifyCausalLmCompareRight(v string) Option {
+	return With("compare_right", Str(v))
+}
+
+// VerifyCausalLmCompareRightNone sets compare_right to None.
+func VerifyCausalLmCompareRightNone() Option {
+	return With("compare_right", None())
+}
+
+var fnVerifyGraph = &function{path: "verify_graph"}
+
+// VerifyGraph is verify_graph: Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
+// Its options: VerifyGraphVendor, VerifyGraphExpect, VerifyGraphOut, VerifyGraphAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyGraph(opts ...Option) (Outputs, error) {
+	return fnVerifyGraph.call(nil, opts)
+}
+
+// VerifyGraphVendor sets vendor: This library's vendor (checked); None: this library's. Default: None.
+func VerifyGraphVendor(v string) Option {
+	return With("vendor", Str(v))
+}
+
+// VerifyGraphVendorNone sets vendor to None.
+func VerifyGraphVendorNone() Option {
+	return With("vendor", None())
+}
+
+// VerifyGraphExpect sets expect: Another vendor's report to compare every output with. Default: None.
+func VerifyGraphExpect(v string) Option {
+	return With("expect", Str(v))
+}
+
+// VerifyGraphExpectNone sets expect to None.
+func VerifyGraphExpectNone() Option {
+	return With("expect", None())
+}
+
+// VerifyGraphOut sets out: Write the complete report there. Default: None.
+func VerifyGraphOut(v string) Option {
+	return With("out", Str(v))
+}
+
+// VerifyGraphOutNone sets out to None.
+func VerifyGraphOutNone() Option {
+	return With("out", None())
+}
+
+// VerifyGraphAsJson sets as_json: Print the report as JSON. Default: False.
+func VerifyGraphAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
+var fnVerifyDistributedProgram = &function{path: "verify_distributed_program"}
+
+// VerifyDistributedProgram is verify_distributed_program: Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
+// Its options: VerifyDistributedProgramCompare, VerifyDistributedProgramOutput.
+// It returns the function's outputs by name: value (data).
+func VerifyDistributedProgram(opts ...Option) (Outputs, error) {
+	return fnVerifyDistributedProgram.call(nil, opts)
+}
+
+// VerifyDistributedProgramCompare sets compare: A report from another install to compare each case's digest with. Default: None.
+func VerifyDistributedProgramCompare(v string) Option {
+	return With("compare", Str(v))
+}
+
+// VerifyDistributedProgramCompareNone sets compare to None.
+func VerifyDistributedProgramCompareNone() Option {
+	return With("compare", None())
+}
+
+// VerifyDistributedProgramOutput sets output: Where the complete report is written (required). Default: None.
+func VerifyDistributedProgramOutput(v string) Option {
+	return With("output", Str(v))
+}
+
+// VerifyDistributedProgramOutputNone sets output to None.
+func VerifyDistributedProgramOutputNone() Option {
+	return With("output", None())
+}
+
+var fnVerifyPartitionedProgram = &function{path: "verify_partitioned_program"}
+
+// VerifyPartitionedProgram is verify_partitioned_program: Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
+// Its options: VerifyPartitionedProgramCompare, VerifyPartitionedProgramOutput.
+// It returns the function's outputs by name: value (data).
+func VerifyPartitionedProgram(opts ...Option) (Outputs, error) {
+	return fnVerifyPartitionedProgram.call(nil, opts)
+}
+
+// VerifyPartitionedProgramCompare sets compare: A report from another install to compare each case's digest with. Default: None.
+func VerifyPartitionedProgramCompare(v string) Option {
+	return With("compare", Str(v))
+}
+
+// VerifyPartitionedProgramCompareNone sets compare to None.
+func VerifyPartitionedProgramCompareNone() Option {
+	return With("compare", None())
+}
+
+// VerifyPartitionedProgramOutput sets output: Where the complete report is written (required). Default: None.
+func VerifyPartitionedProgramOutput(v string) Option {
+	return With("output", Str(v))
+}
+
+// VerifyPartitionedProgramOutputNone sets output to None.
+func VerifyPartitionedProgramOutputNone() Option {
+	return With("output", None())
+}
+
+var fnConformanceExport = &function{path: "conformance_export"}
+
+// ConformanceExport is conformance_export: Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+// Its options: ConformanceExportOut, ConformanceExportFromCard, ConformanceExportForce.
+// It returns the function's outputs by name: value (data).
+func ConformanceExport(opts ...Option) (Outputs, error) {
+	return fnConformanceExport.call(nil, opts)
+}
+
+// ConformanceExportOut sets out: The bundle directory to create. Required.
+func ConformanceExportOut(v string) Option {
+	return With("out", Str(v))
+}
+
+// ConformanceExportFromCard sets from_card: Assemble from this evidence document instead of running the lanes. Default: None.
+func ConformanceExportFromCard(v string) Option {
+	return With("from_card", Str(v))
+}
+
+// ConformanceExportFromCardNone sets from_card to None.
+func ConformanceExportFromCardNone() Option {
+	return With("from_card", None())
+}
+
+// ConformanceExportForce sets force: Write into a non-empty directory. Default: False.
+func ConformanceExportForce(v bool) Option {
+	return With("force", Bool(v))
+}
+
+var fnConformanceValidate = &function{path: "conformance_validate"}
+
+// ConformanceValidate is conformance_validate: Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+// Its options: ConformanceValidateBundle, ConformanceValidateReport.
+// It returns the function's outputs by name: value (data).
+func ConformanceValidate(opts ...Option) (Outputs, error) {
+	return fnConformanceValidate.call(nil, opts)
+}
+
+// ConformanceValidateBundle sets bundle: The bundle directory. Required.
+func ConformanceValidateBundle(v string) Option {
+	return With("bundle", Str(v))
+}
+
+// ConformanceValidateReport sets report: An external implementation's report to grade. Default: None.
+func ConformanceValidateReport(v string) Option {
+	return With("report", Str(v))
+}
+
+// ConformanceValidateReportNone sets report to None.
+func ConformanceValidateReportNone() Option {
+	return With("report", None())
+}
+
+var fnConformanceDiff = &function{path: "conformance_diff"}
+
+// ConformanceDiff is conformance_diff: Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+// Its options: ConformanceDiffBundle, ConformanceDiffReport, ConformanceDiffSelfCheck, ConformanceDiffAllLanes.
+// It returns the function's outputs by name: value (data).
+func ConformanceDiff(opts ...Option) (Outputs, error) {
+	return fnConformanceDiff.call(nil, opts)
+}
+
+// ConformanceDiffBundle sets bundle: The bundle directory. Required.
+func ConformanceDiffBundle(v string) Option {
+	return With("bundle", Str(v))
+}
+
+// ConformanceDiffReport sets report: The implementation's report. Default: None.
+func ConformanceDiffReport(v string) Option {
+	return With("report", Str(v))
+}
+
+// ConformanceDiffReportNone sets report to None.
+func ConformanceDiffReportNone() Option {
+	return With("report", None())
+}
+
+// ConformanceDiffSelfCheck sets self_check: Diff the bundle's run digests against its references (the corruption witness). Default: False.
+func ConformanceDiffSelfCheck(v bool) Option {
+	return With("self_check", Bool(v))
+}
+
+// ConformanceDiffAllLanes sets all_lanes: List every divergent lane, not only the first. Default: False.
+func ConformanceDiffAllLanes(v bool) Option {
+	return With("all_lanes", Bool(v))
+}
+
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.go verifyColumns)
 
-var verifyOutcomes = []string{"matched", "differs", "owed", "refused", "not_on_column"}
+var verifyOutcomes = []string{"matched", "differs", "owed", "refused", "not_on_column", "unstable"}
 var verifyKinds = []string{"estimator", "function"}
 
 const verifyTamper = 1

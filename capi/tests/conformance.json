@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 771482051692638260,
+  "schema_hash": 807385705447266470,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -3807,7 +3807,438 @@
     {
       "name": "Worker",
       "fixture": "shared",
-      "verify_none": "Its run connects to a Coordinator over the network, which the core verify (one process, no peers) cannot give; checks/native_tests/cross_vendor_trainer_c_check.mojo checks its commit policy and log line, capi/tests/smoke_p1c2.h its construction and refusals and (GPU part) a loopback run against a C Coordinator in a second thread.",
+      "verify": {
+        "estimator": "Coordinator",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": true,
+        "construct": [
+          {
+            "param": "port",
+            "kind": "int",
+            "value": 0
+          },
+          {
+            "param": "workers",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "logical_shards",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "steps",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "host",
+            "kind": "str",
+            "value": "127.0.0.1"
+          },
+          {
+            "param": "timeout",
+            "kind": "float",
+            "value": 120.0
+          },
+          {
+            "param": "accept_timeout",
+            "kind": "float",
+            "value": 120.0
+          }
+        ],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "ByteLanguageModelConfig",
+            "construct": [
+              {
+                "param": "batch",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "length",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "d_model",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "n_heads",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "n_kv",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "head_dim",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "intermediate",
+                "kind": "int",
+                "value": 4
+              },
+              {
+                "param": "n_layers",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "vocab_size",
+                "kind": "int",
+                "value": 8
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "SmallByteLanguageModelTrainer",
+            "construct": [
+              {
+                "param": "data_schedule",
+                "kind": "str",
+                "value": "{\"corpus\": \"mojolearn-verify\", \"planned_steps\": 1}"
+              },
+              {
+                "param": "parameters",
+                "kind": "array",
+                "value": [
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125,
+                  0.125,
+                  -0.0625,
+                  0.03125,
+                  -0.25,
+                  0.1875,
+                  -0.125,
+                  0.0625,
+                  -0.03125
+                ],
+                "cols": 0
+              }
+            ],
+            "refs": [
+              {
+                "param": "shape",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          },
+          {
+            "estimator": "ParallelByteLanguageModelTrainer",
+            "construct": [
+              {
+                "param": "devices",
+                "kind": "numbers",
+                "value": [
+                  0
+                ]
+              },
+              {
+                "param": "logical_shards",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "pool_optimizer",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": [
+              {
+                "param": "state",
+                "list": false,
+                "makes": [
+                  1
+                ],
+                "names": []
+              }
+            ]
+          },
+          {
+            "estimator": "BatchFeed",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "on": 3,
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "batches",
+                "dtype": "I32",
+                "shape": [
+                  1,
+                  1,
+                  1,
+                  5
+                ],
+                "data": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ]
+              }
+            ]
+          },
+          {
+            "method": "run",
+            "digest": true
+          }
+        ],
+        "peer": {
+          "estimator": "Worker",
+          "method": "run",
+          "construct": [
+            {
+              "param": "shards",
+              "kind": "numbers",
+              "value": [
+                0
+              ]
+            },
+            {
+              "param": "address",
+              "kind": "str",
+              "value": "127.0.0.1:{verify_port}"
+            },
+            {
+              "param": "hash_scheme",
+              "kind": "str",
+              "value": "sha256.v1"
+            },
+            {
+              "param": "name",
+              "kind": "str",
+              "value": "verify"
+            },
+            {
+              "param": "connect_timeout",
+              "kind": "float",
+              "value": 120.0
+            },
+            {
+              "param": "timeout",
+              "kind": "float",
+              "value": 120.0
+            }
+          ],
+          "refs": [
+            {
+              "param": "batches",
+              "list": false,
+              "makes": [
+                3
+              ],
+              "names": []
+            },
+            {
+              "param": "trainer",
+              "list": false,
+              "makes": [
+                2
+              ],
+              "names": []
+            }
+          ]
+        },
+        "skip_fields": [
+          "vendors",
+          "timing_keys",
+          "timing"
+        ]
+      },
       "skip": "own_smoke"
     },
     {
@@ -11172,22 +11603,12 @@
               {
                 "param": "corpus",
                 "kind": "str",
-                "value": "{verify_dir}/tokenized_corpus.txt"
+                "value": "{verify_dir}/corpus-tokenized.txt"
               },
               {
                 "param": "cache_dir",
                 "kind": "str",
-                "value": "{verify_dir}/tokenized_corpus_cache"
-              },
-              {
-                "param": "vocab_size",
-                "kind": "int",
-                "value": 260
-              },
-              {
-                "param": "min_frequency",
-                "kind": "int",
-                "value": 1
+                "value": "{verify_dir}/lm-cache"
               }
             ],
             "refs": [
@@ -11207,29 +11628,39 @@
         "call": null,
         "calls": [
           {
-            "on": 0,
-            "method": "write_ranks",
-            "keywords": {
-              "path": "{verify_dir}/tokenized_corpus.txt"
-            },
-            "before_make": 1
-          },
-          {
             "on": 1,
             "method": "batches",
-            "keywords": {
-              "batch": 1,
-              "length": 4
-            },
-            "as": "$batches"
+            "values": [
+              {
+                "key": "batch",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "length",
+                "kind": "int",
+                "integer": 2
+              }
+            ],
+            "as": "$b"
           },
           {
-            "on": "$batches",
+            "on": "$b",
             "method": "ids",
-            "keywords": {
-              "step_index": 0
-            },
+            "values": [
+              {
+                "key": "step_index",
+                "kind": "int",
+                "integer": 1
+              }
+            ],
             "digest": true
+          }
+        ],
+        "files": [
+          {
+            "name": "corpus-tokenized.txt",
+            "text": "the theory of the thing: then the other theme.\nthe heat, the hearth, the thermos.\n"
           }
         ]
       },
@@ -11838,22 +12269,12 @@
               {
                 "param": "corpus",
                 "kind": "str",
-                "value": "{verify_dir}/token_batches.txt"
+                "value": "{verify_dir}/corpus-batches.txt"
               },
               {
                 "param": "cache_dir",
                 "kind": "str",
-                "value": "{verify_dir}/token_batches_cache"
-              },
-              {
-                "param": "vocab_size",
-                "kind": "int",
-                "value": 260
-              },
-              {
-                "param": "min_frequency",
-                "kind": "int",
-                "value": 1
+                "value": "{verify_dir}/lm-cache"
               }
             ],
             "refs": [
@@ -11873,30 +12294,44 @@
         "call": null,
         "calls": [
           {
-            "on": 0,
-            "method": "write_ranks",
-            "keywords": {
-              "path": "{verify_dir}/token_batches.txt"
-            },
-            "before_make": 1
-          },
-          {
             "on": 1,
             "method": "batches",
-            "keywords": {
-              "batch": 2,
-              "length": 3
-            },
-            "as": "$batches"
+            "values": [
+              {
+                "key": "batch",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "length",
+                "kind": "int",
+                "integer": 4
+              }
+            ],
+            "as": "$b"
           },
           {
-            "on": "$batches",
+            "on": "$b",
             "method": "prefetch",
-            "keywords": {
-              "start_step": 0,
-              "steps": 2
-            },
+            "values": [
+              {
+                "key": "start_step",
+                "kind": "int",
+                "integer": 0
+              },
+              {
+                "key": "steps",
+                "kind": "int",
+                "integer": 2
+              }
+            ],
             "digest": true
+          }
+        ],
+        "files": [
+          {
+            "name": "corpus-batches.txt",
+            "text": "then the theme: the heather by the hearth.\nthe theory, the thing, the other.\n"
           }
         ]
       },
@@ -14518,7 +14953,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -14630,7 +15065,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -14713,7 +15148,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -14796,7 +15231,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -14878,7 +15313,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -14960,7 +15395,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -15043,7 +15478,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -15124,7 +15559,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -15217,7 +15652,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -15300,7 +15735,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -15383,7 +15818,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -15476,7 +15911,7 @@
       },
       "mode": {
         "param": "numeric_mode",
-        "stage": "construct",
+        "stage": "call",
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
@@ -17231,11 +17666,11 @@
       ],
       "construct_defaults": true,
       "refusal": {
-        "param": "n_layers",
-        "kind": "str",
-        "value": "bogus",
+        "param": "use_batch_norm",
+        "kind": "None",
+        "value": null,
         "stage": "fit",
-        "text": "TypeError: SCVI: n_layers must be an integer"
+        "text": "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
       },
       "unknown_keyword": "TypeError: SCVI.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -17650,14 +18085,484 @@
     {
       "name": "DistributedProgram",
       "fixture": "shared",
-      "verify_none": "A state made only as the output of Program.distribute / Session.load_distributed: its lane is a make chain Session -> tensor / sgd / capture (a Program) -> distribute (VerifyMake.on_make / on_method, contract A10), whose capture step is lane nn1b's W9 Session / Program verify form (not in core yet: nn1-RESULT.md W9). capi/tests/smoke_p1c2.h runs capture -> distribute(devices=[0], logical_shards=2) -> fit (2 epochs, mse) -> state -> save -> load_distributed -> state equal, on the CPU library.",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.5,
+                  -0.5
+                ]
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  1
+                ],
+                "data": [
+                  0.5,
+                  -0.25
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "requires_grad",
+                "kind": "bool",
+                "integer": 1
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  0.0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "requires_grad",
+                "kind": "bool",
+                "integer": 1
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "weight",
+                "ref": "$w"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "targets",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  1
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.5
+                ]
+              },
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.5,
+                  -0.5
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ]
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "PartitionedProgram",
       "fixture": "shared",
-      "verify_none": "Partitioned programs run in identical mode on the drivers' executors; the session-built program of its lane is DistributedProgram's multi-call lane with partition(stages=1, tensor_shards=1, microbatches=2) in place of distribute (GEN writes it from that lane when W9's calls form lands); capi/tests/smoke_p1c2.h runs the DistributedProgram chain (the same make and method plumbing of autograd/owned_program_member.mojo); checks/native_tests/cross_vendor_trainer_c_check.mojo case 5 covers the residency PACK.",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.5,
+                  -0.5
+                ]
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  1
+                ],
+                "data": [
+                  0.5,
+                  -0.25
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "requires_grad",
+                "kind": "bool",
+                "integer": 1
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  0.0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "requires_grad",
+                "kind": "bool",
+                "integer": 1
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "weight",
+                "ref": "$w"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "partition",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "stages",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "tensor_shards",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "microbatches",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "targets",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  1
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.5
+                ]
+              },
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.5,
+                  -0.5
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ]
+      },
       "skip": "spec",
       "construct": []
     },
@@ -23822,6 +24727,5905 @@
       },
       "fit_form": "xy",
       "gpu_only": false
+    }
+  ],
+  "verify_lanes": [
+    {
+      "name": "distributed.analytic_sgd",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 1.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$w"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "dtype": "F32",
+                "shape": [
+                  5,
+                  1
+                ],
+                "data": [
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0
+                ]
+              },
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  5,
+                  1
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 5
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "run",
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  5,
+                  1
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "distributed.checkpoint_saved",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  3,
+                  5
+                ]
+              }
+            ],
+            "as": "$w1"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  5
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  2
+                ]
+              }
+            ],
+            "as": "$w2"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "weight",
+                "ref": "$w1"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$w2"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 91
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-distributed-saved.ckpt"
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "distributed.checkpoint_restored",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  3,
+                  5
+                ]
+              }
+            ],
+            "as": "$w1"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  5
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  2
+                ]
+              }
+            ],
+            "as": "$w2"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "weight",
+                "ref": "$w1"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$w2"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 91
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-distributed-restored.ckpt"
+              }
+            ]
+          },
+          {
+            "method": "load_distributed",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-distributed-restored.ckpt"
+              },
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              }
+            ],
+            "as": "$r"
+          },
+          {
+            "on": "$r",
+            "method": "state",
+            "digest": true
+          }
+        ],
+        "same_as": "distributed.checkpoint_saved"
+      }
+    },
+    {
+      "name": "distributed.checkpoint_continue",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  3,
+                  5
+                ]
+              }
+            ],
+            "as": "$w1"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  5
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  2
+                ]
+              }
+            ],
+            "as": "$w2"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "weight",
+                "ref": "$w1"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$w2"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 91
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-distributed-continue.ckpt"
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "distributed.checkpoint_resume",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  3,
+                  5
+                ]
+              }
+            ],
+            "as": "$w1"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  5
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  2
+                ]
+              }
+            ],
+            "as": "$w2"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "weight",
+                "ref": "$w1"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$w2"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 91
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-distributed-resume.ckpt"
+              }
+            ]
+          },
+          {
+            "method": "load_distributed",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-distributed-resume.ckpt"
+              },
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              }
+            ],
+            "as": "$r"
+          },
+          {
+            "on": "$r",
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$r",
+            "method": "state",
+            "digest": true
+          }
+        ],
+        "same_as": "distributed.checkpoint_continue"
+      }
+    },
+    {
+      "name": "distributed.uninterrupted_replay",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  3,
+                  5
+                ]
+              }
+            ],
+            "as": "$w1"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  5
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  2
+                ]
+              }
+            ],
+            "as": "$w2"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "weight",
+                "ref": "$w1"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$w2"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 91
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 5
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ],
+        "same_as": "distributed.checkpoint_continue"
+      }
+    },
+    {
+      "name": "partitioned.tensor_analytic_sgd",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$a"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  4
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$a"
+              },
+              {
+                "key": "b",
+                "ref": "$w"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$a"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "partition",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "stages",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "tensor_shards",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "microbatches",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "dtype": "F32",
+                "shape": [
+                  5,
+                  4
+                ],
+                "data": [
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  2.0
+                ]
+              },
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  5,
+                  1
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 5
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "run",
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  5,
+                  1
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125,
+          0.125
+        ],
+        "expect_atol": 2e-08
+      }
+    },
+    {
+      "name": "partitioned.pipeline_forward",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  2
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$a"
+          },
+          {
+            "method": "tensor",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  0.015625,
+                  0.0,
+                  0.046875,
+                  0.0,
+                  0.078125,
+                  0.0,
+                  0.109375
+                ]
+              }
+            ],
+            "as": "$v"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  4
+                ],
+                "data": [
+                  0.0,
+                  0.03125,
+                  0.0625,
+                  0.09375,
+                  0.125,
+                  0.15625,
+                  0.1875,
+                  0.21875
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  4
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$a"
+              },
+              {
+                "key": "weight",
+                "ref": "$w"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$t"
+              },
+              {
+                "key": "b",
+                "ref": "$v"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$a"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "partition",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "stages",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "tensor_shards",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "microbatches",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "run",
+            "arrays": [
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "partitioned.checkpoint_saved",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  2
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  4
+                ],
+                "data": [
+                  0.0,
+                  0.03125,
+                  0.0625,
+                  0.09375,
+                  0.125,
+                  0.15625,
+                  0.1875,
+                  0.21875
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  4
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  0.0,
+                  0.015625,
+                  0.03125,
+                  0.046875,
+                  0.0625,
+                  0.078125,
+                  0.09375,
+                  0.109375
+                ]
+              }
+            ],
+            "as": "$v"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$a"
+              },
+              {
+                "key": "weight",
+                "ref": "$w"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$v"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$a"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "partition",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "stages",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "tensor_shards",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "microbatches",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 41
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-partitioned-saved.ckpt"
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "partitioned.checkpoint_restored",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  2
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  4
+                ],
+                "data": [
+                  0.0,
+                  0.03125,
+                  0.0625,
+                  0.09375,
+                  0.125,
+                  0.15625,
+                  0.1875,
+                  0.21875
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  4
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  0.0,
+                  0.015625,
+                  0.03125,
+                  0.046875,
+                  0.0625,
+                  0.078125,
+                  0.09375,
+                  0.109375
+                ]
+              }
+            ],
+            "as": "$v"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$a"
+              },
+              {
+                "key": "weight",
+                "ref": "$w"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$v"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$a"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "partition",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "stages",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "tensor_shards",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "microbatches",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 41
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-partitioned-restored.ckpt"
+              }
+            ]
+          },
+          {
+            "method": "load_partitioned",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-partitioned-restored.ckpt"
+              },
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              }
+            ],
+            "as": "$r"
+          },
+          {
+            "on": "$r",
+            "method": "state",
+            "digest": true
+          }
+        ],
+        "same_as": "partitioned.checkpoint_saved"
+      }
+    },
+    {
+      "name": "partitioned.checkpoint_continue",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  2
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  4
+                ],
+                "data": [
+                  0.0,
+                  0.03125,
+                  0.0625,
+                  0.09375,
+                  0.125,
+                  0.15625,
+                  0.1875,
+                  0.21875
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  4
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  0.0,
+                  0.015625,
+                  0.03125,
+                  0.046875,
+                  0.0625,
+                  0.078125,
+                  0.09375,
+                  0.109375
+                ]
+              }
+            ],
+            "as": "$v"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$a"
+              },
+              {
+                "key": "weight",
+                "ref": "$w"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$v"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$a"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "partition",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "stages",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "tensor_shards",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "microbatches",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 41
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-partitioned-continue.ckpt"
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "partitioned.checkpoint_resume",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  2
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  4
+                ],
+                "data": [
+                  0.0,
+                  0.03125,
+                  0.0625,
+                  0.09375,
+                  0.125,
+                  0.15625,
+                  0.1875,
+                  0.21875
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  4
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  0.0,
+                  0.015625,
+                  0.03125,
+                  0.046875,
+                  0.0625,
+                  0.078125,
+                  0.09375,
+                  0.109375
+                ]
+              }
+            ],
+            "as": "$v"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$a"
+              },
+              {
+                "key": "weight",
+                "ref": "$w"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$v"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$a"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "partition",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "stages",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "tensor_shards",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "microbatches",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 41
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-partitioned-resume.ckpt"
+              }
+            ]
+          },
+          {
+            "method": "load_partitioned",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-partitioned-resume.ckpt"
+              },
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              }
+            ],
+            "as": "$r"
+          },
+          {
+            "on": "$r",
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "on": "$r",
+            "method": "state",
+            "digest": true
+          }
+        ],
+        "same_as": "partitioned.checkpoint_continue"
+      }
+    },
+    {
+      "name": "partitioned.uninterrupted_replay",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  2
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  4
+                ],
+                "data": [
+                  0.0,
+                  0.03125,
+                  0.0625,
+                  0.09375,
+                  0.125,
+                  0.15625,
+                  0.1875,
+                  0.21875
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  4
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.125
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  0.0,
+                  0.015625,
+                  0.03125,
+                  0.046875,
+                  0.0625,
+                  0.078125,
+                  0.09375,
+                  0.109375
+                ]
+              }
+            ],
+            "as": "$v"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$a"
+              },
+              {
+                "key": "weight",
+                "ref": "$w"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$v"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$a"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "partition",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "stages",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "tensor_shards",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "microbatches",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 41
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  11,
+                  2
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 5
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ],
+        "same_as": "partitioned.checkpoint_continue"
+      }
+    },
+    {
+      "name": "graph.dynamic_shapes",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  2,
+                  4,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 1.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$w"
+              }
+            ],
+            "as": "$m"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$m"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "on": "$p",
+            "method": "run",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  3.0,
+                  4.0,
+                  5.0,
+                  6.0,
+                  7.0,
+                  8.0,
+                  9.0,
+                  10.0,
+                  11.0,
+                  12.0,
+                  13.0,
+                  14.0,
+                  15.0,
+                  16.0,
+                  17.0,
+                  18.0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "dynamic_shapes",
+                "kind": "bool",
+                "integer": 1
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          1.0,
+          -1.0,
+          4.0,
+          -1.0,
+          7.0,
+          -1.0,
+          10.0,
+          -1.0,
+          13.0,
+          -1.0,
+          16.0,
+          -1.0
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.variable_rank_replay",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  2,
+                  2,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$w"
+              }
+            ],
+            "as": "$m"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$m"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "on": "$p",
+            "method": "run_dynamic",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  1,
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  3.0,
+                  4.0,
+                  5.0,
+                  6.0,
+                  7.0,
+                  8.0,
+                  9.0,
+                  10.0,
+                  11.0,
+                  12.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          1.0,
+          -1.0,
+          4.0,
+          -1.0,
+          7.0,
+          -1.0,
+          10.0,
+          -1.0
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.variable_rank_loaded",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  2,
+                  2,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$w"
+              }
+            ],
+            "as": "$m"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$m"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "on": "$p",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-graph-rank.mjl"
+              }
+            ]
+          },
+          {
+            "method": "load_program",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-graph-rank.mjl"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "on": "$l",
+            "method": "run_dynamic",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  1,
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  3.0,
+                  4.0,
+                  5.0,
+                  6.0,
+                  7.0,
+                  8.0,
+                  9.0,
+                  10.0,
+                  11.0,
+                  12.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "same_as": "graph.variable_rank_replay"
+      }
+    },
+    {
+      "name": "graph.lazy_conditional",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  2,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 1.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "sum",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              }
+            ],
+            "as": "$s"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$z"
+          },
+          {
+            "method": "greater",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$s"
+              },
+              {
+                "key": "b",
+                "ref": "$z"
+              }
+            ],
+            "as": "$g"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$g"
+              }
+            ],
+            "as": "$cond"
+          },
+          {
+            "method": "scale",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "factor",
+                "kind": "float",
+                "number": 2.0
+              }
+            ],
+            "as": "$sc"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sc"
+              }
+            ],
+            "as": "$body"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  2
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 1.0
+              }
+            ],
+            "as": "$wt"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$wt"
+              }
+            ],
+            "as": "$mm"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$mm"
+              }
+            ],
+            "as": "$other"
+          },
+          {
+            "method": "free",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$wt"
+              }
+            ]
+          },
+          {
+            "on": "$body",
+            "method": "run_if",
+            "tamper": true,
+            "values": [
+              {
+                "key": "condition",
+                "ref": "$cond"
+              },
+              {
+                "key": "otherwise",
+                "ref": "$other"
+              }
+            ],
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.bounded_while",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 3.0
+              }
+            ],
+            "as": "$three"
+          },
+          {
+            "method": "less",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$three"
+              }
+            ],
+            "as": "$lt"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$lt"
+              }
+            ],
+            "as": "$cond"
+          },
+          {
+            "method": "scale",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "factor",
+                "kind": "float",
+                "number": 2.0
+              }
+            ],
+            "as": "$sc"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sc"
+              }
+            ],
+            "as": "$body"
+          },
+          {
+            "on": "$body",
+            "method": "while_loop",
+            "tamper": true,
+            "values": [
+              {
+                "key": "condition",
+                "ref": "$cond"
+              },
+              {
+                "key": "max_iterations",
+                "kind": "int",
+                "integer": 10
+              }
+            ],
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  0.75
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          3.0
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.bounded_while_cap",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 3.0
+              }
+            ],
+            "as": "$three"
+          },
+          {
+            "method": "less",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$three"
+              }
+            ],
+            "as": "$lt"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$lt"
+              }
+            ],
+            "as": "$cond"
+          },
+          {
+            "method": "scale",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "factor",
+                "kind": "float",
+                "number": 2.0
+              }
+            ],
+            "as": "$sc"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sc"
+              }
+            ],
+            "as": "$body"
+          },
+          {
+            "on": "$body",
+            "method": "while_loop",
+            "tamper": true,
+            "values": [
+              {
+                "key": "condition",
+                "ref": "$cond"
+              },
+              {
+                "key": "max_iterations",
+                "kind": "int",
+                "integer": 1
+              }
+            ],
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  0.75
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          1.5
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.saved_component_roundtrip",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 3.0
+              }
+            ],
+            "as": "$three"
+          },
+          {
+            "method": "less",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$three"
+              }
+            ],
+            "as": "$lt"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$lt"
+              }
+            ],
+            "as": "$cond"
+          },
+          {
+            "method": "scale",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "factor",
+                "kind": "float",
+                "number": 2.0
+              }
+            ],
+            "as": "$sc"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sc"
+              }
+            ],
+            "as": "$body"
+          },
+          {
+            "on": "$cond",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-graph-condition.mjl"
+              }
+            ]
+          },
+          {
+            "on": "$body",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-graph-body.mjl"
+              }
+            ]
+          },
+          {
+            "method": "load_program",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-graph-condition.mjl"
+              }
+            ],
+            "as": "$lc"
+          },
+          {
+            "method": "load_program",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-graph-body.mjl"
+              }
+            ],
+            "as": "$lb"
+          },
+          {
+            "on": "$lb",
+            "method": "while_loop",
+            "tamper": true,
+            "values": [
+              {
+                "key": "condition",
+                "ref": "$lc"
+              },
+              {
+                "key": "max_iterations",
+                "kind": "int",
+                "integer": 10
+              }
+            ],
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  0.75
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "same_as": "graph.bounded_while"
+      }
+    },
+    {
+      "name": "graph.shape_growing_while",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 1.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "sum",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              }
+            ],
+            "as": "$s"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 4.0
+              }
+            ],
+            "as": "$four"
+          },
+          {
+            "method": "less",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$s"
+              },
+              {
+                "key": "b",
+                "ref": "$four"
+              }
+            ],
+            "as": "$lt"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$lt"
+              }
+            ],
+            "as": "$cond"
+          },
+          {
+            "method": "concat",
+            "values": [
+              {
+                "key": "xs",
+                "ref": "$x"
+              },
+              {
+                "key": "xs",
+                "ref": "$x"
+              },
+              {
+                "key": "axis",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cc"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$cc"
+              }
+            ],
+            "as": "$body"
+          },
+          {
+            "on": "$body",
+            "method": "while_loop",
+            "tamper": true,
+            "values": [
+              {
+                "key": "condition",
+                "ref": "$cond"
+              },
+              {
+                "key": "max_iterations",
+                "kind": "int",
+                "integer": 5
+              }
+            ],
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  1.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.executed_control_vjp_while",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  2.0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "requires_grad",
+                "kind": "bool",
+                "integer": 1
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 1.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "mul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$w"
+              }
+            ],
+            "as": "$m"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$m"
+              }
+            ],
+            "as": "$body"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 8.0
+              }
+            ],
+            "as": "$eight"
+          },
+          {
+            "method": "less",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$eight"
+              }
+            ],
+            "as": "$lt"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$lt"
+              }
+            ],
+            "as": "$cond"
+          },
+          {
+            "on": "$body",
+            "method": "vjp_while",
+            "tamper": true,
+            "values": [
+              {
+                "key": "condition",
+                "ref": "$cond"
+              },
+              {
+                "key": "max_iterations",
+                "kind": "int",
+                "integer": 5
+              },
+              {
+                "key": "parameters",
+                "ref": "$w"
+              }
+            ],
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  1.5
+                ]
+              },
+              {
+                "key": "seeds",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  0.5
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          12.0
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.executed_control_vjp_if",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  2.0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "requires_grad",
+                "kind": "bool",
+                "integer": 1
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 1.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "mul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$w"
+              }
+            ],
+            "as": "$m"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$m"
+              }
+            ],
+            "as": "$body"
+          },
+          {
+            "method": "mul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$x"
+              }
+            ],
+            "as": "$sq"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sq"
+              }
+            ],
+            "as": "$other"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$zero"
+          },
+          {
+            "method": "greater",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$zero"
+              }
+            ],
+            "as": "$gt"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$gt"
+              }
+            ],
+            "as": "$cond"
+          },
+          {
+            "on": "$body",
+            "method": "vjp_if",
+            "tamper": true,
+            "values": [
+              {
+                "key": "condition",
+                "ref": "$cond"
+              },
+              {
+                "key": "otherwise",
+                "ref": "$other"
+              },
+              {
+                "key": "parameters",
+                "ref": "$w"
+              }
+            ],
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  1.5
+                ]
+              },
+              {
+                "key": "seeds",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  1
+                ],
+                "data": [
+                  0.5
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          3.0
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.duplicates_eager",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  2,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "relu",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              }
+            ],
+            "as": "$u"
+          },
+          {
+            "method": "relu",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              }
+            ],
+            "as": "$v"
+          },
+          {
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$u"
+              },
+              {
+                "key": "b",
+                "ref": "$v"
+              }
+            ],
+            "as": "$s"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$s"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "on": "$p",
+            "method": "run",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  -0.0,
+                  -2.0,
+                  3.0,
+                  -4.0,
+                  0.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_values": [
+          2.0,
+          0.0,
+          0.0,
+          6.0,
+          0.0,
+          0.0
+        ],
+        "expect_atol": 0.0
+      }
+    },
+    {
+      "name": "graph.duplicates_optimized",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  2,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "relu",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              }
+            ],
+            "as": "$u"
+          },
+          {
+            "method": "relu",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              }
+            ],
+            "as": "$v"
+          },
+          {
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$u"
+              },
+              {
+                "key": "b",
+                "ref": "$v"
+              }
+            ],
+            "as": "$s"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$s"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "on": "$p",
+            "method": "run",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  -0.0,
+                  -2.0,
+                  3.0,
+                  -4.0,
+                  0.0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "optimize",
+                "kind": "bool",
+                "integer": 1
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "same_as": "graph.duplicates_eager"
+      }
     }
   ]
 }
