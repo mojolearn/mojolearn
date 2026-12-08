@@ -617,6 +617,9 @@ struct FunctionPlan(Movable):
     var work: Int
     # some array takes labels (audit-p3-f8 F0-F8f: a TEXT value may be given under its key); once per plan
     var labels_arrays: Bool
+    # some output's dtype follows an input ("dtype_follows", lane wire6); once per plan (lane care-spine: was a scan of
+    # the outputs per call)
+    var dtype_follows: Bool
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -628,6 +631,7 @@ struct FunctionPlan(Movable):
         self.scratch_at = List[Int]()
         self.work = 0
         self.labels_arrays = False
+        self.dtype_follows = False
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
         # reader only at those (each `schema_check_at` re-matches every key and copies every value), and the param
@@ -898,6 +902,9 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     for i in range(len(plan.layout.arrays)):  # small-loop(the function's arrays, once per plan)
         if (plan.layout.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
             plan.labels_arrays = True
+    for i in range(len(plan.layout.outputs)):  # small-loop(the function's outputs, once per plan)
+        if plan.layout.outputs[i].dtype_follows >= 0:
+            plan.dtype_follows = True
     # THE DEVICE-WORK LOCK (lane device-lock): resolved here, once per function per process; a served route only
     if plan.route.served:
         plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
@@ -1811,14 +1818,26 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     the STRIDED bit is a `mojolearn_strided` descriptor, admitted first (`_strided_views`: layout and the element
     types only a descriptor carries; the function's own dtype rules then apply as to any array). One bit test per array
     for every other call."""
-    if plan.params.tree_params:
+    if plan.params.tree_params and _json_given(plan.params, keys):
         # lane core-params W8 (row 11): a value given to a "json_text" param made its JSON text by the core's one writer
-        # (core/member_param_tree.mojo `member_param_json_texts`, the estimators' too); the copy only for such a function
-        var json_keys = keys.copy()
+        # (core/member_param_tree.mojo `member_param_json_texts`, the estimators' too). Lane care-spine: the values
+        # copied only when such a param is GIVEN (the construction's rule, lane audit-move-c), the keys never (the
+        # writer reads them); every call of such a function copied both
         var json_values = values.copy()
-        member_param_json_texts(plan.params, json_keys, json_values)
-        return _function_call_arrays(plan, json_keys, json_values, array_keys, arrays, dsts, values_out, n_values)
+        member_param_json_texts(plan.params, keys, json_values)
+        return _function_call_arrays(plan, keys, json_values, array_keys, arrays, dsts, values_out, n_values)
     return _function_call_arrays(plan, keys, values, array_keys, arrays, dsts, values_out, n_values)
+
+
+def _json_given(e: SchemaEstimator, keys: List[String]) -> Bool:
+    """Some given key names a "json_text" param of `e` (a function whose params have one: `tree_params`). Once per
+    such call; a pass over the params and one compare per given key for a json_text param."""
+    for j in range(len(e.params)):  # small-loop(the function's parameters)
+        if e.params[j].json_text:
+            for k in range(len(keys)):  # small-loop(the given keys)
+                if keys[k] == e.params[j].name:
+                    return True
+    return False
 
 
 def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
@@ -2146,14 +2165,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         if dsts[k].given():
             dst_of[plan.visible[k]] = k
     # lane wire6 (fast-kernels2 W2): each output's dtype IN THIS CALL: the schema's, or float64 for an output that
-    # follows a float64 input ("dtype_follows"). CARE: a function without such an output pays one compare per output
-    # and allocates nothing (`out_dtype` stays empty: `_out_dtype` answers the schema's)
-    var follows = False
-    for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
-        if lay.outputs[i].dtype_follows >= 0:
-            follows = True
+    # follows a float64 input ("dtype_follows"). CARE: a function without such an output pays one Bool read (the plan's,
+    # lane care-spine) and allocates nothing (`out_dtype` stays empty: `_out_dtype` answers the schema's)
     var out_dtype = List[Int]()
-    if follows:
+    if plan.dtype_follows:
         for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per such call)
             ref o = lay.outputs[i]
             var dt = o.dtype
