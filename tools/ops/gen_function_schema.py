@@ -1179,6 +1179,18 @@ def param_int_slots(gen, f, req):
             if gen._is_int(p.get("none_flag_word")):
                 # W2-GEN (audit-p3-f3b SN5): a param's absent-value flag is a param's int too (dpss' window / windows)
                 out[p["none_flag_word"]] = p.get("name")
+            ints = req.facts.get("ints")
+            if kind == "int" and req.layout == "descriptor" and gen._is_int(ints):
+                # parity-wiring (genfix3-RESULT 6 / 7): a union form's numeric "words" key below "ints" is an int slot
+                # this param writes (as the Int64 bits of the word, as an {"int": k} pack: core/member_schema.mojo
+                # `_pack_union` at_word < e.int_words), so an output's `when` may read it (the regression metrics'
+                # multioutput code at int 2, its weights lent at {"address": 3})
+                for form in p.get("forms") or []:
+                    if not isinstance(form, dict):
+                        continue
+                    for word in (form.get("words") or {}):
+                        if re.match(r"^\d+$", str(word)) and int(word) < ints:
+                            out.setdefault(int(word), p.get("name"))
     return out
 
 
