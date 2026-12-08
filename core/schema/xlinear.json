@@ -30,7 +30,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
       ]
     },
@@ -61,7 +61,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
       ]
     },
@@ -94,7 +94,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
       ]
     },
@@ -123,8 +123,8 @@
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
         {"name": "scale_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The fitted scale of the residuals."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
-        {"name": "outliers_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "1 for a training row flagged as an outlier, else 0."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
+        {"name": "outliers_", "block": "FAMILY", "as": "BOOL", "shape": "[n]", "dtype": "I32", "note": "parity-main G19: bools, as origin/main's HuberRegressor published them (python/mojolearn/_linear_huber.py docstring `outliers_ : list of bool`)", "doc": "True for a training row flagged as an outlier."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
       ]
     },
@@ -161,7 +161,7 @@
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
         {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The estimated noise precision."},
         {"name": "lambda_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The estimated weight precision."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "X_offset_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "The training features' means the fit centred X with."},
         {"name": "sigma_", "block": "FAMILY+11", "shape": "[d,d]", "dtype": "F32", "note": "lane lack-b2: core/xlinear_member.mojo XL_MEMBER_BLOCK_BAYES_SIGMA, formed from the factor block on its first read by the old property's RUN (x_linear/door_run.mojo `xl_bayes_sigma_run`, parallel over the cells)", "doc": "Posterior covariance of the weights."},
@@ -198,7 +198,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients (the posterior mean)."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
         {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The estimated noise precision."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "lambda_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The estimated precision of each weight."},
         {"name": "sigma_", "block": "FAMILY+8", "shape": "[k,k]", "dtype": "F32", "doc": "The posterior covariance over the kept features."},
@@ -233,7 +233,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of path steps run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of path steps run."},
         {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The last maximum correlation of the path."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "active_", "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features, in the order the path took them."}
@@ -268,7 +268,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of path steps run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of path steps run."},
         {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The last maximum correlation of the path."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "active_", "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features, in the order the path took them."}
@@ -299,7 +299,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
       ]
     },
@@ -401,7 +401,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
         {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The chosen penalty strength."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs of the final fit."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of epochs of the final fit."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "alphas_", "block": "FAMILY+4", "shape": "[g]", "dtype": "F32", "doc": "The alphas of the path."},
         {"name": "mse_path_", "block": "FAMILY+5", "shape": "[g,f]", "dtype": "F32", "doc": "The held-out mean squared error of each alpha and fold."}
@@ -443,7 +443,7 @@
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
         {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The chosen penalty strength."},
         {"name": "l1_ratio_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The chosen l1 share (the grid entry nearest the best)."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs of the final fit."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of epochs of the final fit."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "alphas_", "block": "FAMILY+4", "shape": "[l,g]", "shape_by_word": {"at": 9, "shapes": ["[l,g]", "[g]"]}, "note": "parity-main G19: origin/main published (n_alphas,) for one l1_ratio and (n_l1_ratio, n_alphas) for a list (bindings/x_linear_cv_pack.mojo:127-131): NEW word 9 is the l1_ratio count", "dtype": "F32", "doc": "The alphas of the path: one row per l1_ratio when a list of them is searched."},
         {"name": "mse_path_", "block": "FAMILY+5", "shape": "[l*g,f]", "shape_by_word": {"at": 9, "shapes": ["[l*g,f]", "[g,f]"]}, "note": "parity-main G19: origin/main published (n_alphas, n_folds) for one l1_ratio and (n_l1_ratio, n_alphas, n_folds) for a list (bindings/x_linear_cv_pack.mojo:127-132). The static rank was 3, which the reader forms as (rows, n_features_in_, cols / n_features_in_) (core/member_schema_run.mojo `schema_attribute_shape`): wrong for this block (L * G rows x folds). One l1_ratio now reads (G, folds) as before; a list reads (L * G, folds), the same values row-major; its rank-3 (L, G, folds) needs a reader form by the block's own row split (OPEN, parity-main-G19.md).", "dtype": "F32", "doc": "The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched."}
@@ -487,7 +487,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
         {"name": "C_", "block": "SCALARS", "at": 0, "repeat_rows_of": "COEF", "shape": "[t]", "dtype": "F64", "doc": "The chosen C (the Cs entry nearest the best), once per row of `coef_`."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations of the final fit."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations of the final fit."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "scores_", "block": "FAMILY+6", "shape": "[f,m]", "dtype": "F32", "doc": "The held-out accuracy of each fold and C (one table every class label shares)."},
@@ -518,7 +518,7 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane CFIX-2 (spec Q5): Python's score (bindings/mojolearn/_linear_isotonic.py IsotonicRegression.score -> bindings/x_linear_native_door.mojo X_LINEAR_OPN_ISOTONIC_SCORE: the float32 transform, then bindings/classical_labels_door.mojo `labels_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table), which core's r2_weighted runs for one target; the member's own SCORE refuses IsotonicRegression (core/xlinear_member.mojo `_score`)"}
       ],
       "attributes": [
-        {"name": "increasing_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted direction: 1 increasing, 0 decreasing."},
+        {"name": "increasing_", "block": "SCALARS", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "parity-main G19: a bool, as origin/main's PACK published it (bindings/x_linear_isotonic_pack.mojo:20)", "doc": "The fitted direction: True increasing, False decreasing."},
         {"name": "X_min_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The smallest training X."},
         {"name": "X_max_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The largest training X."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit` (1)."},
