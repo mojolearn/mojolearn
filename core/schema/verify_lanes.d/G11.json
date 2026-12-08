@@ -1,0 +1,24 @@
+{"source": "lane verify-in-core, group G11 (sub-lane M, 2026-12-08): the old lanes the verify map found UNSERVED (tools/identity_break.py ordered-gradient-sum, tools/identity_lanes/coverage.py safetensors-widen-f16, tools/identity_lanes/trees.py trees-gbdt-multirmse, recoverable at 838ad63a2e) moved into the core verify.",
+ "lanes": [
+  {"lane": "identity.ordered-gradient-sum", "old_case": "tools/identity_break.py:ordered-gradient-sum", "profile": "identity",
+   "note": "parallel_training.ordered_sum_gradients over four shards of two tensors (a 2 x 4 sign pattern times the shard number and a 3-vector), folded left shard after shard; the first element cancels 2**100 so a balanced reduction gives 0 where the left fold gives 3.",
+   "function": "parallel_training.ordered_sum_gradients",
+   "values": [{"key": "shard_tensors", "kind": "integers", "integers": [2, 2, 2, 2]}],
+   "arrays": [{"key": "parts", "dtype": "F32", "rows": 2, "cols": 4, "data": [1.2676506002282294e+30, -1.0, 1.0, 1.0, -1.0, 1.0, -1.0, -1.0]},
+              {"key": "parts", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 0.0, 1.0]},
+              {"key": "parts", "dtype": "F32", "rows": 2, "cols": 4, "data": [1.0, -2.0, 2.0, 2.0, -2.0, 2.0, -2.0, -2.0]},
+              {"key": "parts", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, -1.0, 2.0]},
+              {"key": "parts", "dtype": "F32", "rows": 2, "cols": 4, "data": [-1.2676506002282294e+30, -3.0, 3.0, 3.0, -3.0, 3.0, -3.0, -3.0]},
+              {"key": "parts", "dtype": "F32", "rows": 3, "cols": 0, "data": [2.0, -2.0, 3.0]},
+              {"key": "parts", "dtype": "F32", "rows": 2, "cols": 4, "data": [3.0, -4.0, 4.0, 4.0, -4.0, 4.0, -4.0, -4.0]},
+              {"key": "parts", "dtype": "F32", "rows": 3, "cols": 0, "data": [3.0, -3.0, 4.0]}]},
+  {"lane": "identity.safetensors-widen-f16", "old_case": "tools/identity_lanes/coverage.py:safetensors-widen-f16", "profile": "identity",
+   "note": "models.safetensors.widen_f16 on a 4 x 4 float16 array: normals, the largest finite, the smallest normal and subnormals, both zeros, both infinities and a NaN (the old lane's 65536-pattern sweep kept as its classes on a light fixture).",
+   "function": "models.safetensors.widen_f16",
+   "arrays": [{"key": "bits", "dtype": "F16", "rows": 4, "cols": 4, "data": [1.0, -2.5, 0.0, -0.0, 65504.0, -65504.0, 6.103515625e-05, 5.960464477539063e-08, -5.960464477539063e-08, 3.0517578125e-05, 0.333251953125, 1024.5, "inf", "-inf", "nan", 0.0999755859375]}]},
+  {"lane": "identity.trees-gbdt-multirmse", "old_case": "tools/identity_lanes/trees.py:trees-gbdt-multirmse", "profile": "identity",
+   "note": "GradientBoosting loss MultiRMSE on three targets (y 12 x 3), 12 depth-6 trees, no bootstrap, no noise; the fitted state (the trees the raw (n, 3) predictions read) digested.",
+   "estimator": "GradientBoosting", "construct": {"n_estimators": 12, "max_depth": 6, "learning_rate": 0.1, "l2_leaf_reg": 3.0, "border_count": 128, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "score_function": "Cosine", "boost_from_average": false, "loss": "MultiRMSE", "leaf_estimation_iterations": 1},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "shape": [12, 3], "data": [-1.0, 0.5, 0.5, -0.25, 0.125, -0.5, 0.5, -0.25, 1.0, 1.25, -0.625, 0.0, 0.5, 0.25, -1.0, 1.25, 0.625, 1.5, 2.0, -1.0, 0.25, 0.75, -0.375, -0.75, 2.0, 1.0, 2.0, 2.75, 1.375, 1.25, 1.5, -0.75, -0.25, 2.25, 1.125, 0.75]}]}}
+ ]
+}

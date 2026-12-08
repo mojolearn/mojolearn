@@ -23,6 +23,8 @@
 #                       reference and wall time `ns`, the counts, the verdict, the exit code)
 #   core-verify.log     the core's printed report (one line per lane that did not match, counts, time, verdict)
 #   tamper.log          `verify --tamper-test`: the core's own check that a moved input word moves the digest
+#   catalog.log/.json   tools/ops/core_verify_catalog.py: every catalog model the adapter ships (MNIST) run by the
+#                       core's models.verify_catalog_entry against its recorded digest
 #   slow.log            tools/ops/verify_fixture_cost.py --times core-verify.json --slow MS (default 2000): a lane over
 #                       the budget is a failing check (shrink its fixture, never drop the lane)
 #   SUMMARY.txt         one line per step with its exit code, then `column rc=<n>`
@@ -81,6 +83,9 @@ run verify core-verify.log "$PY" -m mojolearn_capi verify --json-out "$out/core-
 verify_rc=$?
 run tamper tamper.log "$PY" -m mojolearn_capi verify --tamper-test
 tamper_rc=$?
+# round 2: the shipped catalog models (mojolearn_capi/models/*.onnx, MNIST) run by the core's verify_catalog_entry
+run catalog catalog.log "$PY" "$ROOT/tools/ops/core_verify_catalog.py" --out "$out/catalog.json"
+catalog_rc=$?
 slow_rc=2
 if [ -s "$out/core-verify.json" ]; then
     run slow slow.log "$PY" "$ROOT/tools/ops/verify_fixture_cost.py" --times "$out/core-verify.json" --slow "$slow"
@@ -97,8 +102,9 @@ elif [ "$verify_rc" -ne 0 ]; then
     rc=1
 fi
 [ "$tamper_rc" -eq 0 ] || rc=1
+[ "$catalog_rc" -eq 0 ] || rc=1
 [ "$slow_rc" -eq 0 ] || rc=1
 echo "column rc=$rc" >> "$out/SUMMARY.txt"
 tail -n 3 "$out/core-verify.log"
-echo "CORECOLUMN $name verify_rc=$verify_rc tamper_rc=$tamper_rc slow_rc=$slow_rc"
+echo "CORECOLUMN $name verify_rc=$verify_rc tamper_rc=$tamper_rc catalog_rc=$catalog_rc slow_rc=$slow_rc"
 exit $rc

@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+""":"
+# bash reads this file too (tools/nvidia_central.sh submit runs `bash <script>` after `bash -n <script>`): bash runs
+# the lines up to the exec with the tree's python; the Python body below is a here-document to bash (it ends at the
+# module's last line, `pass`), so `bash -n` parses the file. Never put an unindented `pass` line above the last one.
+p="$(cd "$(dirname "$0")/.." && pwd)/.pixi/envs/default/bin/python3"
+[ -x "$p" ] || p=$(command -v python3)
+exec "$p" "$0" "$@"
+: <<'pass'
+":"""
+# SPDX-License-Identifier: Apache-2.0
+# tools/release_core_columns.py -- THE RELEASE'S CORE VERIFY COLUMNS (lane verify-in-core, sub-lane R, 2026-12-08;
+# Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old
+# Python-only code is not used", "Verify once, before the release", "Every check runs once per content").
+#
+# One module for both release drivers (tools/release_capi.py, the command; tools/release.py's CoreVerifyColumns):
+#
+#   THE COLUMNS   cpu (the Linux host library), metal (Apple), cuda (sm_89), ptx (sm_80), hip (gfx942): the word
+#                 tools/ops/core_verify_admit.py takes, the release.py column name, the capi_build.sh target and the
+#                 library each one verifies (COLUMNS).
+#   THE LEDGER    the requirement rows of a release over the NEW records: one row per column (the core verify's
+#                 evidence document, format mojolearn.core-verify-evidence.v1: complete, of this version, identical,
+#                 untampered, of the right device and vendor, exit 0) and one row for the admission (format
+#                 mojolearn.core-verify-admit.v1 from tools/ops/core_verify_admit.py: ADMITTED, exit 0, every
+#                 required column in it, and every column's document still the bytes it admitted). Statuses are the
+#                 old requirements ledger's words: passed, failed, missing-execution, blocked-provenance. The old
+#                 ledger (tools/release_requirements.py) evaluated the old package's binding rows and is not used.
+#   THE BOX JOB   `python3 tools/release_core_columns.py job` (or `bash tools/release_core_columns.py job`, as
+#                 tools/nvidia_central.sh submit runs a script): on a GPU box, the candidate wheels of the release
+#                 (the GitHub release CAPI_CANDIDATE_TAG, every file checked against its SHA256SUMS) are unpacked,
+#                 never installed: their mojolearn/lib/ is the library directory, each library checked against
+#                 columns.json's sha256; then tools/ops/core_verify_column.sh runs each GPU column (the core verify,
+#                 its tamper test and the per-lane time budget) and, with --then-gate, tools/ops/capi_gpu_gate_job.sh
+#                 smokes the installed wheels after it (CAPI_VERIFY=quick there: the full verify ran here, once).
+#
+# PARALLEL PLAN (AGENTS.md hard rules). The downloads run at once (one thread per file). The columns of one box run
+# one after another: they share the box's one GPU, and the core verify spreads its own lanes over every core of the
+# host (core/core_verify.mojo PARALLEL PLAN). The ledger reads a handful of JSON documents once (serial by nature:
+# no independent units worth a pool).
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
+ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
+ADMIT_TOOL = "tools/ops/core_verify_admit.py"
+COLUMN_TOOL = "tools/ops/core_verify_column.sh"
+
+#: admit word -> (release.py column, capi_build.sh target, library, the vendor word of its provenance)
+COLUMNS = {
+    "cpu": ("cpu", "host", "mojolearn_core", "cpu"),
+    "metal": ("apple", "metal", "mojolearn_core_metal_identical", "metal"),
+    "cuda": ("nvidia", "sm_89", "mojolearn_core_sm_89_identical", "cuda"),
+    "ptx": ("ptx", "sm_80", "mojolearn_core_sm_80_identical", "cuda"),
+    "hip": ("amd", "gfx942", "mojolearn_core_gfx942_identical", "hip"),
+}
+#: release.py's column name -> the admit word
+FROM_RELEASE = {v[0]: k for k, v in COLUMNS.items()}
+
+
+def word(column):
+    """The admit word of COLUMN (an admit word or a release.py column name)."""
+    if column in COLUMNS:
+        return column
+    if column in FROM_RELEASE:
+        return FROM_RELEASE[column]
+    raise ValueError("unknown column %r (one of %s or %s)" % (column, ", ".join(COLUMNS), ", ".join(FROM_RELEASE)))
+
+
+def target(column):
+    return COLUMNS[word(column)][1]
+
+
+def library(column):
+    return COLUMNS[word(column)][2]
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+# ---------------------------------------------------------------------------------------------------- the ledger
+#: the next action of a row by its status, in the old ledger's words (tools/release_report.py reads them)
+ACTIONS = {"passed": "none", "failed": "repair", "missing-execution": "run",
+           "blocked-provenance": "complete-provenance"}
+
+
+def row(status, reasons=(), evidence=(), **extra):
+    """One requirement row in the old ledger's shape (release_requirements.gate_rows reads status/required/stage/
+    reasons; tools/release_report.py reads action and evidence paths)."""
+    return dict(extra, status=status, required=True, stage="pre", action=ACTIONS[status], reasons=list(reasons),
+                evidence=[dict(path=str(e)) for e in evidence])
+
+
+def held_lanes(doc):
+    """[lane] whose recorded reference this column does not carry (OWED: none yet; DIFFERS: another): on the CPU
+    column these are the references the frozen source must be given (gen_verify_table.py --record, then refreeze)."""
+    return sorted(str(c.get("lane")) for c in (doc or {}).get("cells") or []
+                  if str(c.get("outcome", "")).upper() in ("OWED", "DIFFERS"))
+
+
+def evidence_row(column, path, version):
+    """The ledger row of one column's evidence document."""
+    w = word(column)
+    path = Path(path) if path else None
+    if path is None or not path.is_file():
+        return row("missing-execution", ["no core verify evidence of the %s column (%s)" % (w, path)], column=w)
+    doc = read_json(path)
+    if not isinstance(doc, dict) or doc.get("format") != EVIDENCE_FORMAT:
+        return row("blocked-provenance", ["%s is not the core verify's evidence document (%s)" % (path, EVIDENCE_FORMAT)],
+                   [path], column=w)
+    prov = doc.get("provenance") or {}
+    sel = doc.get("selection") or {}
+    bad = []
+    if str(prov.get("version")) != str(version):
+        bad.append("version %s, not %s" % (prov.get("version"), version))
+    if prov.get("numeric_mode") != "identical":
+        bad.append("a %r library (identical only)" % prov.get("numeric_mode"))
+    if (prov.get("device_code") == 1) != (w == "cpu"):
+        bad.append("device_code %r is not the %s column's" % (prov.get("device_code"), w))
+    if prov.get("vendor") != COLUMNS[w][3]:
+        bad.append("vendor %r, not %r" % (prov.get("vendor"), COLUMNS[w][3]))
+    if sel.get("tamper"):
+        bad.append("a tampered run")
+    if sel.get("quick") or sel.get("lanes") or sel.get("profile"):
+        bad.append("a partial run (quick %s, lanes %s, profile %r): a column runs every lane" % (
+            sel.get("quick"), len(sel.get("lanes") or []), sel.get("profile")))
+    if bad:
+        return row("blocked-provenance", ["%s: %s" % (path, "; ".join(bad))], [path], column=w)
+    sha = sha256(path)
+    if doc.get("exit") != 0:
+        counts = doc.get("counts") or {}
+        return row("failed", ["%s column: verdict %s (exit %s; %s)%s" % (
+            w, doc.get("verdict"), doc.get("exit"), ", ".join("%s %s" % kv for kv in sorted(counts.items()) if kv[1]),
+            ("; lanes " + ", ".join(held_lanes(doc)[:8])) if held_lanes(doc) else "")], [path], column=w, sha256=sha)
+    return row("passed", [], [path], column=w, sha256=sha, schema_hash=prov.get("schema_hash"),
+               lanes=len(doc.get("cells") or []))
+
+
+def admission_row(admit_path, reports, version):
+    """The ledger row of the admission over REPORTS ({admit word: path}): admit_path ADMITTED for this version, every
+    required column in it, and each column's document still the bytes the admission read."""
+    admit_path = Path(admit_path) if admit_path else None
+    if admit_path is None or not admit_path.is_file():
+        return row("missing-execution", ["no admission (%s): run %s over every column" % (admit_path, ADMIT_TOOL)])
+    doc = read_json(admit_path)
+    if not isinstance(doc, dict) or doc.get("format") != ADMIT_FORMAT:
+        return row("blocked-provenance", ["%s is not an admission document (%s)" % (admit_path, ADMIT_FORMAT)],
+                   [admit_path])
+    bad = []
+    if str(doc.get("version")) != str(version):
+        bad.append("version %s, not %s" % (doc.get("version"), version))
+    have = doc.get("columns") or {}
+    for w, path in sorted(reports.items()):
+        got = have.get(w)
+        if not got:
+            bad.append("the %s column is not in it" % w)
+        elif not Path(path).is_file() or got.get("sha256") != sha256(path):
+            bad.append("the %s column's document %s is not the bytes it admitted" % (w, path))
+    if bad:
+        return row("blocked-provenance", ["%s: %s" % (admit_path, "; ".join(bad))], [admit_path])
+    if doc.get("verdict") != "ADMITTED" or doc.get("exit") != 0:
+        lanes = [d.get("lane") for d in doc.get("disagree") or []] + [r.get("lane") for r in doc.get("refused") or []]
+        return row("failed", ["%s: %s (%d disagree, %d refused%s)" % (
+            admit_path, doc.get("verdict"), len(doc.get("disagree") or []), len(doc.get("refused") or []),
+            ("; " + ", ".join(str(x) for x in lanes[:8])) if lanes else "")], [admit_path])
+    return row("passed", [], [admit_path], sha256=sha256(admit_path), lanes=doc.get("lanes"))
+
+
+def ledger(version, reports, admit_path, required=tuple(COLUMNS)):
+    """{row name: row}: core-verify/<column> for every REQUIRED column (REPORTS: {column: path}, admit words or
+    release.py names) and core-verify/admit. The release's requirements over the new records."""
+    by_word = {word(c): p for c, p in reports.items()}
+    rows = {"core-verify/" + w: evidence_row(w, by_word.get(w), version) for w in (word(c) for c in required)}
+    rows["core-verify/admit"] = admission_row(admit_path, {w: by_word[w] for w in (word(c) for c in required)
+                                                           if by_word.get(w)}, version)
+    return rows
+
+
+def ready(rows):
+    """(ok, reasons): every required row passed."""
+    reasons = ["%s: %s" % (name, "; ".join(r["reasons"]) or r["status"]) for name, r in sorted(rows.items())
+               if r.get("required") and r.get("status") != "passed"]
+    return not reasons, reasons
+
+
+# ---------------------------------------------------------------------------------------------------- the box job
+def fetch(url, dest):
+    with urllib.request.urlopen(url, timeout=600) as resp, open(dest, "wb") as fh:
+        for block in iter(lambda: resp.read(1 << 20), b""):
+            fh.write(block)
+    return dest
+
+
+def candidate_libs(tag, repo, work):
+    """Download the Linux candidate wheels of TAG (checked against SHA256SUMS, at once) and unpack every
+    mojolearn/lib/ member into WORK/lib. Returns (lib dir, {library: sha256 per columns.json})."""
+    work.mkdir(parents=True, exist_ok=True)
+    base = "https://github.com/%s/releases/download/%s/" % (repo, tag)
+    sums = fetch(base + "SHA256SUMS", work / "SHA256SUMS").read_text().split("\n")
+    want = [(s.split(None, 1)[0], s.split(None, 1)[1].strip()) for s in sums if s.strip()]
+    want = [(h, n) for h, n in want if n.endswith(".whl") and "manylinux" in n]
+    if not want:
+        raise SystemExit("release_core_columns: %s lists no Linux wheel" % (base + "SHA256SUMS"))
+
+    def one(item):
+        h, n = item
+        path = fetch(base + n, work / n)
+        if sha256(path) != h:
+            raise SystemExit("release_core_columns: %s does not match SHA256SUMS" % n)
+        return path
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(want)) as pool:
+        wheels = list(pool.map(one, want))
+    lib = work / "lib"
+    lib.mkdir(exist_ok=True)
+    listed = {}
+    for w in wheels:
+        with zipfile.ZipFile(w) as z:
+            for n in z.namelist():
+                if n.startswith("mojolearn/lib/") and not n.endswith("/"):
+                    (lib / Path(n).name).write_bytes(z.read(n))
+                    if n.endswith("/columns.json"):
+                        for c in json.loads(z.read(n)).get("columns", []):
+                            listed[c["library"]] = c["sha256"]
+        w.unlink()   # the wheels are the candidate's, held in its GitHub release
+    for n in lib.iterdir():
+        if n.suffix == ".so":
+            os.chmod(n, 0o755)
+    return lib, listed
+
+
+def job(argv):
+    ap = argparse.ArgumentParser(prog="release_core_columns.py job")
+    ap.add_argument("--candidate-tag", default=os.environ.get("CAPI_CANDIDATE_TAG", ""))
+    ap.add_argument("--repo", default=os.environ.get("CAPI_REPO", "mojolearn/mojolearn"))
+    ap.add_argument("--columns", default=os.environ.get("CORE_COLUMNS", ""),
+                    help="comma list of GPU columns (cuda, ptx, hip; or release.py's nvidia, ptx, amd)")
+    ap.add_argument("--out", default=os.environ.get("MOJOLEARN_RESULTS_DIR", ""))
+    ap.add_argument("--then-gate", action="store_true", default=os.environ.get("CORE_THEN_GATE") == "1",
+                    help="then tools/ops/capi_gpu_gate_job.sh (installed wheels; CAPI_VERIFY=quick)")
+    args = ap.parse_args(argv)
+    if not (args.candidate_tag and args.columns and args.out):
+        ap.error("needs --candidate-tag (CAPI_CANDIDATE_TAG), --columns (CORE_COLUMNS) and --out (MOJOLEARN_RESULTS_DIR)")
+    res = Path(args.out).resolve()
+    out = res / "core-verify"
+    out.mkdir(parents=True, exist_ok=True)
+    columns = [c for c in args.columns.split(",") if c]
+    for c in columns:
+        word(c)
+    lines, rc_all = [], 0
+    try:
+        lib, listed = candidate_libs(args.candidate_tag, args.repo, out / "candidate")
+    except (OSError, SystemExit, ValueError, zipfile.BadZipFile) as e:
+        lib, listed = None, {}
+        lines.append("candidate libraries of %s: %s" % (args.candidate_tag, e))
+        rc_all = 2
+    record = {}
+    for c in columns:
+        name = library(c)
+        path = (lib / ("lib%s.so" % name)) if lib else None
+        have = sha256(path) if path and path.is_file() else None
+        if have is None or listed.get(name) != have:
+            rc = 2
+            lines.append("%s: lib%s.so %s" % (c, name, "missing" if have is None else "is not columns.json's bytes"))
+        else:
+            with open(out / ("%s.log" % c), "w") as log:
+                rc = subprocess.run(["bash", str(ROOT / COLUMN_TOOL), "--target", target(c), "--mode", "identical",
+                                     "--lib-dir", str(lib), str(out / c)], stdout=log, stderr=subprocess.STDOUT,
+                                    cwd=str(ROOT), env=dict(os.environ, PYTHON=sys.executable)).returncode
+        record[c] = dict(library=name, library_sha256=have, rc=rc, evidence=str(out / c / "core-verify.json"))
+        # the line tools/release.py reads (CORE_RECORDED_RE)
+        print("RECORDED %s rc=%d admissible=%s" % (out / c / "core-verify.json", rc, "yes" if rc == 0 else "NO"),
+              flush=True)
+        rc_all = rc_all or (1 if rc else 0)
+    (out / "columns.json").write_text(json.dumps(dict(candidate=args.candidate_tag, columns=record), indent=1,
+                                                 sort_keys=True) + "\n")
+    if lib:
+        for p in lib.iterdir():
+            p.unlink()   # the libraries are the candidate's; the evidence persists
+    gate = "not run"
+    if args.then_gate:
+        env = dict(os.environ, MOJOLEARN_RESULTS_DIR=str(res), CAPI_CANDIDATE_TAG=args.candidate_tag,
+                   CAPI_REPO=args.repo, CAPI_VERIFY="quick")
+        g = subprocess.run(["bash", str(ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh")], cwd=str(ROOT), env=env)
+        gate = "green" if g.returncode == 0 else "red (rc %d, smoke.log)" % g.returncode
+        if (res / "SUMMARY.md").is_file():
+            (res / "SUMMARY.md").replace(res / "gate-SUMMARY.md")
+        rc_all = rc_all or (1 if g.returncode else 0)
+    result = "green" if rc_all == 0 else "red: " + "; ".join(
+        lines + ["%s rc %d" % (c, r["rc"]) for c, r in record.items() if r["rc"]] +
+        ([] if gate in ("green", "not run") else ["installed smoke " + gate]))[:300]
+    (res / "SUMMARY.md").write_text("# core verify columns %s\n\nresult: %s\n\ncolumns: %s\ninstalled smoke: %s\n" % (
+        args.candidate_tag, result, ", ".join(columns), gate))
+    print("result: " + result)
+    return rc_all
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["job"]:
+        return job(argv[1:])
+    if not argv or argv[0] not in ("ledger",):
+        # tools/nvidia_central.sh submit runs the script with no arguments: the job, from its environment
+        return job(argv)
+    ap = argparse.ArgumentParser(prog="release_core_columns.py ledger")
+    ap.add_argument("--version", required=True)
+    ap.add_argument("--report", action="append", default=[], metavar="COLUMN=PATH")
+    ap.add_argument("--admit", required=True)
+    ap.add_argument("--json", default="")
+    args = ap.parse_args(argv[1:])
+    reports = dict(r.split("=", 1) for r in args.report)
+    rows = ledger(args.version, reports, args.admit, required=tuple(reports))
+    if args.json:
+        Path(args.json).write_text(json.dumps(rows, indent=1, sort_keys=True) + "\n")
+    ok, reasons = ready(rows)
+    for name, r in sorted(rows.items()):
+        print("%-22s %-18s %s" % (name, r["status"], "; ".join(r["reasons"])[:200]))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+pass

@@ -271,7 +271,7 @@
    "estimator": "AutoARIMA", "fixture": "series", "call": {"method": "predict", "keywords": {"start": 0, "end": 20}, "input": "none"}},
   {"lane": "identity.m-prophet-add-seasonality", "old_case": "tools/identity_lanes/m_predict.py:m-prophet-add-seasonality", "profile": "identity",
    "note": "ProphetForecaster with add_seasonality('monthly', 5.5, 2) before the fit (period scaled to the 12-day series_times fixture; the old 30.5-day order 3 on 120 days), then fitted; the fitted state (params_) digested.",
-   "estimator": "ProphetForecaster", "fixture": "series_times", "calls_first": true,
+   "estimator": "ProphetForecaster", "construct": {"max_iter": 64}, "fixture": "series_times", "calls_first": true,
    "calls": [{"method": "add_seasonality", "values": [{"key": "name", "kind": "str", "text": "monthly"}, {"key": "period", "kind": "float", "number": 5.5}, {"key": "fourier_order", "kind": "int", "integer": 2}]}]},
   {"lane": "identity.holtwinters-methods", "old_case": "tools/identity_lanes/m_predict.py:holtwinters-methods", "profile": "identity",
    "note": "ExponentialSmoothing(seasonal='additive', seasonal_periods=4) on its conformance series, predict(start=0, end=16): in sample, then the forecast. The fitted state's level_, trend_, season_ and sse_ (get_level, get_trend, get_season, score) are the default ExponentialSmoothing lane's digest.",

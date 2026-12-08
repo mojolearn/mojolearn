@@ -495,7 +495,9 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     # lane dist-train W-5 (wired by genfix4): a fit keyword's "{verify_dir}" text (Sequential.fit checkpoint_path)
     # names a file of the verify's scratch directory, as a call's or a make's does; removed with them after the lane
     # (`_scratch_paths`). One copy of the lane's few fit values per fit
-    member_state_fit(entry, call, 0, x_rows, x_cols, lane.fit_keys, _scratch_values(lane.fit_values))
+    # lane verify-in-core round 2: a lane fitted through partial_fit (VerifyLane.fit_partial: one batch, the fixture)
+    member_state_fit(entry, call, MEMBER_OP_PARTIAL_FIT if lane.fit_partial else 0, x_rows, x_cols, lane.fit_keys,
+                     _scratch_values(lane.fit_values))
     _ = len(fx.bytes)
     _ = len(fx.lengths)
     # the fit's views read these lists: alive past the fit (AGENTS.md part 6)

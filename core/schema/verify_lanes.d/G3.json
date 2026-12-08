@@ -248,7 +248,8 @@
      "note": "sparse_encode algorithm 'omp' with one nonzero coefficient.",
      "function": "sparse_encode",
      "values": [{"key": "algorithm", "kind": "str", "text": "omp"}, {"key": "n_nonzero_coefs", "kind": "int", "integer": 1}],
-     "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, -2.0, 0.5, 0.25]}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}]},
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, -2.0, 0.5, 0.25]}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}],
+     "cost_allow": "max_iter is read only by algorithm='lasso_cd'; the lane runs algorithm='omp' (n_nonzero_coefs 1), so no max_iter iteration runs (as sparse_encode's own lane, core/schema/functions/decomposition.json)"},
 
     {"lane": "identity.public-residual-dropout", "old_case": "tools/identity_lanes/public_gap_methods.py:public-residual-dropout", "profile": "identity",
      "note": "training.residual_dropout at p 0.375, seed 42, stream 3, offset 17 (the existing lane is p = 0, every element kept): the Philox mask and scale.",

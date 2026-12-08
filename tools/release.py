@@ -15,21 +15,23 @@ There is no release dry run in the flow (Andrew 2026-11-27): --plan alone is the
 remains only for the tool tests that walk the step graph.
 
 THE ONE VERIFICATION IS THE CORE VERIFY (lane verify-in-core, 2026-12-08; AGENTS.md "The old Python-only code is
-not used", "Verify once, before the release"): the core verify (core/core_verify.mojo through the C library of the
-frozen source, tools/record_identity_column.sh) on every device, the CPU column first (identity-cpu), the Apple
-column in gate-apple, the GPU columns on the held boxes in gate-nvidia (sm_89 and the PTX column sm_80) and gate-amd
-(gfx942), then identity-admit: every column admissible and equal to the CPU column by the core's own compare. Nothing
-of the old Python package or its harness runs (CoreVerifyColumns below). Linux builds where the source's binding
-layout fits (see LINUX BUILD BACKENDS below), gpu-column-* and macos-smoke run nothing, macos-build packs with
+not used", "Verify once, before the release"): the core verify (core/core_verify.mojo) of each column's C library
+of the frozen source, the libraries being the release build's (tools/release_capi.py build-linux and candidate; the
+Mac build for Apple): the CPU column (identity-cpu, the build's own evidence of the Linux host library), the Apple
+column in gate-apple (tools/ops/core_verify_column.sh --target metal here), the GPU columns on the held boxes in
+gate-nvidia (sm_89 and the PTX column sm_80) and gate-amd (gfx942) (tools/release_core_columns.py job), then
+identity-admit: tools/ops/core_verify_admit.py over every column and the ledger over those records. Nothing of the old
+Python package or its harness runs in the verification (CoreVerifyColumns below). Linux builds where the source's
+binding layout fits (see LINUX BUILD BACKENDS below), gpu-column-* and macos-smoke run nothing, macos-build packs with
 --build-only, every publish takes bindings/pypi/release_linux_publish.sh --preverified (validation_profile=
 preverified, qualification_reuse in the manifest, no receipt), and the rehearsal skips python-tests and the GPU-box
-leg dry-runs. --gpu-smoke (the old wheel smokes) is refused.
+leg dry-runs. The --gpu-smoke column route is removed.
 
 LINUX BUILD BACKENDS (--build-backend; default `github` for either binding
 layout, Andrew 2026-10-26: compiling never uses paid rentals):
-  layout       default   also allowed          without --gpu-smoke
-  merged       github    cpu-box, gpu-legs     github, cpu-box
-  per-binding  github    cpu-box, gpu-legs     github, cpu-box
+  layout       default   allowed
+  merged       github    github, cpu-box
+  per-binding  github    github, cpu-box
   github    tools/release_github_build.py on GitHub's free runners (4 vCPU,
             15 GB), no rental. Merged: one shard job per merged compile (the
             cpu box's exact compile, so its bytes and keys), with swap sized
@@ -121,11 +123,12 @@ old wheel records, taken by content key, went with the old harness: d644b934fd.)
                      built or rented: the core verify table compiled into every library
                      (core/verify_table.mojo) is what the frozen references give
                      (tools/ops/gen_verify_table.py --check); a stale table stops here
-  identity-cpu       THE CPU COLUMN FIRST, on this machine, from the host library of the frozen source
-                     (--core-lib-dir, default <source>/build/capi): tools/record_identity_column.sh cpu. A record
-                     that moves or adds a reference HOLDS the release (the recorded files under
-                     <commit12>/core-verify/proposed/: commit them, --refreeze); gate-boxes needs it, so nothing
-                     is rented before the CPU column passed
+  identity-cpu       THE CPU COLUMN FIRST: the release build's core verify of the Linux host library of the frozen
+                     source (verify-mojolearn_core.json of tools/ops/capi_release_build_job.sh, CAPI_VERIFY=full,
+                     fetched by tools/release_capi.py build-linux, or --core-build-tag); nothing runs here. A lane it
+                     reports OWED or DIFFERS HOLDS the release (record the references from that document with
+                     tools/ops/gen_verify_table.py --record, commit, --refreeze); gate-boxes needs it, so nothing is
+                     rented before the CPU column passed
   rehearsal          pixi run release-rehearsal in the source checkout, logs kept
   readiness          (common, right after freeze-commit, beside cross-compile) the frozen dependency
                      analysis (release_requirements -> release_requirement_dependencies.expand_catalog)
@@ -164,11 +167,7 @@ old wheel records, taken by content key, went with the old harness: d644b934fd.)
                      set identity and build tooling (taken, not launched), on
                      the backend LINUX BUILD BACKENDS above names: `github`
                      (GitHub's free runners) by default, `cpu-box` (RunPod CPU
-                     pods) by name. The
-                     --gpu-smoke backend `gpu-legs` builds on the GPU boxes: RunPod
-                     NVIDIA (walking NVIDIA_WALK on no stock) and a DigitalOcean
-                     MI325X (--amd-build-provider do|cpu-box or
-                     MOJOLEARN_AMD_PROVIDER pins one)
+                     pods) by name (the GPU-box backend `gpu-legs` is refused)
   macos-build        --macos-build-backend github (the default, lane mac-speed-1 2026-11-27): tools/apple_github_build.py
                      run, .github/workflows/apple-release-build.yml on GitHub's FREE STANDARD macos-15 runners (never
                      a larger/xlarge label, a self-hosted runner or a rented Mac): one job per merged file at once,
@@ -177,12 +176,10 @@ old wheel records, taken by content key, went with the old harness: d644b934fd.)
                      build_release_wheel.sh, byte LM on, in ONE fixed tree (<release root>/macos-build-tree) so the
                      cache keys (repo_path) hit across freezes
   macos-smoke        runs nothing (the Apple column is the core verify in gate-apple)
-  gate-apple         THE APPLE COLUMN of the core verify on this Mac under the Metal lock (the metal library of
-                     the frozen source, --core-lib-dir), then the installed-wheel framework adapter smoke
-                     (tools/adapter_gate.py): the macOS wheel in a fresh venv, torch and the front-ends installed
-                     from its extras, tools/adapter_wheel_smoke.py --device mps under the Metal lock; only PASSED
-                     passes (NO_FRAMEWORK fails); receipt <version>/<commit12>/gate-apple/adapters/;
-                     MOJOLEARN_RELEASE_ADAPTERS=0 skips the adapters; then runtime-apple
+  gate-apple         THE APPLE COLUMN of the core verify on this Mac under the Metal lock:
+                     tools/ops/core_verify_column.sh --target metal over the Metal library of the Mac build
+                     (--macos-libs, else what tools/release_capi.py build-macos recorded). The old macOS wheel's
+                     framework-adapter smoke and runtime-apple no longer run (they ran the old package)
   linux-wait         every launched leg finished, its proof complete for this
                      commit, its route overlay verified on the box, and every
                      host binding byte-identical across the legs (taken ones too);
@@ -231,28 +228,23 @@ old wheel records, taken by content key, went with the old harness: d644b934fd.)
                      holds the pod busy (one `nvidia_central.sh sh release-gate` hold, renewed) and renews
                      the droplet's lease (do_amd_steward.sh extend 120 every 85 minutes). --plan says
                      what it would rent and for how long. Never an Apple machine
-  gate-nvidia        } THE RELEASE GATE, after linux-pack and before any publish: tools/release_lq_smoke.py
-  gate-amd           }   --gate runs tools/gate_smoke_box.py <vendor> <version> ... all ON the held lq box
-                         (never the Mac, nothing rented): release-light-v1 completes eleven installed
-                         correctness records, 24 autograd entries and the adapter phases against the
-                         exact candidate wheels. A 30-minute total ceiling includes setup; timeouts fail.
-                         No opponent/performance campaign or native compilation is part of publication.
-                         Validated unchanged autograd artifact inputs reuse their original binaries.
-                         Reports come home to <version>/<commit12>/gate-<vendor>/<artifact-id>/.
-                         The one gate job runs the measurement smoke LAST: the step's verdict is HARD-only
-                         and final once the HARD parts are home (identity-admit does not wait for the
-                         smoke); a background `release_gate.py await-final` brings the smoke's summary
-                         home and boxes-down and record wait for it and record it SOFT. --strict: the
-                         step waits for the smoke and a failed smoke stops it.
-                         THEN THE VENDOR'S CORE VERIFY COLUMNS on the same held box (NVIDIA: sm_89 and the PTX
-                         column sm_80; AMD: gfx942): each library built from the frozen source in the box tree
-                         (tools/ops/capi_build.sh), each column's tools/record_identity_column.sh started as soon as
-                         its library is built, the results brought home to <commit12>/core-verify/box-<vendor>/.
-                         Both vendors at once, each on its own box
-  identity-admit     every column (cpu, apple, nvidia, ptx, amd) admissible=yes for this frozen source, then the
-                     core's compare of each with the CPU column (python -m mojolearn_capi verify --compare, the
-                     columns at once); its record (<commit12>/core-verify/admitted.json, the wheels' sha256 as
-                     gated) is what every publish binds. Nothing is repacked: the references are compiled in
+  gate-nvidia        } THE VENDOR'S CORE VERIFY COLUMNS on its held box, before any publish (NVIDIA: sm_89 and the
+  gate-amd           }   PTX column sm_80; AMD: gfx942): `bash tools/release_core_columns.py job` in the box tree of
+                         the frozen source unpacks the candidate's Linux wheels (the GitHub release of
+                         tools/release_capi.py candidate, or --core-candidate-tag; SHA256SUMS and columns.json
+                         checked: nothing is built on the box) and runs tools/ops/core_verify_column.sh on each
+                         column (every lane, its tamper test, the per-lane budget), one after the other on the one
+                         GPU; the results come home to <commit12>/core-verify/box-<vendor>/. Both vendors at once,
+                         each on its own box. The old gate job (tools/ops/release_gate.py release-light-v1: the old
+                         package's installed correctness records, autograd, adapters, runtime qualifier,
+                         measurement smoke) no longer runs
+  identity-admit     every column (cpu, apple, nvidia, ptx, amd) admissible=yes for this frozen source, then
+                     tools/ops/core_verify_admit.py over all of them (<commit12>/core-verify/admit.json, format
+                     mojolearn.core-verify-admit.v1) and THE LEDGER over those records (tools/release_core_columns.py:
+                     a row per column and the admission's, <commit12>/core-verify/ledger.json); its record
+                     (<commit12>/core-verify/admitted.json, the wheels' sha256 as gated) is what every publish binds,
+                     and every publish reads the ledger again from the records. Nothing is repacked: the references
+                     are compiled in
   published        after every publish settles, with --publish pypi: ONE CPU job on a free GitHub runner
                      (.github/workflows/published-check.yml running bindings/pypi/release_published_install.py check;
                      Andrew 2026-11-27: no GPU, nothing rented after publication, because the published bytes
@@ -368,13 +360,13 @@ PUBLISH_CHOICES = ("none", "testpypi", "pypi")
 sys.path.insert(0, str(ROOT / "tools"))
 import release_ledger  # noqa: E402
 import release_reuse  # noqa: E402
-from qualify_verifier_wheel import ptx_smoke_device
 import release_requirements  # noqa: E402
 import release_box_watch  # noqa: E402
 import release_tooling  # noqa: E402
 import release_verdicts  # noqa: E402
 import release_github_build  # noqa: E402
 import release_native_checks  # noqa: E402
+import release_core_columns  # noqa: E402  (the core verify's columns, its ledger over the new records, the box job)
 import runpy
 GPU_PACKAGES = runpy.run_path(str(ROOT / "bindings/mojolearn/gpu_plugins.py"))
 
@@ -415,18 +407,6 @@ def adapter_gate_module():
     sys.path.insert(0, str(ROOT / "tools"))
     import adapter_gate
     return adapter_gate
-
-
-def release_gate_module():
-    """tools/ops/release_gate.py: the NVIDIA/AMD gate's box job through the supported wrappers (run_gate)."""
-    import importlib.util
-    module = sys.modules.get("release_gate_ops")
-    if module is None:
-        spec = importlib.util.spec_from_file_location("release_gate_ops", ROOT / "tools" / "ops" / "release_gate.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["release_gate_ops"] = module
-        spec.loader.exec_module(module)
-    return module
 
 
 def smoke_passed(results, wheel):
@@ -577,21 +557,6 @@ class RemoteLeg(Leg):
         return release_github_build.records_only_ok(self.out_dir, commit, self.defines)[0]
 
 
-class ColumnLeg(Leg):
-    """One GPU wheel column (tools/release_wheel_smoke.sh), run detached like a
-    build leg: its own session, its exit code written last, a failed attempt
-    moved aside before a relaunch. `check` says whether its output (a PASSED
-    receipt for this wheel, a column with no DIVERGENT cell) is already there,
-    whatever the exit file says."""
-
-    def __init__(self, name, vendor, command, workdir, out_dir, check):
-        super().__init__(name, vendor, "", command, {}, out_dir, workdir, out_dir)
-        self.check = check
-
-    def done(self, commit):
-        return bool(self.check())
-
-
 def verify_leg_tree(release_build, vendor, arch, commit, exit_file=None):
     """(ok, why, proof sha256) for a finished build leg's output: exit 0, a
     complete proof of COMMIT, its set directory, and every binary the proof
@@ -644,32 +609,6 @@ def overlay_verified(prov, out_dir):
         if f"after {rel} {row['tooling_sha256']}" not in text.splitlines():
             return False, f"{rel} on the box was not the overlaid bytes ({out_dir}/route-overlay.txt)"
     return True, ""
-
-
-def gate_runner_verified(out_dir, source_commit):
-    """(ok, why): the gate runner that wrote <out_dir>/gate-smoke.json is the source commit's own (no
-    route-overlay.txt and no route-overlay.json: no overlay, or a report from before the gate overlay existed)
-    or the gate runner overlay (tools/ops/release_gate.py GATE_OVERLAY) the box verified: every file its
-    manifest names is a GATE_OVERLAY file, its bytes are that file's at the manifest's tooling commit, and the
-    box's route-overlay.txt shows those bytes after the overlay (overlay_verified)."""
-    out_dir = Path(out_dir)
-    doc = read_json(out_dir / "route-overlay.json")
-    if not doc:
-        if (out_dir / "route-overlay.txt").is_file():
-            return False, f"{out_dir}/route-overlay.txt without its route-overlay.json manifest"
-        return True, ""
-    if doc.get("source_commit") != source_commit:
-        return False, "the gate runner overlay was made for another source commit"
-    tooling = doc.get("tooling_commit") or ""
-    if not re.fullmatch(r"[0-9a-f]{40}", tooling):
-        return False, "the gate runner overlay names no tooling commit"
-    allowed = release_gate_module().GATE_OVERLAY
-    for rel, row in (doc.get("files") or {}).items():
-        if rel not in allowed or release_tooling.refused(rel):
-            return False, f"the gate runner overlay carries {rel}, not a gate runner file"
-        if release_tooling.sha(release_tooling.blob(ROOT, tooling, rel)) != row.get("tooling_sha256"):
-            return False, f"the gate runner overlay's {rel} is not its bytes at {tooling[:12]}"
-    return overlay_verified(dict(overlay=doc), out_dir)
 
 
 def leg_layout(legs_dir, backend, name):
@@ -1342,22 +1281,11 @@ if set(NATIVE_COLUMNS) != {r["profile"] for r in GPU_PACKAGES["distribution_rows
     raise RuntimeError("every released vendor requires hardware qualification columns")
 STEP_TABLE.insert(STEP_TABLE.index(next(r for r in STEP_TABLE if r[0] == "gpu-column-amd")),
                   ("gpu-column-nvidia-hopper", "nvidia", ["linux-pack"], None))
-# RELEASES RENT NOTHING (2026-10-08, Andrew: "let's deprecate the per-architecture
-# rented smoke"). The Ada and AMD columns run on the nv and amd boxes we hold
-# (--smoke-via lq); the Hopper column runs only on a held Hopper box
-# (--hopper-box), so publish-nvidia no longer NEEDS it: it waits for it to
-# settle (AFTER) and requires its PASS only when a Hopper box was held
-# (Release.hopper_required). When the release includes a native Hopper set,
-# its packaging notes record whether that target went unsmoked.
+# The gpu-column-* steps stay in the graph and run nothing (Release.NO_GPU_SKIP): the GPU columns are the core verify
+# in gate-nvidia / gate-amd. The --gpu-smoke column route behind them (the held lq boxes LQ_COLUMN_BOX, the Hopper box,
+# HOPPER_NOT_RUN) is removed (sub-lane R, 2026-12-08).
 PIPELINES["nvidia"]["checks"].append("gpu-column-nvidia-hopper")
 AFTER["publish-nvidia"] = ["gpu-column-nvidia-hopper"]
-#: where --smoke-via lq runs each column: the lq box and the column's tag stem
-#: the held lq box per GPU column; MOJOLEARN_RELEASE_NV_BOX / _AMD_BOX pick another held box of the same
-#: hardware (e.g. nv2, the second L40S, when nv is released)
-LQ_COLUMN_BOX = {"nvidia": os.environ.get("MOJOLEARN_RELEASE_NV_BOX", "nv"),
-                 "amd": os.environ.get("MOJOLEARN_RELEASE_AMD_BOX", "amd")}
-#: the sm_90a set's line when no Hopper box is held
-HOPPER_NOT_RUN = "not run (no Hopper box held)"
 PUBLISH_STEPS = tuple(pipeline["publish"] for pipeline in PIPELINES.values())
 AFTER["finish-line"] = list(PUBLISH_STEPS)
 # Owner clarification 2026-10-25: publication uses release-light-v1 against
@@ -1572,13 +1500,30 @@ def measure_smoke_note(output):
 # THE CORE VERIFY IS THE RELEASE'S ONE VERIFICATION (lane verify-in-core, 2026-12-08; Andrew: "MOVE EVERYTHING TO CORE
 # AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old Python-only code is not used", "Verify
 # once, before the release", "The CPU column is required"). Every column is the core verify (core/core_verify.mojo)
-# of the C library built from the frozen source for that column (tools/ops/capi_build.sh), run by
-# tools/record_identity_column.sh <label> <out> (tools/ops/core_verify_column.sh: the evidence document
-# core-verify.json with every lane's digest and ns, the tamper test, the per-lane time budget). The CPU column first;
-# every GPU column is checked by the core against the references the frozen source carries (core/verify_references.json,
-# compiled into every library as core/verify_table.mojo); identity-admit has the core compare every column with the
-# CPU column cell by cell (`python -m mojolearn_capi verify --compare A B`). The verdict: every column admissible=yes
-# and every compare equal.
+# of the C library of the frozen source for that column, and the libraries are the release build's, never a build on
+# this machine (sub-lane R, 2026-12-08; tools/release_core_columns.py holds the columns, the ledger and the box job):
+#   cpu    the Linux host library, verified on the CPU box by the release build itself (tools/release_capi.py
+#          build-linux: tools/ops/capi_release_build_job.sh, CAPI_VERIFY=full): its evidence document
+#          verify-mojolearn_core.json, fetched into <commit12>/linux-build/ (or --core-build-tag)
+#   apple  the Metal library of the Mac build (--macos-libs, as tools/release_capi.py build-macos takes it), run here
+#          by tools/ops/core_verify_column.sh --target metal under the Metal lock
+#   nvidia, ptx, amd   the sm_89, sm_80 and gfx942 libraries of the release build, unpacked on the held box from the
+#          candidate GitHub release (tools/release_capi.py candidate: release-candidate-<version>-<commit12>, every
+#          file checked against SHA256SUMS and columns.json) and run by tools/ops/core_verify_column.sh there
+#          (`python3 tools/release_core_columns.py job`)
+# Each column's evidence document is the core's (format mojolearn.core-verify-evidence.v1); identity-admit admits
+# them all with tools/ops/core_verify_admit.py (format mojolearn.core-verify-admit.v1) and reads THE LEDGER over these
+# records (release_core_columns.ledger: a row per column and one for the admission), which the publication gate,
+# --status, --report and record read too.
+#
+# REMOVED by sub-lane R (2026-12-08; the last commit with them is this lane's parent): the library builds on the box
+# and on this machine (tools/ops/capi_build.sh in core_box_script, --core-lib-dir), the CPU record on this machine
+# (tools/record_identity_column.sh cpu and its reference snapshot/restore: the held lanes are read from the evidence
+# document now), the pairwise `verify --compare` through a host library here (core_verify_admit.py compares all
+# columns at once), the old gate job of the old package's installed lanes (tools/ops/release_gate.py
+# release-light-v1: correctness records, autograd, adapters, runtime qualifier, measurement smoke), the Apple
+# framework-adapter smoke and runtime-apple on the old macOS wheel, and the --gpu-smoke column route (ColumnLeg,
+# column_legs, run_columns, wait_columns, tools/release_wheel_smoke.sh, tools/release_lq_smoke.py columns).
 #
 # REMOVED (recoverable at d644b934fd, the last commit that had them): the mixin tools/release_identity_wheels.py
 # (IdentityOnWheels: the old package's wheel harness tools/identity_wheel_record.py on every device, the GitHub CPU
@@ -1587,9 +1532,8 @@ def measure_smoke_note(output):
 # records, the device-check unit plan), tools/identity_at_freeze.py at the freeze, the macOS wheel self-test
 # (`verify --tamper-test` of the old package) and the --gpu-smoke wheel columns against the admitted table.
 #
-#: column -> the C library target of its core verify (tools/ops/capi_build.sh --target; record_identity_column.sh's
-#: label rule maps the label back to the same target)
-CORE_COLUMN_TARGET = {"cpu": "host", "apple": "metal", "nvidia": "sm_89", "ptx": "sm_80", "amd": "gfx942"}
+#: column -> the C library target of its core verify (tools/ops/capi_build.sh --target)
+CORE_COLUMN_TARGET = {c: release_core_columns.target(c) for c in ("cpu", "apple", "nvidia", "ptx", "amd")}
 #: column -> the release step that runs it (identity-admit waits for every one)
 CORE_COLUMN_STEP = {"cpu": "identity-cpu", "apple": "gate-apple", "nvidia": "gate-nvidia", "ptx": "gate-nvidia",
                     "amd": "gate-amd"}
@@ -1597,7 +1541,9 @@ CORE_RECEIPT_SCHEMA = "mojolearn.release-core-column.v1"
 #: the reference files the CPU column's record writes (tools/ops/gen_verify_table.py --record): the frozen source
 #: must already carry the CPU column's digests, because every library compiles them in
 CORE_REFERENCE_FILES = ("core/verify_references.json", "core/verify_table.mojo")
-#: record_identity_column.sh's last line
+#: the admission tool of the new records: a frozen source that carries it is verified by the core verify (single())
+CORE_ADMIT_TOOL = release_core_columns.ADMIT_TOOL
+#: the box job's line per column (tools/release_core_columns.py job)
 CORE_RECORDED_RE = re.compile(r"^\s*RECORDED (\S+) rc=(-?\d+) admissible=(yes|NO)\s*$", re.M)
 #: the device slug of each vendor's column labels (MOJOLEARN_IDENTITY_LABEL_<VENDOR> overrides)
 DEFAULT_LABEL_DEVICE = {"nvidia": "l40s", "amd": "mi300x"}
@@ -1607,21 +1553,50 @@ class CoreVerifyColumns:
     """The release's one verification, the core verify on every device (a mixin of Release).
 
       identity-at-freeze  the frozen source's verify table is what its references give (gen_verify_table.py --check)
-      identity-cpu        THE CPU COLUMN, on this machine, from the host library of the frozen source; the record must
-                          leave every reference as the frozen source has it (else HELD: commit the recorded files,
-                          --refreeze), so every GPU library, built from the same source, carries the CPU digests
-      gate-apple          the Apple column (metal), on this Mac under the Metal lock
-      gate-nvidia         the NVIDIA columns (sm_89, and the PTX column sm_80) on the held pod, after the gate job
-      gate-amd            the AMD column (gfx942) on the held AMD box, after the gate job (both vendors at once)
-      identity-admit      every column admissible=yes, then the core's compare of each column with the CPU column
+      identity-cpu        THE CPU COLUMN: the release build's core verify of the Linux host library (its evidence
+                          document); a lane it reports OWED or DIFFERS HOLDS the release (record the references from
+                          that document, commit, --refreeze), so every GPU library, built from the same source, carries
+                          the CPU digests
+      gate-apple          the Apple column (metal), on this Mac under the Metal lock, from the Mac build's library
+      gate-nvidia         the NVIDIA columns (sm_89, and the PTX column sm_80) on the held pod, from the candidate
+      gate-amd            the AMD column (gfx942) on the held AMD box, from the candidate (both vendors at once)
+      identity-admit      tools/ops/core_verify_admit.py over every column, then the ledger over those records
     """
 
     # ------------------------------------------------------------------ the one run is the only run
     def single(self):
-        """THE ONE RUN IS THE ONLY RUN (2026-12-08): the core verify on every device, admitted once, is the release's
-        one verification; the requirements ledger's identity rows and the old route behind them are gone, so this is
-        always on (--identity-on-wheels is inert). Kept as a method: the Python adapter's publish steps ask it."""
-        return True
+        """Whether the release's gate is THE ONE RUN on the built bytes, admitted once (identity-admit), instead of the
+        old requirements ledger (tools/release_requirements.py) over per-binding records. Its meaning is the one it had
+        as --identity-on-wheels (until ea131a40ca): True, the old ledger is not consulted (ledger_on is False) and the
+        steps after identity-admit read the admission; False, the old ledger stays the gate.
+
+        The answer comes from the frozen source's records: a source that carries the admission tool of the new record
+        format (tools/ops/core_verify_admit.py, format mojolearn.core-verify-admit.v1, over the core verify's evidence
+        documents) is verified by the core verify, so True, and the ledger's answer is release_core_columns.ledger over
+        those records (core_ledger_rows). A source frozen before it has no such records: False. Unfrozen, this tree
+        decides. Read defensively: a partial release-like object (the tests' fakes) answers False, as before."""
+        try:
+            commit = (self.state or {}).get("commit")
+        except AttributeError:
+            return False
+        cache = self.__dict__.setdefault("_single_answer", {})
+        if commit not in cache:
+            cache[commit] = (bool(file_at(commit, CORE_ADMIT_TOOL)) if commit
+                             else (ROOT / CORE_ADMIT_TOOL).is_file())
+        return cache[commit]
+
+    def core_ledger_rows(self):
+        """THE LEDGER'S ANSWER over the new records (release_core_columns.ledger): core-verify/<column> for every column
+        of this release (the evidence document its receipt names: complete, of this version, identical, untampered, of
+        its device and vendor, exit 0) and core-verify/admit (the admission document identity-admit wrote: ADMITTED,
+        every column in it, each document still the bytes it admitted). Rows in the old ledger's shape (status, stage,
+        required, reasons, evidence); read-only."""
+        try:
+            reports = {c: (read_json(self.core_receipt_path(c)) or {}).get("evidence") for c in self.core_columns()}
+            admit = self.core_dir() / "admit.json"
+        except (AttributeError, KeyError, TypeError):
+            return {}
+        return release_core_columns.ledger(self.version, reports, admit, required=tuple(self.core_columns()))
 
     def strict(self):
         """--strict: every SOFT check is HARD (the behavior before 2026-11-08). Read defensively (partial Releases)."""
@@ -1703,7 +1678,8 @@ class CoreVerifyColumns:
         return DEFAULT_LABEL_DEVICE[vendor]
 
     def core_label(self, column):
-        """The column's label for tools/record_identity_column.sh (its prefix picks the target there too)."""
+        """The column's label in its receipt: the column and the device it ran on (cpu, apple-<chip>, nvidia-l40s,
+        ptx-l40s, amd-mi300x; MOJOLEARN_IDENTITY_LABEL_<VENDOR> overrides the device)."""
         if column == "cpu":
             return "cpu"
         return "%s-%s" % (column, self.label_device("nvidia" if column == "ptx" else column))
@@ -1730,10 +1706,44 @@ class CoreVerifyColumns:
     def core_receipt_path(self, column):
         return self.core_dir() / ("%s.json" % column)
 
-    def core_lib_dir(self):
-        """Where this machine's core libraries are (--core-lib-dir, else <source checkout>/build/capi)."""
-        given = getattr(getattr(self, "args", None), "core_lib_dir", "") or ""
-        return Path(given) if given else Path(self.src) / "build" / "capi"
+    # ------------------------------------------------------------------ the libraries of each column
+    def capi_state(self):
+        """tools/release_capi.py's state of this version (the release command's: the C library's build, candidate and
+        Apple libraries), when it is frozen at this commit; else {}."""
+        doc = read_json(Path(self.base) / "capi-state.json") or {}
+        return doc if doc.get("commit") == self.commit else {}
+
+    def macos_libs_dir(self):
+        """The Apple libraries of the frozen source, from the Mac build (--macos-libs, else the directory
+        tools/release_capi.py build-macos packed), or None."""
+        given = getattr(getattr(self, "args", None), "macos_libs", "") or self.capi_state().get("macos_libs") or ""
+        return Path(given) if given else None
+
+    def core_build_dir(self):
+        """The release build's results of the frozen source (tools/ops/capi_release_build_job.sh: libs/, dist/, the
+        CPU column's evidence): --core-build-tag fetched into <commit12>/core-build/, else what tools/release_capi.py
+        build-linux fetched into <commit12>/linux-build/."""
+        tag = getattr(getattr(self, "args", None), "core_build_tag", "") or ""
+        if not tag:
+            return self.rel / "linux-build"
+        dest = self.rel / "core-build"
+        if not any(dest.rglob("verify-mojolearn_core.json")) and not self.dry:
+            self.must([PY, self.box_persist(), "fetch", "--tag", tag, "--dest", str(dest), "--extract"],
+                      log=self.rel / "core-build-fetch.log", what="the release build's results (%s)" % tag)
+        return dest
+
+    def core_candidate_tag(self):
+        """The GitHub release holding the candidate wheels of the frozen source (tools/release_capi.py candidate),
+        whose libraries the GPU columns verify: --core-candidate-tag, else release-candidate-<version>-<commit12>
+        once release_capi's candidate step is done at this commit."""
+        given = getattr(getattr(self, "args", None), "core_candidate_tag", "") or ""
+        if given:
+            return given
+        if ((self.capi_state().get("steps") or {}).get("candidate") or {}).get("status") != "done" and not self.dry:
+            raise StepFailed("owed: the candidate GitHub release of %s (tools/release_capi.py %s, its candidate step, "
+                             "or --core-candidate-tag): the GPU columns verify the candidate's own libraries" % (
+                                 self.commit[:12], self.version))
+        return "release-candidate-%s-%s" % (self.version, self.commit[:12])
 
     @staticmethod
     def core_lib_name(target):
@@ -1755,6 +1765,10 @@ class CoreVerifyColumns:
                 "; " + doc["reason"] if doc.get("reason") else "", doc.get("log"))
         if not Path(doc.get("evidence") or "/nonexistent").is_file():
             return False, "the %s column's evidence %s is gone" % (column, doc.get("evidence"))
+        # the ledger's row of the document itself (complete, this version, identical, its device, exit 0)
+        row = release_core_columns.evidence_row(column, doc["evidence"], self.version)
+        if row["status"] != "passed":
+            return False, "the %s column's evidence: %s %s" % (column, row["status"], "; ".join(row["reasons"]))
         return True, "%s column admissible (core verify, %s)" % (column, doc.get("evidence"))
 
     def core_receipt(self, column, label, rc, admissible, evidence, where, log, reason=""):
@@ -1773,121 +1787,103 @@ class CoreVerifyColumns:
                 found = (int(rc), admissible)
         return found
 
-    # ------------------------------------------------------------------ the references the frozen source carries
-    def core_reference_snapshot(self):
-        src = Path(self.src)
-        return {rel: ((src / rel).read_bytes() if (src / rel).is_file() else None) for rel in CORE_REFERENCE_FILES}
+    # ------------------------------------------------------------------ the CPU column: the release build's
+    def core_cpu_column(self, step="identity-cpu"):
+        """THE CPU COLUMN, taken from the release build (core_build_dir: tools/ops/capi_release_build_job.sh verified
+        the Linux host library of the frozen source with every lane on the CPU box, CAPI_VERIFY=full): its evidence
+        document verify-mojolearn_core.json is copied to <core-verify>/cpu/core-verify.json and judged here. Nothing
+        runs on this machine (the Linux library does not load on the Mac, and the column ran once, with the build:
+        AGENTS.md "Every check runs once per content"). A lane the document reports OWED (no reference) or DIFFERS
+        (another reference) HOLDS the release: the frozen source must carry the CPU digests, because every library
+        compiles them in: record them from that document (tools/ops/gen_verify_table.py --record), commit, --refreeze."""
+        ok, why = self.core_column_ok("cpu")
+        if ok:
+            return why + " (receipt exists)"
+        build = self.core_build_dir()
+        found = sorted(build.rglob("verify-mojolearn_core.json")) if build.is_dir() else []
+        if self.dry:
+            self.say("  would take the CPU column from %s" % (found[-1] if found else build / "**/verify-mojolearn_core.json"))
+            return None
+        if not found:
+            raise StepFailed("owed: the CPU column's evidence of %s: no verify-mojolearn_core.json under %s (run "
+                             "tools/release_capi.py %s build-linux, or pass --core-build-tag of the release build)" % (
+                                 self.commit[:12], build, self.version))
+        evidence = self.core_dir() / "cpu" / "core-verify.json"
+        evidence.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(found[-1], evidence)
+        doc = read_json(evidence) or {}
+        held = release_core_columns.held_lanes(doc)
+        row = release_core_columns.evidence_row("cpu", evidence, self.version)
+        reason = ""
+        if held:
+            reason = ("%d lane(s) OWED or DIFFERS (e.g. %s): the frozen source does not carry this column's digests"
+                      % (len(held), ", ".join(held[:5])))
+        elif row["status"] != "passed":
+            reason = "; ".join(row["reasons"])
+        self.core_receipt("cpu", self.core_label("cpu"), 0 if row["status"] == "passed" else (doc.get("exit") or 2),
+                          "yes" if row["status"] == "passed" else "NO", evidence, "the release build " + str(build),
+                          found[-1], reason)
+        if held:
+            raise StepHeld("the CPU column of %s: %s. Record them (python3 tools/ops/gen_verify_table.py --record %s), "
+                           "commit %s, then --refreeze (bits change between versions, every column together)" % (
+                               self.commit[:12], reason, evidence, ", ".join(CORE_REFERENCE_FILES)))
+        ok, why = self.core_column_ok("cpu")
+        if not ok:
+            raise StepFailed(why)
+        return why
 
-    def core_reference_restore(self, before):
-        """[lanes whose recorded reference the CPU column's record moved]. The frozen checkout is put back as it was
-        either way (the record's own stamp, its date and commit, is no change); the moved files are kept under
-        <core-verify>/proposed/ for the operator to commit."""
-        src = Path(self.src)
-
-        def lanes(data):
-            try:
-                return (json.loads(data) or {}).get("lanes") or {}
-            except (TypeError, ValueError):
-                return {}
-        after = {rel: ((src / rel).read_bytes() if (src / rel).is_file() else None) for rel in before}
-        old, new = lanes(before[CORE_REFERENCE_FILES[0]]), lanes(after[CORE_REFERENCE_FILES[0]])
-        moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
-        if moved:
-            for rel, data in after.items():
-                if data is not None:
-                    dest = self.core_dir() / "proposed" / rel
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    dest.write_bytes(data)
-        for rel, data in before.items():
-            if after[rel] != data:
-                if data is None:
-                    (src / rel).unlink(missing_ok=True)
-                else:
-                    (src / rel).write_bytes(data)
-        return moved
-
-    # ------------------------------------------------------------------ a column on this machine (cpu, apple)
-    def core_local_column(self, column, step):
-        """COLUMN's core verify on this machine from its library in core_lib_dir (built from the frozen source:
-        tools/ops/capi_build.sh --target <target> --mode identical in the source checkout, where that build fits, or
-        --core-lib-dir). The Apple column holds the Metal lock. The CPU column's record must leave every reference
-        as the frozen source has it: a lane recorded anew (OWED before) or moved HOLDS the release (the recorded
-        files under <core-verify>/proposed/: commit them, --refreeze), because the references are compiled into
-        every library of the release. Serial by nature: one process of the core verify, which spreads its lanes over
-        the machine's cores itself (core/core_verify.mojo PARALLEL PLAN)."""
-        ok, why = self.core_column_ok(column)
+    # ------------------------------------------------------------------ the Apple column: this Mac, the Mac build's
+    def core_apple_column(self, step="gate-apple"):
+        """THE APPLE COLUMN on this Mac: tools/ops/core_verify_column.sh --target metal over the Metal library of the
+        Mac build (macos_libs_dir), under the Metal lock (tools/mac_slot.py metal). Serial by nature: one process of
+        the core verify on the one GPU, which spreads its lanes over the machine's cores itself."""
+        ok, why = self.core_column_ok("apple")
         if ok:
             return why + " (receipt exists)"
         self.refuse_device_lanes_after_publish(step)
-        target = CORE_COLUMN_TARGET[column]
-        lib_dir = self.core_lib_dir()
-        lib = lib_dir / ("lib%s.%s" % (self.core_lib_name(target), "dylib" if sys.platform == "darwin" else "so"))
-        if not self.dry and not lib.is_file():
-            raise StepFailed("the %s column's core library %s is missing: build it from the frozen source %s "
-                             "(bash tools/ops/capi_build.sh --target %s --mode identical, in %s or a checkout of the "
-                             "same commit where the build fits) and pass --core-lib-dir" % (
-                                 column, lib, self.commit[:12], target, self.src))
-        label = self.core_label(column)
-        out = self.core_dir()
-        log = self.rel / ("core-verify-%s.log" % column)
-        cmd = ["bash", str(Path(self.src) / "tools" / "record_identity_column.sh"), label, str(out)]
-        if column == "apple":
-            cmd = [PY, str(ROOT / "tools" / "mac_slot.py"), "--wait-timeout", "3600", "metal", "--", *cmd]
-        before = self.core_reference_snapshot() if column == "cpu" and not self.dry else None
-        rc = self.run(cmd, env=dict(LIB_DIR=str(lib_dir), COMMIT=self.commit, PYTHON=PY), log=log, cwd=self.src)
+        libs = self.macos_libs_dir()
+        lib = (libs / ("lib%s.dylib" % release_core_columns.library("apple"))) if libs else None
+        if not self.dry and (lib is None or not lib.is_file()):
+            raise StepFailed("owed: the Apple column's library %s: pass --macos-libs (the Mac build of %s: "
+                             "libmojolearn_core_metal_identical.dylib), as tools/release_capi.py build-macos takes it"
+                             % (lib or "<--macos-libs>", self.commit[:12]))
+        out = self.core_dir() / "apple"
+        log = self.rel / "core-verify-apple.log"
+        rc = self.run([PY, str(ROOT / "tools" / "mac_slot.py"), "--wait-timeout", "3600", "metal", "--",
+                       "bash", str(ROOT / release_core_columns.COLUMN_TOOL), "--target", "metal", "--mode", "identical",
+                       "--lib-dir", str(libs), str(out)], env=dict(PYTHON=PY), log=log)
         if self.dry:
             return None
-        moved = self.core_reference_restore(before) if before is not None else []
-        got = self.core_recorded(log.read_text(errors="replace") if log.is_file() else "", label)
-        rc_col, admissible = got if got else (rc if rc else 2, "NO")
-        reason = ""
-        if moved:
-            admissible = "NO"
-            reason = ("%d reference(s) recorded anew or moved (e.g. %s): the frozen source does not carry this "
-                      "column's digests" % (len(moved), ", ".join(moved[:5])))
-        self.core_receipt(column, label, rc_col, admissible, out / label / "core-verify.json", "this machine", log,
-                          reason)
-        if moved:
-            raise StepHeld("the CPU column of %s recorded %s: commit %s from %s to the source, then --refreeze (every "
-                           "library is built from the references it carries; bits change between versions, every "
-                           "column together)" % (self.commit[:12], reason, ", ".join(CORE_REFERENCE_FILES),
-                                                 self.core_dir() / "proposed"))
-        ok, why = self.core_column_ok(column)
+        self.core_receipt("apple", self.core_label("apple"), rc, "yes" if rc == 0 else "NO", out / "core-verify.json",
+                          "this Mac (%s)" % lib, log, "" if rc == 0 else "per step: %s" % (out / "SUMMARY.txt"))
+        ok, why = self.core_column_ok("apple")
         if not ok:
-            raise StepFailed(why + "; per step: %s" % (out / label / "SUMMARY.txt"))
+            raise StepFailed(why)
         return why
 
     # ------------------------------------------------------------------ the GPU columns on the held boxes
     def core_box_script(self, vendor, columns, remote):
         """The one box command of VENDOR's owed COLUMNS, run in the box tree that gate-boxes synced to the frozen
-        source (tools/ops/tree_commit.sh says which commit it holds; another one refuses). The libraries are built
-        one after the other in that tree (tools/ops/capi_build.sh writes the generated sources it stages into the
-        tree, so two builds in one tree would race on them), and each column's core verify starts as soon as its
-        library is built, beside the next build; the core verify spreads its lanes over the box's cores itself. The
-        vendors' columns run at once, each vendor on its own box (gate-nvidia and gate-amd run in parallel)."""
+        source (tools/ops/tree_commit.sh says which commit it holds; another one refuses: the adapter and
+        tools/ops/core_verify_column.sh there drive the frozen libraries). Nothing is built on the box: the job
+        (tools/release_core_columns.py job) unpacks the candidate's Linux wheels (core_candidate_tag; SHA256SUMS and
+        columns.json checked) and runs each column's core verify on the box's GPU, one after the other (one device;
+        the core verify spreads its lanes over the box's cores itself). The vendors run at once, each on its own box
+        (gate-nvidia and gate-amd in parallel). Each column prints `RECORDED <out>/core-verify/<column>/... rc=..`."""
         q = shlex.quote
         lines = ["set -u", ". tools/ops/tree_commit.sh",
                  'have=$(tree_commit .)',
                  '[ "$have" = %s ] || { echo "core-verify: this tree holds ${have:-no commit}, not the frozen %s"; '
                  'exit 3; }' % (q(self.commit), self.commit[:12]),
-                 "mkdir -p %s" % q(remote + "/out"), "pids="]
-        for column in columns:
-            target, label = CORE_COLUMN_TARGET[column], self.core_label(column)
-            build = "%s/out/build-%s.log" % (remote, target)
-            record = "%s/out/record-%s.log" % (remote, label)
-            lines.append(
-                "if bash tools/ops/capi_build.sh --target %s --mode identical > %s 2>&1; then "
-                "( LIB_DIR=\"$PWD/build/capi\" COMMIT=%s bash tools/record_identity_column.sh %s %s > %s 2>&1; "
-                "tail -n 3 %s ) & pids=\"$pids $!\"; "
-                "else tail -n 5 %s; echo \"RECORDED %s/out/%s/core-verify.json rc=2 admissible=NO\"; fi"
-                % (target, q(build), q(self.commit), q(label), q(remote + "/out"), q(record), q(record), q(build),
-                   remote, label))
-        lines.append("for p in $pids; do wait $p; done")
+                 "mkdir -p %s" % q(remote + "/out"),
+                 "bash tools/release_core_columns.py job --candidate-tag %s --repo %s --columns %s --out %s" % (
+                     q(self.core_candidate_tag()), q(os.environ.get("MOJOLEARN_REPO", "mojolearn/mojolearn")),
+                     q(",".join(columns)), q(remote + "/out"))]
         return "bash -c " + q("\n".join(lines))
 
     def core_box_columns(self, vendor):
-        """VENDOR's GPU columns of the core verify on the box this release holds (after the vendor's gate job, in the
-        same step), the results brought home under <core-verify>/box-<vendor>/ and judged column by column."""
+        """VENDOR's GPU columns of the core verify on the box this release holds (the gate step itself), the results
+        brought home under <core-verify>/box-<vendor>/ and judged column by column."""
         columns = self.vendor_columns(vendor)
         owed = [c for c in columns if not self.core_column_ok(c)[0]]
         if not owed:
@@ -1927,12 +1923,14 @@ class CoreVerifyColumns:
         lines, bad = [], []
         for column in owed:
             label = self.core_label(column)
-            evidence = next(iter(sorted(home.rglob("%s/core-verify.json" % label))), None) if home.is_dir() else None
-            got = self.core_recorded(text, label)
+            # the job's directory per column is the column's name (tools/release_core_columns.py job)
+            evidence = next(iter(sorted(home.rglob("core-verify/%s/core-verify.json" % column))), None) \
+                if home.is_dir() else None
+            got = self.core_recorded(text, column)
             rc_col, admissible = got if got else (rc if rc else 2, "NO")
             reason = "" if evidence else "its evidence did not come home (fetch rc %s)" % fetched
             self.core_receipt(column, label, rc_col, admissible if evidence else "NO",
-                              evidence or home / label / "core-verify.json", "%s box %s" % (
+                              evidence or home / "core-verify" / column / "core-verify.json", "%s box %s" % (
                                   vendor, (held or {}).get("pod") or (held or {}).get("droplet")), log, reason)
             ok, why = self.core_column_ok(column)
             (lines if ok else bad).append(why)
@@ -1949,36 +1947,21 @@ class CoreVerifyColumns:
         return [] if self.core_column_ok(column)[0] else None
 
     def apple_adapter_unit_ok(self):
-        """The Apple adapter smoke is judged by its receipt for this wheel (apple_adapters_ok) alone."""
-        return False
+        """What publish-macos (bindings/pypi/release_pypi.py) takes in place of the old framework-adapter smoke: the
+        Apple column of the core verify. gate-apple no longer installs the old macOS wheel with Torch/MAX (those
+        front-ends are not in the C library's Python adapter; lane old-python-release's open item)."""
+        return self.core_column_ok("apple")[0]
 
     # ------------------------------------------------------------------ the admission
     def admitted(self):
         return self.state.get("identity_admitted") if (self.state.get("identity_admitted") or {}).get(
             "source_commit") == self.commit else None
 
-    def core_compare(self, columns):
-        """{column: (rc, log)}: the core's own cell-by-cell compare of each column's evidence with the CPU column's
-        (`python -m mojolearn_capi verify --compare CPU COLUMN`, through the host library on this machine), the
-        columns at once (independent units, one process each)."""
-        import concurrent.futures
-        lib_dir = self.core_lib_dir()
-        cpu = (read_json(self.core_receipt_path("cpu")) or {}).get("evidence", "<cpu core-verify.json>")
-        env = dict(PYTHONPATH=str(Path(self.src) / "python_capi"), MOJOLEARN_LIB_DIR=str(lib_dir),
-                   MOJOLEARN_LIB_NAME=self.core_lib_name("host"))
-
-        def one(column):
-            other = (read_json(self.core_receipt_path(column)) or {}).get("evidence", "<%s core-verify.json>" % column)
-            log = self.core_dir() / "compare" / ("cpu-vs-%s.log" % column)
-            return column, (self.run([PY, "-m", "mojolearn_capi", "verify", "--compare", str(cpu), str(other)],
-                                     env=env, log=log, cwd=self.src), log)
-        others = [c for c in columns if c != "cpu"]
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(others), os.cpu_count() or 1))) as pool:
-            return dict(pool.map(one, others))
-
     def step_identity_admit(self):
         """IDENTITY-ADMIT: every column of the core verify (CPU, Apple, NVIDIA, PTX, AMD) admissible=yes for this
-        frozen source, then the core compares each with the CPU column cell by cell. The references are the frozen
+        frozen source, then tools/ops/core_verify_admit.py over all of them at once (<core-verify>/admit.json, format
+        mojolearn.core-verify-admit.v1: every identical lane one digest across the columns that ran it), then the
+        ledger over those records (core_ledger_rows, <core-verify>/ledger.json). The references are the frozen
         source's own (identity-cpu held the release otherwise), so nothing is committed or repacked here: the wheels
         ship as built and gated."""
         done = self.admitted()
@@ -1992,22 +1975,31 @@ class CoreVerifyColumns:
                              "frozen source, so a rerun runs only what is owed" % (
                                  ", ".join(names[s] for s in owed), ", ".join(owed)))
         columns = self.core_columns()
+        admit = self.core_dir() / "admit.json"
+        cmd = [PY, str(ROOT / CORE_ADMIT_TOOL), "--version", self.version, "--out", str(admit)]
+        for c in columns:
+            cmd += ["--report", "%s=%s" % (release_core_columns.word(c),
+                                           (read_json(self.core_receipt_path(c)) or {}).get("evidence")
+                                           or "<%s core-verify.json>" % c)]
         if self.dry:
-            self.say("  would compare %s with the cpu column (python -m mojolearn_capi verify --compare)"
-                     % ", ".join(c for c in columns if c != "cpu"))
+            self.run(cmd, log=self.core_dir() / "admit.log")
             return None
         bad = [why for c in columns for ok, why in [self.core_column_ok(c)] if not ok]
         if bad:
             raise StepFailed("not admitted: " + "; ".join(bad))
-        compares = self.core_compare(columns)
-        differ = ["%s (rc %s, %s)" % (c, rc, log) for c, (rc, log) in sorted(compares.items()) if rc != 0]
-        if differ:
-            raise StepFailed("the core's compare with the cpu column: %s differ; a cross-vendor difference is a bug to "
-                             "fix in code, never a reference to regenerate" % ", ".join(differ))
+        rc = self.run(cmd, log=self.core_dir() / "admit.log")
+        rows = self.core_ledger_rows()
+        write_json(self.core_dir() / "ledger.json", rows)
+        ready, reasons = release_core_columns.ready(rows)
+        if rc != 0 or not ready:
+            raise StepFailed("not admitted (tools/ops/core_verify_admit.py exit %s, %s): %s; a cross-vendor difference "
+                             "is a bug to fix in code, never a reference to regenerate" % (
+                                 rc, self.core_dir() / "admit.log", "; ".join(reasons)[:800]))
         refs = Path(self.src) / CORE_REFERENCE_FILES[0]
         doc = dict(source_commit=self.commit, commit=self.commit, recorded=len(columns),
                    columns={c: read_json(self.core_receipt_path(c)) for c in columns},
-                   compares={c: dict(rc=rc, log=str(log)) for c, (rc, log) in compares.items()},
+                   admission=dict(path=str(admit), sha256=sha256(admit)),
+                   ledger={k: r["status"] for k, r in rows.items()},
                    table_sha256=sha256(refs) if refs.is_file() else None,
                    at=dt.datetime.now(dt.timezone.utc).isoformat(), soft_failures=self.soft_failures())
         # the wheels as gated: what the steps after this one ship and compare to (Release.publication_gate)
@@ -2016,7 +2008,8 @@ class CoreVerifyColumns:
             self.state["identity_admitted"] = doc
             self.save()
         write_json(self.core_dir() / "admitted.json", doc)
-        return "admitted %d core verify columns of %s, each equal to the cpu column" % (len(columns), self.commit[:12])
+        return "admitted %d core verify columns of %s (%s); the ledger's %d rows passed" % (
+            len(columns), self.commit[:12], admit, len(rows))
 
     def shipped_wheel(self, platform, wheel):
         """The bytes a publish ships: the wheel as built and gated (no repack since 2026-12-08), only once
@@ -2229,10 +2222,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         for publish in PUBLISH_STEPS:
             self.AFTER[publish] = list(dict.fromkeys(self.AFTER.get(publish, []) + [
                 "gate-apple", "identity-cpu", "identity-admit"]))
-        if self.hopper_required():
-            # a held Hopper box (or the rented route): its column gates publish-nvidia as before
-            # from self.NEEDS, not the module table: keep what is added above (gate-boxes needs identity-cpu)
-            self.NEEDS = dict(self.NEEDS, **{"publish-nvidia": self.NEEDS["publish-nvidia"] + ["gpu-column-nvidia-hopper"]})
         # the rehearsal follows the per-run graph: it waits for whatever a publish needs or waits for
         needs, after = wire_rehearsal(self.NEEDS, self.AFTER)
         self.NEEDS = self.NEEDS if needs == self.NEEDS else needs   # unchanged graph: the module's own tables
@@ -2931,31 +2920,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
                 self.say("   ledger evidence: " + note)
             return ledger._evaluate(retained.with_attempts(doc, attempts))
 
-    def record_candidate_requirement(self, vendor, run_id, executed=False):
-        if run_id is None:
-            return
-        import release_requirement_receipts as receipts
-        ledger = self.readiness()
-        run = next(row for row in ledger.read()["runs"] if row["id"] == run_id)
-        report = self.gate_out(vendor) / "gate-smoke.json"
-        provenance_path = report.parent / "producer-inputs.json"
-        if executed:
-            # Only the controller that actually launched this begun run writes
-            # this stamp. A legacy report cannot acquire current inputs by fiat.
-            write_json(provenance_path, dict(schema=receipts.PROVENANCE_SCHEMA, requirement_id="candidate-" + vendor,
-                       kind="candidate", source_revision=run["source_revision"], input_fingerprint=run["fingerprint"],
-                       report_sha256=sha256(report), run_id=run_id))
-        try:
-            receipt = receipts.candidate_gate_receipt("candidate-" + vendor,
-                         dict(run["manifest"], inputs=run["inputs"]), report,
-                         self.candidate_gate_identity(vendor), read_json(provenance_path))
-        except ValueError as error:
-            raise StepFailed("candidate evidence needs provenance/coverage reconciliation; no automatic rerun: "
-                             + str(error)) from error
-        counts = receipts.coverage_summary(receipt)
-        ledger.record(run_id, "passed", [report, provenance_path],
-                      "candidate producer passed all required coverage IDs", 0, receipt=receipt, **counts)
-
     def begin_compile_requirements(self, leg):
         """Persist exact inputs before a fresh release leg starts, never on reuse."""
         import release_compile_evidence as compile_evidence
@@ -3388,11 +3352,10 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
                 dict(identity_at_freeze=str(log)))
 
     def step_identity_cpu(self):
-        """IDENTITY-CPU: THE CPU COLUMN of the core verify, first, on this machine (CoreVerifyColumns
-        .core_local_column): the host library of the frozen source, every lane, and a record that must leave the
-        frozen references as they are. Until d644b934fd it recorded the old package's cpu column on GitHub
-        (cpu-identity-gate.yml) with the CPU wheel checks; the CPU native checks are native-checks' now."""
-        return self.core_local_column("cpu", "identity-cpu")
+        """IDENTITY-CPU: THE CPU COLUMN of the core verify (CoreVerifyColumns.core_cpu_column): the release build's
+        evidence of the Linux host library of the frozen source, every lane, which must leave the frozen references as
+        they are. Until d644b934fd it recorded the old package's cpu column on GitHub (cpu-identity-gate.yml)."""
+        return self.core_cpu_column("identity-cpu")
 
     def refuse_device_lanes_after_publish(self, step):
         """NO IDENTITY LANE AFTER THE FIRST PUBLISH (Andrew 2026-11-05). Called by every DEVICE_LANE_STEPS step
@@ -4916,159 +4879,33 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         self.state["linux_layout"] = "split"
         return ", ".join(f"{w.name} sha256 {sha256(w)}" for w in finals.values())
 
-    # ------------------------------------------------------------ GPU columns
+    # ------------------------------------------------------------ GPU columns, from the new records
+    # What bindings/pypi/release_pypi.py asks (nvidia_column_ok, amd_column_ok, hopper_column_ok, hopper_required,
+    # smoke_notes, gpu_smoke) is served from the core verify's records (sub-lane R, 2026-12-08). The --gpu-smoke
+    # column route that answered it before (ColumnLeg, column_specs, column_legs, column_amd_provider, smoke_via,
+    # lq_smoke_command, plugin_args, run_columns, wait_columns, column_status, the old wheel smoke receipts) is removed.
     def nvidia_column_ok(self):
-        final, out = self.linux_final(), self.rel / "smoke-linux"
-        return (bool(final) and smoke_passed(out / "results.json", final)
-                and self.plugin_installed(out / "results.json", "nvidia")
-                and self.column_arch_ok(out, ("sm_89",)))
-
-    def column_arch_ok(self, out, arches, *, allow_ptx=False):
-        receipt = read_json(out / "results.json") or {}
-        installed = receipt.get("installed") or {}
-        if installed.get("gpu_arch") in arches:
-            # Older native receipts recorded only the selected target. Use the
-            # physical device too when the smoke recorded it.
-            return installed.get("ptx_selection") is None and (
-                installed.get("device_arch") is None or installed["device_arch"] in arches)
-        return allow_ptx and ptx_smoke_device(installed, receipt.get("source_commit")) in arches
-
-    def hopper_column_ok(self):
-        final, out = self.linux_final(), self.rel / "column-nvidia-hopper"
-        return (bool(final) and smoke_passed(out / "results.json", final)
-                and self.plugin_installed(out / "results.json", "nvidia")
-                and self.column_arch_ok(out, ("sm_90", "sm_90a"), allow_ptx=True))
+        """The NVIDIA columns of the core verify (sm_89 and the PTX column sm_80) admissible for this frozen source."""
+        return all(self.core_column_ok(c)[0] for c in self.vendor_columns("nvidia"))
 
     def amd_column_ok(self):
-        out = self.rel / "column-amd"
-        # the amd plugin publishes on its own receipt: the smoke runs on hip too
-        final = self.linux_final()
-        return (bool(final) and smoke_passed(out / "results.json", final)
-                and self.plugin_installed(out / "results.json", "amd")
-                and self.column_arch_ok(out, ("gfx942",)))
+        """The AMD column of the core verify (gfx942) admissible for this frozen source."""
+        return self.core_column_ok("amd")[0]
 
-    def plugin_installed(self, results, package):
-        """The receipt installed exactly this release's final plugins beside
-        the core, all of them (the box installs what `pip install mojolearn`
-        installs), among them `package`'s."""
-        plugins = {k: self.split_final(k) for k in PLUGIN_PACKAGES}
-        return (all(plugins.values()) and bool(plugins[package])
-                and receipt_plugins(results) == {w.name: sha256(w) for w in plugins.values()})
-
-    def column_wheel(self, vendor, name=None):
-        """The wheel a column's results are keyed to (ledger, reuse): the
-        plugin it installed."""
-        return self.split_final("nvidia" if vendor == "cuda" else "amd")
-
-    def column_specs(self):
-        return [("nvidia", "cuda", self.nvidia_column_ok, self.rel / "smoke-linux"),
-                ("nvidia-hopper", "cuda", self.hopper_column_ok, self.rel / "column-nvidia-hopper"),
-                ("amd", "hip", self.amd_column_ok, self.rel / "column-amd")]
-
-    def column_amd_provider(self):
-        """release_wheel_smoke.sh's AMD provider (the --gpu-smoke column route): auto, runpod or do. Hot Aisle is the
-        gate box's provider only (tools/hotaisle_amd.sh); this route has no Hot Aisle leg, so it is refused here."""
-        want = self.args.amd_provider
-        if want == "hotaisle":
-            raise StepFailed("--amd-provider hotaisle: the --gpu-smoke AMD column (release_wheel_smoke.sh) has no "
-                             "Hot Aisle route; the gate's AMD box does (gate-boxes, tools/hotaisle_amd.sh)")
-        return want
-
-    def column_legs(self, names=("nvidia", "nvidia-hopper", "amd")):
-        """The two GPU wheel columns as detached legs, each only when its
-        record for this wheel is not already there and no PASSED column of a
-        byte-identical wheel can be taken. The NVIDIA leg carries its GPU walk
-        (SMOKE_WALK or --smoke-gpu; the position survives a rerun in
-        <columns>/nvidia.gpu); the AMD leg's provider walk (RunPod,
-        DigitalOcean) is release_wheel_smoke.sh's own --provider auto."""
-        final_path = self.linux_final()
-        final = str(final_path or "<final linux wheel>")
-        work = self.rel / "columns"
-        # Andrew 2026-10-10: identity runs ONCE; a mismatch is a bug to fix, never a reason to rerun.
-        # A column is the installed-wheel smoke only (verify against the
-        # admitted table). The second identity pass of the changed lanes
-        # (--column <selection> --ref-column <Apple column>) is deleted: the
-        # table admit already decided NVIDIA == AMD for this source commit.
-        legs = []
-        for name, vendor, ok, out in self.column_specs():
-            if name not in names or ok():
-                continue
-            if self.smoke_via() == "lq" and name in LQ_COLUMN_BOX:
-                leg = ColumnLeg(name, vendor, self.lq_smoke_command(name, vendor, final, out, work),
-                                work, out, ok)
-            elif self.smoke_via() == "lq" and name == "nvidia-hopper":
-                # a Hopper box we hold, reached by ssh; nothing is rented
-                leg = ColumnLeg(name, "cuda",
-                                ["bash", "tools/release_wheel_smoke.sh", final, "--expected-source-commit", self.commit,
-                                 "--out", str(out), "--ssh", self.args.hopper_box,
-                                 *self.plugin_args("nvidia")], work, out, ok)
-            elif vendor == "cuda":
-                arch = "sm_90a" if name == "nvidia-hopper" else "sm_89"
-                requested = [g for g in self.args.smoke_gpu.split("|") if g]
-                walk = [g for g in requested if g in NVIDIA_WALK[arch]] or NVIDIA_WALK[arch]
-                try:
-                    at = min(int((work / f"{name}.gpu").read_text()), len(walk) - 1)
-                except (OSError, ValueError):
-                    at = 0
-                leg = ColumnLeg(name, "cuda",
-                                ["bash", "tools/release_wheel_smoke.sh", final, "--expected-source-commit", self.commit,
-                                 "--out", str(out), "--rent",
-                                 *self.plugin_args("nvidia"), "--gpu", walk[at]], work, out, ok)
-                leg.walk, leg.at = walk, at
-            else:
-                leg = ColumnLeg("amd", "hip",
-                                ["bash", "tools/release_wheel_smoke.sh", final, "--expected-source-commit",
-                                 self.commit, "--out", str(out), "--rent", "--vendor", "hip",
-                                 "--provider", self.column_amd_provider(), *self.plugin_args("amd")],
-                                work, out, ok)
-            keyed = self.column_wheel(vendor, name)
-            leg.provenance = dict(schema="mojolearn.release-column-provenance.v1", column=name, vendor=vendor,
-                                  wheel=str(keyed) if keyed else final,
-                                  wheel_sha256=sha256(keyed) if keyed and not self.dry else None,
-                                  source_commit=self.commit, tooling_commit=self.tooling_commit)
-            leg.provenance["core_sha256"] = sha256(final_path) if final_path and not self.dry else None
-            legs.append(leg)
-        return legs
-
-    def smoke_via(self):
-        """lq (the default: the boxes we hold, through the lane queue) or rent
-        (the old per-architecture rented smoke)."""
-        return getattr(self.args, "smoke_via", None) or "lq"
+    def hopper_column_ok(self):
+        """No Hopper column: the release build has no sm_90 library (tools/ops/capi_release_build_job.sh targets host,
+        sm_80, sm_89, gfx942); a Hopper GPU runs the sm_80 PTX library, which the ptx column verifies."""
+        return False
 
     def hopper_required(self):
-        """The Hopper column gates publish-nvidia only when it can run: a held
-        Hopper box (--hopper-box), or the old rented route."""
-        if not self.gpu_smoke():
-            return False
-        return self.smoke_via() == "rent" or bool(getattr(self.args, "hopper_box", ""))
+        """Never: there is no Hopper column (hopper_column_ok)."""
+        return False
 
     def gpu_smoke(self):
         """--gpu-smoke, the old GPU route (the old package's wheel smokes against its admitted table), is gone
-        (2026-12-08: the GPU columns are the core verify in gate-nvidia / gate-amd; main refuses the option). Always
-        False, so its column legs below are never launched; they are owed a deletion."""
+        (2026-12-08: the GPU columns are the core verify in gate-nvidia / gate-amd). Always False; the publish steps
+        of bindings/pypi/release_pypi.py read it and take the --preverified route."""
         return False
-
-    def lq_smoke_command(self, name, vendor, final, out, work):
-        """tools/release_lq_smoke.py for one column: the wheels, selection and
-        reference columns copied to the box, `lq add --front <box> CMD` of the
-        smoke with --local, the result polled, the out directory fetched."""
-        box = LQ_COLUMN_BOX[name]
-        return [PY, "tools/release_lq_smoke.py", "--box", box, "--tag", f"rel-{self.version}-{name}",
-                "--remote-dir", f"/root/release-smoke/{self.version}/{name}", "--out", str(out),
-                "--state", str(work / f"{name}.lq.json"),
-                "--branch", getattr(self.args, "smoke_branch", None) or "main", "--",
-                final, "--expected-source-commit", self.commit, "--vendor", vendor,
-                *self.plugin_args("nvidia" if vendor == "cuda" else "amd")]
-
-    def plugin_args(self, package):
-        """`--plugin <final plugin>` for the column's smoke, the column's own
-        plugin FIRST and then the others: the box installs the core and every
-        plugin, as `pip install mojolearn` does."""
-        out = []
-        for k in (package,) + tuple(k for k in PLUGIN_PACKAGES if k != package):
-            plugin = self.split_final(k)
-            out += ["--plugin", str(plugin) if plugin else f"<final {SPLIT_PACKAGES[k][1]} wheel>"]
-        return out
 
     NO_GPU_SKIP = ("SKIPPED: the GPU columns are the core verify, run in gate-nvidia and gate-amd on the held boxes "
                    "(the old wheel smokes are gone since d644b934fd)")
@@ -5084,81 +4921,14 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
     def step_gpu_column_amd(self):
         return self.NO_GPU_SKIP
 
-    def run_columns(self, names):
-        """Launch (or take) the named columns at once, wait for every one, and
-        raise StepFailed naming each that did not PASS."""
-        final = self.linux_final()
-        if not final and not self.dry:
-            raise StepFailed("no final Linux wheel; run linux-pack")
-        legs = self.column_legs(names)
-        for name in names:
-            if not any(l.name == name for l in legs):
-                self.say(f"  {name}: PASSED for this wheel (record exists), not rerun")
-        for leg in legs:
-            self.say(f"  {leg.name}: {leg.describe().strip()}")
-        if self.dry:
-            if legs:
-                self.say(f"  would launch {', '.join(l.name for l in legs)} at once and wait for every one")
-            return None
-        if legs:
-            for leg in legs:
-                self.refuse_device_lanes_after_publish("gpu-column-" + leg.name)
-            launch_detached(self, legs)
-            self.wait_columns(legs)
-        failed = []
-        for name, vendor, ok, out in self.column_specs():
-            label = name
-            if name not in names:
-                continue
-            if ok():
-                self.say(f"  {label} column: wheel smoke PASSED against the admitted reference table")
-                continue
-            leg = next((l for l in legs if l.name == name), None)
-            failed.append(f"{label} column missing or not PASSED: {out}"
-                          + (f" (exit {leg.exit_code()}, log {leg.log})" if leg else ""))
-            self.say(f"  {failed[-1]}")
-        if failed:
-            raise StepFailed("; ".join(failed) + ". Rerun `release` to relaunch the failed column(s).")
-        return True
-
-    def wait_columns(self, legs):
-        """Wait for every column leg; walk the NVIDIA leg to its next GPU type
-        when RunPod had no stock, and wait again."""
-        work = legs[0].workdir
-        # the walk runs AT ONCE for a column out of stock, while the others run
-        while True:
-            again = []
-            for l in legs:
-                if l.running() or l.exit_code() is None:
-                    continue
-                walk = getattr(l, "walk", None)
-                if (walk and not l.done(self.commit) and l.exit_code() != 0
-                        and no_stock(l.log, l.out_dir) and l.at + 1 < len(walk)):
-                    l.at += 1
-                    self.say(f"  {l.name}: {walk[l.at - 1]} has no stock; trying {walk[l.at]}")
-                    l.command[l.command.index("--gpu") + 1] = walk[l.at]
-                    work.mkdir(parents=True, exist_ok=True)
-                    (work / f"{l.name}.gpu").write_text(str(l.at))
-                    again.append(l)
-            if again:
-                launch_detached(self, again)
-                continue
-            if not any(l.running() for l in legs):
-                return
-            self.say("  waiting: " + ", ".join(f"{l.name}={'running' if l.running() else l.exit_code()}"
-                                                for l in legs))
-            self.sleep(60)
-
     # ------------------------------------------------------------ publication
     # testpypi-rehearsal, publish-*, finish-line and published: the Python adapter's steps, implemented in
     # bindings/pypi/release_pypi.py (PyPIRelease, a base of this class; ADAPTER_RELEASE_STEPS)
     def smoke_notes(self, platform):
-        """{native set: smoke line} for the alpha manifest of a vendor wheel
-        whose set had no installed smoke (sm_90a without a held Hopper box)."""
-        if platform != "nvidia" or not self.gpu_smoke() or self.hopper_required():
-            return {}
-        return {arch: HOPPER_NOT_RUN for vendor, arch in release_reuse.LINUX_SETS
-                if vendor == "cuda" and arch in ("sm_90", "sm_90a")}
+        """{native set: smoke line} for the alpha manifest of a vendor wheel whose set went unverified: none. Every
+        library a vendor wheel ships is a column of the core verify (sm_89, sm_80 PTX, gfx942), admitted by
+        identity-admit; the release build has no Hopper library (it was the only set that could go unsmoked)."""
+        return {}
 
     # ------------------------------------------------------------ the Apple adapter gate
     def apple_adapters_out(self):
@@ -5182,139 +4952,21 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         _, ok, why = AG.judge(out / AG.RECEIPT)
         return ok, why
 
-    #: the Apple installed-runtime qualifier's outer cap (seconds); each unit has its own budget inside it
-    APPLE_RUNTIME_SECONDS = int(os.environ.get("MOJOLEARN_APPLE_RUNTIME_SECONDS", "14400"))
-
     def apple_runtime_out(self):
+        """Where runtime-apple (removed by sub-lane R) left its report; read by the evidence list only."""
         return self.rel / "gate-apple" / "runtime-apple"
 
-    def apple_runtime_store(self):
-        """The Apple unit store: appended as each unit ends, so a rerun of gate-apple resumes."""
-        return self.rel / "gate-apple" / "runtime-units-apple"
-
-    @staticmethod
-    def apple_device_class():
-        """apple-<chip> (e.g. apple-m2-pro): unit receipts are reused on the same chip only."""
-        try:
-            brand = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True,
-                                   text=True, timeout=10).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            brand = ""
-        chip = re.sub(r"[^a-z0-9]+", "-", brand.lower().removeprefix("apple ")).strip("-")
-        return "apple-" + (chip or platform.machine())
-
-    def apple_runtime_ok(self):
-        """(ok, why): runtime-apple passed for these macOS wheel bytes."""
-        w = self.macos_wheel()
-        error, cases = self.gate_runtime_error("apple", self.rel / "gate-apple")
-        if error:
-            return False, error
-        report = read_json(self.apple_runtime_out() / "runtime-report.json") or {}
-        if not w or (report.get("wheels") or {}).get(Path(w).name) != sha256(w):
-            return False, f"runtime-apple ran other wheel bytes ({self.apple_runtime_out()})"
-        units = report.get("units") or {}
-        return True, (f"runtime-apple PASSED: {cases} installed-runtime cases "
-                      f"(units reused={units.get('reused')} run={units.get('run')})")
-
-    def apple_runtime_gate(self):
-        """runtime-apple (tools/release_runtime_installed.py run --vendor apple): the public runtime registry
-        against the installed macOS wheel, per unit, reusing unchanged units' receipts on this chip."""
-        ok, why = self.apple_runtime_ok()
-        if ok:
-            return why + " (receipt exists)"
-        w = self.macos_wheel()
-        if not w and not self.dry:
-            raise StepFailed("no macOS wheel; run macos-build")
-        out = self.apple_runtime_out()
-        if out.exists() and not self.dry:
-            out.rename(out.with_name(out.name + ".failed-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
-        # EVERY CORE (2026-11-07): the qualifier runs its units side by side, one per core capped by free
-        # memory (qualify_native_runtime_installed.py unit_workers; 0.8.66 ran 73 units one at a time, one
-        # process on a 10-core Mac at 25 % busy). It holds the Metal lock once, so no other Metal job shares
-        # the GPU, and every Mac slot (the ceiling is half the cores), so the CPU jobs see its real load.
-        sys.path.insert(0, str(ROOT / "tools"))
-        import mac_slot
-        cmd = [PY, str(ROOT / "tools" / "mac_slot.py"), "--wait-timeout", "3600",
-               "--slots", str(mac_slot.slot_count()), "metal", "--",
-               PY, str(ROOT / "tools" / "release_runtime_installed.py"), "run", "--vendor", "apple",
-               "--source-root", str(self.source_checkout(create=not self.dry)), "--source-commit", self.commit,
-               "--wheel", str(w or "<macos wheel>"),
-               "--python", self.smoke_python() if not self.dry else "python3.12",
-               "--device-class", self.apple_device_class(), "--unit-store", str(self.apple_runtime_store()),
-               "--timeout", str(self.APPLE_RUNTIME_SECONDS), "--out", str(out)]
-        if self.single() and not self.reuse():
-            cmd.append("--redo")   # --rebuild-all runs every unit; by default a unit with an unchanged key is reused
-        for directory in self.runtime_unit_sources("gate-apple"):
-            if directory != self.apple_runtime_store():
-                cmd += ["--prior-units", str(directory)]
-        if not self.dry:
-            out.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            self.must(cmd, log=self.rel / "gate-apple-runtime.log", what="the Apple installed-runtime qualifier")
-        except StepFailed:
-            pass  # the report under runtime-apple/ names the failed units; apple_runtime_ok reads it below
-        if self.dry:
-            return None
-        ok, why = self.apple_runtime_ok()
-        if not ok:
-            raise StepFailed(f"the Apple installed-runtime qualifier did not pass: {why}")
-        return why
-
     def step_gate_apple(self):
-        """First THE APPLE COLUMN of the core verify (HARD; CoreVerifyColumns.core_local_column: the metal library of
-        the frozen source, under the Metal lock), then the Apple adapter smoke (when adapters ship) and runtime-apple,
-        the installed-runtime qualifier, on the macOS wheel. Until d644b934fd the Apple column was the old package's
-        record from the installed wheel (tools/identity_wheel_record.py) and the adapter and runtime units were reused
-        by the device-check unit plan."""
-        identity = self.core_local_column("apple", "gate-apple")
-        adapters = self.apple_soft("apple/adapters", self.apple_adapter_gate, self.rel / "gate-apple.log")
-        runtime = self.apple_soft("apple/runtime", self.apple_runtime_gate, self.rel / "gate-apple-runtime.log")
-        return "; ".join(str(part) for part in (identity, adapters, runtime) if part) or None
-
-    def apple_soft(self, name, run, log):
-        """RUN's result, or (a SOFT check failing without --strict) the recorded SOFT FAIL line. A missing macOS
-        wheel stays HARD: nothing to ship."""
-        try:
-            return run()
-        except StepFailed as error:
-            if str(error).startswith("no macOS wheel") or not release_verdicts.is_soft(name, self.strict()):
-                raise
-            self.soft_fail("apple", name, str(error), log)
-            return f"SOFT FAIL {name}: {error}"
+        """THE APPLE COLUMN of the core verify (CoreVerifyColumns.core_apple_column: the Metal library of the Mac
+        build, under the Metal lock). The old package's framework-adapter smoke (tools/adapter_gate.py) and
+        runtime-apple (tools/release_runtime_installed.py) on the old macOS wheel no longer run here (sub-lane R,
+        2026-12-08: they install and run the old package's lanes)."""
+        return self.core_apple_column("gate-apple")
 
     def apple_adapters_soft_failed(self):
         """True when gate-apple recorded the Apple adapter smoke as a SOFT failure (and not --strict)."""
         return not self.strict() and any(f.get("vendor") == "apple" and f.get("name") == "apple/adapters"
                                          for f in self.soft_failures())
-
-    def apple_adapter_gate(self):
-        AG = adapter_gate_module()
-        if not AG.enabled():
-            return "adapters skipped (MOJOLEARN_RELEASE_ADAPTERS=0: the adapter smoke is off)"
-        ok, why = self.apple_adapters_ok()
-        if ok:
-            return why + " (receipt exists)"
-        w = self.macos_wheel()
-        if not w and not self.dry:
-            raise StepFailed("no macOS wheel; run macos-build")
-        out = self.apple_adapters_out()
-        if out.exists() and not self.dry:
-            out.rename(out.with_name(out.name + ".failed-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
-        venv = out / "venv"
-        base = self.smoke_python() if not self.dry else "python3.12"
-        for k, cmd in enumerate(AG.venv_commands(base, venv, [w or "<macos wheel>"])):
-            self.must(cmd, log=out / f"adapter-venv-{k}.log", what="the Apple adapter smoke venv")
-        if not self.dry:
-            write_json(out / "wheel.json", dict(wheel=Path(w).name, wheel_sha256=sha256(w)))
-        self.must([PY, str(ROOT / "tools" / "mac_slot.py"), "--wait-timeout", "3600", "metal", "--",
-                   *AG.smoke_command("apple", venv, out, runner_python=PY)],
-                  log=self.rel / "gate-apple.log", what="the Apple adapter smoke")
-        if self.dry:
-            return None
-        ok, why = self.apple_adapters_ok()
-        if not ok:
-            raise StepFailed(f"the Apple adapter smoke did not pass: {why} ({out / AG.RECEIPT})")
-        return why
 
     def shipped_ptx_leg(self):
         """record_ptx_proof's arguments for the leg whose PTX set this freeze
@@ -5344,8 +4996,8 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
                                   tooling_commit=prov.get("tooling_commit"), tooling_digest=prov.get("tooling_digest"),
                                   overlay=prov.get("overlay"),
                                   set_identity_digest=(prov.get("set_identity") or {}).get("digest"))
-        cols = {name: read_json(self.rel / "columns" / f"{name}.provenance.json")
-                for name, _, _, out in self.column_specs()}
+        # the columns are the core verify's receipts (CoreVerifyColumns), one per column of this freeze
+        cols = {c: read_json(self.core_receipt_path(c)) for c in self.core_columns()}
         return dict(schema="mojolearn.release-provenance.v1", version=self.version, source_commit=self.commit,
                     tooling_commit=self.tooling_commit, earlier_commits=self.state.get("earlier_commits", []),
                     published=self.published_platforms(), legs=legs, columns=cols)
@@ -5387,152 +5039,10 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         # A new profile must not overwrite an earlier full-campaign outcome.
         return self.rel / f"gate-{vendor}" / (stamp + "-release-light-v1")
 
-    def gate_ok(self, vendor, measure=None):
-        """(ok, why): the gate report that came home for this version and vendor says PASS, and (measure) the
-        measurement smoke's summary passes. measure=None (default): the smoke only under --strict; otherwise the
-        verdict is HARD-only and the smoke, which the one gate job runs last, is recorded when it lands
-        (judge_measure_smoke). measure=False judges the gate job's HARD part alone."""
-        if measure is None:
-            measure = self.strict()
-        try:
-            identity = self.candidate_gate_identity(vendor)
-            output = self.gate_out(vendor)
-        except (StepFailed, OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
-            return False, 'candidate artifacts are not ready: '+str(error)
-        # THE GATE JOB IS THE DEVICE CHECKS ONLY (2026-12-08): identity is the vendor's core verify columns, judged
-        # by core_column_ok in the same step (box_step_owed, core_box_columns). Until d644b934fd the job also recorded
-        # the old package's identity columns from the wheels (--identity-columns, judged by single_gate_ok).
-        doc = read_json(output / "gate-smoke.json")
-        if not doc:
-            return False, f"no gate report at {output / 'gate-smoke.json'}"
-        from release_incremental_gate import SCHEMA as incremental_schema, errors as incremental_errors
-        if doc.get('schema') == incremental_schema:
-            errors = incremental_errors(doc, identity)
-            return (False, '; '.join(errors)) if errors else (True,
-                'PASS: unchanged runtime and adapter evidence retained; changed host and verifier boundaries qualified')
-        from release_gate_reuse import SCHEMA as component_schema, errors as component_errors
-        if doc.get('schema') == component_schema:
-            errors = component_errors(doc, identity)
-            return (False, '; '.join(errors)) if errors else (True,
-                'PASS: retained 11 correctness and 24 autograd records; final installed verifier and all three adapters passed')
-        if doc.get('input_mode') != 'candidate' or doc.get('candidate') != identity:
-            return False, 'gate report does not identify these candidate wheel hashes and source'
-        if doc.get("version") != self.version or doc.get("vendor") != vendor:
-            return False, f"the gate report is for {doc.get('vendor')} {doc.get('version')}"
-        runner_ok, runner_why = gate_runner_verified(output, identity.get("source_commit"))
-        if not runner_ok:
-            return False, runner_why
-        sys.path.insert(0, str(ROOT / "tools"))
-        from gate_smoke_box import gate_verdict
-        verdict, why = gate_verdict(doc)
-        if verdict != "PASS" or doc.get("verdict") != "PASS":
-            return False, f"verdict {verdict}: " + "; ".join(why or doc.get("verdict_reasons") or [])
-        if adapter_gate_module().enabled() and doc.get("adapters_enabled") is False:
-            return False, "the gate ran without its adapter smoke, but this release ships the adapters"
-        from release_requirement_receipts import candidate_gate_errors
-        errors = candidate_gate_errors(doc, identity)
-        if errors:
-            return False, "; ".join(errors)
-        from release_gate_profiles import profile, LIGHT
-        if profile(doc) == LIGHT:
-            # the measurement smoke runs last in every gate job (release_gate_job.sh phase measuresmoke, unconditional)
-            smoke = measure_smoke_errors(output) if measure else []
-            soft = [("measuresmoke", "; ".join(smoke), measure_smoke_summary(output))] if smoke else []
-            runtime, cases = self.gate_runtime_error(vendor, output)
-            if runtime:
-                soft.append(("runtime", runtime, Path(output) / f"runtime-{vendor}" / "runtime-report.json"))
-            # the measurement smoke and the runtime qualifier are SOFT (tools/release_verdicts.py) unless --strict
-            errors, softened = self.soft_judge(vendor, [], soft)
-            if errors:
-                return False, "; ".join(errors)
-            return True, (f"PASS: 11 installed correctness records, 24 autograd entries, three adapter phases, "
-                          f"{cases} installed-runtime cases; "
-                          f"elapsed {doc['budget']['elapsed_seconds']:.1f}s (no performance campaign)"
-                          + ("; SOFT FAIL (fix lanes owed): " + ", ".join(softened) if softened else ""))
-        m = doc["measure"]
-        return True, f"PASS historical performance campaign: {m['expected']} measured lines"
-
-    #: gate_ok's reason prefix for a gate whose smoke passed and whose installed-runtime qualifier did not
-    RUNTIME_GATE_FAILED = "runtime qualifier "
-
-    @staticmethod
-    def gate_runtime_error(vendor, output):
-        """(error or None, cases): the gate job's installed-runtime qualifier report under OUTPUT.
-
-        0.8.65: the gate printed PASS while runtime-<vendor>/runtime-report.json said "failed" (the
-        qualifier had timed out at 12-23%). The box job keeps the smoke's verdict; the release judges both,
-        so a failed, stopped or missing qualifier fails the gate and names the report."""
-        path = Path(output) / f"runtime-{vendor}" / "runtime-report.json"
-        report = read_json(path)
-        if not report:
-            return f"{Release.RUNTIME_GATE_FAILED}left no report at {path}", None
-        if report.get("status") != "passed" or report.get("exit_code") != 0:
-            stop = report.get("timed_out") or {}
-            partial = report.get("partial_tests") or {}
-            detail = (f"stopped by its {stop.get('kind')} timeout after {stop.get('elapsed_s')} s "
-                      f"({partial.get('passed')}/{partial.get('total')} finished tests passed)" if stop
-                      else str(report.get("error") or report.get("qualifier_error") or "")[:300])
-            return f"{Release.RUNTIME_GATE_FAILED}status {report.get('status')} in {path}: {detail}", None
-        return None, report.get("cases")
-
-    def run_gate(self, vendor):
-        """THE ONE BOX JOB OF A VENDOR (tools/ops/release_gate.py): device checks, runtime qualifier, then LAST the
-        measurement smoke (the vendor's core verify columns follow it in the same step: step_gate) (Andrew 2026-11-08: "run immediately after the verification and
-        not be something separate"). The step's verdict is HARD-only and final as soon as the job's HARD parts are
-        home (release_gate.py --until hard returns at the job's hard-done upload, the box still running the
-        smoke), so identity-admit never waits on the smoke; its summary is recorded SOFT whenever it lands
-        (follow_measure_smoke: a background `release_gate.py await-final`; boxes-down and record wait for it).
-        --strict: the step waits for the final upload and a failed smoke stops it, as before. A job whose HARD
-        part already passed is not launched again."""
-        run_id = None
-        if not self.dry and ledger_on(self):
-            # a partial release-like object only (ledger_on is off for every release): the gate consults no ledger
-            self.readiness_status(write=True)
-            run_id = self.readiness().begin("candidate-" + vendor)
-        ok, why = self.gate_ok(vendor)
-        if ok:
-            if not self.dry:
-                self.record_candidate_requirement(vendor, run_id)
-                if not self.strict():
-                    why += self.follow_measure_smoke(vendor)
-            return why
-        job_ok, job_why = self.gate_ok(vendor, measure=False)
-        if job_why.startswith(self.RUNTIME_GATE_FAILED):
-            # The smoke passed and the qualifier ran: relaunching would only rerun green work. A qualifier
-            # failure is fixed in code and qualified at the next freeze.
-            raise StepFailed(f"the {vendor} release gate did not pass: {job_why}")
-        work = self.rel / "gates"
-        output = self.gate_out(vendor)
-        if not job_ok:
-            self.launch_gate_job(vendor, run_id, work, output)
-            if self.dry:
-                return None
-            job_ok, job_why = self.gate_ok(vendor, measure=False)
-            if not job_ok:
-                report = output / "gate-smoke.json"
-                if run_id and report.is_file():
-                    self.readiness().record(run_id, "failed", [report], job_why, 1, 5, 0, failed=1)
-                raise StepFailed(f"the {vendor} release gate did not pass: {job_why}")
-            exited = getattr(self, "_box_exit", {}).pop(vendor, None)
-            if exited:
-                self.soft_fail(vendor, "box-exit", exited + " (its HARD parts passed)", work / f"gate-{vendor}.log")
-        if self.dry:
-            return None
-        if not self.strict():
-            # THE VERDICT IS FINAL: the smoke's summary is recorded when it lands, before boxes-down and record
-            self.record_candidate_requirement(vendor, run_id, executed=True)
-            return job_why + self.follow_measure_smoke(vendor)
-        # --strict: the smoke is part of the verdict (the final upload is home: --until final, or await it here)
-        self.await_measure_smoke(vendor)
-        ok, why = self.gate_ok(vendor, measure=True)
-        if not ok:
-            if run_id:
-                reports =[p for p in (measure_smoke_summary(output), work / f"gate-{vendor}.log") if p.is_file()]
-                if reports:
-                    self.readiness().record(run_id, "failed", reports, why, 1, 5, 0, failed=1)
-            raise StepFailed(f"the {vendor} release gate did not pass: {why}")
-        self.record_candidate_requirement(vendor, run_id, executed=True)
-        return why
+    # REMOVED by sub-lane R (2026-12-08): gate_ok, gate_runtime_error, run_gate, launch_gate_job and the gate job's
+    # runtime and autograd priors: the old gate job (tools/ops/release_gate.py release-light-v1 over the old package's
+    # installed lanes: correctness records, autograd, adapters, runtime qualifier) and its verdict. The gate is the
+    # vendor's core verify columns (candidate_verdict, step_gate, core_box_columns).
 
     # ------------------------------------------------------------ the measurement smoke, after the verdict
     def smoke_fetch_marks(self, vendor):
@@ -5652,92 +5162,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
             self.say(f"  {step}: {line}")
         return done
 
-    def launch_gate_job(self, vendor, run_id, work, output):
-        # plan item 4 (plan POST_0863_RELEASE_TOOLING (git history)): one persisted box job per vendor through the
-        # supported wrappers (tools/nvidia_central.sh submit, tools/do_amd_steward.sh run) that builds the eight
-        # autograd executables on the box and runs the gate there; nothing outside this repository
-        cmd = [PY, "tools/ops/release_gate.py", vendor, self.version, "--source-commit", self.commit,
-               "--source-tree", str(self.source_checkout(create=not self.dry)),
-               "--out", str(output), "--state", str(work / f"{vendor}-{output.name}.job.json"),
-               "--profile", "release-light-v1", "--max-wait-hours", "72",
-               # the job runs the measurement smoke last: return once its HARD parts are home, unless --strict
-               "--until", "final" if self.strict() else "hard"]
-        for wheel in self.candidate_gate_wheels(vendor):
-            cmd += ['--candidate-wheel', str(wheel)]
-        prior = self.gate_autograd_prior(vendor)
-        if prior:
-            cmd += ["--autograd-prior", str(prior)]  # the build reuses each proven-unchanged binary
-        runtime_prior = self.gate_runtime_prior(vendor) if not self.dry else None
-        if runtime_prior:
-            cmd += ["--runtime-prior", str(runtime_prior)]  # unit receipts the qualifier may reuse
-        if not adapter_gate_module().enabled():
-            cmd.append("--no-adapters")  # no adapters ship: the gate records its adapter stage as disabled
-        # no identity arguments (2026-12-08): the vendor's columns are the core verify, run after this job (step_gate)
-        if vendor == "amd":
-            # the held AMD box's own wrapper (DigitalOcean or Hot Aisle; release_gate.py keeps it in its --state)
-            held = (self.held_boxes().get("amd") or {}) if hasattr(self, "state") else {}
-            if held.get("provider") == "hotaisle":
-                cmd += ["--box-wrapper", self.amd_script("hotaisle")]
-        self.refuse_device_lanes_after_publish("gate-" + vendor)
-        if not self.dry:
-            work.mkdir(parents=True, exist_ok=True)
-        try:
-            with self.box_job(vendor):
-                self.must(cmd, log=work / f"gate-{vendor}.log", what=f"the {vendor} release gate box job")
-        except StepFailed as error:
-            if not self.strict():
-                # FAIL SOFT (Andrew 2026-11-08): the job runs every phase to the end and its results come home
-                # whatever it exited (tools/ops/release_gate.py bring_home); run_gate judges their HARD parts next
-                self._box_exit = dict(getattr(self, "_box_exit", {}), **{vendor: str(error)})
-                self.say(f"  the {vendor} gate box job: {error}; judging the results home by their HARD parts")
-                return
-            reports = [p for p in (output / "gate-smoke.json", work / f"gate-{vendor}.log") if p.is_file()]
-            if run_id and reports:
-                self.readiness().record(run_id, "failed", reports, str(error), 1, 5, 0, failed=1)
-            raise
-        if self.dry:
-            # the job submission the command makes, wrapper by wrapper (nothing runs)
-            for line in release_gate_module().Runner(release_gate_module().parse(cmd[2:])).dry_lines():
-                self.say("    would: " + line)
-
-    def runtime_unit_sources(self, gate):
-        """Every retained directory of installed-runtime unit receipts under GATE (gate-nvidia, gate-amd,
-        gate-apple) of every version and freeze in the release state root: the unit stores the jobs append
-        to (runtime-units-<class>/) and the per-run receipts (runtime-*/qualify/units/)."""
-        found = []
-        for root in self.state_roots():   # the releases' and the measurement builds' states (one content, one run)
-            found += sorted(root.glob(f"*/*/{gate}/*/runtime-units-*")) + sorted(root.glob(f"*/*/{gate}/runtime-units-*"))
-            found += sorted(root.glob(f"*/*/{gate}/*/runtime-*/qualify/units"))
-            found += sorted(root.glob(f"*/*/{gate}/runtime-*/qualify/units"))
-        return [p for p in found if p.is_dir()]
-
-    def gate_runtime_prior(self, vendor):
-        """A staged directory of the newest passing unit receipt per (device class, unit) for this gate's
-        qualifier runs (VENDOR, and cpu on the NVIDIA job), or None when there is none
-        (docs/release/RUNTIME_QUALIFICATION.md). Staged anew per launch; the originals stay where they are."""
-        import runtime_qualifier_units as units
-        vendors = (vendor, "cpu") if vendor == "nvidia" else (vendor,)
-        destination = self.rel / "gates" / ("runtime-prior-%s-%s" % (vendor, dt.datetime.now(
-            dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")))
-        staged = units.stage_prior(self.runtime_unit_sources(f"gate-{vendor}"), destination, vendors)
-        if staged:
-            self.say(f"  {staged} runtime unit receipt(s) staged for reuse: {destination}")
-        return destination if staged else None
-
-    def gate_autograd_prior(self, vendor):
-        """A complete retained autograd set the gate job's build may reuse: --gate-autograd-root/<vendor>
-        when it holds one, else the newest earlier gate's built set of this version (any freeze)."""
-        root = getattr(self.args, 'gate_autograd_root', None)
-        candidates = [Path(root) / vendor] if root else []
-        candidates += sorted(self.base.glob(f"*/gate-{vendor}/*/autograd-bin"),
-                             key=lambda p: (p / "build-manifest.json").stat().st_mtime
-                             if (p / "build-manifest.json").is_file() else 0, reverse=True)
-        for directory in candidates:
-            doc = read_json(directory / "build-manifest.json") or {}
-            if doc.get("state") == "built" and doc.get("vendor") == vendor:
-                return directory
-        return None
-
     def gate_waiver(self, vendor):
         """The owner's --owner-waiver reason when it waives this vendor's candidate
         gate (prefix `candidate-`), logged in the release state; else None."""
@@ -5752,10 +5176,16 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         return f"WAIVED by owner ({waiver['approved_by']}): {waiver['reason']}"
 
     def candidate_verdict(self, vendor):
-        """(ok, why) of one vendor's candidate gate: its PASS report, or the owner's
-        --owner-waiver for candidate-<vendor> (logged in the release state)."""
+        """(ok, why) of one vendor's candidate gate: every core verify column of the vendor admissible for this frozen
+        source (core_column_ok: its receipt and the ledger row of its evidence), or the owner's --owner-waiver for
+        candidate-<vendor> (logged in the release state). Until sub-lane R (2026-12-08) it was the old gate job's
+        PASS (gate_ok: the old package's installed lanes, release-light-v1)."""
         why = self.gate_waiver(vendor)
-        return (True, why) if why else self.gate_ok(vendor)
+        if why:
+            return True, why
+        cols = [self.core_column_ok(c) for c in self.vendor_columns(vendor)]
+        bad = [w for ok, w in cols if not ok]
+        return (False, "; ".join(bad)) if bad else (True, "; ".join(w for _, w in cols))
 
     def publication_gate(self, stage=None, vendors=None, platform=None, wheel=None):
         """The gate of the steps after identity-admit (testpypi-rehearsal, publish-*, record).
@@ -5772,6 +5202,11 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         admitted = self.admitted()
         if not admitted:
             reasons.append(f"identity-admit has no admission of {self.commit[:12]}: run identity-admit")
+        elif self.single():
+            # THE LEDGER'S ANSWER over the new records, read again from the records (a recorded admission is not the
+            # evidence): every column's document and the admission still pass
+            ok, why = release_core_columns.ready(self.core_ledger_rows())
+            reasons += [] if ok else ["ledger " + w for w in why]
         elif wheel is not None and platform in (admitted.get("wheels") or {}) and not self.dry:
             got = sha256(wheel)
             want = admitted["wheels"][platform]
@@ -5823,20 +5258,17 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         return not reasons and ready, reasons + ([] if ready else blocked)
 
     def step_gate(self, vendor):
-        """The vendor's gate job (run_gate: the device checks), then THE VENDOR'S CORE VERIFY COLUMNS on the same held
-        box (CoreVerifyColumns.core_box_columns: NVIDIA sm_89 and the PTX column sm_80, AMD gfx942). gate-nvidia and
-        gate-amd run at once, each on its own box. An owner's --owner-waiver of the candidate gate waives the device
-        checks only, never a column."""
-        ok, why = self.candidate_verdict(vendor)
-        if not ok:
-            owed = (self.state.get("box_owed") or {}).get(vendor)
-            if owed and vendor not in self.held_boxes() and not self.dry:
-                raise StepFailed("owed: %s: gate-boxes found no box (%s at %s); every column admissible so far is "
-                                 "kept for this frozen source: rerun the release when the provider has stock and only "
-                                 "%s runs" % (vendor, str(owed.get("why"))[:300], owed.get("at"), vendor))
-            why = self.run_gate(vendor)
-        core = self.core_box_columns(vendor)
-        return "; ".join(str(part) for part in (why, core) if part) or None
+        """THE VENDOR'S CORE VERIFY COLUMNS on its held box (CoreVerifyColumns.core_box_columns: NVIDIA sm_89 and the
+        PTX column sm_80, AMD gfx942, each from the candidate's own library bytes). gate-nvidia and gate-amd run at
+        once, each on its own box. The old gate job (tools/ops/release_gate.py release-light-v1: the old package's
+        installed correctness records, autograd entries, adapters, runtime qualifier and measurement smoke) no longer
+        runs (sub-lane R, 2026-12-08). An owner's --owner-waiver of the candidate gate never waives a column."""
+        owed = (self.state.get("box_owed") or {}).get(vendor)
+        if owed and vendor not in self.held_boxes() and not self.dry and not self.candidate_verdict(vendor)[0]:
+            raise StepFailed("owed: %s: gate-boxes found no box (%s at %s); every column admissible so far is "
+                             "kept for this frozen source: rerun the release when the provider has stock and only "
+                             "%s runs" % (vendor, str(owed.get("why"))[:300], owed.get("at"), vendor))
+        return self.core_box_columns(vendor)
 
     def step_gate_nvidia(self):
         return self.step_gate("nvidia")
@@ -5970,10 +5402,7 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
             vendor = step[len("gate-"):]
             if self.waiver_covers("candidate-" + vendor):
                 return None
-            # the gate job's device checks and the vendor's core verify columns (CoreVerifyColumns), both on its box
-            ok, why = self.gate_ok(vendor)
-            if not ok:
-                return why
+            # the vendor's core verify columns (CoreVerifyColumns) on its box
             owed = [w for c in self.vendor_columns(vendor) for k, w in [self.core_column_ok(c)] if not k]
             return "; ".join(owed) or None
         owed = getattr(self, "box_step_owed_" + step.replace("-", "_"), None)
@@ -6622,35 +6051,23 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
 
     def have_gate_apple(self, rec):
         core, core_why = self.core_column_ok("apple")
-        if not core:
-            return None
-        if not adapter_gate_module().enabled():
-            return core_why + "; adapters skipped (MOJOLEARN_RELEASE_ADAPTERS=0: the adapter smoke is off)"
-        ok, why = self.apple_adapters_ok()
-        return (core_why + "; " + why + " (receipt exists)") if ok else None
-
-    def have_column(self, name):
-        if not self.gpu_smoke():
-            return self.NO_GPU_SKIP
-        ok = next(ok for n, _, ok, _ in self.column_specs() if n == name)
-        return f"have the {name} column PASSED for this wheel" if ok() else None
+        return core_why if core else None
 
     def have_gpu_column_nvidia(self, rec):
-        return self.have_column("nvidia")
+        return self.NO_GPU_SKIP
 
     def have_gpu_column_nvidia_hopper(self, rec):
-        return self.have_column("nvidia-hopper") if self.hopper_required() or not self.gpu_smoke() else rec.get("result")
+        return self.NO_GPU_SKIP
 
     def have_gpu_column_amd(self, rec):
-        return self.have_column("amd")
+        return self.NO_GPU_SKIP
 
     def have_gate_vendor(self, vendor):
-        """The gate job's PASS and every core verify column of the vendor admissible, or None."""
-        ok, why = self.gate_ok(vendor)
+        """Every core verify column of the vendor admissible, or None."""
         cols = [self.core_column_ok(c) for c in self.vendor_columns(vendor)]
-        if not ok or not all(k for k, _ in cols):
+        if not all(k for k, _ in cols):
             return None
-        return "; ".join([why] + [w for _, w in cols])
+        return "; ".join(w for _, w in cols)
 
     def have_gate_nvidia(self, rec):
         return self.have_gate_vendor("nvidia")
@@ -6988,9 +6405,10 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         notes = []
         try:
             if not ledger_on(self):
-                rows = {}
-                notes.append("requirements ledger not consulted: the families decide what is reused and the core "
-                             "verify's admission is the one verification")
+                # THE LEDGER'S ANSWER over the new records: a row per core verify column and the admission's
+                rows = self.core_ledger_rows() if self.state.get("commit") else {}
+                notes.append("requirements: the core verify's records (tools/release_core_columns.py ledger); the "
+                             "families decide what is reused")
             else:
                 rows = self.readiness_status() if self.state.get("commit") else self.readiness().plan()
         except Exception as exc:   # an unreadable ledger is a provenance problem, never a silent pass
@@ -7058,9 +6476,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
             if unknown:
                 raise SystemExit("release: unknown step(s) " + ", ".join(unknown) + "; steps: " + ", ".join(steps))
             steps = [s for s in steps if s in wanted]
-        if getattr(self.args, "gpu_smoke", False):
-            raise SystemExit("release: --gpu-smoke (the old wheel smokes) is gone: the GPU columns are the core verify "
-                             "in gate-nvidia / gate-amd; drop --gpu-smoke")
         self.selected = list(steps)
         for redo in (self.args.redo.split(",") if self.args.redo else []):
             if redo not in self.STEPS:
@@ -7136,18 +6551,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
             return "owed", "", f"take the completed leg built from {doc['built_from'][:12]} ({doc['provenance']})"
         return "owed", f"no reusable leg: {why}", "launch it"
 
-    def column_status(self, name, vendor, ok, out):
-        work = self.rel / "columns"
-        leg = ColumnLeg(name, vendor, [], work, out, ok)
-        final = self.linux_final()
-        if ok():
-            return "done", f"wheel smoke PASSED for wheel {sha256(final)[:12]}", "skip"
-        if leg.running():
-            return "running", f"pid {leg.pid()}, log {leg.log}", "wait for it"
-        if leg.exit_code() is not None:
-            return "failed", f"exit {leg.exit_code()}, log {leg.log}", "relaunch it (the failed attempt is moved aside)"
-        return "owed", "" if final else "no final Linux wheel yet", "launch it" if final else "launch it after linux-pack"
-
     def status(self):
         """--status: per pipeline, per leg and column, done / failed (with its
         log) / owed, and what a rerun would do. Runs nothing and writes nothing."""
@@ -7157,7 +6560,11 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         say(f"== mojolearn release {self.version}: status (read-only)")
         say(f"   state {self.state_path}" + ("" if self.state_path.is_file() else " (no state yet)"))
         if not ledger_on(self):
-            say("   requirements ledger: not consulted (the families decide what is reused; the core verify admits)")
+            rows = self.core_ledger_rows() if c else {}
+            counts = {s: sum(r["status"] == s for r in rows.values())
+                      for s in ("passed", "failed", "missing-execution", "blocked-provenance")}
+            say(f"   ledger over the core verify's records: {counts}" if rows else
+                "   ledger over the core verify's records: nothing frozen yet")
         elif c or self.readiness().path.exists():
             try:
                 rows = self.readiness_status() if c else self.readiness().plan()
@@ -7238,11 +6645,11 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
                     else:
                         for name in plan["legs"]:
                             row(name, *self.leg_status(name), indent="      ")
-                shown = {"gpu-column-nvidia": ("nvidia",), "gpu-column-amd": ("amd",)}.get(step)
-                if shown and c and self.gpu_smoke():
-                    for name, vendor, ok, out in self.column_specs():
-                        if name in shown:
-                            row(name, *self.column_status(name, vendor, ok, out), indent="      ")
+                # the core verify's columns under the step that runs them (CORE_COLUMN_STEP)
+                for column in (self.core_columns() if c else []):
+                    if CORE_COLUMN_STEP[column] == step:
+                        ok, why = self.core_column_ok(column)
+                        row(column, "done" if ok else "owed", why, "skip" if ok else "run " + step, indent="      ")
         summary = []
         for name, p in self.PIPELINES.items():
             steps = [s for s in self.STEPS if self.PIPELINE_OF[s] == name or any(
@@ -7323,10 +6730,19 @@ def release_parser():
     # inert and kept so existing invocations (tools/release.py candidate) still parse
     ap.add_argument("--identity-on-wheels", action="store_true",
                     help="inert since 2026-12-08: the core verify on every device is always the one run")
-    ap.add_argument("--core-lib-dir", default="",
-                    help="where this machine's core libraries of the frozen source are (libmojolearn_core for the CPU "
-                         "column, libmojolearn_core_metal_identical for the Apple column; tools/ops/capi_build.sh); "
-                         "default <source checkout>/build/capi")
+    # THE LIBRARIES OF EACH COLUMN are the release build's (sub-lane R, 2026-12-08; CoreVerifyColumns): the Linux
+    # ones from tools/ops/capi_release_build_job.sh (tools/release_capi.py build-linux, its candidate GitHub release),
+    # the Apple ones from the Mac build; nothing is built on this machine or on a gate box
+    ap.add_argument("--macos-libs", default="",
+                    help="the Apple libraries of the frozen source (libmojolearn_core_metal_identical.dylib, from the "
+                         "Mac build tools/release_capi.py build-macos takes); default: the directory release_capi's "
+                         "build-macos recorded")
+    ap.add_argument("--core-build-tag", default="",
+                    help="the R2 tag of the release build (tools/ops/capi_release_build_job.sh) whose CPU column "
+                         "evidence identity-cpu takes; default: what tools/release_capi.py build-linux fetched")
+    ap.add_argument("--core-candidate-tag", default="",
+                    help="the GitHub release holding the candidate wheels whose libraries the GPU columns verify; "
+                         "default release-candidate-<version>-<commit12> (tools/release_capi.py candidate)")
     ap.add_argument("--strict", action="store_true",
                     help="every SOFT check (tools/release_verdicts.py CHECK_CLASS: autograd smoke, adapters, runtime "
                          "units, measurement smoke, CPU runtime/autograd/adapter groups, box job exits, the TestPyPI "
@@ -7339,16 +6755,13 @@ def release_parser():
                     help="build every family and record every lane on every device (every check unit runs); default: "
                          "an unchanged family ships the previous release's bytes and keeps its recorded columns")
     ap.add_argument("--cpu-on", default="github", choices=("github", "laptop"),
-                    help="inert since 2026-12-08: identity-cpu runs the CPU column of the core verify on this machine "
-                         "(--core-lib-dir)")
+                    help="inert since 2026-12-08: identity-cpu takes the CPU column from the release build "
+                         "(--core-build-tag)")
     ap.add_argument("--families", default="",
                     help="inert since 2026-12-08: the core verify runs every lane of a column")
     ap.add_argument("--nvidia-columns", default="",
                     help="the NVIDIA columns of the core verify gate-nvidia runs on the held pod, comma list of "
                          "nvidia (sm_89), ptx (sm_80) (default nvidia,ptx)")
-    ap.add_argument("--gpu-smoke", action="store_true",
-                    help="refused since 2026-12-08 (the old GPU route: the wheel smokes against the old package's "
-                         "table); the GPU columns are the core verify in gate-nvidia / gate-amd")
     # Inert since 2026-10-10 (Andrew 2026-10-10: identity runs ONCE; a mismatch is a bug to fix, never a reason to rerun): the
     # Apple cross-diff and release-check they steered are deleted; kept so
     # existing invocations still parse.
@@ -7356,21 +6769,11 @@ def release_parser():
     ap.add_argument("--cpu-column", action="store_true", help="inert since 2026-10-10")
     ap.add_argument("--amd-expect-from", default="",
                     help="an NVIDIA release-build dir: run the AMD core-host probe against its STAGED copy")
-    ap.add_argument("--smoke-via", default="lq", choices=["lq", "rent"],
-                    help="lq (default): the NVIDIA and AMD columns run on the nv and amd boxes we hold, queued next "
-                         "with `lq add --front` (tools/release_lq_smoke.py); rent: the old per-architecture rented smoke")
-    ap.add_argument("--hopper-box", default="",
-                    help="SSH target of a held Hopper box for the optional Hopper smoke (--smoke-via lq)")
-    ap.add_argument("--smoke-branch", default="main",
-                    help="the branch whose tree runs the smoke on the lq box (default main)")
-    ap.add_argument('--gate-autograd-root', help='precompiled gate artifacts under nvidia/ and amd/, each with build-manifest.json (default release-dir/autograd-bin)')
-    ap.add_argument("--smoke-gpu", default="", help="RunPod GPU(s) for the Linux smoke, |-separated, walked on no stock (default the 4090, L40S, L40, RTX 6000 Ada)")
     _amd_env = os.environ.get("MOJOLEARN_AMD_PROVIDER") or "auto"
     ap.add_argument("--amd-provider", default=_amd_env if _amd_env in ("auto", "runpod", "do", "hotaisle") else "auto",
                     choices=["auto", "runpod", "do", "hotaisle"],
                     help="where the AMD box rents. The gate's box (gate-boxes): auto = DigitalOcean, then Hot Aisle "
-                         "(a 1x MI300X VM, tools/hotaisle_amd.sh); do or hotaisle pins one. The --gpu-smoke column: "
-                         "auto = RunPod MI300X, then DigitalOcean MI325X; hotaisle is refused there "
+                         "(a 1x MI300X VM, tools/hotaisle_amd.sh); do or hotaisle pins one "
                          "(default MOJOLEARN_AMD_PROVIDER, else auto)")
     ap.add_argument("--amd-build-provider", default=None, choices=list(AMD_BUILD_PROVIDERS),
                     help="where the AMD build leg rents: auto = DigitalOcean MI325X "
@@ -7403,21 +6806,16 @@ def main(argv=None):
         ap.error("version must look like 0.8.15 (or 0.9.0a1)")
     if args.status and (args.dry_run or args.only or args.redo or args.refreeze):
         ap.error("--status runs nothing; it takes no --dry-run, --only, --redo or --refreeze")
-    if args.gpu_smoke:
-        ap.error("--gpu-smoke (the old wheel smokes against the old package's table) is gone since 2026-12-08: the "
-                 "GPU columns are the core verify in gate-nvidia / gate-amd")
-    if args.hopper_box or args.smoke_via != "lq":
-        ap.error("--hopper-box and --smoke-via steered the GPU wheel smokes (--gpu-smoke), which are gone")
     explicit = args.build_backend
     r = Release(args)  # resolves an unset --build-backend from the source's layout
     if modes != release_reuse.TIERS and args.build_backend not in ("cpu-box", "github"):
         ap.error("selected release tiers require --build-backend github or cpu-box; the GPU-leg backend "
                  "does not forward a tier selection")
-    # Without --gpu-smoke a release rents no GPU: the Linux sets build on GitHub's free runners
+    # A release rents no GPU to build: the Linux sets build on GitHub's free runners
     # (the default for either layout) or, by name, on RunPod CPU pods (no GPU either).
     no_gpu_ok = ("github", "cpu-box")
-    if not args.gpu_smoke and args.build_backend not in no_gpu_ok:
-        ap.error(f"--build-backend {args.build_backend} uses rented GPU boxes; without --gpu-smoke the Linux sets "
+    if args.build_backend not in no_gpu_ok:
+        ap.error(f"--build-backend {args.build_backend} uses rented GPU boxes; the Linux sets "
                  "build on GitHub's free runners (github) or RunPod CPU pods (cpu-box)"
                  + (f" (the default for this source is {default_build_backend(r.commit)})" if explicit else ""))
     return r.go()

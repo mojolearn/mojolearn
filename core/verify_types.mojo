@@ -341,6 +341,9 @@ struct VerifyLane(Movable):
     # the lane's fit as its sample weights (MemberCall.weights; core/core_verify.mojo `_fixture_fit`). Written by the
     # generator from a lane's "sample_weight": [numbers].
     var fit_weights: List[Float32]
+    # lane verify-in-core round 2: the lane's fit is ONE partial_fit on its fixture (MEMBER_OP_PARTIAL_FIT; the old
+    # verify's partial_fit sweep), the fitted state digested. Written by the generator from "fit_partial": true.
+    var fit_partial: Bool
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -398,6 +401,7 @@ struct VerifyLane(Movable):
         self.batch = False
         self.expect_refusal = String("")
         self.fit_weights = List[Float32]()
+        self.fit_partial = False
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
