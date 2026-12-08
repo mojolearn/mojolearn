@@ -62,6 +62,27 @@
       ],
       "note": "A missing buffer is Python's KeyError of `state[key]` ('KeyError: 'm''), in the digest's order (bindings/cross_vendor_native_door.mojo:240-241).",
       "conformance": {"note": "state_hash has no keyword to refuse; its refusal case is a missing state.m (Python's KeyError), in capi/tests/function_conformance_p1c.json."}
+    },
+    {
+      "name": "trainer_state_hash",
+      "python": "bindings/mojolearn/cross_vendor.py",
+      "doc": "SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.",
+      "signature": ["trainer"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 3, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "takes_estimator": true,
+      "arrays": [],
+      "params": [
+        {"name": "trainer", "type": "estimator", "family": "CROSS_VENDOR", "kinds": ["ParallelByteLanguageModelTrainer"], "fitted": "borrow", "required": true, "default": null, "pack": {"int": 0},
+         "kind_texts": ["ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted", ""],
+         "stage": "construct", "value": "estimator", "doc": "The trainer whose state is hashed (its session opens if it has not yet)."}
+      ],
+      "outputs": [
+        {"name": "sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The 64 lower-case hex digits (one TEXT value)."}
+      ],
+      "note": "lane old-python-core r2 F2: the old package's cross_vendor.trainer_state_hash (bindings/mojolearn/cross_vendor.py:60), the door's `trainer_hash` (bindings/cross_vendor_native_door.mojo:423-424: `_cross_vendor_trainer` :868-879, export_raw(rank=0, into=None), then `cross_vendor_state_hash` :234-251), as operation 3 of the cross_vendor entry (core/cross_vendor_fn_entry.mojo `_trainer_state_hash`): the trainer's handle in int 0, its kept export buffers, the one digest body `cross_vendor_state_digest`. A handle of another family or class is refused in the door's words by the entry (the reader's C53 refusal first for a state of another class). On the CPU library the session refuses in the trainer's by-design words ('no CPU implementation of the cooperative multi-GPU driver ...', core/cross_vendor_trainer_member.mojo `cross_trainer_open`), as the old CPU install did.",
+      "conformance": {"verify_none": "Its one argument is a ParallelByteLanguageModelTrainer, whose construction borrows a second state (a LanguageModelTrainer) that a function's verify make cannot reference (makes take no refs) and whose session exists on a GPU column only; the same export and digest are covered by the trainer's own lane (core/schema/cross_vendor.json ParallelByteLanguageModelTrainer conformance_verify, its fault arm core/sabotage/p1c2_trainer_lr_double.patch) and by state_hash's cases and fault arm (core/sabotage/p1c_state_hash_order.patch), the digest body this function calls."}
     }
   ]
 }

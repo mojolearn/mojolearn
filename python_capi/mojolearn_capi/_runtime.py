@@ -465,6 +465,11 @@ class UndefinedMetricWarning(UserWarning):
     """A metric is ill-defined for the given data (scikit-learn's warning of the same name)."""
 
 
+class DataConversionWarning(UserWarning):
+    """The input was converted to the form the method takes, for example a column-vector y raveled (scikit-learn's
+    warning of the same name)."""
+
+
 class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
     the core's full text."""
@@ -4534,9 +4539,10 @@ class _Estimator:
         named = named or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, _h, keep = named.c()
         steps = x.steps << X_STEPS_SHIFT  # MOJOLEARN_X_STEPS(t) for X of rank 3, 0 for a matrix
-        # (adapters3, wire6 W6-2: a partial step asks for its warnings by MOJOLEARN_CALL_NOTICES; a whole fit reads
-        # them after the fit, below, as before)
-        flags = (OP_PARTIAL_FIT | CALL_NOTICES if slot.op == OP_PARTIAL_FIT else 0) | steps
+        # (adapters3, wire6 W6-2: a partial step asks for its warnings by MOJOLEARN_CALL_NOTICES; lane old-python-core
+        # r2 F1: a whole fit asks too, for a column-vector y's DataConversionWarning, which the core raises for a fit of
+        # any family; a family that keeps fit notices reads them after the fit, below, as before)
+        flags = (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | CALL_NOTICES | steps
         out = None
         dst, dst_rows, dst_cols, dst_dtype = None, 0, 0, 0
         rc = 0
@@ -5669,6 +5675,10 @@ def _warning_class(category):
         return RuntimeWarning
     if category == 3:
         module = sys.modules.get("sklearn.exceptions")
+    if category == 4:
+        # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION, scikit-learn's class when imported)
+        module = sys.modules.get("sklearn.exceptions")
+        return getattr(module, "DataConversionWarning", DataConversionWarning)
         return getattr(module, "UndefinedMetricWarning", UndefinedMetricWarning)
     return UserWarning
 

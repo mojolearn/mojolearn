@@ -14,7 +14,12 @@ shard order fixed per element, dst resident). Same bits on every column. `fold_p
 `pair`: the fold of [total, shard] with no prefix. `state_hash(state)` is the door's `cross_vendor_state_hash`
 :234-251: SHA-256 over the raw bytes of state['parameters'], ['m'], ['v'] and ['flags'], in that order.
 
-THE OPERATIONS (the operation word): CV_FN_ORDERED_FOLD 0, CV_FN_FOLD_PAIR 1, CV_FN_STATE_HASH 2.
+`trainer_state_hash(trainer)` (lane old-python-core r2 F2; bindings/mojolearn/cross_vendor.py:60) is the door's
+`trainer_hash` (bindings/cross_vendor_native_door.mojo :423-424 over `_cross_vendor_trainer` :868-879): replica 0's
+raw state export (export_raw(rank=0): the session opened, no admission pass) hashed by the same `state_hash` body.
+
+THE OPERATIONS (the operation word): CV_FN_ORDERED_FOLD 0, CV_FN_FOLD_PAIR 1, CV_FN_STATE_HASH 2,
+CV_FN_TRAINER_STATE_HASH 3 (int 0: the trainer's C state handle).
 THE REQUEST (all words borrowed until return; core/function_call.mojo lends them):
   addresses (CV_FN_ADDRESSES 4):
     0 ordered_fold's `gradients`: an ARRAY LIST table (core/function_call.mojo, unnamed any_rank items: per item
@@ -52,17 +57,26 @@ from core.hotpath_device_run import ordered_fold_f32_device_run
 from core.sha256 import Sha256
 from core.result_store import ResultArray
 from core.fn_entry_kit import FN_F32, FN_SHAPE_WORDS, fn_item_bytes, field_bytes, field_vector, field_text, fields_mint
+from core.member_state_table import member_state_find
+from core.member_families import MEMBER_FAMILY_CROSS_VENDOR
+from core.cross_vendor_member import cross_vendor_slot
+from core.cross_vendor_trainer_member import CROSS_KIND_TRAINER, cross_trainer, cross_trainer_open
+from core.parallel_byte_native_run import parallel_session_export
 
 comptime CV_FN_ABI = "mojolearn.cross_vendor.functions.v1"
 comptime CV_FN_ORDERED_FOLD = 0
 comptime CV_FN_FOLD_PAIR = 1
 comptime CV_FN_STATE_HASH = 2
-comptime CV_FN_OPERATION_COUNT = 3
+comptime CV_FN_TRAINER_STATE_HASH = 3
+comptime CV_FN_OPERATION_COUNT = 4
 comptime CV_FN_ADDRESSES = 4
 comptime CV_FN_INTS = 20
 comptime CV_FN_FLOATS = 0
 #: The operation list a later tool reads to generate adapters (code, public name, the float words' parameters).
-comptime CV_FN_OPERATIONS = "0 cross_vendor.ordered_fold -; 1 cross_vendor.fold_pair -; 2 cross_vendor.state_hash -"
+comptime CV_FN_OPERATIONS = "0 cross_vendor.ordered_fold -; 1 cross_vendor.fold_pair -; 2 cross_vendor.state_hash -; 3 cross_vendor.trainer_state_hash -"
+#: the door's refusal of anything but a ParallelByteLanguageModelTrainer (bindings/cross_vendor_native_door.mojo:873;
+#: its unprefixed door error is a ValueError)
+comptime _TRAINER_TEXT = "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted"
 
 # address slots
 comptime _A_LIST = 0
@@ -212,6 +226,43 @@ def _state_hash(a: _IntP) raises -> Int:
     return fields_mint(fields^)
 
 
+def _trainer_state_hash(q: _IntP) raises -> Int:
+    """trainer_state_hash(trainer): the door's `trainer_hash` (module note). The trainer's C handle is resolved once
+    (the C state table, then the family's store); replica 0 is exported into the cell's kept export buffers (the ones
+    export_raw without `into` writes; sized once per trainer) after the session is opened, then the four buffers'
+    raw bytes go through `cross_vendor_state_digest` in the digest's order. Once per call; nothing per element."""
+    var handle = q[0]
+    if handle <= 0:
+        raise Error(_TRAINER_TEXT)
+    var entry = member_state_find(handle)
+    if entry[].family != MEMBER_FAMILY_CROSS_VENDOR:
+        raise Error(_TRAINER_TEXT)
+    var slot = cross_vendor_slot(entry[].state, False)
+    if slot[].kind != CROSS_KIND_TRAINER:
+        raise Error(_TRAINER_TEXT)
+    var c = cross_trainer(slot[].cell)
+    var n = c[].session.n_total
+    var nt = c[].session.n_tensors
+    if len(c[].export_p) != n:
+        c[].export_p = List[Float32](length=n, fill=0.0)
+    if len(c[].export_m) != n:
+        c[].export_m = List[Float32](length=n, fill=0.0)
+    if len(c[].export_v) != n:
+        c[].export_v = List[Float32](length=n, fill=0.0)
+    if len(c[].export_flags) != nt:
+        c[].export_flags = List[Int32](length=nt, fill=0)
+    var targets: List[Int] = [Int(c[].export_p.unsafe_ptr()), Int(c[].export_m.unsafe_ptr()),
+                              Int(c[].export_v.unsafe_ptr()), Int(c[].export_flags.unsafe_ptr())]
+    cross_trainer_open(c)
+    parallel_session_export(c[].session, 0, False, targets)
+    var bytes: List[Int] = [n * 4, n * 4, n * 4, nt * 4]
+    var digest = cross_vendor_state_digest(targets, bytes)
+    var fields = List[ResultArray]()
+    var values: List[String] = [digest]
+    fields.append(field_text("sha256", values))
+    return fields_mint(fields^)
+
+
 def cross_vendor_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                              result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The cross-vendor functions (module note); answers the minted RESULT in the result word."""
@@ -227,6 +278,8 @@ def cross_vendor_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             minted = _fold(a, q, True)
         elif operation == CV_FN_STATE_HASH:
             minted = _state_hash(a)
+        elif operation == CV_FN_TRAINER_STATE_HASH:
+            minted = _trainer_state_hash(q)
         else:
             raise Error("RuntimeError: unknown cross_vendor function " + String(operation))
         _IntP(unsafe_from_address=result)[] = minted
