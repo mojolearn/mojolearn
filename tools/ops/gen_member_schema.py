@@ -784,7 +784,7 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # (with "item_types": the Python type of each element, cycled: ["int", "float"] fit_loop_, ["int"]
                   # a kernel_size, ["bool"]; "rows": true one container per row) and the dict's keys ("keys_from": the
                   # attribute whose values key each item: CauseSpecificCoxFitter.fitters_ by causes_)
-                  "container", "item_types", "container_rows", "keys_from", "csr_shape",
+                  "container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys",
                   # lane parity-wiring (parity-large-c W5): the export block whose float64 words are the attribute's
                   # FULL shape for this state (SchemaAttribute.shape_block; up to MOJOLEARN_SHAPE_MAX 8 extents, read
                   # with mojolearn_estimator_attribute_shape_n)
@@ -797,7 +797,13 @@ RANK3_KINDS = {"lead_word": 1, "middle_pow2_of": 2}
 CONTAINERS = ("tuple", "list", "dict",
               # round 2 (parity-main G03 W2): a 3-item list attribute (indptr, indices, data) presented as a CSR record
               # of shape "csr_shape" ([an attribute or "rows", an attribute or "rows"])
-              "csr")
+              "csr",
+              # lane wiring-core (Python presentations; Julia / R and the typed languages keep the read): "records" a
+              # list of dicts over "item_keys" per row (G02 W4 last_shards_), "named" a list read's items as a dict
+              # over "item_keys" (G12 W6 MCMC.last_state), "ragged" a tuple of tuples cut by the ends attribute
+              # "keys_from" (G07 W1 parameter_shapes), "labels_dict" {label: the read} over the labels attribute
+              # "keys_from", the first label left out for two labels (G19 W3 LogisticRegressionCV.scores_)
+              "records", "named", "ragged", "labels_dict")
 ITEM_TYPES = ("int", "float", "bool", "str")
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
@@ -3294,8 +3300,17 @@ def check_attribute(e, a, where):
             problem(w, "container csr goes with a 3-item \"list\" and csr_shape [attribute or \"rows\", twice]")
     if "keys_from" in a:
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
-        if a.get("container") != "dict" or a["keys_from"] not in names:
-            problem(w, "keys_from names another attribute, with container \"dict\"")
+        if a.get("container") not in ("dict", "ragged", "labels_dict") or a["keys_from"] not in names:
+            problem(w, "keys_from names another attribute, with container \"dict\" (its keys), \"ragged\" (the "
+                       "items' ends) or \"labels_dict\" (the labels)")
+    if a.get("container") in ("ragged", "labels_dict") and "keys_from" not in a:
+        problem(w, "container %s goes with keys_from" % a["container"])
+    # lane wiring-core: "records" (one dict per row of the read over these field names: ParallelQueries.last_shards_)
+    # and "named" (a list read's items as a dict over these names: MCMC.last_state) take "item_keys"
+    if (a.get("container") in ("records", "named")) != ("item_keys" in a) or ("item_keys" in a and (
+            not isinstance(a["item_keys"], list) or not a["item_keys"]
+            or not all(isinstance(k, str) and k for k in a["item_keys"]))):
+        problem(w, "item_keys (a nonempty list of names) goes with container records / named")
     for key in ("none", "text_block", "dtype_from_block", "positions", "self", "python_method"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
@@ -6424,7 +6439,7 @@ def manifest_estimators(estimators):
                 attr["none_negative"] = True
             # lane parity-wiring (wave 3): the container a language presents the read in (plan.py `container_of`);
             # the core's presented forms (present bits, rank3) need no manifest word: the form is the core's answer
-            for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape"):
+            for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys"):
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
             entry["attributes"].append(attr)

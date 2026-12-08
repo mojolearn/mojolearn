@@ -417,7 +417,12 @@ def attribute_answer(a):
 #: Julia a Tuple / Vector / Dict, R a list; MATLAB, Go, C++, Rust, Lean and Mojo keep the array the core answers
 #: (their array IS the language's sequence of scalars; a dict keyed by another attribute is a map in each, built from
 #: the two reads). The adapter computes nothing: the core's words, element by element in the stated type.
-CONTAINERS = ("tuple", "list", "dict", "csr")
+CONTAINERS = ("tuple", "list", "dict", "csr",
+              # lane wiring-core: Python presentations only ("records", "named", "ragged", "labels_dict": see
+              # gen_member_schema.py CONTAINERS); every other language keeps the read (LANGUAGE_CONTAINERS)
+              "records", "named", "ragged", "labels_dict")
+#: lane wiring-core: the containers Julia and R render; any other container_form is Python's, the read kept as is
+LANGUAGE_CONTAINERS = ("tuple", "list", "dict", "csr")
 
 
 def container_of(x):
@@ -430,7 +435,9 @@ def container_of(x):
     return {"container": c if c in CONTAINERS else "list", "item_types": list(x.get("item_types") or []),
             "rows": bool(x.get("container_rows")), "keys_from": x.get("keys_from"), "split_by": x.get("split_by"),
             # (round 2) a "csr" record's shape sources ([attribute or "rows"] x 2), else []
-            "csr_shape": list(x.get("csr_shape") or [])}
+            "csr_shape": list(x.get("csr_shape") or []),
+            # (lane wiring-core) a "records" / "named" container's names, else []
+            "item_keys": list(x.get("item_keys") or [])}
 
 
 def sparse_array(a):

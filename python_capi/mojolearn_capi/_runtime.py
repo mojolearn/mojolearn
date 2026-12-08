@@ -2872,14 +2872,43 @@ def _split_by(flat, lengths, minus=0, ends=False):
     return out
 
 
+def _contain_more(value, container, item_types, item_keys, keys):
+    """Lane wiring-core: the Python-only containers (layout only, nothing computed): "records" one dict per row over
+    `item_keys` (ParallelQueries.last_shards_: Python ints); "named" a list read's items as a dict over `item_keys`
+    (MCMC.last_state); "ragged" a tuple of tuples of the read cut by the ends read `keys` (parameter_shapes);
+    "labels_dict" {label: the read} over the labels `keys`, the first left out for two labels (scores_). None stays."""
+    if value is None:
+        return None
+    casts = [_ITEM_TYPES[t] for t in item_types] or [int]
+    if container == "records":
+        rows = value.tolist() if hasattr(value, "tolist") else list(value)
+        if rows and not isinstance(rows[0], list):
+            rows = [rows]
+        return [{k: casts[j % len(casts)](x) for j, (k, x) in enumerate(zip(item_keys, row))} for row in rows]
+    if container == "named":
+        return dict(zip(item_keys, list(value)))
+    if container == "ragged":
+        flat = value.reshape(-1).tolist() if hasattr(value, "reshape") else list(value)
+        out, at = [], 0
+        for end in (keys.reshape(-1).tolist() if hasattr(keys, "reshape") else list(keys)):
+            out.append(tuple(casts[0](x) for x in flat[at:int(end)]))
+            at = int(end)
+        return tuple(out)
+    labels = keys.tolist() if hasattr(keys, "tolist") else list(keys)
+    if len(labels) == 2:
+        labels = labels[1:]
+    return {label: value for label in labels}
+
+
 class _Contained:
     """A fitted attribute presented in the plan's container (`_contain`), over the attribute's own descriptor `inner`:
     the inner read (cached in the instance dict by it), then the container, cached in its place. Once per read."""
 
-    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None, csr_shape=()):
+    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None, csr_shape=(), item_keys=()):
         self.name = name
         self.inner = inner
         self.csr_shape = tuple(csr_shape)  # (round 2) a "csr" record's shape sources
+        self.item_keys = tuple(item_keys)  # (lane wiring-core) a "records" / "named" container's names
         self.container = container
         self.item_types = tuple(item_types)
         self.rows = rows
@@ -2906,6 +2935,8 @@ class _Contained:
             indptr, indices, data = value[0], value[1], value[2]
             dims = tuple(len(indptr) - 1 if s == "rows" else int(getattr(obj, s)) for s in self.csr_shape)
             shaped = types.SimpleNamespace(indptr=indptr, indices=indices, data=data, shape=dims, format="csr")
+        elif self.container in ("records", "named", "ragged", "labels_dict"):
+            shaped = _contain_more(value, self.container, self.item_types, self.item_keys, keys)
         else:
             shaped = _contain(value, self.container, self.item_types, self.rows, keys)
         if obj.__dict__.get(self.name) is value:

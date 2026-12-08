@@ -97,7 +97,8 @@
         {"name": "profile", "block": "FAMILY+19", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The name of the training profile this shape selects."},
         {"name": "parameter_names", "block": "FAMILY+22", "text_block": true, "shape": "[t]", "dtype": "text", "doc": "The name of every parameter tensor, in packing order."},
         {"name": "offsets", "block": "FAMILY+29", "shape": "[t]", "dtype": "I64", "doc": "Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).", "note": "parity-main G07: origin/main's offsets ends with the total (python/mojolearn/_byte_lm_config.py:122); the member's own block (training/byte_lm_member.mojo LM_B_OFFSETS_ATTR), parameter_registry's offsets column (FAMILY+23) stays the per-tensor starts. Was FAMILY+23 (the starts only), undecided."},
-        {"name": "parameter_shapes", "block": "FAMILY+25", "shape": "[s]", "dtype": "I64", "doc": "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends)."}
+        {"name": "parameter_shapes", "block": "FAMILY+25", "shape": "[s]", "dtype": "I64", "container": "ragged", "keys_from": "_parameter_shape_ends", "item_types": ["int"], "doc": "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor)."},
+        {"name": "_parameter_shape_ends", "block": "FAMILY+26", "shape": "[p]", "dtype": "I64", "doc": "Where each tensor's dimensions end in parameter_shapes.", "note": "lane wiring-core (parity-main G07 W1): the ends Python's parameter_shapes tuple is cut by (a private name: Python has no such attribute)"}
       ]
     },
     {

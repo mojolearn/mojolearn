@@ -839,7 +839,7 @@ def constructor(e):
             answers.append("%s => (:param,)" % jl_string(a["name"]))
         elif form == "dict_keys":
             answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
-        elif a.get("container_form"):
+        elif a.get("container_form") and a["container_form"]["container"] in plan.LANGUAGE_CONTAINERS:
             # lane parity-wiring (plan.container_of): a Tuple / Vector / Dict of the read (runtime `_contain`)
             cf = a["container_form"]
             answers.append("%s => (:container, %s, String[%s], %s, %s)" % (

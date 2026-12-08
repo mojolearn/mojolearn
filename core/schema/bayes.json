@@ -189,6 +189,7 @@
       ],
       "attributes": [
         {"name": "last_state", "block": "FAMILY+20", "list": {"count": 3, "dtypes": ["F32", "F32", "F32"]}, "shape": "[c,d]", "dtype": "F32",
+         "container": "named", "item_keys": ["z", "step_size", "inverse_mass_matrix"],
          "note": "Python's dict {'z', 'step_size', 'inverse_mass_matrix'} as a list of its three arrays in that order (items FAMILY+20, +21, +22; step_size is 1 x num_chains)", "doc": "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params)."}
       ]
     },

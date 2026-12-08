@@ -814,7 +814,7 @@ def attribute_forms(e):
         elif form == "dict_keys":
             answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
                 json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
-        elif a.get("container_form"):
+        elif a.get("container_form") and a["container_form"]["container"] in plan.LANGUAGE_CONTAINERS:
             # lane parity-wiring (plan.container_of): an R list of the read (model.R `.ml_contain`)
             cf = a["container_form"]
             answers.append("%s = list(form = \"container\", container = %s, item_types = list(%s), rows = %s%s)" % (
