@@ -79,6 +79,13 @@ from core.member_host_door import (
 # ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
 from core.member_host_params import member_host_param_value, member_host_set_params
 from core.member_host_params import member_host_apply_pending, member_host_pending_drop
+from core.member_meta_archive import meta_state_bytes, meta_state_load
+from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
+
+# ABI 14 (lane wire5-gen): the C API version a state blob records (capi/capi_abi.mojo CAPI_ABI_VERSION; the Mojo API
+# links the core, not the C library, so the number is restated here: tools/ops/check_capi_header.py's MOVE_DEFINES
+# pins the header's to the same 14)
+comptime MOJO_API_STATE_ABI = 14
 # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
@@ -944,6 +951,22 @@ struct Member(Movable):
         """The model file's bytes of this fitted state made by name (core/archive_member_entry.mojo
         `archive_model_save`: the file the Python package's save writes; the C API's mojolearn_model_save)."""
         return archive_model_save(self.plan, self.record, self.state)
+
+    def state_save(self) raises -> List[UInt8]:
+        """ABI 14 (lane wire5-gen; core-state row 15): THE STATE BLOB of this state made by name, fitted or not
+        (core/member_meta_archive.mojo `meta_state_bytes`; the C API's mojolearn_state_save): the one saved-state form
+        of every language. `Member.state_load` makes it again."""
+        return meta_state_bytes(self.plan, self.record, self.state, MOJO_API_STATE_ABI)
+
+    @staticmethod
+    def state_load(bytes: List[UInt8], expected: String) raises -> Member:
+        """ABI 14 (core-state row 15): the Member a state blob holds (`meta_state_load`; the C API's
+        mojolearn_state_load): `expected` the class restored into ("" any); another class or another library build
+        refused in the core's words."""
+        var made = meta_state_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes),
+                                   ARCHIVE_DEVICE_DEFAULT, expected, MOJO_API_STATE_ABI)
+        _ = len(bytes)  # read by the load above: alive past it (AGENTS.md part 6)
+        return Member(made^)
 
     # ---- ABI 10 (lane A3-R): the C API's new entries, on the same core functions
 
