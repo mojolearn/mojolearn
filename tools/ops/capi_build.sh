@@ -4,7 +4,7 @@
 # tools/ops/core_only_build.sh; one library per column and mode: lane CAPI-DEVICES, ABI 7).
 #
 #   tools/ops/capi_build.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast] [--print-flags]
-#                           [--compile-check] [--no-generate]
+#                           [--compile-check] [--no-generate] [--define NAME[=VALUE]]... [--out-dir DIR]
 #
 #   target host (default): the CPU column, identical only (-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1),
 #       build/capi/libmojolearn_core.{dylib,so}
@@ -41,14 +41,26 @@ print_flags=0
 # tools/ops/capi_release_build_job.sh, builds every column at once in ONE tree: two builds writing the same generated
 # file at the same moment could stage a half-written one)
 generate=1
+# --define NAME[=VALUE] (repeatable) and --out-dir DIR (lane old-python-tools, 2026-12-08): an experiment arm of the C
+# library (AGENTS.md "Experiments": every experiment is a -D MOJOLEARN_<AREA>_FAST_<NAME> define, measured by an A/B):
+# the arm's defines are added to the column's flags and its library is written to DIR (default build/capi), so two
+# arms of one column and mode never overwrite each other. An adapter loads it with MOJOLEARN_LIB_DIR=DIR.
+extra_defines=""
+out_dir=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
         --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
+        --define)
+            d=${2:?--define needs NAME or NAME=VALUE}
+            case "$d" in [A-Za-z_]*) ;; *) echo "capi_build: --define '$d' is not a define name" >&2; exit 2 ;; esac
+            case "$d" in *[!A-Za-z0-9_=.-]*) echo "capi_build: --define '$d' holds a character a define cannot" >&2; exit 2 ;; esac
+            extra_defines="$extra_defines -D $d"; shift 2 ;;
+        --out-dir) out_dir=${2:?--out-dir needs a directory}; shift 2 ;;
         --compile-check) check=1; shift ;;
         --print-flags) print_flags=1; shift ;;
         --no-generate) generate=0; shift ;;
-        *) echo "capi_build: unknown argument '$1' (--target T --mode M)" >&2; exit 2 ;;
+        *) echo "capi_build: unknown argument '$1' (--target T --mode M [--define D]... [--out-dir DIR])" >&2; exit 2 ;;
     esac
 done
 case "$mode" in identical|fast) ;; *) echo "capi_build: --mode is identical or fast, got '$mode'" >&2; exit 2 ;; esac
@@ -94,11 +106,18 @@ fi
 if [ "$target" != host ] && [ "$mode" = identical ]; then
     flags="$flags -D MOJOLEARN_NUMERIC_IDENTICAL=1"
 fi
+flags="$flags$extra_defines"
 if [ "$print_flags" = 1 ]; then
     printf '%s\n' "$flags"
     exit 0
 fi
-out="$PWD/build/capi/$name.$ext"
+if [ -n "$out_dir" ]; then
+    mkdir -p "$out_dir"
+    out_dir=$(cd "$out_dir" && pwd)
+else
+    out_dir="$PWD/build/capi"
+fi
+out="$out_dir/$name.$ext"
 # The generated sources the closure imports, written before staging (lanes lm3 / lm3b, wired by wire-gen2): the
 # Unicode class and NFC tables of the tokenizers (gitignored, from the pinned unicodedata; tools/generated_sources.py
 # proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
@@ -125,7 +144,7 @@ for p in paths:
     shutil.copy2(p, dest / rel)
 print("capi_build: staged %d files; no adapter and no Python import in the closure" % len(paths))
 PY
-mkdir -p build/capi
+mkdir -p "$out_dir"
 echo "capi_build: $target $mode -> $out (flags: $flags; 1 unit, ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s))"
 # ONE COMPILER THREAD (-j 1) BY DEFAULT (2026-12-06). Built with all threads (mojo build's default), this library
 # came out with WRONG CONSTANTS in if-chains: x_decomp `xd_schema` answered other operations' rows, core
