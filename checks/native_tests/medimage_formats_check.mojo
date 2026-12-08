@@ -139,6 +139,9 @@ def test_nifti_mask_write_gzip() raises:
     var out_path = _base("labels.nii.gz")
     mi_write_labels(Int(as_i32.unsafe_ptr()), 2, v.shape, v.header, v.affine, v.spacing, v.order, v.voxel_shape,
                     out_path, String("uint8"))
+    # lane native-fix (2026-12-08): the labels named after the writer reads them by address (freed at their last
+    # named use: the written file held freed words at de88929710)
+    _ = len(as_i32)
     var g = nifti_open(out_path)
     var w = nifti_volume(g, 2, False)
     _require(w.dtype_name == "uint8" and w.shape[0] == 2 and w.shape[1] == 2 and w.shape[2] == 3,
@@ -323,6 +326,7 @@ def test_dicom_series_read_write() raises:
     var target = mi_join(root, "out")
     var written = dicom_write(Int(labels.unsafe_ptr()), 2, shape, v.files, v.voxel_shape, target,
                               String("Mojolearn segmentation"))
+    _ = len(labels)  # lane native-fix: named after the writer reads it by address (freed at its last named use)
     _require(len(written) == 2, "one file per slice")
     var w = dicom_open(written[0])
     _require(dicom_us(w, T_ROWS, 0) == 2 and dicom_us(w, T_COLUMNS, 0) == 3 and dicom_us(w, T_BITS_ALLOCATED, 0) == 16,
@@ -579,6 +583,7 @@ def test_write_scaling() raises:
     var shift_path = _base("shift.nii")
     mi_write_labels(Int(shifted.unsafe_ptr()), 2, shape, v.header, v.affine, v.spacing, v.order, v.voxel_shape,
                     shift_path, String("uint8"))
+    _ = len(shifted)  # lane native-fix: named after the writer reads it by address (freed at its last named use)
     var g = nifti_open(shift_path)
     _require(mi_f32(g.head, 112, False) == 1.0 and mi_f32(g.head, 116, False) == 1000.0,
              "nibabel stores labels 1000 .. 1011 in uint8 as an intercept of 1000")
@@ -640,6 +645,7 @@ def test_dicom_rle_deflated() raises:
     var target = mi_join(root, "out")
     var written = dicom_write(Int(labels.unsafe_ptr()), 2, shape, dv.files, dv.voxel_shape, target,
                               String("Mojolearn segmentation"))
+    _ = len(labels)  # lane native-fix: named after the writer reads it by address (freed at its last named use)
     var w = dicom_open(written[0])
     _require(w.ts == "1.2.840.10008.1.2.1.99", "a Deflated source is written deflated")
     var again = dicom_series(written)
@@ -919,6 +925,7 @@ def test_dicom_jpeg_series() raises:
     var target = mi_join(root, "out")
     var written = dicom_write(Int(labels.unsafe_ptr()), 2, shape, v.files, v.voxel_shape, target,
                               String("Mojolearn segmentation"))
+    _ = len(labels)  # lane native-fix: named after the writer reads it by address (freed at its last named use)
     var w = dicom_open(written[0])
     _require(w.ts == "1.2.840.10008.1.2.1", "a JPEG source is written Explicit VR Little Endian")
     var again = dicom_series(written)
