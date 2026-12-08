@@ -1125,6 +1125,17 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     var grid = Int(p[7])
     var explicit = p[8] != 0.0
     var ratios = Int(p[9])
+    # parity-main G19: the l1_ratios (a list the schema now packs too) and the alpha count, in origin/main's door
+    # words (bindings/x_linear_cv_unpack.mojo:455-459 each l1_ratio in (0, 1]; :493-494 at least one alpha), once per
+    # fit over the user's few ratios (a scalar l1_ratio was checked by the schema already; this compare is per fit)
+    if ratios < 1:
+        raise Error("mojolearn " + estimator + ": l1_ratio must be in (0, 1]")
+    for i in range(ratios):  # driver-loop: over the l1_ratio grid (model structure)
+        var r = p[10 + i]
+        if not (r > 0.0 and r <= 1.0):
+            raise Error("mojolearn " + estimator + ": l1_ratio must be in (0, 1]")
+    if grid < 1:
+        raise Error("mojolearn " + estimator + ": at least one alpha is required")
     var given = call[].weights.rows > 0
     if given:
         _dense(call[].weights, "sample_weight", estimator)
