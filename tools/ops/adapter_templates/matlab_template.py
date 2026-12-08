@@ -632,8 +632,8 @@ def container_spec(cf, split_minus=0, split_ends=None):
     whose values key a dict, a CSR record's two shape sources, the output whose lengths cut a flat output (and what each
     length counts beyond its item: the output's "split_minus"; round 2: 'split_ends' 1 / 2 when that output holds each
     item's end or CSR offsets, written only then)."""
-    if not cf:
-        return "[]"
+    if not cf or cf["container"] == "rows_tuple":
+        return "[]"  # (lane wiring-rows: "rows_tuple" is Python's tuple of row arrays; MATLAB keeps the shaped read)
     marks = SPLIT_MARKS.get(split_ends, 0)
     return ("struct('container', %s, 'types', {%s}, 'rows', %s, 'keys_from', %s, 'csr_shape', {%s}, 'split_by', %s, "
             "'split_minus', %d%s)" % (

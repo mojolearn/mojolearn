@@ -843,6 +843,8 @@ def container_attribute_text(a, cf, doc):
     a CSRRecord. Each element converted once to its stated type; nothing computed."""
     name, key = a["name"], json.dumps(a["name"])
     types = list(cf["item_types"])
+    if cf["container"] == "rows_tuple":
+        return None  # (lane wiring-rows: Python's tuple of row arrays; Mojo keeps the attribute's own shaped read)
     if cf["container"] == "csr":
         shape = ", ".join(json.dumps(s) for s in cf["csr_shape"])
         return ["    def %s(self) raises -> CSRRecord:" % name,

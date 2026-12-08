@@ -834,8 +834,11 @@ CONTAINERS = ("tuple", "list", "dict",
               # over "item_keys" (G12 W6 MCMC.last_state), "ragged" a tuple of tuples cut by the ends attribute
               # "keys_from" (G07 W1 parameter_shapes), "labels_dict" {label: the read} over the labels attribute
               # "keys_from", the first label left out for two labels (G19 W3 LogisticRegressionCV.scores_)
-              "records", "named", "ragged", "labels_dict")
-ITEM_TYPES = ("int", "float", "bool", "str")
+              "records", "named", "ragged", "labels_dict",
+              # lane wiring-rows (Python presentation; G12 W5 BayesianGaussianMixture weight_concentration_): a rank-2
+              # read as a tuple of its row arrays (the 'dirichlet_process' pair), any other rank the read as it is
+              "rows_tuple")
+ITEM_TYPES =("int", "float", "bool", "str")
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
 # ab450870a9. AGENTS.md "remove what a change made unnecessary".)

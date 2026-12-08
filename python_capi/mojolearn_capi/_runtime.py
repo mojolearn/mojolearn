@@ -3205,6 +3205,10 @@ class _Contained:
             shaped = types.SimpleNamespace(indptr=indptr, indices=indices, data=data, shape=dims, format="csr")
         elif self.container in ("records", "named", "ragged", "labels_dict"):
             shaped = _contain_more(value, self.container, self.item_types, self.item_keys, keys)
+        elif self.container == "rows_tuple":
+            # lane wiring-rows (parity-main G12 W5): a rank-2 read as the tuple of its row arrays (BayesianGaussian-
+            # Mixture weight_concentration_ for 'dirichlet_process'), any other rank as read; views, no copy
+            shaped = tuple(value) if getattr(value, "ndim", 1) == 2 else value
         else:
             shaped = _contain(value, self.container, self.item_types, self.rows, keys)
         if obj.__dict__.get(self.name) is value:

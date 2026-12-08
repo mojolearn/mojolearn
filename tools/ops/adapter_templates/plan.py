@@ -423,7 +423,9 @@ def attribute_answer(a):
 CONTAINERS = ("tuple", "list", "dict", "csr",
               # lane wiring-core: Python presentations only ("records", "named", "ragged", "labels_dict": see
               # gen_member_schema.py CONTAINERS); every other language keeps the read (LANGUAGE_CONTAINERS)
-              "records", "named", "ragged", "labels_dict")
+              "records", "named", "ragged", "labels_dict",
+              # lane wiring-rows: Python's tuple of a rank-2 read's row arrays (G12 W5 weight_concentration_)
+              "rows_tuple")
 #: lane wiring-core: the containers Julia and R render; any other container_form is Python's, the read kept as is
 LANGUAGE_CONTAINERS = ("tuple", "list", "dict", "csr")
 

@@ -630,6 +630,8 @@ def attribute_container(cf, expr):
             dims.append("Option.none" if s == "rows" else
                         "(Runtime.natOf (← Runtime.attr m.model %s 0))" % lean_string(s))
         return "Runtime.csrRecord %s %s (%s)" % (dims[0], dims[1], expr)
+    if cf["container"] == "rows_tuple":
+        return expr  # (lane wiring-rows: Python's tuple of row arrays; Lean keeps the read, its shape the core's)
     return contained(cf, expr)
 
 

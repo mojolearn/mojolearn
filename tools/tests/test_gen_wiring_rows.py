@@ -187,3 +187,24 @@ def test_g11_w7_state_arrays_carry_their_shape_blocks():
             assert a["shape_block"] == "FAMILY+%d" % (96 + k)
     member = (ROOT / "mamba" / "nn_block_member.mojo").read_text()
     assert "comptime NNB_BLOCK_STATE_SHAPE = 96" in member and "def _state_piece_shape(" in member
+
+
+# ---- G12 W5: BayesianGaussianMixture attributes in their covariance_type / prior type's rank
+
+
+def test_g12_w5_bgm_ranks_follow_the_types():
+    bgm = _estimator(_schema("xcluster.json"), "BayesianGaussianMixture")
+    attrs = {a["name"]: a for a in bgm["attributes"]}
+    assert attrs["covariances_"]["shape_by_word"] == {"at": 2, "shapes": ["[k,d,d]", "[d,d]", "[k,d]", "[k]"]}
+    assert attrs["degrees_of_freedom_"]["shape_by_word"]["shapes"][1] == "scalar"
+    assert attrs["covariance_prior_"]["shape_by_word"]["shapes"][3] == "scalar"
+    assert attrs["weight_concentration_"]["shape_by_word"] == {"at": 4, "shapes": ["[k]", "[2,k]"]}
+    assert attrs["weight_concentration_"]["container"] == "rows_tuple"
+    assert "rows_tuple" in gen.CONTAINERS
+    from adapter_templates import plan
+    assert "rows_tuple" in plan.CONTAINERS and "rows_tuple" not in plan.LANGUAGE_CONTAINERS
+    for name in ("covariances_", "precisions_cholesky_", "degrees_of_freedom_", "covariance_prior_",
+                 "weight_concentration_"):
+        del gen._PROBLEMS[:]
+        gen.check_attribute(bgm, attrs[name], "T " + name) if hasattr(gen, "check_attribute") else None
+        assert not gen._PROBLEMS, (name, gen._PROBLEMS)
