@@ -41,10 +41,11 @@ def test_every_covered_name_is_in_the_gate_smoke(coverage):
 
 def test_not_measured_and_indirect_rows_are_live(coverage):
     rows, _ = coverage
-    # every n/a pattern names at least one public name, so a renamed API cannot hide behind a dead row
+    # every n/a pattern names at least one public name, so a renamed API cannot hide behind a dead row (both tables:
+    # since 2026-12-08 the C library's names are the one inventory, so API_NOT_MEASURED is held to it too)
     names = list(rows)
     import fnmatch
-    for pattern, _why in MC.NOT_MEASURED:
+    for pattern, _why in MC.NOT_MEASURED + MC.API_NOT_MEASURED:
         assert any(fnmatch.fnmatchcase(n, pattern) for n in names), pattern
     plan = {"%s/%s" % (r["family"], r["lane"]) for r in B.plan_races("nvidia", ["identical"])}
     for name, (lane, why) in MC.INDIRECT.items():
@@ -142,6 +143,11 @@ def test_api_inventory_lists_the_c_library_names():
         assert n in rows, n
     assert names.resolve("signal.lfilter") == "mojolearn.signal.lfilter"
     assert names.resolve("training.AdamW") == "mojolearn.AdamW"      # a module-qualified token by its unique tail
+    # one function served under two paths (same name, doc and signature) is one row; either spelling resolves to it
+    assert "mojolearn.uplift_curve" not in rows and "mojolearn.pharmacometrics.expm" not in rows
+    assert names.resolve("uplift_curve") == names.resolve("causal.uplift_curve") == "mojolearn.causal.uplift_curve"
+    assert names.resolve("pharmacometrics.expm") == "mojolearn.linalg.expm"
+    assert "mojolearn.matmul" in rows and "mojolearn.linalg.matmul" in rows      # different docs: two rows
     assert MC.not_measured("mojolearn.verify_report", api=True)
 
 
