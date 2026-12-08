@@ -288,8 +288,26 @@ static void verify_coverage(void) {
                 printf("capi_smoke: verify coverage no lane %s %s: %s\n", kind[i] ? "function" : "estimator",
                        verify_text_at(names, name_bytes, i), why);
         }
-        CHECK(lanes == mojolearn_verify_count(), "the coverage listing marks %lld lanes, the verify has %lld",
-              (long long)lanes, (long long)mojolearn_verify_count());
+        /* (rt-classical) the lanes BY CONSTRUCTION: each row's lane count ("lanes": its name or a dotted name under
+           it) plus the lanes named after no row ("unlisted") is the verify's lane count; the 0 / 1 "lane" flags count
+           rows, which an estimator with several lanes made 806 against 856 */
+        int64_t n_lanes = 0, n_unlisted = 0, row_lanes = 0;
+        int64_t *per_row = verify_ints(result, "lanes", &n_lanes);
+        int64_t *unlisted = verify_ints(result, "unlisted", &n_unlisted);
+        CHECK(per_row && unlisted && n_lanes == n_name && n_unlisted == 1, "the coverage listing's lanes / unlisted: %s",
+              last_error());
+        if (per_row && unlisted && n_lanes == n_name && n_unlisted == 1) {
+            for (int64_t i = 0; i < n_name; i++) {
+                row_lanes += per_row[i];
+                CHECK((per_row[i] > 0) == (has_lane[i] != 0), "coverage row %s: %lld lanes, lane flag %lld",
+                      verify_text_at(names, name_bytes, i), (long long)per_row[i], (long long)has_lane[i]);
+            }
+            CHECK(row_lanes + unlisted[0] == mojolearn_verify_count(), "the coverage listing gives %lld lanes to rows "
+                  "and %lld to none, the verify has %lld", (long long)row_lanes, (long long)unlisted[0],
+                  (long long)mojolearn_verify_count());
+        }
+        free(per_row);
+        free(unlisted);
         printf("capi_smoke: verify coverage %lld rows: %lld with a lane (%lld estimators, %lld functions), %lld with a "
                "fixture, %lld with a digest, %lld with a reference\n", (long long)n_name, (long long)lanes,
                (long long)lanes_kind[0], (long long)lanes_kind[1], (long long)fixtures, (long long)digests,
