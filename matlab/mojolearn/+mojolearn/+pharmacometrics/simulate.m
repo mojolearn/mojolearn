@@ -18,7 +18,7 @@ function varargout = simulate(varargin)
 %     modeled_rate: an array (F32), optional.
 %     modeled_duration: an array (F32), optional.
 %     initial: an array (F32), optional.
-%     model: 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (read by the entry) (str, default "linear").
+%     model: 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (str, default "linear").
 %     route: 'iv' or 'oral' (three-compartment models) (str, default "iv").
 %     terms: The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's () (list, default null).
 %     method: 'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method (str|None, default null).
@@ -26,7 +26,7 @@ function varargout = simulate(varargin)
 %     atol: Absolute tolerance, non-negative (float, default 1e-06).
 %     max_step: The largest step, positive (Python's default float('inf')) (float, default Inf).
 %     first_step: The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind) (float|None, default null).
-%     dense_output: Python's bool() of the value (bool, default true).
+%     dense_output: Read as a truth value (bool, default true).
 %     max_steps: The most integration steps, positive (int, default 100000).
 %     ss_rtol: Steady-state relative tolerance (float, default 1e-06).
 %     ss_atol: Steady-state absolute tolerance (float, default 1e-09).

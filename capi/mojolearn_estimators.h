@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 433
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 807385705447266470LL
+#define MOJOLEARN_SCHEMA_HASH 61188136920747874LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -7045,7 +7045,7 @@
  *   resident                   number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
- *   amsgrad                    refuse_unless_default  construct default null
+ *   amsgrad                    number                 construct default null
  *   foreach                    refuse_unless_default  construct default null
  *   fused                      refuse_unless_default  construct default null
  *   capturable                 refuse_unless_default  construct default null
@@ -7109,7 +7109,7 @@
  *   resident                   number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
- *   amsgrad                    refuse_unless_default  construct default null
+ *   amsgrad                    number                 construct default null
  *   foreach                    refuse_unless_default  construct default null
  *   fused                      refuse_unless_default  construct default null
  *   capturable                 refuse_unless_default  construct default null

@@ -18,7 +18,6 @@ s.readings = {'estimator', '', 'estimator', '', '', '', 'estimator', '', '', '',
 s.attributes = {'name', 'shards', 'chained', 'retain_gradients'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'chained', 'retain_gradients'};
 s.as_dtypes = [-2, -2];
 s.compose_names = cell(1, 0);
@@ -28,8 +27,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -41,10 +38,10 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'run', 'drain_events'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {cell(1, 0)}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'committed'}}, 'out_kinds', {{'data'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {cell(1, 0)}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'committed'}}, 'out_kinds', {{'data'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {{'step', 'state', 'total_sha256', 'losses', 'hash_scheme', 'state_sha256', 'gradient_sha256', 'lr_f32_hex', ...
     'losses_f32_hex', 'hash_seconds', 'seconds', 'checkpoint_path', 'checkpoint_sha256', 'checkpoint_seconds', ...
-    'expected_mismatch', 'total_bytes'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {cell(1, 0)}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'step', 'state', 'total_sha256', 'losses', 'hash_scheme', 'state_sha256', 'gradient_sha256', 'lr_f32_hex', ...
+    'expected_mismatch', 'total_bytes'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {cell(1, 0)}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'step', 'state', 'total_sha256', 'losses', 'hash_scheme', 'state_sha256', 'gradient_sha256', 'lr_f32_hex', ...
     'losses_f32_hex', 'hash_seconds', 'seconds', 'checkpoint_path', 'checkpoint_sha256', 'checkpoint_seconds', ...
     'expected_mismatch', 'total_bytes'}}, 'out_kinds', {{'data', 'data', 'data', 'data', 'data', 'data', 'data', 'data', 'data', 'data', 'data', 'data', 'data', 'data', ...
     'data', 'data'}}, 'out_classes', {{'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''}}, 'out_texts', {{'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});

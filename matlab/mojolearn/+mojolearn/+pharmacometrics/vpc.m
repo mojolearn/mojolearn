@@ -10,7 +10,7 @@ function varargout = vpc(varargin)
 %     bins: The number of equal-count bins, or the strictly increasing bin edges (int 51 the form: 0 an int, 1 the edges) (int|array, default 10).
 %     pi: The prediction-interval levels, each in [0, 1]; absent is Python's default (0.05, 0.5, 0.95) (int 55 its given word) (array, default null).
 %     ci: The confidence levels of the simulated percentiles, each in [0, 1]; absent is Python's default (0.05, 0.5, 0.95) (int 56 its given word) (array, default null).
-%     pred_corr: Prediction-corrected VPC (needs pred); an exact bool, as the door's _pm_bool (bool, default false).
+%     pred_corr: Prediction-corrected VPC (needs pred); an exact bool (bool, default false).
 %     pred_corr_lower_bnd: The lower bound of the prediction correction (float, default 0.0).
 %     lloq: The lower limit of quantification; None censors nothing (float|None, default null).
 %     uloq: The upper limit of quantification; None censors nothing (float|None, default null).

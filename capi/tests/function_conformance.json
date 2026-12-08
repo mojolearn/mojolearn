@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 807385705447266470,
+  "schema_hash": 61188136920747874,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -13360,6 +13360,57 @@
           ],
           "expect": [],
           "refusal": "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."
+        },
+        {
+          "source": "[[1,2],[3,4]] @ [[5,6],[7,8]] in float64",
+          "values": [
+            {
+              "key": "identical",
+              "kind": "bool",
+              "integer": 0
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F64",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            },
+            {
+              "key": "b",
+              "dtype": "F64",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                5.0,
+                6.0,
+                7.0,
+                8.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "product",
+              "values": [
+                19.0,
+                22.0,
+                43.0,
+                50.0
+              ],
+              "tolerance": 0.0,
+              "dtype": "F64"
+            }
+          ],
+          "refusal": null,
+          "column": "gpu_fast_cuda_hip"
         }
       ],
       "owes_case": false,
@@ -31621,6 +31672,64 @@
           ],
           "expect": [],
           "refusal": "NotImplementedError: cross_entropy reduction='none' has no backward"
+        },
+        {
+          "source": "torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3",
+          "values": [
+            {
+              "key": "reduction",
+              "kind": "str",
+              "text": "mean"
+            }
+          ],
+          "arrays": [
+            {
+              "key": "logits",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 3,
+              "data": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "key": "targets",
+              "dtype": "I32",
+              "rows": 2,
+              "cols": 0,
+              "data": [
+                0,
+                2
+              ]
+            },
+            {
+              "key": "weight",
+              "dtype": "F32",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0,
+                3.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "loss",
+              "values": [
+                1.0986122886681098
+              ],
+              "tolerance": 1e-06
+            }
+          ],
+          "refusal": null,
+          "column": "gpu_fast"
         }
       ],
       "owes_case": false,
@@ -34454,7 +34563,7 @@
           ],
           "expect": [],
           "refusal": "ValueError: parallel resampling requires IDENTICAL numeric mode",
-          "column": "gpu"
+          "column": "gpu_identical"
         }
       ],
       "owes_case": false,
@@ -43023,6 +43132,53 @@
           ],
           "expect": [],
           "refusal": "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"
+        },
+        {
+          "source": "SciPy: pearsonr over a constant column is NaN (the canonical NaN)",
+          "values": [
+            {
+              "key": "statistic",
+              "kind": "str",
+              "text": "pearson"
+            },
+            {
+              "key": "method",
+              "kind": "str",
+              "text": "BCa"
+            },
+            {
+              "key": "n_resamples",
+              "kind": "int",
+              "integer": 9
+            }
+          ],
+          "arrays": [
+            {
+              "key": "data",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                2.0,
+                2.0,
+                3.0,
+                2.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "point_estimate",
+              "values": [
+                "nan"
+              ],
+              "tolerance": 0.0
+            }
+          ],
+          "refusal": null,
+          "column": "gpu_fast"
         }
       ],
       "owes_case": false,

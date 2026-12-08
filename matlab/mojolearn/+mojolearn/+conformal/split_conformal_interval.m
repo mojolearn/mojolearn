@@ -7,7 +7,7 @@ function varargout = split_conformal_interval(varargin)
 %     y_pred_conformalize: an array (F64).
 %     sigma: an array (F64), optional.
 %     sigma_conformalize: an array (F64), optional.
-%     confidence_level: Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several levels give several intervals (float|int|bool|list|tuple|array, default 0.9).
+%     confidence_level: Target coverage, each level strictly between 0 and 1; several levels give several intervals (float|int|bool|list|tuple|array, default 0.9).
 %     conformity_score: 'absolute': |y - y_pred|; 'residual_normalized': |y - y_pred| / sigma (str, default "absolute").
 %     allow_infinite_bounds: True: infinite bounds when a level asks more coverage than the rows certify; False: the largest score (bool, default false).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

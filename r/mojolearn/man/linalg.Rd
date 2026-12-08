@@ -7,7 +7,7 @@
 \usage{linalg}
 \format{An environment holding:
 \itemize{
-\item matmul(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, identical = TRUE, device = NULL): Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+\item matmul(a, b, ..., transpose_a = FALSE, transpose_b = FALSE, identical = TRUE, device = NULL): Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
 \item numeric_mode(...): The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
 \item profile(...): The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
 \item require_identical(...): Refuse (RuntimeError) unless this library is the identical build.

@@ -9,7 +9,7 @@ classdef PolynomialCountSketch < mojolearn.Model
 %     degree: Degree of the polynomial kernel (int, default 2).
 %     coef0: Constant term of the polynomial kernel (float, default 0).
 %     n_components: Dimension of the output feature space (int, default 100).
-%     random_state: Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state) (int|None, default null).
+%     random_state: Seed of the hash draws; None: seed 0 (int|None, default null).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): indexHash_, bitHash_, n_features_in_
 %

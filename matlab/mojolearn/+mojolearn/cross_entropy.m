@@ -4,6 +4,7 @@ function varargout = cross_entropy(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     logits: an array (F32).
 %     targets: an array (I32).
+%     weight: an array (F32), optional.
 %     ignore_index: Targets equal to this are ignored (int, default -100).
 %     reduction: 'mean', 'sum' or 'none' ('none' has no gradient) (str, default "mean").
 %     label_smoothing: Label smoothing in [0, 1) (float, default 0.0).
@@ -17,7 +18,7 @@ function varargout = cross_entropy(varargin)
 persistent spec;
 if isempty(spec)
     spec = struct('positional', {{'logits', 'targets', 'ignore_index', 'reduction', 'label_smoothing', 'num_items', 'return_grad', ...
-    'numeric_mode'}}, 'array_names', {{'logits', 'targets'}}, 'array_ranks', [13, 13], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'ignore_index', 'reduction', 'label_smoothing', 'num_items', 'return_grad', 'numeric_mode', 'device'}}, 'param_types', {{'int', 'str', 'float', 'int|None', 'bool', 'str|None', 'str|None'}}, 'output_names', {{'loss', 'dlogits'}});
+    'numeric_mode'}}, 'array_names', {{'logits', 'targets', 'weight'}}, 'array_ranks', [13, 13, 13], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'ignore_index', 'reduction', 'label_smoothing', 'num_items', 'return_grad', 'numeric_mode', 'device'}}, 'param_types', {{'int', 'str', 'float', 'int|None', 'bool', 'str|None', 'str|None'}}, 'output_names', {{'loss', 'dlogits'}});
 end
 [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('cross_entropy', spec, varargin{:});
 end

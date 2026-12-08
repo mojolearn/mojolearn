@@ -8,7 +8,7 @@ function varargout = npde(varargin)
 %     decorr_method: 'cholesky' or 'inverse' (str, default "cholesky").
 %     lloq: The lower limit of quantification; observations below it are omitted (float|None, default null).
 %     cens_method: 'omit' (str, default "omit").
-%     ties: True (an exact bool, as the door's _pm_bool) (bool, default true).
+%     ties: True (an exact bool) (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: npde, npd, pde, pd, npde_tests, npd_tests

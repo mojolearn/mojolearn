@@ -7,7 +7,7 @@
 parallel_forest_predictor(estimator, ..., devices = c(0.0, 1.0))
 }
 \arguments{
-\item{estimator}{A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical numeric mode (its state handle) (required).}
+\item{estimator}{A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle) (required).}
 \item{devices}{Distinct GPU indices, at most 64 (default c(0.0, 1.0)).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(807385705447266470LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(61188136920747874LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -377,7 +377,7 @@ namespace astro {
 
 /// The parameters of quaternion_to_euler (Python's names); a field left unset is not sent: the core's default applies.
 struct quaternion_to_euler_params {
-    /// str, required: Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different (read by the entry: astro/astro_run.mojo astro_euler_seq).
+    /// str, required: Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different.
     std::optional<Value> seq;
     /// bool, default False: Return degrees.
     std::optional<Value> degrees;
@@ -1190,9 +1190,9 @@ namespace astro {
 
 /// The parameters of propagate_orbits (Python's names); a field left unset is not sent: the core's default applies.
 struct propagate_orbits_params {
-    /// str, default 'RK45': 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (read by the entry: astro/astro_run.mojo astro_method).
+    /// str, default 'RK45': The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'.
     std::optional<Value> method;
-    /// str, default 'two_body': 'two_body', 'j2', 'drag' or 'j2_drag' (astro/astro_run.mojo astro_force).
+    /// str, default 'two_body': The force model: 'two_body', 'j2', 'drag' or 'j2_drag'.
     std::optional<Value> force_model;
     /// float, default 0.0: The time of r0, v0 (s).
     std::optional<Value> t0;
@@ -1274,7 +1274,7 @@ namespace astro {
 
 /// The parameters of ballistic_trajectory (Python's names); a field left unset is not sent: the core's default applies.
 struct ballistic_trajectory_params {
-    /// str, default 'RK45': 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (astro/astro_run.mojo astro_method).
+    /// str, default 'RK45': The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'.
     std::optional<Value> method;
     /// float, default 0.0: The time of r0, v0 (s).
     std::optional<Value> t0;
@@ -1388,7 +1388,7 @@ struct ess_params {
     std::optional<Value> method;
     /// bool or int or float or str or None, default False: Divide by the number of draws (Python's truth value of the argument).
     std::optional<Value> relative;
-    /// float or int or tuple of numbers or list of numbers or None, default None: The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with bayes/diagnostics.mojo ess_prob_words.
+    /// float or int or tuple of numbers or list of numbers or None, default None: The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high).
     std::optional<Value> prob;
     /// str or None, default None: Where the diagnostics run: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -1927,9 +1927,9 @@ namespace causal {
 struct compute_propensity_score_params {
     /// estimator or None, default None: The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
     std::optional<Value> p_model;
-    /// bool, default False: Must be False: True (an isotonic calibration) is refused by the entry in the door's words.
+    /// bool, default False: Must be False: True (an isotonic calibration) is refused.
     std::optional<Value> calibrate_p;
-    /// tuple of numbers or list of numbers or array, default (0.001, 0.999): Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).
+    /// tuple of numbers or list of numbers or array, default (0.001, 0.999): Bounds of the default model's scores, 0 < lower <= upper < 1.
     std::optional<Value> clip_bounds;
     /// str or None, default None: Where the model is fitted and scored: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -1966,7 +1966,7 @@ namespace causal {
 struct trim_propensity_params {
     /// str, default 'crump': 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
     std::optional<Value> method;
-    /// tuple of numbers or list of numbers or array or str or None, default (0.1, 0.9): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door).
+    /// tuple of numbers or list of numbers or array or str or None, default (0.1, 0.9): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds').
     std::optional<Value> bounds;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -2120,7 +2120,7 @@ namespace causal {
 
 /// The parameters of perfect_qini_curve (Python's names); a field left unset is not sent: the core's default applies.
 struct perfect_qini_curve_params {
-    /// bool, default True: Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()).
+    /// bool, default True: Whether the perfect ranking allows negative effects (any truthy value counts as True).
     std::optional<Value> negative_effect;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -2217,9 +2217,9 @@ inline double qini_auc_score(const Input &y_true, const Input &uplift, const Inp
 struct compute_propensity_score_params {
     /// estimator or None, default None: The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
     std::optional<Value> p_model;
-    /// bool, default False: Must be False: True (an isotonic calibration) is refused by the entry in the door's words.
+    /// bool, default False: Must be False: True (an isotonic calibration) is refused.
     std::optional<Value> calibrate_p;
-    /// tuple of numbers or list of numbers or array, default (0.001, 0.999): Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).
+    /// tuple of numbers or list of numbers or array, default (0.001, 0.999): Bounds of the default model's scores, 0 < lower <= upper < 1.
     std::optional<Value> clip_bounds;
     /// str or None, default None: Where the model is fitted and scored: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -2254,7 +2254,7 @@ inline Outputs compute_propensity_score(const Input &X, const Input &treatment, 
 struct trim_propensity_params {
     /// str, default 'crump': 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
     std::optional<Value> method;
-    /// tuple of numbers or list of numbers or array or str or None, default (0.1, 0.9): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door).
+    /// tuple of numbers or list of numbers or array or str or None, default (0.1, 0.9): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds').
     std::optional<Value> bounds;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -2398,7 +2398,7 @@ inline Outputs perfect_uplift_curve(const Input &y_true, const Input &treatment,
 
 /// The parameters of perfect_qini_curve (Python's names); a field left unset is not sent: the core's default applies.
 struct perfect_qini_curve_params {
-    /// bool, default True: Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()).
+    /// bool, default True: Whether the perfect ranking allows negative effects (any truthy value counts as True).
     std::optional<Value> negative_effect;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -2539,6 +2539,14 @@ inline AnyArray check(const Input &X, const std::vector<Input> &fit = {}, const 
 }
 
 
+/// The check of a result object of class `result_class` (Python's result.check()): nothing is compared; the core's report says why, in its words.
+inline AnyArray check_result_object(const std::string &result_class) {
+    check_params params_;
+    params_.estimator = Value();
+    params_.result_class = Value(result_class);
+    return check(Input(), {}, params_);
+}
+
 
 /// The parameters of recipe (Python's names); a field left unset is not sent: the core's default applies.
 struct recipe_params {
@@ -2611,13 +2619,13 @@ namespace chem {
 
 /// The parameters of morgan_fingerprint (Python's names); a field left unset is not sent: the core's default applies.
 struct morgan_fingerprint_params {
-    /// int, default 2: Number of rounds (0 to 16; checked by the entry, chem/door_run.mojo chem_check_radius).
+    /// int, default 2: Number of rounds, 0 to 16.
     std::optional<Value> radius;
-    /// int, default 2048: Number of bits, a multiple of 8 up to 2^24 (checked by the entry).
+    /// int, default 2048: Number of bits, a multiple of 8 up to 2^24.
     std::optional<Value> fp_size;
     /// bool or int, default False: Return the counts per bit (uint32 words) instead of the packed bits.
     std::optional<Value> count;
-    /// bool or int, default False: Only False is supported (refused in the door's words by the entry).
+    /// bool or int, default False: Only False is supported; True is refused.
     std::optional<Value> include_chirality;
     /// bool or int, default False: Count every atom's environment at every radius, repeats included.
     std::optional<Value> include_redundant_environments;
@@ -2656,15 +2664,15 @@ namespace chem {
 
 /// The parameters of path_fingerprint (Python's names); a field left unset is not sent: the core's default applies.
 struct path_fingerprint_params {
-    /// int, default 1: Shortest path, in bonds (checked by the entry with max_path: chem_check_paths).
+    /// int, default 1: Shortest path, in bonds, at most max_path.
     std::optional<Value> min_path;
     /// int, default 7: Longest path, in bonds (at most 16).
     std::optional<Value> max_path;
-    /// int, default 2048: Number of bits, a multiple of 8 up to 2^24 (checked by the entry).
+    /// int, default 2048: Number of bits, a multiple of 8 up to 2^24.
     std::optional<Value> fp_size;
     /// bool or int, default False: Return the counts per bit (uint32 words) instead of the packed bits.
     std::optional<Value> count;
-    /// bool or int, default False: Only False (linear paths) is supported (refused in the door's words by the entry).
+    /// bool or int, default False: Only False (linear paths) is supported; True is refused.
     std::optional<Value> branched_paths;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -2731,11 +2739,11 @@ namespace chem {
 
 /// The parameters of butina_clustering (Python's names); a field left unset is not sent: the core's default applies.
 struct butina_clustering_params {
-    /// float or int or bool or str, required: Largest distance between neighbours, from 0 to 1 (checked by the entry).
+    /// float or int or bool or str, required: Largest distance between neighbours, from 0 to 1.
     std::optional<Value> dist_thresh;
-    /// bool or int, default False: Only False is supported (refused in the door's words by the entry).
+    /// bool or int, default False: Only False is supported; True is refused.
     std::optional<Value> reordering;
-    /// str, default 'tanimoto': 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word).
+    /// str, default 'tanimoto': The similarity: 'tanimoto', 'jaccard' or 'minmax'.
     std::optional<Value> metric;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -2770,13 +2778,13 @@ namespace chem {
 
 /// The parameters of maxmin_pick (Python's names); a field left unset is not sent: the core's default applies.
 struct maxmin_pick_params {
-    /// int, required: Number of fingerprints to pick, at most n_samples (checked by the entry).
+    /// int, required: Number of fingerprints to pick, at most n_samples.
     std::optional<Value> pick_size;
-    /// list of numbers or tuple of numbers or None, default None: Indices picked first, in this order (integers: a fraction is refused in operator.index's words, bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry: chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS).
+    /// list of numbers or tuple of numbers or None, default None: Indices picked first, in this order; each must be a whole number.
     std::optional<Value> first_picks;
-    /// int or None, default None: Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed).
+    /// int or None, default None: Seed of the first random pick; None uses 0, so calls repeat.
     std::optional<Value> seed;
-    /// str, default 'tanimoto': 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word).
+    /// str, default 'tanimoto': The similarity: 'tanimoto', 'jaccard' or 'minmax'.
     std::optional<Value> metric;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -2812,7 +2820,7 @@ namespace conformal {
 
 /// The parameters of split_conformal_interval (Python's names); a field left unset is not sent: the core's default applies.
 struct split_conformal_interval_params {
-    /// float or int or bool or list of numbers or tuple of numbers or array, default 0.9: Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several levels give several intervals.
+    /// float or int or bool or list of numbers or tuple of numbers or array, default 0.9: Target coverage, each level strictly between 0 and 1; several levels give several intervals.
     std::optional<Value> confidence_level;
     /// str, default 'absolute': 'absolute': |y - y_pred|; 'residual_normalized': |y - y_pred| / sigma.
     std::optional<Value> conformity_score;
@@ -2855,13 +2863,13 @@ struct split_conformal_set_params {
     std::optional<Value> confidence_level;
     /// str, default 'lac': 'lac', 'aps' or 'raps'.
     std::optional<Value> conformity_score;
-    /// bool or str, default True: APS / RAPS: True, False or 'randomized' (packed 1, 0, 2: conformal/classify.mojo LAST_TRUE, LAST_FALSE, LAST_RANDOMIZED).
+    /// bool or str, default True: APS / RAPS: whether the last label is included: True, False or 'randomized'.
     std::optional<Value> include_last_label;
     /// int or None, default None: RAPS: the rank after which the penalty applies; None estimates it per level.
     std::optional<Value> k_reg;
     /// float or int, default 0.01: RAPS: the penalty per rank past k_reg.
     std::optional<Value> lambda_reg;
-    /// int or None, default None: Seed of include_last_label='randomized' (read only then, as the door); None draws a seed from the operating system.
+    /// int or None, default None: Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system.
     std::optional<Value> random_state;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -3021,9 +3029,9 @@ namespace conformal {
 struct conformal_folds_params {
     /// int, required: The number of rows.
     std::optional<Value> n_samples;
-    /// int, default 5: Between 2 and n_samples; -1 (or n_samples) is leave-one-out (checked by the entry in the door's words).
+    /// int, default 5: Between 2 and n_samples; -1 (or n_samples) is leave-one-out.
     std::optional<Value> n_splits;
-    /// int or None, default None: Seed of the shuffle (read only when the folds are not leave-one-out, as the door); None draws one from the operating system.
+    /// int or None, default None: Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system.
     std::optional<Value> random_state;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -3095,7 +3103,7 @@ namespace conformal {
 
 /// The parameters of conformalized_quantile_interval (Python's names); a field left unset is not sent: the core's default applies.
 struct conformalized_quantile_interval_params {
-    /// float or int or bool, default 0.9: One level, strictly between 0 and 1 (checked by the entry in the door's words).
+    /// float or int or bool, default 0.9: One level, strictly between 0 and 1.
     std::optional<Value> confidence_level;
     /// bool, default False: True: one correction on both ends; False: each end its own.
     std::optional<Value> symmetric_correction;
@@ -3898,17 +3906,17 @@ inline AnyArray ifftshift(const Input &x, const ifftshift_params &params = iffts
 struct vario_estimate_params {
     /// int or None, default None: Random subsampling is not available; must be None.
     std::optional<Value> sampling_size;
-    /// int or None, default None: Accepted and not read (the door does not read it).
+    /// int or None, default None: Accepted and not used.
     std::optional<Value> sampling_seed;
     /// str, default 'matheron': 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins).
     std::optional<Value> estimator;
     /// bool or None, default False: Must be False.
     std::optional<Value> latlon;
-    /// float or int or bool or str, default 0.39269908169872414: Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol).
+    /// float or int or bool or str, default 0.39269908169872414: Largest angle between a pair and a direction.
     std::optional<Value> angles_tol;
-    /// float or int or None, default None: Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13) and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4).
+    /// float or int or None, default None: Largest distance of a pair from the direction's axis; None: none.
     std::optional<Value> bandwidth;
-    /// float or int or bool or str, default nan: Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo geo_vario_check_no_data).
+    /// float or int or bool or str, default nan: Must be NaN; non-finite field values are refused.
     std::optional<Value> no_data;
     /// array or None, default None: Not available; must be None.
     std::optional<Value> mask;
@@ -3974,9 +3982,9 @@ struct standard_bins_params {
     std::optional<Value> mesh_type;
     /// tuple of numbers or None, default None: Must be None.
     std::optional<Value> field_shape;
-    /// float or int or None, default None: Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat 16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist).
+    /// float or int or None, default None: Largest edge; None is a third of the diagonal of the points' bounding box.
     std::optional<Value> max_dist;
-    /// int or float or bool or str or None, default None: Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Checked by the entry (geo_bins_check_bin_no).
+    /// int or float or bool or str or None, default None: Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1).
     std::optional<Value> bin_no;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -4640,13 +4648,13 @@ struct resize_params {
     std::optional<Value> preserve_range;
     /// bool or None, default None: Gaussian smoothing before downsampling (None: when an axis shrinks, unless an integer image with order 0); a number is read by its truth.
     std::optional<Value> anti_aliasing;
-    /// int or float or list of numbers or tuple of numbers or None, default None: The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies (the door's order).
+    /// int or float or list of numbers or tuple of numbers or None, default None: The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies.
     std::optional<Value> anti_aliasing_sigma;
     /// str, default 'skimage': Whose arithmetic to follow: 'skimage', 'pil' or 'area'.
     std::optional<Value> convention;
     /// str or int or None, default None: Pillow's filter ('pil' only): a name or Pillow's code 0 to 5 (None: 'bicubic'); the form word tells a name from an int.
     std::optional<Value> resample;
-    /// list of numbers or tuple of numbers or None, default None: The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is no sequence is refused by the entry in the door's words at the door's point.
+    /// list of numbers or tuple of numbers or None, default None: The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is not a sequence is refused.
     std::optional<Value> box;
     /// int or float or None, default None: Pillow's two-step resize factor ('pil' only), at least 1.0 (a NaN is refused); None: one step.
     std::optional<Value> reducing_gap;
@@ -5022,7 +5030,7 @@ struct matmul_params {
     }
 };
 
-/// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
+/// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
 /// Python: matmul(a, b, *, transpose_a=False, transpose_b=False, out=None, identical=True, device=None). Returns the array product (F32 [m,n]) (given out=, it is written there and the array returned is empty).
 inline AnyArray matmul(const Input &a, const Input &b, const matmul_params &params = matmul_params(), const Output *out = nullptr, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.matmul");  // found once per process
@@ -7347,7 +7355,7 @@ namespace medimage {
 
 /// The parameters of read_image (Python's names); a field left unset is not sent: the core's default applies.
 struct read_image_params {
-    /// str or list of numbers, required: A NIfTI file, or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
+    /// str or list of numbers, required: A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
     std::optional<Value> source;
     /// int, default 2: For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice.
     std::optional<Value> slice_axis;
@@ -7362,7 +7370,7 @@ struct read_image_params {
     }
 };
 
-/// Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 /// Python: read_image(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
 inline Outputs read_image(const read_image_params &params = read_image_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.read_image");  // found once per process
@@ -7380,7 +7388,7 @@ namespace medimage {
 
 /// The parameters of read_mask (Python's names); a field left unset is not sent: the core's default applies.
 struct read_mask_params {
-    /// str or list of numbers, required: A NIfTI file or a DICOM series, as for read_image.
+    /// str or list of numbers, required: A volume file or a DICOM series, as for read_image.
     std::optional<Value> source;
     /// int, default 2: As for read_image; use the same value as for the images.
     std::optional<Value> slice_axis;
@@ -7395,7 +7403,7 @@ struct read_mask_params {
     }
 };
 
-/// Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+/// Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
 /// Python: read_mask(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
 inline Outputs read_mask(const read_mask_params &params = read_mask_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.read_mask");  // found once per process
@@ -7490,7 +7498,7 @@ namespace medimage {
 
 /// The parameters of write_nifti (Python's names); a field left unset is not sent: the core's default applies.
 struct write_nifti_params {
-    /// int, required: The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file).
+    /// int, required: The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file).
     std::optional<Value> like;
     /// str, required: The file to write (.nii or .nii.gz).
     std::optional<Value> path;
@@ -7508,7 +7516,7 @@ struct write_nifti_params {
     }
 };
 
-/// Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file: the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Returns path.
+/// Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
 /// Python: write_nifti(labels, like, path, *, dtype='uint8'). Returns the texts path.
 inline std::vector<std::string> write_nifti(const Input &labels, const write_nifti_params &params = write_nifti_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.write_nifti");  // found once per process
@@ -7546,7 +7554,7 @@ struct write_dicom_params {
     }
 };
 
-/// Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.
+/// Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
 /// Python: write_dicom(labels, like, directory, *, series_description='Mojolearn segmentation'). Returns the texts files.
 inline std::vector<std::string> write_dicom(const Input &labels, const write_dicom_params &params = write_dicom_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.write_dicom");  // found once per process
@@ -8977,7 +8985,7 @@ namespace metrics {
 
 /// The parameters of mean_pinball_loss (Python's names); a field left unset is not sent: the core's default applies.
 struct mean_pinball_loss_params {
-    /// float or int, default 0.5: The quantile, in [0, 1] (read before the targets, as the door's _check_alpha).
+    /// float or int, default 0.5: The quantile, in [0, 1] (checked before the targets).
     std::optional<Value> alpha;
     /// str or array or None, default 'uniform_average': How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'.
     std::optional<Value> multioutput;
@@ -9088,7 +9096,7 @@ namespace metrics {
 
 /// The parameters of d2_pinball_score (Python's names); a field left unset is not sent: the core's default applies.
 struct d2_pinball_score_params {
-    /// float or int, default 0.5: The quantile, in [0, 1] (read before the targets, as the door's _check_alpha).
+    /// float or int, default 0.5: The quantile, in [0, 1] (checked before the targets).
     std::optional<Value> alpha;
     /// str or array or None, default 'uniform_average': How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is 'uniform_average'.
     std::optional<Value> multioutput;
@@ -9127,7 +9135,7 @@ namespace metrics {
 
 /// The parameters of dcg_score (Python's names); a field left unset is not sent: the core's default applies.
 struct dcg_score_params {
-    /// int or float or bool or None, default None: Only the k highest scores count (None: all; int(k) of the value, as the door).
+    /// int or float or bool or None, default None: Only the k highest scores count (None: all; the value truncated to an integer).
     std::optional<Value> k;
     /// int or float, default 2: Base of the logarithm of the discount (> 0, not 1).
     std::optional<Value> log_base;
@@ -9169,7 +9177,7 @@ namespace metrics {
 
 /// The parameters of ndcg_score (Python's names); a field left unset is not sent: the core's default applies.
 struct ndcg_score_params {
-    /// int or float or bool or None, default None: Only the k highest scores count (None: all; int(k) of the value, as the door).
+    /// int or float or bool or None, default None: Only the k highest scores count (None: all; the value truncated to an integer).
     std::optional<Value> k;
     /// bool, default False: True: ties in y_score are not averaged (faster).
     std::optional<Value> ignore_ties;
@@ -10198,7 +10206,7 @@ namespace metrics {
 
 /// The parameters of class_likelihood_ratios (Python's names); a field left unset is not sent: the core's default applies.
 struct class_likelihood_ratios_params {
-    /// float or dict, default nan: The value of an undefined ratio: np.nan or 1.0 (a dict is not served by the C library yet).
+    /// float or dict, default nan: The value of an undefined ratio: np.nan or 1.0.
     std::optional<Value> replace_undefined_by;
     /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
@@ -12924,14 +12932,14 @@ struct cross_entropy_params {
 };
 
 /// Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
-/// Python: cross_entropy(logits, targets, ignore_index=-100, reduction='mean', label_smoothing=0.0, num_items=None, return_grad=False, numeric_mode=None, *, device=None). Returns the outputs by name: loss (data), dlogits (data).
-inline Outputs cross_entropy(const Input &logits, const Input &targets, const cross_entropy_params &params = cross_entropy_params(), const Keywords &keywords = Keywords()) {
+/// Python: cross_entropy(logits, targets, ignore_index=-100, reduction='mean', label_smoothing=0.0, num_items=None, return_grad=False, numeric_mode=None, *, device=None, weight=None). Returns the outputs by name: loss (data), dlogits (data).
+inline Outputs cross_entropy(const Input &logits, const Input &targets, const Input &weight = Input(), const cross_entropy_params &params = cross_entropy_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cross_entropy");  // found once per process
-    static const char *const names[] = {"logits", "targets"};
-    const Input arrays[] = {logits, targets};
+    static const char *const names[] = {"logits", "targets", "weight"};
+    const Input arrays[] = {logits, targets, weight};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer;
 }
 
@@ -13040,7 +13048,7 @@ struct solve_qp_params {
     std::optional<Value> adaptive_rho_tolerance;
     /// int, default 25: Iterations between termination checks, nonnegative.
     std::optional<Value> check_termination;
-    /// bool, default False: Must be False (refused by the entry in the door's words).
+    /// bool, default False: Must be False; True is refused.
     std::optional<Value> polish;
     /// bool, default False: Must be False.
     std::optional<Value> verbose;
@@ -13100,7 +13108,7 @@ struct linprog_params {
     std::optional<Value> options;
     /// None, default None: Must be None.
     std::optional<Value> x0;
-    /// int or None, default None: None or 0 (the entry refuses any other int in the door's words).
+    /// int or None, default None: None or 0; any other value is refused.
     std::optional<Value> integrality;
     /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
@@ -13142,7 +13150,7 @@ namespace optimize {
 struct minimize_params {
     /// str or None, required: A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving none is Python's missing-argument refusal, giving two is refused.
     std::optional<Value> fun;
-    /// float or None, default None: Python's args[2]: logistic's alpha.
+    /// float or None, default None: The third of args: logistic's alpha.
     std::optional<Value> args_2;
     /// str, default 'L-BFGS-B': 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'.
     std::optional<Value> method;
@@ -13152,7 +13160,7 @@ struct minimize_params {
     std::optional<Value> tol;
     /// dict or None, default None: scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, initial_simplex, disp).
     std::optional<Value> options;
-    /// estimator or None, default None: Python's fun=UserObjective(program): a UserObjective state handle (core/schema/optimize_objective.json: the saved program it names, lowered once when it is made; spec 5.3). Give fun=None with it.
+    /// estimator or None, default None: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it.
     std::optional<Value> user_objective;
     /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
@@ -13381,7 +13389,7 @@ struct fit_coordinate_descent_params {
     }
 };
 
-/// Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
+/// Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
 /// Python: fit_coordinate_descent(estimator, X, y, *, devices=(0,)). Returns nothing.
 inline void fit_coordinate_descent(const Input &X, const Input &y, const fit_coordinate_descent_params &params = fit_coordinate_descent_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("parallel_classical.fit_coordinate_descent");  // found once per process
@@ -14111,7 +14119,7 @@ namespace parallel_ensemble {
 
 /// The parameters of score_isolation_forest (Python's names); a field left unset is not sent: the core's default applies.
 struct score_isolation_forest_params {
-    /// estimator, required: An IsolationForest fitted in the identical numeric mode (its state handle).
+    /// estimator, required: A fitted IsolationForest (its state handle).
     std::optional<Value> estimator;
     /// list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column.
     std::optional<Value> devices;
@@ -14479,7 +14487,7 @@ namespace parallel_graph {
 
 /// The parameters of transform_umap (Python's names); a field left unset is not sent: the core's default applies.
 struct transform_umap_params {
-    /// estimator, required: A UMAP fitted in the identical numeric mode (its state handle).
+    /// estimator, required: A fitted UMAP (its state handle).
     std::optional<Value> estimator;
     /// list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column.
     std::optional<Value> devices;
@@ -14594,7 +14602,7 @@ struct transform_scaler_params {
     std::optional<Value> estimator;
     /// list of numbers or tuple of numbers, default (0,): Distinct device indices: row block r on device r mod len(devices).
     std::optional<Value> devices;
-    /// int, default 16: Admitted as Python admits it; the C library cuts the work by rows (every element's answer is the same either way).
+    /// int, default 16: Accepted for compatibility; the work is split by rows, and every element's answer is the same either way.
     std::optional<Value> columns_per_shard;
     /// bool, default False: Run inverse_transform instead of transform.
     std::optional<Value> inverse;
@@ -14637,11 +14645,11 @@ struct heat_params {
     std::optional<Value> steps;
     /// float or tuple of numbers or list of numbers, default 1.0: The grid spacing: one number, or one per axis (each finite and > 0).
     std::optional<Value> dx;
-    /// str, default 'periodic': 'periodic', 'dirichlet' or 'neumann' (read by the entry: pde/pde_run.mojo pde_bc_code).
+    /// str, default 'periodic': The boundary condition: 'periodic', 'dirichlet' or 'neumann'.
     std::optional<Value> bc;
     /// float, default 0.0: The Dirichlet value, finite.
     std::optional<Value> bc_value;
-    /// str, default 'explicit': 'explicit', 'jacobi' or 'cg' (pde/pde_run.mojo pde_heat_scheme).
+    /// str, default 'explicit': The time scheme: 'explicit', 'jacobi' or 'cg'.
     std::optional<Value> method;
     /// int, default 20: The implicit methods' iterations per step, >= 1.
     std::optional<Value> iterations;
@@ -14695,7 +14703,7 @@ struct advection_params {
     std::optional<Value> bc;
     /// float, default 0.0: The Dirichlet value, finite.
     std::optional<Value> bc_value;
-    /// str, default 'upwind': 'upwind' or 'lax-wendroff' (pde/pde_run.mojo pde_adv_scheme).
+    /// str, default 'upwind': The scheme: 'upwind' or 'lax-wendroff'.
     std::optional<Value> scheme;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -14794,7 +14802,7 @@ struct shallow_water_params {
     std::optional<Value> dy;
     /// float, default 9.81: Gravity, > 0.
     std::optional<Value> grav;
-    /// str, default 'periodic': 'periodic', 'wall' or 'extrap' (Clawpack's names; pde/pde_run.mojo pde_sw_bc_code).
+    /// str, default 'periodic': The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names).
     std::optional<Value> bc;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -14947,7 +14955,7 @@ namespace pharmacometrics {
 
 /// The parameters of simulate (Python's names); a field left unset is not sent: the core's default applies.
 struct simulate_params {
-    /// str, default 'linear': 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (read by the entry).
+    /// str, default 'linear': 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral'.
     std::optional<Value> model;
     /// str, default 'iv': 'iv' or 'oral' (three-compartment models).
     std::optional<Value> route;
@@ -14963,7 +14971,7 @@ struct simulate_params {
     std::optional<Value> max_step;
     /// float or None, default None: The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind).
     std::optional<Value> first_step;
-    /// bool, default True: Python's bool() of the value.
+    /// bool, default True: Read as a truth value.
     std::optional<Value> dense_output;
     /// int, default 100000: The most integration steps, positive.
     std::optional<Value> max_steps;
@@ -15025,7 +15033,7 @@ struct vpc_params {
     std::optional<Value> pi;
     /// array, default None: The confidence levels of the simulated percentiles, each in [0, 1]; absent is Python's default (0.05, 0.5, 0.95) (int 56 its given word).
     std::optional<Value> ci;
-    /// bool, default False: Prediction-corrected VPC (needs pred); an exact bool, as the door's _pm_bool.
+    /// bool, default False: Prediction-corrected VPC (needs pred); an exact bool.
     std::optional<Value> pred_corr;
     /// float, default 0.0: The lower bound of the prediction correction.
     std::optional<Value> pred_corr_lower_bnd;
@@ -15082,7 +15090,7 @@ struct npde_params {
     std::optional<Value> lloq;
     /// str, default 'omit': 'omit'.
     std::optional<Value> cens_method;
-    /// bool, default True: True (an exact bool, as the door's _pm_bool).
+    /// bool, default True: True (an exact bool).
     std::optional<Value> ties;
     /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
@@ -15326,7 +15334,7 @@ namespace pharmadev {
 
 /// The parameters of drm (Python's names); a field left unset is not sent: the core's default applies.
 struct drm_params {
-    /// str, default 'LL.4': The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (lent to the entry, which reads it after the columns as the door does).
+    /// str, default 'LL.4': The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (checked after the data columns).
     std::optional<Value> fct;
     /// int, default 500: The most Levenberg-Marquardt iterations, at least 1.
     std::optional<Value> max_it;
@@ -16230,7 +16238,7 @@ namespace resample {
 
 /// The parameters of permutation_test (Python's names); a field left unset is not sent: the core's default applies.
 struct permutation_test_params {
-    /// str or int, default 'diff_means': A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one), checked by the entry from the lent text.
+    /// str or int, default 'diff_means': A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one).
     std::optional<Value> statistic;
     /// int, default 9999: Number of permutations.
     std::optional<Value> n_resamples;
@@ -16242,7 +16250,7 @@ struct permutation_test_params {
     std::optional<Value> r_first;
     /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
-    /// str, default 'independent': 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), read first, as the door.
+    /// str, default 'independent': 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.
     std::optional<Value> permutation_type;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -16283,7 +16291,7 @@ namespace resample {
 struct monte_carlo_integrate_params {
     /// str or int, required: 'const', 'sum' or 'product', or its code in INTEGRANDS.
     std::optional<Value> integrand;
-    /// list of numbers or tuple of numbers or array, required: Lower corner of the box, 2 values (their count is checked by the entry in the door's words; each is rounded to float32).
+    /// list of numbers or tuple of numbers or array, required: Lower corner of the box, 2 values (each rounded to float32).
     std::optional<Value> lower;
     /// list of numbers or tuple of numbers or array, required: Upper corner of the box, 2 values.
     std::optional<Value> upper;
@@ -16334,7 +16342,7 @@ struct resample_indices_params {
     std::optional<Value> n;
     /// int or None, default None: Number of indices; None means n (its range is the table's refusal).
     std::optional<Value> n_samples;
-    /// bool, default True: Draw with replacement (Python's truthiness, as the door).
+    /// bool, default True: Draw with replacement (any truthy value counts as True).
     std::optional<Value> replace;
     /// int, default 0: Seed.
     std::optional<Value> random_state;
@@ -19531,7 +19539,7 @@ struct select_d_params {
     std::optional<Value> D;
     /// int, default 0: Seasonal period.
     std::optional<Value> s;
-    /// int or None, default None: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words).
+    /// int or None, default None: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D.
     std::optional<Value> d_max;
     /// float, default 0.05: Significance level of the KPSS test.
     std::optional<Value> pval_threshold;
@@ -20212,8 +20220,8 @@ struct VerifyRow {
 /// Verify this library's bits: every estimator and function lane of the core's verify runs on its small
 /// fixture, and the core compares its digest with the one reference recorded for the lane (the same on
 /// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in
-/// its last place first. One row per lane; `outcome` is "matched", "differs", "owed", "refused"
-/// or "not_on_column". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so
+/// its last place first. One row per lane; `outcome` is "matched", "differs", "owed", "refused",
+/// "not_on_column" or "unstable". Only "matched" is a pass: an "owed" lane has no recorded reference yet, so
 /// it is not verified.
 inline std::vector<VerifyRow> verify(bool tamper = false) {
     const std::vector<detail::VerifyColumn> c = detail::verify_columns(false, tamper ? 1 : 0, {"lane", "kind", "outcome", "digest", "expected", "text"});

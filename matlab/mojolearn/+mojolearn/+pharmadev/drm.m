@@ -7,7 +7,7 @@ function varargout = drm(varargin)
 %     curveid: an array (I64), optional.
 %     weights: an array (F32), optional.
 %     start: an array (F32), optional.
-%     fct: The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (lent to the entry, which reads it after the columns as the door does) (str, default "LL.4").
+%     fct: The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (checked after the data columns) (str, default "LL.4").
 %     max_it: The most Levenberg-Marquardt iterations, at least 1 (int, default 500).
 %     rel_tol: The relative tolerance of the residual sum of squares, finite and positive (float, default 1e-06).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

@@ -4,7 +4,7 @@ function varargout = perfect_qini_curve(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (F64).
 %     treatment: an array (F64).
-%     negative_effect: Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()) (bool, default true).
+%     negative_effect: Whether the perfect ranking allows negative effects (any truthy value counts as True) (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: x, y
 %

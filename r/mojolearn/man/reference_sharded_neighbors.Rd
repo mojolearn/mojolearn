@@ -7,7 +7,7 @@
 reference_sharded_neighbors(estimator, ..., devices = c(0.0), reference_rows_per_shard = NULL, query_rows_per_shard = 128)
 }
 \arguments{
-\item{estimator}{A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder) (required).}
+\item{estimator}{A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' (its state handle, kept alive by the holder) (required).}
 \item{devices}{Distinct device indices (default c(0.0)).}
 \item{reference_rows_per_shard}{Fitted (reference) rows per block; None splits them evenly over the devices. Each device holds only its blocks (default NULL).}
 \item{query_rows_per_shard}{Number of query rows answered per block (default 128).}

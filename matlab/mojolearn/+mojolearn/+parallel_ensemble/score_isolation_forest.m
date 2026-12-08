@@ -3,7 +3,7 @@ function varargout = score_isolation_forest(varargin)
 %   [value] = mojolearn.parallel_ensemble.score_isolation_forest(estimator, X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
-%     estimator: An IsolationForest fitted in the identical numeric mode (its state handle) (estimator, required).
+%     estimator: A fitted IsolationForest (its state handle) (estimator, required).
 %     devices: Distinct GPU indices of this library's column (list|tuple, default [0]).
 %     method: The estimator method to run: 'score_samples', 'decision_function' or 'predict' (str, default "score_samples").
 %   Outputs, in this order: value

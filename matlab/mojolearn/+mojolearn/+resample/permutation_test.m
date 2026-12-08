@@ -4,13 +4,13 @@ function varargout = permutation_test(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).
 %     y: an array (F32), optional.
-%     statistic: A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one), checked by the entry from the lent text (str|int, default "diff_means").
+%     statistic: A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one) (str|int, default "diff_means").
 %     n_resamples: Number of permutations (int, default 9999).
 %     alternative: The alternative hypothesis (str|int, default "two-sided").
 %     random_state: Seed of the permutation stream (int, default 0).
 %     r_first: Index of the first permutation (int, default 0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
-%     permutation_type: 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), read first, as the door (str, default "independent").
+%     permutation_type: 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first (str, default "independent").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: statistic, null_distribution, pvalue, count_less, count_greater
 %

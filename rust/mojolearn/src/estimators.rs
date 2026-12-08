@@ -206,7 +206,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 771482051692638260;
+pub const SCHEMA_HASH: i64 = 61188136920747874;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -6329,18 +6329,20 @@ impl SplitConformalRegressor {
     /// `fit` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn fit(&self, x_train: ArrayRef<'_>, y_train: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x_train), Some(y_train)];
-        self.inner.call_admit(M_SPLITCONFORMALREGRESSOR__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
+    pub fn fit(&self, x_train: &[(&str, ArrayRef<'_>)], y_train: &[(&str, ArrayRef<'_>)], fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let keys_: Vec<&str> = fit_params_arrays.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = fit_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+        self.inner.call_admit(M_SPLITCONFORMALREGRESSOR__FIT.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
 
     /// `conformalize` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn conformalize(&self, x_conformalize: ArrayRef<'_>, y_conformalize: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x_conformalize), Some(y_conformalize)];
-        self.inner.call_admit(M_SPLITCONFORMALREGRESSOR__CONFORMALIZE.get()?, &arrays_, None, &["self"], Some(options))?;
+    pub fn conformalize(&self, x_conformalize: &[(&str, ArrayRef<'_>)], y_conformalize: &[(&str, ArrayRef<'_>)], predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let keys_: Vec<&str> = predict_params_arrays.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = predict_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+        self.inner.call_admit(M_SPLITCONFORMALREGRESSOR__CONFORMALIZE.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
 
@@ -6581,18 +6583,20 @@ impl SplitConformalClassifier {
     /// `fit` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn fit(&self, x_train: ArrayRef<'_>, y_train: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x_train), Some(y_train)];
-        self.inner.call_admit(M_SPLITCONFORMALCLASSIFIER__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
+    pub fn fit(&self, x_train: &[(&str, ArrayRef<'_>)], y_train: &[(&str, ArrayRef<'_>)], fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let keys_: Vec<&str> = fit_params_arrays.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = fit_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+        self.inner.call_admit(M_SPLITCONFORMALCLASSIFIER__FIT.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
 
     /// `conformalize` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn conformalize(&self, x_conformalize: ArrayRef<'_>, y_conformalize: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x_conformalize), Some(y_conformalize)];
-        self.inner.call_admit(M_SPLITCONFORMALCLASSIFIER__CONFORMALIZE.get()?, &arrays_, None, &["self"], Some(options))?;
+    pub fn conformalize(&self, x_conformalize: &[(&str, ArrayRef<'_>)], y_conformalize: &[(&str, ArrayRef<'_>)], predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let keys_: Vec<&str> = predict_params_arrays.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = predict_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+        self.inner.call_admit(M_SPLITCONFORMALCLASSIFIER__CONFORMALIZE.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
 
@@ -6826,9 +6830,10 @@ impl CrossConformalRegressor {
     /// `fit_conformalize` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn fit_conformalize(&self, x: ArrayRef<'_>, y: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), Some(y)];
-        self.inner.call_admit(M_CROSSCONFORMALREGRESSOR__FIT_CONFORMALIZE.get()?, &arrays_, None, &["self"], Some(options))?;
+    pub fn fit_conformalize(&self, x: &[(&str, ArrayRef<'_>)], y: &[(&str, ArrayRef<'_>)], params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let keys_: Vec<&str> = params_arrays.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+        self.inner.call_admit(M_CROSSCONFORMALREGRESSOR__FIT_CONFORMALIZE.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
 
@@ -7038,18 +7043,20 @@ impl ConformalizedQuantileRegressor {
     /// `fit` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn fit(&self, x_train: ArrayRef<'_>, y_train: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x_train), Some(y_train)];
-        self.inner.call_admit(M_CONFORMALIZEDQUANTILEREGRESSOR__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
+    pub fn fit(&self, x_train: &[(&str, ArrayRef<'_>)], y_train: &[(&str, ArrayRef<'_>)], fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let keys_: Vec<&str> = fit_params_arrays.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = fit_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+        self.inner.call_admit(M_CONFORMALIZEDQUANTILEREGRESSOR__FIT.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
 
     /// `conformalize` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn conformalize(&self, x_conformalize: ArrayRef<'_>, y_conformalize: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x_conformalize), Some(y_conformalize)];
-        self.inner.call_admit(M_CONFORMALIZEDQUANTILEREGRESSOR__CONFORMALIZE.get()?, &arrays_, None, &["self"], Some(options))?;
+    pub fn conformalize(&self, x_conformalize: &[(&str, ArrayRef<'_>)], y_conformalize: &[(&str, ArrayRef<'_>)], predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let keys_: Vec<&str> = predict_params_arrays.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = predict_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+        self.inner.call_admit(M_CONFORMALIZEDQUANTILEREGRESSOR__CONFORMALIZE.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
 
@@ -9389,8 +9396,7 @@ impl BatchFeedBuilder {
     /// data and fits); the constructor checks run first, in Python's words. The values given are lent to
     /// the core (no copy) and kept by the estimator.
     pub fn build(self, batches: ArrayRef<'_>) -> Result<BatchFeed> {
-        let inner = Estimator::make_static(c"BatchFeed", self.params)?;
-        inner.call_admit(M_BATCHFEED__FIT.get()?, &[Some(batches)], None, &[], None)?;
+        let inner = Estimator::make_block_static(c"BatchFeed", self.params, &[("batches", batches)], None)?;
         Ok(BatchFeed { inner })
     }
 }
@@ -10295,7 +10301,7 @@ impl WorkerBuilder {
         self
     }
 
-    /// Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch). Python default: `None`.
+    /// The committed steps as JSON text (None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch). Python default: `None`.
     pub fn expected_commits(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"expected_commits", value.into());
         self
@@ -37395,7 +37401,7 @@ impl CausalLMBuilder {
         self
     }
 
-    /// 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused in the door's words. Python default: `'float32'`.
+    /// 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused. Python default: `'float32'`.
     pub fn weight_format(mut self, value: &str) -> Self {
         self.params.put_static(c"weight_format", Value::Text(value.to_owned()));
         self
@@ -37413,7 +37419,7 @@ impl CausalLMBuilder {
         self
     }
 
-    /// The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context; read by core/numeric_profile_spec.mojo). The model's numeric_profile attribute reports the canonical form. Python default: `None`.
+    /// The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form. Python default: `None`.
     pub fn numeric_profile(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"numeric_profile", value.into());
         self
@@ -37429,10 +37435,7 @@ impl CausalLMBuilder {
     /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
     /// `load_state_dict`; the core checks both, in Python's words (a refusal of the second frees the state).
     pub fn build(self, weights: &[(&str, ArrayRef<'_>)]) -> Result<CausalLM> {
-        let inner = Estimator::make_static(c"CausalLM", self.params)?;
-        let keys_: Vec<&str> = weights.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = weights.iter().map(|(_, a)| Some(*a)).collect();
-        inner.call_admit(M_CAUSALLM__LOAD_STATE_DICT.get()?, &arrays_, Some(&keys_), &[], None)?;
+        let inner = Estimator::make_block_static(c"CausalLM", self.params, weights, None)?;
         Ok(CausalLM { inner })
     }
 }
@@ -37788,10 +37791,7 @@ impl ParallelCausalLMBuilder {
     /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
     /// `load_state_dict`; the core checks both, in Python's words (a refusal of the second frees the state).
     pub fn build(self, weights: &[(&str, ArrayRef<'_>)]) -> Result<ParallelCausalLM> {
-        let inner = Estimator::make_static(c"ParallelCausalLM", self.params)?;
-        let keys_: Vec<&str> = weights.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = weights.iter().map(|(_, a)| Some(*a)).collect();
-        inner.call_admit(M_PARALLELCAUSALLM__LOAD_STATE_DICT.get()?, &arrays_, Some(&keys_), &[], None)?;
+        let inner = Estimator::make_block_static(c"ParallelCausalLM", self.params, weights, None)?;
         Ok(ParallelCausalLM { inner })
     }
 }
@@ -38153,10 +38153,7 @@ impl CausalLMStateBuilder {
     /// Makes the estimator, then hands it `layers` (Python's dict of arrays by name) through
     /// `load_layers`; the core checks both, in Python's words (a refusal of the second frees the state).
     pub fn build(self, layers: &[(&str, ArrayRef<'_>)]) -> Result<CausalLMState> {
-        let inner = Estimator::make_static(c"CausalLMState", self.params)?;
-        let keys_: Vec<&str> = layers.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = layers.iter().map(|(_, a)| Some(*a)).collect();
-        inner.call_admit(M_CAUSALLMSTATE__LOAD_LAYERS.get()?, &arrays_, Some(&keys_), &[], None)?;
+        let inner = Estimator::make_block_static(c"CausalLMState", self.params, layers, None)?;
         Ok(CausalLMState { inner })
     }
 }
@@ -51251,7 +51248,7 @@ impl Conv2d {
         self.inner.attribute_f64(c"groups")
     }
 
-    /// Features of the rows fit saw (-1: not fitted) (`scalar`, F64).
+    /// Features of the rows fit saw (`scalar`, F64).
     pub fn n_features_in_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"n_features_in_")
     }
@@ -51612,7 +51609,7 @@ impl Conv1d {
         self.inner.attribute_f64(c"groups")
     }
 
-    /// Features of the rows fit saw (-1: not fitted) (`scalar`, F64).
+    /// Features of the rows fit saw (`scalar`, F64).
     pub fn n_features_in_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"n_features_in_")
     }
@@ -51794,6 +51791,8 @@ impl MaxPool2dBuilder {
 
 static M_MAXPOOL2D__FORWARD: MethodCell = MethodCell::new(c"MaxPool2d", c"forward");
 static M_MAXPOOL2D__BACKWARD: MethodCell = MethodCell::new(c"MaxPool2d", c"backward");
+static M_MAXPOOL2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"MaxPool2d", c"forward_tensor");
+static M_MAXPOOL2D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"MaxPool2d", c"backward_tensor");
 static M_MAXPOOL2D__TRANSFORM: MethodCell = MethodCell::new(c"MaxPool2d", c"transform");
 static M_MAXPOOL2D__FIT: MethodCell = MethodCell::new(c"MaxPool2d", c"fit");
 
@@ -51818,6 +51817,10 @@ impl MaxPool2d {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_MAXPOOL2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: MaxPool2d.forward_tensor: MaxPool2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: MaxPool2d.backward_tensor: MaxPool2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -52018,6 +52021,8 @@ impl AvgPool2dBuilder {
 
 static M_AVGPOOL2D__FORWARD: MethodCell = MethodCell::new(c"AvgPool2d", c"forward");
 static M_AVGPOOL2D__BACKWARD: MethodCell = MethodCell::new(c"AvgPool2d", c"backward");
+static M_AVGPOOL2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"AvgPool2d", c"forward_tensor");
+static M_AVGPOOL2D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"AvgPool2d", c"backward_tensor");
 static M_AVGPOOL2D__TRANSFORM: MethodCell = MethodCell::new(c"AvgPool2d", c"transform");
 static M_AVGPOOL2D__FIT: MethodCell = MethodCell::new(c"AvgPool2d", c"fit");
 
@@ -52042,6 +52047,10 @@ impl AvgPool2d {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_AVGPOOL2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: AvgPool2d.forward_tensor: AvgPool2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: AvgPool2d.backward_tensor: AvgPool2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -52231,6 +52240,8 @@ impl MaxPool1dBuilder {
 
 static M_MAXPOOL1D__FORWARD: MethodCell = MethodCell::new(c"MaxPool1d", c"forward");
 static M_MAXPOOL1D__BACKWARD: MethodCell = MethodCell::new(c"MaxPool1d", c"backward");
+static M_MAXPOOL1D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"MaxPool1d", c"forward_tensor");
+static M_MAXPOOL1D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"MaxPool1d", c"backward_tensor");
 static M_MAXPOOL1D__TRANSFORM: MethodCell = MethodCell::new(c"MaxPool1d", c"transform");
 static M_MAXPOOL1D__FIT: MethodCell = MethodCell::new(c"MaxPool1d", c"fit");
 
@@ -52255,6 +52266,10 @@ impl MaxPool1d {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_MAXPOOL1D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: MaxPool1d.forward_tensor: MaxPool1d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: MaxPool1d.backward_tensor: MaxPool1d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -52449,6 +52464,8 @@ impl AvgPool1dBuilder {
 
 static M_AVGPOOL1D__FORWARD: MethodCell = MethodCell::new(c"AvgPool1d", c"forward");
 static M_AVGPOOL1D__BACKWARD: MethodCell = MethodCell::new(c"AvgPool1d", c"backward");
+static M_AVGPOOL1D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"AvgPool1d", c"forward_tensor");
+static M_AVGPOOL1D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"AvgPool1d", c"backward_tensor");
 static M_AVGPOOL1D__TRANSFORM: MethodCell = MethodCell::new(c"AvgPool1d", c"transform");
 static M_AVGPOOL1D__FIT: MethodCell = MethodCell::new(c"AvgPool1d", c"fit");
 
@@ -52473,6 +52490,10 @@ impl AvgPool1d {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_AVGPOOL1D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: AvgPool1d.forward_tensor: AvgPool1d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: AvgPool1d.backward_tensor: AvgPool1d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -52664,6 +52685,8 @@ static M_BATCHNORM2D__TRAIN: MethodCell = MethodCell::new(c"BatchNorm2d", c"trai
 static M_BATCHNORM2D__EVAL: MethodCell = MethodCell::new(c"BatchNorm2d", c"eval");
 static M_BATCHNORM2D__FORWARD: MethodCell = MethodCell::new(c"BatchNorm2d", c"forward");
 static M_BATCHNORM2D__BACKWARD: MethodCell = MethodCell::new(c"BatchNorm2d", c"backward");
+static M_BATCHNORM2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"BatchNorm2d", c"forward_tensor");
+static M_BATCHNORM2D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"BatchNorm2d", c"backward_tensor");
 static M_BATCHNORM2D__TRANSFORM: MethodCell = MethodCell::new(c"BatchNorm2d", c"transform");
 static M_BATCHNORM2D__FIT: MethodCell = MethodCell::new(c"BatchNorm2d", c"fit");
 static M_BATCHNORM2D__STATE_DICT: MethodCell = MethodCell::new(c"BatchNorm2d", c"state_dict");
@@ -52710,6 +52733,10 @@ impl BatchNorm2d {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_BATCHNORM2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: BatchNorm2d.forward_tensor: BatchNorm2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: BatchNorm2d.backward_tensor: BatchNorm2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -52979,6 +53006,8 @@ static M_BATCHNORM1D__TRAIN: MethodCell = MethodCell::new(c"BatchNorm1d", c"trai
 static M_BATCHNORM1D__EVAL: MethodCell = MethodCell::new(c"BatchNorm1d", c"eval");
 static M_BATCHNORM1D__FORWARD: MethodCell = MethodCell::new(c"BatchNorm1d", c"forward");
 static M_BATCHNORM1D__BACKWARD: MethodCell = MethodCell::new(c"BatchNorm1d", c"backward");
+static M_BATCHNORM1D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"BatchNorm1d", c"forward_tensor");
+static M_BATCHNORM1D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"BatchNorm1d", c"backward_tensor");
 static M_BATCHNORM1D__TRANSFORM: MethodCell = MethodCell::new(c"BatchNorm1d", c"transform");
 static M_BATCHNORM1D__FIT: MethodCell = MethodCell::new(c"BatchNorm1d", c"fit");
 static M_BATCHNORM1D__STATE_DICT: MethodCell = MethodCell::new(c"BatchNorm1d", c"state_dict");
@@ -53025,6 +53054,10 @@ impl BatchNorm1d {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_BATCHNORM1D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: BatchNorm1d.forward_tensor: BatchNorm1d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: BatchNorm1d.backward_tensor: BatchNorm1d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -53276,6 +53309,8 @@ static M_DROPOUT2D__TRAIN: MethodCell = MethodCell::new(c"Dropout2d", c"train");
 static M_DROPOUT2D__EVAL: MethodCell = MethodCell::new(c"Dropout2d", c"eval");
 static M_DROPOUT2D__FORWARD: MethodCell = MethodCell::new(c"Dropout2d", c"forward");
 static M_DROPOUT2D__BACKWARD: MethodCell = MethodCell::new(c"Dropout2d", c"backward");
+static M_DROPOUT2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"Dropout2d", c"forward_tensor");
+static M_DROPOUT2D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"Dropout2d", c"backward_tensor");
 static M_DROPOUT2D__TRANSFORM: MethodCell = MethodCell::new(c"Dropout2d", c"transform");
 static M_DROPOUT2D__FIT: MethodCell = MethodCell::new(c"Dropout2d", c"fit");
 
@@ -53318,6 +53353,10 @@ impl Dropout2d {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_DROPOUT2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: Dropout2d.forward_tensor: Dropout2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: Dropout2d.backward_tensor: Dropout2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -53503,6 +53542,8 @@ impl AdaptiveAvgPool2dBuilder {
 
 static M_ADAPTIVEAVGPOOL2D__FORWARD: MethodCell = MethodCell::new(c"AdaptiveAvgPool2d", c"forward");
 static M_ADAPTIVEAVGPOOL2D__BACKWARD: MethodCell = MethodCell::new(c"AdaptiveAvgPool2d", c"backward");
+static M_ADAPTIVEAVGPOOL2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"AdaptiveAvgPool2d", c"forward_tensor");
+static M_ADAPTIVEAVGPOOL2D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"AdaptiveAvgPool2d", c"backward_tensor");
 static M_ADAPTIVEAVGPOOL2D__TRANSFORM: MethodCell = MethodCell::new(c"AdaptiveAvgPool2d", c"transform");
 static M_ADAPTIVEAVGPOOL2D__FIT: MethodCell = MethodCell::new(c"AdaptiveAvgPool2d", c"fit");
 
@@ -53528,6 +53569,10 @@ impl AdaptiveAvgPool2d {
         Ok(self.inner.call_admit(M_ADAPTIVEAVGPOOL2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
+    // LEFT: AdaptiveAvgPool2d.forward_tensor: AdaptiveAvgPool2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: AdaptiveAvgPool2d.backward_tensor: AdaptiveAvgPool2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
@@ -53545,7 +53590,7 @@ impl AdaptiveAvgPool2d {
         Ok(())
     }
 
-    /// None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices) (`scalar`, I32).
+    /// None: an average pool keeps no winners (`scalar`, I32).
     ///
     /// Always Python's None.
     pub fn indices_(&self) -> Value {
@@ -53699,6 +53744,8 @@ impl AdaptiveMaxPool2dBuilder {
 
 static M_ADAPTIVEMAXPOOL2D__FORWARD: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"forward");
 static M_ADAPTIVEMAXPOOL2D__BACKWARD: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"backward");
+static M_ADAPTIVEMAXPOOL2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"forward_tensor");
+static M_ADAPTIVEMAXPOOL2D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"backward_tensor");
 static M_ADAPTIVEMAXPOOL2D__TRANSFORM: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"transform");
 static M_ADAPTIVEMAXPOOL2D__FIT: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"fit");
 
@@ -53723,6 +53770,10 @@ impl AdaptiveMaxPool2d {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_ADAPTIVEMAXPOOL2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: AdaptiveMaxPool2d.forward_tensor: AdaptiveMaxPool2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: AdaptiveMaxPool2d.backward_tensor: AdaptiveMaxPool2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -53919,6 +53970,8 @@ static M_BASICBLOCK__TRAIN: MethodCell = MethodCell::new(c"BasicBlock", c"train"
 static M_BASICBLOCK__EVAL: MethodCell = MethodCell::new(c"BasicBlock", c"eval");
 static M_BASICBLOCK__FORWARD: MethodCell = MethodCell::new(c"BasicBlock", c"forward");
 static M_BASICBLOCK__BACKWARD: MethodCell = MethodCell::new(c"BasicBlock", c"backward");
+static M_BASICBLOCK__FORWARD_TENSOR: MethodCell = MethodCell::new(c"BasicBlock", c"forward_tensor");
+static M_BASICBLOCK__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"BasicBlock", c"backward_tensor");
 static M_BASICBLOCK__PARAMETERS: MethodCell = MethodCell::new(c"BasicBlock", c"parameters");
 static M_BASICBLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"BasicBlock", c"named_parameters");
 static M_BASICBLOCK__STATE_DICT: MethodCell = MethodCell::new(c"BasicBlock", c"state_dict");
@@ -53965,6 +54018,10 @@ impl BasicBlock {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(grad_out)];
         Ok(self.inner.call_admit(M_BASICBLOCK__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
+
+    // LEFT: BasicBlock.forward_tensor: BasicBlock: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+
+    // LEFT: BasicBlock.backward_tensor: BasicBlock: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
 
     /// `parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -56829,9 +56886,8 @@ impl SGDBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<SGD<'p>> {
-        let inner = Estimator::make_static(c"SGD", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_SGD__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"SGD", self.params, &block_, None)?;
         Ok(SGD { inner, held: params.to_vec() })
     }
 }
@@ -57327,9 +57383,8 @@ impl AdamBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adam<'p>> {
-        let inner = Estimator::make_static(c"Adam", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_ADAM__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"Adam", self.params, &block_, None)?;
         Ok(Adam { inner, held: params.to_vec() })
     }
 }
@@ -57818,9 +57873,8 @@ impl AdamWBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<AdamW<'p>> {
-        let inner = Estimator::make_static(c"AdamW", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_ADAMW__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"AdamW", self.params, &block_, None)?;
         Ok(AdamW { inner, held: params.to_vec() })
     }
 }
@@ -58297,9 +58351,8 @@ impl RMSpropBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<RMSprop<'p>> {
-        let inner = Estimator::make_static(c"RMSprop", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_RMSPROP__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"RMSprop", self.params, &block_, None)?;
         Ok(RMSprop { inner, held: params.to_vec() })
     }
 }
@@ -58592,9 +58645,8 @@ impl AdagradBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adagrad<'p>> {
-        let inner = Estimator::make_static(c"Adagrad", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_ADAGRAD__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"Adagrad", self.params, &block_, None)?;
         Ok(Adagrad { inner, held: params.to_vec() })
     }
 }
@@ -58870,9 +58922,8 @@ impl LionBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Lion<'p>> {
-        let inner = Estimator::make_static(c"Lion", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_LION__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"Lion", self.params, &block_, None)?;
         Ok(Lion { inner, held: params.to_vec() })
     }
 }
@@ -59166,9 +59217,8 @@ impl AdafactorBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adafactor<'p>> {
-        let inner = Estimator::make_static(c"Adafactor", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_ADAFACTOR__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"Adafactor", self.params, &block_, None)?;
         Ok(Adafactor { inner, held: params.to_vec() })
     }
 }
@@ -59466,9 +59516,8 @@ impl LAMBBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<LAMB<'p>> {
-        let inner = Estimator::make_static(c"LAMB", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_LAMB__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"LAMB", self.params, &block_, None)?;
         Ok(LAMB { inner, held: params.to_vec() })
     }
 }
@@ -59760,9 +59809,8 @@ impl AdamaxBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adamax<'p>> {
-        let inner = Estimator::make_static(c"Adamax", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_ADAMAX__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"Adamax", self.params, &block_, None)?;
         Ok(Adamax { inner, held: params.to_vec() })
     }
 }
@@ -60051,9 +60099,8 @@ impl NAdamBuilder {
     /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
     pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<NAdam<'p>> {
-        let inner = Estimator::make_static(c"NAdam", self.params)?;
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params.iter().map(|a| Some(*a)).collect();
-        inner.call_admit(M_NADAM__BIND_PARAMS.get()?, &arrays_, None, &[], None)?;
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+        let inner = Estimator::make_block_static(c"NAdam", self.params, &block_, None)?;
         Ok(NAdam { inner, held: params.to_vec() })
     }
 }
@@ -62486,8 +62533,10 @@ static M_SEQUENTIAL__APPLY_GRADIENTS: MethodCell = MethodCell::new(c"Sequential"
 static M_SEQUENTIAL__FORWARD: MethodCell = MethodCell::new(c"Sequential", c"forward");
 static M_SEQUENTIAL__EVALUATE: MethodCell = MethodCell::new(c"Sequential", c"evaluate");
 static M_SEQUENTIAL__NEXT_TOKENS: MethodCell = MethodCell::new(c"Sequential", c"next_tokens");
+static M_SEQUENTIAL__PREDICT_LABELS: MethodCell = MethodCell::new(c"Sequential", c"predict_labels");
 static M_SEQUENTIAL__STATE_DICT: MethodCell = MethodCell::new(c"Sequential", c"state_dict");
 static M_SEQUENTIAL__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Sequential", c"load_state_dict");
+static M_SEQUENTIAL__LOAD_REGISTRY: MethodCell = MethodCell::new(c"Sequential", c"load_registry");
 static M_SEQUENTIAL__PARAMETERS: MethodCell = MethodCell::new(c"Sequential", c"parameters");
 static M_SEQUENTIAL__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Sequential", c"named_parameters");
 static M_SEQUENTIAL__TO: MethodCell = MethodCell::new(c"Sequential", c"to");
@@ -62569,6 +62618,7 @@ impl Sequential {
     /// - `restore_best_weights` (bool, default `False`): Keep the parameters of the best validation epoch (needs validation_data).
     /// - `source` (estimator|None, default `None`): A BatchSource streaming the training data (X and y None).
     /// - `steps` (int|None, default `None`): With source: train at most this many batches in this call.
+    /// - `y_ndim` (int|None, default `None`): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.
     pub fn fit_with<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
@@ -62676,6 +62726,14 @@ impl Sequential {
         Ok(self.inner.call_admit(M_SEQUENTIAL__NEXT_TOKENS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
+    /// `predict_labels` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn predict_labels(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
+        Ok(self.inner.call_admit(M_SEQUENTIAL__PREDICT_LABELS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
@@ -62691,6 +62749,16 @@ impl Sequential {
         let keys_: Vec<&str> = state.iter().map(|(k, _)| *k).collect();
         let arrays_: Vec<Option<ArrayRef<'_>>> = state.iter().map(|(_, a)| Some(*a)).collect();
         self.inner.call_admit(M_SEQUENTIAL__LOAD_STATE_DICT.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `load_registry` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_registry(&self, parameters: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let keys_: Vec<&str> = parameters.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = parameters.iter().map(|(_, a)| Some(*a)).collect();
+        self.inner.call_admit(M_SEQUENTIAL__LOAD_REGISTRY.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
 
@@ -66649,7 +66717,7 @@ pub struct ParallelForestPredictorBuilder {
 }
 
 impl ParallelForestPredictorBuilder {
-    /// A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical numeric mode (its state handle). Python default: `None`; required.
+    /// A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle). Python default: `None`; required.
     pub fn estimator(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"estimator", value.into());
         self
@@ -66832,7 +66900,7 @@ pub struct ParallelQueriesBuilder {
 }
 
 impl ParallelQueriesBuilder {
-    /// A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the identical numeric mode (its state handle, kept alive by the holder). Python default: `None`; required.
+    /// A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder). Python default: `None`; required.
     pub fn estimator(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"estimator", value.into());
         self
@@ -67003,7 +67071,7 @@ pub struct ReferenceShardedNeighborsBuilder {
 }
 
 impl ReferenceShardedNeighborsBuilder {
-    /// A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder). Python default: `None`; required.
+    /// A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' (its state handle, kept alive by the holder). Python default: `None`; required.
     pub fn estimator(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"estimator", value.into());
         self
@@ -70846,9 +70914,9 @@ impl OneHotEncoder {
 
     /// Index into ``categories_[j]`` of the dropped category of each column (None for no drop) (`[d]`, I64).
     ///
-    /// An entry equal to -1 is None (Python's None); an empty read is None.
+    /// An entry Python holds as None is None; an attribute that is None is None.
     pub fn drop_idx_(&self) -> Result<Option<Vec<Option<i64>>>> {
-        self.inner.attribute_sentinel(c"drop_idx_", -1)
+        self.inner.attribute_optional(c"drop_idx_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -75337,7 +75405,7 @@ impl CategoricalHMM {
         self.inner.attribute_bool(c"monitor_converged_")
     }
 
-    /// The fit's ConvergenceMonitor (on the C path: its three fields as attributes) (`scalar`, F64).
+    /// The fit's convergence monitor, its three fields read as attributes (`scalar`, F64).
     pub fn monitor_(&self) -> Result<CategoricalHMMConvergenceMonitor> {
         Ok(CategoricalHMMConvergenceMonitor { history: self.inner.attr_stored(c"monitor_history_")?, iter: self.inner.attr_stored(c"monitor_iter_")?, converged: self.inner.attr_stored(c"monitor_converged_")?, tol: self.inner.get_param("tol")?, n_iter: self.inner.get_param("n_iter")?, verbose: self.inner.get_param("verbose")? })
     }
@@ -75748,7 +75816,7 @@ impl GaussianHMM {
         self.inner.attribute_bool(c"monitor_converged_")
     }
 
-    /// The fit's ConvergenceMonitor (on the C path: its three fields as attributes) (`scalar`, F64).
+    /// The fit's convergence monitor, its three fields read as attributes (`scalar`, F64).
     pub fn monitor_(&self) -> Result<GaussianHMMConvergenceMonitor> {
         Ok(GaussianHMMConvergenceMonitor { history: self.inner.attr_stored(c"monitor_history_")?, iter: self.inner.attr_stored(c"monitor_iter_")?, converged: self.inner.attr_stored(c"monitor_converged_")?, tol: self.inner.get_param("tol")?, n_iter: self.inner.get_param("n_iter")?, verbose: self.inner.get_param("verbose")? })
     }
@@ -81694,8 +81762,7 @@ impl WaveletPacketBuilder {
     /// data and fits); the constructor checks run first, in Python's words. The values given are lent to
     /// the core (no copy) and kept by the estimator.
     pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<WaveletPacket> {
-        let mut inner = Estimator::make_static(c"WaveletPacket", self.params)?;
-        inner.fit_spec(M_WAVELETPACKET__FIT.get()?, data.into(), None, None)?;
+        let inner = Estimator::make_block_static(c"WaveletPacket", self.params, &[], Some(data.into()))?;
         Ok(WaveletPacket { inner })
     }
 }
@@ -86778,7 +86845,7 @@ impl UnobservedComponents {
         self.inner.attribute_matrix(c"smoothed_state_cov")
     }
 
-    /// The model that was fitted (in C: the state's own handle) (`scalar`, F64).
+    /// The model that was fitted (`scalar`, F64).
     ///
     /// The estimator itself (Python's attribute is the object).
     pub fn model(&self) -> &Self {
@@ -86891,7 +86958,7 @@ pub struct KaplanMeierFitterBuilder {
 }
 
 impl KaplanMeierFitterBuilder {
-    /// The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data, as the door). Python default: `0.05`.
+    /// The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data). Python default: `0.05`.
     pub fn alpha(mut self, value: f64) -> Self {
         self.params.put_static(c"alpha", Value::Float(value));
         self
@@ -87235,7 +87302,7 @@ impl CoxPHFitterBuilder {
         self
     }
 
-    /// Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data, as the door). Python default: `0.0`.
+    /// Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data). Python default: `0.0`.
     pub fn penalizer(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"penalizer", value.into());
         self
@@ -87694,7 +87761,7 @@ pub struct AalenJohansenFitterBuilder {
 }
 
 impl AalenJohansenFitterBuilder {
-    /// The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked after the data, as the door). Python default: `0.05`.
+    /// The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data). Python default: `0.05`.
     pub fn alpha(mut self, value: f64) -> Self {
         self.params.put_static(c"alpha", Value::Float(value));
         self
@@ -88593,7 +88660,7 @@ impl WeibullAFTFitter {
     /// - `weights` (array|None, default `None`): Positive weight of each subject.
     /// - `ancillary` (bool|None, default `False`): Must be False (or None): the scale parameter has an intercept only.
     /// - `fit_options` (dict|None, default `None`): precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton iterations.
-    /// - `initial_point` (array|None, default `None`): Must be None.
+    /// - `initial_point` (array|None, default `None`): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.
     pub fn fit_with<'a>(&mut self, x: Option<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_WEIBULLAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
@@ -88927,7 +88994,7 @@ impl ExponentialAFTFitter {
     /// - `weights` (array|None, default `None`): Positive weight of each subject.
     /// - `ancillary` (bool|None, default `False`): Must be False (or None).
     /// - `fit_options` (dict|None, default `None`): precision, r_precision and max_steps of the Newton iterations.
-    /// - `initial_point` (array|None, default `None`): Must be None.
+    /// - `initial_point` (array|None, default `None`): Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.
     pub fn fit_with<'a>(&mut self, x: Option<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_EXPONENTIALAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
@@ -89261,7 +89328,7 @@ impl LogNormalAFTFitter {
     /// - `weights` (array|None, default `None`): Positive weight of each subject.
     /// - `ancillary` (bool|None, default `False`): Must be False (or None).
     /// - `fit_options` (dict|None, default `None`): precision, r_precision and max_steps of the Newton iterations.
-    /// - `initial_point` (array|None, default `None`): Must be None.
+    /// - `initial_point` (array|None, default `None`): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.
     pub fn fit_with<'a>(&mut self, x: Option<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_LOGNORMALAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
@@ -89595,7 +89662,7 @@ impl LogLogisticAFTFitter {
     /// - `weights` (array|None, default `None`): Positive weight of each subject.
     /// - `ancillary` (bool|None, default `False`): Must be False (or None).
     /// - `fit_options` (dict|None, default `None`): precision, r_precision and max_steps of the Newton iterations.
-    /// - `initial_point` (array|None, default `None`): Must be None.
+    /// - `initial_point` (array|None, default `None`): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.
     pub fn fit_with<'a>(&mut self, x: Option<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_LOGLOGISTICAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
@@ -104694,7 +104761,7 @@ impl PolynomialCountSketchBuilder {
         self
     }
 
-    /// Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state). Python default: `None`.
+    /// Seed of the hash draws; None: seed 0. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -105074,7 +105141,7 @@ impl SkewedChi2SamplerBuilder {
         self
     }
 
-    /// Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state). Python default: `None`.
+    /// Seed of the random weights; None: seed 0. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self

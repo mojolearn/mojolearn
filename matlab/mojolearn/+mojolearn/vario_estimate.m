@@ -8,12 +8,12 @@ function varargout = vario_estimate(varargin)
 %     direction: an array (F32), optional.
 %     angles: an array (F32), optional.
 %     sampling_size: Random subsampling is not available; must be None (int|None, default null).
-%     sampling_seed: Accepted and not read (the door does not read it) (int|None, default null).
+%     sampling_seed: Accepted and not used (int|None, default null).
 %     estimator: 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (str, default "matheron").
 %     latlon: Must be False (bool|None, default false).
-%     angles_tol: Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol) (float|int|bool|str, default 0.39269908169872414).
-%     bandwidth: Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13) and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4) (float|int|None, default null).
-%     no_data: Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo geo_vario_check_no_data) (float|int|bool|str, default NaN).
+%     angles_tol: Largest angle between a pair and a direction (float|int|bool|str, default 0.39269908169872414).
+%     bandwidth: Largest distance of a pair from the direction's axis; None: none (float|int|None, default null).
+%     no_data: Must be NaN; non-finite field values are refused (float|int|bool|str, default NaN).
 %     mask: Not available; must be None (array|None, default null).
 %     mesh_type: Only 'unstructured' (str, default "unstructured").
 %     return_counts: Also return the number of pairs in each bin (bool, default false).

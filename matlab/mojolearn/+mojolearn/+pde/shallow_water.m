@@ -11,7 +11,7 @@ function varargout = shallow_water(varargin)
 %     dx: The spacing along x, > 0 (float, default 1.0).
 %     dy: The spacing along y, > 0 (float, default 1.0).
 %     grav: Gravity, > 0 (float, default 9.81).
-%     bc: 'periodic', 'wall' or 'extrap' (Clawpack's names; pde/pde_run.mojo pde_sw_bc_code) (str, default "periodic").
+%     bc: The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names) (str, default "periodic").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: h, hu, hv, t
 %

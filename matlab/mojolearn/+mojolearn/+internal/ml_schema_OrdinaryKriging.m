@@ -18,7 +18,6 @@ s.attributes = {'lags', 'semivariance', 'variogram_model_parameters', 'XCENTER',
     'n_iter_', 'converged_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'n_iter_', 'converged_'};
 s.as_dtypes = [3, -2];
 s.compose_names = cell(1, 0);
@@ -28,8 +27,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -41,6 +38,6 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'execute'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {{'zvalues', 'sigmasq'}}, 'param_names', {{'style', 'xpoints', 'ypoints', 'mask', 'backend', 'n_closest_points'}}, 'param_types', {{'str', 'array|list', 'array|list', 'array|None', 'str', 'int|None'}}, 'positional', {{'style', 'xpoints', 'ypoints', 'mask', 'backend', 'n_closest_points'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {{'zvalues', 'sigmasq'}}, 'param_names', {{'style', 'xpoints', 'ypoints', 'mask', 'backend', 'n_closest_points'}}, 'param_types', {{'str', 'array|list', 'array|list', 'array|None', 'str', 'int|None'}}, 'positional', {{'style', 'xpoints', 'ypoints', 'mask', 'backend', 'n_closest_points'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

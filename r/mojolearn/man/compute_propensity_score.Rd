@@ -12,8 +12,8 @@ compute_propensity_score(X, treatment, p_model = NULL, X_pred = NULL, treatment_
 \item{X_pred}{an array (F32).}
 \item{treatment_pred}{an array (F32/F64/I32/I64).}
 \item{p_model}{The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds) (default NULL).}
-\item{calibrate_p}{Must be False: True (an isotonic calibration) is refused by the entry in the door's words (default FALSE).}
-\item{clip_bounds}{Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words) (default c(0.001, 0.999)).}
+\item{calibrate_p}{Must be False: True (an isotonic calibration) is refused (default FALSE).}
+\item{clip_bounds}{Bounds of the default model's scores, 0 < lower <= upper < 1 (default c(0.001, 0.999)).}
 \item{device}{Where the model is fitted and scored: None uses this library's column (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

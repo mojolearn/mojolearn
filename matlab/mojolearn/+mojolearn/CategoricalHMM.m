@@ -31,7 +31,7 @@ classdef CategoricalHMM < mojolearn.Model
         monitor_history_  % ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer).
         monitor_iter_  % ConvergenceMonitor.iter: iterations made.
         monitor_converged_  % ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.
-        monitor_  % The fit's ConvergenceMonitor (on the C path: its three fields as attributes).
+        monitor_  % The fit's convergence monitor, its three fields read as attributes.
     end
 
     methods

@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "807385705447266470",
+  schema_hash = "61188136920747874",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -1502,7 +1502,12 @@ function_conformance <- list(
            values = list("transpose_a" = TRUE, "transpose_b" = TRUE),
            arrays = list("a" = matrix(c(0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1, 0x1.0000000000000p+2), nrow = 2L, ncol = 2L, byrow = TRUE), "b" = matrix(c(0x1.4000000000000p+2, 0x1.8000000000000p+2, 0x1.c000000000000p+2, 0x1.0000000000000p+3), nrow = 2L, ncol = 2L, byrow = TRUE)),
            expect = list(),
-           refusal = "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."))),
+           refusal = "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."),
+      list(source = "[[1,2],[3,4]] @ [[5,6],[7,8]] in float64", skip = NULL,
+           values = list("identical" = FALSE),
+           arrays = list("a" = matrix(c(0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1, 0x1.0000000000000p+2), nrow = 2L, ncol = 2L, byrow = TRUE), "b" = matrix(c(0x1.4000000000000p+2, 0x1.8000000000000p+2, 0x1.c000000000000p+2, 0x1.0000000000000p+3), nrow = 2L, ncol = 2L, byrow = TRUE)),
+           expect = list(list(name = "product", values = c(0x1.3000000000000p+4, 0x1.6000000000000p+4, 0x1.5800000000000p+5, 0x1.9000000000000p+5), tolerance = 0, dtype = "F64")),
+           refusal = NULL))),
     list(path = "linalg.numeric_mode", skip = NULL, unknown_keyword = "TypeError: numeric_mode() got an unexpected keyword argument 'bogus'", refusal = NULL,
          required_arrays = 0L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -3692,7 +3697,12 @@ function_conformance <- list(
            values = list("reduction" = "none", "return_grad" = TRUE),
            arrays = list("logits" = matrix(c(0, 0), nrow = 1L, ncol = 2L, byrow = TRUE), "targets" = c(0L)),
            expect = list(),
-           refusal = "NotImplementedError: cross_entropy reduction='none' has no backward"))),
+           refusal = "NotImplementedError: cross_entropy reduction='none' has no backward"),
+      list(source = "torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3", skip = NULL,
+           values = list("reduction" = "mean"),
+           arrays = list("logits" = matrix(c(0, 0, 0, 0, 0, 0), nrow = 2L, ncol = 3L, byrow = TRUE), "targets" = c(0L, 2L), "weight" = c(0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1)),
+           expect = list(list(name = "loss", values = c(0x1.193ea7aad030bp+0), tolerance = 0x1.0c6f7a0b5ed8dp-20)),
+           refusal = NULL))),
     list(path = "layer_norm_forward", skip = NULL, unknown_keyword = "TypeError: layer_norm_forward() got an unexpected keyword argument 'bogus'", refusal = list(param = "device", value = TRUE, text = "ValueError: device must be 'gpu', 'cpu' or None, got True"),
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -4624,7 +4634,12 @@ function_conformance <- list(
            values = list("statistic" = "mean", "paired" = FALSE),
            arrays = list("data" = c(0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1), "data" = c(0x1.0000000000000p+2, 0x1.4000000000000p+2)),
            expect = list(),
-           refusal = "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"))),
+           refusal = "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"),
+      list(source = "SciPy: pearsonr over a constant column is NaN (the canonical NaN)", skip = NULL,
+           values = list("statistic" = "pearson", "method" = "BCa", "n_resamples" = 9L),
+           arrays = list("data" = matrix(c(0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.0000000000000p+1, 0x1.0000000000000p+1, 0x1.8000000000000p+1, 0x1.0000000000000p+1), nrow = 3L, ncol = 2L, byrow = TRUE)),
+           expect = list(list(name = "point_estimate", values = c(NaN), tolerance = 0)),
+           refusal = NULL))),
     list(path = "resample.permutation_test", skip = NULL, unknown_keyword = "TypeError: permutation_test() got an unexpected keyword argument 'bogus'", refusal = list(param = "permutation_type", value = "pairings", text = "mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"),
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
          cases = list(

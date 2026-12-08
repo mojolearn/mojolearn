@@ -5,7 +5,7 @@ classdef KaplanMeierFitter < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     alpha: The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data, as the door) (float, default 0.05).
+%     alpha: The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data) (float, default 0.05).
 %     label: Name of the estimate (label_; 'KM_estimate' when None), kept by the state (str|None, default null).
 %     ci_transform: Scale of the band: 'log-log' (lifelines' exponential Greenwood band), 'log' or 'plain' (clipped to [0, 1]) (str, default "log-log").
 %     device: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

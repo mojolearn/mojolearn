@@ -3,10 +3,10 @@ function varargout = morgan_fingerprint(varargin)
 %   [fingerprints, counts] = mojolearn.chem.morgan_fingerprint(molecules, radius, fp_size, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     molecules: an array (text).
-%     radius: Number of rounds (0 to 16; checked by the entry, chem/door_run.mojo chem_check_radius) (int, default 2).
-%     fp_size: Number of bits, a multiple of 8 up to 2^24 (checked by the entry) (int, default 2048).
+%     radius: Number of rounds, 0 to 16 (int, default 2).
+%     fp_size: Number of bits, a multiple of 8 up to 2^24 (int, default 2048).
 %     count: Return the counts per bit (uint32 words) instead of the packed bits (bool|int, default false).
-%     include_chirality: Only False is supported (refused in the door's words by the entry) (bool|int, default false).
+%     include_chirality: Only False is supported; True is refused (bool|int, default false).
 %     include_redundant_environments: Count every atom's environment at every radius, repeats included (bool|int, default false).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: fingerprints, counts

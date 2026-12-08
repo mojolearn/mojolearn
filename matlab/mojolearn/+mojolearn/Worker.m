@@ -20,7 +20,7 @@ classdef Worker < mojolearn.Model
 %     log_path: A file each committed event is appended to, one JSON line each (str|None, default null).
 %     checkpoint_dir: The directory of the binary checkpoints (ckpt_<step>.blm) (str|None, default null).
 %     checkpoint_steps: The committed steps after which a checkpoint is written (positive) (list, default []).
-%     expected_commits: Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch) (list|tuple|str|None, default null).
+%     expected_commits: The committed steps as JSON text (None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch) (list|tuple|str|None, default null).
 %     retain_gradients: Keep each applied summed gradient in its event (total_bytes) (bool, default false).
 %     hash_scheme: How committed state and gradients are hashed (str, default "sha256.v1").
 %   Methods: run, drain_events

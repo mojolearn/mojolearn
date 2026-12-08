@@ -17,7 +17,7 @@ classdef Mamba1Block < mojolearn.Model
         d_model  % Model dimension, read from norm.weight.
         d_inner  % 2 * d_model.
         dt_rank  % ceil(d_model / 16).
-        weight_format  % The weights' format (the C path takes float32 arrays).
+        weight_format  % The weights' format, given as float32 arrays.
     end
 
     methods
