@@ -81,7 +81,9 @@ struct SchemaEstimatorCache(Defaultable, Movable):
 
 # V2 (lane parity-wiring, 2026-12-08): SchemaAttribute gained `present_bits`, `rank3_at`, `rank3_kind` (the sections
 # hold SchemaEstimator values); name and version move together
-comptime _CACHE = SharedSlot[SchemaEstimatorCache, "MojolearnSchemaEstimatorCacheV2", 2]
+# V3 (lane parity-wiring round 2, 2026-12-08): SchemaAttribute gained `when2_at` / `when2_in`; name and version move
+# together
+comptime _CACHE = SharedSlot[SchemaEstimatorCache, "MojolearnSchemaEstimatorCacheV3", 3]
 comptime _SectionPtr = MutPointer[_Section, MutUntrackedOrigin]
 
 

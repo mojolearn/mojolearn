@@ -39,7 +39,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT,
     SCHEMA_ATTR_NONE, SCHEMA_ATTR_STATE, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LABELS, SCHEMA_SHAPE_FORM_UNSET, SCHEMA_SHAPE_FORM_VECTOR,
-    SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y, SCHEMA_SHAPE_FORM_X3,
+    SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_SERIES_BY_Y,
     SCHEMA_PRESENT_SCALAR_WHEN_ONE, SCHEMA_PRESENT_RANK_BY_Y, SCHEMA_PRESENT_NONE_WHEN_EMPTY,
 )
 from core.member_schema_run import (
@@ -168,7 +168,8 @@ def member_present_rank_words(shape_form: Int, rows: Int, cols: Int, steps: Int,
         return
     var vector = shape_form == SCHEMA_SHAPE_FORM_VECTOR or (shape_form == SCHEMA_SHAPE_FORM_BY_Y and cols == 1
                                                             and not y_matrix) or (
-        shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 1)
+        shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 1) or (
+        shape_form == SCHEMA_SHAPE_FORM_SERIES_BY_Y and rows == 1 and not y_matrix)  # (round 2: one series of a 1-D y)
     if vector:
         rank = 1
         e0 = rows * cols

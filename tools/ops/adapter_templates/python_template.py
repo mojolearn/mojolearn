@@ -669,7 +669,9 @@ def python_offered(plans):
     for e in estimators:
         name = e["name"]
         try:
-            identifier(name, "the estimator")
+            # (lane parity-wiring round 2, parity-large-c W6: a class origin/main kept private, `_IterableCV`, keeps its
+            # one leading underscore, as attribute_identifier keeps an attribute's; a dunder is still refused)
+            attribute_identifier(name) if name.startswith("_") else identifier(name, "the estimator")
             if name in RUNTIME_NAMES or name in modules:
                 raise Refused("the name %s is the package's" % name)
             if name in seen:
@@ -1336,6 +1338,20 @@ def method_lines(e, m):
     if form == "named" and ragged_out.get("values") and ragged_out.get("counts"):
         # parity-classic W3 (lane parity): Python's list of tuples from the RESULT's flat values cut by its counts
         call = "self._ragged_out(%s, %r, %r)" % (call, ragged_out["values"], ragged_out["counts"])
+    # lane parity-wiring round 2: an output container (plan.container_of: Session.shape a tuple of ints) and Python's
+    # answer form of the call (the manifest's "python_answer": self / None / a dict of ints / shaped draws)
+    outs_c = [o for o in m.get("outputs", []) if o.get("container_form")]
+    if len(m.get("outputs", [])) == 1 and outs_c:
+        cf = outs_c[0]["container_form"]
+        call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
+    pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+    if pa and pa.get("form") in ("self", "none"):
+        pre.append("        %s" % call)
+        call = "self" if pa["form"] == "self" else "None"
+    elif pa and pa.get("form") == "scalar_dict":
+        call = "_scalar_dict(%s)" % call
+    elif pa and pa.get("form") == "shaped":
+        call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
     if form == "named_self":
         # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality)
         pre.append("        %s" % call)
@@ -2028,8 +2044,9 @@ def class_lines(e):
                 # scalars in the stated types (fit_loop_ (int, float), loss_curve_ list, a layer's kernel_size tuple,
                 # fitters_ by causes_); one conversion per attribute read, cached with it
                 head, expr = out[-1].split(" = ", 1)
-                out[-1] = "%s = _Contained(%r, %s, %r, %r, %r, %r)" % (
-                    head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"])
+                out[-1] = "%s = _Contained(%r, %s, %r, %r, %r, %r%s)" % (
+                    head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"],
+                    ", csr_shape=%r" % (tuple(cf["csr_shape"]),) if cf["csr_shape"] else "")
             if a.get("live"):
                 # parity-nn W-NN9 (lane parity): named like a parameter: the core's live value, wrapped as a data
                 # descriptor so it wins over the construction value the instance dict keeps for get_params
@@ -2147,7 +2164,7 @@ def estimators_py(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained, _contain)", "",
+            "                       _held_of, _Contained, _contain, _scalar_dict, _shaped)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
@@ -2269,6 +2286,10 @@ def function_signature(f):
             if not arrays[name]["optional"]:
                 raise Refused("its argument %s is a C-only part of %s, which this runtime does not split out" % (
                     name, arrays[name]["part_of"]))
+            # lane parity-wiring round 2 (parity-large-a W-b): when the whole argument is a RECORD (read_smiles'
+            # result, a dict or an object with these fields), each part is its field of this name (layout only); the
+            # whole is then sent as None (`_whole_of` below)
+            arr_exprs.append((name, "_part_of(%s, %r)" % (arrays[name]["part_of"], name)))
             continue
         identifier(name, "the argument")
         forced = name in (f.get("python_required") or ())
@@ -2277,7 +2298,17 @@ def function_signature(f):
             # (python_required): no default in the signature
             required = not arrays[name]["optional"] or bool(arrays[name].get("none_positional")) or forced
             text = name if required else "%s=None" % name
-            arr_exprs.append((name, name))
+            has_parts = any(a.get("part_of") == name for a in f["arrays"])
+            # (parity-large-a W-b: a whole that may be given as its parts' record is None when it is one)
+            expr = "_whole_of(%s)" % name if has_parts else name
+            # lane parity-wiring round 2: the layout forms of the manifest's array (G01 W3 / W6, G10 W5)
+            if arrays[name].get("flatten"):
+                expr = "_flat(%s)" % expr
+            if arrays[name].get("as_bytes"):
+                expr = "_as_bytes(%s, %r)" % (expr, arrays[name].get("as_bytes_text") or "")
+            if arrays[name].get("none_item_text"):
+                expr = "_no_none_items(%s, %r)" % (expr, arrays[name]["none_item_text"])
+            arr_exprs.append((name, expr))
         else:
             p = params[name]
             required = bool(p.get("required")) or forced
@@ -2537,7 +2568,10 @@ def functions_py(plans):
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
             "from ._runtime import _digest_parts  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
-            "from ._runtime import _class_for  # noqa: F401", "",
+            "from ._runtime import _class_for  # noqa: F401",
+            # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
+            "from ._runtime import _part_of, _whole_of  # noqa: F401",
+            "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []

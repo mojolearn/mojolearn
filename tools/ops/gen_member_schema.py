@@ -256,7 +256,10 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       # (SchemaMethod.out_state_family). p1c2 W-4: a data output written into the caller's dst block
                       # (A3.2: export_raw's `into`), manifest only. nn2b2 W2: a data output answered as the language's
                       # None when it is absent, manifest only
-                      "kinds", "dst", "absent_is_none"}
+                      "kinds", "dst", "absent_is_none",
+                      # lane parity-wiring round 2 (manifest only; plan.container_of): the output's container
+                      # (Session.shape a tuple of ints, Session.learning_rates a list of floats: parity-main G02 W6)
+                      "container", "item_types", "container_rows"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -696,7 +699,18 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "c_only",
                # 2026-12-07 (lanes dist-optim / dist-train): a PUBLIC method that is new with the C library (the old
                # Python class has none to compare: an optimizer's step_all_reduce / join); offered by every adapter
-               "c_new"}
+               "c_new",
+               # lane parity-wiring round 2 (manifest only): THE ANSWER Python gives for the call: {"form": "self"}
+               # (the estimator: Sobol / Halton reset, fast_forward), {"form": "none"} (load_state_dict), {"form":
+               # "scalar_dict"} (the RESULT's fields as Python ints: state_dict), {"form": "shaped", "values": <field>,
+               # "shape": <field>} (the values reshaped by the shape field, a Python scalar for an empty shape: the
+               # RandomStream draws): parity-main G03 W4 - W6
+               "python_answer",
+               # lane parity-wiring round 2: a series-major "[s,h]" output presented (h,) by the core when one series
+               # of a 1-D y was fitted (SCHEMA_SHAPE_FORM_SERIES_BY_Y; parity-main G11 W5, G15 W5)
+               "squeeze_series"}
+#: lane parity-wiring round 2: the forms of a method's "python_answer"
+PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -748,7 +762,7 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # (with "item_types": the Python type of each element, cycled: ["int", "float"] fit_loop_, ["int"]
                   # a kernel_size, ["bool"]; "rows": true one container per row) and the dict's keys ("keys_from": the
                   # attribute whose values key each item: CauseSpecificCoxFitter.fitters_ by causes_)
-                  "container", "item_types", "container_rows", "keys_from",
+                  "container", "item_types", "container_rows", "keys_from", "csr_shape",
                   # lane parity-wiring (parity-large-c W5): the export block whose float64 words are the attribute's
                   # FULL shape for this state (SchemaAttribute.shape_block; up to MOJOLEARN_SHAPE_MAX 8 extents, read
                   # with mojolearn_estimator_attribute_shape_n)
@@ -758,7 +772,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
 PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8}
 RANK3_KINDS = {"lead_word": 1, "middle_pow2_of": 2}
 #: lane parity-wiring: the containers an attribute / output may be presented in, and their element types
-CONTAINERS = ("tuple", "list", "dict")
+CONTAINERS = ("tuple", "list", "dict",
+              # round 2 (parity-main G03 W2): a 3-item list attribute (indptr, indices, data) presented as a CSR record
+              # of shape "csr_shape" ([an attribute or "rows", an attribute or "rows"])
+              "csr")
 ITEM_TYPES = ("int", "float", "bool", "str")
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
@@ -2817,6 +2834,13 @@ def check_wave1_method(e, m, w):
         if not isinstance(ps, list) or not ps or not all(isinstance(x, str) and (x in own_params or x in own_arrays)
                                                          for x in ps):
             problem(w, "python_attribute_setters lists the method's arguments Python assigns as attributes")
+    if "python_answer" in m:
+        pa = m["python_answer"]
+        if (not isinstance(pa, dict) or pa.get("form") not in PYTHON_ANSWERS
+                or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
+                or not set(pa) <= {"form", "values", "shape"}):
+            problem(w, "python_answer is {\"form\": self | none | scalar_dict} or {\"form\": \"shaped\", \"values\": "
+                       "<output>, \"shape\": <output>}")
     if "python_returns" in m and not isinstance(m["python_returns"], list) and m["python_returns"] != "tuple":
         # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
@@ -3190,13 +3214,16 @@ def check_attribute(e, a, where):
     for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
-    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith("[t"):
-        problem(w, "rank_by_y drops the target axis: the shape leads with t (\"[t,d]\" / \"[t]\")")
+    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith(("[t", "[s")):
+        problem(w, "rank_by_y drops the target (or series) axis: the shape leads with t or s (\"[t,d]\" / \"[s]\")")
     if "none_unless_word" in a:
-        nw = a["none_unless_word"]
-        if ("when_word" in a or not isinstance(nw, dict) or set(nw) != {"at", "in"} or not _is_int(nw.get("at"))
-                or not isinstance(nw.get("in"), list) or not all(_is_int(v) for v in nw["in"])):
-            problem(w, "none_unless_word is {\"at\": NEW word, \"in\": [ints]} (when_word's None form; not both)")
+        # (round 2: a list of up to two conditions, OR-ed: StandardScaler mean_)
+        conds = a["none_unless_word"] if isinstance(a["none_unless_word"], list) else [a["none_unless_word"]]
+        if "when_word" in a or not 1 <= len(conds) <= 2 or not all(
+                isinstance(nw, dict) and set(nw) == {"at", "in"} and _is_int(nw.get("at"))
+                and isinstance(nw.get("in"), list) and all(_is_int(v) for v in nw["in"]) for nw in conds):
+            problem(w, "none_unless_word is {\"at\": NEW word, \"in\": [ints]} or a list of two (OR-ed; when_word's "
+                       "None form; not both)")
     if "rank3" in a:
         r3 = a["rank3"]
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
@@ -3212,6 +3239,12 @@ def check_attribute(e, a, where):
         problem(w, "item_types is a nonempty list of %s, with container" % " / ".join(ITEM_TYPES))
     if "container_rows" in a and "container" not in a:
         problem(w, "container_rows goes with container")
+    if a.get("container") == "csr" or "csr_shape" in a:
+        names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
+        cs = a.get("csr_shape")
+        if (a.get("container") != "csr" or "list" not in a or not isinstance(cs, list) or len(cs) != 2
+                or not all(s == "rows" or s in names for s in cs)):
+            problem(w, "container csr goes with a 3-item \"list\" and csr_shape [attribute or \"rows\", twice]")
     if "keys_from" in a:
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
         if a.get("container") != "dict" or a["keys_from"] not in names:
@@ -3944,12 +3977,15 @@ def attribute_words(a, abi):
             raise SchemaError("when_word is {\"at\": a NEW word index, \"in\": [its whole values]}")
         extra["when_at"] = int(ww["at"])
         extra["when_in"] = [int(v) for v in ww["in"]]
-    if isinstance(a.get("none_unless_word"), dict):
+    if isinstance(a.get("none_unless_word"), (dict, list)):
         # lane parity-wiring: when_word's condition, an unmet one read as None (SCHEMA_PRESENT_NONE_UNLESS_WORD,
-        # written with the other present bits by estimator_lines)
-        nw = a["none_unless_word"]
-        extra["when_at"] = int(nw.get("at", -1))
-        extra["when_in"] = [int(v) for v in nw.get("in", [])]
+        # written with the other present bits by estimator_lines); round 2: a second condition OR-ed (when2_*)
+        conds = a["none_unless_word"] if isinstance(a["none_unless_word"], list) else [a["none_unless_word"]]
+        extra["when_at"] = int(conds[0].get("at", -1))
+        extra["when_in"] = [int(v) for v in conds[0].get("in", [])]
+        if len(conds) > 1:
+            extra["when2_at"] = int(conds[1].get("at", -1))
+            extra["when2_in"] = [int(v) for v in conds[1].get("in", [])]
 
     def dt():
         if abi is None or dtype_name in ("labels", "text"):
@@ -4865,6 +4901,11 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.when_at = %d" % (k, extra["when_at"]))
             for v in extra["when_in"]:
                 body.append("    a%d.when_in.append(%d)" % (k, v))
+        if extra.get("when2_at", -1) != -1:
+            # lane parity-wiring round 2: the second condition, OR-ed (SchemaAttribute.when2_at / when2_in)
+            body.append("    a%d.when2_at = %d" % (k, extra["when2_at"]))
+            for v in extra["when2_in"]:
+                body.append("    a%d.when2_in.append(%d)" % (k, v))
         if extra.get("rank_at", -1) != -1:
             # audit-p3-m-mix S1 (SchemaAttribute.rank_at / rank_by, W1C-CORE): the rank by a NEW word's value
             body.append("    a%d.rank_at = %d" % (k, extra["rank_at"]))
@@ -5027,6 +5068,10 @@ def output_shape_form(m):
     if len(dims) == 1:
         return 1
     if len(dims) == 2:
+        if m.get("squeeze_series"):
+            # lane parity-wiring round 2: series-major "[s,h]" SCHEMA_SHAPE_FORM_SERIES_BY_Y ((h,) for one series of a
+            # 1-D y); time-major "[t,s]" the BY_Y rule on its one series column
+            return 5 if dims[0] == "s" else 3
         return 3 if dims[1] == "t" else 2
     return 0
 
@@ -5626,7 +5671,9 @@ def manifest_method(m):
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
                 "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
-                "python_tuple_property", "python_property"):
+                "python_tuple_property", "python_property",
+                # lane parity-wiring round 2: Python's answer form of the call
+                "python_answer"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -5698,7 +5745,9 @@ def manifest_output(o):
     for key in ("text", "rank_of", "family", "kind_name", "holds", "when",
                 # lane integ2: lm3c (2) the classes a state output may be; p1c2 W-4 a data output in the caller's dst
                 # block; nn2b2 W2 a data output absent is the language's None
-                "kinds", "dst", "absent_is_none"):
+                "kinds", "dst", "absent_is_none",
+                # lane parity-wiring round 2: the container the output is presented in (plan.container_of)
+                "container", "item_types", "container_rows"):
         if key in o:
             item[key] = copy.deepcopy(o[key])
     if o.get("per_output"):
@@ -6310,7 +6359,7 @@ def manifest_estimators(estimators):
                 attr["none_negative"] = True
             # lane parity-wiring (wave 3): the container a language presents the read in (plan.py `container_of`);
             # the core's presented forms (present bits, rank3) need no manifest word: the form is the core's answer
-            for key in ("container", "item_types", "container_rows", "keys_from"):
+            for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape"):
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
             entry["attributes"].append(attr)

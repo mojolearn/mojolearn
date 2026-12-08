@@ -868,6 +868,13 @@ typedef struct mojolearn_strided {
  * it: a "json_text" param gets its JSON text, a param_grid its candidates, a param-groups param its ParamGroup states.
  * An adapter only lays its value out. */
 #define MOJOLEARN_VALUE_TREE 16
+/* ABI 15: EXPLICIT FOLDS (a cv given as a list of (train, test) index pairs): integers[i] W int64 words at tuples[i],
+ * THE FOLDS WORDS [P, n_train_0 .. n_train_{P-1}, n_test_0 .. n_test_{P-1}, every pair's train rows end to end, every
+ * pair's test rows end to end]. Copied once. The core makes an `_IterableCV` splitter of them for a `cv` parameter
+ * (a function call's is freed after the call; a construction's lives with the process, as a handle the caller never
+ * sees), or takes them as `_IterableCV`'s own cv. Travels through the calls that take `handles`. An adapter only lays
+ * the pairs out. */
+#define MOJOLEARN_VALUE_FOLD_PAIRS 17
 #define MOJOLEARN_TREE_LIST 20
 #define MOJOLEARN_TREE_TUPLE 21
 #define MOJOLEARN_TREE_DICT 22

@@ -33,7 +33,7 @@
       "entry": {"table": "mojolearn.models.hf.v1", "operation": 1, "host": "transformer/hf_models_fn_entry.mojo hf_models_host_v1", "device": "transformer/hf_models_fn_device.mojo hf_models_device_v1", "layout": "descriptor", "addresses": 2, "ints": 3, "floats": 0},
       "dims": {"n": {"int": 1}, "m": null},
       "arrays": [
-        {"name": "data", "role": "x", "dtypes": ["U8"], "shape": "[n]", "pack": {"address": 1},
+        {"name": "data", "role": "x", "dtypes": ["U8"], "shape": "[n]", "pack": {"address": 1}, "as_bytes": true, "as_bytes_text": "TypeError: text must be str or bytes-like, got {type}; use exact native buffers without Python hooks",
          "dtype_text": "TypeError: tokenizer text requires str or bytes-like data",
          "doc": "The text to cut: its bytes (an adapter hands a str as its UTF-8 bytes)."}
       ],

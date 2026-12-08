@@ -206,6 +206,7 @@
         },
         {
           "name": "mean_",
+          "none_unless_word": [{"at": 1, "in": [1]}, {"at": 2, "in": [1]}],
           "block": "FAMILY",
           "row": 0,
           "shape": "[d]",

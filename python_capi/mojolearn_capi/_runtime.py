@@ -1483,6 +1483,10 @@ def _pack(named, key, x, vtype):
             named.push(key, _VALUE["estimator_list"], integer=len(items),
                        text=names.encode("utf-8") if names is not None else None,
                        handles_addr=ctypes.addressof(handles))
+        elif _is_fold_pairs(x):
+            # ABI 15 (lane parity-wiring, parity-large-c W6): explicit folds, a list of (train, test) index pairs, laid
+            # out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV` splitter
+            _fold_pairs_value(named, key, x)
         elif isinstance(x, (tuple, list)) and x and all(isinstance(e, str) for e in x):
             # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes)
             _texts_value(named, key, list(x))
@@ -2563,6 +2567,101 @@ class _Attribute:
 _ITEM_TYPES = {"int": int, "float": float, "bool": bool, "str": str}
 
 
+VALUE_FOLD_PAIRS = 17  # capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS (ABI 15)
+
+
+def _is_record(v):
+    """A RECORD argument (lane parity-wiring round 2, parity-large-a W-b): a dict or an object holding named fields
+    (read_smiles' result), never an array, a sequence or a text."""
+    if v is None or isinstance(v, (str, bytes, list, tuple)) or hasattr(v, "__array_interface__") \
+            or hasattr(v, "__array__") or hasattr(v, "shape"):
+        return False  # (an array-like, a DataFrame: the whole argument itself)
+    return isinstance(v, dict) or hasattr(v, "__dict__") or hasattr(v, "_fields")
+
+
+def _part_of(whole, name):
+    """A C-only part of `whole`: the record's field `name` when `whole` is a record, else None (not sent)."""
+    if not _is_record(whole):
+        return None
+    return whole.get(name) if isinstance(whole, dict) else getattr(whole, name, None)
+
+
+def _flat(x):
+    """An array argument lent as ONE vector of its elements in C order (layout: a view where numpy can; the manifest's
+    "flatten", auc's nested points)."""
+    if x is None:
+        return None
+    if _np is not None:
+        return _np.ravel(_np.asarray(x))
+    out = []
+    stack = [x]
+    while stack:  # a nested list without numpy: its leaves in order (layout only)
+        v = stack.pop()
+        if isinstance(v, (list, tuple)):
+            stack.extend(reversed(v))
+        else:
+            out.append(v)
+    return out
+
+
+def _as_bytes(x, text=""):
+    """An array argument lent as its RAW BYTES (count * itemsize, uint8: the manifest's "as_bytes", pretokenize's
+    any-buffer data); a value that is not a buffer refused in the manifest's words. Layout only (a byte view)."""
+    if x is None or isinstance(x, str):
+        return x
+    try:
+        view = memoryview(x)
+    except TypeError:
+        raise TypeError((text or "TypeError: text must be str or bytes-like, got {type}").replace(
+            "{type}", type(x).__name__).split(": ", 1)[-1]) from None
+    flat = view.cast("B") if view.c_contiguous else memoryview(view.tobytes())
+    return _np.frombuffer(flat, dtype=_np.uint8) if _np is not None else bytes(flat)
+
+
+def _no_none_items(items, text):
+    """An ARRAY LIST argument whose None item is refused in the manifest's words before the call (a None never reaches
+    the core as an array: signal.waverec)."""
+    if isinstance(items, (list, tuple)) and any(v is None for v in items):
+        kind, _, words = text.partition(": ")
+        raise (ValueError if kind == "ValueError" else TypeError)(words or text)
+    return items
+
+
+def _whole_of(whole):
+    """The whole argument itself, or None when it is a record (its parts are sent instead)."""
+    return None if _is_record(whole) else whole
+
+
+def _is_side(v):
+    """One side of a fold: a sequence of row indices (a list / tuple / 1-D array), never a number or a text."""
+    return (isinstance(v, (list, tuple)) or getattr(v, "ndim", None) == 1) and not isinstance(v, (str, bytes))
+
+
+def _is_fold_pairs(x):
+    """A list / tuple of (train, test) index sequences (scikit-learn's explicit cv folds)."""
+    return (isinstance(x, (list, tuple)) and len(x) > 0
+            and all(isinstance(p, (list, tuple)) and p and all(_is_side(s) for s in p) for p in x))
+
+
+def _fold_pairs_value(named, key, pairs):
+    """THE FOLDS WORDS of explicit folds (layout only: counts, then the rows as given, int64): [P, n_train..., n_test...,
+    train rows..., test rows...]; a pair that is not two sides refused in origin/main's words."""
+    trains, tests = [], []
+    for p in pairs:
+        if len(p) != 2:
+            raise ValueError("each explicit fold must contain exactly train and test indices")
+        trains.append([int(v) for v in (p[0].tolist() if hasattr(p[0], "tolist") else p[0])])
+        tests.append([int(v) for v in (p[1].tolist() if hasattr(p[1], "tolist") else p[1])])
+    words = [len(pairs)] + [len(t) for t in trains] + [len(t) for t in tests]
+    for t in trains:
+        words += t
+    for t in tests:
+        words += t
+    buf = (c_int64 * len(words))(*words)
+    named.keep.append(buf)
+    named.push(key, VALUE_FOLD_PAIRS, integer=len(words), tuple_addr=ctypes.addressof(buf))
+
+
 def _tree_lists(v):
     """A nested value whose array nodes (anything with `tolist`, a NumPy array) are their Python lists, so the TREE
     holds number nodes only (lane parity-wiring: a JSON-text or "tree_value" param has no array block). Layout only."""
@@ -2597,12 +2696,37 @@ def _contain(value, container, item_types=(), rows=False, keys=None):
     if hasattr(value, "tolist") and getattr(value, "ndim", 1) == 0:
         value = [value]
     if rows:
+        if getattr(value, "ndim", 2) == 1 and hasattr(value, "reshape"):
+            value = value.reshape(-1, 2)  # a flat output of pairs (split_descriptor's fold_sizes: n_train, n_test)
         return [one(row) for row in value]
     if hasattr(value, "ravel") and not isinstance(value, (list, tuple)):
         value = value.ravel()
     if not hasattr(value, "__iter__") or isinstance(value, (str, bytes)):
         value = [value]
     return one(value)
+
+
+def _field(result, name):
+    """One named field of a method's answer (a dict, or an object / namedtuple with that attribute)."""
+    return result[name] if isinstance(result, dict) else getattr(result, name)
+
+
+def _scalar_dict(result):
+    """A method's RESULT as Python's dict of ints, one element each (RandomStream.state_dict); layout only."""
+    items = result.items() if isinstance(result, dict) else (
+        result._asdict().items() if hasattr(result, "_asdict") else vars(result).items())
+    return {k: int(v.reshape(-1)[0] if hasattr(v, "reshape") else (v[0] if isinstance(v, (list, tuple)) else v))
+            for k, v in items}
+
+
+def _shaped(result, values, shape):
+    """The `values` field reshaped by the `shape` field's extents (numpy's draw shape); an empty shape is the Python
+    scalar (RandomStream.random() with size None). Layout only."""
+    v, s = _field(result, values), _field(result, shape)
+    dims = tuple(int(e) for e in (s.tolist() if hasattr(s, "tolist") else s))
+    if not dims:
+        return v.reshape(-1)[0].item() if hasattr(v, "reshape") else v[0]
+    return v.reshape(dims) if hasattr(v, "reshape") else v
 
 
 def _split_by(flat, lengths, minus=0):
@@ -2620,9 +2744,10 @@ class _Contained:
     """A fitted attribute presented in the plan's container (`_contain`), over the attribute's own descriptor `inner`:
     the inner read (cached in the instance dict by it), then the container, cached in its place. Once per read."""
 
-    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None):
+    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None, csr_shape=()):
         self.name = name
         self.inner = inner
+        self.csr_shape = tuple(csr_shape)  # (round 2) a "csr" record's shape sources
         self.container = container
         self.item_types = tuple(item_types)
         self.rows = rows
@@ -2643,7 +2768,14 @@ class _Contained:
                 return params[self.name]
             raise
         keys = getattr(obj, self.keys_from) if self.keys_from else None
-        shaped = _contain(value, self.container, self.item_types, self.rows, keys)
+        if self.container == "csr" and value is not None:
+            # (round 2, parity-main G03 W2) the (indptr, indices, data) list as a CSR record, its shape read from the
+            # named attributes (or the row count indptr gives): layout only
+            indptr, indices, data = value[0], value[1], value[2]
+            dims = tuple(len(indptr) - 1 if s == "rows" else int(getattr(obj, s)) for s in self.csr_shape)
+            shaped = types.SimpleNamespace(indptr=indptr, indices=indices, data=data, shape=dims, format="csr")
+        else:
+            shaped = _contain(value, self.container, self.item_types, self.rows, keys)
         if obj.__dict__.get(self.name) is value:
             obj.__dict__[self.name] = shaped
         return shaped

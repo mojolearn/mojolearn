@@ -5,6 +5,7 @@
   "functions": [
     {
       "name": "split_descriptor",
+      "python_result": "dict",
       "python": "bindings/mojolearn/model_selection.py",
       "doc": "Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.",
       "signature": ["X", "y", "*", "estimator", "cv", "groups", "device"],
@@ -33,7 +34,7 @@
         {"name": "groups_sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 6}, "bound": "65", "count": {"output": "counts", "at": 3}, "doc": "SHA-256 (hex) of groups; empty (no bytes) where Python answers None."},
         {"name": "fold_assignment_sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 7}, "bound": "65", "count": {"output": "counts", "at": 4}, "doc": "SHA-256 (hex) of the folds' row indices."},
         {"name": "n_folds", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The number of folds."},
-        {"name": "fold_sizes", "kind": "data", "dtype": "I64", "pack": {"address": 9}, "capacity": {"int": 7}, "bound": "n * 2", "count": {"output": "counts", "at": 6}, "doc": "n_train, n_test of each fold, one pair after the other (Python's list of [n_train, n_test] pairs, flattened)."},
+        {"name": "fold_sizes", "kind": "data", "dtype": "I64", "pack": {"address": 9}, "container": "list", "container_rows": true, "item_types": ["int"], "capacity": {"int": 7}, "bound": "n * 2", "count": {"output": "counts", "at": 6}, "doc": "n_train, n_test of each fold, one pair after the other (Python's list of [n_train, n_test] pairs, flattened)."},
         {"name": "sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 8}, "bound": "65", "count": {"output": "counts", "at": 5}, "doc": "SHA-256 (hex) of the canonical JSON of every other field."},
         {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 12}, "elements": 7, "hidden": true, "doc": "The six texts' byte counts (each with its NUL), then fold_sizes' element count."}
       ],

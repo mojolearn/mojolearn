@@ -22,18 +22,18 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "defined_in": "_Croston", "inputs": ["y:F32[s,o]"], "python_unused": ["X"], "python_positional": ["y", "X"], "output": "self", "note": "y series x observations (a one-series Python y of shape (n_obs,) is one row); Python's X=None is refused when given (the member, in the door's words)."},
-        {"name": "predict", "op": "PREDICT", "defined_in": "_Croston", "inputs": [], "python_unused": ["X"], "python_positional": ["h", "X", "level"], "params": [
+        {"name": "predict", "op": "PREDICT", "defined_in": "_Croston", "squeeze_series": true, "inputs": [], "python_unused": ["X"], "python_positional": ["h", "X", "level"], "params": [
           {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Forecast horizon, ``h >= 0``.", "note": "xseq_forecast_native_door.mojo `_setting(h)` then `xseq_int`; h < 0 is refused by the member through sequence/xseq_forecast_run.mojo `forecast_run_croston_check_h` (the door's own check)."},
           {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."}
         ], "output": "F32[s,h]", "output_key": "mean", "note": "lane P3-N-FCST: X-less (Python's X is Unused: a C X is ignored); dst series x h, sized by the caller from h."},
-        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "defined_in": "_Croston", "inputs": ["y:F32[s,o]"], "python_unused": ["X", "X_future"], "python_positional": ["y", "h", "X", "X_future", "level", "fitted"], "params": [
+        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "defined_in": "_Croston", "squeeze_series": true, "inputs": ["y:F32[s,o]"], "python_unused": ["X", "X_future"], "python_positional": ["y", "h", "X", "X_future", "level", "fitted"], "params": [
           {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "fit", "value": "int", "doc": "Forecast horizon."},
           {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."},
           {"name": "fitted", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: croston: fitted values are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "In-sample fitted values are not supported; True raises NotImplementedError."}
         ], "output": "F32[s,h]", "output_key": "mean", "note": "forecast(y, h) = fit(y).predict(h) in one mojolearn_member_fit with fit_output MOJOLEARN_OP_PREDICT (xseq_forecast_native_door.mojo `_forecast_operation`: Croston's X and X_future are ignored, so neither is a keyword; a C X is ignored too). Needs SHARED NEED 1 of p3-m-fcst-RESULT.md (the fit's keyword view by its fit_output)."}
       ],
       "attributes": [
-        {"name": "mean_", "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
+        {"name": "mean_", "rank_by_y": true, "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
       ]
     },
     {
@@ -54,18 +54,18 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "defined_in": "_Croston", "inputs": ["y:F32[s,o]"], "python_unused": ["X"], "python_positional": ["y", "X"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "defined_in": "_Croston", "inputs": [], "python_unused": ["X"], "python_positional": ["h", "X", "level"], "params": [
+        {"name": "predict", "op": "PREDICT", "defined_in": "_Croston", "squeeze_series": true, "inputs": [], "python_unused": ["X"], "python_positional": ["h", "X", "level"], "params": [
           {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Forecast horizon, ``h >= 0``."},
           {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."}
         ], "output": "F32[s,h]", "output_key": "mean"},
-        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "defined_in": "_Croston", "inputs": ["y:F32[s,o]"], "python_unused": ["X", "X_future"], "python_positional": ["y", "h", "X", "X_future", "level", "fitted"], "params": [
+        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "defined_in": "_Croston", "squeeze_series": true, "inputs": ["y:F32[s,o]"], "python_unused": ["X", "X_future"], "python_positional": ["y", "h", "X", "X_future", "level", "fitted"], "params": [
           {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "fit", "value": "int", "doc": "Forecast horizon."},
           {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."},
           {"name": "fitted", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: croston: fitted values are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "In-sample fitted values are not supported; True raises NotImplementedError."}
         ], "output": "F32[s,h]", "output_key": "mean"}
       ],
       "attributes": [
-        {"name": "mean_", "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
+        {"name": "mean_", "rank_by_y": true, "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
       ]
     },
     {
@@ -86,18 +86,18 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "defined_in": "_Croston", "inputs": ["y:F32[s,o]"], "python_unused": ["X"], "python_positional": ["y", "X"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "defined_in": "_Croston", "inputs": [], "python_unused": ["X"], "python_positional": ["h", "X", "level"], "params": [
+        {"name": "predict", "op": "PREDICT", "defined_in": "_Croston", "squeeze_series": true, "inputs": [], "python_unused": ["X"], "python_positional": ["h", "X", "level"], "params": [
           {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Forecast horizon, ``h >= 0``."},
           {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."}
         ], "output": "F32[s,h]", "output_key": "mean"},
-        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "defined_in": "_Croston", "inputs": ["y:F32[s,o]"], "python_unused": ["X", "X_future"], "python_positional": ["y", "h", "X", "X_future", "level", "fitted"], "params": [
+        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "defined_in": "_Croston", "squeeze_series": true, "inputs": ["y:F32[s,o]"], "python_unused": ["X", "X_future"], "python_positional": ["y", "h", "X", "X_future", "level", "fitted"], "params": [
           {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "fit", "value": "int", "doc": "Forecast horizon."},
           {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."},
           {"name": "fitted", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: croston: fitted values are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "In-sample fitted values are not supported; True raises NotImplementedError."}
         ], "output": "F32[s,h]", "output_key": "mean"}
       ],
       "attributes": [
-        {"name": "mean_", "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
+        {"name": "mean_", "rank_by_y": true, "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
       ]
     },
     {
@@ -125,7 +125,7 @@
         {"name": "fit", "op": "FIT", "python_positional": ["horizon"], "inputs": ["y:F32[s,o]"], "params": [
           {"name": "horizon", "type": "number", "truncate": true, "default": 1, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "fit", "value": "int", "doc": "Variance forecast horizon computed alongside the fit (at least 1: a smaller value computes 1)."}
         ], "output": "self", "note": "xseq_forecast_native_door.mojo `xseq_forecast` (`_setting(horizon)`) and `_garch_fit` (int(horizon), `forecast_run_garch_horizon`). y series x observations, finite, at least 10 observations (the RUN's own checks)."},
-        {"name": "forecast", "op": "PREDICT", "python_positional": ["horizon"], "inputs": [], "params": [
+        {"name": "forecast", "op": "PREDICT", "python_positional": ["horizon"], "squeeze_series": true, "inputs": [], "params": [
           {"name": "horizon", "type": "number", "truncate": true, "default": 1, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Number of steps ahead. With ``method=\"analytic\"`` a horizon longer than the one computed at fit refits the stored series; with ``\"simulation\"`` it is at least 1."},
           {"name": "method", "type": "enum", "default": "analytic", "pack": {"option": 1}, "python_pending": true, "fold": "lower", "spellings": {"analytic": 0, "simulation": 1}, "refused": {"bootstrap": "NotImplementedError: GARCH: forecast method='bootstrap' is not implemented (served: 'analytic', 'simulation')"}, "enum_text": "ValueError: {str} is not a known forecasting method", "kind_texts": ["AttributeError: '{type}' object has no attribute 'lower'", "AttributeError: '{type}' object has no attribute 'lower'", "AttributeError: '{type}' object has no attribute 'lower'", "", "AttributeError: '{type}' object has no attribute 'lower'", "AttributeError: '{type}' object has no attribute 'lower'"], "stage": "call", "value": "str", "doc": "``\"analytic\"``: the closed-form variance forecast. ``\"simulation\"``: the mean variance of ``simulations`` simulated paths from the end of the fitted series.", "note": "arch's ARCHModelResult.forecast(method=...): lower-cased, 'bootstrap' not served (audit-p3-n-fcst; the Python class has no method keyword yet: the Python pass adds it with this member)."},
           {"name": "simulations", "type": "number", "truncate": true, "default": 1000, "pack": {"option": 2}, "python_pending": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Number of simulated paths per series (``method=\"simulation\"``)."},
@@ -142,10 +142,10 @@
         ], "note": "arch's `arch_model(...).simulate(params, nobs, burn)` with the fitted params_ (audit-p3-n-fcst over lane audit-new-finance's XS_GARCH_SIMULATE; the Python class has no simulate yet: the Python pass adds it with this member). The variance starts at omega / (1 - persistence) (omega when the persistence is >= 1, as arch). dst (series * simulations) x nobs, the volatility the second output; both sized by the caller."}
       ],
       "attributes": [
-        {"name": "params_", "block": "FAMILY+1", "shape": "[s,c]", "dtype": "F32", "doc": "``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors."},
-        {"name": "conditional_volatility_", "block": "FAMILY+2", "shape": "[s,o]", "dtype": "F32", "doc": "Fitted conditional volatility."},
-        {"name": "loglikelihood_", "block": "FAMILY+3", "shape": "[s]", "dtype": "F32", "doc": "Maximized log-likelihood per series (Gaussian, or Student's t)."},
-        {"name": "n_iter_", "block": "FAMILY+4", "shape": "[s]", "dtype": "I64", "doc": "Nelder-Mead iterations used per series."}
+        {"name": "params_", "rank_by_y": true, "block": "FAMILY+1", "shape": "[s,c]", "dtype": "F32", "doc": "``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors."},
+        {"name": "conditional_volatility_", "rank_by_y": true, "block": "FAMILY+2", "shape": "[s,o]", "dtype": "F32", "doc": "Fitted conditional volatility."},
+        {"name": "loglikelihood_", "rank_by_y": true, "block": "FAMILY+3", "shape": "[s]", "dtype": "F32", "doc": "Maximized log-likelihood per series (Gaussian, or Student's t)."},
+        {"name": "n_iter_", "rank_by_y": true, "block": "FAMILY+4", "shape": "[s]", "dtype": "I64", "doc": "Nelder-Mead iterations used per series."}
       ]
     },
     {
@@ -228,11 +228,11 @@
         ], "output": "self", "note": "forecast_matrix_pyapi_door.mojo `_stl_fit`: the plan words in its order, one XS_STL."}
       ],
       "attributes": [
-        {"name": "observed", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "doc": "The input series (DecomposeResult.observed)."},
-        {"name": "seasonal", "block": "FAMILY+1", "shape": "[s,o]", "dtype": "F32", "doc": "The seasonal component (DecomposeResult.seasonal)."},
-        {"name": "trend", "block": "FAMILY+2", "shape": "[s,o]", "dtype": "F32", "doc": "The trend component (DecomposeResult.trend)."},
-        {"name": "resid", "block": "FAMILY+3", "shape": "[s,o]", "dtype": "F32", "doc": "The residual component (DecomposeResult.resid)."},
-        {"name": "weights", "block": "FAMILY+4", "shape": "[s,o]", "dtype": "F32", "doc": "The robustness weights (DecomposeResult.weights)."},
+        {"name": "observed", "rank_by_y": true, "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "doc": "The input series (DecomposeResult.observed)."},
+        {"name": "seasonal", "rank_by_y": true, "block": "FAMILY+1", "shape": "[s,o]", "dtype": "F32", "doc": "The seasonal component (DecomposeResult.seasonal)."},
+        {"name": "trend", "rank_by_y": true, "block": "FAMILY+2", "shape": "[s,o]", "dtype": "F32", "doc": "The trend component (DecomposeResult.trend)."},
+        {"name": "resid", "rank_by_y": true, "block": "FAMILY+3", "shape": "[s,o]", "dtype": "F32", "doc": "The residual component (DecomposeResult.resid)."},
+        {"name": "weights", "rank_by_y": true, "block": "FAMILY+4", "shape": "[s,o]", "dtype": "F32", "doc": "The robustness weights (DecomposeResult.weights)."},
         {"name": "config", "block": "FAMILY+5", "shape": "[c]", "dtype": "I64", "doc": "The decomposition settings, in this order: period, seasonal, seasonal_deg, seasonal_jump, trend, trend_deg, trend_jump, low_pass, low_pass_deg, low_pass_jump, robust (1 or 0). trend and low_pass are the lengths used (statsmodels' defaults when None was given).", "note": "Python's `config` property (forecast_matrix_pyapi_door.mojo `_stl_config`: a dict of the normalized settings `_stl_initialize` stored, in this key order) as 11 int64 values, read before a fit too (sequence/forecast_x_member.mojo `_stl_config`); a C reader has no dict: the keys are this order (audit-p3-n-fcst; was c_pending)."}
       ]
     },
@@ -261,37 +261,37 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": [], "output": "self", "note": "bindings/tsa_hw_native_door.mojo `hw_fit` (`_check_dims`, the extent check, one holtwinters_fit)."},
-        {"name": "predict", "op": "PREDICT", "python_positional": ["start", "end", "index"], "inputs": [], "params": [
+        {"name": "predict", "op": "PREDICT", "python_positional": ["start", "end", "index"], "squeeze_series": true, "inputs": [], "params": [
           {"name": "start", "type": "number", "default": 0, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type"], "stage": "call", "value": "int", "doc": "First time index, at least 0."},
           {"name": "end", "type": "number", "default": null, "none": 0.0, "pack": {"option": 1}, "none_flag_word": 2, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: end must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: end must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: end must be int, got unsupported native type", "", "TypeError: mojolearn ExponentialSmoothing: end must be int, got unsupported native type"], "stage": "call", "value": "int|None", "doc": "Index to stop before; None means ``n``. Must be greater than ``start``."},
           {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 3}, "none_flag_word": 4, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
         ], "output": "F32[t,s]", "note": "`hw_predict` (the resident query on a TSA_HAS_RESIDENT route, else the per-call prediction and forecast): time-major steps x ts_num, steps x 1 with index; dst sized by the caller from end - start."},
-        {"name": "forecast", "op": "PREDICT", "query": 1, "python_positional": ["h", "index"], "inputs": [], "params": [
+        {"name": "forecast", "op": "PREDICT", "query": 1, "python_positional": ["h", "index"], "squeeze_series": true, "inputs": [], "params": [
           {"name": "h", "type": "number", "default": 1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: h must be int", "TypeError: mojolearn ExponentialSmoothing: h must be int", "TypeError: mojolearn ExponentialSmoothing: h must be int", "TypeError: mojolearn ExponentialSmoothing: h must be int", "TypeError: mojolearn ExponentialSmoothing: h must be int"], "stage": "call", "value": "int", "doc": "Forecast horizon, greater than 0."},
           {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 1}, "none_flag_word": 2, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
         ], "output": "F32[h,s]", "note": "`hw_forecast` (query sequence/forecast_x_member.mojo FX_QUERY_HW_FORECAST): time-major h x ts_num, h x 1 with index."},
         {"name": "score", "op": "PREDICT", "query": 2, "python_positional": ["index"], "inputs": [], "params": [
           {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "kind_texts": ["", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers"], "stage": "call", "value": "int|None", "doc": "None returns every series' SSE; an integer returns that series' SSE."}
         ], "output": "F32[s]", "note": "`hw_score` (query FX_QUERY_HW_SCORE 2): the fit's SSE, ts_num values or one (Python's float); `tsa_component_index` takes a bool as int."},
-        {"name": "get_level", "op": "PREDICT", "query": 3, "python_positional": ["index"], "inputs": [], "params": [
+        {"name": "get_level", "op": "PREDICT", "query": 3, "python_positional": ["index"], "squeeze_series": true, "inputs": [], "params": [
           {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "kind_texts": ["", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
         ], "output": "F32[t,s]", "note": "`hw_component('level_', index)` (query FX_QUERY_HW_LEVEL 3): time-major (n - seasonal_periods) x ts_num, one column with index."},
-        {"name": "get_trend", "op": "PREDICT", "query": 4, "python_positional": ["index"], "inputs": [], "params": [
+        {"name": "get_trend", "op": "PREDICT", "query": 4, "python_positional": ["index"], "squeeze_series": true, "inputs": [], "params": [
           {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "kind_texts": ["", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
         ], "output": "F32[t,s]", "note": "`hw_component('trend_', index)` (query FX_QUERY_HW_TREND 4)."},
-        {"name": "get_season", "op": "PREDICT", "query": 5, "python_positional": ["index"], "inputs": [], "params": [
+        {"name": "get_season", "op": "PREDICT", "query": 5, "python_positional": ["index"], "squeeze_series": true, "inputs": [], "params": [
           {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "kind_texts": ["", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
         ], "output": "F32[t,s]", "note": "`hw_component('season_', index)` (query FX_QUERY_HW_SEASON 5)."}
       ],
       "attributes": [
-        {"name": "level_", "block": "FAMILY+1", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted level component, one row per series."},
-        {"name": "trend_", "block": "FAMILY+2", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted trend component, one row per series."},
-        {"name": "season_", "block": "FAMILY+3", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted season component, one row per series."},
-        {"name": "sse_", "block": "FAMILY+4", "shape": "[s]", "dtype": "F32", "doc": "Sum of squared errors per series."},
-        {"name": "alpha_", "block": "FAMILY+5", "shape": "[s]", "dtype": "F32", "doc": "Fitted level smoothing parameter per series."},
-        {"name": "beta_", "block": "FAMILY+6", "shape": "[s]", "dtype": "F32", "doc": "Fitted trend smoothing parameter per series."},
-        {"name": "gamma_", "block": "FAMILY+7", "shape": "[s]", "dtype": "F32", "doc": "Fitted season smoothing parameter per series."},
-        {"name": "n_iter_", "block": "FAMILY+8", "shape": "[s]", "dtype": "I32", "doc": "Optimizer iterations per series."},
+        {"name": "level_", "rank_by_y": true, "block": "FAMILY+1", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted level component, one row per series."},
+        {"name": "trend_", "rank_by_y": true, "block": "FAMILY+2", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted trend component, one row per series."},
+        {"name": "season_", "rank_by_y": true, "block": "FAMILY+3", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted season component, one row per series."},
+        {"name": "sse_", "rank_by_y": true, "block": "FAMILY+4", "shape": "[s]", "dtype": "F32", "doc": "Sum of squared errors per series."},
+        {"name": "alpha_", "rank_by_y": true, "block": "FAMILY+5", "shape": "[s]", "dtype": "F32", "doc": "Fitted level smoothing parameter per series."},
+        {"name": "beta_", "rank_by_y": true, "block": "FAMILY+6", "shape": "[s]", "dtype": "F32", "doc": "Fitted trend smoothing parameter per series."},
+        {"name": "gamma_", "rank_by_y": true, "block": "FAMILY+7", "shape": "[s]", "dtype": "F32", "doc": "Fitted season smoothing parameter per series."},
+        {"name": "n_iter_", "rank_by_y": true, "block": "FAMILY+8", "shape": "[s]", "dtype": "I32", "doc": "Optimizer iterations per series."},
         {"name": "criterion_", "block": "FAMILY+9", "shape": "[s]", "dtype": "I32", "doc": "Why the optimizer stopped, per series."}
       ]
     },
@@ -409,7 +409,7 @@
         {"name": "changepoints_t_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Changepoint times on the scaled [0, 1] time axis."},
         {"name": "params_", "block": "FAMILY+2", "shape": "[s,p]", "dtype": "F32", "doc": "Fitted parameters per series: growth, offset, noise, one per changepoint, one per seasonal and holiday column."},
         {"name": "objective_", "block": "FAMILY+3", "shape": "[s]", "dtype": "F32", "doc": "Final objective value per series."},
-        {"name": "n_iter_", "block": "FAMILY+4", "shape": "[s]", "dtype": "I64", "doc": "L-BFGS iterations per series."},
+        {"name": "n_iter_", "rank_by_y": true, "block": "FAMILY+4", "shape": "[s]", "dtype": "I64", "doc": "L-BFGS iterations per series."},
         {"name": "trend_", "block": "FAMILY+5", "shape": "[s,m]", "dtype": "F32", "doc": "Trend component at the times of the last predict call."},
         {"name": "info_", "block": "FAMILY", "shape": "[s,4]", "dtype": "F32", "doc": "Fit diagnostics per series: y scale, objective, iterations and 0."},
         {"name": "start_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "refuse_unless_zero": {"at": 10, "text": "AttributeError: 'ProphetForecaster' object has no attribute 'start_'"}, "doc": "First time of the history, in days."},

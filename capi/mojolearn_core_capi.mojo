@@ -179,7 +179,7 @@ from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set, capi_error_get
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
-from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED
+from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_FOLD_PAIRS
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
@@ -2176,12 +2176,16 @@ struct _Named(Movable):
     # strided value's admission, core/admission_array.mojo: Python's TypeError / ValueError), kept whole by
     # `_named_refusal`, never prefixed again
     var whole: Bool
+    # ABI 15 (lane parity-wiring, W6): the `_IterableCV` states this decoding made for FOLD_PAIRS values; the call's
+    # owner frees them after the call (`_free_made_all`)
+    var made: List[Int]
 
     def __init__(out self, var keys: List[String], var values: List[SchemaValue]):
         self.keys = keys^
         self.values = values^
         self.refusal = String("")
         self.whole = False
+        self.made = List[Int]()
 
     @staticmethod
     def refused(var text: String) -> _Named:
@@ -2195,6 +2199,20 @@ struct _Named(Movable):
         out.refusal = text^
         out.whole = True
         return out^
+
+
+def _free_made(handle: Int):
+    """(W6) Free one `_IterableCV` state a FOLD_PAIRS value made; never raises (a state already gone is left)."""
+    try:
+        member_state_free(MEMBER_FAMILY_SPLIT, handle)
+    except:
+        pass
+
+
+def _free_made_all(named: _Named):
+    """(W6) Free every state the decoding of `named` made, after the call that read them."""
+    for k in range(len(named.made)):  # small-loop(the folds states of one call: none or one)
+        _free_made(named.made[k])
 
 
 def _named_refusal(named: _Named) -> Int:
@@ -2282,7 +2300,7 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
              takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
-             f32_lends: Bool = False) -> _Named:
+             f32_lends: Bool = False, folds_raw: Bool = False) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -2314,6 +2332,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
     var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
     var named = List[String](capacity=n)
     var values = List[SchemaValue](capacity=n)
+    var made_states = List[Int]()  # (W6) the `_IterableCV` states FOLD_PAIRS values made
     for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
         if keys != 0:
             named.append(_c_text(key_words[i]))
@@ -2399,6 +2418,47 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
                 shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
             values.append(SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, shown^))
+            continue
+        if kind == CAPI_VALUE_FOLD_PAIRS:
+            # ABI 15 (lane parity-wiring; parity-large-c W6): EXPLICIT FOLDS, a list of (train, test) index pairs laid
+            # out as THE FOLDS WORDS (integers[i] int64 words at tuples[i]: [P, n_train_0 .. n_train_{P-1},
+            # n_test_0 .. n_test_{P-1}, every train row, every test row]; core/msel_split_spec_run.mojo
+            # `msel_listed_sides_of_words` reads them). `_IterableCV`'s own construction takes them as its `cv` NUMBERS;
+            # any other parameter gets an `_IterableCV(cv=<the words>)` state made here by name, as an ESTIMATOR value
+            # (a splitter: every cv path takes it), freed by the call's owner after the call (`made`). Copied once.
+            var f_count = Int(integer_words[i]) if integers != 0 else -1
+            var f_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+            if f_count < 1 or f_count > 268435456 or f_at == 0:
+                return _Named.refused(what + ": " + named[i] + " is FOLD_PAIRS of " + String(f_count) + " words at "
+                    + (String("NULL") if f_at == 0 else String("tuples[i]")) + " (1 .. 268435456 int64 words)")
+            var f_src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f_at)
+            var f_words = List[Float64](capacity=f_count)
+            for k in range(f_count):  # small-loop(the folds' words of one value, once per call)
+                f_words.append(Float64(Int(f_src[k])))
+            var folds = SchemaValue(SCHEMA_VALUE_NUMBERS, f_words^, 0, List[String]())
+            if folds_raw:
+                values.append(folds^)
+                continue
+            if not takes_handles:
+                return _Named.refused(what + ": " + named[i] + " is FOLD_PAIRS (explicit folds), which this call "
+                    + "does not take: pass it through a call that takes `handles`")
+            try:
+                var cv_keys: List[String] = ["cv"]
+                var cv_values = List[SchemaValue]()
+                cv_values.append(folds^)
+                var cv_state = member_state_new_named(schema_find(String("_IterableCV")), cv_keys, cv_values)
+                made_states.append(cv_state)
+                var held_cv = List[Int64]()
+                held_cv.append(Int64(cv_state))
+                var cv_nested = List[SchemaNested]()
+                cv_nested.append(_nested_of(Int64(cv_state)))
+                var cv_value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, held_cv^, List[String]())
+                cv_value.nested = cv_nested^
+                values.append(cv_value^)
+            except error:
+                for k in range(len(made_states)):  # small-loop(the states this decoding made)
+                    _free_made(made_states[k])
+                return _Named.refused_whole(String(error))
             continue
         if kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == CAPI_VALUE_TENSORS:
             if not takes_handles:
@@ -2626,7 +2686,9 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
         else:
             values.append(SchemaValue(kind, number_words[i], text^))
-    return _Named(named^, values^)
+    var decoded = _Named(named^, values^)
+    decoded.made = made_states^
+    return decoded^
 
 
 # MOVED TO CORE (decision (r), lane W2-CAPI 2026-12-06; a move, not an experiment): `_meta_new_named` (a META estimator
@@ -2654,7 +2716,8 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
             return _refused(first^)
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles,
                              List[String](), what, lends=True,  # a construction: MOJOLEARN_VALUE_LENT arrays are views
-                             f32_lends=e.family == MEMBER_FAMILY_NN_BLOCK)
+                             f32_lends=e.family == MEMBER_FAMILY_NN_BLOCK,
+                             folds_raw=e.name == "_IterableCV")  # (W6) its own cv takes the folds words
         if given.refusal.byte_length() > 0:
             return _named_refusal(given)
         # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
@@ -3947,6 +4010,7 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
             return _named_refusal(named)
         var given = _c_views(n_arrays, array_keys, 0, ranks, shapes, 0, "mojolearn_function_outputs array")
         var sizes = function_sizes(function, named.keys, named.values, given.keys, given.views)
+        _free_made_all(named)  # (W6) the sizing call's folds splitter, read
         var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)
         var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_shapes)
         var t = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)
@@ -3987,9 +4051,10 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         var handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
                                   n_values)
         if result != 0:
-            _put(result, handle)
+            _put(result, handle)  # (W6) a RESULT may name a folds splitter (check_cv answers it): it lives on
         else:
             result_release(handle)  # the caller asked for no result: nothing kept
+            _free_made_all(named)  # (W6) nothing names the folds splitter now
         return CAPI_OK
     except error:
         return _refused(String(error))
