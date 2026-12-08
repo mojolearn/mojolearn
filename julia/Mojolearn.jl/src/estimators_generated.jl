@@ -7678,6 +7678,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const PAGA = Estimator{:PAGA}
 (::Type{Estimator{:PAGA}})(; model = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PAGA}, (model = model, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:PAGA}}) = false
+_answers(::Type{Estimator{:PAGA}}) = Dict{String,Tuple}("connectivities_" => (:container, "csr", String[], false, nothing), "connectivities_tree_" => (:container, "csr", String[], false, nothing))
 _param_names(::Type{Estimator{:PAGA}}) = ("model", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PAGA}}) = (Symbol("connectivities_"), Symbol("connectivities_tree_"), Symbol("group_sizes_"), Symbol("n_groups_"))
 _methods(::Type{Estimator{:PAGA}}) = ("fit",)
@@ -7725,6 +7726,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const PhenoGraph = Estimator{:PhenoGraph}
 (::Type{Estimator{:PhenoGraph}})(; clustering_algo = _UNSET, k = _UNSET, directed = _UNSET, prune = _UNSET, min_cluster_size = _UNSET, jaccard = _UNSET, primary_metric = _UNSET, n_jobs = _UNSET, q_tol = _UNSET, louvain_time_limit = _UNSET, nn_method = _UNSET, partition_type = _UNSET, resolution_parameter = _UNSET, n_iterations = _UNSET, use_weights = _UNSET, seed = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PhenoGraph}, (clustering_algo = clustering_algo, k = k, directed = directed, prune = prune, min_cluster_size = min_cluster_size, jaccard = jaccard, primary_metric = primary_metric, n_jobs = n_jobs, q_tol = q_tol, louvain_time_limit = louvain_time_limit, nn_method = nn_method, partition_type = partition_type, resolution_parameter = resolution_parameter, n_iterations = n_iterations, use_weights = use_weights, seed = seed, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:PhenoGraph}}) = false
+_answers(::Type{Estimator{:PhenoGraph}}) = Dict{String,Tuple}("graph_" => (:container, "csr", String[], false, nothing))
 _param_names(::Type{Estimator{:PhenoGraph}}) = ("clustering_algo", "k", "directed", "prune", "min_cluster_size", "jaccard", "primary_metric", "n_jobs", "q_tol", "louvain_time_limit", "nn_method", "partition_type", "resolution_parameter", "n_iterations", "use_weights", "seed", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PhenoGraph}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("Q_"), Symbol("n_iterations_"), Symbol("graph_"))
 _methods(::Type{Estimator{:PhenoGraph}}) = ("fit", "fit_predict")

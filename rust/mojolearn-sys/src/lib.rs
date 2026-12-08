@@ -555,6 +555,13 @@ pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
 /// it: a "json_text" param gets its JSON text, a param_grid its candidates, a param-groups param its ParamGroup states.
 /// An adapter only lays its value out.
 pub const MOJOLEARN_VALUE_TREE: i64 = 16;
+/// ABI 15: EXPLICIT FOLDS (a cv given as a list of (train, test) index pairs): integers[i] W int64 words at tuples[i],
+/// THE FOLDS WORDS [P, n_train_0 .. n_train_{P-1}, n_test_0 .. n_test_{P-1}, every pair's train rows end to end, every
+/// pair's test rows end to end]. Copied once. The core makes an `_IterableCV` splitter of them for a `cv` parameter
+/// (a function call's is freed after the call; a construction's lives with the process, as a handle the caller never
+/// sees), or takes them as `_IterableCV`'s own cv. Travels through the calls that take `handles`. An adapter only lays
+/// the pairs out.
+pub const MOJOLEARN_VALUE_FOLD_PAIRS: i64 = 17;
 /// `#define MOJOLEARN_TREE_LIST` of the header.
 pub const MOJOLEARN_TREE_LIST: i64 = 20;
 /// `#define MOJOLEARN_TREE_TUPLE` of the header.
@@ -853,7 +860,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 975840742493084285;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 912633728375576272;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

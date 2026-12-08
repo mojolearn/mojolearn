@@ -88,7 +88,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 975840742493084285
+comptime SCHEMA_HASH = 912633728375576272
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -52619,7 +52619,7 @@ def _estimator_90() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -52661,11 +52661,12 @@ def _estimator_90() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONCLASSIC_FORECAST_MISSING_Y)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("mean_", 0, 65, 0, 1, 0)
+    a0.present_bits = 2
     e.attributes.append(a0^)
     return e^
 
@@ -52736,7 +52737,7 @@ def _estimator_91() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -52778,11 +52779,12 @@ def _estimator_91() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONOPTIMIZED_FORECAST_MISSING_Y)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("mean_", 0, 65, 0, 1, 0)
+    a0.present_bits = 2
     e.attributes.append(a0^)
     return e^
 
@@ -52853,7 +52855,7 @@ def _estimator_92() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -52895,11 +52897,12 @@ def _estimator_92() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONSBA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("mean_", 0, 65, 0, 1, 0)
+    a0.present_bits = 2
     e.attributes.append(a0^)
     return e^
 
@@ -53152,7 +53155,7 @@ def _estimator_93() -> SchemaEstimator:
     m1_p3.value_stage = SCHEMA_STAGE_CALL
     m1_p3.text_read = 1
     m1.params.append(m1_p3^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     e.methods.append(m1^)
     var m2 = SchemaMethod("simulate", 4, 0, 256, 1, 0, 0)
     m2.query = 1
@@ -53231,12 +53234,16 @@ def _estimator_93() -> SchemaEstimator:
     m2.size_rule = -1
     e.methods.append(m2^)
     var a0 = SchemaAttribute("params_", 0, 65, 0, 2, 0)
+    a0.present_bits = 2
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("conditional_volatility_", 0, 66, 0, 2, 0)
+    a1.present_bits = 2
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("loglikelihood_", 0, 67, 0, 1, 0)
+    a2.present_bits = 2
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("n_iter_", 0, 68, 0, 1, 3)
+    a3.present_bits = 2
     e.attributes.append(a3^)
     return e^
 
@@ -53669,14 +53676,19 @@ def _estimator_95() -> SchemaEstimator:
     m0.params.append(m0_p1^)
     e.methods.append(m0^)
     var a0 = SchemaAttribute("observed", 0, 64, 0, 2, 0)
+    a0.present_bits = 2
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("seasonal", 0, 65, 0, 2, 0)
+    a1.present_bits = 2
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("trend", 0, 66, 0, 2, 0)
+    a2.present_bits = 2
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("resid", 0, 67, 0, 2, 0)
+    a3.present_bits = 2
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("weights", 0, 68, 0, 2, 0)
+    a4.present_bits = 2
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("config", 0, 69, 0, 1, 3)
     e.attributes.append(a5^)
@@ -53880,7 +53892,7 @@ def _estimator_96() -> SchemaEstimator:
     m1_p2.stage = SCHEMA_STAGE_CALL
     m1_p2.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p2^)
-    m1.shape_form = 2
+    m1.shape_form = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 4, 0, 256, 1, 0, 0)
     m2.query = 1
@@ -53916,7 +53928,7 @@ def _estimator_96() -> SchemaEstimator:
     m2_p1.stage = SCHEMA_STAGE_CALL
     m2_p1.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p1^)
-    m2.shape_form = 2
+    m2.shape_form = 3
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 4, 0, 256, 1, 0, 0)
@@ -53958,7 +53970,7 @@ def _estimator_96() -> SchemaEstimator:
     m4_p0.stage = SCHEMA_STAGE_CALL
     m4_p0.value_stage = SCHEMA_STAGE_CALL
     m4.params.append(m4_p0^)
-    m4.shape_form = 2
+    m4.shape_form = 3
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_trend", 4, 0, 256, 1, 0, 0)
@@ -53979,7 +53991,7 @@ def _estimator_96() -> SchemaEstimator:
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5.params.append(m5_p0^)
-    m5.shape_form = 2
+    m5.shape_form = 3
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("get_season", 4, 0, 256, 1, 0, 0)
@@ -54000,24 +54012,32 @@ def _estimator_96() -> SchemaEstimator:
     m6_p0.stage = SCHEMA_STAGE_CALL
     m6_p0.value_stage = SCHEMA_STAGE_CALL
     m6.params.append(m6_p0^)
-    m6.shape_form = 2
+    m6.shape_form = 3
     m6.size_rule = -1
     e.methods.append(m6^)
     var a0 = SchemaAttribute("level_", 0, 65, 0, 2, 0)
+    a0.present_bits = 2
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("trend_", 0, 66, 0, 2, 0)
+    a1.present_bits = 2
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("season_", 0, 67, 0, 2, 0)
+    a2.present_bits = 2
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("sse_", 0, 68, 0, 1, 0)
+    a3.present_bits = 2
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("alpha_", 0, 69, 0, 1, 0)
+    a4.present_bits = 2
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("beta_", 0, 70, 0, 1, 0)
+    a5.present_bits = 2
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("gamma_", 0, 71, 0, 1, 0)
+    a6.present_bits = 2
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("n_iter_", 0, 72, 0, 1, 2)
+    a7.present_bits = 2
     e.attributes.append(a7^)
     var a8 = SchemaAttribute("criterion_", 0, 73, 0, 1, 2)
     e.attributes.append(a8^)
@@ -55070,6 +55090,7 @@ def _estimator_98() -> SchemaEstimator:
     var a3 = SchemaAttribute("objective_", 0, 67, 0, 1, 0)
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("n_iter_", 0, 68, 0, 1, 3)
+    a4.present_bits = 2
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("trend_", 0, 69, 0, 2, 0)
     e.attributes.append(a5^)
@@ -127559,6 +127580,11 @@ def _estimator_309() -> SchemaEstimator:
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("mean_", 1, 64, 0, 1, 0)
+    a1.when_at = 1
+    a1.when_in.append(1)
+    a1.when2_at = 2
+    a1.when2_in.append(1)
+    a1.present_bits = 4
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("var_", 1, 64, 1, 1, 0)
     a2.when_at = 2
@@ -127884,6 +127910,11 @@ def _estimator_311() -> SchemaEstimator:
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("mean_", 1, 64, 0, 1, 0)
+    a1.when_at = 1
+    a1.when_in.append(1)
+    a1.when2_at = 2
+    a1.when2_in.append(1)
+    a1.present_bits = 4
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("var_", 1, 64, 1, 1, 0)
     a2.when_at = 2

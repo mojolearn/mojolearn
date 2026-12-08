@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 975840742493084285,
+  "schema_hash": 912633728375576272,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -21,7 +21,8 @@
     "callable": 14,
     "tensors": 10,
     "bytes": 15,
-    "tree": 16
+    "tree": 16,
+    "fold_pairs": 17
   },
   "value_flags": {
     "lent": 256,
@@ -37597,7 +37598,12 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty.",
-          "list": true
+          "list": true,
+          "container": "csr",
+          "csr_shape": [
+            "n_groups_",
+            "n_groups_"
+          ]
         },
         {
           "name": "connectivities_tree_",
@@ -37605,7 +37611,12 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data).",
-          "list": true
+          "list": true,
+          "container": "csr",
+          "csr_shape": [
+            "n_groups_",
+            "n_groups_"
+          ]
         },
         {
           "name": "group_sizes_",
@@ -37949,7 +37960,12 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row.",
-          "list": true
+          "list": true,
+          "container": "csr",
+          "csr_shape": [
+            "rows",
+            "rows"
+          ]
         }
       ],
       "modules": [
@@ -100058,6 +100074,10 @@
               "rank": [
                 1,
                 1
+              ],
+              "container": "tuple",
+              "item_types": [
+                "int"
               ]
             }
           ]
@@ -108261,6 +108281,10 @@
               "rank": [
                 1,
                 1
+              ],
+              "container": "list",
+              "item_types": [
+                "float"
               ]
             }
           ]
@@ -128306,6 +128330,11 @@
           "positional": [
             "size"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "size"
           ],
@@ -128353,6 +128382,11 @@
             "high",
             "size"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "low",
             "high",
@@ -128418,6 +128452,11 @@
             "scale",
             "size"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "loc",
             "scale",
@@ -128481,6 +128520,11 @@
           "positional": [
             "size"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "size"
           ],
@@ -128527,6 +128571,11 @@
             "scale",
             "size"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "scale",
             "size"
@@ -128581,6 +128630,11 @@
           "positional": [
             "size"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "size"
           ],
@@ -128628,6 +128682,11 @@
             "scale",
             "size"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "shape",
             "scale",
@@ -128693,6 +128752,11 @@
             "shape",
             "size"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "shape",
             "size"
@@ -128752,6 +128816,11 @@
             "dtype",
             "endpoint"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "low",
             "high",
@@ -128837,6 +128906,11 @@
           "positional": [
             "x"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
           "python_positional": [
             "x"
           ],
@@ -128881,6 +128955,9 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "scalar_dict"
+          },
           "query": 10,
           "outputs": [
             {
@@ -128920,6 +128997,9 @@
           "positional": [
             "state"
           ],
+          "python_answer": {
+            "form": "none"
+          },
           "python_positional": [
             "state"
           ],
@@ -129114,6 +129194,9 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "self"
+          },
           "query": 2,
           "outputs": [
             {
@@ -129139,6 +129222,9 @@
           "positional": [
             "n"
           ],
+          "python_answer": {
+            "form": "self"
+          },
           "python_positional": [
             "n"
           ],
@@ -129295,6 +129381,9 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "self"
+          },
           "query": 2,
           "outputs": [
             {
@@ -129320,6 +129409,9 @@
           "positional": [
             "n"
           ],
+          "python_answer": {
+            "form": "self"
+          },
           "python_positional": [
             "n"
           ],
@@ -149094,7 +149186,12 @@
           "doc": "Cause -> its fitted Cox model.",
           "list": true,
           "state": true,
-          "state_family": "SURVIVAL"
+          "state_family": "SURVIVAL",
+          "container": "dict",
+          "item_types": [
+            "int"
+          ],
+          "keys_from": "causes_"
         }
       ],
       "fixture": "positive_y",
@@ -198473,7 +198570,9 @@
           "rank": 1,
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "as_bytes": true,
+          "as_bytes_text": "TypeError: text must be str or bytes-like, got {type}; use exact native buffers without Python hooks"
         }
       ],
       "outputs": [
@@ -211651,7 +211750,8 @@
           ],
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "flatten": true
         },
         {
           "name": "y",
@@ -211673,7 +211773,8 @@
           ],
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "flatten": true
         }
       ],
       "outputs": [
@@ -219180,7 +219281,12 @@
           "dtype": "I64",
           "shape": null,
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "container": "list",
+          "item_types": [
+            "int"
+          ],
+          "container_rows": true
         },
         {
           "name": "sha256",
@@ -219194,7 +219300,8 @@
       "takes_estimator": true,
       "result_object": true,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_result": "dict"
     },
     {
       "name": "default_folds",
@@ -249964,7 +250071,8 @@
           "list": true,
           "named": false,
           "same_rows": true,
-          "min_items": 1
+          "min_items": 1,
+          "none_item_text": "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available"
         }
       ],
       "outputs": [

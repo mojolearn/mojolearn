@@ -737,10 +737,10 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "975840742493084285"
+.ml_schema_hash <- "912633728375576272"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
-.ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L)
+.ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
 .ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L, y_optional = 2048L, sparse = 4096L, y_raw = 8192L)
 .ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L, result = 3L)
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
@@ -1458,12 +1458,14 @@
     values = c(model = "str", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL)),
     attributes = c("connectivities_", "connectivities_tree_", "group_sizes_", "n_groups_"),
-    model_file = FALSE),
+    model_file = FALSE,
+    answers = list("connectivities_" = list(form = "container", container = "csr", item_types = list(), rows = FALSE), "connectivities_tree_" = list(form = "container", container = "csr", item_types = list(), rows = FALSE))),
   PhenoGraph = list(r_class = "mojolearn_pheno_graph", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GRAPH",
     values = c(clustering_algo = "str", k = "int", directed = "bool", prune = "bool", min_cluster_size = "int", jaccard = "bool", primary_metric = "str", n_jobs = "int|None", q_tol = "float", louvain_time_limit = "int", nn_method = "str", partition_type = "str|None", resolution_parameter = "float|int|None", n_iterations = "int", use_weights = "bool", seed = "int|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]")),
     attributes = c("labels_", "n_communities_", "Q_", "n_iterations_", "graph_"),
-    model_file = FALSE),
+    model_file = FALSE,
+    answers = list("graph_" = list(form = "container", container = "csr", item_types = list(), rows = FALSE))),
   HDBSCAN = list(r_class = "mojolearn_hdbscan", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HDBSCAN",
     values = c(min_cluster_size = "int", min_samples = "int|None", cluster_selection_epsilon = "float", max_cluster_size = "int", metric = "str|int", alpha = "float", cluster_selection_method = "str|int", allow_single_cluster = "bool", prediction_data = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), approximate_predict = list(output = "rows", shape = "[n]", params = c(device = "str|None"), call = "result", outputs = c("labels", "probabilities")), membership_vector = list(output = "rows", shape = "[n,c]", params = c(batch_size = "int", device = "str|None"), query = 105L), all_points_membership_vectors = list(output = "rows", shape = "[s,c]", params = c(batch_size = "int", device = "str|None"), query = 106L, call = "result")),
@@ -2812,7 +2814,8 @@
     methods = list(fit = list(output = "self", shape = NULL, params = c(event_observed = "array", weights = "array|None", entry = "array|None", robust = "bool", fit_options = "dict|None")), predict_cumulative_incidence = list(output = "result", shape = "[t,n]", params = c(times = "float|array|None", event_of_interest = "int|None"), query = 1L, call = "result")),
     attributes = c("causes_", "params_", "standard_errors_", "n_samples_", "n_features_in_", "fitters_"),
     states = c("fitters_"),
-    model_file = FALSE),
+    model_file = FALSE,
+    answers = list("fitters_" = list(form = "container", container = "dict", item_types = list("int"), rows = FALSE, keys_from = "causes_"))),
   WeibullAFTFitter = list(r_class = "mojolearn_weibull_aft_fitter", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVX",
     values = c(alpha = "float", penalizer = "float", l1_ratio = "float", fit_intercept = "bool", model_ancillary = "bool", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(event_observed = "array|None", weights = "array|None", ancillary = "bool|None", fit_options = "dict|None", initial_point = "array|None")), predict_survival_function = list(output = "result", shape = "[t,n]", params = c(times = "float|array|None"), query = 1L, call = "result"), predict_cumulative_hazard = list(output = "result", shape = "[t,n]", params = c(times = "float|array|None"), query = 2L, call = "result"), predict_percentile = list(output = "result", shape = NULL, params = c(p = "float"), query = 3L, call = "result"), predict_median = list(output = "result", shape = NULL, query = 4L, call = "result"), predict_expectation = list(output = "result", shape = NULL, query = 5L, call = "result")),

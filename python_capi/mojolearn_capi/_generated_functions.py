@@ -9,6 +9,8 @@
 from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401
 from ._runtime import _digest_parts  # noqa: F401
 from ._runtime import _class_for  # noqa: F401
+from ._runtime import _part_of, _whole_of  # noqa: F401
+from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -1968,7 +1970,7 @@ def morgan_fingerprint(molecules, radius=_FD_F_chem_morgan_fingerprint[0], fp_si
     -------
     a tuple of its outputs (fingerprints, counts); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_chem_morgan_fingerprint, (('molecules', molecules),), (('radius', radius, _FD_F_chem_morgan_fingerprint[0]), ('fp_size', fp_size, _FD_F_chem_morgan_fingerprint[1]), ('count', count, _FD_F_chem_morgan_fingerprint[2]), ('include_chirality', include_chirality, _FD_F_chem_morgan_fingerprint[3]), ('include_redundant_environments', include_redundant_environments, _FD_F_chem_morgan_fingerprint[4]), ('device', device, _FD_F_chem_morgan_fingerprint[5])))
+    return _function_call(_F_chem_morgan_fingerprint, (('molecules', _whole_of(molecules)),), (('radius', radius, _FD_F_chem_morgan_fingerprint[0]), ('fp_size', fp_size, _FD_F_chem_morgan_fingerprint[1]), ('count', count, _FD_F_chem_morgan_fingerprint[2]), ('include_chirality', include_chirality, _FD_F_chem_morgan_fingerprint[3]), ('include_redundant_environments', include_redundant_environments, _FD_F_chem_morgan_fingerprint[4]), ('device', device, _FD_F_chem_morgan_fingerprint[5])))
 
 _F_chem_path_fingerprint = _Function('chem.path_fingerprint', {}, dtypes={'molecules': ('text',), 'atom_ptr': ('I32',), 'atomic_num': ('I32',), 'formal_charge': ('I32',), 'is_aromatic': ('I32',), 'num_hs': ('I32',), 'isotope': ('I32',), 'bond_ptr': ('I32',), 'bond_begin': ('I32',), 'bond_end': ('I32',), 'bond_type': ('I32',)})
 _FD_F_chem_path_fingerprint = (1, 7, 2048, False, False, None)
@@ -1998,7 +2000,7 @@ def path_fingerprint(molecules, min_path=_FD_F_chem_path_fingerprint[0], max_pat
     -------
     a tuple of its outputs (fingerprints, counts); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_chem_path_fingerprint, (('molecules', molecules),), (('min_path', min_path, _FD_F_chem_path_fingerprint[0]), ('max_path', max_path, _FD_F_chem_path_fingerprint[1]), ('fp_size', fp_size, _FD_F_chem_path_fingerprint[2]), ('count', count, _FD_F_chem_path_fingerprint[3]), ('branched_paths', branched_paths, _FD_F_chem_path_fingerprint[4]), ('device', device, _FD_F_chem_path_fingerprint[5])))
+    return _function_call(_F_chem_path_fingerprint, (('molecules', _whole_of(molecules)),), (('min_path', min_path, _FD_F_chem_path_fingerprint[0]), ('max_path', max_path, _FD_F_chem_path_fingerprint[1]), ('fp_size', fp_size, _FD_F_chem_path_fingerprint[2]), ('count', count, _FD_F_chem_path_fingerprint[3]), ('branched_paths', branched_paths, _FD_F_chem_path_fingerprint[4]), ('device', device, _FD_F_chem_path_fingerprint[5])))
 
 _F_chem_molecular_descriptors = _Function('chem.molecular_descriptors', {}, dtypes={'molecules': ('text',), 'atom_ptr': ('I32',), 'atomic_num': ('I32',), 'formal_charge': ('I32',), 'is_aromatic': ('I32',), 'num_hs': ('I32',), 'isotope': ('I32',), 'bond_ptr': ('I32',), 'bond_begin': ('I32',), 'bond_end': ('I32',), 'bond_type': ('I32',), 'names': ('text',)})
 _FD_F_chem_molecular_descriptors = (None,)
@@ -2018,7 +2020,7 @@ def molecular_descriptors(molecules, names=None, *, device=_FD_F_chem_molecular_
     -------
     its output
     """
-    return _function_call(_F_chem_molecular_descriptors, (('molecules', molecules), ('names', names)), (('device', device, _FD_F_chem_molecular_descriptors[0]),))
+    return _function_call(_F_chem_molecular_descriptors, (('molecules', _whole_of(molecules)), ('names', names)), (('device', device, _FD_F_chem_molecular_descriptors[0]),))
 
 _F_chem_butina_clustering = _Function('chem.butina_clustering', {}, dtypes={'fingerprints': ('labels', 'U8')})
 _FD_F_chem_butina_clustering = (False, 'tanimoto', None)
@@ -4245,7 +4247,7 @@ def matmul_int8(a, b, *, out=_FD_F_linalg_matmul_int8[0], device=_FD_F_linalg_ma
     -------
     its output
     """
-    return _function_call(_F_linalg_matmul_int8, (('a', a), ('b', b)), (('device', device, _FD_F_linalg_matmul_int8[1]),), (('product', out),))
+    return _function_call(_F_linalg_matmul_int8, (('a', _whole_of(a)), ('b', _whole_of(b))), (('device', device, _FD_F_linalg_matmul_int8[1]),), (('product', out),))
 
 _F_linalg_quantize_int15 = _Function('linalg.quantize_int15', {}, dtypes={'x': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 _FD_F_linalg_quantize_int15 = (None,)
@@ -4309,7 +4311,7 @@ def matmul_int15(a, b, *, out=_FD_F_linalg_matmul_int15[0], device=_FD_F_linalg_
     -------
     its output
     """
-    return _function_call(_F_linalg_matmul_int15, (('a', a), ('b', b)), (('device', device, _FD_F_linalg_matmul_int15[1]),), (('product', out),))
+    return _function_call(_F_linalg_matmul_int15, (('a', _whole_of(a)), ('b', _whole_of(b))), (('device', device, _FD_F_linalg_matmul_int15[1]),), (('product', out),))
 
 _F_linalg_qr = _Function('linalg.qr', {}, result_object=True, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 _FD_F_linalg_qr = ('r', None)
@@ -4847,7 +4849,7 @@ def pretokenize(data, pattern, *, device=_FD_F_models_tokenizer_pretokenize[0]):
     -------
     its output
     """
-    return _function_call(_F_models_tokenizer_pretokenize, (('data', data),), (('pattern', pattern, _REQUIRED), ('device', device, _FD_F_models_tokenizer_pretokenize[0])))
+    return _function_call(_F_models_tokenizer_pretokenize, (('data', _as_bytes(data, 'TypeError: text must be str or bytes-like, got {type}; use exact native buffers without Python hooks')),), (('pattern', pattern, _REQUIRED), ('device', device, _FD_F_models_tokenizer_pretokenize[0])))
 
 _F_lowbit_pack = _Function('lowbit.pack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
 _FD_F_lowbit_pack = (None,)
@@ -4990,7 +4992,7 @@ def materialize_one(value, name=_FD_F_lowbit_materialize_one[0], *, device=_FD_F
     -------
     its output
     """
-    return _function_call(_F_lowbit_materialize_one, (('value', value),), (('name', name, _FD_F_lowbit_materialize_one[0]), ('device', device, _FD_F_lowbit_materialize_one[1])))
+    return _function_call(_F_lowbit_materialize_one, (('value', _whole_of(value)),), (('name', name, _FD_F_lowbit_materialize_one[0]), ('device', device, _FD_F_lowbit_materialize_one[1])))
 
 _F_lowbit_widen_bf16 = _Function('lowbit.widen_bf16', {}, dtypes={'bits': ('BF16',)})
 _FD_F_lowbit_widen_bf16 = (None,)
@@ -7127,7 +7129,7 @@ def auc(x, y, *, device=_FD_F_metrics_auc[0]):
     -------
     its output
     """
-    return _function_call(_F_metrics_auc, (('x', x), ('y', y)), (('device', device, _FD_F_metrics_auc[0]),))
+    return _function_call(_F_metrics_auc, (('x', _flat(x)), ('y', _flat(y))), (('device', device, _FD_F_metrics_auc[0]),))
 
 _F_metrics_roc_curve = _Function('metrics.roc_curve', {}, dtypes={'y_true': ('labels',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
 _FD_F_metrics_roc_curve = (None, True, None, None)
@@ -8302,7 +8304,7 @@ def pair_confusion_matrix(labels_true, labels_pred, *, numeric_mode=_FD_F_metric
     """
     return _function_call(_F_metrics_pair_confusion_matrix, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('numeric_mode', numeric_mode, _FD_F_metrics_pair_confusion_matrix[0]), ('device', device, _FD_F_metrics_pair_confusion_matrix[1])))
 
-_F_model_selection_split_descriptor = _Function('model_selection.split_descriptor', {}, result_object=True, dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'y': ('F32', 'F64', 'I32', 'I64'), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_F_model_selection_split_descriptor = _Function('model_selection.split_descriptor', {}, result_object=True, dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'y': ('F32', 'F64', 'I32', 'I64'), 'groups': ('F32', 'F64', 'I32', 'I64')}, containers={'fold_sizes': ('list', ('int',), True, None, 0)}, python_result='dict')
 _FD_F_model_selection_split_descriptor = (None, None, None)
 
 
@@ -13443,7 +13445,7 @@ def waverec(coeffs, wavelet, mode=_FD_F_signal_waverec[0], axis=_FD_F_signal_wav
     -------
     its output
     """
-    return _function_call(_F_signal_waverec, (('coeffs', coeffs),), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_waverec[0]), ('axis', axis, _FD_F_signal_waverec[1]), ('device', device, _FD_F_signal_waverec[2])))
+    return _function_call(_F_signal_waverec, (('coeffs', _no_none_items(coeffs, 'ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available')),), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_waverec[0]), ('axis', axis, _FD_F_signal_waverec[1]), ('device', device, _FD_F_signal_waverec[2])))
 
 _F_signal_cwt = _Function('signal.cwt', {'scales': 'int|float|list|tuple|array'}, dtypes={'data': ('F32',)})
 _FD_F_signal_cwt = (1.0, 'conv', -1, 12, None)

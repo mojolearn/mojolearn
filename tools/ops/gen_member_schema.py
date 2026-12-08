@@ -6199,7 +6199,10 @@ def manifest_estimators(estimators):
                            "tensors": 10, "bytes": 15,
                            # ABI 14 (core-params W9, lane wire5-gen): a nested value of the caller's language laid out
                            # pre-order as nodes (a grid, param groups, a JSON-text value, a state dict's non-array rest)
-                           "tree": 16},
+                           "tree": 16,
+                           # ABI 15 (lane parity-wiring W6): explicit folds, a list of (train, test) index pairs; the
+                           # C entry makes an `_IterableCV` splitter of them (core/split: kind 16)
+                           "fold_pairs": 17},
            # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
            # the elements are lent for the state's life (the adapter keeps them alive). ABI 14 (core-admission
            # W-ADM3, lane wire5-gen): "strided", the value's tuples[i] is a mojolearn_strided descriptor
