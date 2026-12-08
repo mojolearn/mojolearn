@@ -7260,7 +7260,7 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # lane's run must be refused in (core `_refusal_digest`)
                "batch", "expect_refusal",
                # lane verify-in-core: the fit's sample weights (core VerifyLane.fit_weights)
-               "sample_weight",
+               "sample_weight", "fit_partial",
                # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
                # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
                # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
@@ -7803,6 +7803,12 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "expect_refusal is the words (one line) the lane's run must be refused in")
             else:
                 extra["expect_refusal"] = cv["expect_refusal"]
+        if "fit_partial" in cv:
+            # lane verify-in-core round 2: the lane's fit is one partial_fit on its fixture (VerifyLane.fit_partial)
+            if cv["fit_partial"] is not True:
+                problem(where, "fit_partial takes true (the lane's fit is one partial_fit on its fixture)")
+            else:
+                extra["fit_partial"] = True
         if "sample_weight" in cv:
             # lane verify-in-core: the fit's sample weights, one per fixture row (VerifyLane.fit_weights)
             sw = cv["sample_weight"]

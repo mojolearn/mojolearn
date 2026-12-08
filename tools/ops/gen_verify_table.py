@@ -329,6 +329,9 @@ def verify_lane_lines(v, name):
         # lane verify-in-core: the model file's save and load answer the fitted state's digest (VerifyLane.roundtrip),
         # on every single-state verify lane too, as the old harness's per-lane model part
         lines.append("    lane.roundtrip = True")
+    if v.get("fit_partial"):
+        # lane verify-in-core round 2: one partial_fit on the fixture (VerifyLane.fit_partial, core `_fixture_fit`)
+        lines.append("    lane.fit_partial = True")
     if v.get("sample_weight"):
         # lane verify-in-core: the fit's sample weights (VerifyLane.fit_weights, core `_fixture_fit`)
         lines.append("    lane.fit_weights = [%s]" % ", ".join("Float32(%s)" % mojo_f32_literal(w)
