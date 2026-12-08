@@ -2451,7 +2451,7 @@ def _fit_shard_waves[E: Exec](
         def task(rank: Int) {imm exp, imm tp, imm top, imm sp, imm cp, imm rp, imm fails, imm base, imm shards,
                              imm B, imm D, imm TW, imm SW, imm np_, imm step, imm L, imm token, imm ctc,
                              imm ctc_t, imm ctc_c, imm off, imm P, imm Gs0, imm xb, imm yb, imm lens0, imm has_lens,
-                             imm epoch_gather, imm expand}:
+                             imm epoch_gather, imm expand, imm devices}:
             try:
                 var dims = (ctc_t, ctc_c)
                 var s = base + rank
@@ -2465,7 +2465,11 @@ def _fit_shard_waves[E: Exec](
                     _fit_batch_backward[E, False](tp[], exp[], sp[], cp[], P, Gs0, xb + lo * D, yb + lo * TW,
                                                   hi - lo, D, TW, blens, key, top[], token, ctc, dims,
                                                   Gs0 + np_, Gs0 + np_)
-                    exp[].sync()
+                    # audit-dist: the drain orders the previous wave's fold (it scales the landing buffers in place)
+                    # before this wave's peer copies overwrite them; with one device there are none, and rank 0's
+                    # own queue orders its shards and folds: no drain a shard (was L drains a batch)
+                    if devices > 1:
+                        exp[].sync()
                 else:
                     var r = rp + (rank - 1)
                     var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=r[].exec)
