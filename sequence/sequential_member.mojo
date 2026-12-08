@@ -246,6 +246,10 @@ comptime _FV_DEVICES = 9
 comptime _FV_SHARDS = 10
 comptime _FV_CK_EVERY = 11
 comptime _FV_CK_PATH = 12
+# lane driver-gaps (2026-12-08): train_step's and train_steps' values after the seed (value 0): devices and
+# logical_shards (THE FIT PLAN of a step; core/schema/nn_sequential.json rows in parity-WIRING.md "## driver-gaps")
+comptime _SV_DEVICES = 1
+comptime _SV_SHARDS = 2
 # ---- the fit's array block (module note)
 comptime _FA_LENGTHS = 0
 comptime _FA_TARGET_LENGTHS = 1
@@ -373,6 +377,10 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     # the training session (module note): its token (0: none) and parameter count
     var session_token: Int
     var session_count: Int
+    # lane driver-gaps: the plan the session was opened with (train_step(devices=, logical_shards=); empty / 0: one
+    # device); a step naming another plan settles the session first (sequence/model_train_session_device.mojo)
+    var session_devices: List[Int]
+    var session_shards: Int
     # THE PROGRAM CACHE (module note, Care): valid while `prog_ok`, for (width, ranked, sample)
     var prog_ok: Bool
     var prog_width: Int
@@ -463,6 +471,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.named = False
         self.session_token = 0
         self.session_count = 0
+        self.session_devices = List[Int]()
+        self.session_shards = 0
         self.prog_ok = False
         self.prog_width = 0
         self.prog_ranked = False
@@ -752,6 +762,8 @@ def _session_end(slot: _SlotP, entry: XseqNeuralEntry, write: Bool) raises:
     var count = slot[].session_count
     slot[].session_token = 0
     slot[].session_count = 0
+    slot[].session_devices.clear()  # lane driver-gaps: the session's plan goes with it (the store frees its state)
+    slot[].session_shards = 0
     var settle = (write and len(slot[].params) == count and len(slot[].moment) == count
                   and len(slot[].variance) == count)
     var addresses: List[Int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -931,10 +943,16 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if w[_FW_SOURCE] != 0.0:
         if graph_a.given():
             raise Error("TypeError: Sequential.fit(source=) takes no graph")
-        if plan_words.given():
-            raise Error("ValueError: Sequential.fit(source=) trains on one device and stops at a batch with steps=; "
-                + "devices and checkpoint_every apply to a fit on arrays")
-        _fit_source(slot, call, w, lengths_a, tlen_a, vcount)
+        # lane driver-gaps (2026-12-08): a source fit takes devices and logical_shards (each batch the source gives
+        # split into the array fit's logical shards); its position is the source's, so a periodic checkpoint stays
+        # the array fit's (save_checkpoint after a call with steps= keeps the source's position)
+        if plan_words.every > 0:
+            raise Error("ValueError: Sequential.fit(source=) stops at a batch with steps= and keeps the source's "
+                + "position in save_checkpoint; checkpoint_every applies to a fit on arrays")
+        if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
+            raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
+                        + "compile without them or fit without the plan")
+        _fit_source(slot, call, w, lengths_a, tlen_a, vcount, plan_words)
         return
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
@@ -1146,12 +1164,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
                 # the classes buffer the label sort fills before the loop; its count is the dispatch's
                 var item = member_dtype_bytes(class_dtype)
                 hook.classes = [Int(classes.unsafe_ptr()), _npy_num(class_dtype), item, 0, 1, item, item]
-        for k in range(len(plan_words.devices)):  # small-loop(the named devices, at most 64)
-            ip.append(plan_words.devices[k])
-        ip.append(len(plan_words.devices))
-        ip.append(plan_words.shards)
-        ip.append(plan_words.every)
-        ip.append(FIT_PLAN_MARK)
+        _plan_words_append(plan_words, ip)
         addresses.append(Int(UnsafePointer(to=hook)) if plan_words.every > 0 else 0)
     var entry = _entry(call)
     var n_iter = 0
@@ -1238,54 +1251,81 @@ struct _FitPlanWords(Movable):
     def given(self) -> Bool:
         return len(self.devices) > 0 or self.every > 0
 
+    def same(self, other: _FitPlanWords) -> Bool:
+        """Lane driver-gaps: the same devices and shards (a training session's plan; no checkpoint there)."""
+        return self.shards == other.shards and self.devices == other.devices
+
+
+def _plan_words_append(plan_words: _FitPlanWords, mut ip: List[Int]):
+    """THE FIT PLAN's option words (autograd/model_descriptor.mojo FIT_PLAN_MARK, the last mark): the devices, their
+    count, the logical shards, the checkpoint period, the mark. One body for the array fit, the source fit and the
+    steps (lane driver-gaps); the caller appends the checkpoint writer's address (or 0) to its addresses."""
+    for k in range(len(plan_words.devices)):  # small-loop(the named devices, at most 64)
+        ip.append(plan_words.devices[k])
+    ip.append(len(plan_words.devices))
+    ip.append(plan_words.shards)
+    ip.append(plan_words.every)
+    ip.append(FIT_PLAN_MARK)
+
 
 def _fit_plan_words(call: _CallP) raises -> _FitPlanWords:
     """fit's devices (None, an int or a list of distinct device ids >= 0), logical_shards (None: the device count; an
     int >= the device count), checkpoint_every (None or a positive int: optimizer batches) and checkpoint_path (the
     file each period replaces), read once a fit from the call's finals; the words of Program.distribute's door
     (autograd/distributed_entries.mojo check_device_ids) where they apply."""
+    return _plan_words_read(call, _FV_DEVICES, _FV_SHARDS, _FV_CK_EVERY, _FV_CK_PATH, "fit")
+
+
+def _plan_words_read(call: _CallP, at_devices: Int, at_shards: Int, at_every: Int, at_path: Int,
+                     who: String) raises -> _FitPlanWords:
+    """THE FIT PLAN's words from the call's values at the given positions (lane driver-gaps: one body for fit and
+    the steps; `at_every` < 0: the method takes no checkpoint words). When the devices value is None the call pays
+    this one value-kind compare and the logical_shards one (a step on one device: two compares a call)."""
     var out = _FitPlanWords()
-    var kind = seq_value_kind(call, _FV_DEVICES)
-    if kind == SCHEMA_VALUE_INT:
-        out.devices.append(seq_value_int(call, _FV_DEVICES, "devices", 0))
+    var kind = seq_value_kind(call, at_devices)
+    if kind == SCHEMA_VALUE_NONE:
+        if not seq_value_none(call, at_shards):
+            raise Error("ValueError: Sequential." + who + ": logical_shards applies with devices")
+    elif kind == SCHEMA_VALUE_INT:
+        out.devices.append(seq_value_int(call, at_devices, "devices", 0))
     elif kind == SCHEMA_VALUE_NUMBERS:
-        var v = seq_value_at(call, _FV_DEVICES)
+        var v = seq_value_at(call, at_devices)
         var n = len(v[].exact) if len(v[].exact) > 0 else len(v[].numbers)
         if n < 1:
-            raise Error("ValueError: Sequential.fit: at least one physical device is required")
+            raise Error("ValueError: Sequential." + who + ": at least one physical device is required")
         if n > FIT_PLAN_MAX_DEVICES:
-            raise Error("ValueError: Sequential.fit: at most " + String(FIT_PLAN_MAX_DEVICES) + " devices")
+            raise Error("ValueError: Sequential." + who + ": at most " + String(FIT_PLAN_MAX_DEVICES) + " devices")
         for j in range(n):  # small-loop(the named devices, at most 64): admission, once a fit
             var x = Float64(Int(v[].exact[j])) if len(v[].exact) > 0 else v[].numbers[j]
             if not isfinite(x) or x != Float64(Int(x)):
                 raise Error("TypeError: devices require an exact tuple or list of native integers")
             out.devices.append(Int(x))
-    elif kind != SCHEMA_VALUE_NONE:
+    else:
         raise Error("TypeError: devices require an exact tuple or list of native integers")
-    for k in range(len(out.devices)):  # small-loop(the named devices): distinct ownership
-        if out.devices[k] < 0:
-            raise Error("ValueError: distributed program: negative physical device ID")
-        for i in range(k):  # small-loop(preceding devices): reject aliasing
-            if out.devices[i] == out.devices[k]:
-                raise Error("ValueError: distributed program: duplicate physical device ID")
-    if not seq_value_none(call, _FV_SHARDS):
-        out.shards = seq_value_int(call, _FV_SHARDS, "logical_shards", 1)
-        if len(out.devices) == 0:
-            raise Error("ValueError: Sequential.fit: logical_shards applies with devices")
-    elif len(out.devices) > 0:
-        out.shards = len(out.devices)
-    if len(out.devices) > out.shards:
-        raise Error("ValueError: distributed program requires 1 <= physical devices <= logical_shards")
-    if not seq_value_none(call, _FV_CK_EVERY):
-        out.every = seq_value_int(call, _FV_CK_EVERY, "checkpoint_every", 1)
-        if seq_value_kind(call, _FV_CK_PATH) != SCHEMA_VALUE_TEXT:
-            raise Error("ValueError: Sequential.fit: checkpoint_every needs checkpoint_path, the file each period "
-                + "replaces")
-        out.path = seq_value_text(call, _FV_CK_PATH, "checkpoint_path")
-        if out.path.byte_length() == 0:
-            raise Error("ValueError: path must be a non-empty path")
-    elif not seq_value_none(call, _FV_CK_PATH):
-        raise Error("ValueError: Sequential.fit: checkpoint_path applies with checkpoint_every")
+    if len(out.devices) > 0:
+        for k in range(len(out.devices)):  # small-loop(the named devices): distinct ownership
+            if out.devices[k] < 0:
+                raise Error("ValueError: distributed program: negative physical device ID")
+            for i in range(k):  # small-loop(preceding devices): reject aliasing
+                if out.devices[i] == out.devices[k]:
+                    raise Error("ValueError: distributed program: duplicate physical device ID")
+        if not seq_value_none(call, at_shards):
+            out.shards = seq_value_int(call, at_shards, "logical_shards", 1)
+        else:
+            out.shards = len(out.devices)
+        if len(out.devices) > out.shards:
+            raise Error("ValueError: distributed program requires 1 <= physical devices <= logical_shards")
+    if at_every >= 0:
+        if not seq_value_none(call, at_every):
+            out.every = seq_value_int(call, at_every, "checkpoint_every", 1)
+            if seq_value_kind(call, at_path) != SCHEMA_VALUE_TEXT:
+                raise Error("ValueError: Sequential.fit: checkpoint_every needs checkpoint_path, the file each period "
+                    + "replaces")
+            out.path = seq_value_text(call, at_path, "checkpoint_path")
+            if out.path.byte_length() == 0:
+                raise Error("ValueError: path must be a non-empty path")
+        elif not seq_value_none(call, at_path):
+            raise Error("ValueError: Sequential.fit: checkpoint_path applies with checkpoint_every")
     return out^
 
 
@@ -1344,9 +1384,12 @@ def _fitted(slot: _SlotP, var params: List[Float32], var moment: List[Float32], 
     slot[].fitted = True
 
 
-def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_a: SeqArray, vcount: Int) raises:
+def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_a: SeqArray, vcount: Int,
+                plan_words: _FitPlanWords) raises:
     """Sequential.fit(source=) (the door's `sequential_fit_source`, :461-695): one MODEL_FIT call carrying the
-    address of the source NN1's BatchSource member keeps (FIT_SOURCE_MARK), validation at the end of every pass."""
+    address of the source NN1's BatchSource member keeps (FIT_SOURCE_MARK), validation at the end of every pass.
+    Lane driver-gaps: `devices` / `logical_shards` (plan_words, read once by `_fit`) end the options with the fit
+    plan's words (FIT_PLAN_MARK, the last mark), as the array fit's."""
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
     if len(slot[].compiled) == 0:
@@ -1513,6 +1556,10 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
     var loop = fit_loop_words()
     addresses.append(Int(loop.unsafe_ptr()))
     ip.append(FIT_LOOP_MARK)
+    if plan_words.given():
+        # lane driver-gaps: THE FIT PLAN's words, the last mark (no checkpoint writer: `_fit` refused one)
+        _plan_words_append(plan_words, ip)
+        addresses.append(0)
     var words = List[Int]()
     model_descriptor_words_into(words, slot[].prog, ip, sources)
     var n_iter = 0
@@ -1764,7 +1811,20 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     var n_out = slot[].prog_outputs
     if batch == 0:
         batch = n  # one batch of every row (train_steps set it from X's second axis)
+    # lane driver-gaps: train_step / train_steps on devices (THE FIT PLAN of a step): two value-kind compares a call
+    # without devices; the other step methods take none
+    var plan_words = _FitPlanWords()
+    if part == STEP_PART_STEP:
+        plan_words = _plan_words_read(call, _SV_DEVICES, _SV_SHARDS, -1, -1, who)
+        if plan_words.given() and seq_compile_amp_at(c) >= 0:
+            raise Error("NotImplementedError: autocast and grad_scaler train without devices=: compile without "
+                        + "them or step without devices")
     # the training session (module note): continued when it stands for this parameter count, else settled first
+    # (lane driver-gaps: and for this plan: a session opened on other devices or shards, or on one device, is
+    # settled before a step that names another, so the kept replicas never hold parameters it did not step)
+    if slot[].session_token != 0 and (slot[].session_shards != plan_words.shards
+                                      or slot[].session_devices != plan_words.devices):
+        _session_end(slot, entry, True)
     var continuing = False
     var token = 0
     if slot[].session_token != 0:
@@ -1932,6 +1992,11 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     if keeps:
         addresses.append(third_at)
         ip.append(FIT_STATE3_MARK)
+    if plan_words.given():
+        # lane driver-gaps: THE FIT PLAN's words, the last mark (into the kept lists: nothing allocated after the
+        # first call), no checkpoint writer
+        _plan_words_append(plan_words, ip)
+        addresses.append(0)
     model_descriptor_words_into(slot[].s_words, slot[].prog, ip, src)
     var answer = xseq_neural_run_call(entry, MODEL_FIT, addresses, slot[].s_words, slot[].fit_scal)
     var opened = token > 0 and not continuing and not evaluate and answer == 1
@@ -1988,6 +2053,8 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         if opened:
             slot[].session_token = token
             slot[].session_count = n_params
+            slot[].session_devices = plan_words.devices.copy()  # lane driver-gaps
+            slot[].session_shards = plan_words.shards
     if apply:
         return
     if stacked:
@@ -4228,6 +4295,9 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     var la = seq_array(call, 2)
     if seq_array(call, 3).given():
         raise _wide_refuse(slot, "target_lengths (the ctc loss)")
+    # lane driver-gaps: a step's plan (devices, logical_shards) runs float32 models, as the fit's
+    if part == STEP_PART_STEP and not seq_value_none(call, _SV_DEVICES):
+        raise _wide_refuse(slot, "devices and logical_shards (the step's plan)")
     var steps = 1
     var batch = 0
     var n = 0

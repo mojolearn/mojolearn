@@ -12,6 +12,7 @@ from autograd.model_execution import (
     model_step_native,  # lane p090n-step
 )
 from autograd.model import SESSION_WORDS  # lane p090n-resident
+from autograd.model import STEP_PART_STEP  # lane driver-gaps
 from sequence.exec_trait import Exec
 from autograd.model import LOSS_CROSS_ENTROPY, LOSS_NLL, LOSS_WORD_REDUCTION  # lane p090n-loss2
 from autograd.nn_losses3 import nn_ignore_class_drop  # lane p090n-loss2
@@ -362,7 +363,14 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
         local_plan = FitPlan(request.plan_shards, request.plan_every, request.plan_hook)
         plan = Int(UnsafePointer(to=local_plan))
     if plan != 0 and (request.source_out != 0 or request.step_part >= 0):
-        raise Error("ValueError: devices and checkpoint_every apply to a fit on arrays")
+        # lane driver-gaps (2026-12-08): a fit from a batch source and train_step / train_steps take devices and
+        # logical shards (the streamed and stepped planned instances); a periodic checkpoint stays the array fit's
+        if request.plan_every > 0:
+            raise Error("ValueError: checkpoint_every applies to a fit on arrays; a fit from a source saves its "
+                        + "position with save_checkpoint after a call (steps=), a training step after any step")
+        if request.step_part > STEP_PART_STEP:
+            raise Error("ValueError: devices= applies to train_step and train_steps; loss_and_grads, "
+                        + "apply_gradients and evaluate run on one device")
     var answer = _model_request_run(ex, op, request, codes, classes, plan)
     _ = local_plan.logical_shards
     return answer
@@ -395,12 +403,12 @@ def _model_request_run[E: Exec](mut ex: E, op: Int, request: NativeModelRequest,
             return model_fit_source_native(ex, request.addresses, request.program, request.options,
                                            request.floats, request.source_words,
                                            request.source_out, request.loop_words, request.state3,
-                                           Optional[List[CastIn]](request.sources.copy()))
+                                           Optional[List[CastIn]](request.sources.copy()), plan)
         if request.step_part >= 0:
             # lane p090n-step: Sequential's training step (one compare more an array fit request)
             return model_step_native(ex, request.addresses, request.sources, request.program, request.options,
                                      request.floats, request.state3, request.step_part, request.step_loss,
-                                     request.step_grads, request.session_address(), request.session_token)
+                                     request.step_grads, request.session_address(), request.session_token, plan)
         return model_fit_native(ex, request.addresses, request.sources, request.program,
                                 request.options, request.floats, loop_words=request.loop_words,
                                 state3=request.state3, graph=request.graph_address(), plan=plan)

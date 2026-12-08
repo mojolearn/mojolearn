@@ -2490,7 +2490,7 @@ def model_fit_state[E: Exec](
 def model_fit_state_source[E: Exec](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, mut stream: BatchSource, max_steps: Int, Pio: FP, curve: FP,
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool, loop_words: Int, Wio: Int, source_out: Int,
-    validation: Optional[FitValidation] = None,
+    validation: Optional[FitValidation] = None, plan: Int = 0,
 ) raises -> Int:
     """Sequential.fit(source=) (lane stream-fits, 2026-11-25): the fit loop's STREAMED instance
     (`_model_fit_state[..., streamed=True]`), chosen once per fit like the grouped one, so a fit on arrays runs the
@@ -2511,8 +2511,19 @@ def model_fit_state_source[E: Exec](
     means, so the training loss is not a monitor a resume repeats. Losses: the dense ones, cross_entropy and
     bce_with_logits on a class index a record, nll (its one-hot target made on the executor from the class index,
     one launch a batch) and token_cross_entropy (each record's target row holds its token ids); ctc is refused (a
-    target row holds no target length)."""
+    target row holds no target length).
+
+    `plan` (lane driver-gaps, 2026-12-08): 0, or a FitPlan with devices and logical shards
+    (`Sequential.fit(source=, devices=, logical_shards=)`): the streamed PLANNED instance, chosen here once a fit
+    (one compare; a source fit without devices runs the instance it ran before). Each batch the source gives rank 0
+    is split into the array fit's logical shards (THE DEVICE-COUNT RULE); ranks 1.. receive their shard rows from
+    rank 0 device to device."""
     var address = Int(UnsafePointer(to=stream))
+    if plan != 0:
+        return _dispatch_planned_fit_state[E, True, False](
+            ex, spec, cfg_in, CastIn.f32_c(0, 1, 1), CastIn.f32_c(0, 1, 1), stream.n, Pio, curve,
+            Mio, Vio, St, curve_prev, resume, validation, 0, None, None, loop_words, Wio, plan,
+            address, max_steps, source_out)
     return _dispatch_fit_state[E, True](
         ex, spec, cfg_in, CastIn.f32_c(0, 1, 1), CastIn.f32_c(0, 1, 1), stream.n, Pio, curve,
         Mio, Vio, St, curve_prev, resume, validation, 0, None, None, loop_words, Wio, address, max_steps, source_out)
@@ -2521,7 +2532,7 @@ def model_fit_state_source[E: Exec](
 def model_step_state[E: Exec](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, Mio: FP, Vio: FP,
     St: IP64, resume: Bool, lengths: Optional[FP], target_lengths: Optional[FP], Wio: Int, part: Int,
-    step_loss: Int, step_grads: Int, session: Int = 0,
+    step_loss: Int, step_grads: Int, session: Int = 0, plan: Int = 0,
 ) raises -> Int:
     """Sequential's public training step (lane p090n-step, 2026-12-01): the fit loop's STEPPED instance
     (`_model_fit_state[..., stepped=True]`), chosen once a call like the streamed one, so a fit runs the instances it
@@ -2558,7 +2569,13 @@ def model_step_state[E: Exec](
     model's training session holds its parameters and optimizer buffers (sequence/model_train_session_device.mojo;
     on the host column the model's own arrays). They are then the call's training state, read and written in place:
     Pio, Mio, Vio and Wio are neither uploaded nor downloaded (they are stale while the session holds the state; the
-    binding writes them back when the model is read, STEP_PART_SETTLE). St stays the caller's array."""
+    binding writes them back when the model is read, STEP_PART_SETTLE). St stays the caller's array.
+
+    `plan` (lane driver-gaps, 2026-12-08): 0, or a FitPlan with devices and logical shards
+    (`train_step(devices=, logical_shards=)`, `train_steps(...)`): the stepped PLANNED instance, chosen here once a
+    call (one compare; a step without devices runs the instance it ran before). Each batch is the array fit's
+    logical shards (THE DEVICE-COUNT RULE), its loss word the shards' folded curve words over the batch's rows.
+    The plan's `held` set (the training session's) keeps the replicas placed between calls."""
     if part < STEP_PART_STEP or part > STEP_PART_EVAL:
         raise Error("model step: unknown step part " + String(part))
     if (part != STEP_PART_APPLY and step_loss == 0) or (
@@ -2568,6 +2585,13 @@ def model_step_state[E: Exec](
     if cfg_in.batch >= 1 and cfg_in.batch < N and (part != STEP_PART_STEP or N % cfg_in.batch != 0):
         # lane p090n-resident: only train_steps runs several batches, and they are whole
         raise Error("model step: several batches are whole batches of train_steps only")
+    if plan != 0:
+        if part != STEP_PART_STEP:
+            raise Error("ValueError: devices= applies to train_step and train_steps; loss_and_grads, "
+                        + "apply_gradients and evaluate run on one device")
+        return _dispatch_planned_fit_state[E, False, True](
+            ex, spec, cfg_in, X, Y, N, Pio, Pio, Mio, Vio, St, Pio, resume, Optional[FitValidation](), 0, lengths,
+            target_lengths, 0, Wio, plan, 0, 0, 0, part, step_loss, step_grads, session)
     return _dispatch_fit_state[E, False, True](
         ex, spec, cfg_in, X, Y, N, Pio, Pio, Mio, Vio, St, Pio, resume, Optional[FitValidation](), 0, lengths,
         target_lengths, 0, Wio, 0, 0, 0, part, step_loss, step_grads, session)
@@ -2638,33 +2662,41 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
         part, step_loss, step_grads, session)
 
 
-def _dispatch_planned_fit_state[E: Exec](
+def _dispatch_planned_fit_state[E: Exec, streamed: Bool = False, stepped: Bool = False](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, curve: FP,
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
     validation: Optional[FitValidation], codes_dev: Int, lengths: Optional[FP],
     target_lengths: Optional[FP], loop_words: Int, Wio: Int, plan: Int,
+    stream_address: Int = 0, max_steps: Int = 0, source_out: Int = 0, part: Int = 0, step_loss: Int = 0,
+    step_grads: Int = 0, session: Int = 0,
 ) raises -> Int:
     """Lane dist-train: the PLANNED instance of an array fit (THE FIT PLAN), selected once a fit like the others:
-    the same four optimizer instances (Adafactor or not, grouped or not), `planned` True."""
+    the same four optimizer instances (Adafactor or not, grouped or not), `planned` True. Lane driver-gaps
+    (2026-12-08): the same selection for a fit from a batch source (`streamed`) and a training step (`stepped`),
+    their words passed through as `_dispatch_fit_state` passes them."""
     if cfg_in.amp.on():
         # lane mixed-precision2: the planned instances have no AMP form (their shard waves run the float32 topology)
         raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
                     + "compile without them or fit without the plan")
     if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
         if cfg_in.groups.on():
-            return _model_fit_state[E, True, False, True, False, True](
+            return _model_fit_state[E, True, streamed, True, stepped, True](
                 ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-                codes_dev, lengths, target_lengths, loop_words, Wio, 0, 0, 0, 0, 0, 0, 0, plan)
-        return _model_fit_state[E, False, False, True, False, True](
+                codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out, part,
+                step_loss, step_grads, session, plan)
+        return _model_fit_state[E, False, streamed, True, stepped, True](
             ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-            codes_dev, lengths, target_lengths, loop_words, Wio, 0, 0, 0, 0, 0, 0, 0, plan)
+            codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out, part,
+            step_loss, step_grads, session, plan)
     if cfg_in.groups.on():
-        return _model_fit_state[E, True, False, False, False, True](
+        return _model_fit_state[E, True, streamed, False, stepped, True](
             ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-            codes_dev, lengths, target_lengths, loop_words, Wio, 0, 0, 0, 0, 0, 0, 0, plan)
-    return _model_fit_state[E, False, False, False, False, True](
+            codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out, part,
+            step_loss, step_grads, session, plan)
+    return _model_fit_state[E, False, streamed, False, stepped, True](
         ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-        codes_dev, lengths, target_lengths, loop_words, Wio, 0, 0, 0, 0, 0, 0, 0, plan)
+        codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out, part,
+        step_loss, step_grads, session, plan)
 
 
 struct _FitReplica(Movable):
@@ -2710,14 +2742,115 @@ struct _FitReplica(Movable):
 comptime _RepP = MutPointer[_FitReplica, MutUntrackedOrigin]
 
 
+struct FitReplicaSet(Movable):
+    """Lane driver-gaps (2026-12-08): the per-device state of a planned call, in one place: the replicas (ranks
+    1 .. D-1, `_FitReplica`), rank 0's shard gradient `Gs0` and its landing buffers `inc` (one a replica, n_params +
+    the curve word), and one failure word a rank. A fit makes one for the call and frees it at its end; Sequential's
+    training session keeps one for `train_step(devices=)` between calls (autograd/model_fit_plan.mojo `held`), so a
+    step places nothing after the session's first. `placed` and the shape words say what it was placed for; a call
+    whose shape differs places it again (`fit_replica_set_release`, then `_fit_set_place`)."""
+    var reps: List[_FitReplica]
+    var inc: List[FP]
+    var Gs0: FP
+    var fails: List[String]
+    var placed: Bool
+    var rank0: Int  # the address of rank 0's executor the rank-0 buffers were allocated on
+    var n_params: Int
+    var rows: Int
+    var width: Int
+    var target_width: Int
+    var shards: Int
+    var lens: Bool
+    var kinds: List[Int]
+
+    def __init__(out self):
+        self.reps = List[_FitReplica]()
+        self.inc = List[FP]()
+        self.Gs0 = dummy_ptr()
+        self.fails = List[String]()
+        self.placed = False
+        self.rank0 = 0
+        self.n_params = 0
+        self.rows = 0
+        self.width = 0
+        self.target_width = 0
+        self.shards = 0
+        self.lens = False
+        self.kinds = List[Int]()
+
+    def holds(self, spec: ModelSpec, replicas: Int, np_: Int, bs: Int, D: Int, TW: Int, L: Int, lens: Bool,
+              rank0: Int) -> Bool:
+        """Placed for this call's shape (one comparison of the layer codes: model structure, once a call)."""
+        return (self.placed and len(self.reps) == replicas and self.n_params == np_ and self.rows == bs
+                and self.width == D and self.target_width == TW and self.shards == L and self.lens == lens
+                and self.rank0 == rank0 and self.kinds == spec.kinds)
+
+
+def fit_replica_set_release[E: Exec](mut ex: E, mut set: FitReplicaSet) raises:
+    """Free a set's device state: each replica's tape and buffers on its own executor, rank 0's on `ex` (the
+    executor the set was placed with); every queue drained first, so no queued launch reads a freed buffer. The set is
+    empty (not placed) after."""
+    if not set.placed:
+        return
+    ex.sync()
+    for r in range(len(set.reps)):  # driver-loop: over the set's replica devices (release, once)
+        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=set.reps[r].exec)
+        rex[].sync()
+        set.reps[r].tape.release(rex[])
+        var bufs: List[FP] = [set.reps[r].P, set.reps[r].Gs, set.reps[r].dX, set.reps[r].dY, set.reps[r].didx,
+                              set.reps[r].Xp, set.reps[r].Yp, set.reps[r].xb, set.reps[r].yb, set.reps[r].yc,
+                              set.reps[r].dLen, set.reps[r].Lp]
+        for k in range(len(bufs)):  # small-loop(the replica's twelve buffer words)
+            if bufs[k] != dummy_ptr():
+                rex[].free(bufs[k])
+    for k in range(len(set.inc)):  # driver-loop: over the landing buffers (one a replica device)
+        ex.free(set.inc[k])
+    if set.Gs0 != dummy_ptr():
+        ex.free(set.Gs0)
+    set.reps.clear()
+    set.inc.clear()
+    set.fails.clear()
+    set.Gs0 = dummy_ptr()
+    set.placed = False
+
+
+def _fit_set_place[E: Exec](
+    mut ex: E, mut set: FitReplicaSet, replicas: List[Int], spec: ModelSpec, P: FP, dX: FP, dY: FP, dLen: FP,
+    N: Int, D: Int, SW: Int, TW: Int, bs: Int, np_: Int, L: Int, epoch_gather: Bool, expand: Bool, has_lens: Bool,
+    token: Bool, from_rank0: Bool,
+) raises:
+    """Lane driver-gaps: place `set` for this call (module of THE FIT PLAN): the replicas (`_fit_replicas_place`),
+    rank 0's shard gradient and one landing buffer a replica, one failure word a rank, and the shape it holds."""
+    _fit_replicas_place(ex, set.reps, replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, epoch_gather, expand,
+                        has_lens, token, from_rank0)
+    set.Gs0 = ex.alloc(np_ + 1)
+    for r in range(len(set.reps)):  # driver-loop: over the plan's replica devices (placement, once)
+        set.inc.append(ex.alloc(np_ + 1))
+    set.fails = List[String](length=1 + len(set.reps), fill=String())
+    set.placed = True
+    set.rank0 = Int(UnsafePointer(to=ex))
+    set.n_params = np_
+    set.rows = bs
+    set.width = D
+    set.target_width = TW
+    set.shards = L
+    set.lens = has_lens
+    set.kinds = spec.kinds.copy()
+    ex.sync()
+
+
 def _fit_replicas_place[E: Exec](
     mut ex: E, mut reps: List[_FitReplica], replicas: List[Int], spec: ModelSpec, P: FP, dX: FP, dY: FP, dLen: FP,
     N: Int, D: Int, SW: Int, TW: Int, bs: Int, np_: Int, epoch_gather: Bool, expand: Bool, has_lens: Bool,
-    token: Bool,
+    token: Bool, from_rank0: Bool = False,
 ) raises:
     """Lane dist-train: ranks 1 .. D-1's state, placed once a fit after rank 0's setup has drained: buffers on each
     rank's device and rank 0's prepared rows, targets, lengths and parameters copied device to device (no host
-    round trip). # driver-loop: over the plan's replica devices."""
+    round trip). # driver-loop: over the plan's replica devices.
+
+    `from_rank0` (lane driver-gaps): a fit from a batch source or a training step. Rank 0 holds only the current
+    batch, so a replica holds only its parameters and one shard's rows (bs words a row of inputs, targets and
+    lengths), filled from rank 0 before each wave (`_fit_shard_waves`); no epoch copy, no row order."""
     for r in range(len(replicas)):  # driver-loop: over the plan's replica devices (placement, once a fit)
         var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=replicas[r])
         var rep = _FitReplica(replicas[r], spec)
@@ -2725,10 +2858,18 @@ def _fit_replicas_place[E: Exec](
             rep.topology.stop = spec.n_layers() - 1
         rep.P = rex[].alloc(np_)
         rep.Gs = rex[].alloc(np_ + 1)  # zeroed: a batch norm's state words have no gradient and stay 0
+        rep.yb = rex[].alloc(bs * TW)
+        if from_rank0:
+            rep.xb = rex[].alloc(bs * D)
+            if has_lens:
+                rep.Lp = rex[].alloc(bs)
+            rex[].sync()
+            fit_peer_copy(ex, P, rex[], rep.P, np_)
+            reps.append(rep^)
+            continue
         rep.dX = rex[].alloc(N * D)
         rep.dY = rex[].alloc(N * SW)
         rep.didx = rex[].alloc(N)
-        rep.yb = rex[].alloc(bs * TW)
         if epoch_gather:
             rep.Xp = rex[].alloc(N * D)
             rep.Yp = rex[].alloc(N * SW)
@@ -2819,11 +2960,12 @@ def _fit_shard_rows[E: Exec](
 
 
 def _fit_shard_waves[E: Exec](
-    mut ex: E, mut reps: List[_FitReplica], inc: List[FP], mut failed: List[String], mut tape: Tape,
+    mut ex: E, mut set: FitReplicaSet, mut tape: Tape,
     topology: _ModelForwardTopology,
-    spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, Gs0: FP, Sv: FP, ranges: List[Int], xb: FP, yb: FP, lens0: FP,
+    spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, Sv: FP, ranges: List[Int], xb: FP, yb: FP, lens0: FP,
     off: Int, B: Int, D: Int, TW: Int, SW: Int, np_: Int, step: Int, L: Int, token: Bool, ctc: Bool,
     ctc_dims: Tuple[Int, Int], curve_word: FP, epoch_gather: Bool, expand: Bool, has_lens: Bool,
+    from_rank0: Bool = False,
 ) raises:
     """Lane dist-train: one minibatch of a planned fit with logical shards (THE DEVICE-COUNT RULE).
 
@@ -2836,35 +2978,55 @@ def _fit_shard_waves[E: Exec](
     shard's. A rank > 0's gradient and curve word come to rank 0 device to device (`fit_peer_copy`). A batch norm's
     running statistics are logical shard 0's (PyTorch DistributedDataParallel's broadcast_buffers: the buffers of
     the first replica), saved into Sv after the first wave. The caller then steps the optimizer on rank 0 and copies
-    the parameters to the other ranks."""
+    the parameters to the other ranks.
+
+    `set` (lane driver-gaps): the call's per-device state (FitReplicaSet: the replicas, rank 0's shard gradient Gs0,
+    the landing buffers and the failure words). `from_rank0` (a fit from a batch source, a training step): rank 0
+    holds the batch's rows (xb, yb, lens0); before each wave every replica in it receives its shard's rows from rank 0
+    device to device (inputs, targets, lengths: rows x (D + TW + 1) words, the data a data-parallel step moves),
+    where an array fit's replica gathers them from its own copy of the epoch. The same rows, so the same bits."""
     var shards = min(L, B)
     var mean = cfg.reduction != REDUCTION_SUM
     var fold = LossFold(True, shards, Float32(B))
     _fill(ex, Gr, np_, Float32(0))
     _fill(ex, curve_word, 1, Float32(0))
-    var devices = 1 + len(reps)
+    var Gs0 = set.Gs0
+    var devices = 1 + len(set.reps)
     var exp = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=ex)))
     var tp = UnsafePointer[Tape, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=tape)))
     var top = UnsafePointer[_ModelForwardTopology, MutUntrackedOrigin](
         unsafe_from_address=Int(UnsafePointer(to=topology)))
     var sp = UnsafePointer[ModelSpec, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=spec)))
     var cp = UnsafePointer[FitConfig, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=cfg)))
-    var rp = rebind[_RepP](reps.unsafe_ptr())
+    var rp = rebind[_RepP](set.reps.unsafe_ptr())
     var ctc_t = ctc_dims[0]
     var ctc_c = ctc_dims[1]
     var base = 0
     # audit-dist (2026-12-07): `failed` holds one word a rank, made once a fit by the caller (was a List built every
     # wave of every batch); each wave clears the words of its ranks (an empty String allocates nothing)
-    var fails = rebind[MutPointer[String, MutUntrackedOrigin]](failed.unsafe_ptr())
+    var fails = rebind[MutPointer[String, MutUntrackedOrigin]](set.fails.unsafe_ptr())
     while base < shards:  # driver-loop: over the fixed logical shard waves
         var active = min(devices, shards - base)
         for rank in range(active):  # driver-loop: over the wave's ranks (clear their failure words)
             fails[rank] = String()
+        if from_rank0:
+            # lane driver-gaps: each replica of the wave receives its shard's rows from rank 0 (the batch rank 0
+            # read: a source's upload, a step's caller rows), device to device; the copy drains rank 0's queue, which
+            # also orders the previous wave's fold before this wave's landing copies (as rank 0's drain below)
+            for rank in range(1, active):  # driver-loop: over the wave's replica ranks (their shard rows)
+                var s = base + rank
+                var lo = B * s // shards
+                var hi = B * (s + 1) // shards
+                var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[rank - 1].exec)
+                fit_peer_copy(ex, xb + lo * D, rex[], rp[rank - 1].xb, (hi - lo) * D)
+                fit_peer_copy(ex, yb + lo * TW, rex[], rp[rank - 1].yb, (hi - lo) * TW)
+                if has_lens:
+                    fit_peer_copy(ex, lens0 + lo, rex[], rp[rank - 1].Lp, hi - lo)
 
         def task(rank: Int) {imm exp, imm tp, imm top, imm sp, imm cp, imm rp, imm fails, imm base, imm shards,
                              imm B, imm D, imm TW, imm SW, imm np_, imm step, imm L, imm token, imm ctc,
                              imm ctc_t, imm ctc_c, imm off, imm P, imm Gs0, imm xb, imm yb, imm lens0, imm has_lens,
-                             imm epoch_gather, imm expand, imm devices}:
+                             imm epoch_gather, imm expand, imm devices, imm from_rank0}:
             try:
                 var dims = (ctc_t, ctc_c)
                 var s = base + rank
@@ -2886,10 +3048,15 @@ def _fit_shard_waves[E: Exec](
                 else:
                     var r = rp + (rank - 1)
                     var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=r[].exec)
-                    var rows = _fit_shard_rows(rex[], r, off + lo, hi - lo, D, SW, TW, epoch_gather, expand)
                     var blens = Optional[FP]()
-                    if has_lens:
-                        blens = Optional[FP](r[].Lp + off + lo)
+                    var rows = (r[].xb, r[].yb)  # from_rank0: the shard's rows, copied before the wave
+                    if from_rank0:
+                        if has_lens:
+                            blens = Optional[FP](r[].Lp)
+                    else:
+                        rows = _fit_shard_rows(rex[], r, off + lo, hi - lo, D, SW, TW, epoch_gather, expand)
+                        if has_lens:
+                            blens = Optional[FP](r[].Lp + off + lo)
                     _fit_batch_backward[E, False, _ModelForwardTopology](r[].tape, rex[], sp[], cp[], r[].P, r[].Gs, rows[0], rows[1],
                                                   hi - lo, D, TW, blens, key, r[].topology, token, ctc, dims,
                                                   r[].Gs + np_, r[].Gs + np_)
@@ -2902,8 +3069,8 @@ def _fit_shard_waves[E: Exec](
         else:
             host_parallelize(task, active)
         for rank in range(active):  # driver-loop: propagate every failed shard
-            if failed[rank].byte_length() > 0:
-                raise Error("Sequential.fit: logical shard " + String(base + rank) + ": " + failed[rank])
+            if set.fails[rank].byte_length() > 0:
+                raise Error("Sequential.fit: logical shard " + String(base + rank) + ": " + set.fails[rank])
         if base == 0:
             # the running statistics of logical shard 0 (rank 0 ran it in this wave and no other shard yet)
             var so = 0
@@ -2917,8 +3084,8 @@ def _fit_shard_waves[E: Exec](
             var src = Gs0
             if rank > 0:
                 var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[rank - 1].exec)
-                fit_peer_copy(rex[], rp[rank - 1].Gs, ex, inc[rank - 1], np_ + 1)
-                src = inc[rank - 1]
+                fit_peer_copy(rex[], rp[rank - 1].Gs, ex, set.inc[rank - 1], np_ + 1)
+                src = set.inc[rank - 1]
             if w != Float32(1):
                 var sa = Args()
                 sa.p0 = src
@@ -2932,9 +3099,9 @@ def _fit_shard_waves[E: Exec](
             cw.p0 = src + np_
             cw.p1 = curve_word
             ex.launch[OP_AG_ACCUMULATE](cw, 1)
-        _ = len(failed)
+        _ = len(set.fails)
         base += active
-    _ = len(inc)
+    _ = len(set.inc)
 
 
 def _fit_period_checkpoint[E: Exec](
@@ -3214,11 +3381,18 @@ def _model_fit_state[
                 raise Error("ValueError: Sequential.fit requires 1 <= devices <= logical_shards")
             if plan_every > 0 and pp[].hook == 0:
                 raise Error("RuntimeError: mojolearn core: a periodic checkpoint without its writer")
-        if resume:
-            start_batch = Int(St[FS_ARRAY_BATCH])
-            part_carry = _word_f32(St[FS_ARRAY_PART])
-            if start_batch < 0:
-                raise Error("model fit: the saved batch position is out of range")
+            comptime if streamed or stepped:
+                # lane driver-gaps: a source fit keeps its position in the source part and a step ends no epoch; their
+                # plan is devices and logical shards only (the member refuses checkpoint_every there first)
+                if plan_every > 0 or plan_shards < 1:
+                    raise Error("ValueError: checkpoint_every applies to a fit on arrays; a fit from a source or a "
+                                + "training step takes devices and logical_shards")
+        comptime if not streamed and not stepped:
+            if resume:
+                start_batch = Int(St[FS_ARRAY_BATCH])
+                part_carry = _word_f32(St[FS_ARRAY_PART])
+                if start_batch < 0:
+                    raise Error("model fit: the saved batch position is out of range")
     check_fit(spec, cfg, N)
     # lane p090n-loss2: a labels fit whose labels held ignore_index trains the masked form of its loss, a code past
     # every older one (model_loss reaches it at the end of its chain): one Bool test a call, nothing a batch
@@ -3715,11 +3889,12 @@ def _model_fit_state[
             model_step_class_refuse(word[0], cfg.target, O)
     # lane dist-train: the planned instance's per-device state, placed ONCE a fit, after rank 0's setup drained
     # (THE FIT PLAN); nothing for the other instances
-    var reps = List[_FitReplica]()
-    var inc = List[FP]()  # rank 0's landing buffer of each replica's shard gradient (n_params + the curve word)
-    var shard_fails = List[String]()  # one failure word a rank, made once a fit (audit-dist)
+    # lane driver-gaps: the call's per-device state (FitReplicaSet: the replicas, rank 0's shard gradient and landing
+    # buffers, the failure words), or the training session's kept one (the plan's `held`), reached through `rset`
+    var own_set = FitReplicaSet()
+    var rset = UnsafePointer[FitReplicaSet, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=own_set)))
+    var kept_set = False  # the set is the session's: it stays placed after the call
     var moved = True  # audit-dist: the batch stepped the optimizer (accumulation_steps > 1: only a group's last)
-    var Gs0 = dummy_ptr()  # rank 0's shard gradient (n_params + the curve word)
     var part_dev = dummy_ptr()  # the resumed epoch's partial curve sum, one word
     var since_ck = 0
     var validated = False  # validation_data given (the period's monitor words, as the end of the fit writes them)
@@ -3752,14 +3927,20 @@ def _model_fit_state[
             if cfg.token_ignore:
                 raise Error("ValueError: Sequential.fit(devices=): token_cross_entropy with ignore_index is a mean "
                             + "over a shard's valid tokens, not its rows; fit without devices")
-            Gs0 = ex.alloc(np_ + 1)
             var pp = UnsafePointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
-            _fit_replicas_place(ex, reps, pp[].replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, epoch_gather,
-                                expand, has_lens, token)
-            for r in range(len(reps)):  # driver-loop: over the plan's replica devices (placement, once a fit)
-                inc.append(ex.alloc(np_ + 1))
-            shard_fails = List[String](length=1 + len(reps), fill=String())
-            ex.sync()
+            # lane driver-gaps: a source fit's and a step's replicas receive their rows from rank 0 a wave
+            var from_rank0 = False
+            comptime if streamed or stepped:
+                from_rank0 = True
+            if pp[].held != 0:
+                # the training session's set: placed by its first step (or again when this call's shape differs)
+                rset = UnsafePointer[FitReplicaSet, MutUntrackedOrigin](unsafe_from_address=pp[].held)
+                kept_set = True
+            if not rset[].holds(spec, len(pp[].replicas), np_, bs, D, TW, plan_shards, has_lens,
+                                Int(UnsafePointer(to=ex))):
+                fit_replica_set_release(ex, rset[])
+                _fit_set_place(ex, rset[], pp[].replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, plan_shards,
+                               epoch_gather, expand, has_lens, token, from_rank0)
     # lane stream-fits: the streamed instance's batches trained in this call, the iteration's first and end batch,
     # its rows, and the upload words staged since the loop's last wait (autograd/batch_source.mojo THE WAIT)
     var taken = 0
@@ -3816,12 +3997,13 @@ def _model_fit_state[
                 gl.i2 = 0
                 gl.i3 = 0
                 ex.launch[OP_GATHER_ROWS](gl, N)
-        comptime if planned:
+        comptime if planned and not streamed and not stepped:
             # lane dist-train: a resumed epoch starts at its saved batch (THE ARRAY POSITION); each replica draws
-            # the same row order on its own device
+            # the same row order on its own device (lane driver-gaps: a source fit's position is the source's, and a
+            # source fit's or a step's replicas hold no epoch: their rows come from rank 0 a wave)
             first_b = start_batch if e == 0 else 0
             if plan_shards > 0:
-                _fit_replicas_epoch[E](reps, cfg, epoch, e, N, D, SW, epoch_gather, has_lens)
+                _fit_replicas_epoch[E](rset[].reps, cfg, epoch, e, N, D, SW, epoch_gather, has_lens)
         for bi in range(first_b, last_b):  # driver-loop: over batches
             var jb = bi - first_b  # the batch's word of dloss (bi for the array instances)
             var off = bi * bs
@@ -3920,9 +4102,27 @@ def _model_fit_state[
                     _copy(ex, dstep, tape.value(ex_loss), 1)
                     break
                 else:
-                    _fit_batch_backward[E, True, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
-                                                    topology, token, ctc, ctc_dims, dloss + jb, dstep + jb, rt,
-                                                    rules_scratch)
+                    var stepped_plan = False
+                    comptime if planned and not T.AMP:
+                        if plan_shards > 0:
+                            # lane driver-gaps: train_step(devices=): the batch as logical shards over the plan's
+                            # devices (THE DEVICE-COUNT RULE), rows from rank 0; the loss word is the shards' folded
+                            # curve words over the batch's rows (their mean for a mean loss, their sum for a sum)
+                            stepped_plan = True
+                            _fit_shard_waves[E](ex, rset[], tape, rebind[_ModelForwardTopology](topology), spec, cfg,
+                                                P, Gr, Sv, ranges, xb, yb, Lp + loff, off, B, D, TW, SW, np_, step,
+                                                plan_shards, token, ctc, ctc_dims, dloss + jb, False, False,
+                                                has_lens, True)
+                            _copy(ex, dstep + jb, dloss + jb, 1)
+                            if cfg.reduction != REDUCTION_SUM:
+                                var ls = Args()
+                                ls.p0 = dstep + jb
+                                ls.f0 = ftz(identical_div(Float32(1), Float32(B)))
+                                ex.launch[OP_SCALE](ls, 1)
+                    if not stepped_plan:
+                        _fit_batch_backward[E, True, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
+                                                        topology, token, ctc, ctc_dims, dloss + jb, dstep + jb, rt,
+                                                        rules_scratch)
                     if has_blocks:
                         # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
                         blocks.fold_ties(ex, Gr)
@@ -3937,10 +4137,12 @@ def _model_fit_state[
                     if plan_shards > 0:
                         # lane dist-train: the batch as logical shards over the plan's devices (THE DEVICE-COUNT
                         # RULE): Gr receives their fixed fold, dloss + jb their curve words, Sv shard 0's statistics
-                        _fit_shard_waves[E](ex, reps, inc, shard_fails, tape, topology, spec, cfg, P, Gr, Gs0, Sv,
+                        # (lane driver-gaps: a source fit's replicas take their shard rows from rank 0's upload)
+                        _fit_shard_waves[E](ex, rset[], tape, rebind[_ModelForwardTopology](topology), spec, cfg, P,
+                                            Gr, Sv,
                                             ranges, xb, yb,
                                             Lp + loff, off, B, D, TW, SW, np_, step, plan_shards, token, ctc,
-                                            ctc_dims, dloss + jb, epoch_gather, expand, has_lens)
+                                            ctc_dims, dloss + jb, epoch_gather, expand, has_lens, streamed)
                     else:
                         _fit_batch_backward[E, False, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
                                                          topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
@@ -4108,9 +4310,9 @@ def _model_fit_state[
                 # own until the next step's copy; a training forward reads its batch's statistics, never those
                 # words, and the fit keeps logical shard 0's (Sv), so no gradient or parameter changes: bits unchanged.
                 if moved:
-                    for r in range(len(reps)):  # driver-loop: over the plan's replica devices
-                        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=reps[r].exec)
-                        fit_peer_copy(ex, P, rex[], reps[r].P, np_)
+                    for r in range(len(rset[].reps)):  # driver-loop: over the plan's replica devices
+                        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rset[].reps[r].exec)
+                        fit_peer_copy(ex, P, rex[], rset[].reps[r].P, np_)
                 if plan_every > 0:
                     since_ck += 1
                     if since_ck >= plan_every and bi + 1 < last_b:
@@ -4143,7 +4345,8 @@ def _model_fit_state[
             inv_rows = ftz(identical_div(Float32(1), Float32(rows_run)))
         var mean = epoch_tape.scale(ex, epoch_tape.sum(ex, parts), inv_rows)
         _copy(ex, dcurve + e, epoch_tape.value(mean), 1)
-        comptime if planned:
+        comptime if planned and not streamed:
+            # (lane driver-gaps: a source fit's first batch is the source's position, never an array position)
             if e == 0 and first_b > 0:
                 # lane dist-train: a resumed epoch's word adds the saved sum of its earlier batches (THE ARRAY
                 # POSITION): (saved + this call's words) / N
@@ -4334,13 +4537,14 @@ def _model_fit_state[
     comptime if planned:
         # lane dist-train: an epoch boundary (FS_ARRAY_BATCH 0, written above), and the logical shards it was
         # trained with (THE ARRAY POSITION); the replicas' tapes and the call's buffers go with their executors
-        St[FS_ARRAY_SHARDS] = Int64(plan_shards)
-        for r in range(len(reps)):  # driver-loop: over the plan's replica devices
-            var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=reps[r].exec)
-            reps[r].tape.release(rex[])
-        _ = len(inc)
-        _ = Gs0
+        comptime if not streamed and not stepped:
+            St[FS_ARRAY_SHARDS] = Int64(plan_shards)
+        # lane driver-gaps: the call's own set is freed here (its tapes and buffers); the training session's set
+        # stays placed for the next step and goes with the session (sequence/model_train_session_device.mojo)
+        if not kept_set:
+            fit_replica_set_release(ex, rset[])
         _ = part_dev
+    _ = own_set.placed
     lamb.release(ex)
     lane.release(ex)  # lane p090n-optim
     pg_lamb.release(ex)  # nn-blocks-pgseq

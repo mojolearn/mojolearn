@@ -16,6 +16,14 @@ logical_shards=, checkpoint_every=, checkpoint_path=)` asks of the fused trainer
 - `every` (0: none) and `hook`: a checkpoint every `every` optimizer batches, at a batch boundary, written by the
   hook (`FitCheckpointHook`, filled by the Sequential member: autograd/fit_checkpoint_write.mojo writes the MLCKPT01
   file through the core's one builder).
+- `held` (lane driver-gaps, 2026-12-08): 0, or the address of a `FitReplicaSet` (autograd/model.mojo) that outlives
+  the call: Sequential's training session keeps one for `train_step(devices=)` / `train_steps(devices=)`
+  (sequence/model_train_session_device.mojo), so the replicas' parameters, shard buffers and tapes are placed ONCE
+  for the session and freed with it. 0: the call places its replicas and frees them at its end (a fit).
+
+The plan of a fit from a batch source (`Sequential.fit(source=, devices=)`) and of a training step reads its rows on
+rank 0 (the source's batch upload, the step's caller rows); each other rank receives its shard's rows from rank 0
+device to device before the wave (`fit_peer_copy`), so the shards, their rows, keys and fold are the array fit's.
 
 This module imports nothing of autograd/model.mojo (which imports it) or of the checkpoint builder (which imports
 autograd/model.mojo): the hook is a C function value, so model.mojo calls the writer without an import cycle."""
@@ -35,12 +43,14 @@ struct FitPlan(Movable):
     var replicas: List[Int]
     var every: Int
     var hook: Int
+    var held: Int
 
     def __init__(out self, logical_shards: Int, every: Int, hook: Int):
         self.logical_shards = logical_shards
         self.replicas = List[Int]()
         self.every = every
         self.hook = hook
+        self.held = 0
 
 
 struct FitCheckpointHook(Movable):
