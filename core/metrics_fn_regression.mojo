@@ -39,7 +39,7 @@ from core.metrics_reg_entry import (
 )
 from core.metrics_reg_run import (
     reg_check_weights, reg_check_custom, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MO_UNIFORM, REG_MO_RAW,
-    REG_MO_CUSTOM,
+    REG_MO_CUSTOM, REG_REPORT,
 )
 from core.metrics_fn_request import (
     FnWords, FnFloats, fn_companion,
@@ -203,5 +203,63 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
         res.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
     else:
         res.f64(name, values[0])
+    _ = len(values)
+    return res.mint()
+
+
+def metrics_fn_regression_report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
+    """regression_report (op FN_REG_REPORT; lane old-python-core r2 F12, the old bindings/metrics_reg_door.mojo
+    `_regression_report` :392-418): `_reg_new`'s target checks in its words (caller "regression_report"; multioutput
+    'variance_weighted' is refused by the schema's spellings, as `variance_ok=False`), then ONE run of the regression
+    entry's REG_REPORT (unadmitted: its value refusals run there), as the door ran it. The numeric_mode refusal is the
+    schema row's (identical only). OUTPUTS: one minted RESULT, "mean_squared_error", "mean_absolute_error",
+    "r2_score": each a float, or with 'raw_values' the [d] float64 array; fewer than two samples: r2_score a NaN float
+    and its NOTICE. CARE: once per call; one entry call, the RESULT's few allocations."""
+    var caller = String("regression_report")
+    var n = q[FI_N]
+    var mo = q[FI_AVERAGE]
+    _options_side(q, True, caller)
+    _options_side(q, False, caller)
+    var d = max(q[FI_TRUE_COLS], 1)
+    var dp = max(q[FI_PRED_COLS], 1)
+    if n != q[FI_PRED_ROWS] or d != dp:
+        raise Error("mojolearn " + caller + ": y_true and y_pred have different shapes (" + String(n) + ", " + String(d)
+                    + ") and (" + String(q[FI_PRED_ROWS]) + ", " + String(dp) + ")")
+    if f[FF_ZD] == 2.0:
+        reg_check_custom(1, d)  # a number given as multioutput: one custom weight (as metrics_fn_regression)
+    var raw = mo == REG_MO_RAW
+    var k = d if raw else 1
+    var values = List[Float64](length=3 * k, fill=0.0)
+    var flags = q[FI_FLAGS]
+    if q[FI_FORM] != 0:
+        flags |= METRICS_REG_FLAG_FORCE_FINITE
+    var custom_at = a[FA_MULTI] if mo == REG_MO_CUSTOM else 0
+    var custom_count = q[FI_MULTI_COUNT] if mo == REG_MO_CUSTOM else 0
+    var ra: Array[Int, METRICS_REG_ADDRESSES] = [
+        a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
+    ]
+    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1]
+    var rf: Array[Float64, METRICS_REG_FLOATS] = [0.0]
+    var warn = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), REG_REPORT, Int(ra.unsafe_ptr()),
+                              METRICS_REG_ADDRESSES, Int(rq.unsafe_ptr()), METRICS_REG_INTS, Int(rf.unsafe_ptr()),
+                              METRICS_REG_FLOATS)
+    _ = ra  # the request words are addresses, not owners
+    _ = rq
+    _ = rf
+    var res = FnOut()
+    if raw:
+        res.copy_in("mean_squared_error", MEMBER_F64, Int(values.unsafe_ptr()), k)
+        res.copy_in("mean_absolute_error", MEMBER_F64, Int(values.unsafe_ptr()) + 8 * k, k)
+    else:
+        res.f64("mean_squared_error", values[0])
+        res.f64("mean_absolute_error", values[1])
+    if warn != 0:
+        # the door's `_undefined` and a float NaN (even with 'raw_values', metrics_reg_door.mojo:412-414)
+        res.notice(FN_NOTICE_UNDEFINED_METRIC, "R^2 score is not well-defined with less than two samples.")
+        res.f64("r2_score", _NAN)
+    elif raw:
+        res.copy_in("r2_score", MEMBER_F64, Int(values.unsafe_ptr()) + 16 * k, k)
+    else:
+        res.f64("r2_score", values[2])
     _ = len(values)
     return res.mint()

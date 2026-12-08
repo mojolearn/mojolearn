@@ -245,6 +245,36 @@
       "conformance": {"refusal": {"param": "multioutput", "kind": "str", "value": "bogus", "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput='bogus'"}}
     },
     {
+      "name": "regression_report",
+      "python": "bindings/mojolearn/_metrics_reports.py",
+      "doc": "The mean squared error, the mean absolute error and the R^2 score of one prediction, together.",
+      "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 50, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "aux_counts": [{"address": 13, "count": {"int": 27}}],
+      "note": "lane old-python-core r2 F12 (the old bindings/metrics_reg_door.mojo `_regression_report` :392-418, which had no C entry): `_reg_new`'s target checks in its words, then one run of the regression entry's REG_REPORT (core/metrics_fn_regression.mojo `metrics_fn_regression_report`); numeric_mode only 'identical', refused in the door's words; multioutput as mean_squared_error's (variance_ok False)",
+      "dims": {"n": {"int": 0}, "d": {"int": 20}, "np": {"int": 19}, "dp": {"int": 21}},
+      "entry_result": true,
+      "python_result": "dict",
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 1}, "rank_pack": {"int": 23}, "shape": "[n] or [n,d]", "pack": {"address": 0}, "shape_text": "mojolearn regression_report: y_true must be a nonempty (n,) or (n, n_outputs) array"},
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,dp]", "pack": {"address": 1}, "shape_text": "mojolearn regression_report: y_pred must be a nonempty (n,) or (n, n_outputs) array"},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn regression_report: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn regression_report: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "multioutput", "type": "union", "default": "uniform_average", "pack": {"address": 13}, "forms": [{"accept": "none", "words": {"29": 1}}, {"accept": "spelling", "words": {"11": "code"},"spellings": {"uniform_average": 0, "raw_values": 1}, "enum_text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"}, {"accept": "number", "words": {"29": 2}}, {"accept": "bool", "words": {"29": 2}}, {"accept": "array", "words": {"11": 3}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_data", "value": "str|array|None", "doc": "How to combine several outputs: 'uniform_average' or 'raw_values' (one value per output for each of the three); None is 'uniform_average'."},
+        {"name": "force_finite", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "R^2 of constant targets: True gives 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf."},
+        {"name": "numeric_mode", "type": "enum", "default": "identical", "pack": {"int": 12}, "spellings": {"identical": 0}, "enum_text": "ValueError: regression_report requires numeric_mode='identical'", "kind_texts": ["ValueError: regression_report requires numeric_mode='identical'", "ValueError: regression_report requires numeric_mode='identical'", "ValueError: regression_report requires numeric_mode='identical'", "", "ValueError: regression_report requires numeric_mode='identical'"], "stage": "fit_data", "value": "str", "doc": "'identical' (the only mode this report takes)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "mean_squared_error", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean squared error (a float), or with multioutput='raw_values' one float64 per output."},
+        {"name": "mean_absolute_error", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean absolute error (a float), or with multioutput='raw_values' one float64 per output."},
+        {"name": "r2_score", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The R^2 score (a float), or with multioutput='raw_values' one float64 per output; fewer than two samples: a NaN float and the notice 'R^2 score is not well-defined with less than two samples.' (UndefinedMetricWarning)."}
+      ],
+      "conformance": {"refusal": {"param": "numeric_mode", "kind": "str", "value": "fast", "text": "ValueError: regression_report requires numeric_mode='identical'"}}
+    },
+    {
       "name": "max_error",
       "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "The largest absolute residual (scikit-learn's max_error; one output).",
@@ -650,6 +680,41 @@
         {"name": "totals", "kind": "scalar", "dtype": "F64", "pack": {"address": 9}, "elements": 2, "hidden": true, "doc": "The negative and positive totals."}
       ],
       "conformance": {"refusal": {"param": "pos_label", "kind": "str", "value": "spam", "text": "pos_label must use the same type as y_true"}}
+    },
+    {
+      "name": "ranking_report",
+      "python": "bindings/mojolearn/_metrics_reports.py",
+      "doc": "Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.",
+      "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "include_curves", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 51, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "note": "lane old-python-core r2 F12 (the old bindings/metrics_exp_curve_door.mojo `_ranking_report` :479-552, which had no C entry): the targets as roc_curve reads them, more than two classes refused in the door's words, pos_label as roc_curve's, then one CV_REPORT run (core/metrics_fn_entry.mojo `_ranking_report`); numeric_mode only 'identical', refused in the door's words. Python's dict: roc_auc, average_precision and, with include_curves, roc_curve and precision_recall_curve (python_in places each row under its curve's key)",
+      "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
+      "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
+      "entry_result": true,
+      "python_result": "dict",
+      "arrays": [
+        {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "rank_pack": {"int": 23}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "y_true must be one-dimensional single-label data"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,c]", "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn ranking_report: y_score must have dtype float32 or float64", "shape_text": "mojolearn ranking_report: y_score must be 1-D, got shape {got_shape}", "finite_text": "mojolearn ranking_report: y_score must be finite", "mismatch_text": "mojolearn ranking_report: y_score has {got} rows for {expected} samples"},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn ranking_report: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn ranking_report: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "pos_label", "type": "union", "default": null, "pack": {"int": 2}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}, {"accept": "text"}], "kind_texts": ["", "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported", "", "", ""], "stage": "fit_xy", "value": "int|bool|str|None", "doc": "The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them."},
+        {"name": "include_curves", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Also return the ROC curve (fpr, tpr, thresholds) and the precision-recall curve (precision, recall, thresholds)."},
+        {"name": "numeric_mode", "type": "enum", "default": "identical", "pack": {"int": 12}, "spellings": {"identical": 0}, "enum_text": "ValueError: ranking_report requires numeric_mode='identical'", "kind_texts": ["ValueError: ranking_report requires numeric_mode='identical'", "ValueError: ranking_report requires numeric_mode='identical'", "ValueError: ranking_report requires numeric_mode='identical'", "", "ValueError: ranking_report requires numeric_mode='identical'"], "stage": "fit_data", "value": "str", "doc": "'identical' (the only mode this report takes)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "roc_auc", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The ROC AUC (a float). The RESULT's notices: 'Only one class is present in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning), 'No positive class found in y_true, recall is set to one for all thresholds.' (UserWarning)."},
+        {"name": "average_precision", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The average precision (a float)."},
+        {"name": "roc_fpr", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", "fpr"], "doc": "With include_curves: the ROC curve's false positive rates (absent otherwise)."},
+        {"name": "roc_tpr", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", "tpr"], "doc": "With include_curves: the ROC curve's true positive rates."},
+        {"name": "roc_thresholds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", "thresholds"], "doc": "With include_curves: the ROC curve's decreasing thresholds."},
+        {"name": "pr_precision", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", "precision"], "doc": "With include_curves: the precision-recall curve's precision."},
+        {"name": "pr_recall", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", "recall"], "doc": "With include_curves: the precision-recall curve's recall."},
+        {"name": "pr_thresholds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "python_in": ["precision_recall_curve", "thresholds"], "doc": "With include_curves: the precision-recall curve's thresholds (one fewer than its points)."}
+      ],
+      "conformance": {"refusal": {"param": "numeric_mode", "kind": "str", "value": "fast", "text": "ValueError: ranking_report requires numeric_mode='identical'"}}
     },
     {
       "name": "log_loss",
