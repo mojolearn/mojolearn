@@ -95,6 +95,9 @@ struct StepPlanHeld(Movable):
     var shards: Int
     var set: FitReplicaSet
     var busy: Bool
+    # audit-driver: the replica executors' addresses (ranks 1 ..), made once with the plan and lent to each step's
+    # FitPlan by a swap (was a List built every step); filled by step_plan_make once the plan's address stands
+    var replicas: List[Int]
 
     def __init__(out self, var execs: List[DeviceExec], devices: List[Int], shards: Int):
         self.execs = execs^
@@ -102,6 +105,7 @@ struct StepPlanHeld(Movable):
         self.shards = shards
         self.set = FitReplicaSet()
         self.busy = True  # its maker's step uses it first (model_train_session_plan_release)
+        self.replicas = List[Int]()
 
     def serves(self, devices: List[Int], shards: Int) -> Bool:
         return self.shards == shards and self.devices == devices
@@ -115,6 +119,9 @@ def step_plan_make(var execs: List[DeviceExec], devices: List[Int], shards: Int)
     for its maker's step."""
     var p = alloc[StepPlanHeld](1)
     p.unsafe_write(StepPlanHeld(execs^, devices, shards))
+    var hp = StepPlanPtr(unsafe_from_address=Int(p))
+    for k in range(1, len(hp[].execs)):  # driver-loop: over the replica devices (their executors' addresses, once)
+        hp[].replicas.append(Int(hp[].execs.unsafe_ptr() + k))
     return Int(p)
 
 

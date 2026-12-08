@@ -73,21 +73,23 @@ def _plan_step_session(op: Int, mut request: NativeModelRequest) raises -> Int:
         return 0
     var attached = not made  # a taken plan is the session's already
     var plan = FitPlan(request.plan_shards, 0, 0)
+    # audit-driver: the plan's replica addresses (made once with it) are lent to this step's FitPlan by a swap and
+    # given back on every path (was a List built every step)
+    swap(plan.replicas, hp[].replicas)
     try:
         if made and held > 0:
             attached = model_train_session_attach(request.session_owner, address)
-        for k in range(1, len(hp[].execs)):  # driver-loop: over the replica devices (their executors' addresses)
-            plan.replicas.append(Int(hp[].execs.unsafe_ptr() + k))
         if attached:
             plan.held = Int(UnsafePointer(to=hp[].set))
         request.plan = Int(UnsafePointer(to=plan))
         _ = model_request_execute(ex0[], op, request)
     except error:
+        swap(plan.replicas, hp[].replicas)
         model_train_session_unpin(held)
         _plan_done(address, made, attached)
         raise error^
+    swap(plan.replicas, hp[].replicas)
     model_train_session_unpin(held)
-    _ = len(plan.replicas)
     _plan_done(address, made, attached)
     return 1 if held > 0 else 0
 
