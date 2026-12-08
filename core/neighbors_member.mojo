@@ -3028,9 +3028,15 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             ivf_member_search(slot[].ann, entry, held, k, probes, q.data, q.rows, q.cols, call[].dst.data,
                               call[].y.data)
         else:
-            var words = slot[].ann_words.copy()  # ten words, once per search (the slot's `ann` is the mutable one)
-            ann_member_search(slot[].ann, entry, on_device, held, words, q.data, q.rows, q.cols, call[].dst.data,
-                              call[].y.data)
+            # the ten words lent out of the slot by swap for the call and swapped back (the slot's `ann` is the mutable
+            # one); care-classical (2026-12-08): was a `.copy()`, a heap list per search
+            var words = List[Float64]()
+            swap(words, slot[].ann_words)
+            try:
+                ann_member_search(slot[].ann, entry, on_device, held, words, q.data, q.rows, q.cols, call[].dst.data,
+                                  call[].y.data)
+            finally:
+                swap(words, slot[].ann_words)
         slot[].handle = held
         if minted and held != 0:
             slot[].handle_entry = call[].route.third  # the resident index this search prepared
