@@ -899,7 +899,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 816631083979127014
+comptime MOJO_API_SCHEMA_HASH = 965920181833962382
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -57185,7 +57185,7 @@ struct ElasticNetCV(Movable):
         return self.member.attribute_shape(String("alphas_"))
 
     def mse_path_(self) raises -> List[Float32]:
-        """The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched (shape [l*g,f], F32)."""
+        """The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched (shape [l,g,f], F32)."""
         return self.member.attribute_f32(String("mse_path_"))
 
     def mse_path__shape(self) raises -> List[Int]:

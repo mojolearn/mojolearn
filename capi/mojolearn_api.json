@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 816631083979127014,
+  "schema_hash": 965920181833962382,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -60375,8 +60375,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "text",
-          "doc": "The metric the search uses.",
-          "spelling_of": "metric"
+          "doc": "The metric the search uses."
         },
         {
           "name": "effective_metric_params_",
@@ -60824,8 +60823,7 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "text",
-          "doc": "The metric the search uses.",
-          "spelling_of": "metric"
+          "doc": "The metric the search uses."
         },
         {
           "name": "effective_metric_params_",
@@ -75222,6 +75220,19 @@
             "offset",
             "stream"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape",
+            "key": [
+              "seed",
+              "stream",
+              "p",
+              "scale",
+              "offset"
+            ]
+          },
+          "x_lead_rows": true,
           "input_names": {
             "X": "x"
           },
@@ -75334,6 +75345,12 @@
             "X",
             "key"
           ],
+          "python_answer": {
+            "form": "shaped",
+            "values": "values",
+            "shape": "shape"
+          },
+          "x_lead_rows": true,
           "input_names": {
             "X": "dy"
           },
@@ -167234,13 +167251,13 @@
         },
         {
           "name": "mse_path_",
-          "shape": "[l*g,f]",
-          "rank": 2,
+          "shape": "[l,g,f]",
+          "rank": 3,
           "dtype": "F32",
-          "doc": "The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched.",
+          "doc": "The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched.",
           "shape_by_state": true,
           "shapes": [
-            "[l*g,f]",
+            "[l,g,f]",
             "[g,f]"
           ]
         }
@@ -188925,7 +188942,7 @@
         {
           "name": "n_components",
           "kind": "scalar",
-          "dtype": "F64",
+          "dtype": "I64",
           "shape": null,
           "rank": 0,
           "conditional": false
@@ -199615,7 +199632,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "The config: the JSON text of the dict an HFConfig holds (config.json's text, or HFConfig.to_dict() written as JSON).",
-          "required": true
+          "required": true,
+          "json_text": true
         }
       ],
       "arrays": [],
@@ -199633,7 +199651,8 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_class": "ModelPlan"
     },
     {
       "name": "catalog",

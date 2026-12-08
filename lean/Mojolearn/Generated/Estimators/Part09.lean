@@ -3854,7 +3854,7 @@ def nFeaturesIn_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "n_featur
 /-- The alphas of the path: one row per l1_ratio when a list of them is searched. (Python's `alphas_`, shape [l,g].) -/
 def alphas_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "alphas_" 0
 
-/-- The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched. (Python's `mse_path_`, shape [l*g,f].) -/
+/-- The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched. (Python's `mse_path_`, shape [l,g,f].) -/
 def msePath_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "mse_path_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/

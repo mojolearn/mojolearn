@@ -522,7 +522,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 816631083979127014
+const schemaHash int64 = 965920181833962382
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -84908,7 +84908,7 @@ func (e *ElasticNetCV) Alphas() (*Tensor[float32], error) {
 	return attributeTensor[float32](e.base(), "alphas_")
 }
 
-// MsePath returns the fitted attribute mse_path_: The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched. Its rank is the fitted model's own ([l*g,f] or [g,f]).
+// MsePath returns the fitted attribute mse_path_: The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched. Its rank is the fitted model's own ([l,g,f] or [g,f]).
 func (e *ElasticNetCV) MsePath() (*Tensor[float32], error) {
 	return attributeTensor[float32](e.base(), "mse_path_")
 }

@@ -51,7 +51,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 542
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 816631083979127014
+comptime FUNCTION_SCHEMA_HASH = 965920181833962382
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -29726,7 +29726,7 @@ def _params_99() -> SchemaEstimator:
 def _layout_99() -> FunctionLayout:
     """johnson_lindenstrauss_min_dim: its call layout (core/schema/functions/decomposition.json)."""
     var lay = FunctionLayout(String("johnson_lindenstrauss_min_dim"), String("johnson_lindenstrauss_min_dim"), String("mojolearn.decomposition.functions.v1"), 6, 0, 6, 24, 2)
-    var o0 = FunctionOutputSpec(String("n_components"), 0, 1, 0, 3)
+    var o0 = FunctionOutputSpec(String("n_components"), 0, 3, 0, 3)
     o0.elements = 1
     lay.outputs.append(o0^)
     lay.devices = 3
@@ -38416,7 +38416,6 @@ def _params_175() -> SchemaEstimator:
     e.function = String("")
     e.devices = 3
     e.modes = 3
-    e.tree_params = False
     # config
     var p0 = SchemaParam("config", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -38427,6 +38426,7 @@ def _params_175() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNMODELSPLANFOR_CONFIG_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMODELSPLANFOR_CONFIG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMODELSPLANFOR_CONFIG_KIND7)
+    p0.json_text = True
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT

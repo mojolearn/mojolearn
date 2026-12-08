@@ -9,7 +9,7 @@ s.family = 'GBDT';
 s.construct_input = '';
 s.model_file = true;
 s.param_names = {'sources', 'learning_rate', 'l2_leaf_reg', 'random_state', 'numeric_mode', 'device'};
-s.param_types = {'array|tuple', 'float', 'float', 'int', 'str|None', 'str|None'};
+s.param_types = {'array|tuple|positions', 'float', 'float', 'int', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_', 'boosting_type_', ...
     'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'model_'};

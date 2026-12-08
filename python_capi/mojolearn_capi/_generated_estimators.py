@@ -98,7 +98,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _held_of, _Contained, _contain, _scalar_dict, _shaped,
                        _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,
                        _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,
-                       _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)
+                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -24593,7 +24593,7 @@ class RadiusNeighborsClassifier(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'Sorted unique labels (a list of lists for a 2-D `y`).')
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-    effective_metric_ = _SpellingOf(_Attribute('effective_metric_', 0, -1, 'The metric the search uses.'), 'metric')
+    effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
     effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
     outlier_label_ = _Attribute('outlier_label_', 1, -1, 'The label given to a query with no neighbor, per output (None when no outlier rule is set).')
@@ -24765,7 +24765,7 @@ class RadiusNeighborsRegressor(_Estimator):
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-    effective_metric_ = _SpellingOf(_Attribute('effective_metric_', 0, -1, 'The metric the search uses.'), 'metric')
+    effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
     effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
 
@@ -28984,7 +28984,8 @@ class Generator(_Estimator):
         tuple (values, shape, seed, stream, offset, p, scale)
             Also readable by name (`result.values`).
         """
-        return self._named(_M_Generator_dropout, x, None, None, _given(_D_M_Generator_dropout, (p, offset, stream), _K_M_Generator_dropout))
+        _xshape = _shape_of(x)
+        return _shaped(_in_shape(self._named(_M_Generator_dropout, _lead_rows(x), None, None, _given(_D_M_Generator_dropout, (p, offset, stream), _K_M_Generator_dropout)), _xshape), 'values', 'shape', _xshape, ('seed', 'stream', 'p', 'scale', 'offset'))
 
     def dropout_backward(self, dy, key):
         """The fitted estimator's `dropout_backward`: the core runs it and returns its output.
@@ -29000,7 +29001,8 @@ class Generator(_Estimator):
         tuple (values, shape)
             Also readable by name (`result.values`).
         """
-        return self._named(_M_Generator_dropout_backward, dy, None, None, _given(_D_M_Generator_dropout_backward, (key,), _K_M_Generator_dropout_backward))
+        _xshape = _shape_of(dy)
+        return _shaped(_in_shape(self._named(_M_Generator_dropout_backward, _lead_rows(dy), None, None, _given(_D_M_Generator_dropout_backward, (key,), _K_M_Generator_dropout_backward)), _xshape), 'values', 'shape', _xshape)
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -63667,8 +63669,9 @@ class ElasticNetCV(_Estimator):
         The number of features seen in `fit`.
     alphas_ : array of shape [l,g]
         The alphas of the path: one row per l1_ratio when a list of them is searched.
-    mse_path_ : array of shape [l*g,f]
-        The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched.
+    mse_path_ : array of shape [l,g,f]
+        The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of
+        l1_ratios is searched.
     """
 
     _NAME = 'ElasticNetCV'
@@ -63745,7 +63748,7 @@ class ElasticNetCV(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of epochs of the final fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     alphas_ = _Attribute('alphas_', -2, -1, 'The alphas of the path: one row per l1_ratio when a list of them is searched.')
-    mse_path_ = _Attribute('mse_path_', -2, -1, 'The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched.')
+    mse_path_ = _Attribute('mse_path_', -2, -1, 'The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched.')
 
 
 # ---- LogisticRegressionCV

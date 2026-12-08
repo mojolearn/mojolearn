@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 816631083979127014;
+pub const SCHEMA_HASH: i64 = 965920181833962382;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -104258,7 +104258,7 @@ impl ElasticNetCV {
         self.inner.attr_array(c"alphas_")
     }
 
-    /// The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched (`[l*g,f]`, F32).
+    /// The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched (`[l,g,f]`, F32).
     pub fn mse_path_(&self) -> Result<NdArray> {
         self.inner.attr_array(c"mse_path_")
     }

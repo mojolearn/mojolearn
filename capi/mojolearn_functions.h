@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 542
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 816631083979127014LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 965920181833962382LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1399,7 +1399,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   value  eps                  number                 construct default 0.1
  *   value  n_samples            number                 construct default null
- *   output n_components         scalar F64 
+ *   output n_components         scalar I64 
  */
 
 #define MOJOLEARN_FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE "ensemble.catboost_auto_learning_rate"

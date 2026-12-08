@@ -88,7 +88,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 816631083979127014
+comptime SCHEMA_HASH = 965920181833962382
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -79956,6 +79956,7 @@ def _estimator_198() -> SchemaEstimator:
     a3.texts.append("chebyshev")
     a3.texts.append("linf")
     a3.texts.append("minkowski")
+    a3.spelling_of = "metric"
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("effective_metric_params_", 0, 84, 0, 1, 1)
     e.attributes.append(a4^)
@@ -80346,6 +80347,7 @@ def _estimator_199() -> SchemaEstimator:
     a2.texts.append("chebyshev")
     a2.texts.append("linf")
     a2.texts.append("minkowski")
+    a2.spelling_of = "metric"
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("effective_metric_params_", 0, 84, 0, 1, 1)
     e.attributes.append(a3^)
@@ -159507,10 +159509,12 @@ def _estimator_421() -> SchemaEstimator:
     a6.rank_by.append(2)
     a6.rank_by.append(1)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("mse_path_", 0, 69, 0, 2, 0)
+    var a7 = SchemaAttribute("mse_path_", 0, 69, 0, 3, 0)
     a7.rank_at = 9
+    a7.rank_by.append(3)
     a7.rank_by.append(2)
-    a7.rank_by.append(2)
+    a7.rank3_kind = 1
+    a7.rank3_at = 9
     e.attributes.append(a7^)
     return e^
 

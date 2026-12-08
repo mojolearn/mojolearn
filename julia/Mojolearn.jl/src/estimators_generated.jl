@@ -19556,7 +19556,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_iter_` (scalar): The number of epochs of the final fit.
 - `n_features_in_` (scalar): The number of features seen in `fit`.
 - `alphas_` ([l,g]): The alphas of the path: one row per l1_ratio when a list of them is searched.
-- `mse_path_` ([l*g,f]): The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched.
+- `mse_path_` ([l,g,f]): The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched.
 """
 const ElasticNetCV = Estimator{:ElasticNetCV}
 (::Type{Estimator{:ElasticNetCV}})(; l1_ratio = _UNSET, eps = _UNSET, n_alphas = _UNSET, alphas = _UNSET, fit_intercept = _UNSET, precompute = _UNSET, max_iter = _UNSET, tol = _UNSET, cv = _UNSET, copy_X = _UNSET, verbose = _UNSET, n_jobs = _UNSET, positive = _UNSET, random_state = _UNSET, selection = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ElasticNetCV}, (l1_ratio = l1_ratio, eps = eps, n_alphas = n_alphas, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, cv = cv, copy_X = copy_X, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device), kwargs)

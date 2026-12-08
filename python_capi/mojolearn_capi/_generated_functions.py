@@ -9,6 +9,7 @@
 from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401
 from ._runtime import _digest_parts  # noqa: F401
 from ._runtime import _class_for  # noqa: F401
+from ._runtime import _as_class  # noqa: F401
 from ._runtime import _part_of, _whole_of  # noqa: F401
 from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401
 from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401
@@ -4760,7 +4761,7 @@ def tokenizer_for(model, vocabulary):
     """
     return _function_call(_F_lm_corpus_tokenizer_for, (), (('model', model, _REQUIRED), ('vocabulary', vocabulary, _REQUIRED)))
 
-_F_models_plan_for = _Function('models.plan_for', {}, json_outputs=('value',))
+_F_models_plan_for = _Function('models.plan_for', {}, json_outputs=('value',), json_text=('config',))
 
 
 def plan_for(config):
@@ -4777,7 +4778,7 @@ def plan_for(config):
     -------
     its output
     """
-    return _function_call(_F_models_plan_for, (), (('config', config, _REQUIRED),))
+    return _as_class(_function_call(_F_models_plan_for, (), (('config', config, _REQUIRED),)), 'ModelPlan')
 
 _F_models_catalog = _Function('models.catalog', {}, json_outputs=('value',))
 

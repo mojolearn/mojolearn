@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 816631083979127014LL
+#define MOJOLEARN_SCHEMA_HASH 965920181833962382LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -12745,7 +12745,7 @@
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   alphas_                MOJOLEARN_BLOCK_FAMILY+4 [l,g] F32
- *   mse_path_              MOJOLEARN_BLOCK_FAMILY+5 [l*g,f] F32
+ *   mse_path_              MOJOLEARN_BLOCK_FAMILY+5 [l,g,f] F32
  */
 
 #define MOJOLEARN_EST_LOGISTICREGRESSIONCV "LogisticRegressionCV"

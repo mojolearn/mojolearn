@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 816631083979127014LL;
+inline constexpr std::int64_t schema_hash = 965920181833962382LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -44975,8 +44975,8 @@ public:
     /// In its run-time shape ([l,g] | [g] by the model's settings), as float64.
     AnyArray alphas_() { return shaped_attribute("alphas_"); }
 
-    /// mse_path_: The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched.
-    /// In its run-time shape ([l*g,f] | [g,f] by the model's settings), as float64.
+    /// mse_path_: The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched.
+    /// In its run-time shape ([l,g,f] | [g,f] by the model's settings), as float64.
     AnyArray mse_path_() { return shaped_attribute("mse_path_"); }
 };
 
