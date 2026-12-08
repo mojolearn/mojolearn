@@ -64,6 +64,7 @@ from autograd.nn_graph_kinds import ngk_has_graph_layer  # nf-leftovers-2
 from autograd.nn_block_kinds import (
     BlockKindRuntime, nbk_runtime_wanted, nbk_runtime_setup, is_nn_block_kind, nbk_init, nbk_check_tie, lm_head_tie,
     nbk_graph_input,  # nf-leftovers-2
+    LAYER_TRANSFORMER_BLOCK, LAYER_MAMBA1_BLOCK, LAYER_MAMBA2_BLOCK, LAYER_MAMBA3_BLOCK,  # lane driver-gaps
     nbk_check_fit,  # audit-t2misc: a transformer_block with options is refused before the fit's first forward
 )
 # nn-conv begin
@@ -2720,6 +2721,11 @@ struct _FitReplica(Movable):
     var Lp: FP
     var tape: Tape
     var topology: _ModelForwardTopology
+    # lane driver-gaps (2026-12-08): the rank's own block-kind runtime (a tied lm_head's gradient buffer, a graph
+    # layer's graph and its CSR views, the step entries), on its own executor; `rt` its address (0: the model has
+    # none). Set up once the replica list stands (its address must not move: `_fit_set_place`).
+    var blocks: BlockKindRuntime
+    var rt: Int
 
     def __init__(out self, exec: Int, spec: ModelSpec):
         self.exec = exec
@@ -2737,6 +2743,8 @@ struct _FitReplica(Movable):
         self.Lp = dummy_ptr()
         self.tape = Tape()
         self.topology = _ModelForwardTopology(spec)
+        self.blocks = BlockKindRuntime()
+        self.rt = 0
 
 
 comptime _RepP = MutPointer[_FitReplica, MutUntrackedOrigin]
@@ -2786,6 +2794,35 @@ struct FitReplicaSet(Movable):
                 and self.rank0 == rank0 and self.kinds == spec.kinds)
 
 
+def _planned_layers_admit(spec: ModelSpec) raises:
+    """Lane driver-gaps (2026-12-08): the layer kinds a planned call cannot run as concurrent logical shards, refused
+    by name with the exact reason, once a call. Every other kind trains with devices=: a tied lm_head and the graph
+    layers through each rank's own block-kind runtime (`_fit_set_place`; their kernels run on the executor they are
+    given, autograd/nn_graph_kinds.mojo OP_NGK_STEP and autograd/model_blocks.mojo, so a rank's executor is its
+    context). The fused block kinds' step runs also take their executor's context (autograd/block_step_ops.mojo,
+    `ex.ctx`), but their hand-tuned kernels keep process-wide state that two ranks' threads would write at once;
+    those kernels are not changed here, so the kinds stay refused:
+    - transformer_block: the fused attention's forward scan is ONE record a process
+      (transformer/impl/llama/fused_attention.mojo:2453 `_ATTN_FWD_SCAN_LAST`, written by every fused forward at
+      :2470 and taken by the caller after it, transformer/impl/llama/modeling_llama.mojo:4598 and :4637), and its
+      per-context scratch lists (:2163 `_ATTN_SCAN_CACHE`, :8263 `_ATTN_SCRATCH`) grow without a lock;
+    - mamba1_block, mamba2_block, mamba3_block: the projections' retained GEMM workspace is a process-wide list
+      (mamba/impl/modules/idn_gemm_ws.mojo:77 `_MAMBA_GEMM_WS`) appended on a context's first use and replaced on
+      growth without a lock (`_mamba_ws_gemm`, read by mamba/impl/modules/mamba2.mojo, mamba3.mojo and
+      mamba/impl/modeling/modeling_mamba.mojo)."""
+    for i in range(len(spec.kinds)):  # driver-loop: over layers (admission, once a call)
+        var k = spec.kinds[i]
+        if k == LAYER_TRANSFORMER_BLOCK:
+            raise Error("ValueError: devices= trains a transformer_block on one device: its fused attention keeps "
+                        + "one forward-scan record a process (transformer/impl/llama/fused_attention.mojo:2453), "
+                        + "which two devices' shards would write at once; fit or step without devices")
+        if k == LAYER_MAMBA1_BLOCK or k == LAYER_MAMBA2_BLOCK or k == LAYER_MAMBA3_BLOCK:
+            raise Error("ValueError: devices= trains a mamba block on one device: its projections share one "
+                        + "process-wide GEMM workspace list grown without a lock "
+                        + "(mamba/impl/modules/idn_gemm_ws.mojo:77), which two devices' shards would grow at once; "
+                        + "fit or step without devices")
+
+
 def fit_replica_set_release[E: Exec](mut ex: E, mut set: FitReplicaSet) raises:
     """Free a set's device state: each replica's tape and buffers on its own executor, rank 0's on `ex` (the
     executor the set was placed with); every queue drained first, so no queued launch reads a freed buffer. The set is
@@ -2796,6 +2833,9 @@ def fit_replica_set_release[E: Exec](mut ex: E, mut set: FitReplicaSet) raises:
     for r in range(len(set.reps)):  # driver-loop: over the set's replica devices (release, once)
         var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=set.reps[r].exec)
         rex[].sync()
+        if set.reps[r].rt != 0:
+            set.reps[r].blocks.release(rex[])  # lane driver-gaps: the rank's block-kind runtime
+            set.reps[r].rt = 0
         set.reps[r].tape.release(rex[])
         var bufs: List[FP] = [set.reps[r].P, set.reps[r].Gs, set.reps[r].dX, set.reps[r].dY, set.reps[r].didx,
                               set.reps[r].Xp, set.reps[r].Yp, set.reps[r].xb, set.reps[r].yb, set.reps[r].yc,
@@ -2817,12 +2857,25 @@ def fit_replica_set_release[E: Exec](mut ex: E, mut set: FitReplicaSet) raises:
 def _fit_set_place[E: Exec](
     mut ex: E, mut set: FitReplicaSet, replicas: List[Int], spec: ModelSpec, P: FP, dX: FP, dY: FP, dLen: FP,
     N: Int, D: Int, SW: Int, TW: Int, bs: Int, np_: Int, L: Int, epoch_gather: Bool, expand: Bool, has_lens: Bool,
-    token: Bool, from_rank0: Bool,
+    token: Bool, from_rank0: Bool, has_blocks: Bool = False, graph: Int = 0,
 ) raises:
     """Lane driver-gaps: place `set` for this call (module of THE FIT PLAN): the replicas (`_fit_replicas_place`),
-    rank 0's shard gradient and one landing buffer a replica, one failure word a rank, and the shape it holds."""
+    rank 0's shard gradient and one landing buffer a replica, one failure word a rank, and the shape it holds.
+    `has_blocks` (a tied lm_head or a graph layer: `_planned_layers_admit`): each replica's own block-kind runtime
+    on its own executor (its tied head's gradient buffer, the call's graph `graph` handed to it), set up after the
+    replica list stands, so the addresses its topology and rules read never move."""
     _fit_replicas_place(ex, set.reps, replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, epoch_gather, expand,
                         has_lens, token, from_rank0)
+    if has_blocks:
+        var rp = rebind[_RepP](set.reps.unsafe_ptr())
+        for r in range(len(set.reps)):  # driver-loop: over the plan's replica devices (their runtimes, once)
+            var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[r].exec)
+            nbk_runtime_setup(rp[r].blocks, rex[], spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, True)
+            rp[r].rt = Int(MutPointer(to=rp[r].blocks))
+            rp[r].topology.set_blocks(rp[r].rt)
+            if graph != 0:
+                nbk_graph_input(rp[r].rt, graph)
+            rex[].sync()
     set.Gs0 = ex.alloc(np_ + 1)
     for r in range(len(set.reps)):  # driver-loop: over the plan's replica devices (placement, once)
         set.inc.append(ex.alloc(np_ + 1))
@@ -2965,7 +3018,7 @@ def _fit_shard_waves[E: Exec](
     spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, Sv: FP, ranges: List[Int], xb: FP, yb: FP, lens0: FP,
     off: Int, B: Int, D: Int, TW: Int, SW: Int, np_: Int, step: Int, L: Int, token: Bool, ctc: Bool,
     ctc_dims: Tuple[Int, Int], curve_word: FP, epoch_gather: Bool, expand: Bool, has_lens: Bool,
-    from_rank0: Bool = False,
+    from_rank0: Bool = False, rt0: Int = 0, scratch0: Int = 0,
 ) raises:
     """Lane dist-train: one minibatch of a planned fit with logical shards (THE DEVICE-COUNT RULE).
 
@@ -2984,7 +3037,12 @@ def _fit_shard_waves[E: Exec](
     the landing buffers and the failure words). `from_rank0` (a fit from a batch source, a training step): rank 0
     holds the batch's rows (xb, yb, lens0); before each wave every replica in it receives its shard's rows from rank 0
     device to device (inputs, targets, lengths: rows x (D + TW + 1) words, the data a data-parallel step moves),
-    where an array fit's replica gathers them from its own copy of the epoch. The same rows, so the same bits."""
+    where an array fit's replica gathers them from its own copy of the epoch. The same rows, so the same bits.
+
+    `rt0` / `scratch0` (lane driver-gaps): rank 0's block-kind runtime and its rules scratch (0: the model has none);
+    each replica runs with its own (`_FitReplica.blocks`). With a tied lm_head each shard's head gradient is folded
+    into its own shard gradient (`fold_ties`) before the weighted fold: the one-device body folds it into the batch's
+    gradient after the backward, and the fold is linear."""
     var shards = min(L, B)
     var mean = cfg.reduction != REDUCTION_SUM
     var fold = LossFold(True, shards, Float32(B))
@@ -3026,7 +3084,7 @@ def _fit_shard_waves[E: Exec](
         def task(rank: Int) {imm exp, imm tp, imm top, imm sp, imm cp, imm rp, imm fails, imm base, imm shards,
                              imm B, imm D, imm TW, imm SW, imm np_, imm step, imm L, imm token, imm ctc,
                              imm ctc_t, imm ctc_c, imm off, imm P, imm Gs0, imm xb, imm yb, imm lens0, imm has_lens,
-                             imm epoch_gather, imm expand, imm devices, imm from_rank0}:
+                             imm epoch_gather, imm expand, imm devices, imm from_rank0, imm rt0, imm scratch0}:
             try:
                 var dims = (ctc_t, ctc_c)
                 var s = base + rank
@@ -3039,7 +3097,11 @@ def _fit_shard_waves[E: Exec](
                         blens = Optional[FP](lens0 + lo)
                     _fit_batch_backward[E, False, _ModelForwardTopology](tp[], exp[], sp[], cp[], P, Gs0, xb + lo * D, yb + lo * TW,
                                                   hi - lo, D, TW, blens, key, top[], token, ctc, dims,
-                                                  Gs0 + np_, Gs0 + np_)
+                                                  Gs0 + np_, Gs0 + np_, rt0, scratch0)
+                    if rt0 != 0:
+                        # lane driver-gaps: a tied head's gradient into this shard's (rank 0's runtime)
+                        MutPointer[BlockKindRuntime, MutUntrackedOrigin](unsafe_from_address=rt0)[].fold_ties(
+                            exp[], Gs0)
                     # audit-dist: the drain orders the previous wave's fold (it scales the landing buffers in place)
                     # before this wave's peer copies overwrite them; with one device there are none, and rank 0's
                     # own queue orders its shards and folds: no drain a shard (was L drains a batch)
@@ -3057,9 +3119,12 @@ def _fit_shard_waves[E: Exec](
                         rows = _fit_shard_rows(rex[], r, off + lo, hi - lo, D, SW, TW, epoch_gather, expand)
                         if has_lens:
                             blens = Optional[FP](r[].Lp + off + lo)
+                    var rscratch = r[].blocks.scratch_address() if r[].rt != 0 else 0
                     _fit_batch_backward[E, False, _ModelForwardTopology](r[].tape, rex[], sp[], cp[], r[].P, r[].Gs, rows[0], rows[1],
                                                   hi - lo, D, TW, blens, key, r[].topology, token, ctc, dims,
-                                                  r[].Gs + np_, r[].Gs + np_)
+                                                  r[].Gs + np_, r[].Gs + np_, r[].rt, rscratch)
+                    if r[].rt != 0:
+                        r[].blocks.fold_ties(rex[], r[].Gs)  # lane driver-gaps: the rank's own tied head
                     rex[].sync()
             except err:
                 fails[rank] = String(err)
@@ -3915,10 +3980,11 @@ def _model_fit_state[
             # the layers whose kernels run on a process context of their own (the block kinds' and graph layers'
             # entries) are not placed per device, and a masked loss's denominator is not its rows: refused, never
             # folded wrongly (THE DEVICE-COUNT RULE folds a mean by rows)
-            if has_blocks or cfg.graph != 0:
-                raise Error("ValueError: Sequential.fit(devices=) trains the layers that run on the executor; a "
-                            + "model with fused block kinds, a tied lm_head or graph layers trains on one device "
-                            + "(fit without devices)")
+            # lane driver-gaps (2026-12-08): a tied lm_head and the graph layers train through each rank's own
+            # block-kind runtime; the fused block kinds stay refused by name (`_planned_layers_admit`: their tuned
+            # kernels' process-wide state, file and line in its words)
+            if has_blocks:
+                _planned_layers_admit(spec)
             if cfg.masked:
                 raise Error("ValueError: Sequential.fit(devices=): the labels hold ignore_index, so a shard's loss "
                             + "is a mean over its valid rows, not its rows; fit without devices")
@@ -3940,7 +4006,7 @@ def _model_fit_state[
                                 Int(UnsafePointer(to=ex))):
                 fit_replica_set_release(ex, rset[])
                 _fit_set_place(ex, rset[], pp[].replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, plan_shards,
-                               epoch_gather, expand, has_lens, token, from_rank0)
+                               epoch_gather, expand, has_lens, token, from_rank0, has_blocks, cfg.graph)
     # lane stream-fits: the streamed instance's batches trained in this call, the iteration's first and end batch,
     # its rows, and the upload words staged since the loop's last wait (autograd/batch_source.mojo THE WAIT)
     var taken = 0
@@ -4112,7 +4178,7 @@ def _model_fit_state[
                             _fit_shard_waves[E](ex, rset[], tape, rebind[_ModelForwardTopology](topology), spec, cfg,
                                                 P, Gr, Sv, ranges, xb, yb, Lp + loff, off, B, D, TW, SW, np_, step,
                                                 plan_shards, token, ctc, ctc_dims, dloss + jb, False, False,
-                                                has_lens, True)
+                                                has_lens, True, rt, rules_scratch)
                             _copy(ex, dstep + jb, dloss + jb, 1)
                             if cfg.reduction != REDUCTION_SUM:
                                 var ls = Args()
@@ -4123,7 +4189,8 @@ def _model_fit_state[
                         _fit_batch_backward[E, True, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
                                                         topology, token, ctc, ctc_dims, dloss + jb, dstep + jb, rt,
                                                         rules_scratch)
-                    if has_blocks:
+                    # (lane driver-gaps: the shard waves folded each shard's tied head already)
+                    if has_blocks and not stepped_plan:
                         # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
                         blocks.fold_ties(ex, Gr)
                     comptime if T.AMP:
@@ -4142,7 +4209,8 @@ def _model_fit_state[
                                             Gr, Sv,
                                             ranges, xb, yb,
                                             Lp + loff, off, B, D, TW, SW, np_, step, plan_shards, token, ctc,
-                                            ctc_dims, dloss + jb, epoch_gather, expand, has_lens, streamed)
+                                            ctc_dims, dloss + jb, epoch_gather, expand, has_lens, streamed, rt,
+                                            rules_scratch)
                     else:
                         _fit_batch_backward[E, False, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
                                                          topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
@@ -4313,6 +4381,9 @@ def _model_fit_state[
                     for r in range(len(rset[].reps)):  # driver-loop: over the plan's replica devices
                         var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rset[].reps[r].exec)
                         fit_peer_copy(ex, P, rex[], rset[].reps[r].P, np_)
+                        if rset[].reps[r].rt != 0:
+                            # lane driver-gaps: the replica's block weights were rewritten (as rank 0's above)
+                            rset[].reps[r].blocks.weights_changed(rex[])
                 if plan_every > 0:
                     since_ck += 1
                     if since_ck >= plan_every and bi + 1 < last_b:
