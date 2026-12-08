@@ -191,7 +191,7 @@ comptime W_BN_DX = 53        # p5 += gamma rstd (dy - mean(dy) - x_hat mean(dy x
 comptime W_CAST_IDS = 54     # int32 p1[t] = the caller's element t as an embedding id (num i6), flag p2 on a bad id
 comptime W_GATHER32 = 55     # int32 p2[t] = p0[perm p1[i1 + t // i0] i0 + t % i0]
 comptime W_EMB_FWD = 56      # p2[t] = table p1[id p0[t // i0] i0 + t % i0]
-comptime W_EMB_BWD = 57      # dtable p2[t] = sum of p1's rows whose id p0 is row t // i0 (i1 ids)
+comptime W_EMB_BWD = 57      # dtable p2[t] = sum of p1's rows at positions perm p4[run_begin p3[t // i0] .. [+1]) (i0 dim)
 comptime W_MM_NT = 58        # p3 (R, O) = p0 (R, K) @ p1^T (O, K) + p2 (i2 bias); i0 K, i1 O
 comptime W_MM_ACC = 59       # p2 (R, K) += p0 (R, O) @ p1 (O, K); i0 K, i1 O
 comptime W_RNN_STEP = 60     # (b, j) at time i1 from time i2 (-1: the zero state): one step of cell i3
@@ -214,6 +214,10 @@ comptime W_ACC_GRAD = 76     # p1[t] = p1[t] + p0[t] (accumulation), or p1[t] = 
 comptime W_LOSS2 = 77        # row t of i0: the remaining losses (module note of `_loss2_body`)
 comptime W_LABEL_CODE = 78   # int32 p1[t] = the class (bytes p2, i6 of them) equal to label t (CastIn words), flag p3
 comptime W_CLIP_COEF = 79    # one thread: A p1[0] = min(1, f0 / (sqrt(sum of i0 blocks p0) + 1e-6)) (clip_grad_norm_)
+# lane audit-wide: the embedding backward's runs, by the float32 tape's own bodies (autograd/embedding_ops.mojo: the
+# scan's or the bitonic sort's launches, i7 which: 0 scan_begin, 1 scan_perm, 2 sort_pack, 3 sort_stage, 4 sort_begin;
+# p0 .. p2 and i0 .. i2 are its Args words)
+comptime W_EMB_RUN = 80
 
 comptime _TPB = 256
 comptime _FOLD_ROWS = 64
@@ -2066,14 +2070,34 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var n = t // Dm
         a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p1.bitcast[Scalar[S]]().unsafe_load(_i32(a.p0, n) * Dm + t - n * Dm))
     elif OP == W_EMB_BWD:
+        # lane audit-wide: the run-sorted scatter-add (the row's positions in ascending order, from the runs below):
+        # O(ids) work a table word's run, where the scan over every id of the batch was O(vocab ids) a step; the same
+        # fold order (ascending position), so the same words
         var Dm = a.i0
         var row = t // Dm
         var d = t - row * Dm
         var acc = Scalar[A](0)
-        for k in range(a.i1):
-            if _i32(a.p0, k) == row:
-                acc = _add[A](acc, _lds[S, A](a.p1, k * Dm + d))
+        for r in range(_i32(a.p3, row), _i32(a.p3, row + 1)):
+            acc = _add[A](acc, _lds[S, A](a.p1, _i32(a.p4, r) * Dm + d))
         _sts[S, A](a.p2, t, acc)
+    elif OP == W_EMB_RUN:
+        var g = Args()
+        g.p0 = FP(unsafe_from_address=Int(a.p0))
+        g.p1 = FP(unsafe_from_address=Int(a.p1))
+        g.p2 = FP(unsafe_from_address=Int(a.p2))
+        g.i0 = a.i0
+        g.i1 = a.i1
+        g.i2 = a.i2
+        if a.i7 == 0:
+            op_emb_scan_begin(t, g)
+        elif a.i7 == 1:
+            op_emb_scan_perm(t, g)
+        elif a.i7 == 2:
+            op_emb_sort_pack(t, g)
+        elif a.i7 == 3:
+            op_emb_sort_stage(t, g)
+        else:
+            op_emb_sort_begin(t, g)
     elif OP == W_MM_NT:
         var K = a.i0
         var O = a.i1
@@ -2667,6 +2691,13 @@ def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool
             if train and (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D):
                 # lane audit-wide: the windows' argmax words (int32) the backward reads
                 lay.fx.append(_take(size, rows * plan.out_count[i] * 4))
+            elif train and k == LAYER_EMBEDDING:
+                # lane audit-wide: the backward's runs (autograd/embedding_ops.mojo): run_begin (V + 1), perm and the
+                # sort's keys (the padded power of two of the batch's ids: the larger plan's words)
+                var ids = embedding_sort_length(rows * plan.in_count[i])
+                lay.fx.append(_take(size, (_xa(spec, i, 0) + 1) * 4))
+                lay.fx.append(_take(size, ids * 4))
+                lay.fx.append(_take(size, ids * 4))
         if k == LAYER_LAYER_NORM:
             var r = rows * plan.in_count[i] // plan.in_w[i]
             lay.mean.append(_take(size, r * ea))
@@ -3366,13 +3397,62 @@ def _backward2[S: DType, A: DType, DEV: Bool](
             d.i2 = B * R
             rt.launch[S, A, W_BN_DX](d, cnt)
     elif k == LAYER_EMBEDDING:
-        a.p0 = _bp(xin)
+        # lane audit-wide: the float32 tape's run-sorted scatter-add (autograd/embedding_ops.mojo
+        # embedding_runs_into's launches, its plan rule), then one fold a table word over its own run
+        var V = _xa(spec, i, 0)
+        var n = B * plan.in_count[i]
+        var begin = rt.at(lay.f(i, 0))
+        var perm = rt.at(lay.f(i, 1))
+        var keys = rt.at(lay.f(i, 2))
+        var ra = WArgs()
+        ra.p0 = _bp(xin)
+        ra.p1 = _bp(begin)
+        ra.i0 = n
+        ra.i1 = -1  # no padding_idx (the description's embedding has none)
+        if embedding_plan(AG_EMB_PLAN_AUTO, V, n) == AG_EMB_PLAN_SORT:
+            var padded = embedding_sort_length(n)
+            var pk = WArgs()
+            pk.p0 = _bp(xin)
+            pk.p1 = _bp(keys)
+            pk.p2 = _bp(perm)
+            pk.i0 = n
+            pk.i1 = -1
+            pk.i2 = V
+            pk.i7 = 2
+            rt.launch[S, A, W_EMB_RUN](pk, padded)
+            var kk = 2
+            while kk <= padded:  # driver-loop: over sort network merge sizes (log2 of the batch's ids)
+                var jj = kk // 2
+                while jj > 0:  # driver-loop: over sort network stages
+                    var sa = WArgs()
+                    sa.p0 = _bp(keys)
+                    sa.p1 = _bp(perm)
+                    sa.i0 = kk
+                    sa.i1 = jj
+                    sa.i7 = 3
+                    rt.launch[S, A, W_EMB_RUN](sa, padded // 2)
+                    jj //= 2
+                kk *= 2
+            var sb = WArgs()
+            sb.p0 = _bp(keys)
+            sb.p1 = _bp(begin)
+            sb.i0 = padded
+            sb.i7 = 4
+            rt.launch[S, A, W_EMB_RUN](sb, V + 1, (V + 1) * 32)
+        else:
+            ra.i7 = 0
+            rt.launch[S, A, W_EMB_RUN](ra, V + 1, (V + 1) * n)
+            var pm = ra
+            pm.p2 = _bp(perm)
+            pm.i7 = 1
+            rt.launch[S, A, W_EMB_RUN](pm, V, V * n)
         a.p1 = _bp(gi)
         a.p2 = _bp(gpar)
+        a.p3 = _bp(begin)
+        a.p4 = _bp(perm)
         a.i0 = _xa(spec, i, 1)
-        a.i1 = B * plan.in_count[i]
-        var nt = _xa(spec, i, 0) * _xa(spec, i, 1)
-        rt.launch[S, A, W_EMB_BWD](a, nt, nt * a.i1)
+        var nt = V * a.i0
+        rt.launch[S, A, W_EMB_BWD](a, nt, nt + n * a.i0)
     elif k == LAYER_GELU or k == LAYER_SILU or k == LAYER_SOFTPLUS or k == LAYER_LEAKY_RELU or k == LAYER_ELU:
         if gin >= 0:
             a.p0 = _bp(xin)
