@@ -270,8 +270,8 @@ def _identical_word(entry: MemberStatePtr, refusal: String) raises:
 
 
 # fast-refusals (2026-12-07): `_identical_library` (the `default` policy of fit_coordinate_descent: refuse in every
-# `fast` library) is deleted. Its decision was the bit contract alone; in a `fast` library the fit runs on one device
-# and solver/multi_gpu.mojo refuses several devices in plain words (no fast multi-device dot).
+# `fast` library) is deleted. Its decision was the bit contract alone. fast-kernels2: in a `fast` library several
+# devices run the covariance form (solver/impl/cd.mojo cd_fast_multi_device_fit: the Gram's output rows sharded).
 
 
 def _answered_word(entry: MemberStatePtr, refusal: String, family: Int) raises:
