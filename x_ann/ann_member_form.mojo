@@ -29,6 +29,7 @@ lane AUDIT-P3-M-NBR: was per search).
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.seed_u64 import seed_of_word
 from core.ivf_entry_table import (
     IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_index_prepare_call,
     ivf_index_search_call, ivf_index_release_call, ivf_index_export_call, ivf_extend_call,
@@ -213,7 +214,7 @@ def ann_member_fit(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Boo
         fitted.codebooks = _f32(plan.codebooks)
         var request = AnnPqFitRequest(x, Int(fitted.centers.unsafe_ptr()), Int(fitted.offsets.unsafe_ptr()),
             Int(fitted.indices.unsafe_ptr()), Int(fitted.codebooks.unsafe_ptr()), 0, n, dim, n_lists,
-            Int(words[6]), Int(words[8]), pq_dim, pq_bits, Int(words[7]))
+            Int(words[6]), seed_of_word(words[8]), pq_dim, pq_bits, Int(words[7]))
         if on_device:
             var ticket = ann_pq_fit_resident_run(entry, request)
             if ticket != ANN_NO_TICKET:
@@ -243,7 +244,7 @@ def ann_member_fit(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Boo
         fitted.codes = _i32(n * dim)
         ann_sq_fit_run(entry, AnnSqFitRequest(x, Int(fitted.centers.unsafe_ptr()), Int(fitted.offsets.unsafe_ptr()),
             Int(fitted.indices.unsafe_ptr()), Int(fitted.vmin.unsafe_ptr()), Int(fitted.delta.unsafe_ptr()),
-            Int(fitted.codes.unsafe_ptr()), n, dim, n_lists, Int(words[4]), Int(words[5]), train))
+            Int(fitted.codes.unsafe_ptr()), n, dim, n_lists, Int(words[4]), seed_of_word(words[5]), train))
         fitted.n_lists = n_lists
     elif kind == ANN_SEARCH_RABITQ:
         # [1] n_lists, [4] kmeans_n_iters, [5] random_state
@@ -259,9 +260,9 @@ def ann_member_fit(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Boo
         ann_rabitq_fit_run(entry, AnnRabitqFitRequest(x, Int(fitted.centers.unsafe_ptr()),
             Int(fitted.offsets.unsafe_ptr()), Int(fitted.indices.unsafe_ptr()), Int(fitted.codes.unsafe_ptr()),
             Int(fitted.norms.unsafe_ptr()), Int(fitted.ips.unsafe_ptr()), n, dim, n_lists, Int(words[4]),
-            Int(words[5])))
+            seed_of_word(words[5])))
         fitted.n_lists = n_lists
-        fitted.seed = Int(words[5])
+        fitted.seed = seed_of_word(words[5])
     elif kind == ANN_SEARCH_CAGRA:
         # [1] graph_degree, [2] intermediate_graph_degree
         var degrees = cagra_degrees(n, Int(words[2]), Int(words[1]))
@@ -313,7 +314,7 @@ def ann_cagra_seed(value: Float64, given: Bool) raises -> Int:
     else r mod (2^31 - 2) + 1 (the same int31 fold of the exact integer, for an int the float64 word holds exactly)."""
     if not given:
         return 0
-    var r = Int(value)
+    var r = seed_of_word(value)  # the seed's int64 bits (ann.json pack word_bits; parity-wiring, seeds W9)
     if r < 0:
         raise Error("ValueError: mojolearn CagraIndex: random_state must be None or >= 0")
     return r % 2147483646 + 1

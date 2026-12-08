@@ -85,7 +85,7 @@ kernels' own. The few host loops here are publication loops over one result (one
 """
 from std.sys.info import size_of
 from std.math import ceil
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 from std.atomic import Atomic, Ordering
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -388,6 +388,17 @@ def _option_int(call: _CallP, k: Int, default: Int) -> Int:
     return Int(_option(call, k))
 
 
+def _option_seed(call: _CallP, k: Int) -> Int:
+    """A seed packed SPLIT32 at option words k (low 32 bits) and k + 1 (high 32 bits) (forecast_x.json GARCH forecast /
+    simulate `seed`: Python's int() masked to 64 bits, exact; parity-wiring, lane seeds W9: one float64 option word
+    rounded every seed above 2**53), 0 when the call carries no options."""
+    if _options(call) <= k + 1:
+        return 0
+    var low = UInt64(Int(_option(call, k))) & UInt64(0xFFFFFFFF)
+    var high = UInt64(Int(_option(call, k + 1))) & UInt64(0xFFFFFFFF)
+    return Int(bitcast[DType.int64]((high << 32) | low))
+
+
 def _query(call: _CallP) -> Int:
     """The PREDICT query of this call (MEMBER_FAMILY_QUERY: `call.block`), 0 none."""
     if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
@@ -589,7 +600,7 @@ def _garch_forecast(slot: _SlotP, call: _CallP) raises:
         forecast_run_garch_simulate(call[].route.entry, Int(slot[].b1.unsafe_ptr()), Int(slot[].series.unsafe_ptr()),
                                     Int(slot[].b3.unsafe_ptr()), Int(values.unsafe_ptr()),
                                     Int(variances.unsafe_ptr()), call[].dst.data,
-                                    _garch_sim_words(slot, sims, h, slot[].n, _GSIM_FORECAST, _option_int(call, 3, 0)))
+                                    _garch_sim_words(slot, sims, h, slot[].n, _GSIM_FORECAST, _option_seed(call, 3)))
         _ = len(values)  # written by the kernel through the addresses above
         _ = len(variances)
         return
@@ -641,7 +652,7 @@ def _garch_simulate(slot: _SlotP, call: _CallP) raises:
         volatility = List[Float32](length=rows * nobs, fill=0.0)
         into = Int(volatility.unsafe_ptr())
     forecast_run_garch_simulate(call[].route.entry, Int(slot[].b1.unsafe_ptr()), 0, 0, call[].dst.data, into, 0,
-                                _garch_sim_words(slot, sims, nobs, burn, _GSIM_SIMULATE, _option_int(call, 3, 0)))
+                                _garch_sim_words(slot, sims, nobs, burn, _GSIM_SIMULATE, _option_seed(call, 3)))
     _ = len(volatility)  # written by the kernel through `into` above
 
 
