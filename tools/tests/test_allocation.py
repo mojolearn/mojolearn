@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""bindings/mojolearn/_allocation.py: the one allocation function verify, the recorder, the GPU smoke, the proving
+"""tools/ops/allocation.py (was bindings/mojolearn/_allocation.py): the one allocation function verify, the recorder, the GPU smoke, the proving
 workers and the job scripts' `alloc_cores` read (rel-fix-3, 2026-11-26). Fake cgroup trees under tmp_path; nothing
 reads the real /sys/fs/cgroup."""
 import os
@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PATH = ROOT / "bindings" / "mojolearn" / "_allocation.py"
+PATH = ROOT / "tools" / "ops" / "allocation.py"
 
 
 def _load():

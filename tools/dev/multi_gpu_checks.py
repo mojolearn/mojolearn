@@ -903,9 +903,10 @@ def run_arm(python, name, arm, devices, out, timeout):
 
 # ---------------------------------------------------------------------------------------------------- THE BOX
 def _allocation():
-    """bindings/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
+    """tools/ops/allocation.py of this tree (the one allocation function, rel-fix-3; moved out of the old package),
+    loaded by path."""
     import importlib.util
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bindings", "mojolearn", "_allocation.py")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ops", "allocation.py")
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

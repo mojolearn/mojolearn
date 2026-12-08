@@ -428,7 +428,7 @@ unset MOJOLEARN_BINCACHE_OUT
 # minute, "<epoch>\t<busy cores x10>\t<cores>" lines in $OUT/busy.tsv. rel-fix-3: busy is the pod's own CPU time per
 # wall second and the total its allocation (bindings/mojolearn/_allocation.py `usage` and `cores`: the cgroup v2/v1
 # counter and quota); it was the host's /proc/stat share times nproc, the host's visible CPUs.
-( exec > /dev/null 2>&1 < /dev/null; AP="$R/bindings/mojolearn/_allocation.py"; n=$(python3 -I "$AP" cores || nproc)
+( exec > /dev/null 2>&1 < /dev/null; AP="$R/tools/ops/allocation.py"; n=$(python3 -I "$AP" cores || nproc)
   a=$(python3 -I "$AP" usage)
   while [ ! -f "$OUT/cmd.exit" ]; do
       sleep 60; b=$(python3 -I "$AP" usage)
