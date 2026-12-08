@@ -99,6 +99,7 @@ from embedding.embedding_words_run import (
 )
 from embedding.checks.embedding_identical import emb_resolve_plan
 from core.hostptr import read_i32
+from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 # lane nn-graph2: device tensors through C are session tensor ids (autograd/session_tensor_io.mojo)
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 from sequence.ops import FP
@@ -161,7 +162,8 @@ comptime _SAGE_WORDS = 12
 comptime _MOE_WORDS = 10
 # Embedding: [0] 16, [1] num_embeddings (-1: the table's rows, from_pretrained), [2] embedding_dim (-1: its
 # columns), [3] 1 when padding_idx is given, [4] padding_idx, [5] plan (0 scan, 1 sort, 2 auto), [6] 1 when the
-# table is given, [7] its rows, [8] its columns, then rows * columns float32 values (pack matrix_words 6).
+# table is given, [7] its rows, [8] its columns, then rows * columns float32 values packed two per word (pack
+# matrix_words 6: core/cluster_member_words.mojo member_words_append_f32).
 comptime _EMB_WORDS = 9
 
 comptime _BLOCK_F0 = MEMBER_BLOCK_FAMILY
@@ -1879,15 +1881,17 @@ def nn_embedding_new(w: _F64P, count: Int) raises -> NnGraphSlot:
         pad = index + v if index < 0 else index
     if not given:
         raise Error("ValueError: mojolearn Embedding: weight is required; pass a table or use from_pretrained")
-    if rows != v or cols != d or count != _EMB_WORDS + v * d:
+    # rt-cnn (C smoke cfcc7709c5 p3nngraph :180): the schema reader packs a matrix_words table as float32 values TWO
+    # PER WORD (core/member_schema.mojo `_array_pack`, core/cluster_member_words.mojo `member_words_append_f32`); this
+    # read one float64 per element and refused every table ("weight has an unexpected shape")
+    if rows != v or cols != d or count != _EMB_WORDS + member_words_f32_slots(v * d):
         raise Error("ValueError: mojolearn Embedding: weight has an unexpected shape")
     slot.e_v = v
     slot.e_d = d
     slot.e_pad = pad
     slot.e_plan = Int(w[5])
-    slot.table = List[Float32](length=v * d, fill=0)
-    for i in range(v * d):  # data movement of the table's words, once per construction (the door's own copy)
-        slot.table[i] = Float32(w[_EMB_WORDS + i])
+    # the table's own float32 copy, one memcpy of its packed words, once per construction (the door's own copy)
+    slot.table = member_words_take_f32(Int(w), _EMB_WORDS, v * d)
     _embedding_scalars(slot)
     return slot^
 
