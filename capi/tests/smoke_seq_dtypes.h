@@ -244,7 +244,7 @@ static void sdt_refusals_case(void) {
     OK(sdt_compile(g, u, "mse", "adam"));
     if (sdt_to(g, u, "float16") == 0) {
         REFUSED(sdt_fit(g, u, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32), "a float16 model with an rms_norm layer");
-        EXPECT_TEXT("ValueError: Sequential(dtype='float16'): layer 1 (code 35) has no float16 form; a float16 model "
+        EXPECT_TEXT("ValueError: Sequential(dtype='float16'): layer 1 (rms_norm) has no float16 form; a float16 model "
                     "is made of linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, batch_norm, dropout, "
                     "residual, branch, concat, multiply, flatten, reshape, identity, gelu, silu, softplus, leaky_relu, "
                     "elu, embedding (the first layer), conv1d, conv2d, conv_transpose1d, conv_transpose2d, max_pool1d, "

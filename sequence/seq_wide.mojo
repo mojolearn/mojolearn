@@ -2389,6 +2389,21 @@ def _wide_layer_name(k: Int) -> String:
         return "adaptive_avg_pool2d"
     if k == LAYER_NN_MHA:
         return "multihead_attention"
+    # the kinds a wide model refuses, by their public names (bindings/sequential_description_pack.mojo)
+    var names: List[String] = [
+        "rms_norm", "rotary", "multiply", "narrow", "embedding", "attention", "recurrent", "selective_scan",
+        "ssd_scan", "trapezoid_scan", "lm_head", "batch_norm", "identity", "leaky_relu", "elu", "prelu", "mish",
+        "hardswish", "hardsigmoid", "group_norm", "instance_norm", "conv_transpose1d", "conv_transpose2d",
+        "adaptive_avg_pool2d", "adaptive_max_pool2d", "adaptive_max_pool1d", "global_max_pool", "constant_pad",
+        "reflection_pad", "replication_pad", "upsample", "pixel_shuffle", "multihead_attention", "", "", "", "",
+        "positional_encoding", "conv3d", "max_pool3d", "avg_pool3d", "adaptive_avg_pool3d", "log_softmax",
+        "projected_lstm", "conv_transpose3d", "upsample3d", "flip", "afno2d", "relu6", "hardtanh", "selu", "celu",
+        "softsign", "tanhshrink", "logsigmoid", "hardshrink", "softshrink", "threshold", "softmin", "glu",
+        "mamba1_block", "mamba2_block", "mamba3_block", "transformer_block", "moe", "gcn_conv", "sage_conv",
+        "gat_conv", "gin_conv", "spectral_conv1d",
+    ]
+    if k >= 35 and k - 35 < len(names) and names[k - 35].byte_length() > 0:
+        return names[k - 35]
     return "code " + String(k)
 
 
