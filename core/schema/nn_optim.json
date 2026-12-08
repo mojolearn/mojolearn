@@ -111,7 +111,7 @@
         "note": "fault arm training/sabotage/nn2b2_adam_bias_correction.patch"},
       "doc": "Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.",
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "*", "numeric_mode", "device"],
-      "words": 14, "fixed": {"0": 1},
+      "words": 15, "fixed": {"0": 1},
       "params": [
         {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place; or parameter groups."},
         {"name": "lr", "type": "number", "default": 0.001, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
@@ -124,7 +124,7 @@
         {"name": "resident", "type": "number", "default": null, "none": -1.0, "pack": {"word": 8}, "kind_texts": ["", "", "", "TypeError: resident must be a bool or None", ""], "stage": "construct", "value": "bool|None", "doc": "Keep the state on the device (None or True)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "stage": "construct", "value": "str|None", "doc": "Numeric mode."},
         {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the computation runs."},
-        {"name": "amsgrad", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "python_kwargs": true, "refuse_text": "TypeError: mojolearn.Adam: amsgrad= is REFUSED BY NAME -- the profile EXCLUDES amsgrad and the exclusion is load bearing: `max(v_max, v)` would create the profile's first -0.0 vs +0.0 selection hazard, where the order of a compare decides which of two equal-comparing values survives (optimizer contract 8c, and clip_coefficient's docstring in training/checks/optimizer_oracle.mojo) (python/mojolearn/_training_impl.py)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None|array|list|float|int|str|bool|dict|tuple", "doc": "Refused by name."},
+        {"name": "amsgrad", "type": "number", "default": null, "none": -1.0, "pack": {"word": 14}, "python_kwargs": true, "kind_texts": ["", "", "", "TypeError: mojolearn.Adam: amsgrad must be a bool or None", ""], "stage": "construct", "value": "bool|None", "doc": "Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)). Served in fast mode; the identical library refuses it.", "note": "fast-kernels2 (2026-12-07): packed (None -1, False 0, True 1); training/optim_member.mojo _new refuses any given value in an identical library with the old refuse_text (identical unchanged) and a fast library runs training/adam_amsgrad_fast.mojo for True."},
         {"name": "foreach", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "python_kwargs": true, "refuse_text": "TypeError: mojolearn.Adam: foreach= is REFUSED BY NAME -- an EXECUTION knob. Adam here is ONE launch over the whole flat buffer and SGD is one launch per tensor, because SGD carries a per-tensor flag; the choice is the profile's and not the caller's (training/checks/optimizer.mojo::identical_optimizer_step) (python/mojolearn/_training_impl.py)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None|array|list|float|int|str|bool|dict|tuple", "doc": "Refused by name."},
         {"name": "fused", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "python_kwargs": true, "refuse_text": "TypeError: mojolearn.Adam: fused= is REFUSED BY NAME -- an EXECUTION knob, and in torch it is a different arithmetic as well (python/mojolearn/_training_impl.py)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None|array|list|float|int|str|bool|dict|tuple", "doc": "Refused by name."},
         {"name": "capturable", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "python_kwargs": true, "refuse_text": "TypeError: mojolearn.Adam: capturable= is REFUSED BY NAME -- CUDA-graph capture; nothing on this surface captures, and the step synchronizes before it returns (training/checks/optimizer.mojo::identical_optimizer_step) (python/mojolearn/_training_impl.py)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None|array|list|float|int|str|bool|dict|tuple", "doc": "Refused by name."},
@@ -166,7 +166,7 @@
         {"method": "state_dict", "digest": true}]},
       "doc": "AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).",
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "*", "numeric_mode", "device"],
-      "words": 14, "fixed": {"0": 2},
+      "words": 15, "fixed": {"0": 2},
       "same_attributes_as": "Adam",
       "note": "same_params_as Adam with param_defaults (weight_decay 0.01, bindings/mojolearn/_training_impl.py:624); same_methods_as SGD; same_attributes_as Adam: GEN copies the named estimator's entries in this file, the class name put in their texts (one rule: WIRING)"
     },

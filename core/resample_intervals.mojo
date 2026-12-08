@@ -134,6 +134,8 @@ from metrics.checks.pinned_sum import (
     virtual_block_sum,
 )
 from checks.numerics import (
+    GLOBAL_NUMERIC_MODE,
+    NUMERIC_IDENTICAL,
     ftz,
     identical_div,
     identical_mul,
@@ -624,6 +626,11 @@ def _bca_moments(theta_jack: List[Float32], n: Int) raises -> _BcaMoments:
 
 def bca_accel_of(num: Float32, den: Float32) raises -> Float32:
     if den == Float32(0.0):
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+            # fast-kernels2 (2026-12-07): SciPy's `_bca_interval` computes
+            # num / den**1.5 = 0/0 = NaN (DegenerateDataWarning) and goes on;
+            # `bca_interval`'s fast arm turns the NaN level into NaN ends
+            return canonicalize_nan(Float32(0.0) / Float32(0.0))
         raise Error(
             "bootstrap: the BCa acceleration is 0/0 -- every leave-one-out"
             " statistic is identical, so the sample is constant under this"
@@ -684,8 +691,18 @@ def bca_interval(
     cannot be calculated"): z0p of 0 or 1 (every replicate on one side of the
     point estimate, so z0 is infinite) and an adjusted level that is NaN.
     A NaN endpoint would carry the vendor's payload onto a recorded stage
-    (IDENTITY_PATHS row 39 FACT 2)."""
+    (IDENTITY_PATHS row 39 FACT 2).
+
+    fast-kernels2 (2026-12-07): a `fast` library returns SciPy's answer in
+    both cases instead: NaN endpoints and NaN levels (SciPy's
+    `_percentile_along_axis` gives NaN for a NaN level; an infinite z0 makes
+    every adjusted level NaN: -inf / +-inf or 0 * inf). A NaN point estimate
+    (pearson 0/0) reaches here as z0p = 0 (no replicate compares below or
+    equal to a NaN), so it is carried the same way."""
     if not (z0p > Float32(0.0) and z0p < Float32(1.0)):
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+            var nan = canonicalize_nan(Float32(0.0) / Float32(0.0))
+            return BcaEnds(nan, nan, nan, Interval(nan, nan))
         raise Error(
             "bootstrap: the BCa interval cannot be calculated: the bias"
             " percentile is " + String(z0p) + " (every bootstrap replicate"
@@ -703,6 +720,12 @@ def bca_interval(
     var alpha_1 = identical_ndtr(ftz(z0 + ftz(identical_div(num1, den1))))
     var alpha_2 = identical_ndtr(ftz(z0 + ftz(identical_div(num2, den2))))
     if alpha_1 != alpha_1 or alpha_2 != alpha_2:
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+            var nan_end = canonicalize_nan(Float32(0.0) / Float32(0.0))
+            return BcaEnds(
+                canonicalize_nan(alpha_1), canonicalize_nan(alpha_2), z0,
+                Interval(nan_end, nan_end),
+            )
         raise Error(
             "bootstrap: the BCa interval cannot be calculated: an adjusted"
             " level is NaN (z0 = " + String(z0) + ", a_hat = " + String(a_hat)

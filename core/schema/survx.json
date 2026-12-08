@@ -309,7 +309,7 @@
          "note": "X may be left out (Python's X=None: the intercept-only model); y is `durations` (positive; read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
-            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
+            "forms": [{"accept": "none", "words": {"9": 0}}, {"accept": "array", "words": {"9": 1}}],
             "kind_texts": ["ValueError: WeibullAFTFitter: event_observed must be one-dimensional", "ValueError: WeibullAFTFitter: event_observed must be one-dimensional", "ValueError: WeibullAFTFitter: event_observed must be one-dimensional", "TypeError: mojolearn core C API: WeibullAFTFitter event_observed is a list of 0 / 1 flags, got {repr}", "", "", "", "TypeError: mojolearn core C API: WeibullAFTFitter event_observed is a list of 0 / 1 flags, got {repr}"],
             "stage": "fit", "value": "array|None", "doc": "1 when the event was observed, 0 when censored; None means every event was observed."},
            {"name": "weights", "type": "union", "default": null, "pack": {"count_tail": 2},
@@ -323,9 +323,11 @@
            {"name": "fit_options", "type": "hook", "hook": "survival/surv_member_words.mojo surv_fit_options_hook", "default": null, "pack": {"option": 3},
             "kind_texts": ["TypeError: WeibullAFTFitter: fit_options must be a dict", "TypeError: WeibullAFTFitter: fit_options must be a dict", "TypeError: WeibullAFTFitter: fit_options must be a dict", "TypeError: WeibullAFTFitter: fit_options must be a dict", "", "TypeError: WeibullAFTFitter: fit_options must be a dict", "TypeError: WeibullAFTFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton iterations."},
-           {"name": "initial_point", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-            "refuse_text": "ValueError: WeibullAFTFitter: initial_point is not available; the fit starts from the pinned point (the intercept at the weighted mean log duration)",
-            "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "array|None", "doc": "Must be None."}
+           {"name": "initial_point", "type": "union", "default": null, "pack": {"count_tail": 8},
+            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
+            "kind_texts": ["ValueError: WeibullAFTFitter: initial_point must be one-dimensional", "ValueError: WeibullAFTFitter: initial_point must be one-dimensional", "ValueError: WeibullAFTFitter: initial_point must be one-dimensional", "TypeError: mojolearn core C API: WeibullAFTFitter initial_point is a list of numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: WeibullAFTFitter initial_point is a list of numbers, got {repr}"],
+            "stage": "fit", "value": "array|None", "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.",
+            "note": "fast-kernels2 (2026-12-07): survx/survx_member.mojo _aft_fit refuses it in an identical library with survx/aft_run.mojo aft_check_initial_point's words (identical unchanged)"}
          ]},
         {"name": "predict_survival_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -413,7 +415,7 @@
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
-            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
+            "forms": [{"accept": "none", "words": {"9": 0}}, {"accept": "array", "words": {"9": 1}}],
             "kind_texts": ["ValueError: ExponentialAFTFitter: event_observed must be one-dimensional", "ValueError: ExponentialAFTFitter: event_observed must be one-dimensional", "ValueError: ExponentialAFTFitter: event_observed must be one-dimensional", "TypeError: mojolearn core C API: ExponentialAFTFitter event_observed is a list of 0 / 1 flags, got {repr}", "", "", "", "TypeError: mojolearn core C API: ExponentialAFTFitter event_observed is a list of 0 / 1 flags, got {repr}"],
             "stage": "fit", "value": "array|None", "doc": "1 when the event was observed, 0 when censored."},
            {"name": "weights", "type": "union", "default": null, "pack": {"count_tail": 2},
@@ -427,9 +429,11 @@
            {"name": "fit_options", "type": "hook", "hook": "survival/surv_member_words.mojo surv_fit_options_hook", "default": null, "pack": {"option": 3},
             "kind_texts": ["TypeError: ExponentialAFTFitter: fit_options must be a dict", "TypeError: ExponentialAFTFitter: fit_options must be a dict", "TypeError: ExponentialAFTFitter: fit_options must be a dict", "TypeError: ExponentialAFTFitter: fit_options must be a dict", "", "TypeError: ExponentialAFTFitter: fit_options must be a dict", "TypeError: ExponentialAFTFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "precision, r_precision and max_steps of the Newton iterations."},
-           {"name": "initial_point", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-            "refuse_text": "ValueError: ExponentialAFTFitter: initial_point is not available; the fit starts from the pinned point (the intercept at the weighted mean log duration)",
-            "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "array|None", "doc": "Must be None."}
+           {"name": "initial_point", "type": "union", "default": null, "pack": {"count_tail": 8},
+            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
+            "kind_texts": ["ValueError: ExponentialAFTFitter: initial_point must be one-dimensional", "ValueError: ExponentialAFTFitter: initial_point must be one-dimensional", "ValueError: ExponentialAFTFitter: initial_point must be one-dimensional", "TypeError: mojolearn core C API: ExponentialAFTFitter initial_point is a list of numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: ExponentialAFTFitter initial_point is a list of numbers, got {repr}"],
+            "stage": "fit", "value": "array|None", "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.",
+            "note": "fast-kernels2 (2026-12-07): survx/survx_member.mojo _aft_fit refuses it in an identical library with survx/aft_run.mojo aft_check_initial_point's words (identical unchanged)"}
          ]},
         {"name": "predict_survival_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -517,7 +521,7 @@
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
-            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
+            "forms": [{"accept": "none", "words": {"9": 0}}, {"accept": "array", "words": {"9": 1}}],
             "kind_texts": ["ValueError: LogNormalAFTFitter: event_observed must be one-dimensional", "ValueError: LogNormalAFTFitter: event_observed must be one-dimensional", "ValueError: LogNormalAFTFitter: event_observed must be one-dimensional", "TypeError: mojolearn core C API: LogNormalAFTFitter event_observed is a list of 0 / 1 flags, got {repr}", "", "", "", "TypeError: mojolearn core C API: LogNormalAFTFitter event_observed is a list of 0 / 1 flags, got {repr}"],
             "stage": "fit", "value": "array|None", "doc": "1 when the event was observed, 0 when censored."},
            {"name": "weights", "type": "union", "default": null, "pack": {"count_tail": 2},
@@ -531,9 +535,11 @@
            {"name": "fit_options", "type": "hook", "hook": "survival/surv_member_words.mojo surv_fit_options_hook", "default": null, "pack": {"option": 3},
             "kind_texts": ["TypeError: LogNormalAFTFitter: fit_options must be a dict", "TypeError: LogNormalAFTFitter: fit_options must be a dict", "TypeError: LogNormalAFTFitter: fit_options must be a dict", "TypeError: LogNormalAFTFitter: fit_options must be a dict", "", "TypeError: LogNormalAFTFitter: fit_options must be a dict", "TypeError: LogNormalAFTFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "precision, r_precision and max_steps of the Newton iterations."},
-           {"name": "initial_point", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-            "refuse_text": "ValueError: LogNormalAFTFitter: initial_point is not available; the fit starts from the pinned point (the intercept at the weighted mean log duration)",
-            "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "array|None", "doc": "Must be None."}
+           {"name": "initial_point", "type": "union", "default": null, "pack": {"count_tail": 8},
+            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
+            "kind_texts": ["ValueError: LogNormalAFTFitter: initial_point must be one-dimensional", "ValueError: LogNormalAFTFitter: initial_point must be one-dimensional", "ValueError: LogNormalAFTFitter: initial_point must be one-dimensional", "TypeError: mojolearn core C API: LogNormalAFTFitter initial_point is a list of numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: LogNormalAFTFitter initial_point is a list of numbers, got {repr}"],
+            "stage": "fit", "value": "array|None", "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.",
+            "note": "fast-kernels2 (2026-12-07): survx/survx_member.mojo _aft_fit refuses it in an identical library with survx/aft_run.mojo aft_check_initial_point's words (identical unchanged)"}
          ]},
         {"name": "predict_survival_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -621,7 +627,7 @@
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
-            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
+            "forms": [{"accept": "none", "words": {"9": 0}}, {"accept": "array", "words": {"9": 1}}],
             "kind_texts": ["ValueError: LogLogisticAFTFitter: event_observed must be one-dimensional", "ValueError: LogLogisticAFTFitter: event_observed must be one-dimensional", "ValueError: LogLogisticAFTFitter: event_observed must be one-dimensional", "TypeError: mojolearn core C API: LogLogisticAFTFitter event_observed is a list of 0 / 1 flags, got {repr}", "", "", "", "TypeError: mojolearn core C API: LogLogisticAFTFitter event_observed is a list of 0 / 1 flags, got {repr}"],
             "stage": "fit", "value": "array|None", "doc": "1 when the event was observed, 0 when censored."},
            {"name": "weights", "type": "union", "default": null, "pack": {"count_tail": 2},
@@ -635,9 +641,11 @@
            {"name": "fit_options", "type": "hook", "hook": "survival/surv_member_words.mojo surv_fit_options_hook", "default": null, "pack": {"option": 3},
             "kind_texts": ["TypeError: LogLogisticAFTFitter: fit_options must be a dict", "TypeError: LogLogisticAFTFitter: fit_options must be a dict", "TypeError: LogLogisticAFTFitter: fit_options must be a dict", "TypeError: LogLogisticAFTFitter: fit_options must be a dict", "", "TypeError: LogLogisticAFTFitter: fit_options must be a dict", "TypeError: LogLogisticAFTFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "precision, r_precision and max_steps of the Newton iterations."},
-           {"name": "initial_point", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-            "refuse_text": "ValueError: LogLogisticAFTFitter: initial_point is not available; the fit starts from the pinned point (the intercept at the weighted mean log duration)",
-            "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "array|None", "doc": "Must be None."}
+           {"name": "initial_point", "type": "union", "default": null, "pack": {"count_tail": 8},
+            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}],
+            "kind_texts": ["ValueError: LogLogisticAFTFitter: initial_point must be one-dimensional", "ValueError: LogLogisticAFTFitter: initial_point must be one-dimensional", "ValueError: LogLogisticAFTFitter: initial_point must be one-dimensional", "TypeError: mojolearn core C API: LogLogisticAFTFitter initial_point is a list of numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: LogLogisticAFTFitter initial_point is a list of numbers, got {repr}"],
+            "stage": "fit", "value": "array|None", "doc": "Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it.",
+            "note": "fast-kernels2 (2026-12-07): survx/survx_member.mojo _aft_fit refuses it in an identical library with survx/aft_run.mojo aft_check_initial_point's words (identical unchanged)"}
          ]},
         {"name": "predict_survival_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [{"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},

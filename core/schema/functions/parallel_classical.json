@@ -110,7 +110,7 @@
     {
       "name": "fit_coordinate_descent",
       "python": "bindings/mojolearn/parallel_classical.py",
-      "doc": "Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.",
+      "doc": "Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.",
       "signature": ["estimator", "X", "y", "*", "devices"],
       "devices": ["gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.parallel.classical.v1", "operation": 5, "host": "core/parallel_classical_fn_entry.mojo parallel_classical_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 1},
