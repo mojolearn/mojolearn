@@ -3272,10 +3272,22 @@ def main_py(plans):
     return "\n".join(out)
 
 
+def adapters_py(manifest):
+    """lane old-python-core: the framework front-ends' tables (the manifest's "framework_adapters": AnnData's Scanpy /
+    Squidpy rows, MuData's joint inputs; core/schema/adapters/*.json), as Python data the hand-written drivers
+    (python_capi/mojolearn_capi/adapters/anndata.py, mudata.py) read: every default, rename, refusal text and output
+    slot comes from here, none is typed in a driver."""
+    tables = manifest.get("framework_adapters") or {}
+    return "\n".join([HEAD, REGEN,
+                      '"""The framework front-ends\' tables (core/schema/adapters/*.json, through the manifest)."""', "",
+                      "FRAMEWORK_ADAPTERS = %s" % py_value(tables), ""])
+
+
 def render(manifest, conformance, function_conformance=None):
-    """The five files. The manifest is read once (plan.build_plans); everything below renders plans."""
+    """The six files. The manifest is read once (plan.build_plans); everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    return {MOD + "/_generated_constants.py": constants_py(plans),
+    return {MOD + "/_generated_adapters.py": adapters_py(manifest),
+            MOD + "/_generated_constants.py": constants_py(plans),
             MOD + "/_generated_estimators.py": estimators_py(plans),
             MOD + "/_generated_functions.py": functions_py(plans),
             MOD + "/__main__.py": main_py(plans),
