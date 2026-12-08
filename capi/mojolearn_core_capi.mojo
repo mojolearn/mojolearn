@@ -943,8 +943,11 @@ def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: I
     as given and the names in `keys`. Once per call given arrays."""
     var block = _ArrayBlock()
     ref declared = method.arrays
-    if len(declared) == 0:
-        # names chosen by the caller (state_dict-like): passed through with their names
+    if len(declared) == 0 or (method.arrays_named and keys != 0):
+        # names chosen by the caller (state_dict-like): passed through with their names. Lane wiring-core (rt-seq W1):
+        # a method that declares arrays AND takes caller-named ones (`arrays_named`: CausalLM.resume_generation's
+        # checkpoint, load_layers) given names takes this path too; the member reads them with `v.array_key(i)` (the
+        # declared-name matching refused every caller name: "got an unexpected array 'schema'")
         if keys == 0:
             raise Error("TypeError: " + _what(est, method.name) + ": its arrays are named: array_keys must not be NULL")
         block.through = True
