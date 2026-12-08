@@ -462,7 +462,10 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     call.classes = classes
     call.flags = 0
     call.fit_output = 0
-    member_state_fit(entry, call, 0, x_rows, x_cols, lane.fit_keys, lane.fit_values)
+    # lane dist-train W-5 (wired by genfix4): a fit keyword's "{verify_dir}" text (Sequential.fit checkpoint_path)
+    # names a file of the verify's scratch directory, as a call's or a make's does; removed with them after the lane
+    # (`_scratch_paths`). One copy of the lane's few fit values per fit
+    member_state_fit(entry, call, 0, x_rows, x_cols, lane.fit_keys, _scratch_values(lane.fit_values))
     _ = len(fx.bytes)
     _ = len(fx.lengths)
     # the fit's views read these lists: alive past the fit (AGENTS.md part 6)
@@ -1351,10 +1354,17 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
             pass  # the lane's refusal is the one reported
         _free_held(held)
         verify_scratch_remove(files)
+        try:
+            verify_scratch_remove(_scratch_paths(lane))  # genfix4 (dist-train W-5): the checkpoint the fit wrote
+        except:
+            pass  # the lane's refusal is the one reported
         raise error^
     member_state_free(family, handle)
     _free_held(held)
     verify_scratch_remove(files)
+    # genfix4 (dist-train W-5): the files the lane's "{verify_dir}" values named (its fit's checkpoint_path, its calls'
+    # and makes' paths), as a function lane removes them; one pass over the lane's few values
+    verify_scratch_remove(_scratch_paths(lane))
     return digest^
 
 
@@ -1542,6 +1552,9 @@ def _scratch_paths(lane: VerifyLane) raises -> List[String]:
     for k in range(len(lane.values)):  # small-loop(the lane's values)
         if lane.values[k].kind == SCHEMA_VALUE_TEXT and lane.values[k].text.startswith(VERIFY_DIR_MARK):
             paths.append(verify_scratch_text(lane.values[k].text))
+    for k in range(len(lane.fit_values)):  # small-loop(the lane's fit keywords; genfix4, dist-train W-5)
+        if lane.fit_values[k].kind == SCHEMA_VALUE_TEXT and lane.fit_values[k].text.startswith(VERIFY_DIR_MARK):
+            paths.append(verify_scratch_text(lane.fit_values[k].text))
     for m in range(len(lane.makes)):  # small-loop(the lane's makes)
         for k in range(len(lane.makes[m].values)):  # small-loop(one make's values)
             ref v = lane.makes[m].values[k]

@@ -1,0 +1,12 @@
+diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
+--- a/autograd/amp_ops.mojo
++++ b/autograd/amp_ops.mojo
+@@ -252,7 +252,7 @@
+     var family = a.i1
+     if family == AMP_PREP_RADAM:
+         var sc = amp_radam_scalars(a.f1, a.f2, taken, lr)
+-        _amp_put_scalars(c, sc[0], sc[1], a.f7)
++        _amp_put_scalars(c, sc[1], sc[1], a.f7)
+     elif family == AMP_PREP_ADAFACTOR:
+         _amp_put_scalars(c, Float32(identical_pow64(Float64(taken), Float64(a.f3))),
+                          Float32(min(Float64(lr), Float64(1.0) / sqrt(Float64(taken)))), a.f7)

@@ -687,6 +687,25 @@ def test_w2_entry_result_and_any_rank(repo):
     assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
 
 
+def test_genfix4_per_item_names_a_keys_output(repo):
+    # lane GENFIX4 (lane hdf5 W2, read_h5ad): per_item naming an earlier entry TEXT data output is one RESULT field per
+    # key, named by the key, each in its own dtype; no FunctionOutputSpec.per_item line; manifest "fields_by_key"
+    keys = {"name": "keys", "kind": "data", "entry": True, "dtype": "TEXT", "shape": "[...]"}
+    fields = {"name": "elements", "kind": "data", "entry": True, "per_item": "keys", "dtype": "as_item"}
+    f = entry_fn(outputs=[keys, fields])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert not any(".per_item" in x for x in layout)
+    assert '    var o1 = FunctionOutputSpec(String("elements"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
+    m = fn.manifest_function(gen, f)["outputs"][1]
+    assert m["fields_by_key"] == "keys" and "per_item" not in m
+    # the keys output must come first, and the per-key output is entry, as_item, with no shape
+    assert any("per_item names an ARRAY LIST" in x for x in checked(entry_fn(outputs=[fields, keys]))[1])
+    assert any("per_item naming a keys output" in x
+               for x in checked(entry_fn(outputs=[keys, dict(fields, shape="[...]")]))[1])
+
+
 def test_genfix_entry_decided_dtype(repo):
     # lane GENFIX (audit-p3-f1b, wiring-contracts NEEDED #1): an entry output whose dtype the entry decides per call
     # (metrics' int64 count or float score) is dtype "entry", code -1; refused on any output that is not an entry one

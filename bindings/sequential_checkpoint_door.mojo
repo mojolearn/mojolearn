@@ -28,6 +28,7 @@ from autograd.model_verify_report import verify_report_text
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS  # lane p090n-optim
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS  # lane p090n-loss2
+from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS  # lane mixed-precision2: a leaf (no tape, no rules)
 # nn-blocks-pgseq begin
 from bindings.nn_pgseq_compile_pack import pgseq_door_words, pgseq_resolved_options, pgseq_words_tuple
 # nn-blocks-pgseq end
@@ -302,6 +303,11 @@ def sequential_load_checkpoint(mut mods: NativeModules, cls: PythonObject, path:
                    Python.tuple(PythonObject(Int(fp[groups_at + 1])), PythonObject(Int(fp[groups_at + 2])),
                                 PythonObject(Int(fp[groups_at + 3]))))
         groups_at += NN_LOSS_WORDS
+    # lane mixed-precision2: compile's mixed-precision words (autograd/amp_words.mojo NN_AMP_MARK, a version 5
+    # record written by the C library's Sequential), after the loss words and before the groups': this door has no
+    # autocast option, so it steps over them (they are never taken as group words)
+    if len(fp) >= groups_at + NN_AMP_WORDS and fp[groups_at] == Float64(NN_AMP_MARK):
+        groups_at += NN_AMP_WORDS
     if len(fp) > groups_at:
         var saved = List[Float64]()
         for k in range(groups_at, len(fp)):  # driver-loop: over the saved group words (load, once)

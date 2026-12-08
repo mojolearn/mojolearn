@@ -1,0 +1,12 @@
+diff --git a/autograd/amp_half.mojo b/autograd/amp_half.mojo
+--- a/autograd/amp_half.mojo
++++ b/autograd/amp_half.mojo
+@@ -93,7 +93,7 @@
+     """The 16-bit encoding of v rounded to autocast's dtype `kind` (amp_round_bits' rounding)."""
+     var r = amp_round_bits(bitcast[DType.uint32](v), kind)
+     if kind == AMP_BFLOAT16:
+-        return UInt16(r >> UInt32(16))
++        return UInt16((r >> UInt32(15)) & UInt32(0xFFFF))
+     # r holds a binary16 value exactly: its conversion is exact
+     return bitcast[DType.uint16](bitcast[DType.float32](r).cast[DType.float16]())
+

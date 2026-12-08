@@ -165,6 +165,8 @@ from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, F
 # lane core-formats (W1): the medical-image formats table (core/function_rows_medimage.mojo, on lane/core-formats: this
 # line compiles once that lane is merged into the same integration branch)
 from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
+# lane hdf5 (W1, wired by genfix4): the .h5ad reader (core/function_rows_h5ad.mojo)
+from core.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
 # lane wire6 (core-verify-commands W-VC1): the verify subcommands' table, its entry LATE-BOUND (the row imports no entry:
 # core/function_rows_verify_commands.mojo module note)
 from core.function_rows_verify_commands import (
@@ -306,6 +308,8 @@ def _rows_route(table: String) raises -> FunctionRoute:
         return fn_recipe_route(table)
     if fn_medimage_route_serves(table):
         return fn_medimage_route(table)
+    if fn_h5ad_route_serves(table):
+        return fn_h5ad_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -318,7 +322,7 @@ def _rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_MISC_B_ROUTE_TABLES
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "
         + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
-        + FN_VERIFY_COMMANDS_ROUTE_TABLES)
+        + FN_H5AD_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES)
 
 
 def _column_refusal(layout: FunctionLayout) -> String:

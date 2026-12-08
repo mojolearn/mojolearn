@@ -989,8 +989,21 @@ def check_output(gen, f, o, w, req, outs):
         # THE ARRAY LIST's per-item outputs (audit-p3-f6a N6' / audit-p3-f8 R2-F8e'; audit-p3-f4 SN-PER-ITEM-NAMED: an
         # entry output names its fields by the items' names)
         lists = [x.get("name") for x in f["arrays"] if isinstance(x, dict) and x.get("list") is True]
-        if o["per_item"] not in lists or kind != "data":
-            gen.problem(w, "per_item names an ARRAY LIST (\"list\": true) of the function, on a data output")
+        if o["per_item"] in per_item_key_outputs(f, o):
+            # genfix4 (lane hdf5 W2, adapters.h5ad.read_h5ad): per_item names an EARLIER entry TEXT data output of the
+            # function (its keys): this entry output is one RESULT field per key, named by the key (KEY, or KEY.data /
+            # .indices / .indptr / .shape / .codes / .categories / .ordered / .mask / .index / .columns), each in its
+            # own dtype ("as_item") and rank. Not leniency: the fields exist (the entry mints them, as every entry
+            # output's) and the form is narrow: entry true, dtype as_item, no shape, no list / sparse / pack. The core
+            # reads nothing new (an entry output is skipped by the output loop: FunctionOutputSpec.per_item stays -1);
+            # the manifest names it "fields_by_key" so an adapter never reads it as an ARRAY LIST's
+            # "<list>_<output>_<i>" fields.
+            if entry is not True or dtype != "as_item" or "shape" in o or set(o) & {"list", "sparse", "positions"}:
+                gen.problem(w, "per_item naming a keys output is an entry output (\"entry\": true) of dtype as_item with "
+                               "no shape, list, sparse or positions (one field per key, named by the key)")
+        elif o["per_item"] not in lists or kind != "data":
+            gen.problem(w, "per_item names an ARRAY LIST (\"list\": true) of the function, or an earlier entry TEXT data "
+                           "output (its keys), on a data output")
         if not entry and ("pack" in o or "capacity" in o):
             gen.problem(w, "a per_item output's addresses and capacities are in its list's table (no pack / capacity)")
     elif dtype == "as_item":
@@ -1041,6 +1054,25 @@ def check_output(gen, f, o, w, req, outs):
         gen.problem(w, "an output goes to its \"pack\" ({\"address\": k}) or to the entry's \"result\" word, one of "
                        "them")
     check_output_tail(gen, f, o, w, req, outs, kind, dims, entry)
+
+
+def per_item_key_outputs(f, o):
+    """genfix4 (lane hdf5 W2): the outputs a per_item output may name as its keys: the entry TEXT data outputs listed
+    before `o` in the function's outputs (never an ARRAY LIST's name: the arrays are checked first)."""
+    lists = [x.get("name") for x in f.get("arrays") or [] if isinstance(x, dict) and x.get("list") is True]
+    keys = []
+    for x in f.get("outputs") or []:
+        if x is o:
+            break
+        if (isinstance(x, dict) and x.get("kind") == "data" and x.get("dtype") == "TEXT" and x.get("entry") is True
+                and x.get("name") not in lists):
+            keys.append(x.get("name"))
+    return keys
+
+
+def per_item_of_output(f, o):
+    """genfix4: true when `o`'s per_item names a keys output (not an ARRAY LIST)."""
+    return "per_item" in o and o["per_item"] in per_item_key_outputs(f, o)
 
 
 def check_output_tail(gen, f, o, w, req, outs, kind, dims, entry):
@@ -1722,7 +1754,13 @@ def manifest_output(f, o):
     for key in ("entry", "list", "sparse", "positions"):
         if o.get(key):
             out[key] = True
-    for key in ("per_item", "count_axis", "shape_of"):
+    if per_item_of_output(f, o):
+        # genfix4 (lane hdf5 W2): one RESULT field per key of that output, named by the key ("KEY", "KEY.data", ...);
+        # never written as "per_item", which adapters read as an ARRAY LIST's "<list>_<output>_<i>" fields
+        out["fields_by_key"] = o["per_item"]
+    elif "per_item" in o:
+        out["per_item"] = o["per_item"]
+    for key in ("count_axis", "shape_of"):
         if key in o:
             out[key] = o[key]
     if "dtype_follows" in o:
@@ -2035,8 +2073,9 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.bound_dim2 = %d" % (v, dims.index(o["bound_plus"])))
         if o.get("count_axis"):
             out.append("    %s.count_axis = %d" % (v, o["count_axis"]))  # new-csp 2 (FunctionOutputSpec.count_axis)
-        if "per_item" in o:
-            # THE ARRAY LIST (FunctionOutputSpec.per_item: the list array's index; dtype -1 "as_item")
+        if "per_item" in o and not per_item_of_output(f, o):
+            # THE ARRAY LIST (FunctionOutputSpec.per_item: the list array's index; dtype -1 "as_item"); genfix4: a
+            # per_item naming a keys output writes nothing here (an entry output: the entry mints its fields)
             out.append("    %s.per_item = %d" % (v, [a["name"] for a in f["arrays"]].index(o["per_item"])))
         if "shape_of" in o:
             # audit-p3-f3a S-SHAPE-OF (FunctionOutputSpec.shape_of: the array's index)

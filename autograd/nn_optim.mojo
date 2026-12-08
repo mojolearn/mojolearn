@@ -71,6 +71,7 @@ from autograd.nn_optim_ops import (
     NNO_ACCUM_ADD, NNO_ACCUM_FINISH, NNO_ACCUM_FIRST, OP_NNO_ACCUM, OP_NNO_ADADELTA, OP_NNO_CLIP_APPLY, OP_NNO_RADAM,
 )
 from checks.numerics import identical_pow64
+from autograd.amp_ops import amp_radam_scalars  # lane mixed-precision2: RAdam's step scalars, one body
 
 # ---------------------------------------------------------------- codes (this lane's group)
 #: Sequential optimizer codes (bindings/mojolearn/_x_sequence_model.py _OPT): rmsprop and adagrad are
@@ -612,23 +613,10 @@ def nn_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Flo
     bc1 = 1 - b1^t, bc2 = 1 - b2^t, rho_inf = 2 / (1 - b2) - 1, rho_t = rho_inf - 2 t b2^t / bc2; for rho_t > 5,
     rect = sqrt((rho_t - 4)(rho_t - 2) rho_inf / ((rho_inf - 4)(rho_inf - 2) rho_t)) and A = lr rect sqrt(bc2) / bc1
     (the element body divides by sqrt(v) + eps), else A = lr / bc1 (the unadapted step). Every product that meets
-    an addition is pinned; sqrt and division are correctly rounded, so every host gives the same two words."""
-    var B1 = Float64(b1)
-    var B2 = Float64(b2)
-    var T = Float64(t)
-    var p1 = identical_pow64(B1, T)
-    var p2 = identical_pow64(B2, T)
-    var bc1 = 1.0 - p1
-    var bc2 = 1.0 - p2
-    var rho_inf = 2.0 / (1.0 - B2) - 1.0
-    var rho_t = rho_inf - pinned_mul_f64(pinned_mul_f64(2.0, T), p2) / bc2
-    var lr64 = Float64(lr)
-    if rho_t > 5.0:
-        var num = pinned_mul_f64(pinned_mul_f64(rho_t - 4.0, rho_t - 2.0), rho_inf)
-        var den = pinned_mul_f64(pinned_mul_f64(rho_inf - 4.0, rho_inf - 2.0), rho_t)
-        var rect = sqrt(num / den)
-        return (Float32(pinned_mul_f64(pinned_mul_f64(lr64, rect), sqrt(bc2)) / bc1), Float32(1.0))
-    return (Float32(lr64 / bc1), Float32(0.0))
+    an addition is pinned; sqrt and division are correctly rounded, so every host gives the same two words.
+    The body is autograd/amp_ops.mojo amp_radam_scalars (lane mixed-precision2 moved it there, word for word: the
+    GradScaler's device-side prepare reads the same formula with the taken-step count)."""
+    return amp_radam_scalars(b1, b2, t, lr)
 
 
 def nn_opt2_step[E: Exec](mut ex: E, cfg: OptConfig, t: Int, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
