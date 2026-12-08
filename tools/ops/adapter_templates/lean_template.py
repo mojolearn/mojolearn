@@ -10,6 +10,7 @@ Writes, from capi/mojolearn_api.json and capi/tests/conformance.json (this templ
                                                      structure (one field per Python parameter), `new`, each method,
                                                      each fitted attribute, set/get params, clone, digests, saved state
     lean/Mojolearn/Generated/Functions/PartNN.lean   the public functions, in their modules' namespaces
+    lean/Mojolearn/Generated/Constructors.lean       the named constructors (C56), in their classes' namespaces
     lean/Mojolearn/Generated/Verify.lean             `verify` and `verifyCoverage` (the core verify's tables)
     lean/Tests/ConformanceGenerated.lean             the conformance cases as Lean data (lean/Tests/Main.lean replays)
 
