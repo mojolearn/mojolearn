@@ -613,7 +613,12 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
     The first output of each side is compared by THE ONE VERDICT BODY. Once per check: one call per side."""
     var entry = member_state_find(handle)
     ref record = entry[].record
-    if record.name == "CausalLM" or record.name == "ParallelCausalLM":
+    # (lane audit-move-a) refused by what the hand-over needs, its SOURCE PATH, never by the class name alone: a state
+    # CausalLM.load made may carry the name of the class it constructs, and the old test then refused every model
+    var has_path = False
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per check)
+        has_path = has_path or record.keys[k] == "path"
+    if not has_path and (record.name == "CausalLM" or record.name == "ParallelCausalLM"):
         return head + ", \"reason\": " + np_json_text(name + " was built from a plan and its weights, which the "
             + "other library cannot read: check hands a model over by its source path; load it with "
             + record.name + ".load(path)") + "}"
