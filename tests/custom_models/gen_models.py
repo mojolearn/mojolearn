@@ -4,15 +4,15 @@ the record: verification/records/custom_models/latest/README.md), from INTEGER a
 cases' 32-bit linear congruential sequence (tests/xlang_identity/gen_cases.py `Sequence`, imported: one generator)
 gives whole numbers, and every float is a whole number over a power of two, exact in float32. No language's random
 generator, no float formatting and no `onnx` or `torch` package is involved: the ONNX files are written by the import
-tests' protobuf encoder (bindings/mojolearn/tests/_onnx_fixture.py, imported), so the bytes are the same wherever this
+tests' protobuf encoder (tests/custom_models/_onnx_fixture.py, imported), so the bytes are the same wherever this
 runs.
 
     python3 tests/custom_models/gen_models.py            writes inputs/*.f32, *.i64 and models/*.onnx beside this file
     python3 tests/custom_models/gen_models.py --check    rc 1 when a file is missing or differs from what this gives
 
 THE SIX IMPORTED MODELS. The paper's six (MNIST-12, MobileNet V3 Small, ResNet-18, ResNet-50, SmolLM2-135M,
-SqueezeNet 1.1; bindings/mojolearn/models/catalog.json) are pretrained files of 26 KB to 540 MB. MNIST-12 is already
-committed (bindings/mojolearn/models/mnist-12-opset13.onnx, the original weights): the evidence imports that file. The
+SqueezeNet 1.1; transformer/model_catalog.json) are pretrained files of 26 KB to 540 MB. MNIST-12 is already
+committed (python_capi/mojolearn_capi/models/mnist-12-opset13.onnx, the original weights): the evidence imports that file. The
 other five are not in the repository and are not light fixtures, so this writes each as a TINY model with the same
 operators and block structure (one or two blocks, 8 to 16 channels, 32 x 32 images, 16 tokens), its weights whole
 numbers over 2**10. Their digests show the imported operators agreeing across devices; they are not the pretrained
@@ -46,15 +46,9 @@ def _load(name, path):
 
 # one generator and one ONNX encoder, imported (never copied)
 _cases = _load("xlang_gen_cases", ROOT / "tests/xlang_identity/gen_cases.py")
-# The ONNX encoder is stdlib-only test tooling. It lived in the OLD package's test tree
-# (bindings/mojolearn/tests/_onnx_fixture.py), which nothing may load (AGENTS.md "The old Python-only code is not
-# used"); its home is now beside this file. GAP (lane old-python-tools, 2026-12-08): until the encoder is moved
-# here (a byte copy: the model bytes must not change), this refuses in words instead of reading the old tree.
-_ONNX_ENCODER = HERE / "_onnx_fixture.py"
-if not _ONNX_ENCODER.is_file():
-    raise SystemExit("gen_models: %s is missing: move bindings/mojolearn/tests/_onnx_fixture.py here (byte copy); "
-                     "the old package's tree is not read" % _ONNX_ENCODER)
-_onnx = _load("onnx_fixture", _ONNX_ENCODER)
+# The ONNX encoder is stdlib-only test tooling, beside this file (a byte copy of the old package's test tree's
+# bindings/mojolearn/tests/_onnx_fixture.py, made by lane old-python-tools; the model bytes do not change).
+_onnx = _load("onnx_fixture", HERE / "_onnx_fixture.py")
 Sequence = _cases.Sequence
 node, tensor, make_model = _onnx.node, _onnx.tensor, _onnx.make_model
 

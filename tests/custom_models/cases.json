@@ -19,7 +19,7 @@
       "prepare": {"how": "onnx.version_converter.convert_version(model, 13)", "opset": 13},
       "prepared": {"file": "mnist_12.onnx", "sha256": "d50d717f86c12bcc125c54890e346879ac8b3d40247bc2d60f284834a87ce43e", "bytes": null, "opset": null, "ops": null, "versions": null},
       "input": "image_mnist", "input_shape": [1, 1, 28, 28], "input_dtype": "F32", "shapes": null, "mem_mb": 1600,
-      "note": "the prepared SHA-256 is the converted file the package commits (bindings/mojolearn/models/mnist-12-opset13.onnx; bindings/mojolearn/models/catalog.json converted_sha256)"
+      "note": "the prepared SHA-256 is the converted file the package commits (python_capi/mojolearn_capi/models/mnist-12-opset13.onnx; transformer/model_catalog.json converted_sha256)"
     },
     "mobilenet_v3_small": {
       "name": "MobileNet V3 Small", "route": "torchvision", "source": "torchvision MobileNet_V3_Small_Weights.IMAGENET1K_V1 (PyTorch)",
@@ -41,7 +41,7 @@
       "prepare": {"how": "onnx.version_converter.convert_version(model, 13)", "opset": 13},
       "prepared": {"file": "resnet50.onnx", "sha256": "6866e397b292b5cf7d678e15b85f44e2369ddf818d88a951db392a79a3d908d2", "bytes": null, "opset": null, "ops": null, "versions": null},
       "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": {"data": [1, 3, 224, 224]}, "mem_mb": 2000,
-      "note": "the prepared SHA-256 is the 0.8.54 record's converted file (bindings/mojolearn/models/catalog.json converted_sha256)"
+      "note": "the prepared SHA-256 is the 0.8.54 record's converted file (transformer/model_catalog.json converted_sha256)"
     },
     "smollm2_135m": {
       "name": "SmolLM2-135M", "route": "hf-causal-lm", "source": "Hugging Face HuggingFaceTB/SmolLM2-135M at revision 93efa2f097d58c2a74874c7e644dbc9b0cee75a2 (PyTorch, transformers)",
@@ -86,7 +86,7 @@
       ]
     },
     {
-      "id": "onnx_mnist_12", "kind": "onnx", "tier": "smoke", "model": "bindings/mojolearn/models/mnist-12-opset13.onnx", "input": "image_mnist",
+      "id": "onnx_mnist_12", "kind": "onnx", "tier": "smoke", "model": "python_capi/mojolearn_capi/models/mnist-12-opset13.onnx", "input": "image_mnist",
       "about": "(b) MNIST-12, the ONNX model zoo's file converted to opset 13 (the original weights; committed with the package)",
       "outputs": [{"name": "output0", "kind": "digest"}]
     },
