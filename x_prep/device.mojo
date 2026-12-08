@@ -114,7 +114,7 @@ comptime X_PREP_POOL_ARENA_IDN = GLOBAL_NUMERIC_MODE != NUMERIC_FAST and has_acc
 # lane fast-2-classical (2026-12-02): `or CF_X_PREP_POOL_ARENA` opens this Apple-measured route on the NVIDIA and AMD fast set
 # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime X_PREP_POOL_ARENA = ((GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or X_PREP_POOL_ARENA_IDN) or CF_X_PREP_POOL_ARENA
-comptime _XP_DF_POOL = "MojolearnXPrepArenaPoolFastV2" if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else "MojolearnXPrepArenaPoolIdenticalV2"
+comptime _XP_DF_POOL = "MojolearnXPrepArenaPoolFastV3" if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else "MojolearnXPrepArenaPoolIdenticalV3"
 #: 2^24 words = 64 MB: smaller programs keep the fresh allocation
 comptime _XP_POOL_MIN_WORDS = 1 << 24
 
