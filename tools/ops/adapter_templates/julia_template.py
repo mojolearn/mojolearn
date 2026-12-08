@@ -393,11 +393,9 @@ def rich_literal(m, keyword_arrays=False):
                                        jl_string(o["kind_name"] or o["estimator"] or ""),
                                        jl_string(o["text"] or ""), "true" if o["when"] else "false")
             for o in listed]
-    # (Julia's alias reading: an input's one alias, in the manifest's order; MATLAB's runtime takes every alias)
-    aliases = {}
-    for inp, py in m["input_names_items"]:
-        for n in ([py] if isinstance(py, str) else py if len(py) == 1 else []):
-            aliases[n] = inp
+    # (adapters4, difference 3 closed: every alias of an input, plan "input_aliases", as MATLAB's runtime takes them;
+    # before, Julia took an input's alias only when it had one)
+    aliases = dict(m["input_aliases"])
     # (adapters4, difference 2: the unused names' slots, a value given there dropped)
     unused = m["rich_unused"] if order is m["rich_positional_order"] else []
     tail = []

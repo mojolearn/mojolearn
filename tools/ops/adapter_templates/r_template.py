@@ -458,11 +458,8 @@ def rich_data(m):
                 if q["reading"] == "tensor"]
     if readings:
         parts.append("readings = c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(r)) for n, r in readings))
-    # (R's alias reading, as Julia's: an input's one alias, in the manifest's order)
-    aliases = {}
-    for inp, py in m["input_names_items"]:
-        for n in ([py] if isinstance(py, str) else py if len(py) == 1 else []):
-            aliases[n] = inp
+    # (adapters4, difference 3 closed: every alias of an input, plan "input_aliases", as MATLAB and Julia take them)
+    aliases = dict(m["input_aliases"])
     if aliases:
         parts.append("aliases = c(%s)" % ", ".join("%s = %s" % (r_key(k), json.dumps(v)) for k, v in aliases.items()))
     if m["x_dtype"]:
