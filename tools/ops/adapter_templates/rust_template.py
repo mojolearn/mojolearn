@@ -740,8 +740,8 @@ def container_type(a):
     """The Rust type of an attribute presented in its container (plan.container_of; lane forms-a: Rust's Vec and
     tuples, from the same plan entry Python / Julia / R render), or None (no container, or a labels list)."""
     cf = a.get("container_form")
-    if cf is None:
-        return None
+    if cf is None or cf["container"] not in plan.LANGUAGE_CONTAINERS:
+        return None  # (lane wiring-core: records / named / ragged / labels_dict are Python's: the read kept)
     if cf["container"] == "csr":
         return "SparseOutput"
     if cf["container"] == "dict":
@@ -1157,7 +1157,32 @@ def admit_rs(e, m, cell, names):
     return lines
 
 
+def method_forms_doc(m):
+    """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
+    caller hands over; the runtime adds nothing."""
+    out = []
+    if m.get("x_rank4"):
+        # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
+        out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): give it as [`View::images`] (n rows of c*h*w "
+                   "values in C order, MOJOLEARN_INPUT_X4).")
+    if m.get("fit_keywords_of"):
+        out.append("    /// [`Options::keyword`] passes a fit keyword of the estimator given as `%s` (Python's "
+                   "**fit_params): the core forwards it and refuses an unknown name in that estimator's words."
+                   % m["fit_keywords_of"])
+    if isinstance(m.get("exog_rows"), dict):
+        src = m["exog_rows"].get("series_from")
+        out.append("    /// `exog` goes as the core's rows: (series x steps) x n_exog, the series as %s holds them (one "
+                   "regressor: one column)." % ("y" if src == "y" else "`%s`" % src))
+    return out
+
+
 def method_rs(e, m, kind, detail, cell, names):
+    # lane forms-a round 2: the method keys' doc lines, before the method's own (none before nothing)
+    lines = method_rs_lines(e, m, kind, detail, cell, names)
+    return (method_forms_doc(m) + lines) if lines else lines
+
+
+def method_rs_lines(e, m, kind, detail, cell, names):
     if kind == "admit":
         return admit_rs(e, m, cell, names)
     ins = {i["name"]: i for i in m["inputs"]}
@@ -2034,14 +2059,30 @@ def function_forms(f):
     """The OutputForm items of a function (lane forms-a; runtime apply_forms): each output the plan presents in a
     container or cuts by its lengths output, joined, or "" when none."""
     items = []
+    bools = set(f.get("bool_outputs") or [])
     for o in f["outputs"]:
+        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states with their
+        # families output (state_family), one handle of a known family (handle_family / given_param)
+        if o["name"] in bools:
+            items.append("OutputForm { name: %s, boolean: true, ..OutputForm::BASE }" % rust_str(o["name"]))
+            continue
+        if o.get("state_family"):
+            items.append("OutputForm { name: %s, family: %s, ..OutputForm::BASE }" % (
+                rust_str(o["name"]), rust_str(o["state_family"])))
+            continue
+        if "handle_family" in o:
+            items.append("OutputForm { name: %s, handle: true, handle_family: %d, given: %s, ..OutputForm::BASE }" % (
+                rust_str(o["name"]), int(o["handle_family"]), rust_str(o.get("given_param") or "")))
+            continue
         cf = o.get("container_form")
         if cf is None or (cf["container"] not in ("tuple", "list") and not cf["split_by"]):
             continue
-        items.append("OutputForm { name: %s, items: &[%s], rows: %s, width: %d, by: %s, minus: %d }" % (
-            rust_str(o["name"]), ", ".join(rust_str(t) for t in cf["item_types"]),
-            "true" if cf["rows"] else "false", container_width(cf), rust_str(cf["split_by"] or ""),
-            int(o.get("split_minus", 0) or 0)))
+        ends = {True: 1, "offsets": 2}.get(o.get("split_ends"), 0)
+        items.append("OutputForm { name: %s, items: &[%s], rows: %s, width: %d, by: %s, minus: %d, ends: %d, "
+                     "..OutputForm::BASE }" % (
+                         rust_str(o["name"]), ", ".join(rust_str(t) for t in cf["item_types"]),
+                         "true" if cf["rows"] else "false", container_width(cf), rust_str(cf["split_by"] or ""),
+                         int(o.get("split_minus", 0) or 0), ends))
     return ", ".join(items)
 
 

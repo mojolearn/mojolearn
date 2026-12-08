@@ -673,6 +673,14 @@ impl<'a> View<'a> {
         Ok(v)
     }
 
+    /// ABI 15 (lane forms-a round 2, MOJOLEARN_INPUT_X4): a rank-4 X (n x c x h x w, a CNN's images), row-major,
+    /// borrowed: the header's form, n rows of c * h * w values in C order, no steps word. No copy.
+    pub fn images<T: Element>(data: &'a [T], n: usize, c: usize, h: usize, w: usize) -> Result<View<'a>> {
+        let cols = product(product(c, h)?, w)?;
+        shape_check(data.len(), n, cols, "View::images")?;
+        Ok(MatrixView::new(data, n, cols)?.into())
+    }
+
     fn element(&self) -> i64 {
         self.dtype & !sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR
     }
@@ -1514,7 +1522,8 @@ impl Value {
 
     /// EXPLICIT FOLDS (ABI 15, MOJOLEARN_VALUE_FOLD_PAIRS; scikit-learn's list of (train, test) index pairs given as
     /// `cv`: TargetEncoder's, cross_validate's, a search's): THE FOLDS WORDS [P, the P train counts, the P test counts,
-    /// every train side, every test side], laid out once here. The core checks them in scikit-learn's words.
+    /// every train side, every test side], laid out once here. The core checks them in scikit-learn's words. The rows
+    /// are 0-based, as Rust counts, so MOJOLEARN_VALUE_BASE1 (512: a 1-based language's rows) is never set here.
     pub fn fold_pairs(pairs: &[(&[i64], &[i64])]) -> Value {
         let total = 1 + 2 * pairs.len() + pairs.iter().map(|(a, b)| a.len() + b.len()).sum::<usize>();
         let mut words = Vec::with_capacity(total);
@@ -4949,6 +4958,64 @@ pub enum FunctionOutput {
     Items(Vec<Item>),
     /// lane forms-a (plan.container_of "rows"): one tuple per row (model_selection's fold_sizes pairs).
     Rows(Vec<Vec<Item>>),
+    /// lane forms-a round 2 (plan `bool_outputs`): a flag the core answers as an int, Python's bool.
+    Bool(bool),
+    /// lane forms-a round 2 (`state_family` / `handle_family`): NEW fitted states the caller owns (cross_validate's
+    /// estimators, check_cv's splitter), taken as estimators by [`Outputs::take_estimators`]; freed when dropped untaken.
+    States(StateHandles),
+    /// lane forms-a round 2 (`given_param`): the handle answered is the one the caller gave as this parameter: its own
+    /// object (nothing new is owned).
+    Given(String),
+}
+
+/// NEW state handles a function answered (lane forms-a round 2): (family, handle) pairs, a 0 handle Python's None.
+/// Shared by clones of the Outputs; each state is freed once, by [`Outputs::take_estimators`] (which owns it in an
+/// Estimator) or when the last share is dropped.
+#[derive(Clone)]
+pub struct StateHandles(Arc<HeldStates>);
+
+/// The list a [`StateHandles`] shares: dropped once, with its last share, freeing every state not taken.
+struct HeldStates(Mutex<Vec<(i64, i64)>>);
+
+impl Drop for HeldStates {
+    fn drop(&mut self) {
+        let pairs = std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
+        let (families, handles): (Vec<i64>, Vec<i64>) = pairs.into_iter().filter(|p| p.1 != 0).unzip();
+        free_states(&handles, &families);
+    }
+}
+
+impl StateHandles {
+    fn new(pairs: Vec<(i64, i64)>) -> StateHandles {
+        StateHandles(Arc::new(HeldStates(Mutex::new(pairs))))
+    }
+
+    /// The handles still held (taken ones are gone).
+    pub fn len(&self) -> usize {
+        self.0 .0.lock().unwrap_or_else(PoisonError::into_inner).len()
+    }
+
+    /// True when none is held.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn take(&self) -> Vec<(i64, i64)> {
+        std::mem::take(&mut *self.0 .0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+impl fmt::Debug for StateHandles {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "StateHandles({} held)", self.len())
+    }
+}
+
+impl PartialEq for StateHandles {
+    /// The same shared list (never a state comparison).
+    fn eq(&self, other: &StateHandles) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 /// The outputs of a function call, or of a method whose outputs are a RESULT, by name, in their order (an output that
@@ -5045,6 +5112,46 @@ impl Outputs {
             Some(FunctionOutput::Rows(v)) => Some(v),
             _ => None,
         }
+    }
+
+    /// Output `name` as a bool (lane forms-a round 2: a flag output, plan `bool_outputs`).
+    pub fn flag(&self, name: &str) -> Option<bool> {
+        match self.get(name) {
+            Some(FunctionOutput::Bool(v)) => Some(*v),
+            _ => None,
+        }
+    }
+
+    /// The NEW fitted states of output `name` as estimators this caller owns, each of ITS class as the core names it
+    /// (mojolearn_estimator_class); None where the core answered no state (a failed fit, Python's None). Taken once:
+    /// a second call answers nothing. (lane forms-a round 2: `state_family` / `handle_family` outputs)
+    pub fn take_estimators(&self, name: &str) -> Result<Vec<Option<Estimator>>> {
+        let Some(FunctionOutput::States(held)) = self.get(name) else {
+            return Ok(Vec::new());
+        };
+        let pairs = held.take();
+        let mut out: Vec<Option<Estimator>> = Vec::with_capacity(pairs.len());
+        for (i, &(family, handle)) in pairs.iter().enumerate() {
+            if handle == 0 {
+                out.push(None);
+                continue;
+            }
+            match Estimator::adopt(Cow::Borrowed(c""), family, handle, Params::new(), false) {
+                Ok(est) => out.push(Some(est)),
+                Err(e) => {
+                    // the states after this one, not yet owned by an Estimator, are freed here (adopt freed its own)
+                    let rest = pairs.get(i + 1..).unwrap_or_default();
+                    let (fs, hs): (Vec<i64>, Vec<i64>) = rest.iter().copied().filter(|p| p.1 != 0).unzip();
+                    free_states(&hs, &fs);
+                    return Err(e);
+                }
+            }
+        }
+        // every state owned first (a refusal below drops them all, each freed once), then named by its class
+        for est in out.iter_mut().flatten() {
+            est.name = Cow::Owned(est.state_class()?);
+        }
+        Ok(out)
     }
 
     /// The outputs in order.
@@ -5642,7 +5749,7 @@ impl<'a> FunctionCall<'a> {
         let warnings = if result.0 != 0 { read_notices(result.0)? } else { Vec::new() };
         if !cell.forms.is_empty() {
             // lane forms-a (plan.container_of): containers and splits, once per call
-            apply_forms(&mut items, cell.forms)?;
+            apply_forms(&mut items, cell.forms, &self.params)?;
         }
         Ok(Outputs { items, warnings })
     }
@@ -6037,16 +6144,35 @@ pub(crate) struct OutputForm {
     pub(crate) width: usize,
     pub(crate) by: &'static str,
     pub(crate) minus: usize,
+    /// round 2 (lane wiring-core's function output keys): 1 `by` holds each item's END (split_ends), 2 a leading 0 then
+    /// each END (CSR offsets); a flag read as a bool (bool_outputs); the output of each state handle's family
+    /// (state_family); one handle of family `handle_family` (`handle`), the caller's own object when it is the one given
+    /// as `given`
+    pub(crate) ends: u8,
+    pub(crate) boolean: bool,
+    pub(crate) family: &'static str,
+    pub(crate) handle: bool,
+    pub(crate) handle_family: i64,
+    pub(crate) given: &'static str,
 }
 
-fn cut<T: Clone>(v: &[T], lengths: &[i64], minus: usize) -> Result<Vec<Vec<T>>> {
-    let mut out = Vec::with_capacity(lengths.len());
+impl OutputForm {
+    /// A form with no round-2 key set (the generated forms name the keys they set, `..OutputForm::BASE`).
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) const BASE: OutputForm = OutputForm { name: "", items: &[], rows: false, width: 0, by: "", minus: 0,
+                                                    ends: 0, boolean: false, family: "", handle: false,
+                                                    handle_family: 0, given: "" };
+}
+
+fn cut<T: Clone>(v: &[T], marks: &[i64], minus: usize, ends: bool) -> Result<Vec<Vec<T>>> {
+    let mut out = Vec::with_capacity(marks.len());
     let mut at = 0usize;
-    for &n in lengths {
-        let k = usize::try_from(n).ok().and_then(|n| n.checked_sub(minus));
-        let part = k.and_then(|k| v.get(at..at + k));
+    for &n in marks {
+        // by lengths (less minus), or at each item's END (the next item starting where the last ended)
+        let stop = usize::try_from(n).ok().and_then(|n| if ends { Some(n) } else { n.checked_sub(minus).map(|k| at + k) });
+        let part = stop.and_then(|stop| v.get(at..stop));
         let Some(part) = part else {
-            return Err(Error::adapter("RuntimeError", format!("an output of {} elements cut by lengths {lengths:?}", v.len())));
+            return Err(Error::adapter("RuntimeError", format!("an output of {} elements cut by {marks:?}", v.len())));
         };
         at += part.len();
         out.push(part.to_vec());
@@ -6054,33 +6180,84 @@ fn cut<T: Clone>(v: &[T], lengths: &[i64], minus: usize) -> Result<Vec<Vec<T>>> 
     Ok(out)
 }
 
-/// A flat output cut into its per-item arrays by its lengths (plan "split_by": scorecard's splits, CSI's edges).
-fn split_by(flat: &NdArray, lengths: &NdArray, minus: usize) -> Result<Vec<NdArray>> {
-    let ns = lengths.data.wholes().unwrap_or_default();
+/// A flat output cut into its per-item arrays by its lengths (plan "split_by": scorecard's splits, CSI's edges), or by
+/// its ends (`ends` 1; 2 CSR offsets, the leading 0 skipped).
+fn split_by(flat: &NdArray, lengths: &NdArray, minus: usize, ends: u8) -> Result<Vec<NdArray>> {
+    let mut ns = lengths.data.wholes().unwrap_or_default();
+    if ends == 2 && !ns.is_empty() {
+        ns.remove(0);
+    }
+    let e = ends > 0;
     let vec_of = |len: usize, data: ArrayData| NdArray { shape: vec![len], data, dtype: flat.dtype };
     Ok(match &flat.data {
-        ArrayData::F32(v) => cut(v, &ns, minus)?.into_iter().map(|p| vec_of(p.len(), ArrayData::F32(p))).collect(),
-        ArrayData::F64(v) => cut(v, &ns, minus)?.into_iter().map(|p| vec_of(p.len(), ArrayData::F64(p))).collect(),
-        ArrayData::I32(v) => cut(v, &ns, minus)?.into_iter().map(|p| vec_of(p.len(), ArrayData::I32(p))).collect(),
-        ArrayData::I64(v) => cut(v, &ns, minus)?.into_iter().map(|p| vec_of(p.len(), ArrayData::I64(p))).collect(),
+        ArrayData::F32(v) => cut(v, &ns, minus, e)?.into_iter().map(|p| vec_of(p.len(), ArrayData::F32(p))).collect(),
+        ArrayData::F64(v) => cut(v, &ns, minus, e)?.into_iter().map(|p| vec_of(p.len(), ArrayData::F64(p))).collect(),
+        ArrayData::I32(v) => cut(v, &ns, minus, e)?.into_iter().map(|p| vec_of(p.len(), ArrayData::I32(p))).collect(),
+        ArrayData::I64(v) => cut(v, &ns, minus, e)?.into_iter().map(|p| vec_of(p.len(), ArrayData::I64(p))).collect(),
         ArrayData::U8(_) => return Err(Error::adapter("TypeError", "a byte output cannot be split")),
     })
+}
+
+/// An output's one word (a scalar, or the first element of an array): a flag or a handle.
+fn first_word(o: &FunctionOutput) -> Option<i64> {
+    match o {
+        FunctionOutput::Scalar(v) => Some(*v as i64),
+        FunctionOutput::Array(a) => a.data.wholes().and_then(|w| w.first().copied()),
+        _ => None,
+    }
 }
 
 /// The function's outputs in their forms (once per call, after they are read): a container's items
 /// ([`FunctionOutput::Items`] / [`FunctionOutput::Rows`]), a split's parts ([`FunctionOutput::Parts`]; its lengths
 /// output then leaves the outputs).
-fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm]) -> Result<()> {
+fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], params: &Params) -> Result<()> {
     let mut gone: Vec<&str> = Vec::new();
     for f in forms {
         let Some(k) = items.iter().position(|(n, _)| n == f.name) else { continue };
+        // round 2 (lane wiring-core's output keys): a flag, one handle, NEW states with their families
+        if f.boolean {
+            if let Some(w) = first_word(&items[k].1) {
+                items[k].1 = FunctionOutput::Bool(w != 0);
+            }
+            continue;
+        }
+        if f.handle {
+            let Some(h) = first_word(&items[k].1) else { continue };
+            // the caller's own object when the handle is the one it gave as `given` (nothing new owned): a scan of the
+            // call's handful of values
+            let mine = !f.given.is_empty() && params.entries.iter().any(|(key, v)| {
+                key.to_bytes() == f.given.as_bytes() && matches!(&**v, Value::Estimator(Nested::State(s)) if s.handle == h)
+            });
+            items[k].1 = if mine {
+                FunctionOutput::Given(f.given.to_owned())
+            } else {
+                FunctionOutput::States(StateHandles::new(vec![(f.handle_family, h)]))
+            };
+            continue;
+        }
+        if !f.family.is_empty() {
+            gone.push(f.family);
+            let fams = items.iter().find(|(n, _)| n == f.family).and_then(|(_, o)| match o {
+                FunctionOutput::Array(a) => a.data.wholes(),
+                _ => None,
+            });
+            let hs = match &items[k].1 {
+                FunctionOutput::Array(a) => a.data.wholes(),
+                _ => None,
+            };
+            if let (Some(hs), Some(fs)) = (hs, fams) {
+                let pairs = hs.iter().zip(fs.iter().chain(std::iter::repeat(&0))).map(|(&h, &fa)| (fa, h)).collect();
+                items[k].1 = FunctionOutput::States(StateHandles::new(pairs));
+            }
+            continue;
+        }
         let FunctionOutput::Array(a) = &items[k].1 else { continue };
         let presented = if !f.by.is_empty() {
             let Some(FunctionOutput::Array(lengths)) = items.iter().find(|(n, _)| n == f.by).map(|(_, o)| o) else {
                 continue;
             };
             gone.push(f.by);
-            FunctionOutput::Parts(split_by(a, lengths, f.minus)?)
+            FunctionOutput::Parts(split_by(a, lengths, f.minus, f.ends)?)
         } else {
             let Some(reals) = a.data.reals() else { continue };
             let word = |i: usize| if f.items.is_empty() { "float" } else { f.items[i % f.items.len()] };
@@ -6185,17 +6362,44 @@ mod forms_tests {
             ("fold_sizes".to_owned(), arr(ArrayData::I64(vec![8, 2, 7, 3]), 4)),
         ];
         let forms = [
-            OutputForm { name: "edges", items: &[], rows: false, width: 0, by: "n_bins", minus: 1 },
-            OutputForm { name: "band", items: &["float"], rows: false, width: 0, by: "", minus: 0 },
-            OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, by: "", minus: 0 },
+            OutputForm { name: "edges", by: "n_bins", minus: 1, ..OutputForm::BASE },
+            OutputForm { name: "band", items: &["float"], ..OutputForm::BASE },
+            OutputForm { name: "fold_sizes", items: &["int"], rows: true, ..OutputForm::BASE },
         ];
-        apply_forms(&mut items, &forms).unwrap();
+        apply_forms(&mut items, &forms, &Params::new()).unwrap();
         let out = Outputs { items, warnings: Vec::new() };
         assert!(out.get("n_bins").is_none(), "the lengths output left the outputs");
         let parts = out.parts("edges").unwrap();
         assert_eq!((parts.len(), parts[0].data(), parts[1].shape()), (2, &ArrayData::F32(vec![0.5]), &[2usize][..]));
         assert_eq!(out.items("band").unwrap(), &[Item::Float(0.1), Item::Float(0.9)]);
         assert_eq!(out.rows("fold_sizes").unwrap(), &[vec![Item::Int(8), Item::Int(2)], vec![Item::Int(7), Item::Int(3)]]);
+    }
+
+    #[test]
+    fn the_round_two_output_forms() {
+        // split by each item's END and by CSR offsets; a flag as a bool; a 0 handle held as None (nothing to free)
+        let arr = |data: Vec<i64>| FunctionOutput::Array(NdArray { shape: vec![data.len()], dtype: 0, data: ArrayData::I64(data) });
+        let mut items = vec![
+            ("train".to_owned(), arr(vec![7, 8, 9, 10, 11])),
+            ("train_ends".to_owned(), arr(vec![2, 5])),
+            ("members".to_owned(), arr(vec![7, 8, 9, 10, 11])),
+            ("offsets".to_owned(), arr(vec![0, 1, 5])),
+            ("converged".to_owned(), FunctionOutput::Scalar(1.0)),
+            ("splitter".to_owned(), FunctionOutput::Scalar(0.0)),
+        ];
+        let forms = [
+            OutputForm { name: "train", by: "train_ends", ends: 1, ..OutputForm::BASE },
+            OutputForm { name: "members", by: "offsets", ends: 2, ..OutputForm::BASE },
+            OutputForm { name: "converged", boolean: true, ..OutputForm::BASE },
+            OutputForm { name: "splitter", handle: true, handle_family: 3, given: "cv", ..OutputForm::BASE },
+        ];
+        apply_forms(&mut items, &forms, &Params::new()).unwrap();
+        let out = Outputs { items, warnings: Vec::new() };
+        let lens = |n: &str| out.parts(n).unwrap().iter().map(|p| p.shape()[0]).collect::<Vec<_>>();
+        assert_eq!((lens("train"), lens("members")), (vec![2, 3], vec![1, 4]));
+        assert_eq!(out.flag("converged"), Some(true));
+        assert_eq!(out.take_estimators("splitter").unwrap().len(), 1);
+        assert!(out.take_estimators("splitter").unwrap().is_empty(), "taken once");
     }
 
     #[test]
