@@ -150,8 +150,17 @@ from autograd.sliding_window import (
 )
 from autograd.sliding_window_ops import SWI_BLEND_CONSTANT, SWI_BLEND_GAUSSIAN
 from training.checkpoint import Checkpoint, checkpoint_body, save_checkpoint_sha256
-from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
+from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
 from checks.vendor import COMPILED_VENDOR
+# lane seq-dtypes (2026-12-07): the float64 and float16 models (sequence/seq_wide.mojo), reached only when the slot's
+# dtype is not float32 (`_wide_of`)
+from sequence.seq_wide import (
+    WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, seq_wide_convert, wide_item, wide_dtype_name,
+    WIDE_F64, WIDE_F16, WIDE_LOSS_MSE, WIDE_LOSS_CE, WIDE_LOSS_L1, WIDE_OPT_SGD, WIDE_OPT_ADAM, WIDE_OPT_ADAMW,
+    WIDE_OUT_RAW, WIDE_OUT_PROBA, WIDE_OUT_LABELS, WIDE_MPS_F64,
+)
+from autograd.model import FS_EPOCH, LAYER_SOFTMAX, LAYER_SIGMOID
+from autograd.model_checkpoint import model_checkpoint_wide_append, model_checkpoint_wide_read
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
@@ -347,6 +356,14 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var s_grads: List[Float32]
     var s_dims: List[Int]
     var s_sample: List[Int]
+    # lane seq-dtypes: the model's dtype (MEMBER_F32 0: every path above, as before; MEMBER_F64 1 / SEQ_DTYPE_F16 6:
+    # `to(dtype=)`'s float64 / float16 model, sequence/seq_wide.mojo) and that model's buffers in its dtype (the
+    # float32 lists above then hold nothing but the curve and the training-state words a checkpoint writes)
+    var wide: Int
+    var w_params: List[UInt8]
+    var w_moment: List[UInt8]
+    var w_variance: List[UInt8]
+    var w_curve: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -412,6 +429,11 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.s_grads = List[Float32]()
         self.s_dims = List[Int]()
         self.s_sample = List[Int]()
+        self.wide = MEMBER_F32
+        self.w_params = List[UInt8]()
+        self.w_moment = List[UInt8]()
+        self.w_variance = List[UInt8]()
+        self.w_curve = List[Float64]()
 
 
 struct SeqMemberStore(Defaultable, Movable):
@@ -427,7 +449,8 @@ struct SeqMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV2", 2]  # V2 (leftovers3): lm_dims
+# V2 (leftovers3): lm_dims; V3 (seq-dtypes): the wide model's fields (a slot layout change takes a new name)
+comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV3", 2]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -2538,6 +2561,8 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
 def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
     """The MLCKPT01 Sequential checkpoint of the state (the door's `sequential_save` words, :117-221), built by the
     core's one builder. `export`: the inference form (no optimizer state)."""
+    if slot[].wide != MEMBER_F32:
+        return _wide_checkpoint(slot, export)  # lane seq-dtypes: one Int compare a save
     if not slot[].has_params or len(slot[].compiled) < SEQ_COMPILE_WORDS:
         raise Error("ValueError: call fit before saving the model")
     if not export and len(slot[].fit_state) != FIT_STATE_WORDS:
@@ -2671,21 +2696,32 @@ def _probe_report(
         graph_json = (",\"graph\":{\"kind\":" + _quote(String(VERIFY_GRAPH_RING)) + ",\"nodes\":" + String(graph_nodes)
                       + ",\"edges\":" + String(edges) + "}")
     var n_out = slot[].n_outputs
-    var out = List[Float32](length=rows * n_out, fill=0.0)
-    var options: List[Int] = [rows, 4096, 0]
-    _resident_words(slot, options, False)
-    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
-    g.append_to(addresses, options)
-    var sources: List[CastIn] = [src]
-    var words = List[Int]()
-    model_descriptor_words_into(words, slot[].prog, options, sources)
-    _ = xseq_neural_run_call(entry, MODEL_PREDICT, addresses, words, slot[].prog_scal)
-    _ = g.edges.unsafe_ptr()
     var out_dims: List[Int] = [rows, n_out]
-    var output_json = verify_array_entry(String("output"), out_dims, String(""), 0,
+    var output_json: String
+    if slot[].wide != MEMBER_F32:
+        # lane seq-dtypes: a float64 / float16 model's probe is its own predict; the digest is over its output words
+        # (one Int compare a probe for every model)
+        var wout = List[UInt8](length=rows * n_out * wide_item(slot[].wide), fill=0)
+        seq_wide_predict(slot[].wide, seq_wide_plan(spec, slot[].prog_scal, slot[].wide), slot[].w_params, src,
+                         WIDE_OUT_RAW, List[UInt8](), 0, Int(wout.unsafe_ptr()))
+        output_json = verify_array_entry(String("output"), out_dims, String(""), 0,
+                                         verify_digest(Int(wout.unsafe_ptr()), len(wout)))
+        _ = wout.unsafe_ptr()
+    else:
+        var out = List[Float32](length=rows * n_out, fill=0.0)
+        var options: List[Int] = [rows, 4096, 0]
+        _resident_words(slot, options, False)
+        var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
+        g.append_to(addresses, options)
+        var sources: List[CastIn] = [src]
+        var words = List[Int]()
+        model_descriptor_words_into(words, slot[].prog, options, sources)
+        _ = xseq_neural_run_call(entry, MODEL_PREDICT, addresses, words, slot[].prog_scal)
+        _ = g.edges.unsafe_ptr()
+        output_json = verify_array_entry(String("output"), out_dims, String(""), 0,
                                          verify_digest(Int(out.unsafe_ptr()), 4 * len(out)))
+        _ = out.unsafe_ptr()
     _ = x.unsafe_ptr()
-    _ = out.unsafe_ptr()
     var info = verify_model_info(path)
     var parts = path.split("/")
     var vendor = String("cpu") if TARGET_COLUMN == COLUMN_CPU else String(COMPILED_VENDOR)
@@ -2837,6 +2873,27 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
     slot[].best_epoch = -1
     slot[].scalars = [Float64(slot[].n_iter), Float64(ip[9]), Float64(ip[10]), Float64(class_count),
                       Float64(slot[].n_iter), -1.0]
+    # lane seq-dtypes: the file's dtype (a float64 / float16 model's record: its own words replace the float32
+    # rounding just read; a float32 file makes the state a float32 model). One Int compare a load.
+    slot[].wide = MEMBER_F32
+    slot[].w_params = List[UInt8]()
+    slot[].w_moment = List[UInt8]()
+    slot[].w_variance = List[UInt8]()
+    slot[].w_curve = List[Float64]()
+    if info.wide_at > 0:
+        var wide = model_checkpoint_wide_read(ck, info.wide_at, name)
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            if wide.dtype == WIDE_F64:
+                raise Error(WIDE_MPS_F64)
+        slot[].wide = wide.dtype
+        # an owned field leaves its aggregate by swap (the record is dropped whole after)
+        swap(slot[].w_params, wide.params)
+        swap(slot[].w_moment, wide.moment)
+        swap(slot[].w_variance, wide.variance)
+        swap(slot[].w_curve, wide.curve)
+        slot[].params = List[Float32]()
+        slot[].moment = List[Float32]()
+        slot[].variance = List[Float32]()
 
 
 def _read_bytes(path: String) raises -> List[UInt8]:
@@ -3037,28 +3094,89 @@ def _sliding_window(slot: _SlotP, call: _CallP) raises:
 # ---------------------------------------------------------------- to(device, dtype)
 
 
-def _to(call: _CallP) raises:
-    """to(device=None, dtype=None) (bindings/torch_to_unpack.mojo `torch_to_device` and the door's device rule): a
-    float32 dtype only; the library's own device (or None) is the model as it is, another column's is refused naming
-    the library that serves it (a state belongs to the library that made it: C_LIBRARY_NN_SURFACE.md 9)."""
+def _dtype_code(dtype: String) raises -> Int:
+    """to()'s dtype spellings (PyTorch's dtype names, with or without `torch.`, and their aliases): the member's code
+    of the model dtype."""
+    if dtype == "float32" or dtype == "torch.float32" or dtype == "float" or dtype == "torch.float":
+        return MEMBER_F32
+    if dtype == "float64" or dtype == "torch.float64" or dtype == "double" or dtype == "torch.double":
+        return WIDE_F64
+    if dtype == "float16" or dtype == "torch.float16" or dtype == "half" or dtype == "torch.half":
+        return WIDE_F16
+    raise Error("ValueError: Sequential.to: dtype must be 'float32', 'float64' or 'float16' (or torch.float32, "
+        + "torch.float64, torch.float16), got '" + dtype + "'")
+
+
+def _to(slot: _SlotP, call: _CallP) raises:
+    """to(device=None, dtype=None) (bindings/torch_to_unpack.mojo `torch_to_device` and the door's device rule): the
+    library's own device (or None) is the model as it is, another column's is refused naming the library that serves
+    it (a state belongs to the library that made it: C_LIBRARY_NN_SURFACE.md 9). dtype (lane seq-dtypes): PyTorch's
+    Module.to(dtype): float32, float64 (model.double(); refused on the Apple column in PyTorch's MPS words) or float16
+    (model.half()); the fitted parameters are converted once (`_wide_convert`), later fits and predicts run in it."""
+    var target = -1
     if not seq_value_none(call, 1):
-        var dtype = seq_value_text(call, 1, "dtype")
-        if dtype != "float32" and dtype != "torch.float32":
-            raise Error("ValueError: Sequential: runs float32 only (identical mode defines its bits in float32), got "
-                + "dtype '" + dtype + "'")
-    if seq_value_none(call, 0):
-        return
-    var device = seq_value_text(call, 0, "device")
-    var code = -1
-    if device == "cpu":
-        code = DEVICE_CPU
-    elif device == "gpu" or device == "cuda" or device == "mps" or device == "hip":
-        code = DEVICE_GPU
-    else:
-        raise Error("ValueError: device must be 'gpu', 'cpu' or None, got '" + device + "'")
-    var refusal = member_route_device_refusal(code)
-    if refusal.byte_length() > 0:
-        raise Error(refusal)
+        target = _dtype_code(seq_value_text(call, 1, "dtype"))
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            if target == WIDE_F64:
+                raise Error(WIDE_MPS_F64)
+    if not seq_value_none(call, 0):
+        var device = seq_value_text(call, 0, "device")
+        var code = -1
+        if device == "cpu":
+            code = DEVICE_CPU
+        elif device == "gpu" or device == "cuda" or device == "mps" or device == "hip":
+            code = DEVICE_GPU
+        else:
+            raise Error("ValueError: device must be 'gpu', 'cpu' or None, got '" + device + "'")
+        var refusal = member_route_device_refusal(code)
+        if refusal.byte_length() > 0:
+            raise Error(refusal)
+    if target >= 0 and target != slot[].wide:
+        if slot[].session_token != 0:
+            _session_end(slot, _entry(call), False)  # settled by `_admit`: the device copy is the slot's already
+        _wide_convert(slot, target)
+
+
+def _wide_convert(slot: _SlotP, target: Int) raises:
+    """The model's parameters and loss curve in dtype `target` (PyTorch's Module.to(dtype): each parameter converted
+    once; the optimizer state is not the module's and is dropped, so the next fit starts a fresh optimizer and
+    resume=True is refused in its own words). Once per to() call, a parallel host pass over the parameters."""
+    var src_dtype = slot[].wide
+    if slot[].has_params:
+        var n = len(slot[].w_params) // wide_item(src_dtype) if src_dtype != MEMBER_F32 else len(slot[].params)
+        var src = Int(slot[].w_params.unsafe_ptr()) if src_dtype != MEMBER_F32 else Int(slot[].params.unsafe_ptr())
+        if target == MEMBER_F32:
+            var params = List[Float32](length=n, fill=0.0)
+            seq_wide_convert(src, src_dtype, Int(params.unsafe_ptr()), MEMBER_F32, n)
+            _ = slot[].w_params.unsafe_ptr()
+            slot[].params = params^
+            var curve = List[Float32](capacity=len(slot[].w_curve))
+            for k in range(len(slot[].w_curve)):  # driver-loop: over the epochs' curve words
+                curve.append(Float32(slot[].w_curve[k]))
+            slot[].curve = curve^
+        else:
+            var bytes = List[UInt8](length=n * wide_item(target), fill=0)
+            seq_wide_convert(src, src_dtype, Int(bytes.unsafe_ptr()), target, n)
+            _ = slot[].w_params.unsafe_ptr()
+            _ = slot[].params.unsafe_ptr()
+            if src_dtype == MEMBER_F32:
+                var wc = List[Float64](capacity=len(slot[].curve))
+                for k in range(min(slot[].n_iter, len(slot[].curve))):  # driver-loop: over the epochs' curve words
+                    wc.append(Float64(slot[].curve[k]))
+                slot[].w_curve = wc^
+            slot[].w_params = bytes^
+            slot[].params = List[Float32]()
+        slot[].moment = List[Float32]()
+        slot[].variance = List[Float32]()
+        slot[].third = List[Float32]()
+        slot[].fit_state = List[Int64]()
+        slot[].w_moment = List[UInt8]()
+        slot[].w_variance = List[UInt8]()
+        slot[].token = seq_resident_token()
+    if target == MEMBER_F32:
+        slot[].w_params = List[UInt8]()
+        slot[].w_curve = List[Float64]()
+    slot[].wide = target
 
 
 # ---------------------------------------------------------------- the admit methods' dispatch
@@ -3068,6 +3186,10 @@ def _admit(slot: _SlotP, call: _CallP) raises:
     """An admit method (module note): the training steps and evaluate without a settle (they find or end the
     session themselves); every other method settles first."""
     var query = call[].block
+    if slot[].wide != MEMBER_F32:
+        # lane seq-dtypes: a float64 / float16 model (one Int compare a call for every model)
+        _wide_admit(slot, call, query)
+        return
     if query == _Q_TRAIN_STEP:
         _step(slot, call, STEP_PART_STEP, False)
         return
@@ -3100,7 +3222,7 @@ def _admit(slot: _SlotP, call: _CallP) raises:
     elif query == _Q_LOAD_REGISTRY:
         _load_registry(slot, call)  # leftovers3: LanguageModel(parameters=)
     elif query == _Q_TO:
-        _to(call)
+        _to(slot, call)
     elif query == _Q_SAVE_CHECKPOINT:
         _save_path(slot, call, False)
     elif query == _Q_EXPORT:
@@ -3109,6 +3231,57 @@ def _admit(slot: _SlotP, call: _CallP) raises:
         _sliding_window(slot, call)
     else:
         raise Error("member ABI: Sequential has no admit method query " + String(query))
+
+
+def _wide_method_name(query: Int) -> String:
+    if query == _Q_TRAIN_STEP:
+        return "train_step"
+    if query == _Q_TRAIN_STEPS:
+        return "train_steps"
+    if query == _Q_LOSS_AND_GRADS:
+        return "loss_and_grads"
+    if query == _Q_APPLY:
+        return "apply_gradients"
+    if query == _Q_EVALUATE:
+        return "evaluate"
+    if query == _Q_FORWARD:
+        return "forward"
+    if query == _Q_NEXT_TOKENS:
+        return "next_tokens"
+    if query == _Q_PREDICT_LABELS:
+        return "predict_labels"
+    if query == _Q_STATE_DICT:
+        return "state_dict"
+    if query == _Q_PARAMETERS:
+        return "parameters"
+    if query == _Q_NAMED_PARAMETERS:
+        return "named_parameters"
+    if query == _Q_LOAD_STATE_DICT:
+        return "load_state_dict"
+    if query == _Q_LOAD_REGISTRY:
+        return "load_registry"
+    if query == _Q_SLIDING_WINDOW:
+        return "sliding_window_inference"
+    return "method " + String(query)
+
+
+def _wide_admit(slot: _SlotP, call: _CallP, query: Int) raises:
+    """The admit methods of a float64 / float16 model (lane seq-dtypes): the containers (description only), to(),
+    save_checkpoint and export run as for float32; every other method runs float32 models only and is refused by name
+    with the way back (its float32 body reads params_ as float32 words)."""
+    if (query == _Q_RESIDUAL_BLOCK or query == _Q_PARALLEL or query == _Q_GATED or query == _Q_ENCODER
+            or query == _Q_DECODER):
+        _container(slot, call, query)
+    elif query == _Q_TO:
+        _to(slot, call)
+    elif query == _Q_SAVE_CHECKPOINT:
+        _save_path(slot, call, False)
+    elif query == _Q_EXPORT:
+        _save_path(slot, call, True)
+    else:
+        raise Error("ValueError: Sequential." + _wide_method_name(query) + " runs float32 models; this model is "
+            + wide_dtype_name(slot[].wide) + " (call .to(dtype='float32') first, or use fit / predict / "
+            + "predict_proba, which run in " + wide_dtype_name(slot[].wide) + ")")
 
 
 # ---------------------------------------------------------------- export blocks, outputs, NEW, IMPORT
@@ -3269,6 +3442,337 @@ def _new(call: _CallP) raises:
     call[].state = _mint(desc^)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# THE FLOAT64 AND FLOAT16 MODELS (lane seq-dtypes, 2026-12-07; sequence/seq_wide.mojo): reached only when the slot's
+# dtype is not float32 (`to(dtype=)`), so the float32 bodies above are the float32 model's, unchanged.
+
+
+def _wide_refuse(slot: _SlotP, what: String) -> Error:
+    return Error("ValueError: Sequential(dtype='" + wide_dtype_name(slot[].wide) + "').fit: " + what
+        + " is available for float32 models (call .to(dtype='float32') first)")
+
+
+def _wide_plan(slot: _SlotP) raises -> WidePlan:
+    """The kept program's plan for the model's dtype (the kept program: `_program` / `_fitted_program` ran first)."""
+    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    return seq_wide_plan(spec, slot[].prog_scal, slot[].wide)
+
+
+def _wide_fit(slot: _SlotP, call: _CallP) raises:
+    """fit of a float64 / float16 model: the door's `sequential_fit` words and refusals where they apply, the options
+    the wide model does not train with refused by name (`_wide_refuse`), then sequence/seq_wide.mojo `seq_wide_fit`."""
+    var o = _options(call)
+    if o[1] < _FIT_WORDS:
+        raise Error("RuntimeError: mojolearn core: Sequential.fit packed " + String(o[1]) + " option words, not "
+            + String(_FIT_WORDS))
+    var w = _F64P(unsafe_from_address=o[0])
+    if w[_FW_SOURCE] != 0.0:
+        raise _wide_refuse(slot, "source=")
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: add at least one layer before fit")
+    if len(slot[].compiled) == 0:
+        raise Error("ValueError: call compile before fit")
+    if call[].array_count > _FA_VALIDATION:
+        raise _wide_refuse(slot, "validation_data")
+    if w[_FW_RESTORE_BEST] != 0.0:
+        raise _wide_refuse(slot, "restore_best_weights")
+    if w[_FW_RESUME] != 0.0:
+        raise _wide_refuse(slot, "resume=True")
+    if seq_array(call, _FA_LENGTHS).given() or seq_array(call, _FA_TARGET_LENGTHS).given():
+        raise _wide_refuse(slot, "lengths / target_lengths")
+    if seq_array(call, _FA_GRAPH).given():
+        raise _wide_refuse(slot, "graph")
+    if w[_FW_STEPS_GIVEN] != 0.0:
+        raise _wide_refuse(slot, "steps")
+    var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else 32
+    var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else True
+    var epochs = Int(w[_FW_EPOCHS])
+    if epochs < 1 or batch < 1:
+        raise Error("ValueError: epochs and batch_size must be >= 1")
+    var seed_lo = Int(w[_FW_SEED])
+    var seed_hi = Int(w[_FW_SEED + 1])
+    ref x = call[].x
+    if x.data == 0:
+        raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
+    var xd = _cast_in(x, "X")
+    var n = x.rows
+    var d = x.cols
+    if n < 1 or n >= 16777216:
+        raise Error("model fit: the number of samples must be between 1 and 2^24 - 1")
+    _dims_into(x, slot[].s_dims)
+    var sample = List[Int]()
+    var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, sample)
+    _program(slot, 0 if ranked else d, sample, ranked)
+    var n_out = slot[].prog_outputs
+    var plan = _wide_plan(slot)
+    if d != plan.D:
+        raise Error("model fit: X must be (n_samples, " + String(plan.D) + ")")
+    ref c = slot[].compiled
+    var loss = Int(c[SEQ_C_LOSS])
+    if loss != WIDE_LOSS_MSE and loss != WIDE_LOSS_L1 and loss != WIDE_LOSS_CE:
+        raise _wide_refuse(slot, "loss='" + _loss_name(loss) + "' (this dtype trains mse, l1 and cross_entropy)")
+    var red = Int(c[SEQ_C_REDUCTION])
+    if red != 0 and red != 1:
+        raise _wide_refuse(slot, "reduction='batchmean'")
+    var opt = Int(c[SEQ_C_OPT])
+    if opt != WIDE_OPT_SGD and opt != WIDE_OPT_ADAM and opt != WIDE_OPT_ADAMW:
+        raise _wide_refuse(slot, "this optimizer (this dtype trains sgd, momentum, adam and adamw)")
+    var sched = Int(c[SEQ_C_SCHED])
+    if sched < 0 or sched > 2:
+        raise _wide_refuse(slot, "this learning-rate schedule (this dtype trains constant, step and exponential)")
+    if c[SEQ_C_TRAIN] != 0.0:
+        raise _wide_refuse(slot, "clip_norm, clip_value and accumulation_steps")
+    if c[SEQ_C_LOSS_WORDS] != 0.0:
+        raise _wide_refuse(slot, "ignore_index and p")
+    if len(slot[].groups) > 0 or len(slot[].pg_words) > 0:
+        raise _wide_refuse(slot, "param_groups")
+    var cfg = WideConfig()
+    cfg.loss = loss
+    cfg.reduction_sum = red == 1
+    cfg.opt = opt
+    cfg.momentum = opt == WIDE_OPT_SGD and c[SEQ_C_F1] != 0.0
+    cfg.nesterov = (Int(c[SEQ_C_FLAGS]) & 1) != 0
+    cfg.lr = c[SEQ_C_LR]
+    cfg.f1 = c[SEQ_C_F1]
+    cfg.f2 = c[SEQ_C_F2]
+    cfg.eps = c[SEQ_C_EPS]
+    cfg.wd = c[SEQ_C_WD]
+    cfg.sched = sched
+    cfg.step_size = Int(c[SEQ_C_STEP_SIZE])
+    cfg.gamma = c[SEQ_C_GAMMA]
+    cfg.batch = batch
+    cfg.epochs = epochs
+    cfg.shuffle = shuffle
+    cfg.seed = (UInt64(seed_hi) << 32) | UInt64(seed_lo)
+    cfg.patience = Int(c[SEQ_C_NO_CHANGE])
+    cfg.tol = c[SEQ_C_TOL]
+    if not (cfg.lr > 0.0 and cfg.lr < 1.0e308):
+        raise Error("model fit: the learning rate must be positive and finite")
+    if sched == 1 and cfg.step_size < 1:
+        raise Error("model fit: the step schedule's step size must be at least 1 epoch")
+    if sched != 0 and not (cfg.gamma > 0.0):
+        raise Error("model fit: the schedule's gamma must be positive")
+    if cfg.patience < 0:
+        raise Error("model fit: n_iter_no_change must be >= 0 (0 trains every epoch)")
+    # the targets (the door's `sequential_targets`)
+    ref y = call[].y
+    if not y.given():
+        raise Error("TypeError: Sequential.fit() missing 1 required positional argument: 'y'")
+    var labels = loss == WIDE_LOSS_CE
+    var yd = _cast_in(y, "y")
+    if y.rows != n or (labels and y.cols != 1):
+        raise Error("ValueError: y must hold one target row per input sample")
+    var y_1d = False
+    if labels:
+        if n_out < 2:
+            raise Error("model fit: cross_entropy needs at least two outputs")
+        var last = plan.kinds[plan.n - 1]
+        if last == LAYER_SOFTMAX or last == LAYER_SIGMOID:
+            raise Error("model fit: cross_entropy and bce_with_logits take logits; remove the final "
+                        + "Softmax or Sigmoid layer")
+    else:
+        var y_ndim = Int(w[_FW_Y_NDIM]) if o[1] > _FW_Y_NDIM else 0
+        y_1d = (y_ndim == 1) if y_ndim > 0 else (y.cols == 1)
+        if y.cols != n_out:
+            raise Error("ValueError: y has " + String(y.cols) + " outputs but the model has " + String(n_out))
+    var class_dtype = y.dtype & 255
+    var classes = List[UInt8](length=n * yd.itemsize if labels else 0, fill=0)
+    var params = List[UInt8]()
+    var moment = List[UInt8]()
+    var variance = List[UInt8]()
+    var curve = List[Float64]()
+    var steps = 0
+    var k = seq_wide_fit(slot[].wide, plan, cfg, xd, yd, labels, Int(classes.unsafe_ptr()), params, moment, variance,
+                         curve, steps)
+    _ = classes.unsafe_ptr()
+    # the fitted fields (`_fitted`'s, the float32 lists empty but the curve and the training-state words, which the
+    # checkpoint writes)
+    var n_iter = len(curve)
+    var curve32 = List[Float32](capacity=n_iter)
+    for e in range(n_iter):  # driver-loop: over the epochs' curve words
+        curve32.append(Float32(curve[e]))
+    var state = List[Int64](length=FIT_STATE_WORDS, fill=0)
+    state[FS_VALID] = 1
+    state[FS_EPOCH] = Int64(n_iter)
+    state[FS_STEP] = Int64(steps)
+    state[FS_OPT] = Int64(opt)
+    state[FS_NPARAMS] = Int64(plan.NP)
+    state[FS_SEED_LO] = Int64(seed_lo)
+    state[FS_SEED_HI] = Int64(seed_hi)
+    slot[].w_params = params^
+    slot[].w_moment = moment^
+    slot[].w_variance = variance^
+    slot[].w_curve = curve^
+    slot[].params = List[Float32]()
+    slot[].moment = List[Float32]()
+    slot[].variance = List[Float32]()
+    slot[].third = List[Float32]()
+    slot[].fit_state = state^
+    slot[].curve = curve32^
+    slot[].has_params = True
+    slot[].n_iter = n_iter
+    slot[].sample = sample^
+    slot[].ranked = ranked
+    slot[].n_features = d
+    slot[].n_outputs = n_out
+    slot[].fit_loss = loss
+    slot[].target = 1 if labels else 0
+    slot[].batch = batch
+    slot[].shuffle = shuffle
+    slot[].y_1d = y_1d
+    slot[].imported = False
+    slot[].token = seq_resident_token()
+    slot[].fitted = True
+    if labels:
+        classes.resize(k * yd.itemsize, 0)
+        slot[].class_count = k
+        slot[].class_dtype = class_dtype
+    else:
+        slot[].class_count = 0
+    slot[].classes = classes^
+    slot[].epochs_run = n_iter
+    slot[].best_epoch = -1
+    slot[].val_curve = List[Float32]()
+    slot[].loop = fit_loop_words()
+    slot[].scalars = [Float64(n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count), Float64(n_iter), -1.0]
+
+
+def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
+    """predict / predict_proba of a float64 / float16 model: `_predict`'s refusals in its order, then
+    sequence/seq_wide.mojo `seq_wide_predict` into the caller's buffer (the model's dtype; a classifier's labels in
+    classes_' dtype)."""
+    var o = _options(call)
+    if o[1] > 0 and _F64P(unsafe_from_address=o[0])[0] != 0.0 and slot[].wide == WIDE_F64:
+        raise Error("ValueError: predict(dtype='float16') is a float32 model's float16 autocast; this model is "
+            + "float64 and predicts in float64 (call .to(dtype='float16') for a float16 model)")
+    var loss = slot[].fit_loss if slot[].has_params else -1
+    var transform = WIDE_OUT_RAW
+    var width = slot[].n_outputs
+    var labels = False
+    if proba:
+        if loss != SEQ_LOSS_CROSS_ENTROPY:
+            raise Error("ValueError: predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits")
+        transform = WIDE_OUT_PROBA
+    elif _classifying(loss):
+        transform = WIDE_OUT_LABELS
+        width = 1
+        labels = True
+    if not slot[].has_params:
+        raise Error("ValueError: call fit before predict")
+    ref x = call[].x
+    _dims_into(x, slot[].s_dims)
+    _sample_check(slot, slot[].s_dims)
+    if x.cols != slot[].n_features:
+        raise Error("ValueError: X has a different feature count from the fitted model")
+    var n = x.rows
+    ref dst = call[].dst
+    if dst.rows != n or (dst.cols != width and not (labels and dst.cols == 1)):
+        raise Error("ValueError: the Sequential output buffer holds " + String(width) + " values per row of X")
+    if seq_array(call, 0).given() or seq_array(call, 1).given():
+        raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(slot[].wide) + "').predict: lengths and graph "
+            + "are available for float32 models (call .to(dtype='float32') first)")
+    var item = 0
+    if labels:
+        if (dst.dtype & 255) != slot[].class_dtype:
+            raise Error("TypeError: a Sequential classifier writes its labels in the dtype of classes_ (code "
+                + String(slot[].class_dtype) + ")")
+        item = member_dtype_bytes(slot[].class_dtype)
+    elif (dst.dtype & 255) != slot[].wide:
+        raise Error("TypeError: a " + wide_dtype_name(slot[].wide) + " Sequential writes "
+            + wide_dtype_name(slot[].wide) + " outputs")
+    _fitted_program(slot)
+    var plan = _wide_plan(slot)
+    seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item, dst.data)
+    _ = slot[].w_params.unsafe_ptr()
+
+
+def _wide_outputs(slot: _SlotP, call: _CallP) raises:
+    """OUTPUTS of a float64 / float16 model: `_outputs`, the outputs in the model's dtype (labels keep classes_')."""
+    _outputs(slot, call)
+    var asked = call[].flags & 255
+    if asked == MEMBER_OP_PREDICT_PROBA or (asked == MEMBER_OP_PREDICT and not _classifying(slot[].fit_loss)):
+        call[].out_dtype = slot[].wide
+
+
+def _wide_export(slot: _SlotP, call: _CallP) raises:
+    """EXPORT of a float64 / float16 model: params_, optimizer_m_ and optimizer_v_ in the model's dtype, loss_curve_
+    in float64; every other block as `_export`."""
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and block >= 0 and block < _BLOCKS:
+        block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
+    var wide_block = block == _BLOCK_PARAMS or block == _BLOCK_M or block == _BLOCK_V or block == _BLOCK_CURVE
+    if not wide_block or not slot[].has_params:
+        _export(slot, call)
+        return
+    var item = wide_item(slot[].wide)
+    if block == _BLOCK_PARAMS:
+        call[].dst = MemberMatrix(Int(slot[].w_params.unsafe_ptr()), 1, len(slot[].w_params) // item, slot[].wide)
+    elif block == _BLOCK_M:
+        call[].dst = MemberMatrix(Int(slot[].w_moment.unsafe_ptr()), 1, len(slot[].w_moment) // item, slot[].wide)
+    elif block == _BLOCK_V:
+        call[].dst = MemberMatrix(Int(slot[].w_variance.unsafe_ptr()), 1, len(slot[].w_variance) // item,
+                                  slot[].wide)
+    else:
+        call[].dst = MemberMatrix(Int(slot[].w_curve.unsafe_ptr()), 1, len(slot[].w_curve), MEMBER_F64)
+    call[].block = block
+    call[].out_cols = _BLOCKS
+
+
+def _wide_operation(slot: _SlotP, call: _CallP, operation: Int) raises:
+    """A member operation of a float64 / float16 model (no training session: nothing to settle)."""
+    if operation == MEMBER_OP_FIT:
+        _wide_fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT:
+        _wide_predict(slot, call, False)
+    elif operation == MEMBER_OP_PREDICT_PROBA:
+        _wide_predict(slot, call, True)
+    elif operation == MEMBER_OP_OUTPUTS:
+        _wide_outputs(slot, call)
+    elif operation == MEMBER_OP_EXPORT:
+        _wide_export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
+    else:
+        member_unsupported(_NAME, operation)
+
+
+def _wide_back(slot: _SlotP, dtype: Int):
+    """The wide model's float32 lists emptied again after its checkpoint was built from their float32 rounding."""
+    slot[].params = List[Float32]()
+    slot[].moment = List[Float32]()
+    slot[].variance = List[Float32]()
+    slot[].wide = dtype
+
+
+def _wide_checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
+    """The checkpoint of a float64 / float16 model: the float32 builder over the parameters (and optimizer buffers)
+    rounded to float32 once, so the file is a float32 checkpoint as well, then the wide record with the model's own
+    words (autograd/model_checkpoint.mojo SEQ_WIDE_MARK). Once per save."""
+    var dtype = slot[].wide
+    var item = wide_item(dtype)
+    var n = len(slot[].w_params) // item
+    var p32 = List[Float32](length=n, fill=0.0)
+    seq_wide_convert(Int(slot[].w_params.unsafe_ptr()), dtype, Int(p32.unsafe_ptr()), MEMBER_F32, n)
+    var m32 = List[Float32](length=n, fill=0.0)
+    var v32 = List[Float32](length=n, fill=0.0)
+    if len(slot[].w_moment) == len(slot[].w_params) and len(slot[].w_variance) == len(slot[].w_params):
+        seq_wide_convert(Int(slot[].w_moment.unsafe_ptr()), dtype, Int(m32.unsafe_ptr()), MEMBER_F32, n)
+        seq_wide_convert(Int(slot[].w_variance.unsafe_ptr()), dtype, Int(v32.unsafe_ptr()), MEMBER_F32, n)
+    slot[].params = p32^
+    slot[].moment = m32^
+    slot[].variance = v32^
+    slot[].wide = MEMBER_F32
+    try:
+        var ck = _checkpoint(slot, export)
+        _wide_back(slot, dtype)
+        model_checkpoint_wide_append(ck, dtype, slot[].w_params, slot[].w_moment, slot[].w_variance, slot[].w_curve,
+                                     export)
+        return ck^
+    except error:
+        _wide_back(slot, dtype)
+        raise error^
+
+
 def _sequential_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -3292,6 +3796,10 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
         if (call[].flags & MEMBER_VALUES_GIVEN) == 0:
             _settle(slot, _entry(call))
         _transform(slot, call)
+        return 0
+    if slot[].wide != MEMBER_F32:
+        # lane seq-dtypes: a float64 / float16 model (one Int compare a call for every model; it holds no session)
+        _wide_operation(slot, call, operation)
         return 0
     _settle(slot, _entry(call))
     if operation == MEMBER_OP_FIT:
