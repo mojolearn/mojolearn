@@ -635,7 +635,7 @@ def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 def _jl_min_dim(a: _IntP, f: _F64P) raises -> Int:
     """`jl_c` (bindings/jl_native_pack.mojo:58-97, bindings/jl_scalar_pyapi_unpack.mojo:99-140): eps, then n_samples,
     then the bound (`jl_bound`, the one copy) truncated as Python's int() of it, with int()'s refusals of NaN and
-    infinity; written into out0 as a float64 word."""
+    infinity; written into out0 as an int64 word."""
     var eps = f[0]
     var n = f[1]
     if not (eps > 0.0 and eps < 1.0):
@@ -647,11 +647,15 @@ def _jl_min_dim(a: _IntP, f: _F64P) raises -> Int:
         raise Error("ValueError: cannot convert float NaN to integer")
     if bound - bound != 0.0:
         raise Error("OverflowError: cannot convert float infinity to integer")
-    # a double of magnitude 2**52 or more is already whole; below, int() truncates toward zero
-    var whole = Float64(Int(bound)) if (bound < 4503599627370496.0 and bound > -4503599627370496.0) else bound
+    # Python's int() of the bound (lane leftovers-b, wiring-core G02 W10: the answer is an int64 word, Python's int):
+    # a double of magnitude 2**52 or more is already whole; below, int() truncates toward zero. A bound past int64
+    # (origin/main answered Python's big int) is refused in Python's words for that conversion.
+    if not (bound < 9223372036854775808.0 and bound >= -9223372036854775808.0):
+        raise Error("OverflowError: Python int too large to convert to C long")
+    var whole = Int64(Int(bound))
     if a[_A_OUT0] == 0:
         raise Error("RuntimeError: decomposition functions entry: no frame word for the bound")
-    _F64P(unsafe_from_address=a[_A_OUT0])[] = whole
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[_A_OUT0])[] = whole
     return 0
 
 
