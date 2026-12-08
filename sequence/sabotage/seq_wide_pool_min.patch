@@ -1,12 +1,12 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -913,7 +913,7 @@
+@@ -933,7 +933,7 @@
      for y in range(max(y0, 0), min(y1, H)):
          for x in range(max(x0, 0), min(x1, W)):
              var v = _lds[S, A](a.p0, (plane + y) * W + x)
--            if at < 0 or (best == best and (v > best or v != v)):
-+            if at < 0 or (best == best and (v < best or v != v)):  # SABOTAGE faults-seq-wide-pool-min (lane seq-dtypes2, 2026-12-07): the max pool keeps the minimum, both columns
+-            if at < 0 or v > best or v != v:
++            if at < 0 or v < best or v != v:  # SABOTAGE faults-seq-wide-pool-min (lane seq-dtypes2, 2026-12-07): the max pool keeps the minimum, both columns
                  best = v
                  at = y * W + x
      return (at, best)

@@ -28,6 +28,12 @@ from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, tanh64, WIDE_F64, WIDE_F16, WIDE_OUT_RAW,
     WIDE_LOSS_MSE, WIDE_OPT_SGD, WideData, WideState,
 )
+# lane audit-wide: the embedding backward's runs, the binary64 schedules, the momentum's decimal, the session
+from sequence.seq_wide import (
+    seq_wide_step, WIDE_PART_GRADS, WIDE_PART_STEP, _base_epoch_lr, _step_rate64, _dec64, seq_wide_session_open,
+    seq_wide_session_unpin, seq_wide_session_settle, wide_item,
+)
+from autograd.nn_optim import NN_SCHED_COSINE, NN_SCHED_LINEAR_WARMUP, NN_SCHED_ONE_CYCLE
 from std.math import exp, tanh
 
 
@@ -313,6 +319,134 @@ def test_seq_wide_fit_descends() raises:
     assert_equal(len(curve16), 10)
     assert_true(curve16[9] < curve16[0], "float16 sgd did not lower the loss: " + String(curve16[0]) + " -> "
                 + String(curve16[9]))
+
+
+# ---------------------------------------------------------------- lane audit-wide
+#
+#   embedding gradient  embedding(3 rows of 1), flatten, linear(2 -> 1) w (1, 2), b 0; table (0, 0.5, 0); ids (1, 1),
+#                       y 0, mse: out = 0.5 + 1 = 1.5, dL/dout = 2 * 1.5 = 3; the table's row 1 gathers both positions'
+#                       gradients 3 * 1 + 3 * 2 = 9 (rows 0 and 2: 0), dW = 3 * (0.5, 0.5) = (1.5, 1.5), db = 3: the
+#                       gradient vector (0, 9, 0, 1.5, 1.5, 3), exact in float64
+#   schedules (binary64) cosine T_max 2, eta 0, lr 1: epoch 1 is 0 + 1 (1 + cos(pi / 2)) / 2 = 0.5 (cos(pi / 2) is
+#                       below half an ulp of 1), epoch 2 is 0 (cos(pi) = -1 exactly); linear_warmup (warmup 4, total
+#                       10) of lr 0.1 at step 2 is 0.1 * 2 / 4 = 0.05 (a power-of-two scaling of 0.1's word), 0 from
+#                       step 10 on; one_cycle (cosine) total 10, pct 0.3: torch step 2 ends phase 1 (3 - 1 = 2): pct 1,
+#                       the rate is max_lr = 1 exactly (cos(pi) + 1 = 0)
+#   momentum's decimal  the float32 words of 0.1 and 0.01 give the binary64 0.1 and 0.01
+#   session             two sgd steps on a held session give the parameter words two steps without one give
+
+
+def test_seq_wide_embedding_grads_by_hand() raises:
+    comptime if TARGET_COLUMN != COLUMN_APPLE:
+        var lin3: List[Int] = [1, 1, 1]
+        var rows: List[List[Int]] = [[39, 3, 1], [11], lin3]
+        var plan = _v2([2], rows, [0.0, 0.0, 0.0], WIDE_F64)
+        var p: List[Float64] = [0.0, 0.5, 0.0, 1.0, 2.0, 0.0]
+        var ids: List[Float32] = [1.0, 1.0]
+        var y: List[Float32] = [0.0]
+        var st = WideState()
+        st.params = List[UInt8](length=8 * len(p), fill=0)
+        unsafe_memcpy(dest=st.params.unsafe_ptr(), src=p.unsafe_ptr().bitcast[UInt8](), count=8 * len(p))
+        var cfg = WideConfig()
+        cfg.given_params = True
+        var g = List[UInt8]()
+        var losses = List[Float64]()
+        seq_wide_step(WIDE_F64, plan, cfg, WIDE_PART_GRADS, CastIn.f32_c(Int(ids.unsafe_ptr()), 1, 2),
+                      CastIn.f32_c(Int(y.unsafe_ptr()), 1, 1), List[Int32](), 1, 1, st, 0, g, losses, 0)
+        assert_equal(losses[0], 2.25)
+        var gp = g.unsafe_ptr().bitcast[Float64]()
+        var want: List[Float64] = [0.0, 9.0, 0.0, 1.5, 1.5, 3.0]
+        for k in range(len(want)):
+            assert_equal(gp[k], want[k])
+        _ = g.unsafe_ptr()
+        _ = ids.unsafe_ptr()
+        _ = y.unsafe_ptr()
+        _ = p.unsafe_ptr()
+
+
+def test_seq_wide_schedules64() raises:
+    var cfg = WideConfig()
+    cfg.sched = NN_SCHED_COSINE
+    cfg.sched_args[0] = 2.0  # T_max
+    cfg.sched_args[1] = 0.0  # eta_min
+    assert_equal(_base_epoch_lr(cfg, 1.0, 0), 1.0)
+    assert_equal(_base_epoch_lr(cfg, 1.0, 1), 0.5)
+    assert_equal(_base_epoch_lr(cfg, 1.0, 2), 0.0)
+    var warm = List[Float64](length=8, fill=0.0)
+    warm[0] = 4.0   # warmup
+    warm[1] = 10.0  # total
+    assert_equal(_step_rate64(NN_SCHED_LINEAR_WARMUP, 0.1, warm, 2), 0.05)
+    assert_equal(_step_rate64(NN_SCHED_LINEAR_WARMUP, 0.1, warm, 10), 0.0)
+    var oc = List[Float64](length=8, fill=0.0)
+    oc[0] = 10.0     # total_steps
+    oc[1] = 0.3      # pct_start
+    oc[2] = 25.0     # div_factor
+    oc[3] = 10000.0  # final_div_factor
+    assert_equal(_step_rate64(NN_SCHED_ONE_CYCLE, 1.0, oc, 3), 1.0)
+    assert_equal(_dec64(Float32(0.1)), 0.1)
+    assert_equal(_dec64(Float32(0.01)), 0.01)
+
+
+def _session_steps(dtype: Int, held: Bool) raises -> List[UInt8]:
+    """Two sgd steps (train_steps of 2 batches of 2) of the linear(3 -> 1) model from w (0.5, -0.25, 2), b 0.125, on
+    a held session (`held`) or on the call's own buffers; the parameter words after."""
+    var x: List[Float32] = [1.0, 2.0, 3.0, -1.0, 0.5, 4.0, 0.0, 1.0, -2.0, 2.0, 0.0, 1.0]
+    var y: List[Float32] = [1.0, -1.0, 0.5, 2.0]
+    var w: List[Float64] = [0.5, -0.25, 2.0, 0.125]
+    var item = wide_item(dtype)
+    var p = List[UInt8](length=4 * item, fill=0)
+    if dtype == WIDE_F64:
+        unsafe_memcpy(dest=p.unsafe_ptr(), src=w.unsafe_ptr().bitcast[UInt8](), count=32)
+    else:
+        var h: List[Float16] = [0.5, -0.25, 2.0, 0.125]
+        unsafe_memcpy(dest=p.unsafe_ptr(), src=h.unsafe_ptr().bitcast[UInt8](), count=8)
+    var cfg = WideConfig()
+    cfg.loss = WIDE_LOSS_MSE
+    cfg.opt = WIDE_OPT_SGD
+    cfg.lr = 0.05
+    cfg.given_params = True
+    var st = WideState()
+    var g = List[UInt8]()
+    var losses = List[Float64]()
+    var owner = 7340033
+    var out = List[UInt8](length=4 * item, fill=0)
+    if held:
+        var zeros = List[UInt8](length=4 * item, fill=0)
+        var r = seq_wide_session_open(owner, 4, dtype, Int(p.unsafe_ptr()), Int(zeros.unsafe_ptr()),
+                                      Int(zeros.unsafe_ptr()), Int(zeros.unsafe_ptr()))
+        assert_true(r[1] != 0, "the session store refused a four-word session")
+        seq_wide_step(dtype, _plan(dtype), cfg, WIDE_PART_STEP, CastIn.f32_c(Int(x.unsafe_ptr()), 4, 3),
+                      CastIn.f32_c(Int(y.unsafe_ptr()), 4, 1), List[Int32](), 2, 2, st, 0, g, losses, 0, r[1])
+        seq_wide_session_unpin(owner)
+        var m = List[UInt8](length=4 * item, fill=0)
+        seq_wide_session_settle(owner, r[0], 4, dtype, Int(out.unsafe_ptr()), Int(m.unsafe_ptr()), Int(m.unsafe_ptr()),
+                                Int(m.unsafe_ptr()))
+        _ = zeros.unsafe_ptr()
+        _ = m.unsafe_ptr()
+    else:
+        st.params = p.copy()
+        seq_wide_step(dtype, _plan(dtype), cfg, WIDE_PART_STEP, CastIn.f32_c(Int(x.unsafe_ptr()), 4, 3),
+                      CastIn.f32_c(Int(y.unsafe_ptr()), 4, 1), List[Int32](), 2, 2, st, 0, g, losses, 0)
+        out = st.params.copy()
+    assert_equal(len(losses), 2)
+    assert_equal(st.steps, 2)
+    _ = x.unsafe_ptr()
+    _ = y.unsafe_ptr()
+    _ = w.unsafe_ptr()
+    _ = p.unsafe_ptr()
+    return out^
+
+
+def test_seq_wide_session_same_words() raises:
+    comptime if TARGET_COLUMN != COLUMN_APPLE:
+        var a = _session_steps(WIDE_F64, False)
+        var b = _session_steps(WIDE_F64, True)
+        for k in range(len(a)):
+            assert_equal(a[k], b[k])
+    var a16 = _session_steps(WIDE_F16, False)
+    var b16 = _session_steps(WIDE_F16, True)
+    for k in range(len(a16)):
+        assert_equal(a16[k], b16[k])
 
 
 def main() raises:
