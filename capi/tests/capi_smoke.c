@@ -1221,8 +1221,11 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
         c.y_rows = f->rows;
         c.y_cols = 1;
     }
-    if ((inputs & MOJOLEARN_INPUT_NO_X) && (inputs & MOJOLEARN_INPUT_Y_CODES)) {
-        /* a label-only transformer (LabelEncoder, LabelBinarizer): y alone, no X (audit-p3-m-prep SHARED NEED 8) */
+    if ((inputs & MOJOLEARN_INPUT_NO_X) && !(inputs & MOJOLEARN_INPUT_X) && (inputs & MOJOLEARN_INPUT_Y_CODES)) {
+        /* a label-only transformer (LabelEncoder, LabelBinarizer): y alone, no X (audit-p3-m-prep SHARED NEED 8).
+           lane rt-seq: a fit with an OPTIONAL X ("X:F32[n,t,f]?" sets NO_X beside X: the recurrent classifiers, whose
+           fit(source=) takes no X) keeps the fixture's X, as Python's RNNClassifier.fit(X, y) takes it; NO_X alone
+           sent the classifiers an X-less fit ("reads X as a dense host float32 view") */
         c.x = NULL;
         c.x_rows = 0;
         c.x_cols = 0;

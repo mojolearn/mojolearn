@@ -1568,6 +1568,7 @@ def _named_fields(v: LmCall, var named: List[CausalNamed]) raises:
     for i in range(len(named)):  # driver-loop: over the model's tensors (one field each)
         ref t = named[i]
         v.put(_words_field(t.name.copy(), MEMBER_F32, t.shape.copy(), Int(t.data.unsafe_ptr()), 4 * len(t.data)))
+    _ = len(named)  # lane rt-seq: the tensors are read by address in the loop: alive past the last copy
 
 
 def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
@@ -1627,6 +1628,10 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var out = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
         var shape: List[Int] = [b, l + wrote]
         v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()), 4 * len(out)))
+        # lane rt-seq: `out` named again AFTER the copy (AGENTS.md part 6: Mojo frees a local at its last named use; the
+        # argument `len(out)` was that use, so the list could be freed before `_words_field` copied it: smoke
+        # cfcc7709c5 p3lm3 "CausalLM.generate: the prompt changed", the first ids read from a freed block)
+        _ = len(out)
         return
     if query == LM_M_GENERATE_TEXT or query == LM_M_STREAM_TEXT:
         # generate_text / stream_text(text, max_new_tokens, *, tokenizer, ...) (:4132-4186): the text encoded with
@@ -1747,6 +1752,7 @@ def _stream_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if s[].tokenizer == 0:
             var shape: List[Int] = [b, wrote]
             v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(ids.unsafe_ptr()), 4 * len(ids)))
+            _ = len(ids)  # lane rt-seq: alive past the copy (GenerationStream.read differed from generate)
             return
         var tok_slot = _kind_slot(s[].tokenizer, LM_CAUSAL_KIND_TOKENIZER, String("the stream's tokenizer"))
         var tok = _TokPtr(unsafe_from_address=tok_slot[].heap)
@@ -1845,6 +1851,7 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var out = hf_tok_decode_bytes(t[], _ids_array(v, 0))
         var shape: List[Int] = [len(out)]
         v.put(_words_field(String("data"), MEMBER_U8, shape^, Int(out.unsafe_ptr()), len(out)))
+        _ = len(out)  # lane rt-seq: alive past the copy (the generate fix's rule)
         return
     if query == LM_T_PRETOKENIZE:
         var data = _bytes_input(v, 0, 0)

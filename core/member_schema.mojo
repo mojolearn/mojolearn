@@ -941,9 +941,12 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             and not _takes_estimators(p) and p.reads != SCHEMA_PARAM_GRID
             # nn2b2 W3 (lane integ2): an "ignored" param whose ESTIMATOR_LIST kind text is "" takes a list of states
             # as it is (Sequential.compile's param_groups: ParamGroup handles the member reads from the finals)
-            and not (p.reads == SCHEMA_IGNORED and value.kind == SCHEMA_VALUE_ESTIMATOR_LIST
-                     and len(p.kind_texts) > SCHEMA_VALUE_ESTIMATOR_LIST
-                     and p.kind_texts[SCHEMA_VALUE_ESTIMATOR_LIST].byte_length() == 0)):
+            # lane rt-seq: the same for ONE state (an ESTIMATOR) given to an "ignored" param whose ESTIMATOR kind text is
+            # "": SmallByteLanguageModelTrainer / its inference's shape=ByteLanguageModelConfig(...), read by the
+            # data_schedule hook through the handle's spec words (core/schema/lm_byte.json shape note); it was refused
+            # "shape=... is an estimator, which shape does not take" (smoke cfcc7709c5 p3lm2)
+            and not (p.reads == SCHEMA_IGNORED and value.kind < len(p.kind_texts)
+                     and p.kind_texts[value.kind].byte_length() == 0)):
         # a nested estimator given to a parameter that reads none (ABI 9, lane R1 READER-3): refused in words when
         # the table gives the kind no text of its own, never read as a number (its `number` is 0)
         _ = _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + "={repr} is an estimator, which "
@@ -1172,6 +1175,13 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                 _dict_pack(p, value, sink)
             elif p.forms[i].accept == SCHEMA_ACCEPT_SPELLING:
                 _put(e, p, sink, code, _int64_of(code))
+            elif (value.kind == SCHEMA_VALUE_TEXT and p.pack == SCHEMA_PACK_COUNT_TAIL
+                  and p.forms[i].accept == SCHEMA_ACCEPT_TEXT):
+                # lane rt-seq: a TEXT form that writes no words of its own (BpeTokenizer ranks_file: forms none ->
+                # word 1 = -1, text -> nothing) packs the text by the param's count_tail, as the form with words does
+                # below; it fell to the number branch and wrote a count of 0 ("BpeTokenizer needs a vocabulary" for a
+                # given path, smoke cfcc7709c5 p3lm1). One compare chain per TEXT value of a union
+                _text_tail(p, value, sink)
             elif value.kind == SCHEMA_VALUE_NONE:
                 _put(e, p, sink, p.none_number, _int64_of(p.none_number))
             else:
@@ -2212,6 +2222,7 @@ def _missing(e: SchemaEstimator, given: List[Int]) raises:
         # called after NEW), so its absence among the named values is not a missing argument (SGD(lr=0.5) through
         # mojolearn_estimator_new_named then bind_params was refused "SGD.__init__() missing ... 'params'"; Python's
         # own signature refuses SGD() before any C call)
+        # (lane rt-seq found the same cause from CausalLMState(...) made by name then load_layers: p3lm3c)
         if (e.params[j].required and given[j] < 0 and e.params[j].reads != SCHEMA_PARAM_GRID
                 and e.params[j].reads != SCHEMA_NAMED_ARRAYS):
             raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '"
