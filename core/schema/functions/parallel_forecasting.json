@@ -4,6 +4,7 @@
   "functions": [
     {
       "name": "predict_arima", "python": "bindings/mojolearn/parallel_forecasting.py predict_arima",
+      "cost_allow": "the made ARIMA's maxiter 1000 is its L-BFGS ceiling, stopped by its own gradient tolerance (as ARIMA's lane)",
       "doc": "Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.",
       "signature": ["estimator", "start", "end", "*", "exog", "devices", "series_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -29,6 +30,7 @@
     },
     {
       "name": "forecast_arima", "python": "bindings/mojolearn/parallel_forecasting.py forecast_arima",
+      "cost_allow": "the made ARIMA's maxiter 1000 is its L-BFGS ceiling, stopped by its own gradient tolerance (as ARIMA's lane); steps 3 is the forecast horizon",
       "doc": "Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.",
       "signature": ["estimator", "steps", "*", "exog", "devices", "series_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

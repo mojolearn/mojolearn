@@ -78,11 +78,66 @@ def test_schema_defaults_marks_a_stopping_rule(tmp_path):
     path.write_text('{"estimators": [{"name": "A", "params": [{"name": "max_iter", "default": 300}, '
                     '{"name": "tol", "default": 0.001}]}, {"name": "B", "params": [{"name": "n_estimators", '
                     '"default": 100}]}], "module": "fam", "functions": [{"name": "f", "params": []}]}')
-    family, estimators, functions = m.schema_defaults(str(path))
+    family, estimators, functions, allow = m.schema_defaults(str(path))
     assert family == "fam"
     assert estimators["A"][m.STOPPED] is True and estimators["A"]["max_iter"] == 300
     assert m.STOPPED not in estimators["B"]
     assert functions == {"fam.f": {}}
+    assert allow == {}
+
+
+def test_allowances_are_read_from_every_place(tmp_path):
+    m = _load()
+    path = tmp_path / "fam.json"
+    path.write_text('{"module": "fam", "estimators": [{"name": "A", "cost_allow": "why A", "params": []}, '
+                    '{"name": "B", "conformance_verify": {"cost_allow": "why B"}, "params": []}], '
+                    '"lanes": [{"lane": "graph.x", "cost_allow": "why x"}], '
+                    '"functions": [{"name": "f", "cost_allow": "why f", "params": []}, '
+                    '{"name": "g", "conformance": {"verify": {"cost_allow": "why g"}}, "params": []}]}')
+    allow = m.schema_defaults(str(path))[3]
+    assert allow == {"estimator:A": "why A", "estimator:B": "why B", "estimator:graph.x": "why x",
+                     "function:fam.f": "why f", "function:fam.g": "why g"}
+
+
+def test_an_allowed_lane_is_listed_not_flagged():
+    m = _load()
+    ctx = _ctx({"T": ("tsne", {"max_iter": 1000})})
+    ctx["allow"] = {"estimator:T": "both phases"}
+    row = m.score_lane(("estimator:T", "estimator", {"name": "T", "generic": _generic("T")}, ctx))
+    assert row["flags"] == []
+    assert row["allowed"] == "both phases" and set(row["allowed_flags"]) == {"default", "iterations"}
+
+
+def test_sampler_draws_add_and_explicit_ceilings_beside_eps_are_stopped():
+    m = _load()
+    e = _generic("S", [{"param": "num_warmup", "kind": "int", "value": 20},
+                       {"param": "num_samples", "kind": "int", "value": 20}])
+    row = m.score_lane(("estimator:S", "estimator", {"name": "S", "generic": e}, _ctx()))
+    assert row["iteration_product"] == 40 and row["flags"] == []
+    case = {"values": [{"key": "max_iter", "kind": "int", "integer": 200000}], "arrays": []}
+    row = m.score_lane(("function:p.c", "function", {"name": "p.c", "form": "case", "case": case},
+                        _ctx(fn_defaults={"p.c": ("functions/p", {"max_iter": 20000, "eps_abs": 1e-6,
+                                                                  m.STOPPED: True})})))
+    assert row["defaults_tol"] == [["max_iter", 200000]]
+    assert row["flags"] == []
+
+
+def test_read_times_from_the_smoke_and_the_evidence_document(tmp_path):
+    m = _load()
+    smoke = tmp_path / "smoke.txt"
+    smoke.write_text("capi_smoke: verify lane TSNE kind 0 outcome owed digest " + "a" * 64 + " expected - ms 12.500\n"
+                     "capi_smoke: verify lane metrics.r2_score kind 1 outcome matched digest - expected - ms 0.250\n"
+                     "capi_smoke: verify lane Old kind 0 outcome owed digest - expected -\n")
+    assert m.read_times(str(smoke)) == {"estimator:TSNE": 12.5, "function:metrics.r2_score": 0.25}
+    doc = tmp_path / "doc.json"
+    doc.write_text('{"cells": [{"lane": "TSNE", "kind": 0, "ns": 3000000}, {"lane": "f.g", "kind": 1, "ns": 1000}]}')
+    assert m.read_times(str(doc)) == {"estimator:TSNE": 3.0, "function:f.g": 0.001}
+    rows = [{"lane": "estimator:TSNE", "family": "tsne", "elements": 48, "iterations": {}, "folds": 1, "grid": 1,
+             "calls": 1, "score": 48, "flags": [], "arrays": []}]
+    lines = m.timed_lines(rows, {"estimator:TSNE": 3.0, "estimator:Gone": 9.0}, 5)
+    assert lines[0].strip().startswith("9.000 ms") and "not in this table" in lines[0]
+    assert "estimator:TSNE" in lines[1]
+    assert lines[-1].startswith("verify_fixture_cost --times: 2 timed lanes")
 
 
 def test_a_small_default_is_counted_not_flagged():

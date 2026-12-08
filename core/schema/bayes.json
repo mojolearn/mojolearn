@@ -326,7 +326,7 @@
     },
     {
       "name": "HMC", "kind": 7, "role": "spec", "python": "bindings/mojolearn/bayes.py",
-      "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.5], [0.5, 1.0]]}}, {"construct": {"num_steps": 5}, "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
+      "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.5], [0.5, 1.0]]}}, {"construct": {"num_steps": 2}, "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}, "cost_allow": "40 draws x 2 leapfrog steps: num_warmup 20 is the schedule's smallest warmup with a mass-matrix window (bayes/schedule.mojo `window_ends`: below 20 there is none), 20 draws feed the ESS diagnostics' arms, and 2 steps are the fewest for which bayes/sabotage/hmc_num_steps.patch (one step fewer) still leaves a middle step to drop"},
       "doc": "Hamiltonian Monte Carlo with a fixed number of leapfrog steps per iteration (a specification).",
       "signature": ["model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "trajectory_length", "num_steps"], "words": 10, "fixed": {"0": 7.0},
       "note": "Parameters in the door's check order (bindings/bayes_mcmc_door.mojo:359-381: step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, then num_steps, or trajectory_length when num_steps is None).",

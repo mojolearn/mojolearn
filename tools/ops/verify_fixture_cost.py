@@ -24,6 +24,13 @@ and flags a lane:
     python3 tools/ops/verify_fixture_cost.py                     every lane; summary line; rc 1 on a flag
     python3 tools/ops/verify_fixture_cost.py --since c85d1d7162  only lanes added or changed since that commit
     python3 tools/ops/verify_fixture_cost.py --top 10 --json out.json
+    python3 tools/ops/verify_fixture_cost.py --times smoke.log  rank by measured time (the C smoke's "verify lane ...
+                                                                ms <t>" lines, or verify --json's cells' "ns")
+
+A lane that must keep a count above the budget says why in its schema entry: "cost_allow": "<reason>" on the
+estimator or function entry, its conformance_verify / conformance.verify form, or its core/schema/verify_lanes.json
+lane; the tool lists it with its reason ("allowed ...") and does not flag it. A sampler's warmup and kept draws add
+(DRAW_PARAMS); a solver's ceiling beside a stopping rule (STOP_PARAMS) is bounded by the rule, stated or default.
 
 Parallel: the schema files (core/schema/*.json, core/schema/functions/*.json, the parameter defaults) are read and
 the lanes scored across every core (worker count from os.cpu_count(); a lane's scoring holds a few kilobytes).
@@ -32,6 +39,7 @@ import argparse
 import concurrent.futures
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +58,10 @@ ITERATION_PARAMS = frozenset((
     "n_chains", "n_particles", "n_bootstrap", "n_bootstraps", "n_resamples", "n_permutations", "n_repeats_sampling",
     "max_new_tokens", "n_generations", "generations", "maxiter", "max_evals", "n_trials", "n_sweeps", "sweeps",
     "burn_in", "n_burnin", "n_samples_mcmc", "num_samples", "num_warmup", "warmup"))
+#: a sampler's draws: warmup and kept draws run one after the other, so they ADD into one factor (num_warmup 20 and
+#: num_samples 20 are 40 iterations, not 400); every other iteration parameter multiplies
+DRAW_PARAMS = frozenset(("num_samples", "num_warmup", "warmup", "tune", "n_tune", "draws", "n_draws", "burn_in",
+                         "n_burnin", "n_samples_mcmc"))
 #: parameters that repeat a fit over splits (the score multiplies them)
 FOLD_PARAMS = frozenset(("cv", "n_splits", "folds", "n_folds", "n_repeats"))
 #: parameters that size a model (reported, not multiplied: the arrays already carry the data's size)
@@ -60,10 +72,12 @@ SIZE_PARAMS = frozenset((
 #: a solver's iteration CEILING (max_iter and its spellings): when its estimator or function also declares a stopping
 #: rule (STOP_PARAMS), the default is a bound the 12-row fixtures stop far below, and capping it under convergence would
 #: let a stop-rule fault arm escape; such a default is counted in the score (an upper bound) and listed in
-#: "defaults_tol", but not flagged
+#: "defaults_tol", but not flagged. The same holds for a ceiling a lane states explicitly (the portfolio CVaR cases'
+#: max_iter 200000 beside eps_abs / eps_rel 1e-6: the ADMM stops on eps, which portfolio/sabotage/cvar_eps_gpu.patch
+#: relies on)
 CEILING_PARAMS = frozenset(("max_iter", "max_iters", "max_iterations", "maxiter", "max_steps"))
 STOP_PARAMS = frozenset(("tol", "rtol", "ftol", "gtol", "xtol", "min_grad_norm", "n_iter_no_change",
-                         "max_no_improvement", "convergence_iter", "early_stopping"))
+                         "max_no_improvement", "convergence_iter", "early_stopping", "eps_abs", "eps_rel"))
 #: the marker `schema_defaults` sets in a defaults dict whose entry declares a stopping rule
 STOPPED = "__stopped__"
 #: the conformance skip kinds that leave an estimator with no lane (tools/ops/gen_verify_table.py SKIP_WHY)
@@ -85,16 +99,27 @@ def read_committed(rel, commit=None):
     return json.loads(out.stdout)
 
 
+def _allow(entry, nested):
+    """An entry's "cost_allow" reason (the entry's own key, else its verify form's), or ""."""
+    reason = entry.get("cost_allow") if isinstance(entry, dict) else None
+    if not reason and isinstance(nested, dict):
+        reason = nested.get("cost_allow")
+    return reason if isinstance(reason, str) and reason.strip() else ""
+
+
 def schema_defaults(path):
-    """One schema file's (family, {estimator name: {param: default}}, {function path: {param: default}}).
-    One unit of the parallel read."""
+    """One schema file's (family, {estimator name: {param: default}}, {function path: {param: default}},
+    {lane id: cost_allow reason}). One unit of the parallel read. A lane's ALLOWANCE (lane fixtures-fast round 2) is
+    "cost_allow": "<reason>" on the estimator or function entry, in its conformance_verify / conformance.verify form, or
+    on a core/schema/verify_lanes.json lane: the reason a lane keeps an iteration count above the budget."""
     try:
         doc = json.loads(Path(path).read_text())
     except (OSError, ValueError):
-        return Path(path).stem, {}, {}
+        return Path(path).stem, {}, {}, {}
     if not isinstance(doc, dict):
-        return Path(path).stem, {}, {}
+        return Path(path).stem, {}, {}, {}
     family = Path(path).stem
+    allow = {}
 
     def params(entry):
         found = {}
@@ -109,25 +134,41 @@ def schema_defaults(path):
     for e in doc.get("estimators") or []:
         if isinstance(e, dict) and isinstance(e.get("name"), str):
             estimators[e["name"]] = params(e)
+            reason = _allow(e, e.get("conformance_verify"))
+            if reason:
+                allow["estimator:" + e["name"]] = reason
+    for x in doc.get("lanes") or []:
+        if isinstance(x, dict) and isinstance(x.get("lane"), str) and _allow(x, None):
+            allow["estimator:" + x["lane"]] = _allow(x, None)
     functions = {}
     module = doc.get("module") or ""
+    if not isinstance(module, str):
+        module = ""
     for f in doc.get("functions") or []:
         if isinstance(f, dict) and isinstance(f.get("name"), str):
-            functions[(module + "." if module else "") + f["name"]] = params(f)
-    return family, estimators, functions
+            path = (module + "." if module else "") + f["name"]
+            functions[path] = params(f)
+            reason = _allow(f, (f.get("conformance") or {}).get("verify") if isinstance(f.get("conformance"), dict)
+                            else None)
+            if reason:
+                allow["function:" + path] = reason
+    return family, estimators, functions, allow
 
 
 def load_defaults(workers):
-    """{name: (family, {param: default})} over every schema file, read in parallel."""
+    """({name: (family, {param: default})} of the estimators, the same of the functions, {lane id: cost_allow
+    reason}) over every schema file, read in parallel."""
     paths = sorted(str(p) for p in list(SCHEMA.glob("*.json")) + list((SCHEMA / "functions").glob("*.json")))
-    estimators, functions = {}, {}
+    estimators, functions, allow = {}, {}, {}
     with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, min(workers, len(paths) or 1))) as pool:
-        for family, est, fns in pool.map(schema_defaults, paths, chunksize=4):
+        for family, est, fns, allowed in pool.map(schema_defaults, paths, chunksize=4):
             for name, d in est.items():
                 estimators.setdefault(name, (family, d))
             for name, d in fns.items():
                 functions.setdefault(name, ("functions/" + family, d))
-    return estimators, functions
+            for lane, reason in allowed.items():
+                allow.setdefault(lane, reason)
+    return estimators, functions, allow
 
 
 # ---- the lanes the table writes (the selection rules of tools/ops/gen_verify_table.py)
@@ -321,7 +362,21 @@ def defaults_for(cost, name, defaults, budget):
                 large.append((param, default))
         elif param in FOLD_PARAMS and default >= 2 and param not in cost.folds and float(default) == int(default):
             cost.folds[param] = int(default)
+    if defaults.get(STOPPED):
+        # a ceiling the lane states itself, beside a stopping rule: bounded by the rule as a default one is
+        known = {p for p, _x in cost.tol_bounded}
+        for param in sorted(CEILING_PARAMS & cost.given):
+            if cost.iterations.get(param, 0) > budget and param not in known:
+                cost.tol_bounded.append((param, cost.iterations[param]))
     return large
+
+
+def iteration_product(iterations, skip=()):
+    """The iteration factor of `iterations` ({param: count}) without the params in `skip`: a sampler's DRAW_PARAMS
+    add into one factor, every other parameter multiplies."""
+    draws = sum(v for p, v in iterations.items() if p in DRAW_PARAMS and p not in skip)
+    rest = _product(v for p, v in iterations.items() if p not in DRAW_PARAMS and p not in skip)
+    return rest * (draws if draws else 1)
 
 
 def score_lane(unit):
@@ -417,21 +472,27 @@ def score_lane(unit):
             default_large += [(m + "." + p, x) for p, x in defaults_for(cost, m, est_defaults.get(m, ("", {}))[1],
                                                                        ctx["iterations"])]
     elements = sum(n for _w, _t, n in cost.arrays)
-    iterations = _product(cost.iterations.values()) if cost.iterations else 1
+    iterations = iteration_product(cost.iterations)
     folds = _product(cost.folds.values()) if cost.folds else 1
     score = max(elements, 1) * iterations * folds * cost.grid
     flags = []
     if elements > ctx["elements"]:
         flags.append("elements")
     bounded = {p for p, _x in cost.tol_bounded}
-    fixed = _product(v for p, v in cost.iterations.items() if p not in bounded)
-    if fixed > ctx["iterations"]:
+    if iteration_product(cost.iterations, bounded) > ctx["iterations"]:
         flags.append("iterations")
     if cost.literals:
         flags.append("literal")
     if default_large:
         flags.append("default")
+    # lane fixtures-fast round 2: a lane whose schema entry says why it keeps its count ("cost_allow") is listed with
+    # its reason, not flagged
+    allowed = (ctx.get("allow") or {}).get(lane_id, "")
+    allowed_flags = []
+    if flags and allowed:
+        allowed_flags, flags = flags, []
     return {"lane": lane_id, "family": family, "arrays": [[w, t, n] for w, t, n in cost.arrays],
+            "allowed": allowed if allowed_flags else "", "allowed_flags": allowed_flags,
             "elements": elements, "iterations": dict(sorted(cost.iterations.items())), "iteration_product": iterations,
             "folds": folds, "grid": cost.grid, "sizes": {k: cost.sizes[k] for k in sorted(cost.sizes)},
             "calls": cost.calls, "score": score, "literals": [[w, n] for w, n in cost.literals],
@@ -449,13 +510,14 @@ def changed_lanes(specs_now, commit):
     return {lane for lane, _k, spec in specs_now if old.get(lane) != json.dumps(spec, sort_keys=True)}
 
 
-def rows_for(conformance, function_conformance, est_defaults, fn_defaults, args, workers, only=None):
+def rows_for(conformance, function_conformance, est_defaults, fn_defaults, args, workers, only=None, allow=None):
     """Every selected lane's row, scored across `workers` processes, in table order."""
     specs = estimator_lane_specs(conformance) + function_lane_specs(function_conformance)
     if only is not None:
         specs = [s for s in specs if s[0] in only]
     ctx = {"fixtures": conformance.get("fixtures") or {}, "est_defaults": est_defaults, "fn_defaults": fn_defaults,
-           "elements": args.elements, "iterations": args.iterations, "literal_bytes": args.literal_bytes}
+           "elements": args.elements, "iterations": args.iterations, "literal_bytes": args.literal_bytes,
+           "allow": allow or {}}
     units = [(lane, kind, spec, ctx) for lane, kind, spec in specs]
     if workers <= 1 or len(units) < 2:
         return [score_lane(u) for u in units]
@@ -468,9 +530,11 @@ def summary(rows):
     counts = {f: sum(1 for r in rows if f in r["flags"]) for f in ("elements", "iterations", "literal", "default")}
     top = max(rows, key=lambda r: r["score"]) if rows else None
     tol = sum(1 for r in rows if r.get("defaults_tol"))
+    allowed = sum(1 for r in rows if r.get("allowed"))
     return ("verify_fixture_cost: %d lanes, %d flagged (elements %d, iterations %d, literal %d, default %d), "
-            "%d with a stopped solver's ceiling at its default%s") % (
-        len(rows), len(flagged), counts["elements"], counts["iterations"], counts["literal"], counts["default"], tol,
+            "%d allowed by cost_allow, %d with a stopped solver's ceiling%s") % (
+        len(rows), len(flagged), counts["elements"], counts["iterations"], counts["literal"], counts["default"],
+        allowed, tol,
         ", costliest %s score %d" % (top["lane"], top["score"]) if top else "")
 
 
@@ -479,6 +543,49 @@ def row_line(r):
     return "%-60s %-22s elements %6d iter %-28s folds %d grid %d calls %2d score %d %s [%s]" % (
         r["lane"], r["family"], r["elements"], ",".join("%s=%d" % kv for kv in r["iterations"].items()) or "-",
         r["folds"], r["grid"], r["calls"], r["score"], ",".join(r["flags"]) or "ok", arrays)
+
+
+#: a timed lane line of the C smoke's verify part (capi/tests/smoke_verify.h; " ms <t>" since lane fixtures-fast round 2)
+TIMED_LINE = re.compile(r"capi_smoke: verify lane (\S+) kind (\d+) outcome \S+ digest \S+ expected \S+ ms ([0-9.]+)")
+
+
+def read_times(path):
+    """{lane id: milliseconds} from a verify report: the C smoke's output (its timed "verify lane" lines) or the
+    `verify --json` evidence document (its cells' "ns")."""
+    text = Path(path).read_text(errors="replace")
+    times = {}
+    stripped = text.lstrip()
+    if stripped.startswith("{"):
+        try:
+            doc = json.loads(stripped)
+        except ValueError:
+            doc = None
+        if isinstance(doc, dict):
+            for cell in doc.get("cells") or []:
+                if isinstance(cell, dict) and isinstance(cell.get("ns"), int) and isinstance(cell.get("lane"), str):
+                    prefix = "function:" if cell.get("kind") == 1 else "estimator:"
+                    times[prefix + cell["lane"]] = cell["ns"] / 1.0e6
+            return times
+    for name, kind, ms in TIMED_LINE.findall(text):
+        times[("function:" if kind == "1" else "estimator:") + name] = float(ms)
+    return times
+
+
+def timed_lines(rows, times, top):
+    """The `top` slowest lanes by measured time, each with its declared cost row; lanes of the report the table no
+    longer has are listed by time alone."""
+    by_lane = {r["lane"]: r for r in rows}
+    out = []
+    for lane, ms in sorted(times.items(), key=lambda kv: -kv[1])[:top]:
+        r = by_lane.get(lane)
+        if r is None:
+            out.append("%10.3f ms  %s (not in this table)" % (ms, lane))
+        else:
+            out.append("%10.3f ms  %s" % (ms, row_line(r)))
+    total = sum(times.values())
+    out.append("verify_fixture_cost --times: %d timed lanes, %.3f ms in all (each lane's own clock)" % (
+        len(times), total))
+    return out
 
 
 def main(argv=None):
@@ -490,19 +597,28 @@ def main(argv=None):
     ap.add_argument("--top", type=int, default=0, help="print the K costliest lanes (default: the flagged ones)")
     ap.add_argument("--json", default="", help="write every row to this file")
     ap.add_argument("--workers", type=int, default=0, help="processes (default: os.cpu_count())")
+    ap.add_argument("--times", default="", help="a verify report (the C smoke's output, or verify --json's document): "
+                                                "rank the lanes by their measured time")
     args = ap.parse_args(argv)
     workers = args.workers or os.cpu_count() or 1
     conformance = read_committed(CONFORMANCE)
     function_conformance = read_committed(FUNCTION_CONFORMANCE)
-    est_defaults, fn_defaults = load_defaults(workers)
+    est_defaults, fn_defaults, allow = load_defaults(workers)
     only = None
     if args.since:
         specs = estimator_lane_specs(conformance) + function_lane_specs(function_conformance)
         only = changed_lanes(specs, args.since)
-    rows = rows_for(conformance, function_conformance, est_defaults, fn_defaults, args, workers, only)
-    shown = sorted(rows, key=lambda r: -r["score"])[:args.top] if args.top else [r for r in rows if r["flags"]]
-    for r in shown:
-        print(row_line(r))
+    rows = rows_for(conformance, function_conformance, est_defaults, fn_defaults, args, workers, only, allow)
+    if args.times:
+        for line in timed_lines(rows, read_times(args.times), args.top or 20):
+            print(line)
+    else:
+        shown = sorted(rows, key=lambda r: -r["score"])[:args.top] if args.top else [r for r in rows if r["flags"]]
+        for r in shown:
+            print(row_line(r))
+    for r in rows:
+        if r.get("allowed"):
+            print("allowed %-50s [%s] %s" % (r["lane"], ",".join(r["allowed_flags"]), r["allowed"]))
     if args.json:
         Path(args.json).write_text(json.dumps(rows, indent=1) + "\n")
     print(summary(rows))
