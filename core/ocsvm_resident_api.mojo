@@ -3,6 +3,7 @@
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 comptime OCSVM_RESIDENT_ABI = "mojolearn.ocsvm.resident.v1"
 comptime OCSVM_RESIDENT_COUNT = 3
@@ -93,7 +94,14 @@ struct OcResidentAPI[K: OcResidentKernels](Defaultable, Movable):
     @staticmethod
     def entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-        return oc_resident_dispatch[Self.K](operation, aa, na, pp, np, ff, nf, result, context, sink)
+        # THE DEVICE-WORK LOCK (lane concurrency; core/device_work_lock.mojo): the run (operation 2) is device work,
+        # held for every caller (the door's route passes no work address); the two metadata reads take nothing
+        if operation != 2:
+            return oc_resident_dispatch[Self.K](operation, aa, na, pp, np, ff, nf, result, context, sink)
+        var hold = DeviceWorkHold(device_work_entry())
+        var status = oc_resident_dispatch[Self.K](operation, aa, na, pp, np, ff, nf, result, context, sink)
+        hold.give()
+        return status
 
     def __init__(out self):
         self.name = String(OCSVM_RESIDENT_ABI)

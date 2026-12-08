@@ -19,6 +19,7 @@ from std.memory import ArcPointer, alloc
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.state_registry import StateRegistry
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from transformer.native_session_group import NativeSessionGroup
 from core.shared_slot import SharedSlot
@@ -234,6 +235,17 @@ def _decode_pinned(pin: Int, kind: Int, count: Int, cached: Int, x: Int, y: Int)
 
 def causal_sessions_transformer_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                                    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane concurrency; core/device_work_lock.mojo): held around the body, for every caller.
+    A member call already holds it (one nested level: a load and an add per decode step); a door with no work address
+    and `CausalSessionHandles.__deinit__` (a close from a collector thread) reached it with no lock."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _causal_sessions_transformer_v1_body(op, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _causal_sessions_transformer_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                         result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
         if op == CAUSAL_SESSION_DECODE_PINNED or op == CAUSAL_SESSION_DECODE_UNPIN:
             # Hot-path audit 2026-11-13: read the caller's envelopes in place

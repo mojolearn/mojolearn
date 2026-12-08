@@ -28,6 +28,7 @@ from core.admitted_refusals import admitted_rows_range_refusal
 from core.device_store import _store_take_kernel, _store_grid, STORE_TPB
 from core.device_zero import enqueue_fill
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from x_decomp.cells import F32Ptr
@@ -144,7 +145,17 @@ def _xd_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
 
 def x_decomp_store_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                       context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The store's transport entry (module note)."""
+    """The store's transport entry (module note). THE DEVICE-WORK LOCK (lane concurrency; core/device_work_lock.mojo):
+    held around the body, for every caller (a member call nests one level; a door with no work address and a free
+    on another thread were unlocked; core/family_store_transport.mojo's rule)."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _x_decomp_store_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _x_decomp_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                            context: Int, sink: NativeDescriptorError) -> Int:
     try:
         xp_validate_call(operation, na, np, nf, result)
         var a = native_descriptor_words(aa, na)
