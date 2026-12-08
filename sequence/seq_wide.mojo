@@ -54,7 +54,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
 from checks.numerics import (
     ftz, identical_mul, identical_mul64, identical_div, identical_exp, identical_log, identical_sqrt, identical_tanh,
-    identical_sigmoid, identical_exp64, identical_log64, identical_pow64, identical_mul_add,
+    identical_sigmoid, identical_exp64, identical_log64, identical_pow64, identical_mul_add, identical_log1p,
 )
 from checks.mode_policy import ROW_VENDOR_MATH
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
@@ -75,6 +75,27 @@ from autograd.model import (
     LAYER_DROPOUT, LAYER_RESIDUAL, LAYER_RESHAPE, LAYER_FLATTEN,
 )
 from autograd.nn_activations import LAYER_IDENTITY
+# lane seq-dtypes2 (2026-12-07): the next layers (conv, pools, batch_norm, embedding, the activations, log_softmax,
+# the recurrent cells, multi-head attention and the containers), their descriptions' codes and tables
+from autograd.nn_activations import LAYER_LEAKY_RELU, LAYER_ELU
+from autograd.model import (
+    LAYER_CONV2D, LAYER_MAXPOOL2D, LAYER_AVGPOOL2D, LAYER_CONV1D, LAYER_MAXPOOL1D, LAYER_AVGPOOL1D,
+    LAYER_ADAPTIVE_AVGPOOL1D, LAYER_BRANCH, LAYER_CONCAT, CONCAT_UNUSED, SPEC2_ARGS, conv_groups,
+)
+from autograd.model_blocks import (
+    LAYER_SILU, LAYER_GELU, LAYER_SOFTPLUS, LAYER_MULTIPLY, LAYER_EMBEDDING, LAYER_RECURRENT, LAYER_BATCH_NORM,
+    LAYER_LOG_SOFTMAX, BLOCK_CELL_RNN, BLOCK_CELL_LSTM, BLOCK_CELL_GRU, BLOCK_INIT_S4D, bn_momentum, bn_state,
+    block_param_sizes, block_init_bounds,
+)
+from autograd.nn_conv_blocks import LAYER_CONV_TRANSPOSE1D, LAYER_CONV_TRANSPOSE2D, LAYER_ADAPTIVE_AVGPOOL2D
+from autograd.nn_attention import LAYER_NN_MHA, NN_MHA_BIAS, NN_MHA_CAUSAL, NN_MHA_KEY_PADDING, NN_MHA_SELF, nn_mha_kdim
+from autograd.nn_log_softmax import log_softmax_axis
+from autograd.import_ops import (
+    imp_unary_value, imp_unary_vjp_value, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTPLUS, IMP_SILU, IMP_LEAKY_RELU,
+    IMP_ELU,
+)
+from core.normal_dist_helpers_run import erfc64
+from core.tails64 import log1p64, expm1_64
 
 comptime BP = MutPointer[UInt8, MutUntrackedOrigin]
 
@@ -133,6 +154,46 @@ comptime W_TOTAL = 31        # one thread: loss = S(sum of i0 blocks p0 * f0); A
 comptime W_OPT = 32          # the optimizer step of element t (module note of `_opt_body`)
 comptime W_ARGMAX = 33       # int32 p1[t] = argmax of row t of p0 (i0 wide), first max wins
 comptime W_LABELS = 34       # bytes p2[t i0 ..] = classes p1[code p0[t] i0 ..]
+# lane seq-dtypes2: the next layers' bodies (module note of each in its `_*_body` below). Geometry words of the
+# convolutions and pools pack two 32-bit or four 16-bit fields in one integer (`_lo`, `_hi`, `_q`).
+comptime W_ACT2_FWD = 40     # p1[t] = activation i0 (gelu's approximate i1; f0 slope / alpha) of p0[t]
+comptime W_ACT2_BWD = 41     # p2[t] += its VJP at the layer's input p0[t] of the gradient p1[t]
+comptime W_SMAX_AX_FWD = 42  # (outer, inner) t: (log_)softmax along an axis of width i0, inner stride i1, i2 log
+comptime W_SMAX_AX_BWD = 43  # p2 += the VJP at the output p0 of the gradient p1 (the same words)
+comptime W_CONV_DIRECT = 44  # dst[b, d, p] = sum src[b, s, p S - P + k D] w(s, d, k) (+ bias): conv, conv_t's dx
+comptime W_CONV_ADJ = 45     # dst[b, d, q] = sum over (q + P - k D) / S of the same: conv's dx, conv_t
+comptime W_CONV_DW = 46      # dw[a, b_local, k] = sum A[n, a, p] B[n, b, p S - P + k D]: both kinds' weights
+comptime W_CHSUM = 47        # p1[c] = sum over (batch, rest) of p0 (Bn i2, C i0, rest i1): a channel's bias grad
+comptime W_POOL_FWD = 48     # max (first max, NaN wins), average (padding counted) or adaptive average windows
+comptime W_POOL_BWD = 49     # p2 += each window's share at the input element t
+comptime W_BN_STATS = 50     # channel t: batch mean and 1 / sqrt(var + eps) (train: running update), or running
+comptime W_BN_FWD = 51       # p3 = (x - mean) rstd gamma + beta
+comptime W_BN_DPARAM = 52    # channel t: dgamma, dbeta and the two sums the input VJP reads (A scratch p6)
+comptime W_BN_DX = 53        # p5 += gamma rstd (dy - mean(dy) - x_hat mean(dy x_hat))
+comptime W_CAST_IDS = 54     # int32 p1[t] = the caller's element t as an embedding id (num i6), flag p2 on a bad id
+comptime W_GATHER32 = 55     # int32 p2[t] = p0[perm p1[i1 + t // i0] i0 + t % i0]
+comptime W_EMB_FWD = 56      # p2[t] = table p1[id p0[t // i0] i0 + t % i0]
+comptime W_EMB_BWD = 57      # dtable p2[t] = sum of p1's rows whose id p0 is row t // i0 (i1 ids)
+comptime W_MM_NT = 58        # p3 (R, O) = p0 (R, K) @ p1^T (O, K) + p2 (i2 bias); i0 K, i1 O
+comptime W_MM_ACC = 59       # p2 (R, K) += p0 (R, O) @ p1 (O, K); i0 K, i1 O
+comptime W_RNN_STEP = 60     # (b, j) at time i1 from time i2 (-1: the zero state): one step of cell i3
+comptime W_RNN_BSTEP = 61    # (b, j): the step's VJP at time i1, the next walked time i2
+comptime W_RNN_LAST = 62     # p1[b, j] = p0[b, i1, j] (the final state's copy); i0 H | T << 32
+comptime W_ATT_PROBS = 63    # row (b, h, i): scores (q scale) . k, the masks, the softmax, the dropout
+comptime W_ATT_CTX = 64      # (b, i, h, d): sum_j probs_drop v
+comptime W_ATT_DP = 65       # (b, h, i, j): the dropped probabilities' gradient
+comptime W_ATT_DS = 66       # row (b, h, i): the softmax VJP in place
+comptime W_ATT_DQ = 67       # (b, i, h, d): dq = (ds k) scale
+comptime W_ATT_DKV = 68      # (b, j, h, d): dk = ds^T (q scale), dv = probs_drop^T dctx
+comptime W_CONCAT = 69       # out[t] = the source holding t's position on the joined axis (p0..p5, widths i0..i5)
+comptime W_SLICE_ADD = 70    # p1[t] += p0 at source t's position in the joined output (width i0, W i1, start i2)
+comptime W_MUL2 = 71         # p2[t] = p0[t] p1[t]
+comptime W_MUL_ACC = 72      # p2[t] += p0[t] p1[t] (a product's VJP)
+comptime W_OPT2 = 73         # the remaining optimizers' step of element t (module note of `_opt2_body`)
+comptime W_SQSUM = 74        # A p1[t] = sum of squares of p0 over [t i1, min((t + 1) i1, i0)) (clip_grad_norm)
+comptime W_SCALE = 75        # p0[t] = p0[t] * f0, or clamp to [-f1, f1] when i0 (clip_grad_value)
+comptime W_ACC_GRAD = 76     # p1[t] = p1[t] + p0[t] (accumulation), or p1[t] = p0[t] when i0
+comptime W_LOSS2 = 77        # row t of i0: the remaining losses (module note of `_loss2_body`)
 
 comptime _TPB = 256
 comptime _FOLD_ROWS = 64
@@ -506,6 +567,1165 @@ def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
     _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, denom))))  # addcdiv_(m, denom, -step_size)
 
 
+# ---------------------------------------------------------------- lane seq-dtypes2: the next layers' bodies
+#
+# Every body is element t of one launch, the same on both columns (one thread per element on a GPU, the host split
+# on the CPU), every fold one thread's ascending loop, every product pinned, every fused step an explicit fma.
+
+
+@always_inline
+def _lo(v: Int) -> Int:
+    return v & 0xFFFFFFFF
+
+
+@always_inline
+def _hi(v: Int) -> Int:
+    return (v >> 32) & 0xFFFFFFFF
+
+
+@always_inline
+def _q(v: Int, k: Int) -> Int:
+    return (v >> (16 * k)) & 0xFFFF
+
+
+@always_inline
+def _i32(p: BP, i: Int) -> Int:
+    return Int(p.bitcast[Int32]().unsafe_load(i))
+
+
+@always_inline
+def _len_at(addr: Int, b: Int) -> Int:
+    """Row b's sequence length (the batch's int32 lengths at addr), or a very large length when there are none."""
+    if addr == 0:
+        return 1 << 40
+    return Int(_bp(addr).bitcast[Int32]().unsafe_load(b))
+
+
+comptime _SQRT1_2 = 0.70710678118654752440
+comptime _INV_SQRT_2PI = 0.39894228040143267794
+comptime _GELU_K = 0.79788456080286535588  # sqrt(2 / pi)
+comptime _GELU_C = 0.044715
+comptime _GELU_C3 = 0.134145               # 3 * 0.044715
+
+
+def _imp_kind(code: Int, approx: Int) -> Int:
+    """The import family's unary kind of an activation layer (the float32 seams a half model's opmath runs)."""
+    if code == LAYER_GELU:
+        return IMP_GELU_TANH if approx == 1 else IMP_GELU_ERF
+    if code == LAYER_SILU:
+        return IMP_SILU
+    if code == LAYER_SOFTPLUS:
+        return IMP_SOFTPLUS
+    if code == LAYER_LEAKY_RELU:
+        return IMP_LEAKY_RELU
+    return IMP_ELU
+
+
+def _act2_64(code: Int, approx: Int, x: Float64, f: Float64) -> Float64:
+    """PyTorch's double forms: gelu x Phi(x) (erf: 0.5 x erfc(-x / sqrt 2), the cancellation-free spelling of
+    0.5 x (1 + erf(x / sqrt 2)); tanh: 0.5 x (1 + tanh(sqrt(2 / pi) (x + 0.044715 x^3)))), silu x / (1 + e^-x),
+    softplus (beta 1, threshold 20) x past 20 else log1p(e^x), leaky_relu x or slope x, elu x or alpha expm1(x)."""
+    if code == LAYER_GELU:
+        if approx == 1:
+            var u = identical_mul64(_GELU_K, fma(identical_mul64(_GELU_C, identical_mul64(x, x)), x, x))
+            return identical_mul64(identical_mul64(0.5, x), 1.0 + tanh64(u))
+        return identical_mul64(identical_mul64(0.5, x), erfc64(-identical_mul64(x, _SQRT1_2)))
+    if code == LAYER_SILU:
+        return x / (1.0 + identical_exp64(-x))
+    if code == LAYER_SOFTPLUS:
+        if x > 20.0:
+            return x
+        return log1p64(identical_exp64(x))
+    if code == LAYER_LEAKY_RELU:
+        if x > 0.0:
+            return x
+        return identical_mul64(x, f)
+    if x > 0.0:
+        return x
+    return identical_mul64(f, expm1_64(x))
+
+
+def _act2_vjp64(code: Int, approx: Int, x: Float64, g: Float64, f: Float64) -> Float64:
+    """ATen's backward formulas of the forms above at the input x."""
+    if code == LAYER_GELU:
+        if approx == 1:
+            var x2 = identical_mul64(x, x)
+            var u = identical_mul64(_GELU_K, fma(identical_mul64(_GELU_C, x2), x, x))
+            var th = tanh64(u)
+            var left = identical_mul64(0.5, 1.0 + th)
+            var du = identical_mul64(_GELU_K, fma(_GELU_C3, x2, 1.0))
+            var right = identical_mul64(identical_mul64(identical_mul64(0.5, x), 1.0 - identical_mul64(th, th)), du)
+            return identical_mul64(g, left + right)
+        var cdf = identical_mul64(0.5, erfc64(-identical_mul64(x, _SQRT1_2)))
+        var pdf = identical_mul64(_INV_SQRT_2PI, identical_exp64(identical_mul64(-0.5, identical_mul64(x, x))))
+        return identical_mul64(g, fma(x, pdf, cdf))
+    if code == LAYER_SILU:
+        var s = 1.0 / (1.0 + identical_exp64(-x))
+        return identical_mul64(g, identical_mul64(s, fma(x, 1.0 - s, 1.0)))
+    if code == LAYER_SOFTPLUS:
+        if x > 20.0:
+            return g
+        var z = identical_exp64(x)
+        return identical_mul64(g, z / (z + 1.0))
+    if code == LAYER_LEAKY_RELU:
+        if x > 0.0:
+            return g
+        return identical_mul64(g, f)
+    if x > 0.0:
+        return g
+    return identical_mul64(g, identical_mul64(f, identical_exp64(x)))
+
+
+@always_inline
+def _act2[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](_act2_64(code, approx, rebind[Float64](x), rebind[Float64](f)))
+    else:
+        return rebind[Scalar[A]](imp_unary_value(_imp_kind(code, approx), rebind[Float32](x), rebind[Float32](f),
+                                                 Float32(0)))
+
+
+@always_inline
+def _act2_vjp[A: DType](code: Int, approx: Int, x: Scalar[A], g: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](_act2_vjp64(code, approx, rebind[Float64](x), rebind[Float64](g),
+                                             rebind[Float64](f)))
+    else:
+        return rebind[Scalar[A]](imp_unary_vjp_value(_imp_kind(code, approx), rebind[Float32](g), rebind[Float32](x),
+                                                     rebind[Float32](x), rebind[Float32](f), Float32(0)))
+
+
+@always_inline
+def _smax_ax_fwd[S: DType, A: DType](t: Int, a: WArgs):
+    """Softmax or log_softmax (i2) along an axis of width i0 and inner stride i1: ATen's x - max - log(sum exp)
+    and exp(x - max) / sum."""
+    var W = a.i0
+    var inner = a.i1
+    var o = t // inner
+    var base = o * W * inner + (t - o * inner)
+    var m = _lds[S, A](a.p0, base)
+    for j in range(1, W):
+        var v = _lds[S, A](a.p0, base + j * inner)
+        if v > m or v != v:
+            m = v
+    var s = Scalar[A](0)
+    for j in range(W):
+        s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p0, base + j * inner), m)))
+    if a.i2 != 0:
+        var ls = _log[A](s)
+        for j in range(W):
+            _sts[S, A](a.p1, base + j * inner, _sub[A](_sub[A](_lds[S, A](a.p0, base + j * inner), m), ls))
+    else:
+        for j in range(W):
+            _sts[S, A](a.p1, base + j * inner, _div[A](_exp[A](_sub[A](_lds[S, A](a.p0, base + j * inner), m)), s))
+
+
+@always_inline
+def _smax_ax_bwd[S: DType, A: DType](t: Int, a: WArgs):
+    """ATen's _log_softmax_backward_data g - exp(y) sum(g), _softmax_backward_data y (g - sum(g y))."""
+    var W = a.i0
+    var inner = a.i1
+    var o = t // inner
+    var base = o * W * inner + (t - o * inner)
+    var s = Scalar[A](0)
+    if a.i2 != 0:
+        for j in range(W):
+            s = _add[A](s, _lds[S, A](a.p1, base + j * inner))
+        for j in range(W):
+            var i = base + j * inner
+            _acc_into[S, A](a.p2, i, _sub[A](_lds[S, A](a.p1, i), _mul[A](_exp[A](_lds[S, A](a.p0, i)), s)))
+    else:
+        for j in range(W):
+            s = _fma[A](_lds[S, A](a.p1, base + j * inner), _lds[S, A](a.p0, base + j * inner), s)
+        for j in range(W):
+            var i = base + j * inner
+            _acc_into[S, A](a.p2, i, _mul[A](_lds[S, A](a.p0, i), _sub[A](_lds[S, A](a.p1, i), s)))
+
+
+@always_inline
+def _cw(wmode: Int, s: Int, d: Int, Sg: Int, Dg: Int, KK: Int, k: Int) -> Int:
+    """The weight word of (source channel s, destination channel d, tap k): mode 0 w[d][s mod Sg][k] (a
+    convolution's (out, in / groups, k) read from the input side), mode 1 w[s][d mod Dg][k] (its read from the
+    output side, and a transposed convolution's (in, out / groups, k))."""
+    if wmode == 0:
+        return (d * Sg + s % Sg) * KK + k
+    return (s * Dg + d % Dg) * KK + k
+
+
+@always_inline
+def _conv_body[S: DType, A: DType, ADJ: Bool](t: Int, a: WArgs):
+    """One destination word of a grouped 2-D cross-correlation (1-D: H = KH = SH = 1, PH = 0) in its direct form
+    (dst[b, d, y, x] = sum src[b, s, y SH - PH + ky DH, x SW - PW + kx DW] w) or its adjoint (dst[b, d, y, x] =
+    sum over the source positions whose window reads (y, x)). p0 src, p1 w, p2 bias, p3 dst; i0 Cs | Cd << 32,
+    i1 Hs | Ws << 32, i2 Hd | Wd << 32, i3 KH KW SH SW, i4 PH PW DH DW, i5 groups, i6 bias, i7 wmode | acc << 1.
+    The fold runs over (source channel, ky, kx) ascending; the bias is added last (a Linear's epilogue)."""
+    var Cs = _lo(a.i0)
+    var Cd = _hi(a.i0)
+    var Hs = _lo(a.i1)
+    var Ws = _hi(a.i1)
+    var Hd = _lo(a.i2)
+    var Wd = _hi(a.i2)
+    var KH = _q(a.i3, 0)
+    var KW = _q(a.i3, 1)
+    var SH = _q(a.i3, 2)
+    var SW = _q(a.i3, 3)
+    var PH = _q(a.i4, 0)
+    var PW = _q(a.i4, 1)
+    var DH = _q(a.i4, 2)
+    var DW = _q(a.i4, 3)
+    var G = a.i5
+    var Sg = Cs // G
+    var Dg = Cd // G
+    var wmode = a.i7 & 1
+    var xo = t % Wd
+    var r1 = t // Wd
+    var yo = r1 % Hd
+    var r2 = r1 // Hd
+    var d = r2 % Cd
+    var b = r2 // Cd
+    var g = d // Dg
+    var KK = KH * KW
+    var acc = Scalar[A](0)
+    for sl in range(Sg):
+        var s = g * Sg + sl
+        var plane = (b * Cs + s) * Hs
+        for ky in range(KH):
+            var iy: Int
+            comptime if ADJ:
+                var ny = yo + PH - ky * DH
+                if ny < 0 or ny % SH != 0:
+                    continue
+                iy = ny // SH
+            else:
+                iy = yo * SH - PH + ky * DH
+                if iy < 0:
+                    continue
+            if iy >= Hs:
+                continue
+            for kx in range(KW):
+                var ix: Int
+                comptime if ADJ:
+                    var nx = xo + PW - kx * DW
+                    if nx < 0 or nx % SW != 0:
+                        continue
+                    ix = nx // SW
+                else:
+                    ix = xo * SW - PW + kx * DW
+                    if ix < 0:
+                        continue
+                if ix >= Ws:
+                    continue
+                acc = _fma[A](_lds[S, A](a.p0, (plane + iy) * Ws + ix),
+                              _lds[S, A](a.p1, _cw(wmode, s, d, Sg, Dg, KK, ky * KW + kx)), acc)
+    if a.i6 != 0:
+        acc = _add[A](acc, _lds[S, A](a.p2, d))
+    if (a.i7 & 2) != 0:
+        _acc_into[S, A](a.p3, t, acc)
+    else:
+        _sts[S, A](a.p3, t, acc)
+
+
+@always_inline
+def _conv_dw_body[S: DType, A: DType](t: Int, a: WArgs):
+    """dw[a, b_l, ky, kx] = sum over (n, ay, ax) of A[n, a, ay, ax] B[n, b, ay SH - PH + ky DH, ax SW - PW + kx DW]
+    (A the strided, low-resolution side: a convolution's output gradient, a transposed convolution's input).
+    p0 A, p1 B, p2 dw; i0 CA | CB << 32, i1 AH | AW << 32, i2 BH | BW << 32, i3 kernel and stride, i4 padding and
+    dilation, i5 groups, i6 the batch rows."""
+    var CA = _lo(a.i0)
+    var CB = _hi(a.i0)
+    var AH = _lo(a.i1)
+    var AW = _hi(a.i1)
+    var BH = _lo(a.i2)
+    var BW = _hi(a.i2)
+    var KH = _q(a.i3, 0)
+    var KW = _q(a.i3, 1)
+    var SH = _q(a.i3, 2)
+    var SW = _q(a.i3, 3)
+    var PH = _q(a.i4, 0)
+    var PW = _q(a.i4, 1)
+    var DH = _q(a.i4, 2)
+    var DW = _q(a.i4, 3)
+    var G = a.i5
+    var CAg = CA // G
+    var CBg = CB // G
+    var KK = KH * KW
+    var k = t % KK
+    var r = t // KK
+    var bl = r % CBg
+    var ac = r // CBg
+    var bc = (ac // CAg) * CBg + bl
+    var ky = k // KW
+    var kx = k - ky * KW
+    var acc = Scalar[A](0)
+    for n in range(a.i6):
+        var pa = (n * CA + ac) * AH
+        var pb = (n * CB + bc) * BH
+        for ay in range(AH):
+            var by = ay * SH - PH + ky * DH
+            if by < 0 or by >= BH:
+                continue
+            for ax in range(AW):
+                var bx = ax * SW - PW + kx * DW
+                if bx < 0 or bx >= BW:
+                    continue
+                acc = _fma[A](_lds[S, A](a.p0, (pa + ay) * AW + ax), _lds[S, A](a.p1, (pb + by) * BW + bx), acc)
+    _sts[S, A](a.p2, t, acc)
+
+
+@always_inline
+def _chsum_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Channel t's sum over (batch row, rest): a convolution's bias gradient, batch_norm's dbeta."""
+    var C = a.i0
+    var R = a.i1
+    var acc = Scalar[A](0)
+    for n in range(a.i2):
+        var base = (n * C + t) * R
+        for r in range(R):
+            acc = _add[A](acc, _lds[S, A](a.p0, base + r))
+    _sts[S, A](a.p1, t, acc)
+
+
+@always_inline
+def _win(o: Int, In: Int, On: Int, K: Int, St: Int, P: Int, mode: Int) -> Tuple[Int, Int]:
+    """The input range [lo, hi) window o reads (padding positions included for the fixed windows; the adaptive
+    windows are PyTorch's floor(o In / On) .. ceil((o + 1) In / On))."""
+    if mode == 2:
+        return ((o * In) // On, ((o + 1) * In + On - 1) // On)
+    var lo = o * St - P
+    return (lo, lo + K)
+
+
+@always_inline
+def _pool_max_at[S: DType, A: DType](a: WArgs, plane: Int, H: Int, W: Int, y0: Int, y1: Int, x0: Int,
+                                     x1: Int) -> Tuple[Int, Scalar[A]]:
+    """The window's max (the first maximum in row-major order; a NaN wins and stays) and its flat position."""
+    var best = Scalar[A](0)
+    var at = -1
+    for y in range(max(y0, 0), min(y1, H)):
+        for x in range(max(x0, 0), min(x1, W)):
+            var v = _lds[S, A](a.p0, (plane + y) * W + x)
+            if at < 0 or (best == best and (v > best or v != v)):
+                best = v
+                at = y * W + x
+    return (at, best)
+
+
+@always_inline
+def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Window t of a max (i5 0), average (1: the window's size divides, padding counted) or adaptive average (2)
+    pool. p0 x, p1 out; i1 H | W << 32, i2 OH | OW << 32, i3 KH KW SH SW, i4 PH PW."""
+    var H = _lo(a.i1)
+    var W = _hi(a.i1)
+    var OH = _lo(a.i2)
+    var OW = _hi(a.i2)
+    var mode = a.i5
+    var ox = t % OW
+    var r = t // OW
+    var oy = r % OH
+    var plane = (r // OH) * H
+    var wy = _win(oy, H, OH, _q(a.i3, 0), _q(a.i3, 2), _q(a.i4, 0), mode)
+    var wx = _win(ox, W, OW, _q(a.i3, 1), _q(a.i3, 3), _q(a.i4, 1), mode)
+    if mode == 0:
+        _sts[S, A](a.p1, t, _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])[1])
+        return
+    var s = Scalar[A](0)
+    for y in range(max(wy[0], 0), min(wy[1], H)):
+        for x in range(max(wx[0], 0), min(wx[1], W)):
+            s = _add[A](s, _lds[S, A](a.p0, (plane + y) * W + x))
+    var cnt = (wy[1] - wy[0]) * (wx[1] - wx[0])
+    _sts[S, A](a.p1, t, _div[A](s, Scalar[A](cnt)))
+
+
+@always_inline
+def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Input element t's gradient: the sum of the windows that read it (a max window only when t is its first
+    maximum, recomputed), each window's gradient times 1 (max) or 1 / its size. p0 x, p1 gout, p2 gin."""
+    var H = _lo(a.i1)
+    var W = _hi(a.i1)
+    var OH = _lo(a.i2)
+    var OW = _hi(a.i2)
+    var KH = _q(a.i3, 0)
+    var KW = _q(a.i3, 1)
+    var SH = _q(a.i3, 2)
+    var SW = _q(a.i3, 3)
+    var PH = _q(a.i4, 0)
+    var PW = _q(a.i4, 1)
+    var mode = a.i5
+    var ix = t % W
+    var r = t // W
+    var iy = r % H
+    var pl = r // H
+    var plane = pl * H
+    var oplane = pl * OH
+    var acc = Scalar[A](0)
+    var oy0 = 0
+    var oy1 = OH
+    var ox0 = 0
+    var ox1 = OW
+    if mode != 2:
+        var ly = iy + PH - KH + 1
+        oy0 = 0 if ly <= 0 else (ly + SH - 1) // SH
+        oy1 = min(OH, (iy + PH) // SH + 1)
+        var lx = ix + PW - KW + 1
+        ox0 = 0 if lx <= 0 else (lx + SW - 1) // SW
+        ox1 = min(OW, (ix + PW) // SW + 1)
+    for oy in range(oy0, oy1):
+        var wy = _win(oy, H, OH, KH, SH, PH, mode)
+        if iy < wy[0] or iy >= wy[1]:
+            continue
+        for ox in range(ox0, ox1):
+            var wx = _win(ox, W, OW, KW, SW, PW, mode)
+            if ix < wx[0] or ix >= wx[1]:
+                continue
+            var g = _lds[S, A](a.p1, (oplane + oy) * OW + ox)
+            if mode == 0:
+                if _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])[0] == iy * W + ix:
+                    acc = _add[A](acc, g)
+            else:
+                acc = _add[A](acc, _div[A](g, Scalar[A]((wy[1] - wy[0]) * (wx[1] - wx[0]))))
+    _acc_into[S, A](a.p2, t, acc)
+
+
+@always_inline
+def _bn_stats_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Channel t of batch_norm over (Bn i2, C i0, R i1): in training the batch mean and biased variance (the
+    normalisation's), 1 / sqrt(var + eps), and PyTorch's running update r = (1 - m) r + m stat (the variance
+    unbiased, N / (N - 1)) in the model's dtype; otherwise the running statistics. p0 x, p1 mean (A), p2 rstd (A),
+    p3 running_mean, p4 running_var; f0 eps, f1 momentum; i3 train."""
+    var C = a.i0
+    var R = a.i1
+    var Bn = a.i2
+    var eps = _fw[A](a.f0)
+    if a.i3 == 0:
+        _sta[A](a.p1, t, _lds[S, A](a.p3, t))
+        _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](_lds[S, A](a.p4, t), eps))))
+        return
+    var N = Bn * R
+    var s = Scalar[A](0)
+    for n in range(Bn):
+        for r in range(R):
+            s = _add[A](s, _lds[S, A](a.p0, (n * C + t) * R + r))
+    var mean = _div[A](s, Scalar[A](N))
+    var q = Scalar[A](0)
+    for n in range(Bn):
+        for r in range(R):
+            var d = _sub[A](_lds[S, A](a.p0, (n * C + t) * R + r), mean)
+            q = _fma[A](d, d, q)
+    var var_b = _div[A](q, Scalar[A](N))
+    _sta[A](a.p1, t, mean)
+    _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](var_b, eps))))
+    var m = _fw[A](a.f1)
+    var keep = _sub[A](Scalar[A](1), m)
+    var unbiased = _div[A](q, Scalar[A](N - 1))
+    _sts[S, A](a.p3, t, _fma[A](m, mean, _mul[A](keep, _lds[S, A](a.p3, t))))
+    _sts[S, A](a.p4, t, _fma[A](m, unbiased, _mul[A](keep, _lds[S, A](a.p4, t))))
+
+
+@always_inline
+def _bn_dparam_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Channel t: sum dy and sum dy x_hat (A, into the scratch p6 [sum dy C | sum dy x_hat C]) and the gradients
+    dbeta, dgamma (p5, p4). p0 x, p1 dy, p2 mean, p3 rstd; i0 C, i1 R, i2 Bn."""
+    var C = a.i0
+    var R = a.i1
+    var mean = _lda[A](a.p2, t)
+    var rstd = _lda[A](a.p3, t)
+    var sdy = Scalar[A](0)
+    var sdx = Scalar[A](0)
+    for n in range(a.i2):
+        for r in range(R):
+            var i = (n * C + t) * R + r
+            var dy = _lds[S, A](a.p1, i)
+            sdy = _add[A](sdy, dy)
+            sdx = _fma[A](dy, _mul[A](_sub[A](_lds[S, A](a.p0, i), mean), rstd), sdx)
+    _sta[A](a.p6, t, sdy)
+    _sta[A](a.p6, C + t, sdx)
+    _sts[S, A](a.p4, t, sdx)
+    _sts[S, A](a.p5, t, sdy)
+
+
+@always_inline
+def _bn_dx_body[S: DType, A: DType](t: Int, a: WArgs):
+    """dx = gamma rstd (dy - sum dy / N - x_hat sum(dy x_hat) / N) (ATen's batch_norm_backward in training).
+    p0 x, p1 gamma, p2 dy, p3 mean, p4 rstd, p5 gin, p6 the channel sums; i0 C, i1 R, i2 N."""
+    var C = a.i0
+    var c = (t // a.i1) % C
+    var mean = _lda[A](a.p3, c)
+    var rstd = _lda[A](a.p4, c)
+    var nn = Scalar[A](a.i2)
+    var xh = _mul[A](_sub[A](_lds[S, A](a.p0, t), mean), rstd)
+    var mdy = _div[A](_lda[A](a.p6, c), nn)
+    var mdx = _div[A](_lda[A](a.p6, C + c), nn)
+    var inner = _sub[A](_sub[A](_lds[S, A](a.p2, t), mdy), _mul[A](xh, mdx))
+    _acc_into[S, A](a.p5, t, _mul[A](_mul[A](_lds[S, A](a.p1, c), rstd), inner))
+
+
+@always_inline
+def _rnn_gates(cell: Int) -> Int:
+    if cell == BLOCK_CELL_LSTM:
+        return 4
+    if cell == BLOCK_CELL_GRU:
+        return 3
+    return 1
+
+
+@always_inline
+def _rnn_gt(cell: Int, H: Int) -> Int:
+    """The words a step keeps a (b, t) row: the activated gates, and for a GRU also its W_hn h + b_hn."""
+    if cell == BLOCK_CELL_GRU:
+        return 4 * H
+    return _rnn_gates(cell) * H
+
+
+@always_inline
+def _rnn_step_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Hidden unit j of batch row b at time s (i1) from the state at time sp (i2; -1 the zero state), PyTorch's
+    cells: rnn tanh(xg + W_hh h + b_hh); lstm i, f, g, o = sig, sig, tanh, sig of xg + hg, c = f c' + i g, h = o
+    tanh(c); gru r, z = sig(xr + hr), sig(xz + hz), n = tanh(xn + r (W_hn h + b_hn)), h = n + z (h' - n). A padded
+    step (s at or past the row's length) carries the state. p0 xg (B, T, G H), p1 w_hh (G H, H), p2 b_hh, p3 hs, p4
+    cs, p5 gt, p6 hp (the previous state a step); i0 H | T << 32, i3 cell, i5 the lengths address."""
+    var H = _lo(a.i0)
+    var T = _hi(a.i0)
+    var s = a.i1
+    var sp = a.i2
+    var cell = a.i3
+    var G = _rnn_gates(cell)
+    var GH = G * H
+    var GT = _rnn_gt(cell, H)
+    var b = t // H
+    var j = t - b * H
+    var row = b * T + s
+    var prow = b * T + sp
+    var hpj = Scalar[A](0)
+    var cpj = Scalar[A](0)
+    if sp >= 0:
+        hpj = _lds[S, A](a.p3, prow * H + j)
+        if cell == BLOCK_CELL_LSTM:
+            cpj = _lds[S, A](a.p4, prow * H + j)
+    _sts[S, A](a.p6, row * H + j, hpj)
+    if s >= _len_at(a.i5, b):
+        _sts[S, A](a.p3, row * H + j, hpj)
+        if cell == BLOCK_CELL_LSTM:
+            _sts[S, A](a.p4, row * H + j, cpj)
+        for g in range(GT // H):
+            _sts[S, A](a.p5, row * GT + g * H + j, Scalar[A](0))
+        return
+    var pre0 = Scalar[A](0)
+    var pre1 = Scalar[A](0)
+    var pre2 = Scalar[A](0)
+    var pre3 = Scalar[A](0)
+    var hgn = Scalar[A](0)
+    for g in range(G):
+        var o = g * H + j
+        var acc = Scalar[A](0)
+        if sp >= 0:
+            for k in range(H):
+                acc = _fma[A](_lds[S, A](a.p1, o * H + k), _lds[S, A](a.p3, prow * H + k), acc)
+        var hg = _rnd[S, A](_add[A](acc, _lds[S, A](a.p2, o)))
+        var xg = _lds[S, A](a.p0, row * GH + o)
+        var v = _add[A](xg, hg)
+        if cell == BLOCK_CELL_GRU and g == 2:
+            hgn = hg
+            v = xg
+        if g == 0:
+            pre0 = v
+        elif g == 1:
+            pre1 = v
+        elif g == 2:
+            pre2 = v
+        else:
+            pre3 = v
+    if cell == BLOCK_CELL_LSTM:
+        var ig = _sigmoid[A](pre0)
+        var fg = _sigmoid[A](pre1)
+        var gg = _tanh[A](pre2)
+        var og = _sigmoid[A](pre3)
+        var c = _fma[A](fg, cpj, _mul[A](ig, gg))
+        _sts[S, A](a.p5, row * GT + j, ig)
+        _sts[S, A](a.p5, row * GT + H + j, fg)
+        _sts[S, A](a.p5, row * GT + 2 * H + j, gg)
+        _sts[S, A](a.p5, row * GT + 3 * H + j, og)
+        _sts[S, A](a.p4, row * H + j, c)
+        _sts[S, A](a.p3, row * H + j, _mul[A](og, _tanh[A](_rnd[S, A](c))))
+    elif cell == BLOCK_CELL_GRU:
+        var rg = _sigmoid[A](pre0)
+        var zg = _sigmoid[A](pre1)
+        var ng = _tanh[A](_fma[A](rg, hgn, pre2))
+        _sts[S, A](a.p5, row * GT + j, rg)
+        _sts[S, A](a.p5, row * GT + H + j, zg)
+        _sts[S, A](a.p5, row * GT + 2 * H + j, ng)
+        _sts[S, A](a.p5, row * GT + 3 * H + j, hgn)
+        _sts[S, A](a.p3, row * H + j, _fma[A](zg, _sub[A](hpj, ng), ng))
+    else:
+        var h = _tanh[A](pre0)
+        _sts[S, A](a.p5, row * GT + j, h)
+        _sts[S, A](a.p3, row * H + j, h)
+
+
+@always_inline
+def _rnn_bstep_body[S: DType, A: DType](t: Int, a: WArgs):
+    """The step's VJP at (b, j), time s (i1), the next walked time sn (i2; -1: s was walked last), the previous
+    sp (i6): dh = the output's gradient + W_hh^T dhg(sn) (+ z(sn) dh(sn) for a GRU; a padded next step passes dh
+    and dc through); then the cell's gate gradients dxg (the input side) and dhg (the hidden side: a GRU's n gate
+    takes r dxn), dh and dc kept for the step before. p0 gy, p1 w_hh, p2 gt, p3 cs, p4 hp, p5 dxg, p6 dhg, p7 dht
+    (A); f0 dct's address (A); i0 H | T << 32, i3 cell, i4 the final step's time (-1: every step is an output),
+    i5 the lengths address."""
+    var H = _lo(a.i0)
+    var T = _hi(a.i0)
+    var s = a.i1
+    var sn = a.i2
+    var cell = a.i3
+    var G = _rnn_gates(cell)
+    var GH = G * H
+    var GT = _rnn_gt(cell, H)
+    var dct = _bp(Int(a.f0))
+    var b = t // H
+    var j = t - b * H
+    var row = b * T + s
+    var L = _len_at(a.i5, b)
+    var dh = Scalar[A](0)
+    if a.i4 < 0:
+        dh = _lds[S, A](a.p0, row * H + j)
+    elif s == a.i4:
+        dh = _lds[S, A](a.p0, b * H + j)
+    var dcin = Scalar[A](0)
+    if sn >= 0:
+        var rown = b * T + sn
+        if sn < L:
+            var acc = Scalar[A](0)
+            for o in range(GH):
+                acc = _fma[A](_lds[S, A](a.p6, rown * GH + o), _lds[S, A](a.p1, o * H + j), acc)
+            dh = _add[A](dh, acc)
+            if cell == BLOCK_CELL_GRU:
+                dh = _fma[A](_lda[A](a.p7, rown * H + j), _lds[S, A](a.p2, rown * GT + H + j), dh)
+            if cell == BLOCK_CELL_LSTM:
+                dcin = _mul[A](_lda[A](dct, rown * H + j), _lds[S, A](a.p2, rown * GT + H + j))
+        else:
+            dh = _add[A](dh, _lda[A](a.p7, rown * H + j))
+            if cell == BLOCK_CELL_LSTM:
+                dcin = _lda[A](dct, rown * H + j)
+    if s >= L:
+        _sta[A](a.p7, row * H + j, dh)
+        _sta[A](dct, row * H + j, dcin)
+        for g in range(G):
+            _sts[S, A](a.p5, row * GH + g * H + j, Scalar[A](0))
+            _sts[S, A](a.p6, row * GH + g * H + j, Scalar[A](0))
+        return
+    var one = Scalar[A](1)
+    if cell == BLOCK_CELL_LSTM:
+        var ig = _lds[S, A](a.p2, row * GT + j)
+        var fg = _lds[S, A](a.p2, row * GT + H + j)
+        var gg = _lds[S, A](a.p2, row * GT + 2 * H + j)
+        var og = _lds[S, A](a.p2, row * GT + 3 * H + j)
+        var tc = _tanh[A](_lds[S, A](a.p3, row * H + j))
+        var sp = a.i6
+        var cp = Scalar[A](0)
+        if sp >= 0 and sp < T:
+            cp = _lds[S, A](a.p3, (b * T + sp) * H + j)
+        var dc = _add[A](dcin, _mul[A](_mul[A](dh, og), _sub[A](one, _mul[A](tc, tc))))
+        _sta[A](dct, row * H + j, dc)
+        var di = _mul[A](_mul[A](dc, gg), _mul[A](ig, _sub[A](one, ig)))
+        var df = _mul[A](_mul[A](dc, cp), _mul[A](fg, _sub[A](one, fg)))
+        var dg = _mul[A](_mul[A](dc, ig), _sub[A](one, _mul[A](gg, gg)))
+        var do_ = _mul[A](_mul[A](dh, tc), _mul[A](og, _sub[A](one, og)))
+        _sts[S, A](a.p5, row * GH + j, di)
+        _sts[S, A](a.p5, row * GH + H + j, df)
+        _sts[S, A](a.p5, row * GH + 2 * H + j, dg)
+        _sts[S, A](a.p5, row * GH + 3 * H + j, do_)
+    elif cell == BLOCK_CELL_GRU:
+        var rg = _lds[S, A](a.p2, row * GT + j)
+        var zg = _lds[S, A](a.p2, row * GT + H + j)
+        var ng = _lds[S, A](a.p2, row * GT + 2 * H + j)
+        var hn = _lds[S, A](a.p2, row * GT + 3 * H + j)
+        var hp = _lds[S, A](a.p4, row * H + j)
+        var dn = _mul[A](dh, _sub[A](one, zg))
+        var dz = _mul[A](dh, _sub[A](hp, ng))
+        var dxn = _mul[A](dn, _sub[A](one, _mul[A](ng, ng)))
+        var dxr = _mul[A](_mul[A](dxn, hn), _mul[A](rg, _sub[A](one, rg)))
+        var dxz = _mul[A](dz, _mul[A](zg, _sub[A](one, zg)))
+        _sts[S, A](a.p5, row * GH + j, dxr)
+        _sts[S, A](a.p5, row * GH + H + j, dxz)
+        _sts[S, A](a.p5, row * GH + 2 * H + j, dxn)
+        _sts[S, A](a.p6, row * GH + j, dxr)
+        _sts[S, A](a.p6, row * GH + H + j, dxz)
+        _sts[S, A](a.p6, row * GH + 2 * H + j, _mul[A](dxn, rg))
+    else:
+        var h = _lds[S, A](a.p2, row * GT + j)
+        _sts[S, A](a.p5, row * GH + j, _mul[A](dh, _sub[A](one, _mul[A](h, h))))
+    _sta[A](a.p7, row * H + j, dh)
+
+
+@always_inline
+def _keep_at(e: Int, mask: Int, seed: Int64, thr: Int) -> Bool:
+    """A dropout keep decision (`_keep`'s Philox word) of element e under mask id `mask`."""
+    var key = SIMD[DType.uint32, 2](UInt32(Int(seed) & 0xFFFFFFFF), UInt32((Int(seed) >> 32) & 0xFFFFFFFF))
+    var ctr = SIMD[DType.uint32, 4](UInt32(e & 0xFFFFFFFF), UInt32(mask & 0xFFFFFFFF), _DROP_STREAM,
+                                    UInt32((mask >> 32) & 0xFFFFFFFF))
+    return Int(philox4x32_10(ctr, key)[0]) >= thr
+
+
+@always_inline
+def _att_probs_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Row (b, h, i) of PyTorch's MultiheadAttention weights: q scaled by 1 / sqrt(head_dim) (a tensor of the
+    storage type), the scores q . k (rounded to it), the causal (j > i) and key padding (j >= length) masks, the
+    softmax, then the dropout of the weights (p2 the weights, p3 the dropped weights; a row with every key masked is
+    NaN, as PyTorch's). p0 q buffer, p1 k / v buffer; i0 T | S << 32, i1 heads | head_dim << 32, i2 the q and k / v
+    row strides, i3 k and v column offsets, i4 flags, i5 lengths address, i6 mask id, i7 threshold; f0 scale, f1
+    the dropout scale (A words), f2 the seed."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var qs = _lo(a.i2)
+    var ks = _hi(a.i2)
+    var koff = _lo(a.i3)
+    var i = t % T
+    var bh = t // T
+    var h = bh % Hn
+    var b = bh // Hn
+    var scale = _fw[A](a.f0)
+    var jmax = Sk
+    if (a.i4 & NN_MHA_CAUSAL) != 0:
+        jmax = min(jmax, i + 1)
+    if (a.i4 & NN_MHA_KEY_PADDING) != 0:
+        jmax = min(jmax, _len_at(a.i5, b))
+    var base = t * Sk
+    var qrow = (b * T + i) * qs + h * hd
+    if jmax <= 0:
+        for j in range(Sk):
+            _sts[S, A](a.p2, base + j, Scalar[A](0) / Scalar[A](0))
+            _sts[S, A](a.p3, base + j, Scalar[A](0) / Scalar[A](0))
+        return
+    var m = Scalar[A](0)
+    for j in range(jmax):
+        var krow = (b * Sk + j) * ks + koff + h * hd
+        var acc = Scalar[A](0)
+        for d in range(hd):
+            acc = _fma[A](_rnd[S, A](_mul[A](_lds[S, A](a.p0, qrow + d), scale)), _lds[S, A](a.p1, krow + d), acc)
+        var sc = _rnd[S, A](acc)
+        _sts[S, A](a.p2, base + j, sc)
+        if j == 0 or sc > m or sc != sc:
+            m = sc
+    var s = Scalar[A](0)
+    for j in range(jmax):
+        s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p2, base + j), m)))
+    var drop = (a.i4 & 8) != 0
+    var dsc = _fw[A](a.f1)
+    for j in range(Sk):
+        var p = Scalar[A](0)
+        if j < jmax:
+            p = _div[A](_exp[A](_sub[A](_lds[S, A](a.p2, base + j), m)), s)
+        _sts[S, A](a.p2, base + j, p)
+        if drop:
+            var pd = Scalar[A](0)
+            if _keep_at(base + j, a.i6, a.f2, a.i7):
+                pd = _mul[A](_rnd[S, A](p), dsc)
+            _sts[S, A](a.p3, base + j, pd)
+
+
+@always_inline
+def _att_ctx_body[S: DType, A: DType](t: Int, a: WArgs):
+    """ctx[b, i, h hd + d] = sum_j probs_drop[b, h, i, j] v[b, j, h hd + d]. p0 the weights, p1 k / v, p2 ctx."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var ks = _hi(a.i2)
+    var voff = _hi(a.i3)
+    var E = Hn * hd
+    var c = t % E
+    var bi = t // E
+    var i = bi % T
+    var b = bi // T
+    var h = c // hd
+    var base = ((b * Hn + h) * T + i) * Sk
+    var acc = Scalar[A](0)
+    for j in range(Sk):
+        acc = _fma[A](_lds[S, A](a.p0, base + j), _lds[S, A](a.p1, (b * Sk + j) * ks + voff + c), acc)
+    _sts[S, A](a.p2, t, acc)
+
+
+@always_inline
+def _att_dp_body[S: DType, A: DType](t: Int, a: WArgs):
+    """(b, h, i, j): the weights' gradient dctx . v, through the dropout's mask and scale. p0 dctx, p1 k / v,
+    p2 out."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var ks = _hi(a.i2)
+    var voff = _hi(a.i3)
+    var E = Hn * hd
+    var j = t % Sk
+    var r = t // Sk
+    var i = r % T
+    var bh = r // T
+    var h = bh % Hn
+    var b = bh // Hn
+    var acc = Scalar[A](0)
+    var crow = (b * T + i) * E + h * hd
+    var vrow = (b * Sk + j) * ks + voff + h * hd
+    for d in range(hd):
+        acc = _fma[A](_lds[S, A](a.p0, crow + d), _lds[S, A](a.p1, vrow + d), acc)
+    var dp = _rnd[S, A](acc)
+    if (a.i4 & 8) != 0:
+        if _keep_at(t, a.i6, a.f2, a.i7):
+            dp = _mul[A](dp, _fw[A](a.f1))
+        else:
+            dp = Scalar[A](0)
+    _sts[S, A](a.p2, t, dp)
+
+
+@always_inline
+def _att_ds_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Row (b, h, i): the softmax's VJP p (dp - sum p dp), in place over dp (p2). p0 the weights."""
+    var Sk = _hi(a.i0)
+    var base = t * Sk
+    var s = Scalar[A](0)
+    for j in range(Sk):
+        s = _fma[A](_lds[S, A](a.p0, base + j), _lds[S, A](a.p2, base + j), s)
+    for j in range(Sk):
+        var p = _lds[S, A](a.p0, base + j)
+        _sts[S, A](a.p2, base + j, _mul[A](p, _sub[A](_lds[S, A](a.p2, base + j), s)))
+
+
+@always_inline
+def _att_dq_body[S: DType, A: DType](t: Int, a: WArgs):
+    """(b, i, h, d): dq = (sum_j ds k) scale into the q gradient (row stride qs, offset 0). p0 ds, p1 k / v,
+    p2 dq."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var qs = _lo(a.i2)
+    var ks = _hi(a.i2)
+    var koff = _lo(a.i3)
+    var E = Hn * hd
+    var c = t % E
+    var bi = t // E
+    var i = bi % T
+    var b = bi // T
+    var h = c // hd
+    var base = ((b * Hn + h) * T + i) * Sk
+    var acc = Scalar[A](0)
+    for j in range(Sk):
+        acc = _fma[A](_lds[S, A](a.p0, base + j), _lds[S, A](a.p1, (b * Sk + j) * ks + koff + c), acc)
+    _sts[S, A](a.p2, bi * qs + c, _mul[A](_rnd[S, A](acc), _fw[A](a.f0)))
+
+
+@always_inline
+def _att_dkv_body[S: DType, A: DType](t: Int, a: WArgs):
+    """(b, j, h, d): dk = sum_i ds (q scale), dv = sum_i probs_drop dctx, into the k / v gradient (the k / v
+    buffer's strides). p0 ds, p1 q, p2 the dropped weights, p3 dctx, p4 dkv."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var qs = _lo(a.i2)
+    var ks = _hi(a.i2)
+    var koff = _lo(a.i3)
+    var voff = _hi(a.i3)
+    var E = Hn * hd
+    var scale = _fw[A](a.f0)
+    var c = t % E
+    var bj = t // E
+    var j = bj % Sk
+    var b = bj // Sk
+    var h = c // hd
+    var dk = Scalar[A](0)
+    var dv = Scalar[A](0)
+    for i in range(T):
+        var w = ((b * Hn + h) * T + i) * Sk + j
+        dk = _fma[A](_lds[S, A](a.p0, w), _rnd[S, A](_mul[A](_lds[S, A](a.p1, (b * T + i) * qs + c), scale)), dk)
+        dv = _fma[A](_lds[S, A](a.p2, w), _lds[S, A](a.p3, (b * T + i) * E + c), dv)
+    _sts[S, A](a.p4, bj * ks + koff + c, dk)
+    _sts[S, A](a.p4, bj * ks + voff + c, dv)
+
+
+@always_inline
+def _concat_body[S: DType, A: DType](t: Int, a: WArgs):
+    """out[t] of sources p0..p5 joined on one axis: widths i0..i5 (0: unused), the joined width i6, the inner
+    stride i7."""
+    var Wt = a.i6
+    var inner = a.i7
+    var r = t // inner
+    var pos = r % Wt
+    var outer = r // Wt
+    var rest = t - r * inner
+    var start = 0
+    var w = a.i0
+    var src = a.p0
+    if pos >= a.i0:
+        start = a.i0
+        w = a.i1
+        src = a.p1
+        if pos >= start + a.i1:
+            start += a.i1
+            w = a.i2
+            src = a.p2
+            if pos >= start + a.i2:
+                start += a.i2
+                w = a.i3
+                src = a.p3
+                if pos >= start + a.i3:
+                    start += a.i3
+                    w = a.i4
+                    src = a.p4
+                    if pos >= start + a.i4:
+                        start += a.i4
+                        w = a.i5
+                        src = a.p5
+    a.p6.bitcast[Scalar[S]]().unsafe_store(t, src.bitcast[Scalar[S]]().unsafe_load((outer * w + pos - start) * inner
+                                                                                    + rest))
+
+
+#: the Sequential loss codes the wide model trains beyond mse, cross_entropy and l1 (autograd/model.mojo LOSS_*)
+comptime WIDE_LOSS_BCE_LOGITS = 2
+comptime WIDE_LOSS_HUBER = 3
+comptime WIDE_LOSS_SMOOTH_L1 = 6
+comptime WIDE_LOSS_NLL = 7
+comptime WIDE_LOSS_KL_DIV = 8
+comptime WIDE_LOSS_BCE = 12
+comptime WIDE_LOSS_POISSON = 13
+comptime WIDE_LOSS_SOFT_MARGIN = 14
+comptime WIDE_LOSS_MULTILABEL = 15
+comptime WIDE_LOSS_HINGE = 16
+
+
+@always_inline
+def _log1p[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](log1p64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](ftz(identical_log1p(rebind[Float32](x))))
+
+
+@always_inline
+def _abs[A: DType](x: Scalar[A]) -> Scalar[A]:
+    return x if x >= Scalar[A](0) else -x
+
+
+@always_inline
+def _sgn[A: DType](x: Scalar[A]) -> Scalar[A]:
+    if x > Scalar[A](0):
+        return Scalar[A](1)
+    if x < Scalar[A](0):
+        return Scalar[A](-1)
+    return Scalar[A](0)
+
+
+@always_inline
+def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k: Scalar[A]) -> Tuple[Scalar[A], Scalar[A]]:
+    """(the element's loss term, its derivative in p), PyTorch's definitions: huber (delta k), smooth_l1 (beta k),
+    bce_with_logits (pos_weight k; multilabel_soft_margin is its k = 1 body), kl_div (log_target False), bce on
+    probabilities (logs clamped at -100, the derivative's denominator at 1e-12), poisson_nll (variant 0 log_input,
+    1 not, 2 log_input and full, 3 full; eps 1e-8), soft_margin, hinge_embedding (margin k)."""
+    var one = Scalar[A](1)
+    var zero = Scalar[A](0)
+    var half = Scalar[A](0.5)
+    if kind == WIDE_LOSS_HUBER or kind == WIDE_LOSS_SMOOTH_L1:
+        var d = _sub[A](p, y)
+        var ad = _abs[A](d)
+        if kind == WIDE_LOSS_HUBER:
+            if ad <= k:
+                return (_mul[A](half, _mul[A](d, d)), d)
+            return (_mul[A](k, _sub[A](ad, _mul[A](half, k))), _mul[A](k, _sgn[A](d)))
+        if k == zero:
+            return (ad, _sgn[A](d))
+        if ad < k:
+            return (_div[A](_mul[A](half, _mul[A](d, d)), k), _div[A](d, k))
+        return (_sub[A](ad, _mul[A](half, k)), _sgn[A](d))
+    if kind == WIDE_LOSS_BCE_LOGITS or kind == WIDE_LOSS_MULTILABEL:
+        var w = _fma[A](_sub[A](k, one), y, one)  # 1 + (pos_weight - 1) y
+        var mx = -p if p < zero else zero
+        var sp = _add[A](_log1p[A](_exp[A](-_abs[A](p))), mx)
+        var term = _fma[A](_sub[A](one, y), p, _mul[A](w, sp))
+        return (term, _sub[A](_mul[A](_sigmoid[A](p), w), _mul[A](k, y)))
+    if kind == WIDE_LOSS_KL_DIV:
+        var term = zero
+        if y > zero:
+            term = _mul[A](y, _sub[A](_log[A](y), p))
+        return (term, -y)
+    if kind == WIDE_LOSS_BCE:
+        var lp = _log[A](p)
+        var lq = _log[A](_sub[A](one, p))
+        var floor = Scalar[A](-100)
+        if lp < floor:
+            lp = floor
+        if lq < floor:
+            lq = floor
+        var term = -_fma[A](y, lp, _mul[A](_sub[A](one, y), lq))
+        var den = _mul[A](_sub[A](one, p), p)
+        var lo = Scalar[A](1.0e-12)
+        if den < lo:
+            den = lo
+        return (term, _div[A](_sub[A](p, y), den))
+    if kind == WIDE_LOSS_POISSON:
+        var term: Scalar[A]
+        var dp: Scalar[A]
+        if variant == 0 or variant == 2:
+            var e = _exp[A](p)
+            term = _sub[A](e, _mul[A](y, p))
+            dp = _sub[A](e, y)
+        else:
+            var pe = _add[A](p, Scalar[A](1.0e-8))
+            term = _sub[A](p, _mul[A](y, _log[A](pe)))
+            dp = _sub[A](one, _div[A](y, pe))
+        if (variant == 2 or variant == 3) and y > one:
+            var tau = Scalar[A](6.283185307179586)
+            var st = _sub[A](_mul[A](y, _log[A](y)), y)
+            term = _add[A](term, _add[A](st, _mul[A](half, _log[A](_mul[A](tau, y)))))
+        return (term, dp)
+    if kind == WIDE_LOSS_SOFT_MARGIN:
+        var z = -_mul[A](y, p)
+        return (_log1p[A](_exp[A](z)), -_mul[A](y, _sigmoid[A](z)))
+    # hinge_embedding: x where y != -1, plus max(0, margin - x) where y != 1
+    var term = zero
+    var dp = zero
+    if y != -one:
+        term = p
+        dp = one
+    if y != one:
+        var mm = _sub[A](k, p)
+        if mm > zero:
+            term = _add[A](term, mm)
+            dp = _sub[A](dp, one)
+    return (term, dp)
+
+
+@always_inline
+def _loss2_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Row t's sum of loss terms (A p2[t]) and its gradient (p3 = the term's derivative times the norm f0). p0 the
+    output, p1 the targets (int32 class codes for nll, else dense of the storage type); i0 O, i1 the loss code,
+    i2 the poisson variant; f1 the loss scalar. nll: -x[c] (a NaN class word cannot occur: codes are labels)."""
+    var O = a.i0
+    var norm = _fw[A](a.f0)
+    var k = _fw[A](a.f1)
+    var acc = Scalar[A](0)
+    if a.i1 == WIDE_LOSS_NLL:
+        var c = _i32(a.p1, t)
+        for j in range(O):
+            var g = Scalar[A](0)
+            if j == c:
+                acc = -_lds[S, A](a.p0, t * O + j)
+                g = -norm
+            _sts[S, A](a.p3, t * O + j, g)
+        _sta[A](a.p2, t, acc)
+        return
+    for j in range(O):
+        var i = t * O + j
+        var r = _loss2_term[A](a.i1, a.i2, _lds[S, A](a.p0, i), _lds[S, A](a.p1, i), k)
+        acc = _add[A](acc, r[0])
+        _sts[S, A](a.p3, i, _mul[A](r[1], norm))
+    _sta[A](a.p2, t, acc)
+
+
+@always_inline
+def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
+    """One parameter's step of the remaining optimizers, torch.optim's single-tensor formulas, each tensor op rounded
+    to the storage type. p0 params, p1 grads, p2 / p3 / p4 the buffers; i0 kind (sequence/ops.mojo OPT_*: 3 rmsprop,
+    4 adagrad, 7 lion, 8 adamax, 9 nadam; 12 radam, 13 adadelta), i1 flags (rmsprop centered, nadam / radam
+    decoupled weight decay); f0 lr (nadam / radam: 1 - lr wd), f1 momentum or beta1 (adagrad lr_decay unused here),
+    f2 alpha / beta2 / rho, f3 eps, f4 weight_decay, f5 .. f7 the step's host scalars (the caller's notes).
+      rmsprop  p2 momentum buffer (centered: the gradient average, its momentum in p4), p3 square_avg
+      adagrad  p3 the sum of squares; f5 lr / (1 + (t - 1) lr_decay)
+      adamax   p2 exp_avg, p3 exp_inf; f5 lr / (1 - beta1^t)
+      nadam    p2, p3 the moments; f5 -lr (1 - mu_t) / (1 - prod mu), f6 -lr mu_t+1 / (1 - prod mu mu_t+1), f7 1 - beta2^t
+      radam    p2, p3 the moments; f5 its step size A, f6 1 when rectified (autograd/nn_optim.mojo nn_radam_scalars)
+      adadelta p2 acc_delta, p3 square_avg
+      lion     p2 exp_avg; f1 beta1, f2 beta2"""
+    var kind = a.i0
+    var one = Scalar[A](1)
+    var p = _lds[S, A](a.p0, t)
+    var g = _lds[S, A](a.p1, t)
+    var wd = _fw[A](a.f4)
+    var eps = _fw[A](a.f3)
+    var decoupled = (a.i1 & 1) != 0 and (kind == 9 or kind == 12)
+    if kind == 7:
+        var lr = _fw[A](a.f0)
+        if wd != Scalar[A](0):
+            p = _rnd[S, A](_mul[A](p, _sub[A](one, _mul[A](lr, wd))))
+        var m = _lds[S, A](a.p2, t)
+        var u = _sgn[A](_rnd[S, A](_lerp[A](m, g, _sub[A](one, _fw[A](a.f1)))))
+        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](lr, u)))
+        _sts[S, A](a.p2, t, _lerp[A](m, g, _sub[A](one, _fw[A](a.f2))))
+        return
+    if decoupled:
+        if wd != Scalar[A](0):
+            p = _rnd[S, A](_mul[A](p, _fw[A](a.f0)))
+    elif wd != Scalar[A](0):
+        g = _rnd[S, A](_fma[A](p, wd, g))
+    if kind == 3:
+        var alpha = _fw[A](a.f2)
+        var centered = (a.i1 & 1) != 0
+        var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), alpha))
+        v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, alpha), g), g)))
+        _sts[S, A](a.p3, t, v)
+        var avg: Scalar[A]
+        if centered:
+            var ga = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](one, alpha)))
+            _sts[S, A](a.p2, t, ga)
+            avg = _rnd[S, A](_sqrt[A](_rnd[S, A](_sub[A](v, _mul[A](ga, ga)))))
+        else:
+            avg = _rnd[S, A](_sqrt[A](v))
+        avg = _rnd[S, A](_add[A](avg, eps))
+        var mom = _fw[A](a.f1)
+        var lr = _fw[A](a.f0)
+        if mom > Scalar[A](0):
+            var mb = a.p4 if centered else a.p2
+            var buf = _rnd[S, A](_add[A](_rnd[S, A](_mul[A](_lds[S, A](mb, t), mom)), _div[A](g, avg)))
+            _sts[S, A](mb, t, buf)
+            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, buf)))
+        else:
+            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, _div[A](g, avg))))
+        return
+    if kind == 4:
+        var v = _rnd[S, A](_add[A](_lds[S, A](a.p3, t), _mul[A](g, g)))
+        _sts[S, A](a.p3, t, v)
+        var std = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](v)), eps))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](g, std))))
+        return
+    var b1 = _fw[A](a.f1)
+    var b2 = _fw[A](a.f2)
+    if kind == 13:
+        # adadelta: rho is f2
+        var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
+        v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, b2), g), g)))
+        _sts[S, A](a.p3, t, v)
+        var std = _rnd[S, A](_sqrt[A](_rnd[S, A](_add[A](v, eps))))
+        var acc = _lds[S, A](a.p2, t)
+        var delta = _rnd[S, A](_sqrt[A](_rnd[S, A](_add[A](acc, eps))))
+        delta = _rnd[S, A](_mul[A](_rnd[S, A](_div[A](delta, std)), g))
+        acc = _rnd[S, A](_mul[A](acc, b2))
+        acc = _rnd[S, A](_add[A](acc, _mul[A](_mul[A](_sub[A](one, b2), delta), delta)))
+        _sts[S, A](a.p2, t, acc)
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f0), delta)))
+        return
+    var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](one, b1)))
+    _sts[S, A](a.p2, t, m)
+    if kind == 8:
+        var ei = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
+        var ag = _rnd[S, A](_add[A](_abs[A](g), eps))
+        if ag > ei or ag != ag:
+            ei = ag
+        _sts[S, A](a.p3, t, ei)
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, ei))))
+        return
+    var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
+    v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, b2), g), g)))
+    _sts[S, A](a.p3, t, v)
+    if kind == 9:
+        var denom = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](_rnd[S, A](_div[A](v, _fw[A](a.f7))))), eps))
+        p = _rnd[S, A](_add[A](p, _mul[A](_fw[A](a.f5), _div[A](g, denom))))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_fw[A](a.f6), _div[A](m, denom))))
+        return
+    # radam
+    if a.f6 != 0:
+        var den = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](v)), eps))
+        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), _div[A](m, den))))
+    else:
+        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), m)))
+
+
 @always_inline
 def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
     """Element t of operation OP (the W_* notes above), the one body of both columns."""
@@ -747,6 +1967,159 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var code = Int(a.p0.bitcast[Int32]().unsafe_load(t))
         for b in range(item):
             a.p2.unsafe_store(t * item + b, a.p1.unsafe_load(code * item + b))
+    # lane seq-dtypes2: the next layers, losses and optimizers
+    elif OP == W_ACT2_FWD:
+        _sts[S, A](a.p1, t, _act2[A](a.i0, a.i1, _lds[S, A](a.p0, t), _fw[A](a.f0)))
+    elif OP == W_ACT2_BWD:
+        _acc_into[S, A](a.p2, t, _act2_vjp[A](a.i0, a.i1, _lds[S, A](a.p0, t), _lds[S, A](a.p1, t), _fw[A](a.f0)))
+    elif OP == W_SMAX_AX_FWD:
+        _smax_ax_fwd[S, A](t, a)
+    elif OP == W_SMAX_AX_BWD:
+        _smax_ax_bwd[S, A](t, a)
+    elif OP == W_CONV_DIRECT:
+        _conv_body[S, A, False](t, a)
+    elif OP == W_CONV_ADJ:
+        _conv_body[S, A, True](t, a)
+    elif OP == W_CONV_DW:
+        _conv_dw_body[S, A](t, a)
+    elif OP == W_CHSUM:
+        _chsum_body[S, A](t, a)
+    elif OP == W_POOL_FWD:
+        _pool_fwd_body[S, A](t, a)
+    elif OP == W_POOL_BWD:
+        _pool_bwd_body[S, A](t, a)
+    elif OP == W_BN_STATS:
+        _bn_stats_body[S, A](t, a)
+    elif OP == W_BN_FWD:
+        var c = (t // a.i1) % a.i0
+        var xh = _mul[A](_sub[A](_lds[S, A](a.p0, t), _lda[A](a.p4, c)), _lda[A](a.p5, c))
+        _sts[S, A](a.p3, t, _fma[A](xh, _lds[S, A](a.p1, c), _lds[S, A](a.p2, c)))
+    elif OP == W_BN_DPARAM:
+        _bn_dparam_body[S, A](t, a)
+    elif OP == W_BN_DX:
+        _bn_dx_body[S, A](t, a)
+    elif OP == W_CAST_IDS:
+        # PyTorch's embedding ids (the float32 path's rule: a negative id counts from the end; a NaN, a fraction or
+        # an id outside the table flags the call, refused on the host before any row is read)
+        var r = t // a.i2
+        var c = t - r * a.i2
+        var off = a.i3 + r * a.i4 + c * a.i5
+        var bits = UInt64(0)
+        for b in range(a.i1):
+            bits = bits | (UInt64(a.p0.unsafe_load(off + b)) << UInt64(8 * b))
+        var v = _raw[A](bits, a.i0, a.i1)
+        var num = a.i6
+        var id = -1
+        if v == v and v > Scalar[A](-2147483648.0) and v < Scalar[A](2147483648.0):
+            var iv = Int(v)
+            if Scalar[A](iv) == v:
+                if iv < 0:
+                    iv += num
+                if iv >= 0 and iv < num:
+                    id = iv
+        if id < 0:
+            a.p2.bitcast[Int32]().unsafe_store(0, Int32(1))
+            id = 0
+        a.p1.bitcast[Int32]().unsafe_store(t, Int32(id))
+    elif OP == W_GATHER32:
+        var cols = a.i0
+        var r = t // cols
+        var c = t - r * cols
+        var row = _i32(a.p1, a.i1 + r)
+        a.p2.bitcast[Int32]().unsafe_store(t, Int32(_i32(a.p0, row * cols + c)))
+    elif OP == W_EMB_FWD:
+        var Dm = a.i0
+        var n = t // Dm
+        a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p1.bitcast[Scalar[S]]().unsafe_load(_i32(a.p0, n) * Dm + t - n * Dm))
+    elif OP == W_EMB_BWD:
+        var Dm = a.i0
+        var row = t // Dm
+        var d = t - row * Dm
+        var acc = Scalar[A](0)
+        for k in range(a.i1):
+            if _i32(a.p0, k) == row:
+                acc = _add[A](acc, _lds[S, A](a.p1, k * Dm + d))
+        _sts[S, A](a.p2, t, acc)
+    elif OP == W_MM_NT:
+        var K = a.i0
+        var O = a.i1
+        var r = t // O
+        var o = t - r * O
+        var acc = Scalar[A](0)
+        for k in range(K):
+            acc = _fma[A](_lds[S, A](a.p0, r * K + k), _lds[S, A](a.p1, o * K + k), acc)
+        if a.i2 != 0:
+            acc = _add[A](acc, _lds[S, A](a.p2, o))
+        _sts[S, A](a.p3, t, acc)
+    elif OP == W_MM_ACC:
+        var K = a.i0
+        var O = a.i1
+        var r = t // K
+        var k = t - r * K
+        var acc = Scalar[A](0)
+        for o in range(O):
+            acc = _fma[A](_lds[S, A](a.p0, r * O + o), _lds[S, A](a.p1, o * K + k), acc)
+        _acc_into[S, A](a.p2, t, acc)
+    elif OP == W_RNN_STEP:
+        _rnn_step_body[S, A](t, a)
+    elif OP == W_RNN_BSTEP:
+        _rnn_bstep_body[S, A](t, a)
+    elif OP == W_RNN_LAST:
+        var H = _lo(a.i0)
+        var T = _hi(a.i0)
+        var b = t // H
+        a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load((b * T + a.i1) * H + t - b * H))
+    elif OP == W_ATT_PROBS:
+        _att_probs_body[S, A](t, a)
+    elif OP == W_ATT_CTX:
+        _att_ctx_body[S, A](t, a)
+    elif OP == W_ATT_DP:
+        _att_dp_body[S, A](t, a)
+    elif OP == W_ATT_DS:
+        _att_ds_body[S, A](t, a)
+    elif OP == W_ATT_DQ:
+        _att_dq_body[S, A](t, a)
+    elif OP == W_ATT_DKV:
+        _att_dkv_body[S, A](t, a)
+    elif OP == W_CONCAT:
+        _concat_body[S, A](t, a)
+    elif OP == W_SLICE_ADD:
+        var w = a.i0
+        var inner = a.i3
+        var r = t // inner
+        var pos = r % w
+        var outer = r // w
+        _acc_into[S, A](a.p1, t, _lds[S, A](a.p0, (outer * a.i1 + a.i2 + pos) * inner + t - r * inner))
+    elif OP == W_MUL2:
+        _sts[S, A](a.p2, t, _mul[A](_lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))
+    elif OP == W_MUL_ACC:
+        _acc_into[S, A](a.p2, t, _mul[A](_lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))
+    elif OP == W_OPT2:
+        _opt2_body[S, A](t, a)
+    elif OP == W_SQSUM:
+        var acc = Scalar[A](0)
+        for r in range(t * a.i1, min(a.i0, (t + 1) * a.i1)):
+            var v = _lds[S, A](a.p0, r)
+            acc = _fma[A](v, v, acc)
+        _sta[A](a.p1, t, acc)
+    elif OP == W_SCALE:
+        var v = _lds[S, A](a.p0, t)
+        if a.i0 != 0:
+            var c = _fw[A](a.f1)
+            if v > c:
+                v = c
+            elif v < -c:
+                v = -c
+            _sts[S, A](a.p0, t, v)
+        else:
+            _sts[S, A](a.p0, t, _mul[A](v, _fw[A](a.f0)))
+    elif OP == W_ACC_GRAD:
+        if a.i0 != 0:
+            a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load(t))
+        else:
+            _sts[S, A](a.p1, t, _add[A](_lds[S, A](a.p1, t), _lds[S, A](a.p0, t)))
+    elif OP == W_LOSS2:
+        _loss2_body[S, A](t, a)
 
 
 def wide_kernel[S: DType, A: DType, OP: Int](
