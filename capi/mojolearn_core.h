@@ -547,6 +547,10 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_LAYOUT_STRIDED 2048
 #define MOJOLEARN_STRIDED_WORDS 22
 #define MOJOLEARN_STRIDED_SWAP 1          /* flags: the elements are in the other byte order */
+/* flags (lane adapters-cost round 2): MOJOLEARN_DTYPE_DATETIME ticks counted from 0000-12-31T00:00:00 (Rata Die day 0:
+ * Julia's DateTime milliseconds, Python's date ordinals) instead of 1970-01-01; the core shifts them once (a unit from a
+ * day to a microsecond; any other unit, or the flag on another dtype, refused in words). No adapter shifts an epoch. */
+#define MOJOLEARN_STRIDED_EPOCH_RATA_DIE 2
 #define MOJOLEARN_DTYPE_BOOL 16           /* one byte, 0 false */
 #define MOJOLEARN_DTYPE_I16 17
 #define MOJOLEARN_DTYPE_U16 18
@@ -561,7 +565,7 @@ typedef struct mojolearn_strided {
     int64_t dtype;          /* MOJOLEARN_DTYPE_* (0 .. 4, 6, 7, 9 .. 12, 15 .. 21) */
     int64_t rank;           /* 0 .. 8 */
     int64_t unit;           /* MOJOLEARN_DTYPE_DATETIME: Y 0, M 1, W 2, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13 */
-    int64_t flags;          /* MOJOLEARN_STRIDED_SWAP */
+    int64_t flags;          /* MOJOLEARN_STRIDED_SWAP, MOJOLEARN_STRIDED_EPOCH_RATA_DIE */
     int64_t count;          /* MOJOLEARN_DTYPE_DATETIME: the unit multiplier (0 or 1: one unit) */
     /* words 6 .. 13: the extents, axis 0 first (rank of them; the rest 0). Eight named words, not an array
      * declarator, so every language's FFI maps the 22 words as written (core/admission_array.mojo reads words). */

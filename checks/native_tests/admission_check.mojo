@@ -23,7 +23,7 @@ from core.admission_array import (
     admission_array, admission_rank_text, admission_target_dtype, admission_days_from_civil,
     ADMIT_ACCEPT_CORE_REALS, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2, ADMIT_DTYPE_BOOL,
     ADMIT_DTYPE_DATETIME, ADMIT_UNIT_S, ADMIT_UNIT_M, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_STRIDED_WORDS,
-    ADMIT_DTYPE_DATETIME_F64, ADMIT_UNIT_NS,
+    ADMIT_DTYPE_DATETIME_F64, ADMIT_UNIT_NS, ADMIT_UNIT_MS, ADMIT_STRIDED_EPOCH_RATA_DIE,
 )
 from core.admission_words import admission_device_word, ADMIT_DEVICE_GPU, ADMIT_DEVICE_CPU, ADMIT_DEVICE_DEFAULT
 from core.admission_feature_names import (
@@ -167,6 +167,34 @@ def test_datetime_units() raises:
     _ = held
     _ = t
     _ = months
+
+
+def test_datetime_rata_die_epoch() raises:
+    """lane adapters-cost round 2: ADMIT_STRIDED_EPOCH_RATA_DIE (Julia's DateTime milliseconds, counted from
+    0000-12-31). Hand-derived: Dates.UNIXEPOCH = 719163 days = 62135683200000 ms; one second later
+    (62135683201000 ms) is 1000000000 ns since 1970; one ms before the epoch is -1000000 ns; NaT is kept. The flag on a
+    float64 array is refused in words."""
+    var t: List[Int64] = [Int64(62135683201000), Int64(62135683199999), _NAT]
+    var shape: List[Int] = [3]
+    var strides: List[Int] = [8]
+    var held = List[UInt64]()
+    var d = _desc(Int(t.unsafe_ptr()), ADMIT_DTYPE_DATETIME, shape, strides, ADMIT_UNIT_MS)
+    d[4] = Int64(ADMIT_STRIDED_EPOCH_RATA_DIE)
+    var got = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"), False, False,
+                              held)
+    _require(got.dtype == MEMBER_DATETIME_NS and got.copied, "Rata Die milliseconds become nanoseconds since 1970")
+    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=got.address)
+    _require(p[0] == 1000000000 and p[1] == -1000000 and p[2] == _NAT, "shifted by 719163 days, NaT kept")
+    var f: List[Float64] = [1.0]
+    var one: List[Int] = [1]
+    var df = _desc(Int(f.unsafe_ptr()), MEMBER_F64, one, strides)
+    df[4] = Int64(ADMIT_STRIDED_EPOCH_RATA_DIE)
+    var refused = _refusal(df, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"))
+    _require(refused.startswith("TypeError: X: the Rata Die epoch flag describes int64 date-time ticks only"),
+             "the flag on float64 values: " + refused)
+    _ = held
+    _ = t
+    _ = f
 
 
 def test_datetime_f64_seconds() raises:
