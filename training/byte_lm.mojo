@@ -460,10 +460,10 @@ def byte_require_tokens_device(ctx: DeviceContext, mut ids_dev: DeviceBuffer[DTy
 
 
 def _require_profile() raises:
-    # afn-lm (2026-10-03): a FAST build on Apple is admitted too; IDENTICAL
-    # reads the same condition as before (BYTE_LM_FAST_APPLE is False there).
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not BYTE_LM_FAST_APPLE:
-        raise Error("byte LM: training requires IDENTICAL")
+    # afn-lm (2026-10-03): a FAST build on Apple is admitted too.
+    # fast-kernels (2026-12-07): every FAST build is: off Apple (BYTE_LM_FAST_APPLE False) a `fast` build runs the
+    # byte LM's own identical-profile kernel set, every one of them mode-generic (the identical kernels without
+    # their pinning: quality equal). Opening a refused option, no define; IDENTICAL never raised here.
     comptime if (GEMM_SABOTAGE or GEMM_BWD_SABOTAGE or ANY_EMB_SABOTAGE
                  or ANY_LOSS_SABOTAGE or OPT_SABOTAGE or BWD_ANY_SABOTAGE
                  or BLOCK_ANY_SABOTAGE or ATTN_TAIL_GUARD_SABOTAGE or ATTN_REPAIR_SAB_Z or ATTN_REPAIR_SAB_DQ):

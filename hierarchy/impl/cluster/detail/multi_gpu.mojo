@@ -6,7 +6,6 @@ from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.checks.pinned_distance_tile import pinned_distance_tile_kernel, pinned_distance_tile_direct_kernel
 
 
@@ -23,12 +22,11 @@ def hierarchy_device_count(dplan: DevicePlan, rows: Int, sabotage: Int32) raises
     if count < 1 or count > 64:
         raise Error("hierarchy device count must be in 1..64")
     if count > 1:
-        # fast-refusals (2026-12-07): the shards run the pinned distance tile;
-        # `fast` computes the one-device distances through gemm_nt and has no
-        # sharded form, so it refuses in words that say so. IDENTICAL unchanged.
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            raise Error("parallel hierarchy: this fast library has no multi-device kernel; one device runs in "
-                        + "fast, and the identical library shards the distance rows over 1..64 devices")
+        # fast-kernels (2026-12-07): `fast` shards too: the identical library
+        # runs the pinned tile per owner (`pairwise_rows`), a fast library the
+        # one-device `gemm_nt` per output-row block (connectivities.mojo, via
+        # core/gemm.mojo `fast_gram_output_rows`). Opening a refused option:
+        # no define.
         if sabotage != 0:
             raise Error("hierarchy sabotage probes require one device")
     return min(rows, count)

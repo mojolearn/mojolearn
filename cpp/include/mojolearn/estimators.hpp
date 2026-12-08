@@ -215,8 +215,8 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 771482051692638260LL;
-inline constexpr std::int64_t abi_version = 13;
+inline constexpr std::int64_t schema_hash = 807385705447266470LL;
+inline constexpr std::int64_t abi_version = 14;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
 static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
@@ -2494,22 +2494,28 @@ public:
     explicit SplitConformalRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    SplitConformalRegressor &fit(const Input &X_train, const Input &y_train, const Keywords &keywords = Keywords()) {
+    SplitConformalRegressor &fit(const std::vector<std::pair<std::string, Input>> &X_train, const std::vector<std::pair<std::string, Input>> &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
         std::vector<Input> arrays_;
-        arrays_.push_back(X_train);
-        arrays_.push_back(y_train);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        std::vector<std::string> keys_;
+        for (const auto &item : fit_params_arrays) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"self"}, keywords);
         return *this;
     }
 
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    SplitConformalRegressor &conformalize(const Input &X_conformalize, const Input &y_conformalize, const Keywords &keywords = Keywords()) {
+    SplitConformalRegressor &conformalize(const std::vector<std::pair<std::string, Input>> &X_conformalize, const std::vector<std::pair<std::string, Input>> &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
         std::vector<Input> arrays_;
-        arrays_.push_back(X_conformalize);
-        arrays_.push_back(y_conformalize);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        std::vector<std::string> keys_;
+        for (const auto &item : predict_params_arrays) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"self"}, keywords);
         return *this;
     }
 
@@ -2593,22 +2599,28 @@ public:
     explicit SplitConformalClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    SplitConformalClassifier &fit(const Input &X_train, const Input &y_train, const Keywords &keywords = Keywords()) {
+    SplitConformalClassifier &fit(const std::vector<std::pair<std::string, Input>> &X_train, const std::vector<std::pair<std::string, Input>> &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
         std::vector<Input> arrays_;
-        arrays_.push_back(X_train);
-        arrays_.push_back(y_train);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        std::vector<std::string> keys_;
+        for (const auto &item : fit_params_arrays) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"self"}, keywords);
         return *this;
     }
 
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    SplitConformalClassifier &conformalize(const Input &X_conformalize, const Input &y_conformalize, const Keywords &keywords = Keywords()) {
+    SplitConformalClassifier &conformalize(const std::vector<std::pair<std::string, Input>> &X_conformalize, const std::vector<std::pair<std::string, Input>> &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
         std::vector<Input> arrays_;
-        arrays_.push_back(X_conformalize);
-        arrays_.push_back(y_conformalize);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        std::vector<std::string> keys_;
+        for (const auto &item : predict_params_arrays) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"self"}, keywords);
         return *this;
     }
 
@@ -2689,12 +2701,15 @@ public:
     explicit CrossConformalRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit_conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    CrossConformalRegressor &fit_conformalize(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+    CrossConformalRegressor &fit_conformalize(const std::vector<std::pair<std::string, Input>> &X, const std::vector<std::pair<std::string, Input>> &y, const std::vector<std::pair<std::string, Input>> &params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit_conformalize");
         std::vector<Input> arrays_;
-        arrays_.push_back(X);
-        arrays_.push_back(y);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        std::vector<std::string> keys_;
+        for (const auto &item : params_arrays) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"self"}, keywords);
         return *this;
     }
 
@@ -2764,22 +2779,28 @@ public:
     explicit ConformalizedQuantileRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    ConformalizedQuantileRegressor &fit(const Input &X_train, const Input &y_train, const Keywords &keywords = Keywords()) {
+    ConformalizedQuantileRegressor &fit(const std::vector<std::pair<std::string, Input>> &X_train, const std::vector<std::pair<std::string, Input>> &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
         std::vector<Input> arrays_;
-        arrays_.push_back(X_train);
-        arrays_.push_back(y_train);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        std::vector<std::string> keys_;
+        for (const auto &item : fit_params_arrays) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"self"}, keywords);
         return *this;
     }
 
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    ConformalizedQuantileRegressor &conformalize(const Input &X_conformalize, const Input &y_conformalize, const Keywords &keywords = Keywords()) {
+    ConformalizedQuantileRegressor &conformalize(const std::vector<std::pair<std::string, Input>> &X_conformalize, const std::vector<std::pair<std::string, Input>> &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
         std::vector<Input> arrays_;
-        arrays_.push_back(X_conformalize);
-        arrays_.push_back(y_conformalize);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        std::vector<std::string> keys_;
+        for (const auto &item : predict_params_arrays) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"self"}, keywords);
         return *this;
     }
 
@@ -20800,7 +20821,7 @@ public:
     /// groups: Channel groups.
     double groups() { return scalar_attribute("groups"); }
 
-    /// n_features_in_: Features of the rows fit saw (-1: not fitted).
+    /// n_features_in_: Features of the rows fit saw.
     double n_features_in_() { return scalar_attribute("n_features_in_"); }
 };
 
@@ -20998,7 +21019,7 @@ public:
     /// groups: Channel groups.
     double groups() { return scalar_attribute("groups"); }
 
-    /// n_features_in_: Features of the rows fit saw (-1: not fitted).
+    /// n_features_in_: Features of the rows fit saw.
     double n_features_in_() { return scalar_attribute("n_features_in_"); }
 };
 
@@ -21076,6 +21097,10 @@ public:
         arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+
+    // LEFT: MaxPool2d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class MaxPool2d
+
+    // LEFT: MaxPool2d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class MaxPool2d
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -21175,6 +21200,10 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
+    // LEFT: AvgPool2d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class AvgPool2d
+
+    // LEFT: AvgPool2d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class AvgPool2d
+
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
@@ -21265,6 +21294,10 @@ public:
         arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+
+    // LEFT: MaxPool1d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class MaxPool1d
+
+    // LEFT: MaxPool1d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class MaxPool1d
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -21360,6 +21393,10 @@ public:
         arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+
+    // LEFT: AvgPool1d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class AvgPool1d
+
+    // LEFT: AvgPool1d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class AvgPool1d
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -21467,6 +21504,10 @@ public:
         arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+
+    // LEFT: BatchNorm2d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class BatchNorm2d
+
+    // LEFT: BatchNorm2d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class BatchNorm2d
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -21637,6 +21678,10 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
+    // LEFT: BatchNorm1d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class BatchNorm1d
+
+    // LEFT: BatchNorm1d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class BatchNorm1d
+
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
@@ -21797,6 +21842,10 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
+    // LEFT: Dropout2d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class Dropout2d
+
+    // LEFT: Dropout2d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class Dropout2d
+
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
@@ -21889,6 +21938,10 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
+    // LEFT: AdaptiveAvgPool2d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class AdaptiveAvgPool2d
+
+    // LEFT: AdaptiveAvgPool2d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class AdaptiveAvgPool2d
+
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "transform");
@@ -21971,6 +22024,10 @@ public:
         arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+
+    // LEFT: AdaptiveMaxPool2d.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class AdaptiveMaxPool2d
+
+    // LEFT: AdaptiveMaxPool2d.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class AdaptiveMaxPool2d
 
     /// transform: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (data).
     Outputs transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -22082,6 +22139,10 @@ public:
         arrays_.push_back(grad_out);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+
+    // LEFT: BasicBlock.forward_tensor: cpp_template: method forward_tensor 'forward' meets method forward of the same C++ name in class BasicBlock
+
+    // LEFT: BasicBlock.backward_tensor: cpp_template: method backward_tensor 'backward' meets method backward of the same C++ name in class BasicBlock
 
     /// parameters: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: parameters (data).
     Outputs parameters(const Keywords &keywords = Keywords()) {
@@ -25926,7 +25987,7 @@ public:
     }
 
     /// fit(X, y): fits the model in place and returns it.
-    /// Keywords (by name): epochs (int, default 10): Passes over the training data.; batch_size (int or None, default None): Samples per optimizer step (None: 32, or the earlier fit's with resume).; shuffle (bool or None, default None): Shuffle every epoch (None: True, or the earlier fit's with resume).; seed (int, default 0): The seed of the initial weights, the shuffles and dropout.; resume (bool, default False): Continue the earlier fit (its parameters, optimizer state and schedule position).; restore_best_weights (bool, default False): Keep the parameters of the best validation epoch (needs validation_data).; source (estimator or None, default None): A BatchSource streaming the training data (X and y None).; steps (int or None, default None): With source: train at most this many batches in this call..
+    /// Keywords (by name): epochs (int, default 10): Passes over the training data.; batch_size (int or None, default None): Samples per optimizer step (None: 32, or the earlier fit's with resume).; shuffle (bool or None, default None): Shuffle every epoch (None: True, or the earlier fit's with resume).; seed (int, default 0): The seed of the initial weights, the shuffles and dropout.; resume (bool, default False): Continue the earlier fit (its parameters, optimizer state and schedule position).; restore_best_weights (bool, default False): Keep the parameters of the best validation epoch (needs validation_data).; source (estimator or None, default None): A BatchSource streaming the training data (X and y None).; steps (int or None, default None): With source: train at most this many batches in this call.; y_ndim (int or None, default None): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y..
     Sequential &fit(const Input &X = Input(), const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
@@ -26007,6 +26068,14 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
+    /// predict_labels: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: labels (data).
+    Outputs predict_labels(const Input &X, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "predict_labels");
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
     /// state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     Outputs state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "state_dict");
@@ -26020,6 +26089,19 @@ public:
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
         for (const auto &item : state) {
+            keys_.push_back(item.first);
+            arrays_.push_back(item.second);
+        }
+        call_admit(method_, arrays_, keys_, {"self"}, keywords);
+        return *this;
+    }
+
+    /// load_registry: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
+    Sequential &load_registry(const std::vector<std::pair<std::string, Input>> &parameters, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "load_registry");
+        std::vector<Input> arrays_;
+        std::vector<std::string> keys_;
+        for (const auto &item : parameters) {
             keys_.push_back(item.first);
             arrays_.push_back(item.second);
         }

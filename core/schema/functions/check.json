@@ -6,7 +6,7 @@
     {
       "name": "check", "python": "mojolearn.check",
       "doc": "Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).",
-      "signature": ["estimator", "X", "*", "method", "fit", "fit_both", "max_rows", "library"],
+      "signature": ["estimator", "X", "*", "method", "fit", "fit_both", "max_rows", "library", "result_class"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.check.v1", "operation": 0, "host": "core/check_entry.mojo check_fn_entry_v1", "device": "core/check_entry.mojo check_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 11, "floats": 0},
       "takes_estimator": true,
@@ -17,8 +17,9 @@
       ],
       "params": [
         {"name": "estimator", "type": "estimator", "default": null, "required": true, "pack": {"int": 7}, "fitted": "prefit",
-         "kind_texts": ["TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)"],
-         "stage": "construct", "value": "estimator", "doc": "A Mojolearn estimator, fitted unless fit is given."},
+         "kind_texts": ["TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", ""],
+         "stage": "construct", "value": "estimator|None", "doc": "A Mojolearn estimator, fitted unless fit is given.",
+         "note": "genfix3 (wire5-gen A6 owed): None is taken (still required, as Python's positional estimator): an object with no state handle of this library (a result object, Python's _Record.check, which hands its class name as result_class) answers the old check's ran-false report, as old check(obj, X) answered for any object without predict / transform / forward"},
         {"name": "method", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: check: method is a method name (str) or None", "TypeError: check: method is a method name (str) or None", "TypeError: check: method is a method name (str) or None", "", "", "TypeError: check: method is a method name (str) or None", "TypeError: check: method is a method name (str) or None", "TypeError: check: method is a method name (str) or None"],
          "stage": "construct", "value": "str|None", "doc": "The method to check, for example 'predict', 'predict_proba' or 'transform'. Default: predict when the estimator has it, else transform."},
@@ -34,7 +35,7 @@
          "stage": "construct", "value": "str|None", "doc": "The class name of a result object to check: nothing is compared, the report says why.",
          "note": "lane wire5-gen (core-admission W-ADM5, NOT_IN_CORE row 23): lent at the library slot (address 3, length int 6; no library is opened for a result object); core/check_entry.mojo reads ints[10] CHECK_FORM_RESULT_OBJECT"}
       ],
-      "texts": [{"param": "method", "address": 2, "length": {"int": 5}}, {"param": "library", "address": 3, "length": {"int": 6}}, {"param": "result_class", "address": 3, "length": {"int": 6}}],
+      "texts": [{"param": "method", "address": 2, "length": {"int": 5}}, {"param": "library", "address": 3, "length": {"int": 6}}, {"param": "result_class", "address": 3, "length": {"int": 6}, "given": {"int": 10, "value": 1}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the report (Python's check dictionary)."}],
       "note": "Python's check(estimator, X, *, method, fit, fit_both, max_rows) plus the C-only library. The estimator's handle is read by core/member_state_table.mojo member_state_find; the other library's calls are mojolearn_model_load, mojolearn_member_outputs, mojolearn_member_call, mojolearn_member_free (capi/mojolearn_core.h); with fit_both (lane misc-b2) mojolearn_model_load of the settings hand-over and mojolearn_member_fit."
     },

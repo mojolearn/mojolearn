@@ -174,33 +174,62 @@ def member_result_sparse_same(x: SparseDesc, held: SparseCsr32, values: Int, sin
     pointers, from 0; a COO's row indices), shape (int64 [2]) and layout (int64 rank 0: MOJOLEARN_SPARSE_CSR / _CSC /
     _COO, X's own), so the adapter builds its language's sparse matrix from the RESULT alone. Once per such call: one
     pass over the values and one over each index array, across the host's cores."""
-    if sink == 0:
-        raise Error("RuntimeError: mojolearn core: a sparse result has no result list (the caller passes a result)")
     var nnz = x.nnz
     var data = List[UInt8](unsafe_uninit_length=max(nnz, 0) * 4)  # every value is written below
     if nnz > 0:
-        var dst = Int(data.unsafe_ptr())
-        if held.positions():
-            # a transposed CSC: entry k of the admitted CSR goes to X's position pos[k]
-            var pos = Int(held.pos.unsafe_ptr())
-            var tasks = max(host_predict_task_count_work(nnz, nnz * 8), 1)
-            var chunk = host_predict_chunk(nnz, tasks)
+        _place_values(held, values, Int(data.unsafe_ptr()), nnz)
+    _sparse_same_fields(x, data^, sink)
 
-            def _place(t: Int) {imm values, imm dst, imm pos, imm nnz, imm chunk}:
-                var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=values)
-                var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
-                var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pos)
-                for k in range(t * chunk, min(nnz, t * chunk + chunk)):  # native output marshaling: this task's values
-                    out[Int(at[k])] = src[k]
 
-            if tasks <= 1:
-                _place(0)
-            else:
-                host_parallelize(_place, tasks)
-            _ = len(held.pos)  # read through `pos` above
+def member_result_sparse_same_owned(x: SparseDesc, held: SparseCsr32, mut values: List[UInt8], sink: Int) raises:
+    """`member_result_sparse_same` of values the member wrote into `values` (max(nnz, 1) * 4 bytes the door held,
+    core/member_host_sparse.mojo): in X's own entry order already (a CSR or COO X) they are MOVED into the "data"
+    field, no copy (lane audit-move-a: the old close copied them once more); a transposed CSC is placed into a new
+    buffer as before. `values` is left empty."""
+    var nnz = x.nnz
+    var data = List[UInt8]()
+    if nnz > 0 and held.positions():
+        data = List[UInt8](unsafe_uninit_length=nnz * 4)  # every value is written below
+        _place_values(held, Int(values.unsafe_ptr()), Int(data.unsafe_ptr()), nnz)
+        _ = len(values)  # read through its address above
+        values = List[UInt8]()
+    elif nnz > 0:
+        swap(data, values)  # the door held max(nnz, 1) * 4 == nnz * 4 bytes: exactly the nnz values
+    else:
+        values = List[UInt8]()
+    _sparse_same_fields(x, data^, sink)
+
+
+def _place_values(held: SparseCsr32, values: Int, dst: Int, nnz: Int):
+    """The member's nnz float32 values (the admitted CSR's order) at `dst` in X's own entry order."""
+    if held.positions():
+        # a transposed CSC: entry k of the admitted CSR goes to X's position pos[k]
+        var pos = Int(held.pos.unsafe_ptr())
+        var tasks = max(host_predict_task_count_work(nnz, nnz * 8), 1)
+        var chunk = host_predict_chunk(nnz, tasks)
+
+        def _place(t: Int) {imm values, imm dst, imm pos, imm nnz, imm chunk}:
+            var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=values)
+            var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+            var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pos)
+            for k in range(t * chunk, min(nnz, t * chunk + chunk)):  # native output marshaling: this task's values
+                out[Int(at[k])] = src[k]
+
+        if tasks <= 1:
+            _place(0)
         else:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=values), count=nnz * 4)
+            host_parallelize(_place, tasks)
+        _ = len(held.pos)  # read through `pos` above
+    else:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=values), count=nnz * 4)
+
+
+def _sparse_same_fields(x: SparseDesc, var data: List[UInt8], sink: Int) raises:
+    """The five RESULT fields of `member_result_sparse_same` (data given, nnz float32 values in X's order)."""
+    if sink == 0:
+        raise Error("RuntimeError: mojolearn core: a sparse result has no result list (the caller passes a result)")
+    var nnz = x.nnz
     var shape = List[UInt8](length=16, fill=UInt8(0))
     var sp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(shape.unsafe_ptr()))
     sp[0] = Int64(x.rows)

@@ -106,12 +106,12 @@ def pointwise_device_count(plan: DevicePlan) raises -> Int:
     if count < 1 or count > 64:
         raise Error("pointwise device count must be in 1..64")
     if count > 1:
-        # fast-refusals (2026-12-07): the feature shards are written against the
-        # IDENTICAL histogram build; the `fast` build has no sharded form, so it
-        # refuses in words that say so. IDENTICAL is unchanged.
-        comptime if HIST_BUILD_MODE != NUMERIC_IDENTICAL:
-            raise Error("parallel pointwise: this fast library has no multi-device histogram kernel; one device "
-                        + "runs in fast, and the identical library shards the features over 1..64 devices")
+        # fast-kernels (2026-12-07): `fast` shards too. A shard owns whole
+        # features and runs `compute_hist2`, which compiles to the build's own
+        # one-device histogram kernels (HIST_BUILD_MODE); the root receives
+        # disjoint bin columns, never a cross-device sum, so a fast feature's
+        # histogram is the one-device fast one. Opening a refused option: no
+        # define.
         comptime if PW_PRIVATE_DOC_SLOTS:
             raise Error("parallel pointwise requires the original whole-document arm")
     return count
@@ -334,13 +334,14 @@ def gbdt_hist_dispatch[
     """
     if not plan.single():
         var devices = Int(plan.setting)
-        # fast-refusals (2026-12-07): as `pointwise_device_count`: no sharded
-        # form of the `fast` histogram build, said plainly. IDENTICAL unchanged.
-        comptime if GREEDY_HIST_BUILD_MODE != NUMERIC_IDENTICAL:
-            raise Error("GBDT multi-GPU: this fast library has no multi-device histogram kernel; one device runs "
-                        + "in fast, and the identical library shards the features over 1..64 devices")
+        # fast-kernels (2026-12-07): as `pointwise_device_count`: each shard runs
+        # `launch_histograms_for_blocks`, the build's own one-device kernels
+        # (BUILD_MODE), over whole feature groups; disjoint columns come back.
         if devices < 1 or devices > 64:
-            raise Error("GBDT multi-GPU requires IDENTICAL and 1..64 devices")
+            comptime if GREEDY_HIST_BUILD_MODE == NUMERIC_IDENTICAL:
+                raise Error("GBDT multi-GPU requires IDENTICAL and 1..64 devices")
+            else:
+                raise Error("GBDT multi-GPU requires 1..64 devices")
         if skip_bridge:
             raise Error("GBDT multi-GPU does not expose the per-block scratch probe")
         launch_feature_shards[hist2_smem_mode, ridx_stats](ctx, blocks,

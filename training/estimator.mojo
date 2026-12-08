@@ -735,6 +735,13 @@ comptime IDN_OPT_PARAMS_RESIDENT = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
 )
+#: fast-kernels (2026-12-07): the device-resident parameter ENTRIES (`step_device` with parameters in the slot,
+#: `params_resident_available` / `params_to_device` / `params_to_host` / `grads_to_device` / `grads_to_host` /
+#: `param_device`) on every GPU build. A `fast` build keeps its moments in a device slot already and the entries run
+#: the slot's own step kernels (`resident_step_io`), so they open a refused option. IDN_OPT_PARAMS_RESIDENT itself
+#: stays identical-only: it also picks the device accumulate and maximize routes of plain `step` /
+#: `step_accumulated`, which in `fast` would REPLACE a default (an experiment owing an A/B), not open an option.
+comptime OPT_DEVICE_PARAM_ENTRIES = not is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 
 #: MOJOLEARN_TRAIN_OPT_FAST_PIPE_DOWN (lane apple-fast-rec-optim, 2026-10-04),

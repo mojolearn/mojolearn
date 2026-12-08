@@ -249,6 +249,13 @@ PYTHON_FILE_RE = re.compile(r"^(bindings/mojolearn/[A-Za-z0-9_/]+\.py)(?: ([A-Za
 #: a function's name: an identifier, or "Class.method" (lane wire-gen, nn1's BatchSource.seal)
 FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$")
 PUBLIC_PATH_RE = re.compile(r"^(mojolearn\.)?([a-z_][a-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*$")
+#: genfix3 (lane core-verify-commands, its doubt D2): THE COMMAND-LINE FORM of a function whose old public operation is a
+#: `python -m mojolearn` command, not a Python def ("python -m mojolearn verify --tamper-test", "python -m mojolearn
+#: conformance export"): its subcommand words and its flag. Its argparse function (`cmd_x(args)`) has no signature to
+#: read, so `signature_problems` checks instead that each subcommand is an `add_parser("<word>"` and the flag an
+#: `add_argument("<flag>"` of the old package's source (bindings/mojolearn/*.py): a command that does not exist is
+#: a problem. The params' names are the C form's (`unchecked` lists the function).
+PYTHON_CLI_RE = re.compile(r"^python -m mojolearn((?: [a-z][a-z0-9-]*)+)( --[a-z][a-z0-9-]*)?$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
 CASE_FILE_KEYS = {"cases", "source", "note"}
@@ -359,8 +366,10 @@ def check_function(gen, f):
         gen.problem(where, "name is the public name (an identifier, or \"Class.method\" for a class's static method)")
         return False
     python = f["python"]
-    if not isinstance(python, str) or not (PYTHON_FILE_RE.match(python) or PUBLIC_PATH_RE.match(python)):
-        gen.problem(where, "python is the defining file (\"bindings/mojolearn/<path>.py\" [def name]) or the public path")
+    if not isinstance(python, str) or not (PYTHON_FILE_RE.match(python) or PUBLIC_PATH_RE.match(python)
+                                           or PYTHON_CLI_RE.match(python)):
+        gen.problem(where, "python is the defining file (\"bindings/mojolearn/<path>.py\" [def name]), the public path "
+                           "or the command line (\"python -m mojolearn <subcommand ...> [--flag]\")")
     if not isinstance(f["doc"], str) or not f["doc"]:
         gen.problem(where, "a doc line is required")
     for key, allowed in (("devices", gen.DEVICE_BITS), ("modes", gen.MODE_BITS)):
@@ -1192,9 +1201,43 @@ def check_texts_lent(gen, f, where, req):
         w = "%s texts[%d]" % (where, k)
         # (W2-GEN, audit-p3-f2b SN5 S-TEXTCOUNT: "count": {"int": j} the item count of a TEXTS value, FunctionTextSpec
         # count_slot)
-        if not isinstance(t, dict) or not set(t) <= {"param", at, "length", "count"} or at not in t or "param" not in t:
-            gen.problem(w, "is {\"param\": name, \"%s\": k, \"length\": {\"%s\": j}, \"count\": {\"%s\": i}}" % (
-                at, ik, ik))
+        if not isinstance(t, dict) or not set(t) <= {"param", at, "length", "count", "given"} or at not in t \
+                or "param" not in t:
+            gen.problem(w, "is {\"param\": name, \"%s\": k, \"length\": {\"%s\": j}, \"count\": {\"%s\": i}, "
+                           "\"given\": {\"%s\": f, \"value\": v}}" % (at, ik, ik, ik))
+            continue
+        if "given" in t:
+            # genfix3 (core-admission W-ADM5, wire5-gen A6 owed: check's result_class): A GIVEN TEXT. Lent ONLY when
+            # its param is given (a value, not None): then its bytes go to (address, length) and `value` to int f
+            # (the entry's form word: core/check_entry.mojo ints[10] CHECK_FORM_RESULT_OBJECT); not given, it writes
+            # nothing. So it may share its (address, length) with ONE plain text listed BEFORE it, which the entry
+            # reads in the other form (check's library). Both given: refused by the core in words (core/function_call.mojo
+            # FunctionTextSpec.given_slot). The rule stays: any other sharing of a text's words is a problem.
+            g = t["given"]
+            p = names.get(t["param"])
+            if not isinstance(g, dict) or set(g) != {ik, "value"} or not gen._is_int(g.get(ik)) \
+                    or not gen._is_int(g.get("value")) or g["value"] == 0 or "count" in t or "length" not in t \
+                    or p is None or p.get("default") is not None or p.get("required") or estimator_text(p):
+                gen.problem(w, "given is {\"%s\": the form word, \"value\": its nonzero value}, on a plain TEXT whose "
+                               "param defaults to None (lent only when given)" % ik)
+                continue
+            int_target(gen, {ik: g[ik]}, w, req, "text %s given form" % t["param"])
+            for space, index in ((at, t[at]), (ik, (t["length"] or {}).get(ik) if isinstance(t["length"], dict)
+                                               else None)):
+                takers = [who for who, _ in req.used.get((req.space(space)[0], index), [])]
+                if not gen._is_int(index) or index < 0:
+                    gen.problem(w, "%s is a word index" % space)
+                elif takers and (len(takers) != 1 or not takers[0].startswith("text ")
+                                 or any(x.get("param") == takers[0].split(" ", 2)[1] and "given" in x
+                                        for x in lent[:k] if isinstance(x, dict))):
+                    gen.problem(w, "a given text shares its %s word %d with one plain text listed before it only "
+                                   "(taken by %s)" % (space, index, ", ".join(takers)))
+                elif takers:
+                    req.used[(req.space(space)[0], index)].append(("text %s (given)" % t["param"], None))
+                else:
+                    req.take(space, index, "text %s" % t["param"])
+            if "str" not in set(str(p.get("value", "")).split("|")):
+                gen.problem(w, "param %r takes no str" % t["param"])
             continue
         if "count" in t:
             int_target(gen, t["count"], w, req, "text %s count" % t.get("param"))
@@ -2034,6 +2077,13 @@ def layout_lines(gen, i, f, abi, texts):
                 k, gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
             out.append("    t%d.count_slot = %d" % (k, t["count"][ik]))
             out.append("    lay.texts.append(t%d^)" % k)
+        elif "given" in t:
+            # genfix3 (FunctionTextSpec.given_slot / given_value): lent only when given, its form word then set
+            out.append("    var t%d = FunctionTextSpec(String(%s), %d, %d)" % (
+                k, gen.mojo_str(t["param"]), t[at], t["length"][ik]))
+            out.append("    t%d.given_slot = %d" % (k, t["given"][ik]))
+            out.append("    t%d.given_value = %d" % (k, t["given"]["value"]))
+            out.append("    lay.texts.append(t%d^)" % k)
         else:
             out.append("    lay.texts.append(FunctionTextSpec(String(%s), %d, %d))" % (
                 gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
@@ -2271,7 +2321,7 @@ def load_cases(gen, functions):
         for k, c in enumerate(doc["cases"]):
             w = "%s case %d" % (where, k)
             if column == "gpu" and isinstance(c, dict):
-                if c.get("column", "gpu") != "gpu":
+                if c.get("column", "gpu") not in ("gpu", "gpu_identical"):  # a GPU library's, or its identical one only
                     gen.problem(w, "a case of a function_gpu_cases file is a GPU library's (\"column\": \"gpu\")")
                 c = dict(c, column="gpu")
             if check_case(gen, c, w, paths):
@@ -2826,7 +2876,25 @@ def signature_problems(gen, functions):
     is not checked (listed by `unchecked`)."""
     problems = []
     trees = {}
+    commands = None  # genfix3: the old package's argparse words (`_cli_words`), read once when a CLI form needs them
     for f in functions:
+        cli = PYTHON_CLI_RE.match(f["python"])
+        if cli:
+            if commands is None:
+                commands = _cli_words()
+            if commands is None:
+                problems.append("%s: python %r: no bindings/mojolearn/*.py to read the command from" % (
+                    f["_path"], f["python"]))
+                continue
+            parsers, flags = commands
+            for word in cli.group(1).split():
+                if word not in parsers:
+                    problems.append("%s: python %r: no add_parser(%r) in bindings/mojolearn" % (
+                        f["_path"], f["python"], word))
+            if cli.group(2) and cli.group(2).strip() not in flags:
+                problems.append("%s: python %r: no add_argument(%r) in bindings/mojolearn" % (
+                    f["_path"], f["python"], cli.group(2).strip()))
+            continue
         found = PYTHON_FILE_RE.match(f["python"])
         if not found:
             continue
@@ -2954,8 +3022,22 @@ def signature_problems(gen, functions):
     return problems
 
 
+def _cli_words():
+    """genfix3: (subcommand words, flags) of the old package's command line: every `add_parser("<word>"` and every
+    first `add_argument("--<flag>"` of bindings/mojolearn/*.py (None: no such files)."""
+    files = sorted((REPO / "bindings" / "mojolearn").glob("*.py"))
+    if not files:
+        return None
+    parsers, flags = set(), set()
+    for path in files:
+        text = path.read_text()
+        parsers.update(re.findall(r"add_parser\(\s*['\"]([a-z][a-z0-9-]*)['\"]", text))
+        flags.update(re.findall(r"add_argument\(\s*['\"](--[a-z][a-z0-9-]*)['\"]", text))
+    return parsers, flags
+
+
 def unchecked(functions):
-    """The functions whose `python` is a public path: their signature is not read."""
+    """The functions whose `python` is a public path or a command line: their signature is not read."""
     return [f["_path"] for f in functions if not PYTHON_FILE_RE.match(f["python"])]
 
 
@@ -2987,7 +3069,8 @@ def main():
     for text in drift:
         print("SIGNATURE %s" % text)
     for path in unchecked(functions):
-        print("gen_function_schema: %s: python is a public path, its signature is not checked" % path)
+        print("gen_function_schema: %s: python is a public path or a command line, its signature is not checked"
+              % path)
     differ = 0
     for path, text in outputs.items():
         old = path.read_text() if path.exists() else None

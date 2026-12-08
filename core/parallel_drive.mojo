@@ -40,7 +40,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.parallel_plan_run import plan_indices_admit, plan_vendor_admit, PLAN_DEVICES_REFUSAL
 from core.parallel_shard_common_run import shard_bounds, shard_width_admit, shard_read_shift
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
 from core.member_state_table import member_state_find, MemberStatePtr, MEMBER_STATE_LIBRARY
 from core.member_abi import (
@@ -106,18 +106,10 @@ def par_route_admit(devices: List[Int], operation: String, cooperative: Bool) ra
     plan_vendor_admit(devices, par_vendor_name(), operation, cooperative)
 
 
-def par_identical_admit(refusal: String) raises:
-    """The drivers' IDENTICAL rule (`public_identical_admit`, `shard_identical_admit`, `gpc_mode_admit`, ...): in C the
-    estimator's numeric mode is its library's (one library is one mode), so a `fast` library refuses in the driver's
-    words. Compile time on an identical library.
-
-    fast-refusals (2026-12-07): only the drivers with no `fast` multi-device form still call this (the distributed
-    IVF index, ParallelForestPredictor's parallel_groves archive, reference shards, the cooperative GBDT, graph and
-    UMAP drivers); the scalers, GPC, ARIMA / Holt-Winters forecasting, ParallelQueries and the IsolationForest fit
-    run in a `fast` library. Its `fast` words name the missing kernel after the driver's own words."""
-    comptime if MEMBER_ROUTE_MODE != 1:
-        raise Error("NotImplementedError: " + refusal
-                    + ": this fast library has no multi-device kernel for it; the identical library runs it")
+# fast-kernels (2026-12-07): `par_identical_admit` (the drivers' IDENTICAL rule: a `fast` library refused in the
+# driver's words, compile time) is deleted. Its last callers (distributed IVF, ParallelForestPredictor, reference
+# shards, the cooperative GBDT / graph fits and the IsolationForest / UMAP queries) run in a `fast` library now, each
+# family with its one-device fast kernel per owner; its decision was the bit contract alone.
 
 
 def par_state(handle: Int, refusal: String) raises -> MemberStatePtr:

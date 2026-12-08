@@ -549,8 +549,11 @@ typedef struct mojolearn_strided {
     int64_t unit;           /* MOJOLEARN_DTYPE_DATETIME: Y 0, M 1, W 2, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13 */
     int64_t flags;          /* MOJOLEARN_STRIDED_SWAP */
     int64_t count;          /* MOJOLEARN_DTYPE_DATETIME: the unit multiplier (0 or 1: one unit) */
-    int64_t extents[8];
-    int64_t strides[8];     /* BYTE strides, any sign */
+    /* words 6 .. 13: the extents, axis 0 first (rank of them; the rest 0). Eight named words, not an array
+     * declarator, so every language's FFI maps the 22 words as written (core/admission_array.mojo reads words). */
+    int64_t extent0, extent1, extent2, extent3, extent4, extent5, extent6, extent7;
+    /* words 14 .. 21: the BYTE strides, axis 0 first (rank of them; any sign; the rest 0) */
+    int64_t stride0, stride1, stride2, stride3, stride4, stride5, stride6, stride7;
 } mojolearn_strided;
 /* or-ed into a mojolearn_sparse's flags (lane core-admission, row 34): make the matrix dense for a method that takes
  * dense X only; the descriptor's last word is then the largest element count made dense (0: 5e7). */
@@ -1741,6 +1744,8 @@ int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int
 #define MOJOLEARN_VERIFY_OUTCOME_OWED 2
 #define MOJOLEARN_VERIFY_OUTCOME_REFUSED 3
 #define MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN 4
+/* two runs of the lane on this column gave two digests (a selected run's repeats: the verify_lanes function) */
+#define MOJOLEARN_VERIFY_OUTCOME_UNSTABLE 5
 
 /* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes). */
 int64_t mojolearn_verify_count(void);

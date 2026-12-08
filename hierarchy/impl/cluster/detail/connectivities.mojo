@@ -52,7 +52,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.expand_distances import expand_distances_kernel
-from core.gemm import gemm_nt
+from core.gemm import fast_gram_output_rows, gemm_nt
 from core.row_norms import NORM_TPB, row_norm_kernel
 from hierarchy.checks.edge_order import (
     LINK_SAB_NONE,
@@ -286,7 +286,14 @@ def pairwise_distances(
                     block_dim=(tile_tpb, 1, 1),
                 )
         else:
-            gemm_nt(ctx, data, x, x_view, m, m, n)
+            # fast-kernels (2026-12-07): several devices in `fast` shard the
+            # product `x . x^T` by whole output-row blocks, each owner running
+            # the same one-device `gemm_nt` (core/gemm.mojo
+            # `fast_gram_output_rows`); the expansion below runs on the root
+            # over the gathered rows as on one device. `devices` was read once
+            # above; one Int compare per call, outside every kernel loop.
+            if not (devices > 1 and fast_gram_output_rows(dplan, ctx, data, x, m, n)):
+                gemm_nt(ctx, data, x, x_view, m, m, n)
             ctx.enqueue_function[expand_distances_kernel](
                 data.unsafe_ptr(),
                 norms.unsafe_ptr(),

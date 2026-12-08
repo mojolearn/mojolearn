@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 771482051692638260
+const CONFORMANCE_SCHEMA_HASH = 807385705447266470
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -900,7 +900,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: Conv2d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "Conv1d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("in_channels") => 2, Symbol("out_channels") => 3, Symbol("kernel_size") => 3, Symbol("padding") => "same"],
@@ -908,7 +908,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: Conv1d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "MaxPool2d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("kernel_size") => 2],
@@ -916,7 +916,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: MaxPool2d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "AvgPool2d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("kernel_size") => 2],
@@ -924,7 +924,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: AvgPool2d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "MaxPool1d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("kernel_size") => 2],
@@ -932,7 +932,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: MaxPool1d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "AvgPool1d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("kernel_size") => 2],
@@ -940,7 +940,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: AvgPool1d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "BatchNorm2d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("num_features") => 3],
@@ -948,7 +948,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: BatchNorm2d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "BatchNorm1d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("num_features") => 3],
@@ -956,7 +956,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: BatchNorm1d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "Dropout2d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("p") => 0.25, Symbol("random_state") => 1],
@@ -964,7 +964,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: Dropout2d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "AdaptiveAvgPool2d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("output_size") => 2],
@@ -972,7 +972,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: AdaptiveAvgPool2d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "AdaptiveMaxPool2d", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("output_size") => 2],
@@ -980,7 +980,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: AdaptiveMaxPool2d.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "BasicBlock", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[Symbol("inplanes") => 2, Symbol("planes") => 2],
@@ -988,9 +988,9 @@ const CASES = Any[
    unknown_keyword = "TypeError: BasicBlock.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
-  (estimator = "SCVI", fixture = "counts", param = "n_layers", value = "bogus", stage = "fit",
-   text = "TypeError: SCVI: n_layers must be an integer",
+   mode = (param = "numeric_mode", stage = "call", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+  (estimator = "SCVI", fixture = "counts", param = "use_batch_norm", value = nothing, stage = "fit",
+   text = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'",
    construct = Pair{Symbol,Any}[Symbol("n_hidden") => 8, Symbol("n_latent") => 2, Symbol("max_epochs") => 2, Symbol("batch_size") => 6, Symbol("random_state") => 0],
    fit_keywords = Pair{Symbol,Any}[], before_fit = nothing,
    unknown_keyword = "TypeError: SCVI.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
@@ -2852,6 +2852,32 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "definition (mcrisk.py:821-822): scenarios @ positions = [1, 2, 3]", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("positions") => Float64[1.0, 2.0], Symbol("scenarios") => permutedims(reshape(Float64[1.0, 0.0, 0.0, 1.0, 1.0, 1.0], 2, 3))],
       expect = Any[(name = "pnl", values = Float64[1.0, 2.0, 3.0], tolerance = 0.0, shape = Int64[3])], refusal = nothing),]),
+  (path = "adapters.medimage.read_image", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: read_image() got an unexpected keyword argument 'bogus'", refusal = (param = "source", value = nothing, stage = "construct", text = "TypeError: expected str, bytes or os.PathLike object, not NoneType"),
+   cases = Any[
+    (source = "a missing NIfTI file: nibabel.load's FileNotFoundError (its existence checked before its type)", values = Pair{Symbol,Any}[Symbol("source") => "mojolearn_conformance_no_such_image.nii"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_image.nii'"),]),
+  (path = "adapters.medimage.read_mask", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: read_mask() got an unexpected keyword argument 'bogus'", refusal = (param = "source", value = nothing, stage = "construct", text = "TypeError: expected str, bytes or os.PathLike object, not NoneType"),
+   cases = Any[
+    (source = "a missing DICOM file: pydicom's open (its words through Python's FileNotFoundError)", values = Pair{Symbol,Any}[Symbol("source") => "mojolearn_conformance_no_such_slice.dcm"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "FileNotFoundError: [Errno 2] No such file or directory: 'mojolearn_conformance_no_such_slice.dcm'"),]),
+  (path = "adapters.medimage.one_hot", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: one_hot() got an unexpected keyword argument 'bogus'", refusal = (param = "classes", value = "bogus", stage = "construct", text = "TypeError: one_hot: classes must be an integer, got 'bogus'"),
+   cases = Any[
+    (source = "definition: labels (2, 3) [[0, 1, 2], [2, 2, 0]], classes 3: out[i, c, s] = 1.0 where labels[i, s] == c, shape (2, 3, 3)", values = Pair{Symbol,Any}[Symbol("classes") => 3], arrays = Pair{Symbol,Any}[Symbol("labels") => permutedims(reshape(Int64[0, 1, 2, 2, 2, 0], 3, 2))],
+      expect = Any[(name = "out", values = Float64[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0], tolerance = 0.0, shape = Int64[2, 3, 3])], refusal = nothing),
+    (source = "definition: uint8 labels (2,) [1, 0], classes 2: shape (2, 2) (a one-axis label map: Python's permute (0, 1))", values = Pair{Symbol,Any}[Symbol("classes") => 2], arrays = Pair{Symbol,Any}[Symbol("labels") => UInt8[1, 0]],
+      expect = Any[(name = "out", values = Float64[0.0, 1.0, 1.0, 0.0], tolerance = 0.0, shape = Int64[2, 2])], refusal = nothing),
+    (source = "a label outside [0, classes): the Session take's refusal at its first position (autograd/embedding_ops.mojo embedding_refuse_ids)", values = Pair{Symbol,Any}[Symbol("classes") => 3], arrays = Pair{Symbol,Any}[Symbol("labels") => permutedims(reshape(Int32[0, 3, 1], 3, 1))],
+      expect = Any[], refusal = "ValueError: embedding: id 3 at position 1 is outside [0, 3)"),]),
+  (path = "adapters.medimage.read_pairs", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: read_pairs() got an unexpected keyword argument 'bogus'", refusal = (param = "images", value = nothing, stage = "construct", text = "TypeError: 'NoneType' object is not iterable"),
+   cases = Any[]),
+  (path = "adapters.medimage.write_nifti", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: write_nifti() got an unexpected keyword argument 'bogus'", refusal = (param = "like", value = "bogus", stage = "construct", text = "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned"),
+   cases = Any[
+    (source = "like is not a live RESULT handle (core/result_store.mojo result_at's words)", values = Pair{Symbol,Any}[Symbol("like") => 3, Symbol("path") => "mojolearn_conformance_unwritten.nii"], arrays = Pair{Symbol,Any}[Symbol("labels") => PermutedDimsArray(reshape(Int32[0, 1, 1, 0], 2, 2, 1), (3, 2, 1,))],
+      expect = Any[], refusal = "ValueError: mojolearn core C API: result 3 is not a live result"),]),
+  (path = "adapters.medimage.write_dicom", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: write_dicom() got an unexpected keyword argument 'bogus'", refusal = (param = "like", value = "bogus", stage = "construct", text = "TypeError: write_dicom: like is the MedicalImage read_image or read_mask returned"),
+   cases = Any[]),
+  (path = "adapters.medimage.write_mask", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: write_mask() got an unexpected keyword argument 'bogus'", refusal = (param = "like", value = "bogus", stage = "construct", text = "TypeError: write_mask: like is the MedicalImage read_image or read_mask returned"),
+   cases = Any[]),
   (path = "medimg.compute_dice", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: compute_dice() got an unexpected keyword argument 'bogus'", refusal = (param = "num_classes", value = 3, stage = "", text = "NotImplementedError: mojolearn.medimg.compute_dice: num_classes (a label-map y_pred) is not supported; pass one-hot arrays (mojolearn.adapters.medimage.one_hot makes them from label maps)"),
    cases = Any[
     (source = "MONAI's Dice 2 tp / (|y| + |y_pred|) (medimg/finish.mojo:57-67) of two equal masks [1, 0, 1, 0]: 2 * 2 / 4 = 1", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("y_pred") => PermutedDimsArray(reshape(Float32[1.0, 0.0, 1.0, 0.0], 4, 1, 1), (3, 2, 1,)), Symbol("y") => PermutedDimsArray(reshape(Float32[1.0, 0.0, 1.0, 0.0], 4, 1, 1), (3, 2, 1,))],
@@ -3962,6 +3988,16 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.0, 1.0, 1.0, 0.0, 2.0, 1.0], 2, 3)), Symbol("groupby") => Int64[1, 1, 1]],
       expect = Any[], refusal = "ValueError: rank_genes_groups: groupby must hold at least two different labels"),]),
+  (path = "verify_recipe", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_recipe() got an unexpected keyword argument 'bogus'", refusal = (param = "recipe", value = nothing, stage = "construct", text = "TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)"),
+   cases = Any[
+    (source = "tests/custom_models/recipe_tiny.json: Ridge on 24 + 6 rows of the regression generator (NumPy's default_rng(0) stream, made in core); the call succeeds (report exit 0)", values = Pair{Symbol,Any}[Symbol("recipe") => "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 24, \"features\": 3, \"test_rows\": 6, \"seed\": 0}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": true}}"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),
+    (source = "tests/custom_models/recipe_tiny_seq.json with the tamper test: a four-layer Sequential, two epochs, on the sequence generator; the call succeeds (report exit 0, TAMPER-TEST PASS)", values = Pair{Symbol,Any}[Symbol("recipe") => "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"sequential\": {\"numeric_mode\": \"identical\", \"input_shape\": [4, 3], \"layers\": [[\"linear\", 6], [\"tanh\"], [\"flatten\"], [\"linear\", 1]], \"compile\": {\"loss\": \"mse\", \"optimizer\": \"sgd\", \"lr\": 0.01}}}, \"seed\": 0, \"fit\": {\"epochs\": 2, \"batch_size\": 8, \"shuffle\": false}, \"data\": {\"generator\": \"sequence\", \"args\": {\"rows\": 16, \"test_rows\": 4, \"shape\": [4, 3], \"seed\": 7}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": false}}", Symbol("tamper_test") => true], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),
+    (source = "bindings/mojolearn/_verify_recipe.py check_recipe: a recipe in fast mode is refused in its words; the call itself succeeds (report exit 3)", values = Pair{Symbol,Any}[Symbol("recipe") => "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0, \"numeric_mode\": \"fast\"}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 8}}, \"outputs\": {\"digest\": true}}"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),
+    (source = "bindings/mojolearn/_verify_recipe.py generate: an unknown generator is refused in its words; the call itself succeeds (report exit 3)", values = Pair{Symbol,Any}[Symbol("recipe") => "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"spiral\"}, \"outputs\": {\"digest\": true}}"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
   (path = "resample.bootstrap", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: bootstrap() got an unexpected keyword argument 'bogus'", refusal = (param = "statistic", value = "median", stage = "", text = "mojolearn bootstrap: statistic must be one of ['diff_means', 'mean', 'pearson', 'quantile', 'std', 'trimmed_mean'], got 'median'"),
    cases = Any[
     (source = "bindings/mojolearn/resample.py:74 (point_estimate: the statistic on the original sample): mean of [1, 2, 3, 4] = 2.5", values = Pair{Symbol,Any}[Symbol("n_resamples") => 9], arrays = Pair{Symbol,Any}[Symbol("data") => Float64[1.0, 2.0, 3.0, 4.0]],
@@ -4397,5 +4433,71 @@ const FUNCTION_CASES = Any[
     (source = "bindings/mojolearn/_tsa_impl.py:262-264 with :176-178 (a constant series tests stationary at d = 0)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("y") => permutedims(reshape(Float32[1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0], 2, 24))],
       expect = Any[(name = "d", values = Float64[0.0, 0.0], tolerance = 0.0)], refusal = nothing),
     (source = "bindings/tsa_public_native_door.mojo:261-265 (the d_max bound, refused by name)", values = Pair{Symbol,Any}[Symbol("d_max") => 3], arrays = Pair{Symbol,Any}[Symbol("y") => Float32[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]],
-      expect = Any[], refusal = "ValueError: select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=3, D=0), refused by name"),])
+      expect = Any[], refusal = "ValueError: select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=3, D=0), refused by name"),]),
+  (path = "verify_lanes", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_lanes() got an unexpected keyword argument 'bogus'", refusal = (param = "lanes", value = true, stage = "construct", text = "TypeError: verify_lanes: lanes is comma-separated lane names (str) or None"),
+   cases = Any[
+    (source = "an unknown lane: the usage answer (exit 2), nothing run", values = Pair{Symbol,Any}[Symbol("lanes") => "mojolearn_conformance_no_such_lane"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
+  (path = "verify_tamper_test", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: verify_tamper_test() got an unexpected keyword argument 'bogus'", refusal = (param = "lanes", value = true, stage = "construct", text = "TypeError: verify_tamper_test: lanes is comma-separated lane names (str) or None"),
+   cases = Any[]),
+  (path = "verify_cross_check", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_cross_check() got an unexpected keyword argument 'bogus'", refusal = (param = "scope", value = true, stage = "construct", text = "TypeError: verify_cross_check: scope is quick, default or all (str)"),
+   cases = Any[
+    (source = "the CPU column's library: no GPU side, said in words (exit 4); a GPU column's library: no CPU library named (exit 4)", values = Pair{Symbol,Any}[Symbol("scope") => "quick", Symbol("library") => "mojolearn_conformance_no_such_library"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
+  (path = "verify_compare", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: verify_compare() got an unexpected keyword argument 'bogus'", refusal = (param = "a", value = nothing, stage = "construct", text = "TypeError: verify_compare: a is an evidence document's path (str)"),
+   cases = Any[]),
+  (path = "verify_commitment", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: verify_commitment() got an unexpected keyword argument 'bogus'", refusal = (param = "doc", value = nothing, stage = "construct", text = "TypeError: verify_commitment: doc is an evidence document's path (str)"),
+   cases = Any[]),
+  (path = "verify_challenge", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: verify_challenge() got an unexpected keyword argument 'bogus'", refusal = (param = "challenge_from_a", value = 3, stage = "", text = "TypeError: verify_challenge: a commitment is its 64-digit line or a file's path (str)"),
+   cases = Any[]),
+  (path = "verify_report", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_report() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[
+    (source = "the old `verify --report`: the references the library carries, nothing run", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
+  (path = "verify_env", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_env() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[
+    (source = "the old `env`: this library's block, nothing run (succeeds on every column)", values = Pair{Symbol,Any}[Symbol("as_json") => true], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
+  (path = "verify_check_fixture", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: verify_check_fixture() got an unexpected keyword argument 'bogus'", refusal = (param = "expect", value = true, stage = "construct", text = "TypeError: verify_check_fixture: expect is the path of another check-fixture answer (str) or None"),
+   cases = Any[]),
+  (path = "verify_install_reference", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_install_reference() got an unexpected keyword argument 'bogus'", refusal = (param = "produced", value = 3, stage = "", text = "TypeError: verify_install_reference: produced is an evidence document's path (str)"),
+   cases = Any[
+    (source = "core/schema/functions/verify_commands.json produced kind text", values = Pair{Symbol,Any}[Symbol("produced") => 3, Symbol("confirmed") => "b.json", Symbol("out") => "r.txt"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "TypeError: verify_install_reference: produced is an evidence document's path (str)"),]),
+  (path = "verify_identity", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_identity() got an unexpected keyword argument 'bogus'", refusal = (param = "lanes", value = true, stage = "construct", text = "TypeError: verify_identity: lanes is comma-separated lane names (str) or None"),
+   cases = Any[
+    (source = "the old `identity --check`: the verify table resolved, nothing run (exit 0 ready or 5 nothing recorded, an answer either way)", values = Pair{Symbol,Any}[Symbol("check") => true], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
+  (path = "verify_generation", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_generation() got an unexpected keyword argument 'bogus'", refusal = (param = "out", value = 3, stage = "", text = "TypeError: verify_generation: out is a path (str)"),
+   cases = Any[
+    (source = "bindings/mojolearn/_verify_generation.py add_parser: --out is required (here: a kind refusal of a value that is not a path)", values = Pair{Symbol,Any}[Symbol("out") => 3], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "TypeError: verify_generation: out is a path (str)"),]),
+  (path = "verify_causal_lm", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_causal_lm() got an unexpected keyword argument 'bogus'", refusal = (param = "device", value = true, stage = "construct", text = "TypeError: verify_causal_lm: device is 'cpu' or 'gpu' (str) or None"),
+   cases = Any[
+    (source = "bindings/mojolearn/__main__.py verify-causal-lm: one of --output or --compare is required", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "ValueError: mojolearn verify: verify-causal-lm: one of --output or --compare is required"),]),
+  (path = "verify_graph", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_graph() got an unexpected keyword argument 'bogus'", refusal = (param = "vendor", value = true, stage = "construct", text = "TypeError: verify_graph: vendor is cpu, metal, cuda or hip (str) or None"),
+   cases = Any[
+    (source = "bindings/mojolearn/_verify_graph.py run_checks: the vendor asked is not the library's (the old assertion inside its try): cannot run, exit 4, an answer; nothing runs", values = Pair{Symbol,Any}[Symbol("vendor") => "mojolearn_conformance_no_such_vendor"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
+  (path = "verify_distributed_program", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_distributed_program() got an unexpected keyword argument 'bogus'", refusal = (param = "compare", value = true, stage = "construct", text = "TypeError: verify_distributed_program: compare is a report's path (str) or None"),
+   cases = Any[
+    (source = "bindings/mojolearn/_verify_distributed_program.py add_parser: --output is required", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "ValueError: mojolearn verify: verify-distributed-program: --output is required"),]),
+  (path = "verify_partitioned_program", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_partitioned_program() got an unexpected keyword argument 'bogus'", refusal = (param = "compare", value = true, stage = "construct", text = "TypeError: verify_partitioned_program: compare is a report's path (str) or None"),
+   cases = Any[
+    (source = "bindings/mojolearn/_verify_partitioned_program.py add_parser: --output is required", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "ValueError: mojolearn verify: verify-partitioned-program: --output is required"),]),
+  (path = "conformance_export", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: conformance_export() got an unexpected keyword argument 'bogus'", refusal = (param = "out", value = 3, stage = "", text = "TypeError: conformance_export: out is a directory's path (str)"),
+   cases = Any[
+    (source = "core/schema/functions/verify_commands.json out kind text (a value that is not a path)", values = Pair{Symbol,Any}[Symbol("out") => 3], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "TypeError: conformance_export: out is a directory's path (str)"),]),
+  (path = "conformance_validate", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: conformance_validate() got an unexpected keyword argument 'bogus'", refusal = (param = "bundle", value = nothing, stage = "construct", text = "TypeError: conformance_validate: bundle is a directory's path (str)"),
+   cases = Any[
+    (source = "bindings/mojolearn/_conformance.py cmd_validate: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)", values = Pair{Symbol,Any}[Symbol("bundle") => "mojolearn_conformance_no_such_bundle"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
+  (path = "conformance_diff", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: conformance_diff() got an unexpected keyword argument 'bogus'", refusal = (param = "bundle", value = nothing, stage = "construct", text = "TypeError: conformance_diff: bundle is a directory's path (str)"),
+   cases = Any[
+    (source = "bindings/mojolearn/_conformance.py cmd_diff: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)", values = Pair{Symbol,Any}[Symbol("bundle") => "mojolearn_conformance_no_such_bundle", Symbol("self_check") => true], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),])
 ]

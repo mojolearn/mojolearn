@@ -146,17 +146,36 @@ def member_present_rank(shape_form: Int, rows: Int, cols: Int, steps: Int, y_mat
     vector when one column and the fit's y was a vector, else a matrix; "[n,t,f]" of a rank-3 X (`steps` > 0, cols a
     multiple of it) rank 3 (rows, steps, cols / steps); "[n,k]" a matrix; a table without the form: a matrix unless one
     column. Pure layout rule, once per sizing call."""
+    var rank = 0
+    var e0 = 0
+    var e1 = 0
+    var e2 = 0
+    member_present_rank_words(shape_form, rows, cols, steps, y_matrix, rank, e0, e1, e2)
+    var answer: List[Int] = [rank, e0, e1, e2]
+    return answer^
+
+
+def member_present_rank_words(shape_form: Int, rows: Int, cols: Int, steps: Int, y_matrix: Bool, mut rank: Int,
+                              mut e0: Int, mut e1: Int, mut e2: Int):
+    """`member_present_rank` into four locals (lane audit-move-a: the sizing call of every predict allocates no list)."""
+    e2 = 0
     if shape_form == SCHEMA_SHAPE_FORM_X3 and steps > 0 and cols % steps == 0:
-        var three: List[Int] = [3, rows, steps, cols // steps]
-        return three^
+        rank = 3
+        e0 = rows
+        e1 = steps
+        e2 = cols // steps
+        return
     var vector = shape_form == SCHEMA_SHAPE_FORM_VECTOR or (shape_form == SCHEMA_SHAPE_FORM_BY_Y and cols == 1
                                                             and not y_matrix) or (
         shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 1)
     if vector:
-        var one: List[Int] = [1, rows * cols, 0, 0]
-        return one^
-    var two: List[Int] = [2, rows, cols, 0]
-    return two^
+        rank = 1
+        e0 = rows * cols
+        e1 = 0
+        return
+    rank = 2
+    e0 = rows
+    e1 = cols
 
 
 def _text_values(read_cols: Int, read_data: Int) -> Int:

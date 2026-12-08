@@ -27,7 +27,7 @@ construction that delivers arrays or fits (a scan of the estimator's few paramet
 """
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT,
+    SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT,
 )
 
 
@@ -89,9 +89,16 @@ def member_construct_settings_values(value: SchemaValue) raises -> List[SchemaVa
     var values = List[SchemaValue]()
     if not _settings_check(value):
         return values^
-    for k in range(len(value.keys)):  # small-loop(the settings of one restore)
+    var count = len(value.keys)
+    for k in range(count):  # small-loop(the settings of one restore)
+        # lane audit-move-a: a TEXT setting (ABI 13's DICT text values: SCVI's gene_likelihood='zinb', dispersion) is
+        # the text, as the old set_state merged it (it read as NaN before); the range test runs before Int(x), so a
+        # NaN or infinite setting is never converted
+        if len(value.texts) == count and value.texts[k].byte_length() > 0:
+            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value.texts[k].copy()))
+            continue
         var x = value.numbers[k] if k < len(value.numbers) else 0.0
-        if x == Float64(Int(x)) and x > -9.0e15 and x < 9.0e15:
+        if x > -9.0e15 and x < 9.0e15 and x == Float64(Int(x)):
             values.append(SchemaValue(SCHEMA_VALUE_INT, x, Int64(Int(x)), String("")))
         else:
             values.append(SchemaValue(SCHEMA_VALUE_FLOAT, x, String("")))

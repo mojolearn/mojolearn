@@ -1,5 +1,5 @@
 function varargout = residual_dropout(varargin)
-%RESIDUAL_DROPOUT  residual + dropout(values) as one explicit identical-mode layer.
+%RESIDUAL_DROPOUT  residual + dropout(values) as one explicit layer.
 %   [y] = mojolearn.training.residual_dropout(values, residual, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     values: an array (F32).

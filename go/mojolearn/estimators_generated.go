@@ -259,6 +259,26 @@
 //   Conv2d.backward_tensor: Go name Backward meets the method backward
 //   Conv1d.forward_tensor: Go name Forward meets the method forward
 //   Conv1d.backward_tensor: Go name Backward meets the method backward
+//   MaxPool2d.forward_tensor: Go name Forward meets the method forward
+//   MaxPool2d.backward_tensor: Go name Backward meets the method backward
+//   AvgPool2d.forward_tensor: Go name Forward meets the method forward
+//   AvgPool2d.backward_tensor: Go name Backward meets the method backward
+//   MaxPool1d.forward_tensor: Go name Forward meets the method forward
+//   MaxPool1d.backward_tensor: Go name Backward meets the method backward
+//   AvgPool1d.forward_tensor: Go name Forward meets the method forward
+//   AvgPool1d.backward_tensor: Go name Backward meets the method backward
+//   BatchNorm2d.forward_tensor: Go name Forward meets the method forward
+//   BatchNorm2d.backward_tensor: Go name Backward meets the method backward
+//   BatchNorm1d.forward_tensor: Go name Forward meets the method forward
+//   BatchNorm1d.backward_tensor: Go name Backward meets the method backward
+//   Dropout2d.forward_tensor: Go name Forward meets the method forward
+//   Dropout2d.backward_tensor: Go name Backward meets the method backward
+//   AdaptiveAvgPool2d.forward_tensor: Go name Forward meets the method forward
+//   AdaptiveAvgPool2d.backward_tensor: Go name Backward meets the method backward
+//   AdaptiveMaxPool2d.forward_tensor: Go name Forward meets the method forward
+//   AdaptiveMaxPool2d.backward_tensor: Go name Backward meets the method backward
+//   BasicBlock.forward_tensor: Go name Forward meets the method forward
+//   BasicBlock.backward_tensor: Go name Backward meets the method backward
 //   MoEBlock.forward_tensor: Go name Forward meets the method forward
 //   MoEBlock.backward_tensor: Go name Backward meets the method backward
 //   LayerNorm.forward_tensor: Go name Forward meets the method forward
@@ -490,9 +510,9 @@ package mojolearn
 
 // The C API version and the estimator schema the wrappers were made from: the runtime refuses a library
 // built from others.
-const abiVersion = 13
+const abiVersion = 14
 
-const schemaHash int64 = 771482051692638260
+const schemaHash int64 = 807385705447266470
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -4409,15 +4429,15 @@ func SplitConformalRegressorDeviceNone() Option {
 var splitConformalRegressorFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SplitConformalRegressorFitFitParams; it returns the object.
-func (e *SplitConformalRegressor) Fit(xTrain Array, yTrain Array, opts ...CallOption) (*SplitConformalRegressor, error) {
-	arrs_, keys_ := []Array{xTrain, yTrain}, []string(nil)
+func (e *SplitConformalRegressor) Fit(xTrain map[string]Array, yTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalRegressor, error) {
+	arrs_, keys_ := namedArrays(fitParamsArrays)
 	if _, err := e.base().callAdmit(splitConformalRegressorFitMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
 	return e, nil
 }
 
-// SplitConformalRegressorFitFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None (keyword arrays of the estimator's fit are not carried by the C library). Default: None.
+// SplitConformalRegressorFitFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the estimator's fit (sample_weight and the like). Default: None.
 func SplitConformalRegressorFitFitParams(v Value) CallOption {
 	return Keyword("fit_params", v)
 }
@@ -4425,15 +4445,15 @@ func SplitConformalRegressorFitFitParams(v Value) CallOption {
 var splitConformalRegressorConformalizeMethod = &methodInfo{name: "conformalize", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Conformalize runs the Python method conformalize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SplitConformalRegressorConformalizePredictParams; it returns the object.
-func (e *SplitConformalRegressor) Conformalize(xConformalize Array, yConformalize Array, opts ...CallOption) (*SplitConformalRegressor, error) {
-	arrs_, keys_ := []Array{xConformalize, yConformalize}, []string(nil)
+func (e *SplitConformalRegressor) Conformalize(xConformalize map[string]Array, yConformalize map[string]Array, predictParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalRegressor, error) {
+	arrs_, keys_ := namedArrays(predictParamsArrays)
 	if _, err := e.base().callAdmit(splitConformalRegressorConformalizeMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
 	return e, nil
 }
 
-// SplitConformalRegressorConformalizePredictParams sets predict_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None (keyword arrays of the estimator's predict are not carried by the C library). Default: None.
+// SplitConformalRegressorConformalizePredictParams sets predict_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the estimator's predict. Default: None.
 func SplitConformalRegressorConformalizePredictParams(v Value) CallOption {
 	return Keyword("predict_params", v)
 }
@@ -4613,15 +4633,15 @@ func SplitConformalClassifierDeviceNone() Option {
 var splitConformalClassifierFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SplitConformalClassifierFitFitParams; it returns the object.
-func (e *SplitConformalClassifier) Fit(xTrain Array, yTrain Array, opts ...CallOption) (*SplitConformalClassifier, error) {
-	arrs_, keys_ := []Array{xTrain, yTrain}, []string(nil)
+func (e *SplitConformalClassifier) Fit(xTrain map[string]Array, yTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalClassifier, error) {
+	arrs_, keys_ := namedArrays(fitParamsArrays)
 	if _, err := e.base().callAdmit(splitConformalClassifierFitMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
 	return e, nil
 }
 
-// SplitConformalClassifierFitFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None (keyword arrays of the estimator's fit are not carried by the C library). Default: None.
+// SplitConformalClassifierFitFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the estimator's fit (sample_weight and the like). Default: None.
 func SplitConformalClassifierFitFitParams(v Value) CallOption {
 	return Keyword("fit_params", v)
 }
@@ -4629,15 +4649,15 @@ func SplitConformalClassifierFitFitParams(v Value) CallOption {
 var splitConformalClassifierConformalizeMethod = &methodInfo{name: "conformalize", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Conformalize runs the Python method conformalize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SplitConformalClassifierConformalizePredictParams; it returns the object.
-func (e *SplitConformalClassifier) Conformalize(xConformalize Array, yConformalize Array, opts ...CallOption) (*SplitConformalClassifier, error) {
-	arrs_, keys_ := []Array{xConformalize, yConformalize}, []string(nil)
+func (e *SplitConformalClassifier) Conformalize(xConformalize map[string]Array, yConformalize map[string]Array, predictParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalClassifier, error) {
+	arrs_, keys_ := namedArrays(predictParamsArrays)
 	if _, err := e.base().callAdmit(splitConformalClassifierConformalizeMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
 	return e, nil
 }
 
-// SplitConformalClassifierConformalizePredictParams sets predict_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None (keyword arrays of the estimator's predict_proba are not carried by the C library). Default: None.
+// SplitConformalClassifierConformalizePredictParams sets predict_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the estimator's predict_proba. Default: None.
 func SplitConformalClassifierConformalizePredictParams(v Value) CallOption {
 	return Keyword("predict_params", v)
 }
@@ -4802,8 +4822,8 @@ func CrossConformalRegressorDeviceNone() Option {
 var crossConformalRegressorFitConformalizeMethod = &methodInfo{name: "fit_conformalize", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // FitConformalize runs the Python method fit_conformalize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: CrossConformalRegressorFitConformalizeGroups, CrossConformalRegressorFitConformalizeFitParams, CrossConformalRegressorFitConformalizePredictParams; it returns the object.
-func (e *CrossConformalRegressor) FitConformalize(x Array, y Array, opts ...CallOption) (*CrossConformalRegressor, error) {
-	arrs_, keys_ := []Array{x, y}, []string(nil)
+func (e *CrossConformalRegressor) FitConformalize(x map[string]Array, y map[string]Array, paramsArrays map[string]Array, opts ...CallOption) (*CrossConformalRegressor, error) {
+	arrs_, keys_ := namedArrays(paramsArrays)
 	if _, err := e.base().callAdmit(crossConformalRegressorFitConformalizeMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -4815,12 +4835,12 @@ func CrossConformalRegressorFitConformalizeGroups(v Value) CallOption {
 	return Keyword("groups", v)
 }
 
-// CrossConformalRegressorFitConformalizeFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None (keyword arrays of the estimator's fit are not carried by the C library). Default: None.
+// CrossConformalRegressorFitConformalizeFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the estimator's fit (sample_weight and the like). Default: None.
 func CrossConformalRegressorFitConformalizeFitParams(v Value) CallOption {
 	return Keyword("fit_params", v)
 }
 
-// CrossConformalRegressorFitConformalizePredictParams sets predict_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None (keyword arrays of the estimator's predict are not carried by the C library). Default: None.
+// CrossConformalRegressorFitConformalizePredictParams sets predict_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the estimator's predict. Default: None.
 func CrossConformalRegressorFitConformalizePredictParams(v Value) CallOption {
 	return Keyword("predict_params", v)
 }
@@ -4975,15 +4995,15 @@ func ConformalizedQuantileRegressorDeviceNone() Option {
 var conformalizedQuantileRegressorFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ConformalizedQuantileRegressorFitFitParams; it returns the object.
-func (e *ConformalizedQuantileRegressor) Fit(xTrain Array, yTrain Array, opts ...CallOption) (*ConformalizedQuantileRegressor, error) {
-	arrs_, keys_ := []Array{xTrain, yTrain}, []string(nil)
+func (e *ConformalizedQuantileRegressor) Fit(xTrain map[string]Array, yTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) (*ConformalizedQuantileRegressor, error) {
+	arrs_, keys_ := namedArrays(fitParamsArrays)
 	if _, err := e.base().callAdmit(conformalizedQuantileRegressorFitMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
 	return e, nil
 }
 
-// ConformalizedQuantileRegressorFitFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None (keyword arrays of the estimators' fit are not carried by the C library). Default: None.
+// ConformalizedQuantileRegressorFitFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the estimators' fit. Default: None.
 func ConformalizedQuantileRegressorFitFitParams(v Value) CallOption {
 	return Keyword("fit_params", v)
 }
@@ -4991,15 +5011,15 @@ func ConformalizedQuantileRegressorFitFitParams(v Value) CallOption {
 var conformalizedQuantileRegressorConformalizeMethod = &methodInfo{name: "conformalize", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Conformalize runs the Python method conformalize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ConformalizedQuantileRegressorConformalizePredictParams; it returns the object.
-func (e *ConformalizedQuantileRegressor) Conformalize(xConformalize Array, yConformalize Array, opts ...CallOption) (*ConformalizedQuantileRegressor, error) {
-	arrs_, keys_ := []Array{xConformalize, yConformalize}, []string(nil)
+func (e *ConformalizedQuantileRegressor) Conformalize(xConformalize map[string]Array, yConformalize map[string]Array, predictParamsArrays map[string]Array, opts ...CallOption) (*ConformalizedQuantileRegressor, error) {
+	arrs_, keys_ := namedArrays(predictParamsArrays)
 	if _, err := e.base().callAdmit(conformalizedQuantileRegressorConformalizeMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
 	return e, nil
 }
 
-// ConformalizedQuantileRegressorConformalizePredictParams sets predict_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None (keyword arrays of the estimators' predict are not carried by the C library). Default: None.
+// ConformalizedQuantileRegressorConformalizePredictParams sets predict_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the estimators' predict. Default: None.
 func ConformalizedQuantileRegressorConformalizePredictParams(v Value) CallOption {
 	return Keyword("predict_params", v)
 }
@@ -37766,7 +37786,7 @@ func (e *Conv2d) Groups() (float64, error) {
 	return attributeScalar[float64](e.base(), "groups")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw (-1: not fitted).
+// NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
 func (e *Conv2d) NFeaturesIn() (float64, error) {
 	return attributeScalar[float64](e.base(), "n_features_in_")
 }
@@ -38084,7 +38104,7 @@ func (e *Conv1d) Groups() (float64, error) {
 	return attributeScalar[float64](e.base(), "groups")
 }
 
-// NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw (-1: not fitted).
+// NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
 func (e *Conv1d) NFeaturesIn() (float64, error) {
 	return attributeScalar[float64](e.base(), "n_features_in_")
 }
@@ -46588,7 +46608,7 @@ func (e *SCVI) GetState(opts ...CallOption) (*AdmitResult, error) {
 
 var sCVISetStateMethod = &methodInfo{name: "set_state", op: opTransform, fitOutput: 0, query: 9, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// SetState runs the Python method set_state (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SCVISetStateNGenes, SCVISetStateNBatch, SCVISetStateNLabels, SCVISetStateNEpochs; it returns the object.
+// SetState runs the Python method set_state (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SCVISetStateNGenes, SCVISetStateNBatch, SCVISetStateNLabels, SCVISetStateNEpochs, SCVISetStateInitParams; it returns the object.
 func (e *SCVI) SetState(params Array, lossCurve Array, validationCurve Array, nGenes Value, nBatch Value, nLabels Value, nEpochs Value, opts ...CallOption) (*SCVI, error) {
 	arrs_, keys_ := []Array{params, lossCurve, validationCurve}, []string(nil)
 	if _, err := e.base().callAdmit(sCVISetStateMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{SCVISetStateNGenes(nGenes), SCVISetStateNBatch(nBatch), SCVISetStateNLabels(nLabels), SCVISetStateNEpochs(nEpochs)}, opts...)); err != nil {
@@ -46615,6 +46635,11 @@ func SCVISetStateNLabels(v Value) CallOption {
 // SCVISetStateNEpochs sets n_epochs (int|float|bool|str|None|tuple|list|array|dict: give a Value, such as Int, Float, Str, Dict or None): Epochs the fit ran. Required.
 func SCVISetStateNEpochs(v Value) CallOption {
 	return Keyword("n_epochs", v)
+}
+
+// SCVISetStateInitParams sets init_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): The constructor settings the saved state was made with (get_state's init_params): set on the model before the state is restored, as the old set_state merged them. None or {}: the model's own settings. Default: None.
+func SCVISetStateInitParams(v Value) CallOption {
+	return Keyword("init_params", v)
 }
 
 // Params returns the fitted attribute params_: Every fitted parameter and running statistic, in one float32 vector.
@@ -46885,7 +46910,7 @@ func (e *Sequential) Layers(opts ...CallOption) (Outputs, error) {
 
 var sequentialFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: SequentialFitEpochs, SequentialFitBatchSize, SequentialFitShuffle, SequentialFitSeed, SequentialFitResume, SequentialFitRestoreBestWeights, SequentialFitSource, SequentialFitSteps.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: SequentialFitEpochs, SequentialFitBatchSize, SequentialFitShuffle, SequentialFitSeed, SequentialFitResume, SequentialFitRestoreBestWeights, SequentialFitSource, SequentialFitSteps, SequentialFitYNdim.
 func (e *Sequential) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sequentialFitMethod, x, y, opts)
 	return err
@@ -46949,6 +46974,16 @@ func SequentialFitSteps(v int64) CallOption {
 // SequentialFitStepsNone sets steps to None.
 func SequentialFitStepsNone() CallOption {
 	return Keyword("steps", None())
+}
+
+// SequentialFitYNdim sets y_ndim: y's rank (1: (n,), 2: (n, o)); filled by the adapter from y. Default: None.
+func SequentialFitYNdim(v int64) CallOption {
+	return Keyword("y_ndim", Int(v))
+}
+
+// SequentialFitYNdimNone sets y_ndim to None.
+func SequentialFitYNdimNone() CallOption {
+	return Keyword("y_ndim", None())
 }
 
 var sequentialPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false, noX: false, result: false}
@@ -47086,6 +47121,26 @@ func (e *Sequential) NextTokens(x Array, lengths Array, opts ...CallOption) (Arr
 	return nil, nil
 }
 
+var sequentialPredictLabelsMethod = &methodInfo{name: "predict_labels", op: opTransform, fitOutput: 0, query: 126, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// PredictLabels runs the Python method predict_labels (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SequentialPredictLabelsDtype; it returns labels (data).
+func (e *Sequential) PredictLabels(x Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{x}, []string(nil)
+	r, err := e.base().callAdmit(sequentialPredictLabelsMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("labels"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// SequentialPredictLabelsDtype sets dtype: The predict's precision: 'float32', 'float16' or 'half' (as under torch.autocast(dtype=torch.float16)). Default: 'float32'.
+func SequentialPredictLabelsDtype(v string) CallOption {
+	return Keyword("dtype", Str(v))
+}
+
 var sequentialStateDictMethod = &methodInfo{name: "state_dict", op: opTransform, fitOutput: 0, query: 114, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // StateDict runs the Python method state_dict (a typed core admission: the values in Python's order, checked by the core); it returns state (data).
@@ -47132,7 +47187,7 @@ func SequentialLoadStateDictSourceNone() CallOption {
 	return Keyword("source", None())
 }
 
-// SequentialLoadStateDictNames sets names (dict|None: give a Value, such as Int, Float, Str, Dict or None): Layers whose tensors are named differently. The C form maps each name to its layer index ({name: index}: a C dict maps texts to numbers); the Python adapter inverts Python's {index: name}. Default: None.
+// SequentialLoadStateDictNames sets names (dict|None: give a Value, such as Int, Float, Str, Dict or None): Layers whose tensors are named differently. Default: None.
 func SequentialLoadStateDictNames(v Value) CallOption {
 	return Keyword("names", v)
 }
@@ -47145,6 +47200,17 @@ func SequentialLoadStateDictPrefix(v string) CallOption {
 // SequentialLoadStateDictStrict sets strict: Refuse a source holding tensors the model does not use. Default: True.
 func SequentialLoadStateDictStrict(v bool) CallOption {
 	return Keyword("strict", Bool(v))
+}
+
+var sequentialLoadRegistryMethod = &methodInfo{name: "load_registry", op: opTransform, fitOutput: 0, query: 125, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
+
+// LoadRegistry runs the Python method load_registry (a typed core admission: the values in Python's order, checked by the core); it returns the object.
+func (e *Sequential) LoadRegistry(parameters map[string]Array, opts ...CallOption) (*Sequential, error) {
+	arrs_, keys_ := namedArrays(parameters)
+	if _, err := e.base().callAdmit(sequentialLoadRegistryMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
 }
 
 var sequentialParametersMethod = &methodInfo{name: "parameters", op: opTransform, fitOutput: 0, query: 116, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
@@ -47396,7 +47462,7 @@ func (e *Sequential) ValidationLossCurve() ([]float32, error) {
 	return attributeVector[float32](e.base(), "validation_loss_curve_")
 }
 
-var sequentialInfo = &estimatorInfo{name: "Sequential", fit: sequentialFitMethod, methods: []*methodInfo{sequentialResidualBlockMethod, sequentialParallelMethod, sequentialGatedMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialLayersMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialNextTokensMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialToMethod, sequentialSaveCheckpointMethod, sequentialExportMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_"}}
+var sequentialInfo = &estimatorInfo{name: "Sequential", fit: sequentialFitMethod, methods: []*methodInfo{sequentialResidualBlockMethod, sequentialParallelMethod, sequentialGatedMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialLayersMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialToMethod, sequentialSaveCheckpointMethod, sequentialExportMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_"}}
 
 // Session is Device tensors and the native operations that combine them: every operation takes tensor ids and returns the id of a new tensor; nothing is copied back to the host until numpy, scalar or grad.
 //
@@ -85956,9 +86022,9 @@ func SequentialLanguageModelConfig(v Value) Option {
 	return With("config", v)
 }
 
-// SequentialLanguageModelParameters sets parameters (array|dict|None: give a Value, such as Int, Float, Str, Dict or None): Initial weights by registry name, or one flat registry vector; None draws them at the first fit. Default: None.
+// SequentialLanguageModelParameters sets parameters (array|dict|None: give a Value; an array is lent to the model, never copied): Initial weights by registry name, or one flat registry vector; None draws them at the first fit. Default: None.
 func SequentialLanguageModelParameters(v Value) Option {
-	return With("parameters", v)
+	return With("parameters", LentValue(v))
 }
 
 // SequentialLanguageModelLr sets lr (int|float|bool|str|None|tuple|list: give a Value, such as Int, Float, Str, Dict or None): AdamW's learning rate. Default: 0.001.

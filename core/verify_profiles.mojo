@@ -23,7 +23,7 @@ Python, so a case's `native_calls` is the one word "core".
 
 CARE: a verification tool, once per call; the lanes run as the core verify runs them (the pool, then the serial pass).
 """
-from core.core_verify import verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_name, VerifyOutcome
+from core.core_verify import verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_names, VerifyOutcome
 from core.verify_types import (
     VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_OWED, VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_OUTCOME_WORDS,
 )
@@ -220,6 +220,7 @@ def verify_graph(vendor: String, expect_path: String, out_path: String, as_json:
     var family: List[String] = [String("Session"), String("Program")]
     var lanes = profile_lanes(String("graph."), family)
     var outcomes = verify_outcomes_selected(lanes, 0, 1)
+    var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
     var doc = JsonDoc()
     var root = json_add_object(doc)
     json_put(doc, root, String("format"), json_add_string(doc, String(GRAPH_FORMAT)))
@@ -229,7 +230,7 @@ def verify_graph(vendor: String, expect_path: String, out_path: String, as_json:
     var failed = 0
     var cannot = 0
     for i in range(len(lanes)):  # small-loop(the profile's lanes)
-        var name = verify_lane_name(lanes[i])
+        var name = lane_names[lanes[i]].copy()
         json_push(doc, expected_cases, json_add_string(doc, name))
         var row = json_add_object(doc)
         var status = String("passed")
@@ -356,8 +357,9 @@ def verify_program_profile(which: String, expect_path: String, out_path: String)
     try:
         var lanes = profile_lanes(prefix, family)
         var outcomes = verify_outcomes_selected(lanes, 0, 1)
+        var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
         for i in range(len(lanes)):  # small-loop(the profile's lanes)
-            var name = _case_name(verify_lane_name(lanes[i]), prefix)
+            var name = _case_name(lane_names[lanes[i]], prefix)
             var ok = _passes(outcomes[i].outcome)
             var node = json_add_object(doc)
             json_put(doc, node, String("name"), json_add_string(doc, name))
