@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE META FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form of
+capi/split/unit_neural.mojo): Ensemble (meta), Split, Conformal and Parallel (late-bound: published at HELLO),
+CrossVendor (p1c; the front clears its device-work address, as the single resolver does), and the parallel and
+cross_vendor function tables. core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them.
+A META member's nested estimators are made through the resolver, which in a split build asks their own units.
+Exports `mjunit_meta_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.member_abi import MemberPlan
+from core.member_families import MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL, member_family_name
+from core.member_late_entry import member_late_publish
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_unit_fail, split_with_kind, split_table_at, split_not_here,
+)
+from core.split_unit_map import SPLIT_UNIT_META
+from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
+from core.member_route_rows_split import split_route_serves, split_route, split_route_refusal
+from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
+from core.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
+from core.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
+from core.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route
+from core.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route
+from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
+# the late-bound members (core/member_late_entry.mojo)
+from core.parallel_member import parallel_member_v1
+from core.conformal_member import conformal_member_v1
+
+
+def _refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
+    if meta_route_serves(family):
+        return meta_route_refusal(family, device, mode, vendor)
+    if split_route_serves(family):
+        return split_route_refusal(family, device, mode, vendor)
+    if parallel_route_serves(family):
+        return parallel_route_refusal(family, device, mode, vendor)
+    if p1c_route_serves(family):
+        return p1c_route_refusal(family, device, mode, vendor)
+    if conformal_route_serves(family):
+        return conformal_route_refusal(family, device, mode, vendor)
+    return String("")
+
+
+def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    if meta_route_serves(family):
+        return split_with_kind(meta_route(family, device, mode, vendor), kind)
+    if split_route_serves(family):
+        return split_with_kind(split_route(family, device, mode, vendor), kind)
+    if conformal_route_serves(family):
+        return split_with_kind(conformal_route(family, device, mode, vendor), kind)
+    if parallel_route_serves(family):
+        return split_with_kind(parallel_route(family, device, mode, vendor), kind)
+    if p1c_route_serves(family):
+        return split_with_kind(p1c_route(family, device, mode, vendor), kind)
+    raise split_not_here("meta", "the " + member_family_name(family) + " member family")
+
+
+def _function_route(table_at: Int, route_at: Int) raises:
+    var table = split_table_at(table_at)
+    if fn_p1a_route_serves(table[]):
+        split_put_function_route(route_at, fn_p1a_route(table[]))
+    elif fn_p1b_route_serves(table[]):
+        split_put_function_route(route_at, fn_p1b_route(table[]))
+    elif fn_p1c_route_serves(table[]):
+        split_put_function_route(route_at, fn_p1c_route(table[]))
+    else:
+        raise split_not_here("meta", "the function entry table '" + table[] + "'")
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_META, aa, na)
+        member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
+        member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
+    elif operation == SPLIT_OP_REFUSAL:
+        split_put_text(split_int(aa, na, 0), _refusal(split_int(pp, np, 0), split_int(pp, np, 2),
+            split_int(pp, np, 3), split_int(pp, np, 4)))
+    elif operation == SPLIT_OP_ROUTE:
+        split_put_plan(split_int(aa, na, 0), _route(split_int(pp, np, 0), split_int(pp, np, 1),
+            split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    elif operation == SPLIT_OP_FN_ROUTE:
+        _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
+        split_put_result(result, 1)
+    else:
+        raise split_not_here("meta", "operation " + String(operation))
+
+
+@export
+def mjunit_meta_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                   context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)

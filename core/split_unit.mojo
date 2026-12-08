@@ -43,7 +43,10 @@ from core.function_call import FunctionRoute
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
+from core.member_route_rule import (
+    MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
+    member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
+)
 # GENERATED into the split build's staging directory by tools/ops/capi_split.py from tools/ops/capi_units.json (never
 # committed): SPLIT_UNIT_COUNT, split_unit_name, split_unit_of_family, split_unit_of_table, the routed words
 from core.split_unit_map import SPLIT_UNIT_COUNT, split_unit_name
@@ -319,6 +322,37 @@ def split_put_function_route(address: Int, var route: FunctionRoute):
 def split_put_result(result: Int, value: Int):
     """The entry's result word (NEW_KIND, FN_ROUTE)."""
     _IntPtr(unsafe_from_address=result)[] = value
+
+
+@always_inline
+def split_with_kind(var plan: MemberPlan, kind: Int) -> MemberPlan:
+    """core/member_route_resolve.mojo `_with_kind`: the named kind on a row's plan."""
+    if kind >= 0:
+        plan.kind = kind
+    return plan^
+
+
+def split_library_refusal(device: Int, mode: Int, vendor: Int) -> String:
+    """The library's own request rules (core/member_route_rule.mojo), in core/member_route_resolve.mojo's order: what
+    `_own_route`'s refusal answers for one of its own families. "" when the request is this library's."""
+    var refusal = member_route_device_refusal(device)
+    if refusal.byte_length() > 0:
+        return refusal^
+    refusal = member_route_vendor_refusal(vendor)
+    if refusal.byte_length() > 0:
+        return refusal^
+    return member_route_mode_refusal(mode)
+
+
+def split_table_at(address: Int) -> MutPointer[String, MutUntrackedOrigin]:
+    """FN_ROUTE's table name (addresses[0])."""
+    return MutPointer[String, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+def split_not_here(unit: StaticString, what: String) -> Error:
+    """A request the map sent to the wrong unit (tools/ops/capi_units.json and the rows differ)."""
+    return Error("RuntimeError: mojolearn core: " + what + " is not in the " + String(unit) + " unit "
+        + "(tools/ops/capi_units.json and the rows differ)")
 
 
 def split_unit_fail(problem: Error, context: Int, sink: NativeDescriptorError) -> Int:
