@@ -259,7 +259,7 @@
           ],
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Seed of the weight initialization and the shuffle."
+          "doc": "Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run."
         },
         {
           "name": "beta_1",
@@ -697,7 +697,7 @@
           ],
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Seed of the weight initialization and the shuffle."
+          "doc": "Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run."
         },
         {
           "name": "beta_1",

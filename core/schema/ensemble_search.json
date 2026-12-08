@@ -353,7 +353,7 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "int|None",
-          "doc": "Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit.",
+          "doc": "Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule).",
           "note": "Read at fit by core/meta_admit_search.mojo `_seed_word` (the sampler's words for a bool or a negative int)."
         },
         {
