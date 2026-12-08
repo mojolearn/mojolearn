@@ -13,6 +13,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "ny": {"int": 2}, "s": {"int": 3}},
       "result_object": true,
       "entry_result": true,
+      "result_class": {"name": "WoeBinningResult", "doc": "The binning tables by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:90 woe_binning returned a dict (binning[\"total_iv\"]); a result class is Python's dict (_Record), where the bare result object was a namedtuple without key access that renamed _binning."},
       "texts": [{"param": "dtype", "address": 4, "length": {"int": 16}, "count": {"int": 17}}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: woe_binning: X must be 1-D or 2-D"},
@@ -142,6 +143,7 @@
       "aux_keys": [{"address": 4, "keys": {"address": 5}, "length": {"int": 7}}],
       "result_object": true,
       "entry_result": true,
+      "result_class": {"name": "ScorecardPointsResult", "doc": "The points and the scaling by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:236 scorecard_points returned a dict; a result class is Python's dict (_Record)."},
       "arrays": [
         {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 1}, "shape_text": "TypeError: scorecard_points: binning must be the dict woe_binning returned"},
         {"name": "coef", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,c]", "rank_pack": {"int": 11}, "pack": {"address": 2}, "shape_text": "ValueError: scorecard_points: coef must be 1-D or 2-D", "finite_text": "ValueError: scorecard_points: coef must be finite"}
@@ -200,6 +202,7 @@
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "result_object": true,
       "entry_result": true,
+      "result_class": {"name": "PSIResult", "doc": "The index and the per-bin tables by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:313 returned a dict (result[\"psi\"]); a result class is Python's dict (_Record)."},
       "arrays": [
         {"name": "expected", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[ne] or [ne,d]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "shape_text": "ValueError: population_stability_index: expected must be 1-D or 2-D"},
         {"name": "actual", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na] or [na,da]", "rank_pack": {"int": 7}, "pack": {"address": 2}, "shape_text": "ValueError: population_stability_index: actual must be 1-D or 2-D"}
@@ -232,6 +235,7 @@
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "result_object": true,
       "entry_result": true,
+      "result_class": {"name": "CSIResult", "doc": "The indices and the per-bin tables by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:342 returned a dict (result[\"csi\"]); a result class is Python's dict (_Record)."},
       "arrays": [
         {"name": "expected", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[ne] or [ne,d]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "shape_text": "ValueError: characteristic_stability_index: expected must be 1-D or 2-D"},
         {"name": "actual", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na] or [na,da]", "rank_pack": {"int": 7}, "pack": {"address": 2}, "shape_text": "ValueError: characteristic_stability_index: actual must be 1-D or 2-D"}
@@ -294,6 +298,7 @@
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 8, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
       "dims": {"ny": {"int": 0}, "n": {"int": 1}},
       "result_object": true,
+      "result_class": {"name": "ScorecardKSResult", "doc": "The statistic, its p-value, the threshold and the counts by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:421 returned a dict (result[\"statistic\"]); a result class is Python's dict (_Record)."},
       "arrays": [
         {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[ny]", "pack": {"address": 1}, "shape_text": "ValueError: scorecard_ks: y_true must be one-dimensional"},
         {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 2}, "shape_text": "ValueError: scorecard_ks: y_score must be 1-D", "finite_text": "ValueError: scorecard_ks: y_score must be finite"}
@@ -321,6 +326,7 @@
       "takes_estimator": true,
       "result_object": true,
       "entry_result": true,
+      "result_class": {"name": "LogitInferenceResults", "doc": "statsmodels' Logit result names, readable as attributes and as keys.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:508 class LogitInferenceResults (its name and attribute access; its conf_int(alpha) / cov_params() methods are WIRING of parity-main-G08.md)."},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: logistic_inference: X must be 1-D or 2-D", "finite_text": "ValueError: logistic_inference: X must be finite"},
         {"name": "y", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[ny]", "pack": {"address": 2}, "shape_text": "ValueError: logistic_inference: y must be one-dimensional"}
