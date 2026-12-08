@@ -5835,7 +5835,9 @@ def manifest_verify():
     return {"verify_all": -1,
             "verify_flags": {"tamper": 1},
             "verify_kinds": {"estimator": 0, "function": 1},
-            "verify_outcomes": {"matched": 0, "differs": 1, "owed": 2, "refused": 3, "not_on_column": 4},
+            # lane core-verify-commands (W-VC3): UNSTABLE, two runs of a selected lane's repeats gave two digests
+            "verify_outcomes": {"matched": 0, "differs": 1, "owed": 2, "refused": 3, "not_on_column": 4,
+                                "unstable": 5},
             "verify_report": [["lane", "text"], ["kind", "int64"], ["outcome", "int64"], ["digest", "text"],
                               ["expected", "text"], ["text", "text"]],
             "verify_coverage": [["name", "text"], ["kind", "int64"], ["lane", "int64"], ["fixture", "int64"],

@@ -1744,6 +1744,8 @@ int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int
 #define MOJOLEARN_VERIFY_OUTCOME_OWED 2
 #define MOJOLEARN_VERIFY_OUTCOME_REFUSED 3
 #define MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN 4
+/* two runs of the lane on this column gave two digests (a selected run's repeats: the verify_lanes function) */
+#define MOJOLEARN_VERIFY_OUTCOME_UNSTABLE 5
 
 /* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes). */
 int64_t mojolearn_verify_count(void);
