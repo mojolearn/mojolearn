@@ -197,6 +197,9 @@ from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
 from core.member_late_entry import member_late_publish
 from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
+# lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
+# INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
+from core.multi_gpu_evidence import multi_gpu_evidence
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
 # lane core-labels-out (rows 4-9, 24): the presented forms
@@ -4001,6 +4004,22 @@ def mojolearn_verify_coverage(result: Int) abi("C") -> Int:
         return _arguments("mojolearn_verify_coverage: result must not be NULL")
     try:
         _put(result, verify_coverage_report())
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, parts: Int) abi("C") -> Int:
+    """INTERNAL (lane mgpu-evidence; not in mojolearn_core.h, the manifest or any adapter): the multi-GPU evidence of
+    composed models (core/multi_gpu_evidence.mojo), its record written to the NUL-ended path `out_path`. 0 when the
+    record was written (PASS or FAIL: read it), 1 refused (words in mojolearn_core_last_error). Only
+    tools/ops/multi_gpu_evidence.py calls it."""
+    if out_path == 0:
+        return _arguments("mojolearn_verify_multi_gpu: out_path must not be NULL")
+    try:
+        _publish_verify_commands()  # as mojolearn_verify_run: the verify table's late-bound rows
+        _ = multi_gpu_evidence(_c_text(out_path), max_devices, processes, parts)
         return CAPI_OK
     except error:
         return _refused(String(error))
