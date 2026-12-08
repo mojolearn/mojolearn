@@ -121,7 +121,8 @@
     X(estimator_new_with_handles) X(estimator_new_with_block) X(member_call_named) X(estimator_method_output)          \
     X(estimator_attribute_items) X(estimator_attribute_item) X(estimator_result) X(estimator_clone)                     \
     X(estimator_class) X(estimator_model_format) X(estimator_set_params) X(estimator_get_param)                         \
-    X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)                     \
+    X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)          \
+    X(device_word)                                                                                                      \
     X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count) X(result_name)                  \
     X(result_notice) X(result_free) X(verify_run) X(verify_coverage)
 
@@ -2729,9 +2730,20 @@ static void cmd_model_load(ML_ARGS) {
     int64_t n = 0;
     const void *b = ml_bytes(prhs[1], &n);
     char *name = ml_text(prhs[2], "estimator");
+    /* adapters3 (item 4, the device word in MATLAB; core-admission row 22): an optional 4th argument, the device: []
+     * (the library's own column) or its text, as the core's device word (mojolearn_device_word refuses any other text
+     * in the constructor's words; a value that is not text goes as "<not a text>", is_text 0) */
+    int64_t word = MOJOLEARN_DEVICE_DEFAULT;
+    if (nrhs < 4 || ml_is_none(prhs[3])) {
+        ML_CHECK("device_word", ml_device_word(NULL, 1, &word));
+    } else if (mxIsChar(prhs[3])) {
+        ML_CHECK("device_word", ml_device_word(ml_text(prhs[3], "device"), 1, &word));
+    } else {
+        ML_CHECK("device_word", ml_device_word("<not a text>", 0, &word));
+    }
     int64_t family = -1, state = 0;
     /* ABI 14 (core-state row 21): the core refuses a file of another class, in its words (mojolearn_model_load_as) */
-    ML_CHECK("model_load", ml_model_load_as(b, n, MOJOLEARN_DEVICE_DEFAULT, name, &family, &state));
+    ML_CHECK("model_load", ml_model_load_as(b, n, word, name, &family, &state));
     plhs[0] = ml_scalar_i64(state);
     plhs[1] = ml_scalar((double)family);
 }

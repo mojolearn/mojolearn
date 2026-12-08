@@ -524,15 +524,23 @@ classdef Model < handle
             [names, values] = mojolearn.internal.mojolearn_mex('verify', logical(coverage), double(flags));
         end
 
-        function m = load_model(src, estimator)
-            % mojolearn.Model.load_model(file_or_bytes, estimator): a fitted model from a model file (a path, or its
-            % bytes as uint8), as Python's Class.load(path); estimator: its class name or a model of it.
+        function m = load_model(src, estimator, device)
+            % mojolearn.Model.load_model(file_or_bytes, estimator, device): a fitted model from a model file (a path,
+            % or its bytes as uint8), as Python's Class.load(path); estimator: its class name or a model of it; device
+            % (optional): [] the loaded library's own column, 'gpu' or 'cpu' (the core's device word; any other value
+            % refused in the core's words).
             mojolearn.Model.ready();
             if isa(estimator, 'mojolearn.Model')
                 estimator = estimator.Estimator;
             end
+            if nargin < 3
+                device = [];
+            elseif isstring(device) && isscalar(device)
+                device = char(device);
+            end
             estimator = mojolearn.Model.text_of(estimator, 'estimator');
-            [h, f] = mojolearn.internal.mojolearn_mex('model_load', mojolearn.Model.file_bytes(src), estimator);
+            [h, f] = mojolearn.internal.mojolearn_mex('model_load', mojolearn.Model.file_bytes(src), estimator, ...
+                                                      device);
             m = mojolearn.Model.adopt(h, f, estimator, true, cell(2, 0));  % (its labels are the core's: ABI 14)
         end
 

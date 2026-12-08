@@ -1668,8 +1668,9 @@ save_model <- function(model, file = NULL) {
 #' Load a model file (saved here, by the Python package or by any language of the core)
 #'
 #' As Python's `Class.load(path)`: `estimator` names the class the file holds: its Python class name ("KMeans"), an
-#' unfitted model of it (k_means()) or its constructor (k_means).
-load_model <- function(file, estimator) {
+#' unfitted model of it (k_means()) or its constructor (k_means). `device`: NULL (the loaded library's own column),
+#' "gpu" or "cpu"; any other value is refused with the core's words.
+load_model <- function(file, estimator, device = NULL) {
   name <- if (is.function(estimator)) estimator()$estimator else if (.ml_is_model(estimator)) estimator$estimator
           else estimator
   if (!is.character(name) || length(name) != 1L || is.null(.ml_estimators[[name]])) {
@@ -1677,7 +1678,8 @@ load_model <- function(file, estimator) {
          call. = FALSE)
   }
   .ml_model_file(name)
-  state <- .Call(C_ml_model_load, .ml_file_bytes(file), name)
+  # (adapters3: `device` as the core's device word, mojolearn_device_word in the glue; nothing decided here)
+  state <- .Call(C_ml_model_load, .ml_file_bytes(file), name, device)
   # ABI 11 (decision (m)): the file's CLASS, as the core names the loaded state, must be the one asked for (the glue's
   # family check alone let a Ridge file load as LinearRegression); the state is freed at once otherwise
   held <- .ml_state_class(state)

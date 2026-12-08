@@ -2212,15 +2212,25 @@ SEXP ml_model_save(SEXP state) {
 /* A FITTED state from a model file's bytes, as the R state of `estimator` (the Python class whose load reads it, as
  * Python's `Class.load(path)`). ABI 14 (core-state row 21): mojolearn_model_load_as, the core refuses a file of
  * another class in its words. */
-SEXP ml_model_load(SEXP bytes, SEXP estimator) {
+SEXP ml_model_load(SEXP bytes, SEXP estimator, SEXP device) {
     ml_check_library();
     if (TYPEOF(bytes) != RAWSXP) Rf_error("mojolearn: the model file's bytes are a raw vector");
     const char *name = ml_string(estimator, "estimator");
     if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
+    /* adapters3 (item 4, the device word in R; core-admission row 22): `device` NULL (the library's own column) or its
+     * text, as the core's device word (mojolearn_device_word refuses any other text in the constructor's words; a
+     * value that is not one text goes as its deparsed text, is_text 0) */
+    int64_t word = MOJOLEARN_DEVICE_DEFAULT;
+    if (Rf_isNull(device)) {
+        ML_CHECK("device_word", mojolearn_device_word(NULL, 1, &word));
+    } else if (Rf_isString(device) && XLENGTH(device) == 1 && STRING_ELT(device, 0) != NA_STRING) {
+        ML_CHECK("device_word", mojolearn_device_word(CHAR(STRING_ELT(device, 0)), 1, &word));
+    } else {
+        ML_CHECK("device_word", mojolearn_device_word(Rf_isString(device) ? "NA" : "<not a text>", 0, &word));
+    }
     int64_t family = -1, state = 0;
     ML_CHECK("model_load", mojolearn_model_load_as(XLENGTH(bytes) > 0 ? (const void *)RAW(bytes) : NULL,
-                                                   (int64_t)XLENGTH(bytes), MOJOLEARN_DEVICE_DEFAULT, name, &family,
-                                                   &state));
+                                                   (int64_t)XLENGTH(bytes), word, name, &family, &state));
     SEXP ptr = ml_adopt(family, state, name);
     UNPROTECT(1);
     return ptr;
