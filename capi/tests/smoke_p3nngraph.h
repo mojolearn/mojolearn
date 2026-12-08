@@ -101,7 +101,8 @@ static void nngraph_gcn_case(void) {
     CHECK(memcmp(y1, y3, sizeof y1) != 0, "GCNConv: another graph gave the same output (stale cache)");
     int64_t bad[2 * NNG_E] = {0, 1, 2, 3, 9, 1, 2, 3, 0, 2};
     REFUSED(nng_forward(f, s, bad, 2, y3), "GCNConv.forward(node 9 of 4)");
-    EXPECT_TEXT("edge_index refers to a node that does not exist");
+    /* rt-cnn: the whole text, as origin/main x_cnn/graph_run.mojo:189 raised it (EXPECT_TEXT compares exactly) */
+    EXPECT_TEXT("mojolearn: edge_index refers to a node that does not exist");
     mojolearn_member_free(f, s);
 }
 
@@ -118,7 +119,7 @@ static void nngraph_sage_case(void) {
     for (int j = 0; j < NNG_F; j++) CHECK(gb[j] == (float)NNG_N, "SAGEConv lin_l.grad_bias_[%d] = %g", j, gb[j]);
     int64_t three[3 * NNG_E] = {0};
     REFUSED(nng_forward(f, s, three, 3, y), "SAGEConv.forward(edge_index (3, E))");
-    EXPECT_TEXT("edge_index must be (2, E)");
+    EXPECT_TEXT("mojolearn: edge_index must be (2, E)");  /* origin/main x_cnn/graph_run.mojo:52 (rt-cnn) */
     mojolearn_member_free(f, s);
 }
 
@@ -164,7 +165,8 @@ static void nngraph_moe_case(void) {
     int64_t bf = -1, bs = 0;
     REFUSED(mojolearn_estimator_new_named("MoEBlock", 5, k2, kk2, nn2, ii2, tt2, NULL, &bf, &bs),
             "MoEBlock(hidden_act='gelu')");
-    EXPECT_TEXT("hidden_act other than 'silu' is not implemented");
+    /* origin/main bindings/sequence_moe_native_door.mojo:280 (rt-cnn: the whole text; EXPECT_TEXT compares exactly) */
+    EXPECT_TEXT("NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented");
 }
 
 static void nngraph_embedding_case(void) {
@@ -207,7 +209,8 @@ static void nngraph_embedding_case(void) {
     int64_t fdtypes[1] = {MOJOLEARN_DTYPE_F32};
     REFUSED(nng_call(f, s, 0, 1, vk, vn, vi, 1, farrays, ranks, shapes, fdtypes, y, NNG_E, NNG_D),
             "Embedding.forward(float ids)");
-    EXPECT_TEXT("ids must be integers; float and bool ids are refused");
+    /* origin/main bindings/embedding_layer_native_door.mojo:309 (rt-cnn: the whole text) */
+    EXPECT_TEXT("TypeError: mojolearn Embedding: ids must be integers; float and bool ids are refused");
     mojolearn_member_free(f, s);
 }
 
