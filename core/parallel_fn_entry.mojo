@@ -261,7 +261,11 @@ def _coop_fit(a: _IntP, q: _IntP, var names: List[String], refusal: String, publ
     var entry = par_state(q[2], refusal)
     par_class_admit(entry, names, refusal)
     var devices = par_devices(a[3], q[3])
-    par_identical_admit("parallel " + public + " requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): the IsolationForest fit runs in a `fast` library (isolation_forest/multi_gpu.mojo:
+    # whole-tree shards, each the one-device fit); the GBDT and graph drivers keep the refusal (no fast multi-device
+    # kernel). Compile-time nothing in the identical library either way.
+    if not iforest:
+        par_identical_admit("parallel " + public + " requires IDENTICAL numeric mode")
     if iforest and a[2] != 0:
         # PUBLIC_CHECK_IFOREST (the old door's check after the mode): the estimator has no weighted fit
         raise Error("NotImplementedError: IsolationForest does not support sample_weight")
@@ -611,7 +615,8 @@ def _fit_scaler(a: _IntP, q: _IntP) raises -> Int:
     is per column, so the joined state is the one-device fit."""
     var entry = par_state(q[2], String(_SCALER_CLASS_TEXT))
     par_class_admit(entry, _scaler_names(), String(_SCALER_CLASS_TEXT))
-    par_identical_admit("parallel scalers require IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): no mode refusal; each column block's statistics are its own fresh scaler's fit in
+    # this library's mode (was par_identical_admit "parallel scalers require IDENTICAL numeric mode", fast only).
     scaler_weight_admit(a[2] != 0)
     _scaler_input_admit(q)
     var n = q[0]
@@ -722,7 +727,8 @@ def _transform_scaler(a: _IntP, q: _IntP) raises -> Int:
     var entry = par_state(q[2], String(_SCALER_CLASS_TEXT))
     par_class_admit(entry, _scaler_names(), String(_SCALER_CLASS_TEXT))
     par_fitted_admit(entry, "ValueError: scaler is not fitted")
-    par_identical_admit("parallel scaler transforms require an IDENTICAL fit")
+    # fast-refusals (2026-12-07): no mode refusal; every element's answer is its own column's statistics over its
+    # own value, in this library's mode (was par_identical_admit, fast only).
     _scaler_input_admit(q)
     shard_features_admit(q[1], _fitted_features(entry))
     _ = par_width(q[5], "columns_per_shard")
@@ -764,7 +770,8 @@ def _fit_gpc(a: _IntP, q: _IntP) raises -> Int:
     var entry = par_state(q[2], String(_GPC_CLASS_TEXT))
     var gpc: List[String] = [String("GaussianProcessClassifier")]
     par_class_admit(entry, gpc, String(_GPC_CLASS_TEXT))
-    par_identical_admit("parallel GPC requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): no mode refusal; each class's binary fit and each row's prediction is its own, in
+    # this library's mode (was par_identical_admit "parallel GPC requires IDENTICAL numeric mode", fast only).
     var devices = par_devices(a[3], q[3])
     par_route_admit(devices, "fit_gaussian_process_classifier", False)
     par_named_admit(entry, "fit_gaussian_process_classifier")
@@ -884,7 +891,8 @@ def _predict_gpc(a: _IntP, q: _IntP) raises -> Int:
     var entry = par_state(q[2], String(_GPC_CLASS_TEXT))
     var gpc: List[String] = [String("GaussianProcessClassifier")]
     par_class_admit(entry, gpc, String(_GPC_CLASS_TEXT))
-    par_identical_admit("parallel GPC requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): no mode refusal; each class's binary fit and each row's prediction is its own, in
+    # this library's mode (was par_identical_admit "parallel GPC requires IDENTICAL numeric mode", fast only).
     var proba = q[6] == 1
     par_fitted_admit(entry, "ValueError: GaussianProcessClassifier: call fit() or load() first")
     var fitted = _fitted_features(entry)
@@ -1145,7 +1153,8 @@ def _arima(a: _IntP, q: _IntP, forecast: Bool) raises -> Int:
     par_class_admit(entry, arima, refusal)
     var verb = String("forecast") if forecast else String("predict")
     par_fitted_admit(entry, "ValueError: mojolearn ARIMA: call fit() before " + verb)
-    par_identical_admit("parallel ARIMA requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): no mode refusal; each series is its own owner's, in this library's mode (was
+    # par_identical_admit "parallel ARIMA requires IDENTICAL numeric mode", fast only).
     var n_obs = Int(_attr_f64(entry, "n_obs_", 0.0))
     var batch = Int(_attr_f64(entry, "batch_size_", 1.0))
     var start = q[7]
@@ -1191,7 +1200,8 @@ def _hw(a: _IntP, q: _IntP, forecast: Bool) raises -> Int:
     var hw: List[String] = [String("ExponentialSmoothing")]
     par_class_admit(entry, hw, refusal)
     par_fitted_admit(entry, "ValueError: fit the model before prediction")
-    par_identical_admit("parallel forecasting requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): no mode refusal; each series is its own owner's, in this library's mode (was
+    # par_identical_admit "parallel forecasting requires IDENTICAL numeric mode", fast only).
     var batch = _int_value(entry, "ts_num", 1)
     var n = _endog_length(entry, batch)
     var start = n

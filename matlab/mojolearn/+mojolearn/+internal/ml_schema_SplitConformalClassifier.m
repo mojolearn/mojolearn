@@ -7,7 +7,7 @@ s.name = 'SplitConformalClassifier';
 s.role = 'classifier';
 s.family = 'CONFORMAL';
 s.construct_input = '';
-s.model_file = false;
+s.model_file = true;
 s.param_names = {'estimator', 'confidence_level', 'conformity_score', 'prefit', 'n_jobs', 'verbose', 'random_state', 'k_reg', ...
     'lambda_reg', 'device'};
 s.param_types = {'estimator|None', 'float|list', 'str', 'bool', 'int|None', 'int', 'int|None', 'int|None', 'float', 'str|None'};

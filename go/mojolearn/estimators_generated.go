@@ -102,7 +102,6 @@
 //   OrderedRMSE.model_: no typed accessor for dtype text: read it with Attribute
 //   ExperimentalTwoLevelFeatureFreq.model_: no typed accessor for dtype text: read it with Attribute
 //   HostGBDT.model_: no typed accessor for dtype text: read it with Attribute
-//   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
 //   HostGBDT.model_sha256: no typed accessor for dtype text: read it with Attribute
 //   HostGBDT.inference_engine: no typed accessor for dtype text: read it with Attribute
 //   VariogramModel.converged_: no typed accessor for dtype BOOL: read it with Attribute
@@ -124,6 +123,7 @@
 //   LanguageModelInference.weight_format: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.vendor_used: Go name VendorUsed meets the embedded *Model
 //   CausalLM.numeric_mode_used: Go name NumericModeUsed meets the embedded *Model
+//   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   CausalLM.kind: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.model_type: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.numeric_profile: no typed accessor for dtype text: read it with Attribute
@@ -135,6 +135,7 @@
 //   CausalLM.config: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.vendor_used: Go name VendorUsed meets the embedded *Model
 //   ParallelCausalLM.numeric_mode_used: Go name NumericModeUsed meets the embedded *Model
+//   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   ParallelCausalLM.kind: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.model_type: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.numeric_profile: no typed accessor for dtype text: read it with Attribute
@@ -491,7 +492,7 @@ package mojolearn
 // built from others.
 const abiVersion = 13
 
-const schemaHash int64 = 116200805988381570
+const schemaHash int64 = 771482051692638260
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -4318,7 +4319,23 @@ func RestoreSplitConformalRegressor(s *SavedState) (*SplitConformalRegressor, er
 	return &SplitConformalRegressor{m}, nil
 }
 
-// (No LoadSplitConformalRegressor: the model file does not serve SplitConformalRegressor; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadSplitConformalRegressor makes a fitted SplitConformalRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadSplitConformalRegressor(data []byte) (*SplitConformalRegressor, error) {
+	m, err := loadModel("SplitConformalRegressor", data)
+	if err != nil {
+		return nil, err
+	}
+	return &SplitConformalRegressor{m}, nil
+}
+
+// LoadSplitConformalRegressorFile is LoadSplitConformalRegressor of the model file at path (WriteFile).
+func LoadSplitConformalRegressorFile(path string) (*SplitConformalRegressor, error) {
+	m, err := loadModelFile("SplitConformalRegressor", path)
+	if err != nil {
+		return nil, err
+	}
+	return &SplitConformalRegressor{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted SplitConformalRegressor of the same parameters, which the caller owns.
 func (e *SplitConformalRegressor) Clone() (*SplitConformalRegressor, error) {
@@ -4491,7 +4508,23 @@ func RestoreSplitConformalClassifier(s *SavedState) (*SplitConformalClassifier, 
 	return &SplitConformalClassifier{m}, nil
 }
 
-// (No LoadSplitConformalClassifier: the model file does not serve SplitConformalClassifier; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadSplitConformalClassifier makes a fitted SplitConformalClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadSplitConformalClassifier(data []byte) (*SplitConformalClassifier, error) {
+	m, err := loadModel("SplitConformalClassifier", data)
+	if err != nil {
+		return nil, err
+	}
+	return &SplitConformalClassifier{m}, nil
+}
+
+// LoadSplitConformalClassifierFile is LoadSplitConformalClassifier of the model file at path (WriteFile).
+func LoadSplitConformalClassifierFile(path string) (*SplitConformalClassifier, error) {
+	m, err := loadModelFile("SplitConformalClassifier", path)
+	if err != nil {
+		return nil, err
+	}
+	return &SplitConformalClassifier{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted SplitConformalClassifier of the same parameters, which the caller owns.
 func (e *SplitConformalClassifier) Clone() (*SplitConformalClassifier, error) {
@@ -4674,7 +4707,23 @@ func RestoreCrossConformalRegressor(s *SavedState) (*CrossConformalRegressor, er
 	return &CrossConformalRegressor{m}, nil
 }
 
-// (No LoadCrossConformalRegressor: the model file does not serve CrossConformalRegressor; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadCrossConformalRegressor makes a fitted CrossConformalRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadCrossConformalRegressor(data []byte) (*CrossConformalRegressor, error) {
+	m, err := loadModel("CrossConformalRegressor", data)
+	if err != nil {
+		return nil, err
+	}
+	return &CrossConformalRegressor{m}, nil
+}
+
+// LoadCrossConformalRegressorFile is LoadCrossConformalRegressor of the model file at path (WriteFile).
+func LoadCrossConformalRegressorFile(path string) (*CrossConformalRegressor, error) {
+	m, err := loadModelFile("CrossConformalRegressor", path)
+	if err != nil {
+		return nil, err
+	}
+	return &CrossConformalRegressor{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted CrossConformalRegressor of the same parameters, which the caller owns.
 func (e *CrossConformalRegressor) Clone() (*CrossConformalRegressor, error) {
@@ -4871,7 +4920,23 @@ func RestoreConformalizedQuantileRegressor(s *SavedState) (*ConformalizedQuantil
 	return &ConformalizedQuantileRegressor{m}, nil
 }
 
-// (No LoadConformalizedQuantileRegressor: the model file does not serve ConformalizedQuantileRegressor; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadConformalizedQuantileRegressor makes a fitted ConformalizedQuantileRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadConformalizedQuantileRegressor(data []byte) (*ConformalizedQuantileRegressor, error) {
+	m, err := loadModel("ConformalizedQuantileRegressor", data)
+	if err != nil {
+		return nil, err
+	}
+	return &ConformalizedQuantileRegressor{m}, nil
+}
+
+// LoadConformalizedQuantileRegressorFile is LoadConformalizedQuantileRegressor of the model file at path (WriteFile).
+func LoadConformalizedQuantileRegressorFile(path string) (*ConformalizedQuantileRegressor, error) {
+	m, err := loadModelFile("ConformalizedQuantileRegressor", path)
+	if err != nil {
+		return nil, err
+	}
+	return &ConformalizedQuantileRegressor{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted ConformalizedQuantileRegressor of the same parameters, which the caller owns.
 func (e *ConformalizedQuantileRegressor) Clone() (*ConformalizedQuantileRegressor, error) {
@@ -7009,16 +7074,27 @@ func (e *ParallelByteLanguageModelTrainer) ModelOwnership(opts ...CallOption) (*
 
 var parallelByteLanguageModelTrainerCheckpointMethod = &methodInfo{name: "checkpoint", op: opPredict, fitOutput: 0, query: 54, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
-// Checkpoint runs the Python method checkpoint (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ParallelByteLanguageModelTrainerCheckpointPath.
-func (e *ParallelByteLanguageModelTrainer) Checkpoint(path string, opts ...CallOption) error {
+// Checkpoint runs the Python method checkpoint (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ParallelByteLanguageModelTrainerCheckpointPath; it returns checkpoint (data).
+func (e *ParallelByteLanguageModelTrainer) Checkpoint(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	_, err := e.base().callAdmit(parallelByteLanguageModelTrainerCheckpointMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{ParallelByteLanguageModelTrainerCheckpointPath(path)}, opts...))
-	return err
+	r, err := e.base().callAdmit(parallelByteLanguageModelTrainerCheckpointMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("checkpoint"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
 }
 
-// ParallelByteLanguageModelTrainerCheckpointPath sets path: The file the checkpoint is written to (atomically). Required.
+// ParallelByteLanguageModelTrainerCheckpointPath sets path: The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is returned instead. Default: None.
 func ParallelByteLanguageModelTrainerCheckpointPath(v string) CallOption {
 	return Keyword("path", Str(v))
+}
+
+// ParallelByteLanguageModelTrainerCheckpointPathNone sets path to None.
+func ParallelByteLanguageModelTrainerCheckpointPathNone() CallOption {
+	return Keyword("path", None())
 }
 
 // Step returns the fitted attribute step_: The committed step.
@@ -12484,7 +12560,23 @@ func RestoreTreeExplainer(s *SavedState) (*TreeExplainer, error) {
 	return &TreeExplainer{m}, nil
 }
 
-// (No LoadTreeExplainer: the model file does not serve TreeExplainer; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadTreeExplainer makes a fitted TreeExplainer from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadTreeExplainer(data []byte) (*TreeExplainer, error) {
+	m, err := loadModel("TreeExplainer", data)
+	if err != nil {
+		return nil, err
+	}
+	return &TreeExplainer{m}, nil
+}
+
+// LoadTreeExplainerFile is LoadTreeExplainer of the model file at path (WriteFile).
+func LoadTreeExplainerFile(path string) (*TreeExplainer, error) {
+	m, err := loadModelFile("TreeExplainer", path)
+	if err != nil {
+		return nil, err
+	}
+	return &TreeExplainer{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted TreeExplainer of the same parameters, which the caller owns.
 func (e *TreeExplainer) Clone() (*TreeExplainer, error) {
@@ -12697,7 +12789,23 @@ func RestoreKernelExplainer(s *SavedState) (*KernelExplainer, error) {
 	return &KernelExplainer{m}, nil
 }
 
-// (No LoadKernelExplainer: the model file does not serve KernelExplainer; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadKernelExplainer makes a fitted KernelExplainer from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadKernelExplainer(data []byte) (*KernelExplainer, error) {
+	m, err := loadModel("KernelExplainer", data)
+	if err != nil {
+		return nil, err
+	}
+	return &KernelExplainer{m}, nil
+}
+
+// LoadKernelExplainerFile is LoadKernelExplainer of the model file at path (WriteFile).
+func LoadKernelExplainerFile(path string) (*KernelExplainer, error) {
+	m, err := loadModelFile("KernelExplainer", path)
+	if err != nil {
+		return nil, err
+	}
+	return &KernelExplainer{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted KernelExplainer of the same parameters, which the caller owns.
 func (e *KernelExplainer) Clone() (*KernelExplainer, error) {
@@ -12825,7 +12933,23 @@ func RestorePermutationExplainer(s *SavedState) (*PermutationExplainer, error) {
 	return &PermutationExplainer{m}, nil
 }
 
-// (No LoadPermutationExplainer: the model file does not serve PermutationExplainer; its MarshalBinary and WriteFile are refused in the core's words.)
+// LoadPermutationExplainer makes a fitted PermutationExplainer from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+func LoadPermutationExplainer(data []byte) (*PermutationExplainer, error) {
+	m, err := loadModel("PermutationExplainer", data)
+	if err != nil {
+		return nil, err
+	}
+	return &PermutationExplainer{m}, nil
+}
+
+// LoadPermutationExplainerFile is LoadPermutationExplainer of the model file at path (WriteFile).
+func LoadPermutationExplainerFile(path string) (*PermutationExplainer, error) {
+	m, err := loadModelFile("PermutationExplainer", path)
+	if err != nil {
+		return nil, err
+	}
+	return &PermutationExplainer{m}, nil
+}
 
 // Clone returns scikit-learn's clone of the model: a new unfitted PermutationExplainer of the same parameters, which the caller owns.
 func (e *PermutationExplainer) Clone() (*PermutationExplainer, error) {
@@ -20082,6 +20206,11 @@ func (e *HostGBDT) Bias() (float64, error) {
 	return attributeScalar[float64](e.base(), "bias_")
 }
 
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the saved model.
+func (e *HostGBDT) FeatureImportances() ([]float32, error) {
+	return attributeVector[float32](e.base(), "feature_importances_")
+}
+
 // NTrees returns the fitted attribute n_trees: Number of trees in the model.
 func (e *HostGBDT) NTrees() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_trees")
@@ -21800,6 +21929,11 @@ func (e *GaussianProcessClassifier) NIter() ([]int64, error) {
 	return attributeVector[int64](e.base(), "n_iter_")
 }
 
+// Nb returns the fitted attribute nb_: The Cholesky panel width of a binary Laplace fit (an estimators_ item).
+func (e *GaussianProcessClassifier) Nb() (int64, error) {
+	return attributeScalar[int64](e.base(), "nb_")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
 func (e *GaussianProcessClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -21835,7 +21969,7 @@ func (e *GaussianProcessClassifier) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var gaussianProcessClassifierInfo = &estimatorInfo{name: "GaussianProcessClassifier", fit: gaussianProcessClassifierFitMethod, methods: []*methodInfo{gaussianProcessClassifierFitMethod, gaussianProcessClassifierPredictMethod, gaussianProcessClassifierPredictProbaMethod, gaussianProcessClassifierLatentMeanAndVarianceMethod, gaussianProcessClassifierLogMarginalLikelihoodMethod, gaussianProcessClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "X_train_", "log_marginal_likelihood_value_", "n_iter_", "n_features_in_", "y_train_", "L_", "pi_", "W_sr_", "kernel_", "estimators_", "input_copied_"}}
+var gaussianProcessClassifierInfo = &estimatorInfo{name: "GaussianProcessClassifier", fit: gaussianProcessClassifierFitMethod, methods: []*methodInfo{gaussianProcessClassifierFitMethod, gaussianProcessClassifierPredictMethod, gaussianProcessClassifierPredictProbaMethod, gaussianProcessClassifierLatentMeanAndVarianceMethod, gaussianProcessClassifierLogMarginalLikelihoodMethod, gaussianProcessClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "X_train_", "log_marginal_likelihood_value_", "n_iter_", "nb_", "n_features_in_", "y_train_", "L_", "pi_", "W_sr_", "kernel_", "estimators_", "input_copied_"}}
 
 // ConstantKernel is Constant kernel: k(x, y) = constant_value for every pair of points.
 //
@@ -27219,29 +27353,10 @@ func (e *CausalLM) NamedParameters(opts ...CallOption) (Array, error) {
 var causalLMLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 12, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // LoadStateDict runs the Python method load_state_dict (a typed core admission: the values in Python's order, checked by the core).
-func (e *CausalLM) LoadStateDict(stateDict []Array, opts ...CallOption) error {
-	arrs_, keys_ := append([]Array{}, stateDict...), []string(nil)
+func (e *CausalLM) LoadStateDict(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := e.base().callAdmit(causalLMLoadStateDictMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
-}
-
-var causalLMCheckMethod = &methodInfo{name: "check", op: opPredict, fitOutput: 0, query: 15, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
-
-// Check runs the Python method check (a typed core admission: the values in Python's order, checked by the core). Its keyword options: CausalLMCheckMethod.
-func (e *CausalLM) Check(ids Array, opts ...CallOption) error {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	_, err := e.base().callAdmit(causalLMCheckMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
-	return err
-}
-
-// CausalLMCheckMethod sets method: The method to check. Default: None.
-func CausalLMCheckMethod(v string) CallOption {
-	return Keyword("method", Str(v))
-}
-
-// CausalLMCheckMethodNone sets method to None.
-func CausalLMCheckMethodNone() CallOption {
-	return Keyword("method", None())
 }
 
 var causalLMBlocksMethod = &methodInfo{name: "blocks", op: opPredict, fitOutput: 0, query: 16, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
@@ -27286,7 +27401,7 @@ func (e *CausalLM) NormEps() (float64, error) {
 	return attributeScalar[float64](e.base(), "norm_eps")
 }
 
-var causalLMInfo = &estimatorInfo{name: "CausalLM", fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMCheckMethod, causalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
+var causalLMInfo = &estimatorInfo{name: "CausalLM", fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // ParallelCausalLM is Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).
 //
@@ -27756,29 +27871,10 @@ func (e *ParallelCausalLM) NamedParameters(opts ...CallOption) (Array, error) {
 var parallelCausalLMLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 12, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // LoadStateDict runs the Python method load_state_dict (a typed core admission: the values in Python's order, checked by the core).
-func (e *ParallelCausalLM) LoadStateDict(stateDict []Array, opts ...CallOption) error {
-	arrs_, keys_ := append([]Array{}, stateDict...), []string(nil)
+func (e *ParallelCausalLM) LoadStateDict(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := e.base().callAdmit(parallelCausalLMLoadStateDictMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
 	return err
-}
-
-var parallelCausalLMCheckMethod = &methodInfo{name: "check", op: opPredict, fitOutput: 0, query: 15, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
-
-// Check runs the Python method check (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ParallelCausalLMCheckMethod.
-func (e *ParallelCausalLM) Check(ids Array, opts ...CallOption) error {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	_, err := e.base().callAdmit(parallelCausalLMCheckMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
-	return err
-}
-
-// ParallelCausalLMCheckMethod sets method: The method to check. Default: None.
-func ParallelCausalLMCheckMethod(v string) CallOption {
-	return Keyword("method", Str(v))
-}
-
-// ParallelCausalLMCheckMethodNone sets method to None.
-func ParallelCausalLMCheckMethodNone() CallOption {
-	return Keyword("method", None())
 }
 
 var parallelCausalLMBlocksMethod = &methodInfo{name: "blocks", op: opPredict, fitOutput: 0, query: 16, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
@@ -27823,7 +27919,7 @@ func (e *ParallelCausalLM) NormEps() (float64, error) {
 	return attributeScalar[float64](e.base(), "norm_eps")
 }
 
-var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
+var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 //
@@ -28375,9 +28471,9 @@ func TokenizerDeviceNone() Option {
 var tokenizerEncodeMethod = &methodInfo{name: "encode", op: opPredict, fitOutput: 0, query: 0, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: true, result: false}
 
 // Encode runs the Python method encode (a typed core admission: the values in Python's order, checked by the core). Its keyword options: TokenizerEncodeText, TokenizerEncodeAddSpecialTokens, TokenizerEncodeAllowSpecial; it returns ids (data).
-func (e *Tokenizer) Encode(data Array, opts ...CallOption) (Array, error) {
+func (e *Tokenizer) Encode(data Array, text string, opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{data}, []string(nil)
-	r, err := e.base().callAdmit(tokenizerEncodeMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	r, err := e.base().callAdmit(tokenizerEncodeMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{TokenizerEncodeText(text)}, opts...))
 	if err != nil {
 		return nil, err
 	}
@@ -84938,7 +85034,7 @@ func NewParallelByteLanguageModelTrainerFromCheckpoint(checkpoint string, opts .
 	return &ParallelByteLanguageModelTrainer{m_}, nil
 }
 
-// ParallelByteLanguageModelTrainerFromCheckpointCheckpoint sets checkpoint: The checkpoint file holding Python's checkpoint dict as JSON (Python's from_checkpoint takes the dict itself; a C caller names its file). Required.
+// ParallelByteLanguageModelTrainerFromCheckpointCheckpoint sets checkpoint: The dict checkpoint() returned (an adapter sends it as its JSON text: json_text), that JSON text, or the file checkpoint(path) wrote; a text that begins with '{' is the checkpoint itself, any other a file's path. Required.
 func ParallelByteLanguageModelTrainerFromCheckpointCheckpoint(v string) Option {
 	return With("checkpoint", Str(v))
 }
@@ -84961,6 +85057,20 @@ func ParallelByteLanguageModelTrainerFromCheckpointPoolOptimizerNone() Option {
 // ParallelByteLanguageModelTrainerFromCheckpointSchedule sets schedule: As the constructor's. One of 'replica', 'model_pool', 'offload'. Default: 'replica'.
 func ParallelByteLanguageModelTrainerFromCheckpointSchedule(v string) Option {
 	return With("schedule", Str(v))
+}
+
+// NewHostGBDTFromFile is Python's HostGBDT.from_file(...): Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError.
+func NewHostGBDTFromFile(path string, opts ...Option) (*HostGBDT, error) {
+	m_, err_ := newModel("HostGBDT.from_file", append([]Option{HostGBDTFromFilePath(path)}, opts...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return &HostGBDT{m_}, nil
+}
+
+// HostGBDTFromFilePath sets path: The saved model file. Required.
+func HostGBDTFromFilePath(v string) Option {
+	return With("path", Str(v))
 }
 
 // NewSmallByteLanguageModelTrainerFromCheckpoint is Python's SmallByteLanguageModelTrainer.from_checkpoint(...): Restore a trainer from a JSON checkpoint written by export_checkpoint.

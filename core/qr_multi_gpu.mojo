@@ -20,6 +20,11 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.householder_qr import qr_factor_split, qr_split_enqueue
 from core.multi_gpu import peer_clone
 
+#: The device-range refusal: the IDENTICAL library keeps its old words; `fast` names the range only.
+comptime _QR_DEVICE_RANGE_TEXT = (
+    "parallel QR requires IDENTICAL and 1..64 devices" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "parallel QR requires 1..64 devices"
+)
 
 def qr_plan_current() raises -> DevicePlan:
     """The QR family's plan, read ONCE from the thread plan (or
@@ -59,8 +64,12 @@ def qr_parallel_panels(plan: DevicePlan, ctx: DeviceContext, mut a: DeviceBuffer
     var count = qr_plan_owner_count(plan)
     if count == 1:
         return False
-    if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("parallel QR requires IDENTICAL and 1..64 devices")
+    # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone; the
+    # device-range refusal keeps its IDENTICAL words unchanged. Each owner runs
+    # `qr_split_enqueue`, the panel kernel `qr_factor_split` runs on one device
+    # in both modes, over whole panels; the root R-stack fold is unchanged.
+    if count < 1 or count > 64:
+        raise Error(String(_QR_DEVICE_RANGE_TEXT))
     count = min(count,ns)
     ctx.synchronize()
     var devices = List[DeviceContext]()

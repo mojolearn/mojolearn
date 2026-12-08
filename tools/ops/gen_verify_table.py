@@ -231,6 +231,10 @@ def verify_lane_lines(v, name):
         var = "make_%d" % k
         w = "%s make %d" % (name, k)
         lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
+        if mk.get("function"):
+            # genfix2 (leftovers2 W-LO6): the make is the STATE this function answers, called with the make's values
+            # and references (core VerifyMake.on_function, core/core_verify.mojo `_function_state`)
+            lines.append("    %s.on_function = String(%s)" % (var, mojo_string(mk["function"])))
         for c in mk["construct"]:
             lines += construct_value_lines("", c, w, owner=var)
         for r in mk["refs"]:
@@ -512,6 +516,13 @@ def calls_lines(calls, fixture, where, makes_count):
             raise TableError("%s: on is -1 (the lane's state), a make's index or \"$name\"" % w)
         elif on != -1:
             out.append("    %s.on = %d" % (var, on))
+        if "before_make" in call:
+            # genfix2 (leftovers2 W-LO6): run on its make right before make k is made (core VerifyCall.before_make)
+            bm = call["before_make"]
+            if not isinstance(bm, int) or not 1 <= bm < makes_count or not isinstance(on, int) or not 0 <= on < bm \
+                    or call.get("digest"):
+                raise TableError("%s: before_make is a later make's index, the call on an earlier make, undigested" % w)
+            out.append("    %s.before_make = %d" % (var, bm))
         for v in call.get("values", []):
             if "ref" in v:
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)

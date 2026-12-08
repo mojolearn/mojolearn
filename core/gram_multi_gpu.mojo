@@ -49,6 +49,16 @@ from core.pinned_nt_cell import pinned_nt_cell
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_TN
 
+#: fast-refusals (2026-12-07): the device-range refusal of the split-K shards (the IDENTICAL library keeps its old
+#: words; `fast` names the range only) and the refusal of the pinned output shards in a `fast` library.
+comptime _GRAM_DEVICE_RANGE_TEXT = (
+    "parallel Gram requires IDENTICAL and 1..64 devices" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "parallel Gram requires 1..64 devices"
+)
+comptime _GRAM_FAST_NO_KERNEL = (
+    "parallel Gram outputs: this fast library has no multi-device kernel; one device runs in fast, and the identical"
+    " library shards the output cells over 1..64 devices"
+)
 
 def pinned_gemm_nt_gram_kernel(
     z: MutPointer[Float32, MutAnyOrigin],
@@ -133,7 +143,12 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
     var count = gram_plan_owner_count(plan)
     if count == 1:
         return False
-    if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+    # fast-refusals (2026-12-07): the shards run the pinned Gram cells; `fast`
+    # has no multi-device Gram of its own, so it refuses in words that say so.
+    # IDENTICAL is unchanged.
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        raise Error(String(_GRAM_FAST_NO_KERNEL))
+    if count < 1 or count > 64:
         raise Error("parallel Gram outputs require IDENTICAL and 1..64 devices")
     comptime if STEP_PHASE_TIMERS:
         raise Error("parallel Gram cannot use process-global GEMM phase counters")
@@ -252,8 +267,12 @@ def gram_splitk_parallel[centered: Bool](
     if plan.single():
         return False
     var count = Int(plan.setting)
-    if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("parallel Gram requires IDENTICAL and 1..64 devices")
+    # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone; the
+    # device-range refusal keeps its IDENTICAL words unchanged. `gemm_tn` takes
+    # this split-K Gram on one device in both modes, so `fast` shards the same
+    # chunk kernel and the same root fold.
+    if count < 1 or count > 64:
+        raise Error(String(_GRAM_DEVICE_RANGE_TEXT))
     var live_chunks = min(n_chunks, (k + kc - 1) // kc)
     var active = min(count, live_chunks)
     if active < 1:

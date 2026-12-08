@@ -750,7 +750,7 @@ comptime FN_PARALLEL_CLASSICAL_FIT_EXPONENTIAL_SMOOTHING = "parallel_classical.f
 comptime FN_PARALLEL_CLASSICAL_FIT_GRAM_ESTIMATOR = "parallel_classical.fit_gram_estimator"
 #: Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
 comptime FN_PARALLEL_CLASSICAL_FIT_ARIMA = "parallel_classical.fit_arima"
-#: Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+#: Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
 comptime FN_PARALLEL_CLASSICAL_FIT_KMEANS = "parallel_classical.fit_kmeans"
 #: Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
 comptime FN_PARALLEL_CLASSICAL_FIT_COORDINATE_DESCENT = "parallel_classical.fit_coordinate_descent"

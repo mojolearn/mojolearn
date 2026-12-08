@@ -21,7 +21,6 @@ from core.host_parallel import host_parallelize
 from std.os import getenv
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_eps_nn_query_count as native_count,
     rbc_eps_nn_query_fill as native_fill,
@@ -43,8 +42,9 @@ def _devices(dplan: DevicePlan, rows: Int) raises -> Int:
     var count = Int(dplan.setting)
     if count < 1 or count > 64:
         raise Error("DBSCAN device count must be in 1..64")
-    if count > 1 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("parallel DBSCAN requires IDENTICAL mode")
+    # fast-refusals (2026-12-07): the `count > 1` refusal outside IDENTICAL is
+    # gone. The shards run the one-device ball-cover and vertex-degree passes of
+    # the build's mode over their own rows and join integer counts and offsets.
     return min(count, rows)
 
 

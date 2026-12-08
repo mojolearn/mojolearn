@@ -13722,7 +13722,7 @@ func ParallelClassicalFitArimaExogNone() Option {
 
 var fnParallelClassicalFitKmeans = &function{path: "parallel_classical.fit_kmeans"}
 
-// ParallelClassicalFitKmeans is parallel_classical.fit_kmeans: Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+// ParallelClassicalFitKmeans is parallel_classical.fit_kmeans: Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
 // Its arrays: x (F32); sampleWeight (F32, nil: not given).
 // Its options: ParallelClassicalFitKmeansEstimator, ParallelClassicalFitKmeansDevices.
 // It returns the function's outputs by name: .
@@ -13972,7 +13972,7 @@ func ParallelClassicalBootstrapRFirst(v int64) Option {
 	return With("r_first", Int(v))
 }
 
-// ParallelClassicalBootstrapNumericMode sets numeric_mode: None or 'identical' (the parallel resampling runs identical only). One of 'identical'. Default: None.
+// ParallelClassicalBootstrapNumericMode sets numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. One of 'identical', 'fast'. Default: None.
 func ParallelClassicalBootstrapNumericMode(v string) Option {
 	return With("numeric_mode", Str(v))
 }
@@ -14027,7 +14027,7 @@ func ParallelClassicalPermutationTestRFirst(v int64) Option {
 	return With("r_first", Int(v))
 }
 
-// ParallelClassicalPermutationTestNumericMode sets numeric_mode: None or 'identical' (the parallel resampling runs identical only). One of 'identical'. Default: None.
+// ParallelClassicalPermutationTestNumericMode sets numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. One of 'identical', 'fast'. Default: None.
 func ParallelClassicalPermutationTestNumericMode(v string) Option {
 	return With("numeric_mode", Str(v))
 }
@@ -14086,7 +14086,7 @@ func ParallelClassicalMonteCarloIntegrateIFirst(v int64) Option {
 	return With("i_first", Int(v))
 }
 
-// ParallelClassicalMonteCarloIntegrateNumericMode sets numeric_mode: None or 'identical' (the parallel resampling runs identical only). One of 'identical'. Default: None.
+// ParallelClassicalMonteCarloIntegrateNumericMode sets numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. One of 'identical', 'fast'. Default: None.
 func ParallelClassicalMonteCarloIntegrateNumericMode(v string) Option {
 	return With("numeric_mode", Str(v))
 }

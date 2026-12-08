@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 13,
-  "schema_hash": 116200805988381570,
+  "schema_hash": 771482051692638260,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -7298,8 +7298,8 @@
       "modules": [
         "conformal"
       ],
-      "model_file": false,
-      "model_format": null,
+      "model_file": true,
+      "model_format": "mojolearn-meta-1",
       "predict_only": true
     },
     {
@@ -7698,8 +7698,8 @@
       "modules": [
         "conformal"
       ],
-      "model_file": false,
-      "model_format": null,
+      "model_file": true,
+      "model_format": "mojolearn-meta-1",
       "predict_only": true
     },
     {
@@ -8078,8 +8078,8 @@
       "modules": [
         "conformal"
       ],
-      "model_file": false,
-      "model_format": null,
+      "model_file": true,
+      "model_format": "mojolearn-meta-1",
       "predict_only": true
     },
     {
@@ -8438,8 +8438,8 @@
       "modules": [
         "conformal"
       ],
-      "model_file": false,
-      "model_format": null,
+      "model_file": true,
+      "model_format": "mojolearn-meta-1",
       "predict_only": true
     },
     {
@@ -12089,23 +12089,23 @@
           "params": [
             {
               "name": "path",
-              "value": "str",
+              "value": "str|None",
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "The file the checkpoint is written to (atomically).",
-              "required": true,
+              "doc": "The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is returned instead.",
               "c_added": "return",
               "path": "write"
             }
           ],
           "outputs": [
             {
-              "name": "result",
-              "kind": "none",
-              "dtype": null,
+              "name": "checkpoint",
+              "kind": "data",
+              "dtype": "TEXT",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "text": "json"
             }
           ]
         },
@@ -12206,9 +12206,10 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "The checkpoint file holding Python's checkpoint dict as JSON (Python's from_checkpoint takes the dict itself; a C caller names its file).",
+          "doc": "The dict checkpoint() returned (an adapter sends it as its JSON text: json_text), that JSON text, or the file checkpoint(path) wrote; a text that begins with '{' is the checkpoint itself, any other a file's path.",
           "required": true,
-          "path": "read"
+          "path": "read",
+          "json_text": true
         },
         {
           "name": "devices",
@@ -21681,8 +21682,8 @@
         }
       ],
       "modules": [],
-      "model_file": false,
-      "model_format": null,
+      "model_file": true,
+      "model_format": "mojolearn-meta-1",
       "predict_only": true
     },
     {
@@ -21863,8 +21864,8 @@
         }
       ],
       "modules": [],
-      "model_file": false,
-      "model_format": null,
+      "model_file": true,
+      "model_format": "mojolearn-meta-1",
       "predict_only": true
     },
     {
@@ -22024,8 +22025,8 @@
         }
       ],
       "modules": [],
-      "model_file": false,
-      "model_format": null,
+      "model_file": true,
+      "model_format": "mojolearn-meta-1",
       "predict_only": true
     },
     {
@@ -32949,8 +32950,7 @@
           "shape": "[d]",
           "rank": 1,
           "dtype": "F32",
-          "doc": "The impurity-based feature importances of the saved model.",
-          "c_pending": "AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)"
+          "doc": "The impurity-based feature importances of the saved model."
         },
         {
           "name": "n_trees",
@@ -32978,6 +32978,41 @@
       "modules": [],
       "model_file": false,
       "model_format": null,
+      "predict_only": true
+    },
+    {
+      "name": "HostGBDT.from_file",
+      "family": "GBDT",
+      "kind": 6,
+      "role": "regressor",
+      "doc": "Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError.",
+      "devices": [
+        "cpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "routed": true,
+      "c_pending": null,
+      "params": [
+        {
+          "name": "path",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The saved model file.",
+          "required": true
+        }
+      ],
+      "methods": [],
+      "attributes": [],
+      "modules": [],
+      "model_file": false,
+      "model_format": null,
+      "constructs": "HostGBDT",
+      "constructor": "from_file",
       "predict_only": true
     },
     {
@@ -35827,6 +35862,14 @@
           "rank": 1,
           "dtype": "F64",
           "doc": "Newton iterations run: one per binary fit.",
+          "as": "I64"
+        },
+        {
+          "name": "nb_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The Cholesky panel width of a binary Laplace fit (an estimators_ item).",
           "as": "I64"
         },
         {
@@ -45526,9 +45569,7 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [
-            "state_dict"
-          ],
+          "positional": [],
           "query": 12,
           "params": [],
           "outputs": [
@@ -45540,21 +45581,9 @@
               "role": "values"
             }
           ],
-          "arrays": [
-            {
-              "name": "state_dict",
-              "role": "input",
-              "dtypes": [
-                "F32"
-              ],
-              "rank": [
-                1,
-                3
-              ],
-              "optional": false,
-              "variadic": true
-            }
-          ]
+          "python_dict_keyword": "state_dict",
+          "arrays": [],
+          "arrays_named": true
         },
         {
           "name": "vendor_used",
@@ -46892,9 +46921,7 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [
-            "state_dict"
-          ],
+          "positional": [],
           "query": 12,
           "params": [],
           "outputs": [
@@ -46906,21 +46933,9 @@
               "role": "values"
             }
           ],
-          "arrays": [
-            {
-              "name": "state_dict",
-              "role": "input",
-              "dtypes": [
-                "F32"
-              ],
-              "rank": [
-                1,
-                3
-              ],
-              "optional": false,
-              "variadic": true
-            }
-          ]
+          "python_dict_keyword": "state_dict",
+          "arrays": [],
+          "arrays_named": true
         },
         {
           "name": "vendor_used",
@@ -48203,6 +48218,9 @@
                 1
               ]
             }
+          ],
+          "python_required": [
+            "text"
           ],
           "python_positional": [
             "text"
@@ -76300,7 +76318,8 @@
             }
           ],
           "python_positional": [
-            "grads"
+            "grads",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -76393,7 +76412,8 @@
           ],
           "python_positional": [
             "microbatch_grads",
-            "tokens"
+            "tokens",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -76788,7 +76808,8 @@
             }
           ],
           "python_positional": [
-            "grads"
+            "grads",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -77491,7 +77512,8 @@
             }
           ],
           "python_positional": [
-            "grads"
+            "grads",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -77584,7 +77606,8 @@
           ],
           "python_positional": [
             "microbatch_grads",
-            "tokens"
+            "tokens",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -77979,7 +78002,8 @@
             }
           ],
           "python_positional": [
-            "grads"
+            "grads",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -78674,7 +78698,8 @@
             }
           ],
           "python_positional": [
-            "grads"
+            "grads",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -78767,7 +78792,8 @@
           ],
           "python_positional": [
             "microbatch_grads",
-            "tokens"
+            "tokens",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -79162,7 +79188,8 @@
             }
           ],
           "python_positional": [
-            "grads"
+            "grads",
+            "max_norm"
           ],
           "arrays": [
             {
@@ -85227,8 +85254,10 @@
           },
           "positional": [
             "X",
-            "y"
+            "batch",
+            "labels"
           ],
+          "python_no_y": true,
           "arrays": [
             {
               "name": "batch",
@@ -85270,6 +85299,10 @@
               "variadic": false,
               "shape": "rows_of:X"
             }
+          ],
+          "python_positional": [
+            "batch",
+            "labels"
           ],
           "sparse": {
             "rule": "kernel",
@@ -85298,8 +85331,10 @@
           },
           "positional": [
             "X",
-            "y"
+            "batch",
+            "labels"
           ],
+          "python_no_y": true,
           "arrays": [
             {
               "name": "batch",
@@ -85341,6 +85376,10 @@
               "variadic": false,
               "shape": "rows_of:X"
             }
+          ],
+          "python_positional": [
+            "batch",
+            "labels"
           ],
           "sparse": {
             "rule": "kernel",
@@ -85644,6 +85683,23 @@
               ]
             }
           ],
+          "python_positional": [
+            "X",
+            "batch",
+            "labels",
+            "indices",
+            "transform_batch",
+            "gene_list",
+            "library_size",
+            "n_samples",
+            "n_samples_overall",
+            "weights",
+            "batch_size",
+            "return_mean",
+            "return_numpy",
+            "silent",
+            "dataloader"
+          ],
           "arrays": [
             {
               "name": "X",
@@ -85796,6 +85852,16 @@
                 3
               ]
             }
+          ],
+          "python_positional": [
+            "X",
+            "batch",
+            "labels",
+            "indices",
+            "n_samples",
+            "gene_list",
+            "batch_size",
+            "dataloader"
           ],
           "arrays": [
             {
@@ -86496,6 +86562,7 @@
           ],
           "python_dict_keyword": "state",
           "dict_keywords": true,
+          "python_dict_settings": "init_params",
           "arrays": [
             {
               "name": "params",
@@ -86801,14 +86868,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "units",
+            "bias"
+          ],
+          "python_positional": [
+            "units",
+            "bias"
+          ],
           "query": 0,
           "params": [
             {
               "name": "units",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The number of outputs.",
               "required": true
@@ -86817,7 +86891,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Add a learned bias."
             }
@@ -86890,14 +86964,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "dim"
+          ],
+          "python_positional": [
+            "dim"
+          ],
           "query": 5,
           "params": [
             {
               "name": "dim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": -1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The axis, counted with the batch axis (PyTorch's dim)."
             }
@@ -86914,14 +86993,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "eps"
+          ],
+          "python_positional": [
+            "eps"
+          ],
           "query": 6,
           "params": [
             {
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the variance; positive."
             }
@@ -86938,14 +87022,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "p"
+          ],
+          "python_positional": [
+            "p"
+          ],
           "query": 7,
           "params": [
             {
               "name": "p",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The probability of zeroing an element during fit, in [0, 1).",
               "required": true
@@ -86963,14 +87052,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "source"
+          ],
+          "python_positional": [
+            "source"
+          ],
           "query": 8,
           "params": [
             {
               "name": "source",
               "value": "int|float|bool|str|None|tuple|list",
               "default": -1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The earlier layer whose output is added (-1: the model input)."
             }
@@ -86987,14 +87081,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "shape"
+          ],
+          "python_positional": [
+            "shape"
+          ],
           "query": 9,
           "params": [
             {
               "name": "shape",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The new sample shape: 1 to 6 positive integers, one of them may be -1.",
               "required": true
@@ -87012,14 +87111,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "axes"
+          ],
+          "python_positional": [
+            "axes"
+          ],
           "query": 10,
           "params": [
             {
               "name": "axes",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The order of the sample axes.",
               "required": true
@@ -87051,14 +87155,29 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "bias",
+            "groups"
+          ],
+          "python_positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "bias",
+            "groups"
+          ],
           "query": 12,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -87067,7 +87186,7 @@
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The square window.",
               "required": true
@@ -87076,7 +87195,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between windows."
             },
@@ -87084,7 +87203,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Zeros added on each side."
             },
@@ -87092,7 +87211,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Add a learned bias per output channel."
             },
@@ -87100,7 +87219,7 @@
               "name": "groups",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channel groups."
             }
@@ -87117,14 +87236,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "kernel_size",
+            "stride"
+          ],
+          "python_positional": [
+            "kernel_size",
+            "stride"
+          ],
           "query": 13,
           "params": [
             {
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The square window.",
               "required": true
@@ -87133,7 +87259,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between windows; None is kernel_size."
             }
@@ -87150,14 +87276,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "kernel_size",
+            "stride"
+          ],
+          "python_positional": [
+            "kernel_size",
+            "stride"
+          ],
           "query": 14,
           "params": [
             {
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The square window.",
               "required": true
@@ -87166,7 +87299,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between windows; None is kernel_size."
             }
@@ -87183,14 +87316,29 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "bias",
+            "groups"
+          ],
+          "python_positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "bias",
+            "groups"
+          ],
           "query": 15,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -87199,7 +87347,7 @@
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The window.",
               "required": true
@@ -87208,7 +87356,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between windows."
             },
@@ -87216,7 +87364,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Zeros added at both ends."
             },
@@ -87224,7 +87372,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Add a learned bias per output channel."
             },
@@ -87232,7 +87380,7 @@
               "name": "groups",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channel groups."
             }
@@ -87249,14 +87397,23 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "kernel_size",
+            "stride",
+            "padding"
+          ],
+          "python_positional": [
+            "kernel_size",
+            "stride",
+            "padding"
+          ],
           "query": 16,
           "params": [
             {
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The window.",
               "required": true
@@ -87265,7 +87422,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between windows; None is kernel_size."
             },
@@ -87273,7 +87430,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Implicit padding at both ends, at most half of kernel_size."
             }
@@ -87290,14 +87447,23 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "kernel_size",
+            "stride",
+            "padding"
+          ],
+          "python_positional": [
+            "kernel_size",
+            "stride",
+            "padding"
+          ],
           "query": 17,
           "params": [
             {
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The window.",
               "required": true
@@ -87306,7 +87472,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between windows; None is kernel_size."
             },
@@ -87314,7 +87480,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Implicit zero padding at both ends, at most half of kernel_size."
             }
@@ -87331,14 +87497,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "output_size"
+          ],
+          "python_positional": [
+            "output_size"
+          ],
           "query": 18,
           "params": [
             {
               "name": "output_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The output length."
             }
@@ -87355,14 +87526,31 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "dilation",
+            "groups",
+            "bias"
+          ],
+          "python_positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "dilation",
+            "groups",
+            "bias"
+          ],
           "query": 19,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -87371,7 +87559,7 @@
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The window: an integer or (depth, height, width).",
               "required": true
@@ -87380,7 +87568,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step: an integer or a triple."
             },
@@ -87388,7 +87576,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer, a triple, 'valid' or 'same'."
             },
@@ -87396,7 +87584,7 @@
               "name": "dilation",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The spacing between kernel taps."
             },
@@ -87404,7 +87592,7 @@
               "name": "groups",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channel groups."
             },
@@ -87412,7 +87600,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Add a learned bias per output channel."
             }
@@ -87429,14 +87617,29 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "kernel_size",
+            "stride",
+            "padding",
+            "dilation",
+            "return_indices",
+            "ceil_mode"
+          ],
+          "python_positional": [
+            "kernel_size",
+            "stride",
+            "padding",
+            "dilation",
+            "return_indices",
+            "ceil_mode"
+          ],
           "query": 20,
           "params": [
             {
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The window: an integer or a triple.",
               "required": true
@@ -87445,7 +87648,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step; None is kernel_size."
             },
@@ -87453,7 +87656,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Implicit padding, at most half of the window."
             },
@@ -87461,7 +87664,7 @@
               "name": "dilation",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The spacing between window taps."
             },
@@ -87469,7 +87672,7 @@
               "name": "return_indices",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be False: the pooled values only."
             },
@@ -87477,7 +87680,7 @@
               "name": "ceil_mode",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Round the output size up."
             }
@@ -87494,14 +87697,29 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "kernel_size",
+            "stride",
+            "padding",
+            "ceil_mode",
+            "count_include_pad",
+            "divisor_override"
+          ],
+          "python_positional": [
+            "kernel_size",
+            "stride",
+            "padding",
+            "ceil_mode",
+            "count_include_pad",
+            "divisor_override"
+          ],
           "query": 21,
           "params": [
             {
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The window: an integer or a triple.",
               "required": true
@@ -87510,7 +87728,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step; None is kernel_size."
             },
@@ -87518,7 +87736,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Implicit zero padding, at most half of the window."
             },
@@ -87526,7 +87744,7 @@
               "name": "ceil_mode",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Round the output size up."
             },
@@ -87534,7 +87752,7 @@
               "name": "count_include_pad",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Count the padding in the average."
             },
@@ -87542,7 +87760,7 @@
               "name": "divisor_override",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The divisor instead of the window size."
             }
@@ -87559,14 +87777,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "output_size"
+          ],
+          "python_positional": [
+            "output_size"
+          ],
           "query": 22,
           "params": [
             {
               "name": "output_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The output size: an integer or (depth, height, width).",
               "required": true
@@ -87584,14 +87807,33 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "output_padding",
+            "groups",
+            "bias",
+            "dilation"
+          ],
+          "python_positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "output_padding",
+            "groups",
+            "bias",
+            "dilation"
+          ],
           "query": 23,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -87600,7 +87842,7 @@
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The window: an integer or a triple.",
               "required": true
@@ -87609,7 +87851,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between the input positions in the output."
             },
@@ -87617,7 +87859,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Positions removed at both ends of each output axis."
             },
@@ -87625,7 +87867,7 @@
               "name": "output_padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Positions added at the end of each output axis, smaller than the stride (at most 127)."
             },
@@ -87633,7 +87875,7 @@
               "name": "groups",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channel groups."
             },
@@ -87641,7 +87883,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Add a learned bias per output channel."
             },
@@ -87649,7 +87891,7 @@
               "name": "dilation",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The spacing between kernel taps (at most 127)."
             }
@@ -87666,14 +87908,25 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "size",
+            "scale_factor",
+            "mode",
+            "align_corners"
+          ],
+          "python_positional": [
+            "size",
+            "scale_factor",
+            "mode",
+            "align_corners"
+          ],
           "query": 24,
           "params": [
             {
               "name": "size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The output size: an integer or (depth, height, width)."
             },
@@ -87681,7 +87934,7 @@
               "name": "scale_factor",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "One factor for every axis; give either size or scale_factor."
             },
@@ -87689,7 +87942,7 @@
               "name": "mode",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "nearest",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'nearest' or 'trilinear'."
             },
@@ -87697,7 +87950,7 @@
               "name": "align_corners",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "With 'trilinear': align the corner positions."
             }
@@ -87714,14 +87967,27 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
+          "python_positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
           "query": 25,
           "params": [
             {
               "name": "num_features",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the input.",
               "required": true
@@ -87730,7 +87996,7 @@
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the variance; positive."
             },
@@ -87738,7 +88004,7 @@
               "name": "momentum",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The running statistics' update weight, in [0, 1]."
             },
@@ -87746,7 +88012,7 @@
               "name": "affine",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True: a learned scale and shift."
             },
@@ -87754,7 +88020,7 @@
               "name": "track_running_stats",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True: predict normalizes with the running statistics."
             }
@@ -87771,14 +88037,27 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
+          "python_positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
           "query": 26,
           "params": [
             {
               "name": "num_features",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the input.",
               "required": true
@@ -87787,7 +88066,7 @@
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the variance; positive."
             },
@@ -87795,7 +88074,7 @@
               "name": "momentum",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The running statistics' update weight, in [0, 1]."
             },
@@ -87803,7 +88082,7 @@
               "name": "affine",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Learn a scale and shift."
             },
@@ -87811,7 +88090,7 @@
               "name": "track_running_stats",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Keep running statistics for predict."
             }
@@ -87828,14 +88107,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "source"
+          ],
+          "python_positional": [
+            "source"
+          ],
           "query": 27,
           "params": [
             {
               "name": "source",
               "value": "int|float|bool|str|None|tuple|list",
               "default": -1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The earlier layer whose output the next layer reads (-1: the model input)."
             }
@@ -87852,14 +88136,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "sources",
+            "axis"
+          ],
+          "python_positional": [
+            "sources",
+            "axis"
+          ],
           "query": 28,
           "params": [
             {
               "name": "sources",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "1 to 6 earlier layers (-1: the model input).",
               "required": true
@@ -87868,7 +88159,7 @@
               "name": "axis",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The sample axis to join on."
             }
@@ -87924,6 +88215,10 @@
               "shape": null,
               "role": "values"
             }
+          ],
+          "python_positional": [
+            "body",
+            "shortcut"
           ]
         },
         {
@@ -87990,14 +88285,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "approximate"
+          ],
+          "python_positional": [
+            "approximate"
+          ],
           "query": 32,
           "params": [
             {
               "name": "approximate",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "none",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'none' or 'tanh'."
             }
@@ -88042,14 +88342,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "negative_slope"
+          ],
+          "python_positional": [
+            "negative_slope"
+          ],
           "query": 35,
           "params": [
             {
               "name": "negative_slope",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.01,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The slope below zero; finite."
             }
@@ -88066,14 +88371,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "alpha"
+          ],
+          "python_positional": [
+            "alpha"
+          ],
           "query": 36,
           "params": [
             {
               "name": "alpha",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1.0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The saturation value; finite."
             }
@@ -88090,14 +88400,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_parameters",
+            "init"
+          ],
+          "python_positional": [
+            "num_parameters",
+            "init"
+          ],
           "query": 37,
           "params": [
             {
               "name": "num_parameters",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "1, or one slope per channel."
             },
@@ -88105,7 +88422,7 @@
               "name": "init",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.25,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The initial slope, greater than -1."
             }
@@ -88178,14 +88495,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "min_val",
+            "max_val"
+          ],
+          "python_positional": [
+            "min_val",
+            "max_val"
+          ],
           "query": 42,
           "params": [
             {
               "name": "min_val",
               "value": "int|float|bool|str|None|tuple|list",
               "default": -1.0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The lower bound."
             },
@@ -88193,7 +88517,7 @@
               "name": "max_val",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1.0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The upper bound, greater than min_val."
             }
@@ -88224,14 +88548,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "alpha"
+          ],
+          "python_positional": [
+            "alpha"
+          ],
           "query": 44,
           "params": [
             {
               "name": "alpha",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1.0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The scale; finite and not 0."
             }
@@ -88290,14 +88619,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "lambd"
+          ],
+          "python_positional": [
+            "lambd"
+          ],
           "query": 48,
           "params": [
             {
               "name": "lambd",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.5,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The threshold; finite."
             }
@@ -88314,14 +88648,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "lambd"
+          ],
+          "python_positional": [
+            "lambd"
+          ],
           "query": 49,
           "params": [
             {
               "name": "lambd",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.5,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The threshold; finite, 0 or greater."
             }
@@ -88338,14 +88677,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "threshold",
+            "value"
+          ],
+          "python_positional": [
+            "threshold",
+            "value"
+          ],
           "query": 50,
           "params": [
             {
               "name": "threshold",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The threshold.",
               "required": true
@@ -88354,7 +88700,7 @@
               "name": "value",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The value written at or below the threshold.",
               "required": true
@@ -88372,14 +88718,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "dim"
+          ],
+          "python_positional": [
+            "dim"
+          ],
           "query": 51,
           "params": [
             {
               "name": "dim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": -1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The axis, counted with the batch axis."
             }
@@ -88396,14 +88747,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "dim"
+          ],
+          "python_positional": [
+            "dim"
+          ],
           "query": 52,
           "params": [
             {
               "name": "dim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": -1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The axis split in two, counted with the batch axis."
             }
@@ -88420,14 +88776,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "eps"
+          ],
+          "python_positional": [
+            "eps"
+          ],
           "query": 53,
           "params": [
             {
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-06,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the mean square; positive."
             }
@@ -88444,14 +88805,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "head_dim",
+            "theta"
+          ],
+          "python_positional": [
+            "head_dim",
+            "theta"
+          ],
           "query": 54,
           "params": [
             {
               "name": "head_dim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The size of one head, at least 2.",
               "required": true
@@ -88460,7 +88828,7 @@
               "name": "theta",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 10000.0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The base of the rotation frequencies; positive."
             }
@@ -88477,14 +88845,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "source"
+          ],
+          "python_positional": [
+            "source"
+          ],
           "query": 55,
           "params": [
             {
               "name": "source",
               "value": "int|float|bool|str|None|tuple|list",
               "default": -1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The earlier layer whose output multiplies the current one (-1: the model input)."
             }
@@ -88501,14 +88874,23 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "axis",
+            "start",
+            "length"
+          ],
+          "python_positional": [
+            "axis",
+            "start",
+            "length"
+          ],
           "query": 56,
           "params": [
             {
               "name": "axis",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The sample axis.",
               "required": true
@@ -88517,7 +88899,7 @@
               "name": "start",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The first position kept.",
               "required": true
@@ -88526,7 +88908,7 @@
               "name": "length",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The positions kept.",
               "required": true
@@ -88544,14 +88926,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_embeddings",
+            "embedding_dim"
+          ],
+          "python_positional": [
+            "num_embeddings",
+            "embedding_dim"
+          ],
           "query": 57,
           "params": [
             {
               "name": "num_embeddings",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The vocabulary size.",
               "required": true
@@ -88560,7 +88949,7 @@
               "name": "embedding_dim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The size of one embedding vector.",
               "required": true
@@ -88578,14 +88967,29 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "heads",
+            "kv_heads",
+            "rotary",
+            "theta",
+            "window",
+            "causal"
+          ],
+          "python_positional": [
+            "heads",
+            "kv_heads",
+            "rotary",
+            "theta",
+            "window",
+            "causal"
+          ],
           "query": 58,
           "params": [
             {
               "name": "heads",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The query heads.",
               "required": true
@@ -88594,7 +88998,7 @@
               "name": "kv_heads",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The key / value heads; None is heads."
             },
@@ -88602,7 +89006,7 @@
               "name": "rotary",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Apply rotary position embeddings."
             },
@@ -88610,7 +89014,7 @@
               "name": "theta",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 10000.0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The rotary base; positive."
             },
@@ -88618,7 +89022,7 @@
               "name": "window",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "A sliding window length (0: none)."
             },
@@ -88626,7 +89030,7 @@
               "name": "causal",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Mask the future positions."
             }
@@ -88643,14 +89047,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "hidden_size",
+            "num_layers"
+          ],
+          "python_positional": [
+            "hidden_size",
+            "num_layers"
+          ],
           "query": 59,
           "params": [
             {
               "name": "hidden_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The size of the hidden state.",
               "required": true
@@ -88659,7 +89070,7 @@
               "name": "num_layers",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Stacked recurrent layers."
             },
@@ -88708,14 +89119,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "hidden_size",
+            "num_layers"
+          ],
+          "python_positional": [
+            "hidden_size",
+            "num_layers"
+          ],
           "query": 60,
           "params": [
             {
               "name": "hidden_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The size of the hidden state.",
               "required": true
@@ -88724,7 +89142,7 @@
               "name": "num_layers",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Stacked recurrent layers."
             },
@@ -88765,14 +89183,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "hidden_size",
+            "num_layers"
+          ],
+          "python_positional": [
+            "hidden_size",
+            "num_layers"
+          ],
           "query": 61,
           "params": [
             {
               "name": "hidden_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The size of the hidden state.",
               "required": true
@@ -88781,7 +89206,7 @@
               "name": "num_layers",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Stacked recurrent layers."
             },
@@ -88822,14 +89247,27 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
+          "python_positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
           "query": 62,
           "params": [
             {
               "name": "num_features",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Features (channels) of the input.",
               "required": true
@@ -88838,7 +89276,7 @@
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the variance; positive."
             },
@@ -88846,7 +89284,7 @@
               "name": "momentum",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The running statistics' update weight, in [0, 1]."
             },
@@ -88854,7 +89292,7 @@
               "name": "affine",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True: a learned scale and shift."
             },
@@ -88862,7 +89300,7 @@
               "name": "track_running_stats",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True: predict normalizes with the running statistics."
             }
@@ -88879,14 +89317,27 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
+          "python_positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
           "query": 63,
           "params": [
             {
               "name": "num_features",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the input.",
               "required": true
@@ -88895,7 +89346,7 @@
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the variance; positive."
             },
@@ -88903,7 +89354,7 @@
               "name": "momentum",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The running statistics' update weight, in [0, 1]."
             },
@@ -88911,7 +89362,7 @@
               "name": "affine",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True: a learned scale and shift."
             },
@@ -88919,7 +89370,7 @@
               "name": "track_running_stats",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True: predict normalizes with the running statistics."
             }
@@ -88936,14 +89387,25 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_groups",
+            "num_channels",
+            "eps",
+            "affine"
+          ],
+          "python_positional": [
+            "num_groups",
+            "num_channels",
+            "eps",
+            "affine"
+          ],
           "query": 64,
           "params": [
             {
               "name": "num_groups",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The channel groups.",
               "required": true
@@ -88952,7 +89414,7 @@
               "name": "num_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the input, divisible by num_groups.",
               "required": true
@@ -88961,7 +89423,7 @@
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the variance; positive."
             },
@@ -88969,7 +89431,7 @@
               "name": "affine",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Learn a scale and shift per channel."
             }
@@ -88986,14 +89448,27 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
+          "python_positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
           "query": 65,
           "params": [
             {
               "name": "num_features",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the input.",
               "required": true
@@ -89002,7 +89477,7 @@
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the variance; positive."
             },
@@ -89010,7 +89485,7 @@
               "name": "momentum",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The running statistics' update weight, in [0, 1]."
             },
@@ -89018,7 +89493,7 @@
               "name": "affine",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Learn a scale and shift."
             },
@@ -89026,7 +89501,7 @@
               "name": "track_running_stats",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Keep running statistics for predict."
             }
@@ -89043,14 +89518,27 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
+          "python_positional": [
+            "num_features",
+            "eps",
+            "momentum",
+            "affine",
+            "track_running_stats"
+          ],
           "query": 66,
           "params": [
             {
               "name": "num_features",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the input.",
               "required": true
@@ -89059,7 +89547,7 @@
               "name": "eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Added to the variance; positive."
             },
@@ -89067,7 +89555,7 @@
               "name": "momentum",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The running statistics' update weight, in [0, 1]."
             },
@@ -89075,7 +89563,7 @@
               "name": "affine",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Learn a scale and shift."
             },
@@ -89083,7 +89571,7 @@
               "name": "track_running_stats",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Keep running statistics for predict."
             }
@@ -89100,14 +89588,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "dims"
+          ],
+          "python_positional": [
+            "dims"
+          ],
           "query": 67,
           "params": [
             {
               "name": "dims",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The axes to reverse, counted with the batch axis (torch.flip's dims).",
               "required": true
@@ -89125,14 +89618,27 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "hidden_size",
+            "num_blocks",
+            "sparsity_threshold",
+            "hard_thresholding_fraction",
+            "hidden_size_factor"
+          ],
+          "python_positional": [
+            "hidden_size",
+            "num_blocks",
+            "sparsity_threshold",
+            "hard_thresholding_fraction",
+            "hidden_size_factor"
+          ],
           "query": 68,
           "params": [
             {
               "name": "hidden_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the input (its last axis).",
               "required": true
@@ -89141,7 +89647,7 @@
               "name": "num_blocks",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 8,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Diagonal blocks of the MLP; divides hidden_size."
             },
@@ -89149,7 +89655,7 @@
               "name": "sparsity_threshold",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.01,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The soft shrinkage threshold."
             },
@@ -89157,7 +89663,7 @@
               "name": "hard_thresholding_fraction",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The fraction of modes kept, in [0, 1]."
             },
@@ -89165,7 +89671,7 @@
               "name": "hidden_size_factor",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The MLP's hidden width per block, as a multiple of the block size."
             }
@@ -89182,14 +89688,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "d_state"
+          ],
+          "python_positional": [
+            "d_state"
+          ],
           "query": 69,
           "params": [
             {
               "name": "d_state",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 16,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The state size: 4, 8 or 16."
             }
@@ -89206,14 +89717,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "heads"
+          ],
+          "python_positional": [
+            "heads"
+          ],
           "query": 70,
           "params": [
             {
               "name": "heads",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The SSD heads.",
               "required": true
@@ -89231,14 +89747,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "heads",
+            "d_state"
+          ],
+          "python_positional": [
+            "heads",
+            "d_state"
+          ],
           "query": 71,
           "params": [
             {
               "name": "heads",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The heads.",
               "required": true
@@ -89247,7 +89770,7 @@
               "name": "d_state",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The state size.",
               "required": true
@@ -89265,14 +89788,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "vocab",
+            "tie"
+          ],
+          "python_positional": [
+            "vocab",
+            "tie"
+          ],
           "query": 72,
           "params": [
             {
               "name": "vocab",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The vocabulary size; None with tie takes the embedding's."
             },
@@ -89280,7 +89810,7 @@
               "name": "tie",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The index of an earlier embedding layer whose table the head reads."
             }
@@ -89311,7 +89841,12 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "dt_limit"
+          ],
+          "python_positional": [
+            "dt_limit"
+          ],
           "query": 74,
           "params": [
             {
@@ -89321,7 +89856,7 @@
                 0.0,
                 1e+308
               ],
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The (lo, hi) clamp of the step size; hi may be inf.",
               "default_python": "(0.0, float(\"inf\"))"
@@ -89353,14 +89888,49 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "n_heads",
+            "intermediate_size",
+            "n_kv_heads",
+            "window",
+            "rope_theta",
+            "rope_dim",
+            "rope_scaling",
+            "qkv_bias",
+            "o_bias",
+            "norm",
+            "norm_eps",
+            "norm_bias",
+            "mlp",
+            "mlp_bias",
+            "qk_norm",
+            "attn_softcap"
+          ],
+          "python_positional": [
+            "n_heads",
+            "intermediate_size",
+            "n_kv_heads",
+            "window",
+            "rope_theta",
+            "rope_dim",
+            "rope_scaling",
+            "qkv_bias",
+            "o_bias",
+            "norm",
+            "norm_eps",
+            "norm_bias",
+            "mlp",
+            "mlp_bias",
+            "qk_norm",
+            "attn_softcap"
+          ],
           "query": 76,
           "params": [
             {
               "name": "n_heads",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The query heads.",
               "required": true
@@ -89369,7 +89939,7 @@
               "name": "intermediate_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The MLP's hidden width.",
               "required": true
@@ -89378,7 +89948,7 @@
               "name": "n_kv_heads",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The key / value heads; None is n_heads."
             },
@@ -89386,7 +89956,7 @@
               "name": "window",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "A sliding attention window (0: none)."
             },
@@ -89394,7 +89964,7 @@
               "name": "rope_theta",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 10000.0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The rotary base."
             },
@@ -89402,7 +89972,7 @@
               "name": "rope_dim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The rotated dimensions of a head; None: all."
             },
@@ -89410,7 +89980,7 @@
               "name": "rope_scaling",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be None (TransformerBlock takes it)."
             },
@@ -89418,7 +89988,7 @@
               "name": "qkv_bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "A bias on the query, key and value projections."
             },
@@ -89426,7 +89996,7 @@
               "name": "o_bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "A bias on the output projection."
             },
@@ -89434,7 +90004,7 @@
               "name": "norm",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "rmsnorm",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'rmsnorm', 'layernorm' or 'rmsnorm_offset'."
             },
@@ -89442,7 +90012,7 @@
               "name": "norm_eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-06,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The norm's epsilon."
             },
@@ -89450,7 +90020,7 @@
               "name": "norm_bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "A bias in the norms."
             },
@@ -89458,7 +90028,7 @@
               "name": "mlp",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "swiglu",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'swiglu', 'gelu', 'gelu_tanh', 'geglu' or 'geglu_tanh'."
             },
@@ -89466,7 +90036,7 @@
               "name": "mlp_bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Biases in the MLP."
             },
@@ -89474,7 +90044,7 @@
               "name": "qk_norm",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Normalize the queries and keys."
             },
@@ -89482,7 +90052,7 @@
               "name": "attn_softcap",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be None (TransformerBlock takes it)."
             }
@@ -89499,14 +90069,27 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "intermediate_size",
+            "num_experts",
+            "top_k",
+            "norm_topk_prob",
+            "hidden_act"
+          ],
+          "python_positional": [
+            "intermediate_size",
+            "num_experts",
+            "top_k",
+            "norm_topk_prob",
+            "hidden_act"
+          ],
           "query": 77,
           "params": [
             {
               "name": "intermediate_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Each expert's hidden width.",
               "required": true
@@ -89515,7 +90098,7 @@
               "name": "num_experts",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 8,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The experts."
             },
@@ -89523,7 +90106,7 @@
               "name": "top_k",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 2,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Experts per token."
             },
@@ -89531,7 +90114,7 @@
               "name": "norm_topk_prob",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Renormalize the chosen experts' weights."
             },
@@ -89539,7 +90122,7 @@
               "name": "hidden_act",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "silu",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'silu' only."
             }
@@ -89556,14 +90139,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels"
+          ],
+          "python_positional": [
+            "out_channels"
+          ],
           "query": 78,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -89613,14 +90201,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels"
+          ],
+          "python_positional": [
+            "out_channels"
+          ],
           "query": 79,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -89646,14 +90239,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels"
+          ],
+          "python_positional": [
+            "out_channels"
+          ],
           "query": 80,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output per head.",
               "required": true
@@ -89711,14 +90309,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "hidden_channels",
+            "out_channels"
+          ],
+          "python_positional": [
+            "hidden_channels",
+            "out_channels"
+          ],
           "query": 81,
           "params": [
             {
               "name": "hidden_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The MLP's hidden width.",
               "required": true
@@ -89727,7 +90332,7 @@
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -89753,14 +90358,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels",
+            "modes"
+          ],
+          "python_positional": [
+            "out_channels",
+            "modes"
+          ],
           "query": 82,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -89769,7 +90381,7 @@
               "name": "modes",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The Fourier modes kept.",
               "required": true
@@ -89827,6 +90439,10 @@
               "shape": null,
               "role": "values"
             }
+          ],
+          "python_positional": [
+            "gate",
+            "up"
           ]
         },
         {
@@ -89840,14 +90456,35 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "embed_dim",
+            "num_heads",
+            "dropout",
+            "bias",
+            "add_bias_kv",
+            "add_zero_attn",
+            "kdim",
+            "vdim",
+            "batch_first"
+          ],
+          "python_positional": [
+            "embed_dim",
+            "num_heads",
+            "dropout",
+            "bias",
+            "add_bias_kv",
+            "add_zero_attn",
+            "kdim",
+            "vdim",
+            "batch_first"
+          ],
           "query": 84,
           "params": [
             {
               "name": "embed_dim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The model width.",
               "required": true
@@ -89856,7 +90493,7 @@
               "name": "num_heads",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The heads; divides embed_dim.",
               "required": true
@@ -89865,7 +90502,7 @@
               "name": "dropout",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Dropout on the attention weights."
             },
@@ -89873,7 +90510,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Biases on the projections."
             },
@@ -89881,7 +90518,7 @@
               "name": "add_bias_kv",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be False."
             },
@@ -89889,7 +90526,7 @@
               "name": "add_zero_attn",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be False."
             },
@@ -89897,7 +90534,7 @@
               "name": "kdim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The keys' width (with source)."
             },
@@ -89905,7 +90542,7 @@
               "name": "vdim",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The values' width, equal to kdim."
             },
@@ -89913,7 +90550,7 @@
               "name": "batch_first",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True."
             },
@@ -89962,14 +90599,23 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "d_model",
+            "dropout",
+            "max_len"
+          ],
+          "python_positional": [
+            "d_model",
+            "dropout",
+            "max_len"
+          ],
           "query": 85,
           "params": [
             {
               "name": "d_model",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The model width; even.",
               "required": true
@@ -89978,7 +90624,7 @@
               "name": "dropout",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Dropout after the encoding."
             },
@@ -89986,7 +90632,7 @@
               "name": "max_len",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 5000,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The longest sequence, at most 8192."
             }
@@ -90003,14 +90649,35 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "d_model",
+            "nhead",
+            "dim_feedforward",
+            "dropout",
+            "activation",
+            "layer_norm_eps",
+            "batch_first",
+            "norm_first",
+            "bias"
+          ],
+          "python_positional": [
+            "d_model",
+            "nhead",
+            "dim_feedforward",
+            "dropout",
+            "activation",
+            "layer_norm_eps",
+            "batch_first",
+            "norm_first",
+            "bias"
+          ],
           "query": 86,
           "params": [
             {
               "name": "d_model",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The model width.",
               "required": true
@@ -90019,7 +90686,7 @@
               "name": "nhead",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The heads; divides d_model.",
               "required": true
@@ -90028,7 +90695,7 @@
               "name": "dim_feedforward",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 2048,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The feed-forward width."
             },
@@ -90036,7 +90703,7 @@
               "name": "dropout",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Dropout."
             },
@@ -90044,7 +90711,7 @@
               "name": "activation",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "relu",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'relu' or 'gelu'."
             },
@@ -90052,7 +90719,7 @@
               "name": "layer_norm_eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The norms' epsilon."
             },
@@ -90060,7 +90727,7 @@
               "name": "batch_first",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True."
             },
@@ -90068,7 +90735,7 @@
               "name": "norm_first",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Normalize before each block (pre-norm)."
             },
@@ -90076,7 +90743,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True."
             },
@@ -90109,14 +90776,35 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "d_model",
+            "nhead",
+            "dim_feedforward",
+            "dropout",
+            "activation",
+            "layer_norm_eps",
+            "batch_first",
+            "norm_first",
+            "bias"
+          ],
+          "python_positional": [
+            "d_model",
+            "nhead",
+            "dim_feedforward",
+            "dropout",
+            "activation",
+            "layer_norm_eps",
+            "batch_first",
+            "norm_first",
+            "bias"
+          ],
           "query": 87,
           "params": [
             {
               "name": "d_model",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The model width.",
               "required": true
@@ -90125,7 +90813,7 @@
               "name": "nhead",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The heads; divides d_model.",
               "required": true
@@ -90134,7 +90822,7 @@
               "name": "dim_feedforward",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 2048,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The feed-forward width."
             },
@@ -90142,7 +90830,7 @@
               "name": "dropout",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Dropout."
             },
@@ -90150,7 +90838,7 @@
               "name": "activation",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "relu",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'relu' or 'gelu'."
             },
@@ -90158,7 +90846,7 @@
               "name": "layer_norm_eps",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1e-05,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The norms' epsilon."
             },
@@ -90166,7 +90854,7 @@
               "name": "batch_first",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True."
             },
@@ -90174,7 +90862,7 @@
               "name": "norm_first",
               "value": "int|float|bool|str|None|tuple|list",
               "default": false,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Normalize before each block (pre-norm)."
             },
@@ -90182,7 +90870,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Must be True."
             },
@@ -90280,6 +90968,11 @@
               "shape": null,
               "role": "values"
             }
+          ],
+          "python_positional": [
+            "encoder_layer",
+            "num_layers",
+            "norm"
           ]
         },
         {
@@ -90352,6 +91045,12 @@
               "shape": null,
               "role": "values"
             }
+          ],
+          "python_positional": [
+            "decoder_layer",
+            "num_layers",
+            "memory",
+            "norm"
           ]
         },
         {
@@ -90365,14 +91064,33 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "output_padding",
+            "groups",
+            "bias",
+            "dilation"
+          ],
+          "python_positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "output_padding",
+            "groups",
+            "bias",
+            "dilation"
+          ],
           "query": 90,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -90381,7 +91099,7 @@
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The window.",
               "required": true
@@ -90390,7 +91108,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between the input positions in the output."
             },
@@ -90398,7 +91116,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Positions removed at both ends of the output."
             },
@@ -90406,7 +91124,7 @@
               "name": "output_padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Positions added at the end, smaller than the stride."
             },
@@ -90414,7 +91132,7 @@
               "name": "groups",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channel groups; divides out_channels."
             },
@@ -90422,7 +91140,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Add a learned bias per output channel."
             },
@@ -90430,7 +91148,7 @@
               "name": "dilation",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The spacing between kernel taps."
             }
@@ -90447,14 +91165,33 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "output_padding",
+            "groups",
+            "bias",
+            "dilation"
+          ],
+          "python_positional": [
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "output_padding",
+            "groups",
+            "bias",
+            "dilation"
+          ],
           "query": 91,
           "params": [
             {
               "name": "out_channels",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channels of the output.",
               "required": true
@@ -90463,7 +91200,7 @@
               "name": "kernel_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The square window.",
               "required": true
@@ -90472,7 +91209,7 @@
               "name": "stride",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The step between the input positions in the output."
             },
@@ -90480,7 +91217,7 @@
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Positions removed at both ends of each output axis."
             },
@@ -90488,7 +91225,7 @@
               "name": "output_padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Positions added at the end of each axis, smaller than the stride."
             },
@@ -90496,7 +91233,7 @@
               "name": "groups",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Channel groups; divides out_channels."
             },
@@ -90504,7 +91241,7 @@
               "name": "bias",
               "value": "int|float|bool|str|None|tuple|list",
               "default": true,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Add a learned bias per output channel."
             },
@@ -90512,7 +91249,7 @@
               "name": "dilation",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 1,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The spacing between kernel taps."
             }
@@ -90529,14 +91266,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "output_size"
+          ],
+          "python_positional": [
+            "output_size"
+          ],
           "query": 92,
           "params": [
             {
               "name": "output_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The output size: an integer or (height, width).",
               "required": true
@@ -90554,14 +91296,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "output_size"
+          ],
+          "python_positional": [
+            "output_size"
+          ],
           "query": 93,
           "params": [
             {
               "name": "output_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The output size: an integer or (height, width).",
               "required": true
@@ -90579,14 +91326,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "output_size"
+          ],
+          "python_positional": [
+            "output_size"
+          ],
           "query": 94,
           "params": [
             {
               "name": "output_size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The output length.",
               "required": true
@@ -90618,14 +91370,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "padding"
+          ],
+          "python_positional": [
+            "padding"
+          ],
           "query": 96,
           "params": [
             {
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer or (left, right); negative crops.",
               "required": true
@@ -90643,14 +91400,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "padding"
+          ],
+          "python_positional": [
+            "padding"
+          ],
           "query": 97,
           "params": [
             {
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer or (left, right, top, bottom); negative crops.",
               "required": true
@@ -90668,14 +91430,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "padding",
+            "value"
+          ],
+          "python_positional": [
+            "padding",
+            "value"
+          ],
           "query": 98,
           "params": [
             {
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer or (left, right); negative crops.",
               "required": true
@@ -90684,7 +91453,7 @@
               "name": "value",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The padding's value.",
               "required": true
@@ -90702,14 +91471,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "padding",
+            "value"
+          ],
+          "python_positional": [
+            "padding",
+            "value"
+          ],
           "query": 99,
           "params": [
             {
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer or (left, right, top, bottom); negative crops.",
               "required": true
@@ -90718,7 +91494,7 @@
               "name": "value",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The padding's value.",
               "required": true
@@ -90736,14 +91512,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "padding"
+          ],
+          "python_positional": [
+            "padding"
+          ],
           "query": 100,
           "params": [
             {
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer or (left, right).",
               "required": true
@@ -90761,14 +91542,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "padding"
+          ],
+          "python_positional": [
+            "padding"
+          ],
           "query": 101,
           "params": [
             {
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer or (left, right, top, bottom).",
               "required": true
@@ -90786,14 +91572,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "padding"
+          ],
+          "python_positional": [
+            "padding"
+          ],
           "query": 102,
           "params": [
             {
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer or (left, right).",
               "required": true
@@ -90811,14 +91602,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "padding"
+          ],
+          "python_positional": [
+            "padding"
+          ],
           "query": 103,
           "params": [
             {
               "name": "padding",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "An integer or (left, right, top, bottom).",
               "required": true
@@ -90836,14 +91632,25 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "size",
+            "scale_factor",
+            "mode",
+            "align_corners"
+          ],
+          "python_positional": [
+            "size",
+            "scale_factor",
+            "mode",
+            "align_corners"
+          ],
           "query": 104,
           "params": [
             {
               "name": "size",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The output size: an integer or (height, width) (or (length,))."
             },
@@ -90851,7 +91658,7 @@
               "name": "scale_factor",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "One factor for every axis; give either size or scale_factor."
             },
@@ -90859,7 +91666,7 @@
               "name": "mode",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "nearest",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'nearest', 'linear', 'bilinear' or 'trilinear'."
             },
@@ -90867,7 +91674,7 @@
               "name": "align_corners",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "With a linear mode: align the corner positions."
             }
@@ -90884,14 +91691,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "upscale_factor"
+          ],
+          "python_positional": [
+            "upscale_factor"
+          ],
           "query": 105,
           "params": [
             {
               "name": "upscale_factor",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The factor of each spatial axis.",
               "required": true
@@ -90909,14 +91721,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "downscale_factor"
+          ],
+          "python_positional": [
+            "downscale_factor"
+          ],
           "query": 106,
           "params": [
             {
               "name": "downscale_factor",
               "value": "int|float|bool|str|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The factor of each spatial axis.",
               "required": true
@@ -90957,14 +91774,23 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "loss",
+            "optimizer",
+            "lr"
+          ],
+          "python_positional": [
+            "loss",
+            "optimizer",
+            "lr"
+          ],
           "query": 108,
           "params": [
             {
               "name": "loss",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "mse",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1', 'smooth_l1', 'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin', 'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin'."
             },
@@ -90972,7 +91798,7 @@
               "name": "optimizer",
               "value": "int|float|bool|str|None|tuple|list",
               "default": "adam",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', 'adamax', 'nadam', 'radam' or 'adadelta'."
             },
@@ -90980,7 +91806,7 @@
               "name": "lr",
               "value": "int|float|bool|str|None|tuple|list",
               "default": 0.001,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The learning rate."
             },
@@ -91734,7 +92560,10 @@
             "role": "values"
           },
           "positional": [
-            "X"
+            "X",
+            "lengths",
+            "dtype",
+            "graph"
           ],
           "python_tuple_keyword": {
             "graph": [
@@ -91796,12 +92625,17 @@
               "variadic": false
             }
           ],
+          "python_positional": [
+            "lengths",
+            "dtype",
+            "graph"
+          ],
           "params": [
             {
               "name": "dtype",
               "value": "str",
               "default": "float32",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'float16' runs the forward with float16 weights and activations (the output stays float32).",
               "choices": [
@@ -91833,7 +92667,10 @@
             "role": "values"
           },
           "positional": [
-            "X"
+            "X",
+            "lengths",
+            "dtype",
+            "graph"
           ],
           "python_tuple_keyword": {
             "graph": [
@@ -91895,12 +92732,17 @@
               "variadic": false
             }
           ],
+          "python_positional": [
+            "lengths",
+            "dtype",
+            "graph"
+          ],
           "params": [
             {
               "name": "dtype",
               "value": "str",
               "default": "float32",
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "'float16' runs the forward with float16 weights and activations.",
               "choices": [
@@ -91922,14 +92764,19 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "kind"
+          ],
+          "python_positional": [
+            "kind"
+          ],
           "query": 109,
           "params": [
             {
               "name": "kind",
               "value": "str|estimator|int|float|bool|None|tuple|list",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "A layer name or a layer object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D).",
               "required": true,
@@ -98235,6 +99082,9 @@
               ]
             }
           ],
+          "python_positional": [
+            "weights"
+          ],
           "arrays": [
             {
               "name": "weights",
@@ -98480,6 +99330,9 @@
                 1
               ]
             }
+          ],
+          "python_positional": [
+            "weights"
           ],
           "arrays": [
             {
@@ -101560,6 +102413,7 @@
               "role": "values"
             }
           ],
+          "python_dict_keyword": "path",
           "arrays": [],
           "arrays_named": true
         },
@@ -133301,7 +134155,9 @@
           "doc": "The signal kept by fit, float64."
         }
       ],
-      "modules": [],
+      "modules": [
+        "signal"
+      ],
       "model_file": false,
       "model_format": null
     },
@@ -133555,7 +134411,9 @@
           "doc": "The data (after reconstruct(update=True): the reconstruction)."
         }
       ],
-      "modules": [],
+      "modules": [
+        "signal"
+      ],
       "model_file": false,
       "model_format": null,
       "construct_input": "data"
@@ -171915,7 +172773,8 @@
           "rank": 2,
           "optional": true,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "none_positional": true
         },
         {
           "name": "treatment",
@@ -218963,7 +219822,8 @@
         "gpu"
       ],
       "modes": [
-        "identical"
+        "identical",
+        "fast"
       ],
       "c_pending": null,
       "signature": [
@@ -219155,7 +220015,8 @@
         "gpu"
       ],
       "modes": [
-        "identical"
+        "identical",
+        "fast"
       ],
       "c_pending": null,
       "signature": [
@@ -219253,12 +220114,13 @@
       "name": "fit_kmeans",
       "module": "parallel_classical",
       "path": "parallel_classical.fit_kmeans",
-      "doc": "Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.",
+      "doc": "Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.",
       "devices": [
         "gpu"
       ],
       "modes": [
-        "identical"
+        "identical",
+        "fast"
       ],
       "c_pending": null,
       "signature": [
@@ -220190,7 +221052,8 @@
         "gpu"
       ],
       "modes": [
-        "identical"
+        "identical",
+        "fast"
       ],
       "c_pending": null,
       "signature": [
@@ -220354,9 +221217,10 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "None or 'identical' (the parallel resampling runs identical only).",
+          "doc": "None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.",
           "choices": [
-            "identical"
+            "identical",
+            "fast"
           ]
         },
         {
@@ -220467,7 +221331,8 @@
         "gpu"
       ],
       "modes": [
-        "identical"
+        "identical",
+        "fast"
       ],
       "c_pending": null,
       "signature": [
@@ -220592,9 +221457,10 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "None or 'identical' (the parallel resampling runs identical only).",
+          "doc": "None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.",
           "choices": [
-            "identical"
+            "identical",
+            "fast"
           ]
         },
         {
@@ -220705,7 +221571,8 @@
         "gpu"
       ],
       "modes": [
-        "identical"
+        "identical",
+        "fast"
       ],
       "c_pending": null,
       "signature": [
@@ -220824,9 +221691,10 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "None or 'identical' (the parallel resampling runs identical only).",
+          "doc": "None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.",
           "choices": [
-            "identical"
+            "identical",
+            "fast"
           ]
         }
       ],
@@ -221320,7 +222188,8 @@
         "gpu"
       ],
       "modes": [
-        "identical"
+        "identical",
+        "fast"
       ],
       "c_pending": null,
       "signature": [

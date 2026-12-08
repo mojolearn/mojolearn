@@ -17,6 +17,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix only in this pass
    SmallByteLanguageModelTrainer.train_steps: takes X of shape [s,b,l]
    LanguageModelTrainer.train_steps: takes X of shape [s,b,l]
+   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
+   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
    Mamba1Block.forward: outputs of form rows through call_named: no Mojo form here yet
    Mamba1Block.step: outputs of form rows through call_named: no Mojo form here yet
    Mamba1Block.backward: takes y: the Mojo call_named wrapper passes X only
@@ -205,7 +207,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    GradientBoosting: the aliases its Python **kwargs take: Mojo offers the named parameters only
    OrderedRMSE.predict_classes: an output of dtype I64 has no Mojo form here
    ExperimentalTwoLevelFeatureFreq.predict_classes: an output of dtype I64 has no Mojo form here
-   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
    SimpleKriging.execute: its keywords xpoints, ypoints, mask, n_closest_points have no Mojo form here (the core's defaults hold)
    OrdinaryKriging.execute: its keywords xpoints, ypoints, mask, n_closest_points have no Mojo form here (the core's defaults hold)
    UniversalKriging.execute: its keywords xpoints, ypoints, mask, specified_drift_arrays have no Mojo form here (the core's defaults hold)
@@ -590,10 +591,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TLearner: save / load: the model file does not serve this class
    XLearner: save / load: the model file does not serve this class
    CNNClassifier: save / load: the model file does not serve this class
-   SplitConformalRegressor: save / load: the model file does not serve this class
-   SplitConformalClassifier: save / load: the model file does not serve this class
-   CrossConformalRegressor: save / load: the model file does not serve this class
-   ConformalizedQuantileRegressor: save / load: the model file does not serve this class
    GaussianCopula: save / load: the model file does not serve this class
    StudentTCopula: save / load: the model file does not serve this class
    ClaytonCopula: save / load: the model file does not serve this class
@@ -613,9 +610,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LinearDiscriminantAnalysis: save / load: the model file does not serve this class
    QuadraticDiscriminantAnalysis: save / load: the model file does not serve this class
    IterativeImputer: save / load: the model file does not serve this class
-   TreeExplainer: save / load: the model file does not serve this class
-   KernelExplainer: save / load: the model file does not serve this class
-   PermutationExplainer: save / load: the model file does not serve this class
    ImportedTreeModel: save / load: the model file does not serve this class
    RealSHT: save / load: the model file does not serve this class
    InverseRealSHT: save / load: the model file does not serve this class
@@ -920,7 +914,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 116200805988381570
+comptime MOJO_API_SCHEMA_HASH = 771482051692638260
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -3760,6 +3754,14 @@ struct SplitConformalRegressor(Movable):
         """The absolute residuals of the conformalization rows (shape [n], F64)."""
         return self.member.attribute_f64(String("conformity_scores_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted SplitConformalRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "SplitConformalRegressor":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a SplitConformalRegressor")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SplitConformalRegressor of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -3779,6 +3781,10 @@ struct SplitConformalRegressor(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -3881,6 +3887,14 @@ struct SplitConformalClassifier(Movable):
         """[rank, extents...] of conformity_scores_ as this fit's settings shape it."""
         return self.member.attribute_shape(String("conformity_scores_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted SplitConformalClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "SplitConformalClassifier":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a SplitConformalClassifier")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SplitConformalClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -3900,6 +3914,10 @@ struct SplitConformalClassifier(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -3994,6 +4012,14 @@ struct CrossConformalRegressor(Movable):
         """Each row's fold (shape [n], I32)."""
         return self.member.attribute_as_f64(String("folds_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted CrossConformalRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "CrossConformalRegressor":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a CrossConformalRegressor")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted CrossConformalRegressor of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -4013,6 +4039,10 @@ struct CrossConformalRegressor(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -4108,6 +4138,14 @@ struct ConformalizedQuantileRegressor(Movable):
         """lo - y and y - hi of each conformalization row (shape [n,2], F64)."""
         return self.member.attribute_f64(String("conformity_scores_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted ConformalizedQuantileRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "ConformalizedQuantileRegressor":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a ConformalizedQuantileRegressor")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ConformalizedQuantileRegressor of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -4127,6 +4165,10 @@ struct ConformalizedQuantileRegressor(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -5375,14 +5417,11 @@ struct ParallelByteLanguageModelTrainer(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 53, keys, values, arrays_, flags_, words_)
 
-    def checkpoint(mut self, *, path: Optional[String] = None) raises -> NamedOutputs:
-        """`checkpoint` (the Python method checkpoint): a typed core admission. Outputs: result (none)."""
+    def checkpoint(mut self) raises -> NamedOutputs:
+        """`checkpoint` (the Python method checkpoint): a typed core admission. Outputs: checkpoint (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        if path:
-            keys.append(String("path"))
-            values.append(named_text(path.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -9110,6 +9149,14 @@ struct TreeExplainer(Movable):
         """Number of features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted TreeExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "TreeExplainer":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a TreeExplainer")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted TreeExplainer of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -9129,6 +9176,10 @@ struct TreeExplainer(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -9191,6 +9242,14 @@ struct KernelExplainer(Movable):
         """Number of features in data (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted KernelExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "KernelExplainer":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a KernelExplainer")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted KernelExplainer of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -9210,6 +9269,10 @@ struct KernelExplainer(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -9273,6 +9336,14 @@ struct PermutationExplainer(Movable):
         """Number of features in data (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted PermutationExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
+        var member = Member.load(bytes)
+        if member.estimator() != "PermutationExplainer":
+            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a PermutationExplainer")
+        return Self(wrapped=member^)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted PermutationExplainer of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -9292,6 +9363,10 @@ struct PermutationExplainer(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:
@@ -13147,6 +13222,11 @@ struct HostGBDT(Movable):
         """This estimator over a state the core made and named HostGBDT (`load`, `clone`)."""
         self.member = wrapped^
 
+    @staticmethod
+    def from_file(var keys: List[String], var values: List[SchemaValue]) raises -> HostGBDT:
+        """Python's HostGBDT.from_file(...): made by that constructor's name from named values (its params path; the core checks them)."""
+        return HostGBDT(wrapped=Member(String("HostGBDT.from_file"), keys^, values^))
+
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,k]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
@@ -13174,6 +13254,10 @@ struct HostGBDT(Movable):
     def model_(self) raises -> String:
         """The model text (UTF-8 text)."""
         return self.member.attribute_text(String("model_"))
+
+    def feature_importances_(self) raises -> List[Float32]:
+        """The impurity-based feature importances of the saved model (shape [d], F32)."""
+        return self.member.attribute_f32(String("feature_importances_"))
 
     def n_trees(self) raises -> Int:
         """Number of trees in the model (shape scalar, I64)."""
@@ -14155,6 +14239,10 @@ struct GaussianProcessClassifier(Movable):
     def n_iter_(self) raises -> List[Float64]:
         """Newton iterations run: one per binary fit (shape [m], I64)."""
         return self.member.attribute_as_f64(String("n_iter_"))
+
+    def nb_(self) raises -> Int:
+        """The Cholesky panel width of a binary Laplace fit (an estimators_ item) (shape scalar, I64)."""
+        return self.member.attribute_int(String("nb_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during fit (shape scalar, I64)."""
@@ -17681,11 +17769,11 @@ struct CausalLM(Movable):
 
     @staticmethod
     def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], arrays: List[MemberMatrix]) raises -> CausalLM:
-        """Python's CausalLM(...) with its arrays: made by name from the named values, then the arrays handed to load_state_dict (in its declared order; array_keys unread)."""
+        """Python's CausalLM(...) with its arrays: made by name from the named values, then the arrays handed to load_state_dict (by the caller's names)."""
         var made = CausalLM(wrapped=Member(String("CausalLM"), keys^, values^))
         var words = List[Int64]()
         var flags = List[Bool]()
-        _ = made.member.call_admit(MEMBER_OP_PREDICT, 12, List[String](), List[SchemaValue](), arrays, flags, words)
+        _ = made.member.call_admit_named(MEMBER_OP_PREDICT, 12, List[String](), List[SchemaValue](), arrays, array_keys, flags, words)
         return made^
 
     def forward(mut self, ids: MemberMatrix) raises -> NamedOutputs:
@@ -17877,17 +17965,15 @@ struct CausalLM(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 11, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, state_dict: List[MemberMatrix]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(state_dict)):  # driver-loop: over the caller's arrays
-            arrays_.append(state_dict[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 12, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 12, keys, values, arrays_, array_keys_, flags_, words_)
 
     def vendor_used(mut self) raises -> NamedOutputs:
         """`vendor_used` (the Python method vendor_used): a typed core admission. Outputs: value (data)."""
@@ -17908,17 +17994,6 @@ struct CausalLM(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
-
-    def check(mut self, ids: MemberMatrix) raises -> NamedOutputs:
-        """`check` (the Python method check): a typed core admission. Outputs: none (none)."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        var arrays_ = List[MemberMatrix]()
-        arrays_.append(ids)
-        var flags_ = List[Bool]()
-        flags_.append(False)
-        var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
 
     def blocks(mut self, mut words_: List[Int64], mut states_: List[Int], *, index: Optional[Int] = None) raises -> NamedOutputs:
         """`blocks` (the Python method blocks): a typed core admission. Outputs: block (state); output k's word (a tensor id, an int) is words_[k]; the new states (one of Mamba1Block/Mamba2Block/TransformerBlock (adopt_made_kind)) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
@@ -18045,11 +18120,11 @@ struct ParallelCausalLM(Movable):
 
     @staticmethod
     def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], arrays: List[MemberMatrix]) raises -> ParallelCausalLM:
-        """Python's ParallelCausalLM(...) with its arrays: made by name from the named values, then the arrays handed to load_state_dict (in its declared order; array_keys unread)."""
+        """Python's ParallelCausalLM(...) with its arrays: made by name from the named values, then the arrays handed to load_state_dict (by the caller's names)."""
         var made = ParallelCausalLM(wrapped=Member(String("ParallelCausalLM"), keys^, values^))
         var words = List[Int64]()
         var flags = List[Bool]()
-        _ = made.member.call_admit(MEMBER_OP_PREDICT, 12, List[String](), List[SchemaValue](), arrays, flags, words)
+        _ = made.member.call_admit_named(MEMBER_OP_PREDICT, 12, List[String](), List[SchemaValue](), arrays, array_keys, flags, words)
         return made^
 
     def forward(mut self, ids: MemberMatrix) raises -> NamedOutputs:
@@ -18241,17 +18316,15 @@ struct ParallelCausalLM(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 11, keys, values, arrays_, flags_, words_)
 
-    def load_state_dict(mut self, state_dict: List[MemberMatrix]) raises -> NamedOutputs:
+    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
         """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(state_dict)):  # driver-loop: over the caller's arrays
-            arrays_.append(state_dict[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 12, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 12, keys, values, arrays_, array_keys_, flags_, words_)
 
     def vendor_used(mut self) raises -> NamedOutputs:
         """`vendor_used` (the Python method vendor_used): a typed core admission. Outputs: value (data)."""
@@ -18272,17 +18345,6 @@ struct ParallelCausalLM(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
-
-    def check(mut self, ids: MemberMatrix) raises -> NamedOutputs:
-        """`check` (the Python method check): a typed core admission. Outputs: none (none)."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        var arrays_ = List[MemberMatrix]()
-        arrays_.append(ids)
-        var flags_ = List[Bool]()
-        flags_.append(False)
-        var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
 
     def blocks(mut self, mut words_: List[Int64], mut states_: List[Int], *, index: Optional[Int] = None) raises -> NamedOutputs:
         """`blocks` (the Python method blocks): a typed core admission. Outputs: block (state); output k's word (a tensor id, an int) is words_[k]; the new states (one of Mamba1Block/Mamba2Block/TransformerBlock (adopt_made_kind)) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""

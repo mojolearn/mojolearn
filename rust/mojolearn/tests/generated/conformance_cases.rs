@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 116200805988381570;
+pub const SCHEMA_HASH: i64 = 771482051692638260;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -3887,6 +3887,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("InverseRealVectorSHT", "own_smoke"),
     ("ProphetForecaster", "fit takes X of shape [o]: the runtime passes a matrix only in this pass"),
     ("HostGBDT", "own_smoke"),
+    ("HostGBDT.from_file", "own_smoke"),
     ("ConstantKernel", "spec"),
     ("WhiteKernel", "spec"),
     ("RBF", "spec"),

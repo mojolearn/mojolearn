@@ -5,6 +5,8 @@
 //
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
 //   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix only in this pass
+//   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
+//   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   SplitConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
@@ -49,7 +51,6 @@
 //   MultiOutputRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   MultiOutputClassifier.classes_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   MultiOutputClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HostGBDT.feature_importances_ (attribute): C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
 //   SmallByteLanguageModelTrainer.close: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   LanguageModelTrainer.close: C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass
 //   TrainedBpeVocabulary.tokens (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
@@ -214,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 116200805988381570LL;
+inline constexpr std::int64_t schema_hash = 771482051692638260LL;
 inline constexpr std::int64_t abi_version = 13;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2487,12 +2488,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<SplitConformalRegressor>(path)).
     static constexpr const char *python_class = "SplitConformalRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<SplitConformalRegressor>(), mojolearn::load<SplitConformalRegressor>), of this class.
     explicit SplitConformalRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -2590,12 +2587,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<SplitConformalClassifier>(path)).
     static constexpr const char *python_class = "SplitConformalClassifier";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<SplitConformalClassifier>(), mojolearn::load<SplitConformalClassifier>), of this class.
     explicit SplitConformalClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -2690,12 +2683,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<CrossConformalRegressor>(path)).
     static constexpr const char *python_class = "CrossConformalRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<CrossConformalRegressor>(), mojolearn::load<CrossConformalRegressor>), of this class.
     explicit CrossConformalRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -2769,12 +2758,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<ConformalizedQuantileRegressor>(path)).
     static constexpr const char *python_class = "ConformalizedQuantileRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<ConformalizedQuantileRegressor>(), mojolearn::load<ConformalizedQuantileRegressor>), of this class.
     explicit ConformalizedQuantileRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -3845,12 +3830,11 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
 
-    /// checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
-    ParallelByteLanguageModelTrainer &checkpoint(const Keywords &keywords = Keywords()) {
+    /// checkpoint: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: checkpoint (data).
+    Outputs checkpoint(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "checkpoint");
         std::vector<Input> arrays_;
-        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
-        return *this;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// close: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
@@ -7078,12 +7062,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<TreeExplainer>(path)).
     static constexpr const char *python_class = "TreeExplainer";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<TreeExplainer>(), mojolearn::load<TreeExplainer>), of this class.
     explicit TreeExplainer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -7163,12 +7143,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<KernelExplainer>(path)).
     static constexpr const char *python_class = "KernelExplainer";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<KernelExplainer>(), mojolearn::load<KernelExplainer>), of this class.
     explicit KernelExplainer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -7229,12 +7205,8 @@ public:
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<PermutationExplainer>(path)).
     static constexpr const char *python_class = "PermutationExplainer";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
-    static constexpr bool has_model_file = false;
-    static constexpr const char *file_format = nullptr;
-    /// No model file for this class (Python has no save): save() gives the block form only.
-    std::vector<unsigned char> save_bytes() = delete;
-    void save(const std::string &path) = delete;
-    SavedModel save() { return Model::save(); }
+    static constexpr bool has_model_file = true;
+    static constexpr const char *file_format = "mojolearn-meta-1";
     /// A model of a state the core made for the caller (clone<PermutationExplainer>(), mojolearn::load<PermutationExplainer>), of this class.
     explicit PermutationExplainer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -10652,6 +10624,11 @@ public:
     /// A model of a state the core made for the caller (clone<HostGBDT>(), mojolearn::load<HostGBDT>), of this class.
     explicit HostGBDT(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// Python's HostGBDT.from_file(...): Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError. Its keywords (Python's names; the core checks them): path.
+    static HostGBDT from_file(const Keywords &keywords = Keywords()) {
+        return HostGBDT(detail::made_by_name("HostGBDT.from_file", keywords));
+    }
+
     /// predict(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10684,6 +10661,10 @@ public:
 
     /// model_: The model text.
     std::string model_() { return text_attribute("model_"); }
+
+    /// feature_importances_: The impurity-based feature importances of the saved model.
+    template <class T = float>
+    Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
 
     /// n_trees: Number of trees in the model.
     std::int64_t n_trees() { return integer_attribute("n_trees"); }
@@ -11607,6 +11588,9 @@ public:
     /// n_iter_: Newton iterations run: one per binary fit.
     template <class T = std::int64_t>
     Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
+
+    /// nb_: The Cholesky panel width of a binary Laplace fit (an estimators_ item).
+    std::int64_t nb_() { return integer_attribute("nb_"); }
 
     /// n_features_in_: Number of features seen during fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -14714,10 +14698,9 @@ public:
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
-    CausalLM &load_state_dict(const std::vector<Input> &state_dict, const Keywords &keywords = Keywords()) {
+    CausalLM &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
         std::vector<Input> arrays_;
-        arrays_.insert(arrays_.end(), state_dict.begin(), state_dict.end());
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -14725,15 +14708,6 @@ public:
     // LEFT: CausalLM.vendor_used: cpp_template: method vendor_used 'vendor_used' meets the runtime Model's member vendor_used of the same C++ name in class CausalLM
 
     // LEFT: CausalLM.numeric_mode_used: cpp_template: method numeric_mode_used 'numeric_mode_used' meets the runtime Model's member numeric_mode_used of the same C++ name in class CausalLM
-
-    /// check: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
-    CausalLM &check(const Input &ids, const Keywords &keywords = Keywords()) {
-        static const detail::Method method_ = detail::method_of(python_class, "check");
-        std::vector<Input> arrays_;
-        arrays_.push_back(ids);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
-        return *this;
-    }
 
     /// blocks: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: block (state).
     mojolearn::Estimator blocks(const Keywords &keywords = Keywords()) {
@@ -14944,10 +14918,9 @@ public:
     }
 
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
-    ParallelCausalLM &load_state_dict(const std::vector<Input> &state_dict, const Keywords &keywords = Keywords()) {
+    ParallelCausalLM &load_state_dict(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "load_state_dict");
         std::vector<Input> arrays_;
-        arrays_.insert(arrays_.end(), state_dict.begin(), state_dict.end());
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
@@ -14955,15 +14928,6 @@ public:
     // LEFT: ParallelCausalLM.vendor_used: cpp_template: method vendor_used 'vendor_used' meets the runtime Model's member vendor_used of the same C++ name in class ParallelCausalLM
 
     // LEFT: ParallelCausalLM.numeric_mode_used: cpp_template: method numeric_mode_used 'numeric_mode_used' meets the runtime Model's member numeric_mode_used of the same C++ name in class ParallelCausalLM
-
-    /// check: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
-    ParallelCausalLM &check(const Input &ids, const Keywords &keywords = Keywords()) {
-        static const detail::Method method_ = detail::method_of(python_class, "check");
-        std::vector<Input> arrays_;
-        arrays_.push_back(ids);
-        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
-        return *this;
-    }
 
     /// blocks: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: block (state).
     mojolearn::Estimator blocks(const Keywords &keywords = Keywords()) {
@@ -25750,17 +25714,9 @@ public:
     explicit SCVI(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     // LEFT: SCVI.load: cpp_template: constructor SCVI.load 'load' meets the runtime Model's member load of the same C++ name in class SCVI
 
-    /// fit(X, y): fits the model in place and returns it.
-    SCVI &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
-        return *this;
-    }
+    // LEFT: SCVI.fit: cpp_template: fit's positional argument batch has no C++ form
 
-    /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
-    template <class T = float>
-    Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
-    }
+    // LEFT: SCVI.fit_transform: cpp_template: fit_transform's positional argument batch has no C++ form
 
     /// get_latent_representation: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: latent (data), mean (data), variance (data).
     Outputs get_latent_representation(const Input &X, const Input &batch = Input(), const Keywords &keywords = Keywords()) {
@@ -25976,25 +25932,9 @@ public:
         return *this;
     }
 
-    /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): dtype (str, default 'float32'): 'float16' runs the forward with float16 weights and activations (the output stays float32)..
-    template <class T = float>
-    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: Sequential.predict: cpp_template: predict's positional argument lengths has no C++ form
 
-    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): dtype (str, default 'float32'): 'float16' runs the forward with float16 weights and activations..
-    template <class T = float>
-    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
+    // LEFT: Sequential.predict_proba: cpp_template: predict_proba's positional argument lengths has no C++ form
 
     /// train_step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: loss (scalar).
     double train_step(const Input &X, const Input &y, const Input &lengths = Input(), const Input &target_lengths = Input(), const Keywords &keywords = Keywords()) {

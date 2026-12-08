@@ -23,8 +23,12 @@ def hierarchy_device_count(dplan: DevicePlan, rows: Int, sabotage: Int32) raises
     if count < 1 or count > 64:
         raise Error("hierarchy device count must be in 1..64")
     if count > 1:
-        if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            raise Error("parallel hierarchy requires IDENTICAL mode")
+        # fast-refusals (2026-12-07): the shards run the pinned distance tile;
+        # `fast` computes the one-device distances through gemm_nt and has no
+        # sharded form, so it refuses in words that say so. IDENTICAL unchanged.
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+            raise Error("parallel hierarchy: this fast library has no multi-device kernel; one device runs in "
+                        + "fast, and the identical library shards the distance rows over 1..64 devices")
         if sabotage != 0:
             raise Error("hierarchy sabotage probes require one device")
     return min(rows, count)

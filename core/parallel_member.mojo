@@ -382,7 +382,9 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
                                      String("KNeighborsClassifier"), String("KNeighborsRegressor"),
                                      String("KernelDensity")]
         par_class_admit(entry, queried, String(_QUERY_CLASS_TEXT))
-        par_identical_admit("parallel neighbors require IDENTICAL numeric mode")
+        # fast-refusals (2026-12-07): no mode refusal; ParallelQueries answers each block of query rows with the
+        # source estimator's own query in this library's mode, and a row's answer is its own (was par_identical_admit
+        # "parallel neighbors require IDENTICAL numeric mode", fast only). The IVF, forest and reference holders keep it.
         _ = par_width(holder[].width, "rows_per_shard")
         plan_indices_admit(holder[].devices)
         par_route_admit(holder[].devices, "ParallelQueries", False)

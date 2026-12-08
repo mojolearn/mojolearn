@@ -47,8 +47,12 @@ def chol_device_count() raises -> Int:
     if count < 1 or count > 64:
         raise Error("Cholesky device count must be in [1, 64]")
     if count > 1:
-        if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            raise Error("multi-GPU Cholesky requires IDENTICAL numeric mode")
+        # fast-refusals (2026-12-07): the trailing-row shards run the identical
+        # GEMM profile; `fast` has no multi-device update of its own, so it
+        # refuses in words that say so. IDENTICAL is unchanged.
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+            raise Error("multi-GPU Cholesky: this fast library has no multi-device kernel; one device runs in "
+                        + "fast, and the identical library factors over 1..64 devices")
         comptime if STEP_PHASE_TIMERS:
             raise Error("multi-GPU Cholesky cannot use process-global GEMM phase counters")
     return count

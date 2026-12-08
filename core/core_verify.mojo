@@ -551,6 +551,7 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
     numeric word to change."""
     var bump = tamper
     for k in range(len(lane.makes)):  # driver-loop: over the lane's earlier states (a few), in make order
+        _calls_before(lane, k, held)  # genfix2 (W-LO6): the calls that write what make k reads
         ref mk = lane.makes[k]
         var made = 0
         if mk.on_make >= 0:
@@ -599,6 +600,29 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
         else:
             _fit_make(made, lane.fixture, bump)
             bump = False
+
+
+def _calls_before(lane: VerifyLane, k: Int, held: List[Int]) raises:
+    """genfix2 (leftovers2 W-LO6): the lane's calls marked `before_make` k, each on its (earlier) make, run right
+    before make k is made: they write a file make k reads (TrainedBpeVocabulary.write_ranks writes the corpus
+    lm_corpus.prepare tokenizes). A "{verify_dir}" text names a scratch file. Never tampered, never digested; a state
+    such a call makes is freed. One flag compare per call for every other lane."""
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
+        if lane.calls[c].before_make != k:
+            continue
+        ref vc = lane.calls[c]
+        if vc.on < 0 or vc.on >= len(held):
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " runs before make " + String(k)
+                + " on make " + String(vc.on) + " of " + String(len(held)))
+        var keys = vc.keys.copy()
+        var values = _scratch_values(vc.values)
+        for r in range(len(vc.refs)):  # small-loop(the call's made-state values: a few)
+            keys.append(vc.refs[r].param.copy())
+            values.append(_ref_value(vc.refs[r], held))
+        var no_tamper = True
+        var done = _run_method(held[vc.on], vc.method, keys, values, vc.arrays, no_tamper)
+        for s in range(len(done.made)):  # small-loop(a state such a call made: none)
+            _free_handle(done.made[s])
 
 
 def _bump_first(mut arrays: List[VerifyArray]) -> Bool:
@@ -670,6 +694,9 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     try:
         var outs = List[Int]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
+            if lane.calls[c].before_make >= 0:
+                outs.append(0)  # genfix2 (W-LO6): ran before its make (`_calls_before`); no product
+                continue
             var done = _run_lane_call(lane, c, handle, held, outs, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
@@ -699,6 +726,9 @@ def _run_calls(lane: VerifyLane, handle: Int, held: List[Int]) raises:
     try:
         var outs = List[Int]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's building calls (a few)
+            if lane.calls[c].before_make >= 0:
+                outs.append(0)  # genfix2 (W-LO6): ran before its make (`_calls_before`); no product
+                continue
             var done = _run_lane_call(lane, c, handle, held, outs, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
@@ -1117,6 +1147,9 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
             var outs = List[Int]()
             var call_tampered = tampered or _makes_fit(lane)  # the calls' first float32 word when nothing else took it
             for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
+                if lane.calls[c].before_make >= 0:
+                    outs.append(0)  # genfix2 (W-LO6): ran before its make (`_calls_before`); no product
+                    continue
                 var done = _run_lane_call(lane, c, 0, held, outs, call_tampered)
                 for k in range(len(done.made)):  # small-loop(the states one call made: one)
                     minted.append(done.made[k])
