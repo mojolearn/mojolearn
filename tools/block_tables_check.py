@@ -34,18 +34,16 @@ the check proves it still does (a literal code list there is how 42 to 46 went m
     _CODE_* / _emit           containers: the codes whose reference is renumbered equal model.mojo's and include
                               every code block_reads names
     sequential_layers         `model.layers`: reads the layer-name tuple below (generic)
-  bindings/mojolearn/_x_sequence_model.py
-    _LAYER                    name -> code, the table add() and recipes resolve a name through; every code named
-    layer_names               code -> the name `model.layers` reports; one non-empty, unique name per code
-    Sequential.<name>         a public method per name
-    Sequential.add docstring  every name listed
-  bindings/mojolearn/_verify_api_neural.py
-    SEQUENTIAL_LAYER_FIXTURES verify's endpoint fixture per layer method, and the constructor table of the boundary
-                              test bindings/mojolearn/tests/test_sequential_layers_boundary.py (fit one step,
-                              state_dict -> load_state_dict, save_checkpoint -> from_checkpoint, export -> load):
-                              every code needs one, except the parameter-free core codes CORE_NO_FIXTURE
-  Generic, nothing per code: bindings/mojolearn/_digest_fields.py (digest_ reads `_layers`, the codes), the checkpoint
-  and export files (they store codes), recipe serialisation (names through add() and _LAYER).
+  core/sequential_layers_result.mojo
+    sequential_layer_name     code -> the name `model.layers` reports (the core's layer-name table); one non-empty,
+                              unique name per code; name -> code is its inverse
+  core/schema/nn_sequential.json
+    Sequential.methods        a public method per name (the schema every adapter's Sequential is generated from)
+  Generic, nothing per code: the checkpoint and export files (they store codes).
+  Lane old-python-tools (2026-12-08): the names were read from the old package (bindings/mojolearn/_x_sequence_model.py
+  `_LAYER`, `layer_names`, Sequential's methods and add() docstring; bindings/mojolearn/_verify_api_neural.py
+  `SEQUENTIAL_LAYER_FIXTURES`), which nothing reads now; they come from the core's table and schema. The per-layer
+  verify fixture check moves with verification into the core verify table (lane verify-in-core).
 
 For model_blocks.mojo, per code: the number of tensors in block_param_sizes, block_param_names and block_init_bounds
 is the same; block_tensor_dims has a branch exactly when the layer has parameters; no branch of the four tables is
@@ -55,7 +53,6 @@ Source reading only: no build, no binding, no import of the package.
     python3 tools/block_tables_check.py [--root DIR | --tree SHA]    exit 0 when consistent, 1 with the list
     python3 tools/block_tables_check.py path/to/model_blocks.mojo    the model_blocks tables only
 """
-import ast
 import re
 import subprocess
 import sys
@@ -69,8 +66,8 @@ CHECKPOINT = "autograd/model_checkpoint.mojo"
 IMPORT = "autograd/weight_import.mojo"
 WEIGHTS = "bindings/sequential_weights_pack.mojo"
 DESCRIPTION = "bindings/sequential_description_pack.mojo"
-PYMODEL = "bindings/mojolearn/_x_sequence_model.py"
-FIXTURES = "bindings/mojolearn/_verify_api_neural.py"
+PYMODEL = "core/sequential_layers_result.mojo"
+SCHEMA = "core/schema/nn_sequential.json"
 TABLES = ("block_param_sizes", "block_param_names", "block_init_bounds", "block_tensor_dims")
 NAMED = ("block_shape", "block_forward")
 #: (file, function, the calls it must make): the generic consumers of the block tables
@@ -148,9 +145,6 @@ NO_ARGUMENTS = frozenset(("relu", "sigmoid", "tanh", "softmax", "flatten",
                           "relu6", "selu", "softsign", "tanhshrink", "logsigmoid",
                           # p090n-blocks: the blocks whose sizes all follow d_model, the same final branch
                           "mamba1_block", "mamba3_block"))
-#: parameter-free core codes verify covers through its own endpoint branches (relu .. avg_pool2d but the
-#: parameter layers 1 linear, 6 layer_norm and 12 conv2d); every other code, and every new one, needs a fixture
-CORE_NO_FIXTURE = frozenset((2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14))
 _CODE = re.compile(r"\bcode == (LAYER_[A-Z0-9_]+)")
 _HEADER = re.compile(r"^\s*(?:el)?if\b.*\bcode == LAYER_")
 _RANGE = re.compile(r"^(\s*)for _ in range\((\d+)\)")
@@ -429,51 +423,39 @@ def check_delegate(path, text, admit, tables, blocks_text):
 
 
 # ------------------------------------------------------------------ the other files
-def _literal(tree, name):
-    """The literal value assigned to module-level NAME, or (for a dict-valued key "layer_names" etc.) None."""
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return node.value
-    return None
-
-
-def _dict_item(node, key):
-    if isinstance(node, ast.Dict):
-        for k, v in zip(node.keys, node.values):
-            if isinstance(k, ast.Constant) and k.value == key:
-                return v
-    return None
-
-
-def _python_tables(text):
-    """(_LAYER {name: code}, layer_names tuple, Sequential method names, the add() docstring) of _x_sequence_model.py."""
-    tree = ast.parse(text)
-    layer = ast.literal_eval(_literal(tree, "_LAYER"))
-    names_node = _dict_item(_literal(tree, "_SEQUENTIAL_CONTEXT"), "layer_names")
-    layer_names = ast.literal_eval(names_node) if names_node is not None else None
-    methods, add_doc = set(), ""
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef) and node.name == "Sequential":
-            for item in node.body:
-                if isinstance(item, ast.FunctionDef):
-                    methods.add(item.name)
-                    if item.name == "add":
-                        add_doc = ast.get_docstring(item) or ""
-    return layer, layer_names, methods, add_doc
-
-
-def _fixture_names(text):
-    node = _literal(ast.parse(text), "SEQUENTIAL_LAYER_FIXTURES")
-    if not isinstance(node, ast.Dict):
+def _core_layer_names(text):
+    """The core's code -> name table (core/sequential_layers_result.mojo `sequential_layer_name`, the list literal
+    `names`), or None when the function or its list is not found."""
+    body = "\n".join(function_body(text, "sequential_layer_name", required=False) or [])
+    m = re.search(r"var\s+names\s*:\s*List\[String\]\s*=\s*\[(.*?)\]", body, re.S)
+    if m is None:
         return None
-    return [k.value for k in node.keys if isinstance(k, ast.Constant)]
+    return tuple(re.findall(r'"([^"]*)"', m.group(1)))
+
+
+def _schema_methods(text):
+    """The method names of the Sequential estimator in core/schema/nn_sequential.json."""
+    import json
+    for est in json.loads(text).get("estimators", []):
+        if est.get("name") == "Sequential":
+            return {m.get("name") for m in est.get("methods", [])}
+    return set()
+
+
+def _core_tables(names_text, schema_text):
+    """({name: code}, the code -> name tuple, Sequential's method names): the core's table and schema in the shape the
+    checks below read. A name names one code (the projected LSTM is selected by lstm(proj_size=...))."""
+    layer_names = _core_layer_names(names_text)
+    layer = {} if layer_names is None else {n: v for v, n in enumerate(layer_names) if n}
+    methods = _schema_methods(schema_text) if schema_text is not None else set()
+    return layer, layer_names, methods
 
 
 def check_files(read):
     """The disagreements across every place of the module docstring. READ(relative path) -> text or None."""
     problems = []
     texts = {}
-    for rel in (BLOCKS, MODEL, CHECKPOINT, IMPORT, WEIGHTS, DESCRIPTION, PYMODEL, FIXTURES):
+    for rel in (BLOCKS, MODEL, CHECKPOINT, IMPORT, WEIGHTS, DESCRIPTION, PYMODEL, SCHEMA):
         texts[rel] = read(rel)
         if texts[rel] is None:
             problems.append(f"{rel}: missing")
@@ -506,7 +488,6 @@ def check_files(read):
             bvals.setdefault(name, v)
             codes[v] = name
         table.update(dtable)
-    with_params = {bvals[c] for c, n in table.items() if n[0] > 0 and c in bvals}
 
     # generic consumers: no per-code line, the model_blocks tables instead
     for rel, fn, calls in GENERIC:
@@ -528,28 +509,26 @@ def check_files(read):
                     problems.append(f"{where}: compares a code with the literal {v}; read block codes through "
                                     f"is_block and the model_blocks tables")
 
-    # bindings/mojolearn/_x_sequence_model.py
-    layer, layer_names, methods, add_doc = _python_tables(texts[PYMODEL])
+    # core/sequential_layers_result.mojo (the layer-name table) and core/schema/nn_sequential.json (the methods)
+    layer, layer_names, methods = _core_tables(texts[PYMODEL], texts.get(SCHEMA))
     named_codes = {}
     for name, v in layer.items():
         if v == 0:
             continue
         if v not in codes:
-            problems.append(f"{PYMODEL} _LAYER: {name!r} -> {v} is no LAYER_ code")
+            problems.append(f"{PYMODEL} sequential_layer_name: {name!r} -> {v} is no LAYER_ code")
         named_codes.setdefault(v, []).append(name)
     for v, cname in sorted(codes.items()):
         if v not in named_codes:
-            problems.append(f"{PYMODEL} _LAYER: no name for {cname} ({v})")
+            problems.append(f"{PYMODEL} sequential_layer_name: no name for {cname} ({v})")
     for name in layer:
         # The native projected layer is selected by lstm(proj_size=...), so
-        # its named Python constructor is the same as the ordinary LSTM's.
+        # its named constructor is the same as the ordinary LSTM's.
         method = "lstm" if name == "projected_lstm" else name
-        if method not in methods:
-            problems.append(f"{PYMODEL} Sequential: no method {method}()")
-        if f"``'{name}'``" not in add_doc:
-            problems.append(f"{PYMODEL} Sequential.add docstring: {name!r} is not listed")
+        if texts.get(SCHEMA) is not None and method not in methods:
+            problems.append(f"{SCHEMA} Sequential: no method {method}()")
     if layer_names is None:
-        problems.append(f"{PYMODEL} _SEQUENTIAL_CONTEXT: no layer_names tuple")
+        problems.append(f"{PYMODEL}: no names list in sequential_layer_name")
     else:
         top = max(codes) if codes else 0
         if len(layer_names) != top + 1:
@@ -590,20 +569,6 @@ def check_files(read):
                 problems.append(f"{DESCRIPTION} _emit: {cname} reads an earlier layer but its reference is not "
                                 f"renumbered in a container")
 
-    # bindings/mojolearn/_verify_api_neural.py: the constructor table of the boundary test
-    fixtures = _fixture_names(texts[FIXTURES]) if texts.get(FIXTURES) is not None else None
-    if fixtures is None:
-        problems.append(f"{FIXTURES}: no SEQUENTIAL_LAYER_FIXTURES")
-    else:
-        covered = {layer.get(n) for n in fixtures}
-        for n in fixtures:
-            if n not in layer:
-                problems.append(f"{FIXTURES} SEQUENTIAL_LAYER_FIXTURES: {n!r} is not a Sequential layer name")
-        for v, cname in sorted(codes.items()):
-            if v not in CORE_NO_FIXTURE and v not in covered:
-                problems.append(f"{FIXTURES} SEQUENTIAL_LAYER_FIXTURES: no constructor for {cname} ({v}"
-                                f"{', has parameters' if v in with_params else ''}; names "
-                                f"{named_codes.get(v, [])})")
     return problems, table
 
 
