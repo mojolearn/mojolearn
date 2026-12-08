@@ -175,6 +175,20 @@ def test_unguarded_rows_take_a_declared_guard_or_reason(tmp_path):
     assert problems == ["Qux: declared route_gpu gamma/late.mojo:1 is no column guard line"]
 
 
+def test_coverage_sabotage_rows_are_arms(tmp_path):
+    t = tree(tmp_path)
+    write(t, A.CHECKS_DIR + "/coverage_sabotage.tsv",
+          "# arm\tpatch\tbindings\tside\tlanes\twhy\n"
+          "coverage-bar-fit\tbeta/sabotage/bar.patch\tbuild_beta\tcpu\tbar-lane\tBar's fit moves its digest\n"
+          "coverage-gone\tbeta/sabotage/gone.patch\tbuild_beta\tcpu\tbar-lane\tno patch on disk\n")
+    write(t, "beta/sabotage/bar.patch", "--- a/beta/other.mojo\n+++ b/beta/other.mojo\n@@ -1 +1 @@\n-x\n+y\n")
+    rows, _problems, s = A.audit(t, jobs=1)
+    r = by_entry(rows)
+    assert "beta/sabotage/bar.patch" in r["Bar.fit"]["fault"]
+    assert "coverage_sabotage.tsv" in r["Bar.fit"]["checks"]
+    assert s["missing_patches"] == 2 and s["arms"] == 3
+
+
 def test_two_workers_give_the_same_rows(tmp_path):
     t = tree(tmp_path)
     one, _p1, _s1 = A.audit(t, jobs=1)

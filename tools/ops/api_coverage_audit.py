@@ -28,8 +28,10 @@ estimator with no method, a named constructor, is one row of its own), with the 
                host route on the GPU column: a GPU GAP) unless the declared file records why one entry is right on
                every column (file work, a text parse)
   fault        the fault arms whose check exercises it: the rows of tools/identity_lanes/*.checks
-               (`<driver>\\t<patch>`, the format of tools/algos_lane_check.py `prove_arm`) linked to the entry by
-                 (1) NAME: the arm's comment block (the comment lines above its row) or its patch's added lines name
+               (`<driver>\\t<patch>`, the format of tools/algos_lane_check.py `prove_arm`) and of
+               tools/identity_lanes/coverage_sabotage.tsv (tools/coverage_sabotage.py's arms) linked to the entry by
+                 (1) NAME: the arm's comment block (the comment lines above its row; a coverage_sabotage.tsv row's
+                     arm name, lanes and why) or its patch's added lines name
                      the entry: the class (a method row's class, or `Class.method`), the function's path, or its bare
                      name when that name is distinctive (it holds an underscore or has eight characters or more);
                  (2) BODY: the patch changes one of the entry's own body files: a function's `entry.host` /
@@ -422,9 +424,32 @@ def extra_lanes(root):
     return out
 
 
+def _arm(root, registry, patch, block):
+    """One arm dict (its registry file, patch, target files and words), or None when the patch is not on disk."""
+    ptext = read_text(root, patch)
+    if ptext is None:
+        return None
+    targets, added = set(), []
+    for pl in ptext.splitlines():
+        if pl.startswith("+++ b/"):
+            targets.add(pl[len("+++ b/"):].strip())
+        elif pl.startswith("+") and not pl.startswith("+++"):
+            added.append(pl[1:])
+    words = set()
+    for w in WORD_RE.findall("\n".join(block + added)):
+        words.add(w)
+        # a dotted word also counts by each of its prefixes ("Class.method" names Class)
+        parts = w.split(".")
+        for n in range(1, len(parts)):
+            words.add(".".join(parts[:n]))
+    return {"checks": registry, "patch": patch, "targets": sorted(targets), "words": words}
+
+
 def fault_arms(root):
-    """([arm dict], missing patch count): one arm per .checks row, with its comment text, its patch's added lines and
-    its target files."""
+    """([arm dict], missing patch count): every registered fault arm: one per row of tools/identity_lanes/*.checks
+    (`<driver>\\t<patch>`, its comment block the lines above it) and one per row of
+    tools/identity_lanes/coverage_sabotage.tsv (`arm\\tpatch\\tbindings\\tside\\tlanes\\twhy`, its words the arm name,
+    lanes and why), each with its patch's added lines and target files."""
     arms, missing = [], 0
     for checks in sorted((root / CHECKS_DIR).glob("*.checks")):
         block = []
@@ -436,31 +461,23 @@ def fault_arms(root):
                 block.append(s)
                 continue
             cells = line.split("\t")
-            if len(cells) < 2:
-                block = []
-                continue
-            patch = cells[1].strip()
-            ptext = read_text(root, patch)
-            if ptext is None:
-                missing += 1
-                block = []
-                continue
-            targets, added = set(), []
-            for pl in ptext.splitlines():
-                if pl.startswith("+++ b/"):
-                    targets.add(pl[len("+++ b/"):].strip())
-                elif pl.startswith("+") and not pl.startswith("+++"):
-                    added.append(pl[1:])
-            text = "\n".join(block + added)
-            words = set()
-            for w in WORD_RE.findall(text):
-                words.add(w)
-                # a dotted word also counts by each of its prefixes ("Class.method" names Class)
-                parts = w.split(".")
-                for n in range(1, len(parts)):
-                    words.add(".".join(parts[:n]))
-            arms.append({"checks": checks.name, "patch": patch, "targets": sorted(targets), "words": words})
+            if len(cells) >= 2:
+                arm = _arm(root, checks.name, cells[1].strip(), block)
+                if arm is None:
+                    missing += 1
+                else:
+                    arms.append(arm)
             block = []
+    table = read_text(root, CHECKS_DIR + "/coverage_sabotage.tsv")
+    for line in (table or "").splitlines():
+        cells = line.split("\t")
+        if not line.strip() or line.lstrip().startswith("#") or len(cells) < 2:
+            continue
+        arm = _arm(root, "coverage_sabotage.tsv", cells[1].strip(), [cells[0]] + cells[4:])
+        if arm is None:
+            missing += 1
+        else:
+            arms.append(arm)
     return arms, missing
 
 
