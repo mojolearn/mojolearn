@@ -2,7 +2,7 @@
 """The per-project PyPI limits as the shipped wheel's packer reads them (tools/ops/capi_wheel.py `file_limits`).
 
 The old tree's loader (bindings/pypi_limits.py) went with the old package; the granted values are the data
-(packaging/pypi_limits.json, the old tree's copy until it moves) that capi_wheel reads.
+(packaging/pypi_limits.json) that capi_wheel reads.
 """
 import sys
 from pathlib import Path
