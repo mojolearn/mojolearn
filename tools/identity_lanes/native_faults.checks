@@ -1339,3 +1339,10 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/search_nested_key_drop
 # parity-c-split-listed-sides: core/msel_split_spec_run.mojo msel_listed_sides_of_words train and test swapped;
 # _IterableCV.split, check_cv / split_descriptor and every search over explicit folds (lane _IterableCV)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/split_listed_sides.patch	# column: cpu
+
+# ---- coverage-c3 (lane coverage round 4, 2026-12-08)
+# coverage-c-seed-none-model-entropy: core/seed_none.mojo:45 SEED_NONE_MODEL's bit cleared (a model fit's None seed read
+# from OS entropy); MLPClassifier (and every fit of the MODEL group). Caught by the verify lanes seed.mlp_unseeded /
+# seed.mlp_unseeded_again (digest and same_as) and by seed_none_check test_fixed_groups
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_seed_none_model_entropy.patch	# column: cpu
+checks/native_tests/seed_none_check.mojo	core/sabotage/c_seed_none_model_entropy.patch

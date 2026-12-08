@@ -114,5 +114,12 @@ def test_verify_graph_lanes() raises:
         _matched(names[i])
 
 
+def test_seed_unseeded_model_fit() raises:
+    # round 4 (the seeds decision): an unseeded MLPClassifier fit is the fixed group's: its reference, and the same
+    # digest twice (seed.mlp_unseeded_again's same_as, judged inside the second lane's run)
+    _matched(String("seed.mlp_unseeded"))
+    _matched(String("seed.mlp_unseeded_again"))
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
