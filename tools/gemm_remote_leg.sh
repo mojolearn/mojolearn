@@ -609,7 +609,7 @@ P9_BINDINGS="${MOJOLEARN_GEMM_LEG_P9_BINDINGS:-build.sh build_gbdt.sh build_esti
 P9_LANES="${MOJOLEARN_GEMM_LEG_P9_LANES:-}"
 # PHASE 9'S TIER SET and the BREAK-IT probe (2026-08-29). An identity leg
 # sets P9_TIERS=identical (ten builds, not thirty) and P9_BREAK=1 to run
-# tools/identity_break.py on every estimator; see e1_bootstrap.sh phase 9.
+# the old tools/identity_break.py (deleted; at 838ad63a2e) on every estimator; see e1_bootstrap.sh phase 9.
 P9_TIERS="${MOJOLEARN_GEMM_LEG_P9_TIERS:-}"
 P9_BREAK="${MOJOLEARN_GEMM_LEG_P9_BREAK:-0}"
 P9_DIAG="${MOJOLEARN_GEMM_LEG_P9_DIAG:-}"

@@ -62,11 +62,13 @@ def test_gpu_plugin_registry_only_allows_version_change(tmp_path):
         gate.delta(before, bad, '1', '2', {})
 
 
-def test_fixture_update_cannot_qualify_arbitrary_runtime_file(tmp_path):
+def test_fixture_update_is_refused(tmp_path):
+    # verifier fixture updates repaired the old Python verify's wheel fixtures (deleted in lane verify-in-core; at
+    # 838ad63a2e): none can be qualified, so every update fails closed
     path = tmp_path / 'update.json'
     path.write_text(json.dumps(dict(schema='mojolearn.release.verifier-fixture-update.v1',
                                     files={'mojolearn/_backend.py': {}}, proofs={})))
-    with pytest.raises(ValueError, match='coverage differs'):
+    with pytest.raises(ValueError, match='belonged to the old Python verify'):
         gate.verifier_update(ref(path))
 
 

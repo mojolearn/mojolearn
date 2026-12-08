@@ -17,7 +17,7 @@ record layout and one-copy write are tools/ops/evidence_record.py's (one impleme
         the in-process loopback form, unit processes), OPTIMIZER (step_all_reduce on device-resident parameters against host
         parameters, once per optimizer device count 1 .. N) and PROFILES (DistributedProgram / PartitionedProgram as
         their existing lanes check them); with --faults (the CPU column only: it rebuilds once per patch) the dist
-        lanes' sabotage patches through `tools/algos_lane_check.py --native-faults --rows dist_`. N: the GPUs the host
+        lanes' sabotage patches through `tools/ops/native_fault_runner.py --rows dist_`. N: the GPUs the host
         shows (nvidia-smi -L, rocm-smi), 1 on cpu and metal, or --devices. Writes <dir>/units/*.json (the core's
         documents), <dir>/logs/ and the record <record_dir>/<device>/ (default
         verification/records/multi_gpu_composed/latest/<device>/, overwritten: ONE copy per column): record.json
@@ -194,7 +194,9 @@ def one_unit(unit, ctx):
     if kind == "joined":
         return joined_unit(name, ctx, log, env, t0)
     if kind == "faults":
-        argv = [sys.executable, str(ROOT / "tools/algos_lane_check.py"), "--native-faults", "--rows", FAULT_ROWS,
+        # (lane verify-in-core, 2026-12-08: tools/algos_lane_check.py --native-faults is deleted; its native-fault
+        # part is tools/ops/native_fault_runner.py, the same rows, flags and verdicts)
+        argv = [sys.executable, str(ROOT / "tools/ops/native_fault_runner.py"), "--rows", FAULT_ROWS,
                 "--column", "cpu", "--out", str(ctx.out / "faults")]
         rc = er.run_cmd(argv, log, env, timeout=ctx.timeout)
         return dict(unit=name, rc=rc, seconds=round(time.time() - t0, 1), doc=None,

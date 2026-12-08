@@ -282,47 +282,10 @@ def test_classical_resident_allocation_and_lifetime_are_owned_by_one_development
                 if path in closure['files']:
                     owners[path].add((mode, name))
     assert owners == expected, owners
-    # Files such as trees_lifetime.mojo and host_archive_native.mojo are
-    # imported by several units for a type or one helper, so the resident
-    # allocator's owner is checked on the export graph instead: of the split
-    # units' exports, only the tree door reaches trees_lifetime.mojo, and the
-    # others reach host_archive_native.mojo only for its metric and layout
-    # helpers.
-    from lane_select import _MojoDefGraph, _binding_exports
-    defs = _MojoDefGraph()
-    helpers = {'host_archive_rbc_metric_object', 'host_archive_radius_refusals',
-               'host_archive_check_layout', 'host_archive_class_values'}
-    reached = set()
     for unit in SPLIT_UNITS:
         assert groups['host'][unit] == [f'_mojolearn_{unit}_host']
-        source = f'bindings/_mojolearn_{unit}_host.mojo'
-        exports = _binding_exports(source)
-        assert exports, unit
-        for name in exports:
-            closure = defs.closure(source, name)
-            assert closure is not None, (unit, name)
-            if any(node[1] == 'bindings/trees_lifetime_door.mojo' for node in closure):
-                reached.add((unit, name))
-            # The composition unit serves the archive readers themselves (lane host-split-1); the trees unit
-            # still reads the archive door's GBDT state and allocation helpers.
-            if unit not in ('runtime_trees', 'runtime_composition'):
-                archive = {node[2] for node in closure if node[1] == 'bindings/host_archive_native_door.mojo'}
-                assert archive <= helpers, (unit, name, archive - helpers)
-    # runtime_classical registers the TreesResident types (the registration check below) and its saved-model load
-    # of an IsolationForest validates through trees_public_iforest_door.iforest_validate (host_archive_native_door,
-    # 0aa17b4c40; a24f111a94 made it write the fitted forest), which allocates the resident: the classical call
-    # reaches the allocator too. Since MEMBER ABI v2 the prep unit's IterativeImputer exports a nested member's
-    # fitted state through the generated leaf dispatch (prep_iterimp_native_door._held_marker_import ->
-    # member_boundary_door.member_state -> member_leaf_boundary_door.member_leaf_state ->
-    # member_isolation_forest_boundary_door.isolation_forest_member_state ->
-    # trees_public_iforest_door.iforest_export_forest -> trees_lifetime_door.trees_resident_new), so its call
-    # reaches the allocator as well. No other unit does.
-    # Lane host-split-1 (2026-11-28): IterativeImputer's call is the composition unit's
-    # prep_composition_native_call now, and the meta-ensembles' (a nested forest member's resident) its
-    # composition_native_call; the prep unit's prep_encode_native_call no longer reaches the allocator.
-    assert reached == {('runtime_trees', 'trees_native_call'), ('runtime_classical', 'classical_native_call'),
-                       ('runtime_composition', 'composition_native_call'),
-                       ('runtime_composition', 'prep_composition_native_call')}, reached
+    # The resident allocator's owner check on the export graph used tools/lane_select.py's Mojo def graph
+    # (deleted; at 838ad63a2e) and went with it.
 
 
 #: owner entries added after the host split, never exported by the legacy tokenizer host module

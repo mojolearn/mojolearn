@@ -6,10 +6,10 @@
 # Multi-GPU VERIFICATION was retired 2026-10-31 (docs/TOMBSTONES.md,
 # MOJOLEARN_PAR_VERIFY): the reference table is one-device only. This gate is
 # the comparison that remains: every training/checks/*_parallel_check.mojo
-# fits on one device and on two and compares the bits, then
-# `python tools/multi_gpu/verify_distributed.py --devices 0,1` (a multi-GPU tool, not in the wheel, since 2026-11-26) compares
-# one-device, two-device and reversed-device results of the Python-sharded
-# drivers. Run it after any change under a family's multi_gpu.mojo, the
+# fits on one device and on two and compares the bits, then the core's
+# multi-GPU evidence (tools/ops/multi_gpu_evidence.py run --device sm_89 --devices 2,
+# on the C library tools/ops/capi_build.sh builds; it replaced the old
+# tools/multi_gpu/verify_distributed.py, deleted in lane verify-in-core). Run it after any change under a family's multi_gpu.mojo, the
 # device plan (core/device_plan.mojo) or a shard owner.
 #
 # Output: $MOJOLEARN_RESULTS_DIR (box_persist_run sets it; default
@@ -87,8 +87,11 @@ for b in main kernel_methods gp x_neighbors ivf tsa arima x_sequence estimators 
     if [ "$running" -ge "$BUILD_UNITS" ]; then wait -n; running=$((running - 1)); fi
 done
 wait
-rm -f "$OUT/distributed.json"
-phase verify-distributed pixi run python tools/multi_gpu/verify_distributed.py --devices 0,1 --out "$OUT/distributed.json"
+# (lane verify-in-core, 2026-12-08: tools/multi_gpu/verify_distributed.py, the old package's sharded-driver check, is
+# deleted; the core's multi-GPU evidence runs on the sm_89 identical C library, built here)
+phase capi-build bash tools/ops/capi_build.sh --target sm_89 --mode identical
+phase multi-gpu-evidence python3 tools/ops/multi_gpu_evidence.py run --device sm_89 --devices 2 \
+    --out "$OUT/multi-gpu" --write "$OUT/multi-gpu-record"
 
 # 3. Summary.
 {

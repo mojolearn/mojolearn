@@ -15,9 +15,10 @@ import release_host_composition as hc
 import release_evidence as evidence
 
 SCHEMA = 'mojolearn.release.component-gate.v1'
+# (The old verifier members _identity.py, _identity_break.py and _verify_reference.py left the package with the old
+# Python verify, at 838ad63a2e; a wheel pair across that deletion is not a verifier-only change and is not reused.)
 VERIFIER = {'mojolearn/' + name for name in (
-    '__main__.py', '_identity.py', '_identity_break.py', '_verify_reference.py',
-    'verify_reference/table.json', 'identity_columns/COMMIT')}
+    '__main__.py', 'verify_reference/table.json', 'identity_columns/COMMIT')}
 
 
 def inventory(path):

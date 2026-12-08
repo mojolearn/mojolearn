@@ -148,7 +148,7 @@ GATE_FETCH = ("gate-smoke.json", "correctness.log", "correctness-*", "autograd-s
 #: and BEFORE the gate runs, so a runner fix never needs a refreeze. tools/release.py gate_ok accepts the
 #: report only when the box's route-overlay.txt shows the overlaid bytes (release.overlay_verified).
 #: tools/logical_shard_identity.py (the one-GPU multi-device gate) is one of them: the Mac judges its record with
-#: its own LANES / COUNTS / SCHEMA (tools/release_identity_wheels.py `single_gate_ok`), so the box must run the same
+#: its own LANES / COUNTS / SCHEMA (`single_gate_ok` of the old tools/release_identity_wheels.py, deleted), so the box must run the same
 #: copy; release_gate_job.sh runs its phase right after the overlay.
 #: tools/release_measurement_smoke.py (the measurement smoke) likewise: the Mac judges its summary with its own
 #: SCHEMA / summary_errors; release_gate_job.sh stages its data after the overlay and runs it last.
@@ -281,7 +281,7 @@ def gate_disk_plan():
 #: a --record-families value: all, none, or families and tokens (release_families.record_tokens)
 RECORD_TOKENS = r"all|none|[a-z_]+(\.[A-Za-z0-9_.+-]+)?(,[a-z_]+(\.[A-Za-z0-9_.+-]+)?)*"
 #: no further identity stage starts on the box below this free disk (GB): a stage writes its records (tens of MB)
-#: into a venv the job already holds; the figure is the laptop's floor (release_identity_wheels.STAGE_DISK_FLOOR_GIB)
+#: into a venv the job already holds; the figure was the laptop's floor (the old release_identity_wheels.STAGE_DISK_FLOOR_GIB)
 STAGE_DISK_FLOOR_GB = 5
 
 
@@ -344,9 +344,16 @@ class Plan:
         #: that tarball's sha256, set once Runner writes it (gate.env carries it)
         self.runtime_prior_sha256 = None
         #: THE ONE BOX JOB (release.py --identity-on-wheels, Andrew 2026-11-05): the identity columns this job
-        #: records from the installed wheels (tools/identity_wheel_record.py), before the device checks. Empty:
-        #: the job records nothing (the default path, unchanged).
+        #: recorded from the installed wheels through the old tools/identity_wheel_record.py. (lane verify-in-core,
+        #: 2026-12-08: that recorder and the old harness are deleted; a GPU column of the release's one verification is
+        #: the core verify, tools/ops/core_verify_column.sh --target sm_89|gfx942 on the build's C library. A request
+        #: for identity columns is refused here, before any box is rented; the --record-families / --record-stages
+        #: plumbing below is owed for removal with release.py's move to the core verify.)
         self.identity_columns = [c for c in identity_columns if c]
+        if self.identity_columns:
+            raise SystemExit("release-gate: --identity-columns ran the deleted old recorder "
+                             "(tools/identity_wheel_record.py); a GPU column of the verification is "
+                             "tools/ops/core_verify_column.sh --target sm_89|gfx942 on the build's C library")
         allowed = {"nvidia": ("nvidia", "ptx"), "amd": ("amd",)}[vendor]
         if any(c not in allowed for c in self.identity_columns):
             raise SystemExit(f"release-gate: {vendor} records only {', '.join(allowed)}, not {self.identity_columns}")
@@ -356,7 +363,7 @@ class Plan:
         #: --rebuild-all (release.py): every runtime unit runs; default: a unit whose key is unchanged is reused
         self.rebuild_all = bool(rebuild_all)
         #: --record-families (release.py's family plan, tools/release_families.py): the families whose lanes the
-        #: job records (`all`, `none` or a comma list); identity_wheel_record.py maps them to lanes in the tree
+        #: job records (`all`, `none` or a comma list); the old identity_wheel_record.py mapped them to lanes
         # a family, or a token release.py passes for a partial take (release_families.record_tokens: lane.<name>,
         # shared.<binding>, sharedpy.<hex>); the family-only pattern refused every lane token (record-stages-1)
         if not re.fullmatch(RECORD_TOKENS, record_families or ""):
@@ -378,7 +385,7 @@ class Plan:
             r["decision"] == "run" and r["unit"].startswith("autograd/") and r["key"]["files"]
             and any(f.endswith(".mojo") for f in r["key"]["files"]) for r in plan_doc.get("units", []))
         #: runtime-cpu (the same producer, --vendor cpu) runs on the NVIDIA job beside runtime-nvidia; with
-        #: --identity-columns every CPU check runs on GitHub's free runners instead (cpu-identity-gate.yml)
+        #: --identity-columns every CPU check ran on GitHub's free runners instead (the old cpu-identity-gate.yml, deleted)
         self.runtime_cpu = vendor == "nvidia" and not self.identity_columns
         gate_out = f"{self.work}/out"
         manifest = f"{gate_out}/autograd-bin/build-manifest.json"

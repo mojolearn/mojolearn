@@ -55,7 +55,7 @@
 # on an AMD box: never wipe .pixi/envs/default/share/max/cache/.mojo_cache,
 # build each binding once and let every later build of the same source
 # (the lane check's restored arm, a re-run) replay it from that warm cache,
-# and compare NUMBERS (tools/algos_lane_check.sh: CPU == AMD, AGREE), never
+# and compare NUMBERS (the core verify's columns, tools/ops/core_verify_column.sh), never
 # .so digests. A lane check on a fresh AMD box is a cold build: its verdict is
 # about the numbers, and the AMD bytes that ship come from the release's cache.
 #

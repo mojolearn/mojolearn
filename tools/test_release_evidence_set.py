@@ -254,27 +254,9 @@ def test_history_reads_removed_dated_records_through_git(tmp_path):
     assert sorted(v for v, _ in E.provenance_history(root, "HEAD")) == ["0.8.64", "0.8.65"]
 
 
-def test_the_coverage_evidence_reads_the_set_through_git(tmp_path):
-    import release_coverage_source_evidence as C
-    root = tmp_path / "repo"
-    root.mkdir()
-    run = lambda *a: subprocess.run(["git", "-C", str(root), *a], check=True, capture_output=True, text=True).stdout
-    run("init", "-q")
-    run("config", "user.email", "fixture@example.invalid")
-    run("config", "user.name", "Fixture")
-    put(root / E.EVIDENCE_DIR / "release-provenance.json",
-        dict(schema="mojolearn.release-provenance.v1", version="0.9.0", source_commit="1" * 40))
-    run("add", "-A")
-    run("commit", "-qm", "0.9.0")
-    put(root / E.EVIDENCE_DIR / "release-provenance.json",
-        dict(schema="mojolearn.release-provenance.v1", version="0.9.1", source_commit="2" * 40))
-    run("commit", "-qam", "0.9.1")
-    assert C.published_base(root, "HEAD", "0.9.2") == ("0.9.1", "2" * 40)
-    assert C.published_base(root, "HEAD", "0.9.1") == ("0.9.0", "1" * 40)      # from the set's git history
-
-
 def identity_column(out, column, label, wheels, lanes, seconds, start, end):
-    """A fake tools/identity_wheel_record.py output for one column: its record file and provenance next to it."""
+    """A fake column record for one column, in the shape the old tools/identity_wheel_record.py (deleted; at
+    838ad63a2e) wrote: its record file and provenance next to it."""
     rec = out / label / "w0"
     cells = {"%s/base" % lane: dict(timing=dict(total_seconds=seconds, stages={})) for lane in lanes}
     put(rec / ("%s.lanes-1.identical.json" % label),

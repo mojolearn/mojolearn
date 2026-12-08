@@ -9,8 +9,7 @@
 # WHERE THE WHEEL COMES FROM. release-linux-build.yml uploads no wheel: it uploads the compiled sets
 # (release-<vendor>-<arch>) and the staged host (host-build); the wheels are packed on the Mac by
 # `tools/release.py candidate` (linux-pack, into ~/mojolearn-evidence/release-candidates/<version>/<commit12>/
-# linux/final/). So the wheel arrives the way cpu-identity-gate.yml's wheel mode takes it: a presigned R2 GET
-# with its name and sha256. tools/ops/verify_smoke_dispatch.py uploads the core wheel and dispatches this
+# linux/final/). So the wheel arrives as a presigned R2 GET with its name and sha256. tools/ops/verify_smoke_dispatch.py uploads the core wheel and dispatches this
 # workflow, and tools/release_candidate.py calls it once its wheels are packed (fail soft), so every
 # measurement build starts one run automatically. A workflow_run trigger on release-linux-build would have no
 # wheel to test without repacking all four sets here (a second download of every set plus a second pack).
@@ -43,10 +42,6 @@ on:
         description: "a label the dispatcher finds its run by"
         required: false
         default: ""
-      census_stands:
-        description: "empty: the frames census runs; else the skip line naming the wheel whose census stands"
-        required: false
-        default: ""
       # lane verify-in-core (2026-12-08): THE CORE VERIFY needs the build's C library (the verify runs in the core
       # only; the old package's verify steps are gone). A presigned GET of a .tar.gz holding libmojolearn_core.so and
       # its Mojo runtime libraries (the CPU column of tools/ops/capi_build.sh's build/capi, from the same commit).
@@ -73,7 +68,7 @@ jobs:
       run:
         shell: bash
     steps:
-      # TWO CHECKOUTS (as cpu-identity-gate.yml wheel-checks): tooling/ is this run's own ref (the smoke script),
+      # TWO CHECKOUTS: tooling/ is this run's own ref (the smoke script),
       # source/ the wheel's commit (the tests it runs against the wheel), so an older build can be smoked too.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -151,7 +146,6 @@ jobs:
           SOURCE_COMMIT: ${{ inputs.ref }}
           SOURCE_ROOT: ${{ github.workspace }}/source
           VENV: ${{ runner.temp }}/smoke-venv/venv
-          CENSUS_STANDS: ${{ inputs.census_stands }}
         run: |
           echo "runner: $(nproc) cores, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), $(free -g | awk '/Mem:/{print $2}') GiB"
           bash tooling/tools/ops/wheel_verify_smoke.sh "$RUNNER_TEMP/wheels" "$RUNNER_TEMP/smoke-out" > "$RUNNER_TEMP/smoke.log" 2>&1

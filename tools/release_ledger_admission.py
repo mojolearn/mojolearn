@@ -52,16 +52,11 @@ Adapters (``--adapter``):
                           holding gate-smoke.json   (--producer gate=)
   apple-gate-adapters     adapters-apple from gate-apple/adapters plus the exact
                           macOS wheel   (--producer adapters=  --producer wheel=)
-  coverage-source         coverage-source from a tools/verify_coverage_audit.py
-                          --json audit   (--producer audit=)
   installed-runtime       runtime-<vendor> from tools/release_runtime_installed.py
                           (--producer report=DIR/runtime-report.json)
   macos-release-build     compile-apple from the macOS release build: its binary cache keys
                           recomputed at the frozen source, packaging replayed to the shipped
                           wheel bytes   (--producer wheel= log= cache=)
-  identity-table-admission identity-<vendor>/<lane> from the committed identity table admission
-                          (--producer admission=bench/results/reference_admissions/<date>
-                           --producer revision=<record commit>); release.py runs it automatically
 """
 import argparse
 import copy
@@ -96,9 +91,10 @@ ADAPTERS = {
     "apple-pack": ("release_compile_subunit_evidence", "compile"),
     "gate-adapters": ("release_adapter_evidence", "adapters"),
     "apple-gate-adapters": ("release_adapter_evidence", "adapters"),
-    "coverage-source": ("release_coverage_source_evidence", "source"),
     "installed-runtime": ("release_installed_evidence", "runtime"),
-    "identity-table-admission": ("release_requirements_retained", "identity"),
+    # coverage-source (tools/release_coverage_source_evidence.py over tools/verify_coverage_audit.py) and
+    # identity-table-admission (tools/release_requirements_retained.py over the old verify table) are removed with
+    # the old Python verify (at 838ad63a2e); the core verify's columns are admitted by tools/ops/core_verify_admit.py.
     "macos-release-build": ("release_requirements_macos_build", "compile"),
 }
 REPORT_TYPES = {"compile": "build", "source": "source"}
@@ -199,8 +195,6 @@ def adapter_code_digest(name):
     import hashlib
     module, _ = ADAPTERS[name]
     paths = sorted({Path(__file__).with_name(module + ".py"), Path(__file__).resolve().parents[1] / tool_of(name)})
-    extra = {"identity-table-admission": ("release_identity_evidence",)}.get(name, ())
-    paths += [Path(__file__).with_name(m + ".py") for m in extra]
     h = hashlib.sha256()
     for path in paths:
         if path.is_file():

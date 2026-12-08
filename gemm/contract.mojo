@@ -37,7 +37,7 @@ from core.package_profile import identical_mode_enabled
 #: `ties` FIXTURE (a 2026-09-16 sabotage audit). It
 #: walked each leaf DESCENDING. Reversing a sum whose values add EXACTLY
 #: cannot change its result, and `ties` is integer valued
-#: (`tools/identity_break.py`, `rng.integers(0, 6)`), so on that fixture
+#: (the old `tools/identity_break.py` at 838ad63a2e, `rng.integers(0, 6)`), so on that fixture
 #: `gemm-pinned` and `gemm-transposed` read UNMOVED under a build that was
 #: supposed to be wrong. The reach is wider than those two lanes: this site is
 #: the ONLY arm `linalg`, `mamba` and `transformer` reach, and one of two for

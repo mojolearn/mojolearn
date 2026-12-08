@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # The composed-model verify lane's runner arms (lane session-ops-verify, 2026-11-25).
 #
-# The lane ops-composed-cases (tools/identity_lanes/composed_cases.py, cases bindings/mojolearn/verify_reference/
+# The lane ops-composed-cases (the old tools/identity_lanes/composed_cases.py, deleted; at 838ad63a2e; cases bindings/mojolearn/verify_reference/
 # composed-*.json) runs data-driven composed models on both sides. This file adds no operation: it holds only the
 # sabotage switches of the runner's arms (tools/identity_lanes/coverage_sabotage.tsv
 # coverage-autograd-session_ops_verify_drop_accumulate_*). Off in every build; each arm's patch switches one on, so

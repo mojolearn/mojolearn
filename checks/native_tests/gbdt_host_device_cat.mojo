@@ -258,7 +258,7 @@ comptime RANK_TREES = 10
 #: NOT a power of two (see the module docstring)
 comptime RANK_RATE = 0.1
 comptime RANK_UNITS = 17
-#: the query sizes, cycled in row order (tools/identity_break.py `RANK_QUERY_SIZES`)
+#: the query sizes, cycled in row order (the old tools/identity_break.py `RANK_QUERY_SIZES`, at 838ad63a2e)
 comptime RANK_SIZE_CYCLE = 10
 
 

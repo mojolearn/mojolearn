@@ -6,8 +6,6 @@ caller owns execution/admission; retention never turns a partial run into a pass
 """
 import argparse
 import hashlib
-import gzip
-import io
 import json
 import math
 import os
@@ -20,8 +18,6 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 MAX_SUMMARY_BYTES = 4 * 1024 * 1024
 MAX_BOARD_BYTES = 64 * 1024 * 1024
-MAX_IDENTITY_BYTES = 64 * 1024 * 1024
-MAX_IDENTITY_REPORT_BYTES = 128 * 1024 * 1024
 
 
 def repository(repo=None):
@@ -209,122 +205,10 @@ def retain_verification(producer, reports, *, metadata=None, repo=None):
     return retain('verification', producer, payload, repo)
 
 
-def immutable_bytes(path, raw, *, limit=MAX_SUMMARY_BYTES):
-    """Install complete bytes without replacing a prior record or a racing writer."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        temp = Path(stream.name)
-        stream.write(raw)
-    try:
-        try:
-            os.link(temp, path)
-        except FileExistsError:
-            if read_bytes(path, limit) != raw:
-                raise ValueError(f'refusing to overwrite immutable identity evidence: {path}')
-    finally:
-        temp.unlink()
-
-
-def identity_companions(path, record):
-    """Validate every referenced verifier companion before publishing a column."""
-    observation = record.get('verifier_observation') or {}
-    if not observation:
-        return []
-    files = []
-    for field, hash_field in (('report', 'report_sha256'), ('launch', 'launch_sha256')):
-        name = observation.get(field)
-        if name is None and field == 'launch':
-            continue  # Historical conversion retained no producer receipt.
-        if not isinstance(name, str) or Path(name).name != name or name in ('.', '..'):
-            raise ValueError('unsafe or missing verifier companion filename: ' + field)
-        expected = observation.get(hash_field)
-        if not isinstance(expected, str) or not re.fullmatch(r'[0-9a-f]{64}', expected):
-            raise ValueError('missing verifier companion digest: ' + field)
-        raw = read_bytes(path.with_name(name), MAX_IDENTITY_BYTES)
-        checked = raw
-        if field == 'report':
-            if observation.get('report_encoding') != 'gzip':
-                raise ValueError('unsupported verifier report encoding')
-            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
-                checked = stream.read(MAX_IDENTITY_REPORT_BYTES + 1)
-            if len(checked) > MAX_IDENTITY_REPORT_BYTES:
-                raise ValueError('verifier source report exceeds retention limit')
-        if hashlib.sha256(checked).hexdigest() != expected:
-            raise ValueError('verifier companion digest differs: ' + field)
-        files.append(dict(name=name, raw=raw, field=field, sha256=hashlib.sha256(raw).hexdigest()))
-    if observation.get('launch') and not path.with_name(path.name.replace('.identical.json', '.provenance.txt')).is_file():
-        raise ValueError('strict verifier column lacks its provenance companion')
-    return files
-
-
-def index_identity(root, paths):
-    """Give retained columns their rows in the record index the verify table
-    reads (verification/records/identity/INDEX.tsv; bindings/mojolearn/
-    _verify_reference.py repository_record_paths reads ONLY listed files,
-    2026-11-21 lane tree-readers). Idempotent; a file that is not
-    column-shaped gets no row. A checkout with no index is given one only when
-    it holds no other identity record, so a lost index is never replaced by a
-    one-row table."""
-    import importlib.util
-    root = Path(root)
-    source = root / 'bindings/mojolearn/_verify_reference.py'
-    if not source.is_file():
-        source = ROOT / 'bindings/mojolearn/_verify_reference.py'
-    spec = importlib.util.spec_from_file_location('_retain_vref', source)
-    v = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(v)
-    base = root / 'verification/records/identity'
-    named = {Path(p).resolve() for p in paths}
-    # "Another identity record" is a column-shaped file the index would list
-    # (`index_row` is not None). A retained column's own JSON companions (its
-    # launch receipt, written beside it first) are not records: counting them
-    # refused every first retention into a checkout with no index
-    # (tools/test_retain_run_summary.py, cpc1-0022).
-    others = (q for q in base.rglob('*.json')
-              if q.resolve() not in named and not any(x.startswith('.admission-preview-') for x in q.parts)
-              and v.index_row(str(root), str(q)) is not None)
-    create = not (root / v.RECORD_INDEX).exists() and next(others, None) is None
-    return v.add_to_index(str(root), [str(p) for p in paths], create=create)
-
-
-def retain_identity(path, repo=None):
-    """Keep the exact column bytes at an immutable path, before table admission."""
-    root = repository(repo)
-    path = Path(path)
-    if not path.name.endswith('.identical.json'):
-        raise ValueError('expected a *.identical.json column')
-    raw = read_bytes(path, MAX_IDENTITY_BYTES)
-    record = json.loads(raw)
-    companions = identity_companions(path, record)
-    sha = hashlib.sha256(raw).hexdigest()
-    target = destination(root, Path('verification/records/identity/retained') / sha / path.name)
-    # Publish the column only after its relative companions are durable here.
-    retained_companions = []
-    for companion in companions:
-        sidecar = target.with_name(companion['name'])
-        immutable_bytes(sidecar, companion['raw'], limit=MAX_IDENTITY_BYTES)
-        retained_companions.append(dict(path=sidecar.relative_to(root).as_posix(),
-            kind=companion['field'], sha256=companion['sha256']))
-    provenance = path.with_name(path.name.replace('.identical.json', '.provenance.txt'))
-    retained_provenance = None
-    if provenance.exists():
-        raw_provenance = read_bytes(provenance)
-        sidecar = target.with_name(target.name.replace('.identical.json', '.provenance.txt'))
-        # A repeated collection may have a fresh dated receipt for identical
-        # column bytes. Preserve both receipts, with only one copy of the column.
-        if sidecar.exists() and read_bytes(sidecar) != raw_provenance:
-            sidecar = target.with_name(hashlib.sha256(raw_provenance).hexdigest() + '.provenance.txt')
-        immutable_bytes(sidecar, raw_provenance)
-        retained_provenance = sidecar.relative_to(root).as_posix()
-    immutable_bytes(target, raw, limit=MAX_IDENTITY_BYTES)
-    index_identity(root, [target])
-    retain('verification', 'identity-' + str(record.get('vendor', 'unknown')),
-           dict(record=target.relative_to(root).as_posix(), sha256=sha,
-                provenance=retained_provenance, companions=retained_companions,
-                original=str(path.resolve()),
-                metadata=pick(record, 'commit vendor mode partial_column parts_omitted')),
-           root)
-    return target
+# The identity-column retention (retain_identity, identity_companions, index_identity, immutable_bytes and the
+# `identity` subcommand) retained the old Python verify's *.identical.json columns into the record index its table
+# builder read (bindings/mojolearn/_verify_reference.py, deleted; at 838ad63a2e). The core verify's columns are
+# admitted by tools/ops/core_verify_admit.py.
 
 
 def main():
@@ -334,13 +218,8 @@ def main():
     verification = sub.add_parser('verification', help='collect existing JSON results without rerunning')
     verification.add_argument('--producer', required=True)
     verification.add_argument('reports', nargs='+', type=Path)
-    identity = sub.add_parser('identity', help='retain exact reference input bytes without admitting them')
-    identity.add_argument('record', type=Path)
     args = parser.parse_args()
-    if args.kind == 'identity':
-        path = try_retain(retain_identity, args.record, repo=args.repo)
-    else:
-        path = try_retain(retain_verification, args.producer, args.reports, repo=args.repo)
+    path = try_retain(retain_verification, args.producer, args.reports, repo=args.repo)
     if path:
         print(path)
     return 0 if path else 1

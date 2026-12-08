@@ -23,13 +23,12 @@
 #              dependencies SMOKE_EXTRAS (pinned: CPU torch with onnx and onnxscript, the `mojolearn-core[torch]`
 #              extra; pandas), added AFTER (a)-(c) so those still run on the core wheel + numpy alone. The
 #              extras are DOWNLOADED in the background from the start of `install` (extras-download.log, its own
-#              SUMMARY line, not a verdict step), in parallel with the install, imports, selftest, lanes and
-#              frames steps, so test-deps only installs local files. anndata and
+#              SUMMARY line, not a verdict step), in parallel with the install, imports and core-verify steps, so
+#              test-deps only installs local files. anndata and
 #              medimage are not added to THIS venv: each extra gets its own venv in the `adapters` step (f).
-#   frames     (e) the Python frames census (tools/ops/python_frames_census.py): the Python that runs inside every
-#              public call, with verify's own fixtures, one process per public class and per CPU lane;
-#              OUT/python-frames/census.tsv and the totals in SUMMARY.txt. Reports; gates nothing (always rc=0)
-#   tests      (d) the pytest files of SOURCE_ROOT/bindings/mojolearn/tests against the installed runtime
+#              (The `frames` step, the Python frames census tools/ops/python_frames_census.py over the old harness's
+#              lanes, is deleted with the old verify; at 838ad63a2e.)
+#   tests     (d) the pytest files of SOURCE_ROOT/bindings/mojolearn/tests against the installed runtime
 #              (tools/run_python_tests.py INSTALLED_BOOTSTRAP), one process per file (one per test for a file
 #              longer than an even share of the pool); GPU and optional-dependency tests skip with their reason
 #              and a file of skips only is listed as `env` (tests/ENV.txt), never as passed
@@ -53,19 +52,17 @@
 # Environment: PYTHON (default python3), SOURCE_ROOT (the checkout whose tests run; default this script's tree),
 # SOURCE_COMMIT (the wheel's commit, for the harness's provenance), VENV (default a fresh mktemp dir),
 # MEMORY_FROM (an earlier OUT: plan each pool from its results.tsv instead of the committed plan), STEPS (default all),
-# CENSUS_STANDS (non-empty: the frames step is skipped with that line; set by the dispatcher's census skip rule),
 # SMOKE_NUMERIC_MODE (identical, the default, or fast: every unit's MOJOLEARN_NUMERIC_MODE; wheel_verify_smoke.py
 # NUMERIC MODE). Under fast (GPU mode, a wheel built with MOJOLEARN_RELEASE_MODES="identical fast") the default STEPS
-# are install,imports,selftest,fast,test-deps,tests: the selftest expects verify's fast refusal (exit 3), the `fast`
+# are install,imports,fast,test-deps,tests: the `fast`
 # step (tools/ops/fast_smoke.py) asks what fast promises (per family with fast kernels one small GPU fit in fast and in
 # identical judged on finite results, shapes and quality within a stated band, never bits; per family without them
-# the by-name refusal; the documented refusals once), the identical-mode lanes are not run, and the tests step runs
+# the by-name refusal; the documented refusals once), the core-verify step is not run, and the tests step runs
 # only the files that ask the fast tier (wheel_verify_smoke.py FAST SMOKE). Under identical nothing changes.
 # GPU MODE (SMOKE_SIDE=gpu; Andrew 2026-11-25: the smoke runs on the GPU side too, cheap and fast, after every build;
 # tools/ops/gpu_smoke_job.sh runs it on the L40S): WHEEL_DIR holds the core wheel and exactly one GPU plugin wheel
 # (mojolearn_nvidia-*.whl or mojolearn_amd-*.whl); `install` installs both and fails unless mojolearn.vendor() is a
-# GPU vendor; `lanes` runs every lane on BOTH sides in its process (a refused GPU side fails the lane as a refused CPU
-# side does; a side a lane declares it does not have reads n/a, never a failure; lanes/SIDES.tsv); every pool's
+# GPU vendor; `core-verify` runs the core verify on the GPU column's library (CORE_TARGET); every pool's
 # workers are the core allocation, and the GPU's memory is planned PER UNIT (wheel_verify_smoke.py GPU MEMORY): each
 # unit's peak device memory is sampled from the driver (nvidia-smi per process; AMD KFD or rocm-smi; Apple not
 # sampled) into results.tsv, a unit starts when its measured peak (x1.2) fits in the device's free memory beside the
@@ -73,7 +70,6 @@
 # wheel_verify_smoke.py GPU_MEM_PER_WORKER_MB, until enough are measured), and a unit that fails with the device's
 # out-of-memory error is rerun once alone at the end of its pool (<pool>/RETRIED.tsv: `retried-alone ok` or failed).
 # The header adds the GPU name, driver and memory and the parallel plan.
-# Default STEPS leave out `frames` (it reports and gates nothing, and the CPU smoke of the same wheel takes it).
 # Same SUMMARY.txt format.
 # Exit 0 only when every step passed.
 set -u
@@ -87,16 +83,14 @@ VENV=${VENV:-$(mktemp -d)/venv}
 SIDE=${SMOKE_SIDE:-cpu}
 case "$SIDE" in cpu|gpu) ;; *) echo "SMOKE_SIDE is cpu or gpu, not $SIDE" >&2; exit 2 ;; esac
 if [ "$SIDE" = gpu ] && [ "${SMOKE_NUMERIC_MODE:-identical}" = fast ]; then
-  # THE FAST SMOKE (lane fast-tier-fix-1): the `fast` cases in place of the identical-mode lanes, which the identical
-  # smoke runs; the tests step runs the files that ask the fast tier (wheel_verify_smoke.py FAST SMOKE)
+  # THE FAST SMOKE (lane fast-tier-fix-1): the `fast` cases in place of the identical-mode core-verify step, which the
+  # identical smoke runs; the tests step runs the files that ask the fast tier (wheel_verify_smoke.py FAST SMOKE)
   STEPS=${STEPS:-install,imports,fast,test-deps,tests}
   GPU_FLAG=--gpu
 elif [ "$SIDE" = gpu ]; then
   STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
   GPU_FLAG=--gpu
 else
-  # (lane verify-in-core: `frames`, the census of Python frames inside the OLD package's calls driven by the old
-  # harness's lanes, is no longer a default step: AGENTS.md "The old Python-only code is not used")
   STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
   GPU_FLAG=
 fi
@@ -218,13 +212,6 @@ if want core-verify; then
 fi
 # shellcheck disable=SC2046,SC2086
 want fast && $HELPER fast --python "$VPY" --out "$OUT" $GPU_FLAG $(mem fast)
-# CENSUS_STANDS (tools/ops/verify_smoke_dispatch.py's skip rule): nothing the census reads changed since the last
-# census of this branch, so the step is skipped with one line naming the wheel whose census stands
-if want frames && [ -n "${CENSUS_STANDS:-}" ]; then
-  printf 'frames rc=0 skipped: %s\n' "$(printf '%s' "$CENSUS_STANDS" | tr -d '\n' | cut -c1-400)" >> "$OUT/SUMMARY.txt"
-elif want frames; then
-  $HELPER frames --python "$VPY" --out "$OUT" $(mem python-frames)
-fi
 [ -n "$extras_pid" ] && wait "$extras_pid"
 # shellcheck disable=SC2086
 want test-deps && $HELPER step --out "$OUT" --name test-deps -- "$VPY" -m pip install --disable-pip-version-check \

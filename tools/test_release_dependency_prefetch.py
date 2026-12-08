@@ -14,10 +14,6 @@ import release_requirement_dependencies as deps
 STUBS = {
     # The frozen tree's own analyzers, reduced to what _worker_snapshot imports for these requests.
     "tools/release_reuse.py": "from pathlib import Path\nROOT = Path(__file__).resolve().parents[1]\n",
-    "tools/lane_select.py": ("from pathlib import Path\nROOT = Path(__file__).resolve().parents[1]\n"
-                             "def select(paths, ref=None, backend=None):\n"
-                             "    return dict(lanes=[], selected=[], paths=sorted(paths))\n"
-                             "def _python_closure(paths):\n    return set(paths)\n"),
     "tools/bincache.py": "",
 }
 
@@ -127,7 +123,6 @@ def test_dependent_snapshots_take_one_round_each_and_match_a_sequential_run(repo
     assert sum("round" in line for line in rounds) == 2
     sequential = compute(tmp_path / "sequential")
     assert parallel == sequential
-    assert parallel[1]["selections"]["cpu"]["changed_paths"] == ["data0.txt"]
 
 
 def test_a_failed_prefetch_is_reported_never_rerun(repo, monkeypatch):

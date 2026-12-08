@@ -110,8 +110,10 @@ def validate_producer_receipt(requirement_id, wanted, receipt):
                  ("candidate", "tools/release_incremental_gate.py"),
                  ("source", "tools/public_runtime_inventory.py"),
                  ("compile", "tools/linux_surface_qualification.sh"),
-                 ("runtime", "tools/release_public_runtime_evidence.py"),
-                 ("identity", "tools/record_identity_column.sh")}
+                 ("runtime", "tools/release_public_runtime_evidence.py")}
+    # The identity producer (tools/record_identity_column.sh, read through tools/release_identity_evidence.py) was
+    # the old Python verify's recorder (deleted; at 838ad63a2e); the core verify's columns are admitted by
+    # tools/ops/core_verify_admit.py, outside this ledger's producer adapters.
     import release_ledger_admission as admission
     retained = pair in admission.tools()
     if pair not in supported and not retained:
@@ -137,9 +139,6 @@ def validate_producer_receipt(requirement_id, wanted, receipt):
             actual = producer_payload(requirement_id, wanted, report_path, provenance)
         elif pair[0] == "runtime":
             from release_public_runtime_evidence import producer_payload
-            actual = producer_payload(requirement_id, wanted, report_path, provenance)
-        elif pair[0] == "identity":
-            from release_identity_evidence import producer_payload
             actual = producer_payload(requirement_id, wanted, report_path, provenance)
         else:
             actual = _source_payload(requirement_id, wanted, report_path, provenance)

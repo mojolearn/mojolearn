@@ -8,8 +8,9 @@
     python3 tools/release_plan.py show --json plan.json
 
 `tools/release.py <v> --plan` gathers the facts (the changed paths since the previous release's source
-commit, the per-group compile plan of tools/compile_closures.py, the per-column identity selection of
-tools/identity_columns.py changed-lanes, each gate's and producer's recorded state, the boxes the box
+commit, the per-group compile plan of tools/compile_closures.py, the per-column identity selection (once
+tools/identity_columns.py changed-lanes, deleted with the old Python verify; the core verify runs every lane on
+every column), each gate's and producer's recorded state, the boxes the box
 steps would need) and hands them to `decide`, which applies the DECISION TABLE below and writes
 plan.json. Docs: docs/release/RELEASE_PLAN.md. The plan never launches anything: publication gates on
 the evidence it names, and `gate-boxes` rents nothing when the plan owes no device work.

@@ -10,9 +10,8 @@
 skips it). Builds were lost on 2026-11-15 to defects these catch:
   audits      (efe971044a: every shard compiled, then the pack refused mojolearn/_verify_model.py, a NumPy import not
               in NUMPY_ORACLES) the pack's source-only refusals over the commit's Python exactly as the wheel lays it
-              out: the entries pack_wheel.py takes (python_package_entries, mojolearn_diagnostics.py and
-              tools/verification_repository.py validate_payload, which also refuses verification inputs that are
-              missing or differ from the commit), the platform-math/NumPy/dependency audit of
+              out: the entries pack_wheel.py takes (python_package_entries and mojolearn_diagnostics.py; the old
+              verify's payload check, tools/verification_repository.py, is deleted with it), the platform-math/NumPy/dependency audit of
               bindings/portable_math/wheel.py (audit_tree python_only) and the source/API payload audit
               (tools/wheel_api_audit.py audit, `source_payload_complete`, the refusal pack_wheel raises). Every rule
               is the COMMIT's own file, loaded from an export of the commit; nothing is copied here. Seconds.
@@ -41,7 +40,7 @@ skips it). Builds were lost on 2026-11-15 to defects these catch:
               Then the commit's tools/gil_region_check.py over its bindings/ and providers/ blobs (no PythonObject
               use inside a `with GILReleased` region; lane meta-gil). Single process, seconds.
               Then the commit's tools/sabotage_patches_apply_check.py (every */sabotage/*.patch applies to the commit
-              with git apply --check, no fuzz, and is named by an arm of coverage_sabotage.tsv or a .checks line; the
+              with git apply --check, no fuzz, and is named by an arm of the coverage_sabotage.tsv table or a .checks line; the
               experiments/removed/ permanent record excluded; lane patch-recut).
               Seconds.
   host-parse  REMOVED 2026-11-26 (lane build-reuse-1). It dispatched native-checks.yml suite=host-parse (every
@@ -142,17 +141,14 @@ def load_module(path, name):
 
 def wheel_entries(tree, commit, git_root=ROOT):
     """{wheel member: source file} of every non-binary member the core wheel takes from the commit, by the commit's
-    own packer functions: mojolearn_diagnostics.py, pack_wheel.python_package_entries (the pyproject package list)
-    and verification_repository.validate_payload (verify's inputs: _verify*/_verification*/_identity* modules, the
-    tools/ copies, reference cards, the reference table, the training columns, the CTR models), which refuses an
-    input missing or differing from the commit. Run in a fresh process: it loads the commit's modules by name."""
+    own packer functions: mojolearn_diagnostics.py and pack_wheel.python_package_entries (the pyproject package
+    list). (The old verify's payload, added by tools/verification_repository.py validate_payload, is gone with the
+    old Python verify, at 838ad63a2e.) Run in a fresh process: it loads the commit's modules by name. `commit` and
+    `git_root` are kept for callers."""
     tree = Path(tree)
     pack = load_module(tree / "bindings/linux/pack_wheel.py", "prebuild_pack_wheel")   # puts tree/tools on sys.path
     entries = {"mojolearn_diagnostics.py": tree / "bindings" / "mojolearn_diagnostics.py"}
     entries.update(pack.python_package_entries(tree / "bindings"))
-    sys.path.insert(0, str(tree / "tools"))
-    from verification_repository import validate_payload
-    entries.update(validate_payload(tree, commit, git_root=git_root))
     return entries
 
 

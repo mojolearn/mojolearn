@@ -3877,7 +3877,8 @@ def race_data_sha(ctx, race, box):
         return None
     files = race_data_files(ctx, race)
     if not files and fixture_race(race):
-        return "identity fixture %s (tools/identity_break.py)" % _smoke_inputs().FIXTURE
+        return "identity fixture %s (tools/smoke_inputs.py; the old tools/identity_break.py rule, at 838ad63a2e)" % (
+            _smoke_inputs().FIXTURE)
     if files and _synthetic_on():
         return "synthetic smoke inputs (tools/smoke_inputs.py: %s)" % ", ".join(
             _smoke_inputs()._schema_of(p) for _, p in files)

@@ -73,7 +73,7 @@ from gemm.contract import INT8_MAX_K, LOWBIT_PROFILE_VERSION
 #: conversion byte where it found it. A lane over the conversions alone was
 #: therefore REACHED AND INERT, which is the defect `linalg-eigh` and
 #: `bpe-trainer` each turned out to be; the `lowbit-conversions` lane of
-#: tools/identity_break.py is watched failing under THIS define, and
+#: the old tools/identity_break.py (838ad63a2e) was watched failing under THIS define, and
 #: host_surface.GATE_SABOTAGE_OWN_DEFINES names it for the linalg family so
 #: the CPU identity gate's sabotage set carries it beside the family one.
 #:

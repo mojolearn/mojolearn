@@ -52,19 +52,23 @@ class Plan(unittest.TestCase):
     def test_box_plan_renames_files_and_drops_the_rented_options(self):
         smoke = ["/m/final/mojolearn_core-0.8.37-x.whl", "--expected-source-commit", COMMIT, "--out", "/m/out",
                  "--rent", "--vendor", "hip", "--provider", "auto", "--gpu", "NVIDIA L40S",
-                 "--column", "/m/selection-hip.json",
-                 "--ref-column", "/m/check/metal/column.json", "--ref-column", "/m/check/cpu/column.json",
                  "--plugin", "/m/final/mojolearn_amd-0.8.37-x.whl", "--plugin", "/m/final/mojolearn_nvidia-0.8.37-x.whl"]
         uploads, argv = lqs.box_plan(smoke, "/root/release-smoke/0.8.37/amd")
         rin = "/root/release-smoke/0.8.37/amd/in"
         self.assertEqual(argv, [
             "bash", "tools/release_wheel_smoke.sh", f"{rin}/mojolearn_core-0.8.37-x.whl",
-            "--expected-source-commit", COMMIT, "--vendor", "hip", "--column", f"{rin}/selection-hip.json",
-            "--ref-column", f"{rin}/ref-0-metal-column.json", "--ref-column", f"{rin}/ref-1-cpu-column.json",
+            "--expected-source-commit", COMMIT, "--vendor", "hip",
             "--plugin", f"{rin}/mojolearn_amd-0.8.37-x.whl", "--plugin", f"{rin}/mojolearn_nvidia-0.8.37-x.whl",
             "--local", "--out", "/root/release-smoke/0.8.37/amd/out"])
-        self.assertEqual([str(l) for l, _ in uploads][:2], ["/m/final/mojolearn_core-0.8.37-x.whl", "/m/selection-hip.json"])
-        self.assertEqual(len(uploads), 6)
+        self.assertEqual([str(l) for l, _ in uploads][:2], ["/m/final/mojolearn_core-0.8.37-x.whl",
+                                                            "/m/final/mojolearn_amd-0.8.37-x.whl"])
+        self.assertEqual(len(uploads), 3)
+
+    def test_box_plan_refuses_the_old_column_options(self):
+        # the old harness's column options (deleted in lane verify-in-core): refused before anything is copied
+        for opt in ("--column", "--ref-column", "--cpu-column"):
+            with self.subTest(opt=opt), self.assertRaises(SystemExit):
+                lqs.box_plan(["/m/final/mojolearn_core-0.8.37-x.whl", opt, "/m/x.json"], "/root/r")
 
     def test_lq_line_queues_next_with_no_build(self):
         line = lqs.lq_line("/e/lq/lq", "nv", "main", "rel-0.8.37-nvidia-20261008T000000Z",
@@ -90,8 +94,6 @@ class Run(unittest.TestCase):
         (self.tmp / "lq").write_text(LQ_TEXT)
         self.wheel = self.tmp / "mojolearn_core-0.8.37-x.whl"
         self.wheel.write_bytes(b"core")
-        self.sel = self.tmp / "selection-cuda.json"
-        self.sel.write_text("{}")
         self.calls, self.polls = [], 0
         self.result_after = 2
 
@@ -110,8 +112,7 @@ class Run(unittest.TestCase):
             if remote.startswith("sha256sum "):
                 rows = []
                 for path in remote.split()[1:]:
-                    local = self.wheel if path.endswith(".whl") else self.sel
-                    rows.append(f"{hashlib.sha256(local.read_bytes()).hexdigest()}  {path}")
+                    rows.append(f"{hashlib.sha256(self.wheel.read_bytes()).hexdigest()}  {path}")
                 return SimpleNamespace(returncode=0, stdout="\n".join(rows) + "\n", stderr="")
             if "tar czf" in remote:
                 return SimpleNamespace(returncode=0, stdout=tgz({"results.json": b'{"status": "PASSED"}'}), stderr=b"")
@@ -131,7 +132,7 @@ class Run(unittest.TestCase):
         a = lqs.parse(["--box", "nv", "--tag", "rel-0.8.37-nvidia", "--remote-dir", "/root/release-smoke/0.8.37/nvidia",
                        "--out", str(self.tmp / "smoke-linux"), "--state", str(state), "--lq", str(self.tmp / "lq"),
                        "--poll-seconds", "1", "--", str(self.wheel), "--expected-source-commit", COMMIT,
-                       "--out", "/ignored", "--rent", "--gpu", "NVIDIA L40S", "--column", str(self.sel)])
+                       "--out", "/ignored", "--rent", "--gpu", "NVIDIA L40S"])
         return lqs.Runner(a, run=self.fake, sleep=lambda s: None)
 
     def test_upload_queue_poll_fetch(self):

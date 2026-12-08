@@ -10,8 +10,8 @@ import tempfile
 import unittest
 
 sys.argv = [sys.argv[0]]
-# ONE release module per process: a second copy made here rebinds release_identity_wheels.StepFailed to
-# its own class (release.py does at import), so every other file's pytest.raises(release.StepFailed)
+# ONE release module per process: a second copy made here rebinds the shared StepFailed to its own class
+# (release.py did so at import for the old release_identity_wheels, deleted; at 838ad63a2e), so every other file's pytest.raises(release.StepFailed)
 # stopped catching the refusals once this file was collected (the full-suite run).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release as rel  # noqa: E402

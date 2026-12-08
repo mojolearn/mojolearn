@@ -15,7 +15,7 @@ unchanged. The host helpers of `gbdt/models/tensor_ctr_value_table.mojo`
 are RESTATED below, because that module imports `max.gpu.host` for its
 device staging entry.
 
-THE CONFIGURATION THIS COVERS, by name (tools/identity_break.py
+THE CONFIGURATION THIS COVERS, by name (the old tools/identity_break.py at 838ad63a2e,
 `gbdt-feature-freq`: `sources=[0, 1]`, `random_state=7`, the defaults
 `learning_rate=0.03`, `l2_leaf_reg=3.0`, on `_coded(X)`). The binding refuses
 by name `sample_weight` (the weighted arm is not measured). A feature whose
@@ -94,7 +94,7 @@ value, so every nonzero leaf moves and every fixture's predictions and model
 move with it.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the gbdt-feature-freq lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the gbdt-feature-freq lane is the measurement.
 """
 from gbdt.options.catboost_options import infinite_score_message
 from std.math import isfinite

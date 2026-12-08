@@ -5,17 +5,17 @@ per-architecture rented smoke"). Releases rent nothing.
 
     python3 tools/release_lq_smoke.py --box nv|amd --tag rel-0.8.37-nvidia \\
         --remote-dir /root/release-smoke/0.8.37/nvidia --out <local out> [--state FILE] \\
-        -- <core wheel> --expected-source-commit <sha> --vendor cuda --column <selection> \\
-           --ref-column <ref> ... --plugin <wheel> --plugin <wheel>
+        -- <core wheel> --expected-source-commit <sha> --vendor cuda --plugin <wheel> --plugin <wheel>
 
 tools/release.py --smoke-via lq launches it detached, as it launched the rented
-smoke, and judges the out directory exactly as before (results.json,
-column-<vendor>.json, diff-ref-<vendor>.txt). In order:
+smoke, and judges the out directory (results.json). --column, --ref-column and
+--cpu-column are refused here as tools/release_wheel_smoke.sh refuses them: they
+ran the old harness's lanes, deleted in lane verify-in-core (2026-12-08); a
+device column is tools/ops/core_verify_column.sh. In order:
 
-1. every local file the smoke names (the core wheel, each --plugin, --column,
-   each --ref-column) is copied to <remote-dir>/in/ on the box (ssh, sha256
-   checked there); the box's earlier out and run directories of this column
-   are removed;
+1. every local file the smoke names (the core wheel, each --plugin) is copied
+   to <remote-dir>/in/ on the box (ssh, sha256 checked there); the box's
+   earlier out and run directories of this column are removed;
 2. `lq add --front <box> CMD <branch> <tag> bash tools/release_wheel_smoke.sh
    <box paths> --local --out <remote-dir>/out BUILDS=none`: next in the box's
    queue, after the running job and ahead of the grid lines; the box tree of
@@ -53,7 +53,9 @@ LQ_DEFAULT = Path(os.environ.get("MOJOLEARN_LQ") or next(
 SSH_OPTS = ["-o", "ConnectTimeout=20", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
             "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4"]
 #: smoke options whose value is a local file the box needs
-FILE_OPTS = ("--plugin", "--column", "--ref-column", "--cpu-column")
+FILE_OPTS = ("--plugin",)
+#: old-harness column options the smoke refuses (tools/release_wheel_smoke.sh); refused before anything is copied
+REFUSED_OPTS = ("--column", "--ref-column", "--cpu-column")
 #: smoke options release.py's rented route passed that mean nothing on a held box
 DROP_FLAGS = ("--rent",)
 DROP_OPTS = ("--gpu", "--provider", "--out", "--ssh")
@@ -88,14 +90,16 @@ def lq_target(lq, box):
 
 def box_plan(smoke_args, remote_dir):
     """(uploads [(local, remote)], box argv) for the smoke's arguments: each
-    local file renamed into <remote_dir>/in (reference columns all share the
-    name column.json, so each gets its index), the rented-route options
+    local file copied into <remote_dir>/in, the rented-route options
     dropped, --local and the box out directory added."""
     rin = f"{remote_dir}/in"
-    uploads, out, i, refs = [], [], 0, 0
+    uploads, out, i = [], [], 0
     wheel_seen = False
     while i < len(smoke_args):
         a = smoke_args[i]
+        if a in REFUSED_OPTS:
+            raise SystemExit(f"lq-smoke: {a} ran the old harness's lanes (deleted in lane verify-in-core); a device "
+                             "column is tools/ops/core_verify_column.sh")
         if a in DROP_FLAGS:
             i += 1
             continue
@@ -104,11 +108,7 @@ def box_plan(smoke_args, remote_dir):
             continue
         if a in FILE_OPTS:
             local = Path(smoke_args[i + 1])
-            if a in ("--ref-column", "--cpu-column"):
-                name = f"ref-{refs}-{local.parent.name or 'column'}-{local.name}"
-                refs += 1
-            else:
-                name = local.name
+            name = local.name
             uploads.append((local, f"{rin}/{name}"))
             out += [a, f"{rin}/{name}"]
             i += 2

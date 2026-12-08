@@ -907,10 +907,9 @@ fi
 
 # THE IDENTITY PAYLOAD (the packaging lane, 2026-09-14; docs/VERIFY.md).
 # `python -m mojolearn verify` needs the one card comparator and
-# mojolearn/reference_cards/; `python -m mojolearn identity` needs
-# tools/identity_break.py, the three training GPU columns the manifest
-# names, and a commit witness (an installed wheel has no git, and
-# identity_break refuses to write a column with an empty commit). All are
+# mojolearn/reference_cards/; the old package also ships the three training
+# GPU columns the manifest names and a commit witness (an installed wheel has
+# no git; the old tools/identity_break.py copy is deleted, at 838ad63a2e). All are
 # COPIES made here of files that live once in git, so the wheel has no
 # second implementation of anything; bindings/.gitignore keeps the copies out
 # of the checkout. The Linux packer (bindings/linux/pack_wheel.py) reads
@@ -921,7 +920,9 @@ cp "$here/tools/identity_trace_diff.py" "$PKG/_identity_trace_diff.py"
 # (lane verify-in-core, 2026-12-08: tools/identity_break.py and tools/identity_lanes/*.py are deleted; verification
 # runs in the core verify only, so no harness copy ships)
 rm -f "$PKG"/_identity_lane_*.py
-python3 "$here/tools/verification_ctr_payload.py" --output "$PKG/verify_reference/ctr_models" || exit 1
+# (the old verify's CTR models, staged by the deleted tools/verification_ctr_payload.py, no longer ship; a stale
+# staged copy is removed)
+rm -rf "$PKG/verify_reference/ctr_models"
 RECORD=$(python3 bindings/mojolearn/host_surface.py --training-gpu-column-record) || exit 1
 mkdir -p "$PKG/identity_columns/$RECORD"
 for col in $(python3 bindings/mojolearn/host_surface.py --training-gpu-columns); do

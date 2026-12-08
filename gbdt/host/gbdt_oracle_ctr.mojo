@@ -17,7 +17,7 @@ symmetric oracle (`gbdt/host/gbdt_oracle.mojo`) for the float grid, the
 binarization and the boosting loop. The two CTR CALCERS are RESTATED below,
 because `gbdt/ctrs/ctr_calcers.mojo` imports `max.gpu.host`.
 
-THE CONFIGURATION THIS COVERS, by name (tools/identity_break.py
+THE CONFIGURATION THIS COVERS, by name (the old tools/identity_break.py at 838ad63a2e,
 `gbdt-categorical-ctr-tables`: 20 depth-6 Logloss trees, `cat_features`
 naming two columns above `one_hot_max_size` and one at it, the legacy
 defaults `random_strength=0`, `bootstrap_type='No'`). The CTR options are
@@ -89,7 +89,7 @@ oracle's (the Newton walker's regularizer), which this fit reaches through
 statistic here (gbdt/checks/sabotage/ctr_ordered_cpu_only.patch).
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the gbdt-categorical-ctr-tables lane is the
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the gbdt-categorical-ctr-tables lane is the
 measurement.
 """
 from gbdt.ctrs.ctr import (

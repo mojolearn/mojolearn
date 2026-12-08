@@ -12,10 +12,9 @@ A converted door (bindings/py_keys.mojo) writes
     var operation = classical_operation_leaf(request[1])     var operation = String(py=request[1])
     def owner(model, operation: Int, ...)                    def owner(model, operation: String, ...)
 
-The tools that read Mojo SOURCE to learn what a door reaches (tools/lane_select.py: the dispatcher's
-branches per lane and the entry names a branch calls; tools/verify_coverage_audit.py: the entries an
-operation's branch names; tools/native_caller_audit.py: dispatch arms and their callers) read the right-hand
-column. `plain(path, text)` gives them that column back, line for line (no line is added or removed), so a
+The tools that read Mojo SOURCE to learn what a door reaches read the right-hand column (the old readers
+tools/lane_select.py, tools/verify_coverage_audit.py and tools/native_caller_audit.py are deleted; the first two
+are at 838ad63a2e). `plain(path, text)` gives them that column back, line for line (no line is added or removed), so a
 conversion changes no lane's closure, no branch's entries and no audit's arms, and the tools hold ONE
 notion of a door's text. It is a reading aid for analysis only: nothing compiles the plain form.
 

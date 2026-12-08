@@ -201,9 +201,6 @@ def test_the_test_closure_walks_static_helpers_and_ancestors(tmp_path):
     put(tmp_path / "test_a.py", "from mojolearn.tests import _helpers\nimport mojolearn\n")
     files, unresolved = units.test_closure(tmp_path, "test_a.py")
     assert set(files) == {"test_a.py", "_helpers.py", "conftest.py"} and not unresolved
-    assert units._package_imports(tmp_path / "test_a.py") == ["mojolearn"]
-    listing = ["bindings/mojolearn/__init__.py", "bindings/mojolearn/a/__init__.py", "bindings/mojolearn/a/b.py"]
-    assert units.package_seeds(["mojolearn.a.b", "mojolearn.Klass"], listing) == listing
 
 
 # ---------------------------------------------------------------- budgets in the qualifier

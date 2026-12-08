@@ -672,7 +672,7 @@ def xseq_run_rnn_predict_options(entry: XseqNeuralEntry, req: XseqRnnPredictRequ
 # SABOTAGE ARMS (lane rnn-review-fixes, 2026-11-25; tools/identity_lanes/coverage_sabotage.tsv). Each, forced on,
 # restores one defect of before on ONE side, the device route's fit (`_DEVICE`) or the host route's (`_HOST`, an
 # explicit device="cpu"); the side is the boundary's route (bindings/xseq_neural_native_door.mojo). The verify lane
-# sequence-rnn-padding-labels (tools/identity_lanes/rnn_parity.py) must MOVE or REFUSE on that side under each.
+# sequence-rnn-padding-labels (the old tools/identity_lanes/rnn_parity.py, deleted; at 838ad63a2e) must MOVE or REFUSE on that side under each.
 # LENGTHS: fit admits `lengths` only after the class histogram read them (that side's admission is skipped and the
 # histogram's own check is compiled out). PADDING: the sequence target's classes are discovered over every step,
 # padded ones included, and a padding label of a validation or partial_fit target is refused as unknown.

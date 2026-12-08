@@ -14,7 +14,7 @@ optimizer's step counts: a dropout's key and a scan's key under Program.fit are 
 (autograd/program_runtime.mojo `step`), and the source's plan is a pure function of (seed, epoch); so the saved
 counts and position reproduce every later mask and batch.
 
-This replaces the manual dance of the composed tagger (tools/identity_lanes/nn_composed.py): `Program.save`, then
+This replaces the manual dance of the composed tagger (the old tools/identity_lanes/nn_composed.py, deleted; at 838ad63a2e): `Program.save`, then
 `optimizer_state_dict` with every moment read back, then `load_program`, a parameter-handle remap, the groups
 rebuilt by hand and `load_optimizer_state_dict`.
 

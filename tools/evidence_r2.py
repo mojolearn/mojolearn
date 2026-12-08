@@ -38,7 +38,7 @@ wheels, .so files, logs, raw f32/i32 dumps, copied environments. They are
 reproducible outputs, not testimony, and they are not kept.
 
 THE RULE THIS ENCODES: if deleting it would weaken a claim in the
-verification matrix (tools/verify_surface_index.py) or a recipe in
+verification (the core verify's lanes, core/schema/verify_lanes*.json) or a recipe in
 docs/VERIFY_EXTERNALLY.md, it stays in git. Otherwise it is not kept.
 
 """
@@ -52,7 +52,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 PREFIX = "evidence/v1"
 
-#: Kept in git whatever their size: these ARE the claim.
+#: Kept in git whatever their size: these ARE the claim (directory names of recorded evidence; the old tools of
+#: those names are deleted, at 838ad63a2e, and their records stay).
 KEEP = ("identity_break", "verify_reference")
 #: Regenerable outputs. Large, and no recipe reads them.
 BULK_SUFFIX = (".so", ".pyc", ".log", ".f32", ".i32", ".whl", ".card", ".a", ".dylib")

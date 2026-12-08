@@ -3,9 +3,10 @@
 
 This is source analysis, never compilation or runtime evidence. Compilation
 uses release_reuse's existing binding identities, including filtered builder
-views. Identity uses lane_select's actual dependency closures. Its named-edit
-selector can also prove that a changed shared source file leaves a lane alone;
-that proof preserves the original execution receipt and tested revision.
+views. Identity is the core verify, which runs every lane on every column: a
+lane's inputs are the core verify's sources and the whole library, and every
+lane is selected by any change (the old per-lane selector, tools/lane_select.py,
+is deleted; at 838ad63a2e).
 
 Configuration under ``dependency_context`` accepts ``apple_toolchain`` (the
 recorded build host toolchain), ``compiler_sha256`` keyed by execution target,
@@ -85,44 +86,76 @@ def frozen_bindings(rr, target, modes=("identical",)):
     return [binding for binding in rr.bindings(target) if binding.tier in wanted]
 
 
+#: THE CORE VERIFY'S SOURCES (lane verify-in-core, 2026-12-08): the core verify (core/core_verify.mojo and the
+#: core/verify_*.mojo it is built from) and its lane table sources. The old per-lane selection (tools/lane_select.py,
+#: tools/lane_applicability.py, tools/verify_lanes.py, tools/identity_break.py and tools/identity_lanes/*.py; deleted,
+#: at 838ad63a2e) is gone: the core verify runs EVERY lane on every column, so a lane's inputs are the whole core
+#: verify and the whole library, and a change to either reaches every lane.
+CORE_VERIFY_TABLE = "core/schema/verify_lanes.json"
+CORE_VERIFY_FRAGMENTS = "core/schema/verify_lanes.d"
+CORE_VERIFY_COLUMNS = ("apple", "nvidia", "amd", "cpu")
+
+
+def _core_verify_sources(root):
+    """Repository-relative paths of the core verify and its lane table, as they exist in ``root``."""
+    root = Path(root)
+    paths = [str(p.relative_to(root)) for p in sorted((root / "core").glob("core_verify*.mojo"))]
+    paths += [str(p.relative_to(root)) for p in sorted((root / "core").glob("verify_*.mojo"))]
+    paths += [CORE_VERIFY_TABLE]
+    paths += [str(p.relative_to(root)) for p in sorted((root / CORE_VERIFY_FRAGMENTS).glob("*.json"))]
+    return sorted(set(paths))
+
+
+def _core_verify_lanes(root):
+    """Every lane name of the core verify's table (core/schema/verify_lanes.json + verify_lanes.d/*.json)."""
+    root = Path(root)
+    lanes = set()
+    for path in [root / CORE_VERIFY_TABLE] + sorted((root / CORE_VERIFY_FRAGMENTS).glob("*.json")):
+        if path.is_file():
+            for entry in json.loads(path.read_text()).get("lanes") or []:
+                if isinstance(entry, dict) and entry.get("lane"):
+                    lanes.add(str(entry["lane"]))
+    return sorted(lanes)
+
+
+def _host_surface(root):
+    """The frozen tree's binding manifest module (bindings/mojolearn/host_surface.py), which loader_routes reads."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mojolearn_host_surface",
+                                                  str(Path(root) / "bindings" / "mojolearn" / "host_surface.py"))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _worker_snapshot(root, request):
     # Import the requested revision's tools, never another checkout's modules.
     root = Path(root).resolve()
     own_tools = str(Path(__file__).resolve().parent)
     sys.path[:] = [str(root / "tools")] + [p for p in sys.path if p not in (own_tools, "")]
-    for name in ("release_reuse.py", "lane_select.py", "bincache.py"):
+    for name in ("release_reuse.py",):
         if not (root / "tools" / name).is_file():
             raise ValueError("frozen dependency tool missing: " + name)
     import release_reuse as rr
-    import lane_select as ls
-    import bincache
-    if Path(rr.ROOT).resolve() != root or Path(ls.ROOT).resolve() != root:
+    if Path(rr.ROOT).resolve() != root:
         raise ValueError("dependency tools do not belong to the frozen revision")
     config = request.get("configuration", {})
     context = config.get("dependency_context", {})
     result = dict(schema=SCHEMA, revision=_git(root, "rev-parse", "HEAD"))
     facts = rr.tree_facts(root) if request.get("compile") or request.get("lanes") else None
     result["bindings"] = []
+    all_lanes = _core_verify_lanes(root) if (request.get("identity_scope") or request.get("lanes")
+                                             or request.get("base_revision")) else []
+    verify_sources = _core_verify_sources(root)
     if request.get("identity_scope") or request.get("lanes"):
-        import lane_applicability as applicability
-        import verify_lanes
-        columns = {vendor: verify_lanes.PASS_COLUMN[backend] for vendor, backend in
-                   (("apple", "metal"), ("nvidia", "cuda"), ("amd", "hip"), ("cpu", "cpu"))}
-        scoped = {}
-        for lane, scope in applicability.scopes().items():
-            applicable = {vendor: scope.applicable(column) for vendor, column in columns.items()}
-            scoped[lane] = dict(kind=scope.kind, claim_devices=scope.claim_devices,
-                oracle=scope.oracle, anchor=scope.anchor,
-                required_columns=[v for v in ("apple", "nvidia", "amd", "cpu") if applicable[v][0]],
-                excluded={v: reason for v, (ok, reason) in applicable.items() if not ok},
-                # No multi-GPU release row since multi-GPU verification was retired
-                # (owner, 2026-10-31); no registered lane claims two devices.
-                separate_requirements=[])
-        paths = ["tools/lane_applicability.py", "tools/lane_select.py", "tools/verify_lanes.py",
-                 "tools/identity_break.py", "bindings/mojolearn/host_surface.py"]
-        paths += [str(p.relative_to(root)) for p in (root / "tools/identity_lanes").glob("*.py")]
+        # Every lane on every column (the core verify): no lane is excluded from a column.
+        scoped = {lane: dict(kind="single-device", claim_devices=1, oracle=None, anchor=None,
+                             required_columns=list(CORE_VERIFY_COLUMNS), excluded={},
+                             separate_requirements=[]) for lane in all_lanes}
         proof = dict(schema="mojolearn.release-identity-applicability.v1", source_revision=result["revision"],
-                     columns=columns, lanes=scoped, sources={p: _file_hash(root, p) for p in sorted(paths)})
+                     columns={v: v for v in CORE_VERIFY_COLUMNS}, lanes=scoped,
+                     sources={p: _file_hash(root, p) for p in verify_sources})
         proof["digest"] = digest(proof)
         result["identity_scope"] = proof
     if facts:
@@ -147,34 +180,29 @@ def _worker_snapshot(root, request):
     # "adapters" and the compile-<vendor>/adapters/<arch> rows) went with it; code recoverable at 7cdd03cf00.
     # Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
     if request.get("lanes"):
-        sources, reasons = ls.lane_sources()
-        result["loader_routes"] = loader_routes(root, ls.host_surface())
-        result["lanes"] = {lane: dict(sources={p: _file_hash(root, p) for p in sorted(paths)},
-            bindings=reasons[lane].get("bindings", []),
-            precision_limitations=reasons[lane].get("precision_limitations", []))
-            for lane, paths in sources.items()}
+        result["loader_routes"] = loader_routes(root, _host_surface(root))
+        # Each lane's inputs are the whole core verify and the whole library (`whole_library`: every binding of
+        # the vendor's target, _binding_context); no per-lane closure is derived.
+        sources = {p: _file_hash(root, p) for p in verify_sources}
+        result["lanes"] = {lane: dict(sources=dict(sources), bindings=[], whole_library=True,
+                                      precision_limitations=[]) for lane in all_lanes}
     if request.get("base_revision"):
         base = _revision(root, request["base_revision"])
         paths = _git(root, "diff", "--name-only", "--no-renames", base, "HEAD", "--").splitlines()
         result["selections"] = {}
-        # The registry/graph is derived from the NEW frozen tree, so a new file
-        # or import edge cannot be hidden by the old snapshot's path listing.
+        # No lane selector: the core verify runs every lane, so every lane is selected for every vendor.
         for vendor in request.get("vendors", ["cpu", "apple", "nvidia", "amd"]):
-            # For CPU a missing platform choice must not inherit this analysis
-            # host's platform and dismiss changes for the actual runtime host.
-            backend = None if vendor == "cpu" else VENDORS[vendor]
-            selected = ls.select(paths, ref=base, backend=backend)
-            result["selections"][vendor] = dict(selected, base_revision=base,
-                source_revision=result["revision"], changed_paths=paths,
-                selector_sources={p: _file_hash(root, p) for p in
-                    ("tools/lane_select.py", "tools/bincache.py", "tools/identity_break.py")})
+            result["selections"][vendor] = dict(lanes=list(all_lanes), unattributed=[], precision_limitations=[],
+                base_revision=base, source_revision=result["revision"], changed_paths=paths,
+                selector_sources={p: _file_hash(root, p) for p in verify_sources})
     if request.get("reference_closures"):
-        result["reference_closures"] = _reference_closures(root, ls, request["reference_closures"])
+        raise ValueError("reference_closures belonged to the old identity table's recorder (tools/lane_select.py, "
+                         "deleted; at 838ad63a2e); the core verify runs every lane on every column")
     # Exact recipe/harness bytes are collected in the frozen tree as well.
     extra = request.get("extra_paths", [])
     result["extra_sources"] = {p: _file_hash(root, p) for p in extra}
-    result["extra_closures"] = {p: {rel: _file_hash(root, rel) for rel in sorted(ls._python_closure([p]))}
-                               for p in extra if p.endswith(".py")}
+    # A recipe's own bytes stand for its closure (the old Python import closure came from tools/lane_select.py).
+    result["extra_closures"] = {p: {p: _file_hash(root, p)} for p in extra if p.endswith(".py")}
     if request.get("recipes"):
         import re
         index = root / RECIPE_INDEX
@@ -188,48 +216,9 @@ def _worker_snapshot(root, request):
     return result
 
 
-REFERENCE_SCHEMA = "mojolearn.release-identity-reference-closures.v1"
-
-
-def reference_key(base, backend):
-    """The key of one (base revision, column backend) selection in a snapshot's ``reference_closures``."""
-    return base + "|" + (backend or "any")
-
-
-def _reference_closures(root, ls, spec):
-    """THE RECORDER'S CLOSURE COMPARISON, AT THE FREEZE (lane ledger-trusts-reference, 2026-11-04).
-
-    For each requested (base revision, backend, lanes): the lanes among ``lanes`` whose source closure
-    changed between the base and this frozen tree, decided by the frozen ``tools/lane_select.py`` exactly
-    as ``tools/identity_columns.py changed-lanes`` / ``reuse-check`` decide REUSED vs RECORD
-    (``changed_paths(base)``, ``select(..., backend, stop_when=lanes)``). A lane absent from
-    ``selected`` with no ``unattributed`` path has an unchanged closure. Precision limitations are not
-    a separate verdict: they only ever describe a lane the selection already holds.
-
-    Also returns the frozen harness facts the admitted table is judged against (its sha256, fixtures,
-    lane revisions and registry), read from the same frozen tree."""
-    h = ls.identity_break()
-    harness = dict(sha256=_file_hash(root, "tools/identity_break.py"), fixtures=sorted(h.FIXTURES),
-                   lane_revisions=dict(getattr(h, "LANE_REVISIONS", {}) or {}), lanes=sorted(h.LANES))
-    selections = {}
-    sources = None
-    for base, backend, lanes in spec.get("bases", []):
-        if sources is None:
-            sources, _ = ls.lane_sources()
-        base = _revision(root, base)
-        wanted = set(lanes)
-        paths = list(ls.changed_paths(base))
-        sel = ls.select(paths, ref=base, sources=sources, backend=backend, stop_when=wanted)
-        selected = sorted(wanted & set(sel["lanes"]))
-        by_path = sel.get("by_path", {})
-        selections[reference_key(base, backend)] = dict(
-            base_revision=base, backend=backend, changed_paths=len(paths), selected=selected,
-            lane_paths={lane: sorted(p for p, hit in by_path.items() if lane in hit) for lane in selected},
-            unattributed=sorted(sel.get("unattributed", [])), stopped_early=bool(sel.get("stopped_early")))
-    return dict(schema=REFERENCE_SCHEMA, harness=harness, selections=selections,
-                selector_sources={p: _file_hash(root, p) for p in
-                                  ("tools/lane_select.py", "tools/bincache.py", "tools/identity_break.py",
-                                   "tools/identity_columns.py")})
+# Removed: the recorder's closure comparison (reference_closures, reference_key, REFERENCE_SCHEMA; lane
+# ledger-trusts-reference, 2026-11-04) asked tools/lane_select.py which lanes of the old identity table a change
+# touched; it is removed with that table (code at 838ad63a2e). The core verify runs every lane on every column.
 
 
 #: TOOLING AFTER A FREEZE (lane ledger-trusts-reference, 2026-11-04). Tracked paths whose bytes cannot
@@ -238,11 +227,12 @@ def _reference_closures(root, ls, spec):
 #: in tools/release.py); the frozen view then takes their bytes from the frozen commit's Git objects, so
 #: the analysis is still exactly the frozen tree, and the source checkout is not refused for them.
 #: Everything else (bindings/, core/ and every kernel tree, bindings/mojolearn, packaging/, bench/ evidence,
-#: pixi and build files) is still byte-checked against the frozen commit. The identity harness inside
-#: tools/ decides fixtures and so evidence: it stays checked.
+#: pixi and build files) is still byte-checked against the frozen commit. The fault and sabotage arm tables
+#: inside tools/identity_lanes/ decide evidence: they stay checked (the old harness, tools/identity_break.py, is
+#: deleted; the core verify's lanes and fixtures are under core/).
 TOOLING_PREFIXES = ("tools/", "docs/", "docs-site/", ".github/", "experiments/")
 TOOLING_FILES = frozenset(("CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "README.md"))
-EVIDENCE_TOOLING = ("tools/identity_break.py", "tools/identity_lanes/")
+EVIDENCE_TOOLING = ("tools/identity_lanes/",)
 
 
 def tooling_only(path):
@@ -971,6 +961,10 @@ def _binding_context(snapshot, vendor, lane, context):
         if target not in ("osx-arm64", "linux-64"):
             missing.append("dependency_context.cpu_target is required")
     declared = set(lane["bindings"])
+    if lane.get("whole_library"):
+        # A core verify lane reaches the whole library: every binding of this vendor's target (and host).
+        declared = {b["name"] for b in snapshot["bindings"] if b["target"] == target
+                    and (b["vendor"] == VENDORS[vendor] or b["tier"] == "host")}
     routes = snapshot.get("loader_routes", {})
     exclusions = routes.get("mode_exclusions", {}).get("identical", {})
     omitted = {name: exclusions[name] for name in declared if name in exclusions}
@@ -1324,7 +1318,8 @@ VERSION_PATH = "bindings/mojolearn/_version.py"
 # Reviewed 2026-11-01 (orchestrator): __version__ reaches the sequential binding context only as
 # context["version"], written into the model-verify sidecar's install record next to the platform
 # (bindings/sequential_checkpoint_door.mojo:59); no fitted or predicted value reads it.
-VERSION_LABEL_ANCHORS = {'bindings/mojolearn/_x_sequence_model.py': 'b09cd035b7fa4a326487698e5f1bb39d7dca4a1a12f4a47e2550c82603415b07', 'bindings/sequential_checkpoint_door.mojo': 'c6ee2b88d4351713378afea4395cdc6dfe9edf7e385e6ad74617ffde68a0e0bf', 'tools/identity_lanes/coverage.py': 'db8d3ae94a2a635cb169d97dfd1267267f4a830afe5cae5e53047ff67a4e191d'}
+VERSION_LABEL_ANCHORS = {'bindings/mojolearn/_x_sequence_model.py': 'b09cd035b7fa4a326487698e5f1bb39d7dca4a1a12f4a47e2550c82603415b07', 'bindings/sequential_checkpoint_door.mojo': 'c6ee2b88d4351713378afea4395cdc6dfe9edf7e385e6ad74617ffde68a0e0bf'}
+# (tools/identity_lanes/coverage.py, the third reviewed consumer, is deleted with the old verify; at 838ad63a2e.)
 VERSION_LABEL_LANES = frozenset("""public-theta-variants sequence-adamax sequence-croston
 sequence-ets sequence-export-roundtrip sequence-garch sequence-gru sequence-lion
 sequence-lr-schedulers sequence-lstm sequence-mlp sequence-nadam sequence-prophet
@@ -1353,8 +1348,8 @@ def _version_literal_view(data):
 
 
 def version_literal_unconsumed(read_old, read_new):
-    """THE RELEASE-LABEL RULE, shared by the ledger (`version_label_proof`) and
-    tools/lane_select.py: True when `bindings/mojolearn/_version.py` differs
+    """THE RELEASE-LABEL RULE of the ledger (`version_label_proof`; the old
+    tools/lane_select.py shared it, deleted): True when `bindings/mojolearn/_version.py` differs
     only in its `__version__` literal (`_version_literal_view`) and every
     reviewed consumer of that literal (`VERSION_LABEL_ANCHORS`) has its
     reviewed bytes on both sides. `read_old(path)` / `read_new(path)` return
@@ -1457,9 +1452,10 @@ def equivalence_proofs(root, old_manifest, new_manifest, *, log_dir=None, retain
         # hashes of the builders its bindings ran (`builders`) and the loader
         # route sources (`loader_routes.sources`). A difference that is ONLY in
         # those hashes is a set of changed files, and whether a changed file can
-        # move a lane is tools/lane_select.py's derived, tested answer (the
-        # rootdir-only builder edit, host_surface's named rows, ...), the same
-        # one native sources rest on below. Any other difference stays affected.
+        # move a lane is the snapshot's selection, the same one native sources
+        # rest on below (every lane, since the core verify; the old per-file
+        # answer of tools/lane_select.py is deleted). Any other difference stays
+        # affected.
         moved_files = _file_keyed_difference(a, b) if new.get("kind") == "identity" else None
         if new.get("kind") not in ("identity", "performance") or (a != b and moved_files is None):
             row["reason"] = "execution, coverage, recipe, flags or build inputs changed"

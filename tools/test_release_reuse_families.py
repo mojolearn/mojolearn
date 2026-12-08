@@ -364,7 +364,7 @@ def test_every_python_file_of_this_checkout_has_a_family_and_no_family_file_is_i
     assert f.python("_x_sequence_new.py") == f.python("importers/new.py") == f.python("models/__init__.py") == "shared"
     assert f.python("_surface_new.py") is None                # a new lane fragment must be given its family
     # verification tooling, tests and the version string are not product glue
-    for rel in ("_verify.py", "_verify_light.py", "_verification_catalog.py", "__main__.py", "tests/test_x.py",
+    for rel in ("__main__.py", "tests/test_x.py",
                 "verify_reference/table.json", "_version.py", "ALPHA_API.md"):
         assert f.python(rel) == RF.PY_NOT_GLUE, rel
     assert f.python("_brand_new_module.py") is None           # a new runtime file must be given a family
@@ -547,34 +547,7 @@ def test_a_scaler_edit_no_longer_records_a_lane_that_only_scores_and_a_metrics_e
     assert recorded("linalg") == ["ols", "pca"]
 
 
-# ---------------------------------------------------------------- a lane loads the owners its calls reach
-def test_lane_loads_adds_the_runtime_owners_a_lane_calls_through_the_import_aliases(monkeypatch):
-    import lane_select
-    why = {"kde": dict(bindings=["_mojolearn_x_neighbors", "_mojolearn_tokenizer_host"], declared=[]),
-           "ops": dict(bindings=["_mojolearn", "_mojolearn_tokenizer_host"], declared=[])}
-    calls = {
-        # the density door sits in the trees owner: `trees_native_call` is named, so the owner is loaded
-        "kde": [("bindings/_mojolearn_x_neighbors.mojo", True, (), frozenset({"bindings/_mojolearn_x_neighbors.mojo"})),
-                ("bindings/_mojolearn_runtime_trees_host.mojo", "narrow", ("trees_native_call",),
-                 frozenset({"bindings/_mojolearn_runtime_trees_host.mojo", "bindings/classical_trees_door.mojo"})),
-                # connected, nothing of it named: the source alone, not a load by call
-                ("bindings/_mojolearn_runtime_linear_host.mojo", "narrow", (),
-                 frozenset({"bindings/_mojolearn_runtime_linear_host.mojo"}))],
-        "ops": [("bindings/_mojolearn_tokenizer_host.mojo", "narrow", ("ops_native_call",),
-                 frozenset({"bindings/_mojolearn_tokenizer_host.mojo"})),
-                ("bindings/_mojolearn_runtime_neural_host.mojo", "narrow", (),
-                 frozenset({"bindings/_mojolearn_runtime_neural_host.mojo", "autograd/tape.mojo"}))],
-    }
-    monkeypatch.setattr(lane_select, "lane_sources", lambda: ({}, why))
-    monkeypatch.setattr(lane_select, "_LANE_SEED_CALLS", calls)
-    assert lane_select.lane_called_bindings() == {
-        "kde": {"_mojolearn_x_neighbors", "_mojolearn_runtime_trees_host"},
-        "ops": {"_mojolearn_tokenizer_host", "_mojolearn_runtime_neural_host"}}
-    loads = RF.lane_loads()
-    assert loads["kde"] == ["_mojolearn_runtime_trees_host", "_mojolearn_tokenizer_host", "_mojolearn_x_neighbors"]
-    lanes, problems = RF.derive(fam(), loads)
-    # the names alone gave kde `cluster` (a trees-owner rebuild would have kept its columns) and ops `shared`
-    assert problems == [] and lanes == {"kde": ["cluster", "trees"], "ops": "neural"}
+# The lane_loads / lane_shared_loads checks over tools/lane_select.py went with it (deleted; at 838ad63a2e).
 
 
 # ---------------------------------------------------------------- shared, per binding (lane selector-shared-1)
@@ -705,30 +678,6 @@ def test_python_rule_digests_are_per_shared_rule():
     assert one[RF.SHARED_PY_UNMATCHED] == two[RF.SHARED_PY_UNMATCHED]
 
 
-def test_lane_shared_loads_names_the_shared_bindings_and_python_rules_a_lane_runs(monkeypatch):
-    import lane_select
-    f = fam()
-    pattern, own = f.python_rule("_backend.py")
-    assert own == "shared"
-    why = {"kde": dict(bindings=["_mojolearn_x_neighbors", "_mojolearn_tokenizer_host"], declared=[]),
-           "stack": dict(bindings=["_mojolearn_svm"], declared=[])}
-    sources = {"kde": {"bindings/mojolearn/_backend.py", "cluster/kmeans.mojo"}, "stack": set()}
-    monkeypatch.setattr(lane_select, "lane_sources", lambda: (sources, why))
-    monkeypatch.setattr(lane_select, "lane_called_bindings", lambda: {"stack": {COMP}})
-    monkeypatch.setattr(lane_select, "import_called_bindings", lambda: {"_mojolearn_runtime_classical_host"})
-    monkeypatch.setattr(lane_select, "package_import_time_closure", lambda: frozenset())
-    got = RF.lane_shared_loads(f)
-    assert got["kde"] == sorted(["_mojolearn_tokenizer_host", "_mojolearn_runtime_classical_host",
-                                 RF.SHARED_PY + pattern])
-    assert got["stack"] == sorted([COMP, "_mojolearn_runtime_classical_host"])
-    assert "DERIVED-SHARED %-44s records    1 of 2 lane(s)" % COMP in "\n".join(RF.derive_shared_table(f, got))
-    # a Python file that is shared's because no rule matches it: the lane's shared loads are not known
-    g = py_fam([("_b.py", "shared")])
-    monkeypatch.setattr(lane_select, "lane_sources", lambda: ({"kde": {"bindings/mojolearn/zzz.py"}}, {"kde": {}}))
-    monkeypatch.setattr(lane_select, "lane_called_bindings", lambda: {})
-    assert RF.lane_shared_loads(g) == {"kde": None}
-
-
 def test_a_kept_lane_rests_on_the_shared_bindings_of_its_set_and_a_shared_owed_lane_does_not_refuse(tmp_path, monkeypatch):
     f = fam(lanes={"svc": "kernel", "gbdt-rmse": "trees"}, shared={"svc": [COMP], "gbdt-rmse": ["_mojolearn"]})
     rows = [row("_mojolearn_gbdt", "BUILD"), row("_mojolearn_svm"), host(COMP), row("_mojolearn")]
@@ -765,41 +714,18 @@ def test_a_kept_lane_rests_on_the_shared_bindings_of_its_set_and_a_shared_owed_l
     assert RF.settle(p, ["svc", "svr", "gbdt-rmse"], f2, source_root=src) == ["svc"]
 
 
-# ---------------------------------------------------------------- the harness is in the decision (audit finding 3)
-HARNESS_TEXT = '''"""A stand-in harness."""
-LANE_REVISIONS = {
-    "svc": "rows-1500-1",
-}
-BATCH_REVISIONS = {}
-
-
-def _batch_decl(spec, *names, revision=None):
-    for n in names:
-        if revision is not None:
-            BATCH_REVISIONS[n] = revision
-
-
-def _shared_helper(x):
-    return x + 1
-
-
-_batch_decl(None, "svr", revision="batch-1")
-_batch_decl(None, "gbdt-rmse")
-'''
-
-
-def harness_world(tmp_path):
-    """A git clone with a harness, whose reference table holds one cell per lane recorded at its first commit."""
+# ---------------------------------------------------------------- the old harness is out of the decision
+# The old harness's owed lanes (harness_revisions, _harness_code, harness_owed over tools/identity_break.py and
+# bindings/mojolearn/_verify*.py) went with the old Python verify (lane verify-in-core; at 838ad63a2e): the core
+# verify runs every lane on every column, so settle owes no lane by harness. harness_lines still renders a given plan.
+def table_world(tmp_path):
+    """A git clone whose reference table holds one cell per lane recorded at its first commit."""
     src = tmp_path / "src"
-    (src / "tools" / "identity_lanes").mkdir(parents=True)
-    (src / "bindings" / "mojolearn").mkdir(parents=True)
+    src.mkdir(parents=True)
     git = lambda *a: subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t", *a],
                                     check=True, capture_output=True, text=True).stdout.strip()
     git("init", "-q")
-    (src / RF.HARNESS).write_text(HARNESS_TEXT)
-    (src / "tools" / "identity_lanes" / "extra.py").write_text("X = 1\n")
-    (src / "bindings" / "mojolearn" / "_verify_all.py").write_text("Y = 1\n")
-    (src / "bindings" / "mojolearn" / "_other.py").write_text("Z = 1\n")
+    (src / "README").write_text("fixture\n")
     git("add", "-A")
     git("commit", "-q", "-m", "one")
     first = git("rev-parse", "HEAD")
@@ -813,66 +739,17 @@ def harness_world(tmp_path):
     return src
 
 
-def test_harness_revisions_are_read_from_the_source_and_refuse_what_is_not_literal(tmp_path):
-    src = harness_world(tmp_path)
-    assert RF.harness_revisions(src) == ({"svc": "rows-1500-1"}, {"svr": "batch-1"}, None)
-    (src / RF.HARNESS).write_text(HARNESS_TEXT + 'LANE_REVISIONS["svr"] = "x"\n')
-    assert "changed by code" in RF.harness_revisions(src)[2]
-    (src / RF.HARNESS).write_text(HARNESS_TEXT + 'NAME = "svr"\n_batch_decl(None, NAME, revision="r")\n')
-    assert "not a string constant" in RF.harness_revisions(src)[2]
-    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace('{\n    "svc": "rows-1500-1",\n}', "dict(svc='r')"))
-    assert "not a literal" in RF.harness_revisions(src)[2]
-    # the lanes fragments are read too
-    (src / RF.HARNESS).write_text(HARNESS_TEXT)
-    (src / "tools" / "identity_lanes" / "extra.py").write_text('_batch_decl(None, "knn", revision="b2")\n')
-    assert RF.harness_revisions(src)[1] == {"svr": "batch-1", "knn": "b2"}
-
-
-def test_harness_code_ignores_comments_docstrings_and_revision_values_only():
-    base = RF._harness_code(HARNESS_TEXT)
-    assert RF._harness_code(HARNESS_TEXT.replace("rows-1500-1", "rows-9").replace("batch-1", "batch-2")
-                            + "# a comment\n") == base
-    assert RF._harness_code(HARNESS_TEXT.replace("A stand-in harness.", "Another docstring.")) == base
-    assert RF._harness_code(HARNESS_TEXT.replace("x + 1", "x + 2")) != base
-    assert RF._harness_code(HARNESS_TEXT + '_batch_decl(None, "new-lane")\n') != base
-
-
-def test_a_lane_records_when_its_fixture_revision_or_the_harness_code_differs_from_its_recorded_cells(tmp_path):
-    f = fam(lanes={"svc": "kernel", "svr": "kernel", "gbdt-rmse": "trees"})
-    lanes = ["svc", "svr", "gbdt-rmse"]
-    src = harness_world(tmp_path)
-    assert RF.harness_owed(lanes, f, source_root=src, workers=1) == dict(all="", lanes={})
+def test_harness_lines_render_a_given_plans_owed_lanes():
     assert RF.harness_lines(dict(all="", lanes={}))[0].startswith("HARNESS ok")
-    # a per-lane revision (the audit's example): that lane, whatever its family's verdict; a comment moves nothing
-    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace("rows-1500-1", "rows-1500-verify-light-20261128-1")
-                                  + "# why the fixture shrank\n")
-    owed = RF.harness_owed(lanes, f, source_root=src, workers=1)
-    assert set(owed["lanes"]) == {"svc"} and "fixture revision changed" in owed["lanes"]["svc"] and not owed["all"]
-    assert "rows-1500-verify-light-20261128-1" in owed["lanes"]["svc"] and "'rows-1500-1'" in owed["lanes"]["svc"]
-    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace("batch-1", "batch-2"))
-    assert set(RF.harness_owed(lanes, f, source_root=src, workers=1)["lanes"]) == {"svr"}
-    # harness code that is not a per-lane revision: every lane whose cells were recorded with the old code
-    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace("x + 1", "x + 2"))
-    owed = RF.harness_owed(lanes, f, source_root=src, workers=1)
-    assert set(owed["lanes"]) == set(lanes) and all("harness code differs" in w for w in owed["lanes"].values())
-    assert RF.HARNESS in owed["lanes"]["svc"]
-    # the verifier modules and the lane fragments are harness; other package files are not
-    (src / RF.HARNESS).write_text(HARNESS_TEXT)
-    (src / "bindings" / "mojolearn" / "_other.py").write_text("Z = 2\n")
-    assert RF.harness_owed(lanes, f, source_root=src, workers=1)["lanes"] == {}
-    (src / "bindings" / "mojolearn" / "_verify_all.py").write_text("Y = 2\n")
-    assert set(RF.harness_owed(lanes, f, source_root=src, workers=1)["lanes"]) == set(lanes)
-    (src / "bindings" / "mojolearn" / "_verify_all.py").write_text("Y = 1\n")
-    # revisions that cannot be read: every lane
-    (src / RF.HARNESS).write_text(HARNESS_TEXT + 'LANE_REVISIONS["svr"] = "x"\n')
-    owed = RF.harness_owed(lanes, f, source_root=src, workers=1)
-    assert owed["all"] and RF.harness_lines(owed)[0].startswith("HARNESS every lane records")
+    assert RF.harness_lines(dict(all="named", lanes={}))[0].startswith("HARNESS every lane records")
+    lines = RF.harness_lines(dict(all="", lanes={"svc": "fixture revision changed: 'a' -> 'b'"}))
+    assert lines == ["HARNESS 1 lane(s) record: fixture revision changed [svc]"]
 
 
-def test_settle_adds_the_lanes_the_harness_owes_and_the_recorders_are_told(tmp_path, monkeypatch):
+def test_settle_owes_no_lane_by_harness(tmp_path, monkeypatch):
     f = fam(lanes={"svc": "kernel", "svr": "kernel", "gbdt-rmse": "trees"})
     lanes = ["svc", "svr", "gbdt-rmse"]
-    src = harness_world(tmp_path)
+    src = table_world(tmp_path)
     rec = src / RF.RECORDS / "d"
     rec.mkdir(parents=True)
     (rec / "f.json").write_text(json.dumps(dict(run=dict(wheels=[dict(name="w.whl", sha256="a" * 64)]))))
@@ -880,21 +757,10 @@ def test_settle_adds_the_lanes_the_harness_owes_and_the_recorders_are_told(tmp_p
                                                                                      for r in rows})
     monkeypatch.setattr(RF, "python_tree", lambda commit, root, py_root: {})
     p = kept_plan()                                     # trees builds, kernel is kept
-    assert RF.settle(p, lanes, f, source_root=src) == ["gbdt-rmse"]
+    assert RF.settle(p, lanes, f, source_root=src) == ["gbdt-rmse"]                 # trees builds, kernel is kept
     assert "harness_owed" not in p["families"]
-    (src / RF.HARNESS).write_text(HARNESS_TEXT.replace("rows-1500-1", "rows-1500-2"))
-    p = kept_plan()
-    assert RF.settle(p, lanes, f, source_root=src) == ["svc", "gbdt-rmse"]         # kernel is still kept; svc records
-    assert not RF.by_name(p["families"])["kernel"]["record"]
-    assert [g for _, g, _ in RF.lane_reasons(p["families"], lanes, f)] == ["harness", "kept", "family"]
-    tokens = RF.record_tokens(p["families"])
-    assert "lane.svc" in tokens and "trees" in tokens
-    assert RF.lanes_to_record(RF.plan_of_tokens(tokens, f), lanes, f) == ["svc", "gbdt-rmse"]
-    assert any(line.strip().startswith("HARNESS 1 lane(s) record: fixture revision changed") for line in RF.render(p["families"]))
-    # unreadable revisions: every lane, and the recorders get `all`
-    (src / RF.HARNESS).write_text(HARNESS_TEXT + 'LANE_REVISIONS["svr"] = "x"\n')
-    p = kept_plan()
-    assert RF.settle(p, lanes, f, source_root=src) == lanes and RF.record_tokens(p["families"]) == ["all"]
+    assert "harness" not in [g for _, g, _ in RF.lane_reasons(p["families"], lanes, f)]
+    assert not [t for t in RF.record_tokens(p["families"]) if t.startswith("lane.")]
 
 
 # ---------------------------------------------------------------- declared lanes (lane post090-verify-split-1)

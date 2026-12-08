@@ -111,7 +111,8 @@ fold could not fail: every histogram here is an integer sum that no order
 moves.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the rf-clf and rf-reg lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lanes are at 838ad63a2e) on the rf-clf and rf-reg lanes is the measurement.
 """
 # TOMBSTONE: MOJOLEARN_TREES_T14 (unmeasured arm) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T14.patch

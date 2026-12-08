@@ -356,7 +356,7 @@ def _transformer():                                       # _mojolearn_transform
 
 
 def _kernel_methods():                                    # _mojolearn_kernel_methods
-    # The identity_break kernel-ridge lane's call at a 32x3 slice: the rbf
+    # The old identity_break kernel-ridge lane's call (deleted; at 838ad63a2e) at a 32x3 slice: the rbf
     # kernel matrix, potrf/potrs and the OP_NN GEMM in predict.
     kr = mojolearn.KernelRidge(alpha=0.1, kernel="rbf", gamma=0.5).fit(xs[:32], xs[:32, 0] * 2.0)
     kp = np.asarray(kr.predict(xs[32:48]))

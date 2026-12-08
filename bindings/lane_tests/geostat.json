@@ -1,6 +1,6 @@
 {
  "_doc": [
-  "DECLARED (lane nf-kriging, 2026-12-01): the lanes of tools/identity_lanes/geostat.py test the geostat family only.",
+  "DECLARED (lane nf-kriging, 2026-12-01): the lanes of the old tools/identity_lanes/geostat.py (deleted; at 838ad63a2e) test the geostat family only.",
   "Their processes load `_mojolearn_geostat_host` (bindings/mojolearn/_geostat_door.py, the same import-time bridges as",
   "the survival door) and, on a GPU, `_mojolearn_geostat`. The Cholesky and the neighbour selection they run are",
   "compiled into the geostat binaries from source (cholesky/host/chol_oracle.mojo, cholesky/checks/potrf.mojo and",

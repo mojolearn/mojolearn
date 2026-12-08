@@ -463,7 +463,7 @@ def test_strict_waits_for_the_smoke_and_stops_on_it(tmp_path, monkeypatch):
             return False, "no gate report"
         if measure is False:
             return True, "PASS job"
-        errors = __import__("release_identity_wheels").measure_smoke_errors(out)
+        errors = R.measure_smoke_errors(out)
         return (False, "; ".join(errors)) if errors else (True, "PASS")
     cmds = []
 
@@ -506,14 +506,12 @@ def test_outlier_lanes_get_their_untimed_sklearn_reference():
                if A.quality_kind(l) == "outlier")
 
 
-def test_the_release_verdict_judges_it_in_both_gate_paths(tmp_path):
-    riw = (ROOT / "tools" / "release_identity_wheels.py").read_text()
-    single = riw[riw.index("def single_gate_ok"):riw.index("def gate_identity_errors")]
-    assert "measure_smoke_errors(output)" in single and "measure = self.strict()" in single
+def test_the_release_verdict_judges_it_in_the_gate_path(tmp_path):
+    # the old tools/release_identity_wheels.py gate path (deleted; at 838ad63a2e) is gone; its helpers are in release.py
     rel = (ROOT / "tools" / "release.py").read_text()
     light = rel[rel.index("    def gate_ok(self, vendor, measure=None):"):rel.index("RUNTIME_GATE_FAILED = ")]
     assert "measure_smoke_errors(output)" in light and "measure = self.strict()" in light
-    import release_identity_wheels as RIW
+    import release as RIW
     assert RIW.measure_smoke_errors(pathlib.Path("/nonexistent")) == ["measuresmoke: " + MS.NO_SUMMARY]
     assert str(RIW.measure_smoke_summary(pathlib.Path("/g"))) == "/g/measuresmoke/" + MS.SUMMARY
     # a gate of an earlier freeze (the smoke's own job) is still read
@@ -766,13 +764,14 @@ def test_a_timed_board_drops_only_the_race_work_and_only_with_its_evidence(tmp_p
 # ------------------------------------------------------------------ the inputs: one fixture set for verify and smoke
 def test_the_smoke_input_map_names_verify_lanes_from_names_only_and_is_committed():
     import bench_board as B
-    import identity_break as I
+    # the core verify's lane names (core/schema/verify_lanes*.json; was the old tools/identity_break.py LANES)
+    verify_lanes = set(MS.verify_lane_index()[0])
     races = MS.plan("nvidia", B)
     got = MS.smoke_inputs(races, B)
     assert set(got) == {r["id"] for r in races}
     for r in races:
         rec = got[r["id"]]
-        assert all(l in I.LANES for l in rec["verify_lanes"])          # never an invented lane
+        assert all(l in verify_lanes for l in rec["verify_lanes"])     # never an invented lane
         if rec["input"] == MS.INPUT_FILE:
             assert rec["files"] and (r["family"] in MS.FILE_LOADER_FAMILIES
                                      or any(f.startswith("corpus/") for f in rec["files"]))
@@ -780,7 +779,7 @@ def test_the_smoke_input_map_names_verify_lanes_from_names_only_and_is_committed
             assert rec["verify_lanes"]
         else:
             assert rec["input"] == MS.INPUT_NONE and not rec["verify_lanes"]
-        if r["lane"] in I.LANES:
+        if r["lane"] in verify_lanes:
             assert rec["verify_lanes"] == [r["lane"]]
     _text, counts = MS.inputs_table()
     assert sum(counts.values()) == len({r["id"] for v in VENDORS for r in MS.plan(v, B)})

@@ -190,8 +190,7 @@ for _name in host_surface.wheel_bindings():
     assert str(getattr(_m, _p + '_column')()) == 'cpu', f'{_name} did not compile as the CPU column'
 print(f'PASS installed host bindings: {len(host_surface.wheel_bindings())} ({", ".join(host_surface.wheel_families())})')
 # THE IDENTITY PAYLOAD from the installed wheel: the comparator and the
-# reference card directory `verify` reads, and the harness, the three
-# columns and the commit witness `identity` reads. `identity --check` runs
+# reference card directory, the three columns and the commit witness. `identity --check` runs
 # no fit; it resolves every file and exits 0 or says which is missing.
 import os, subprocess
 # env=dict(os.environ), never the inherited C environment: loading the Mojo
@@ -199,9 +198,8 @@ import os, subprocess
 # at the C level (os.environ does not see them), and a child that inherits
 # PYTHONEXECUTABLE leaves this venv on Python 3.11 and later.
 subprocess.run([sys.executable, '-m', 'mojolearn', 'identity', '--check'], check=True, env=dict(os.environ))
-from mojolearn import _verify
-_verify.load_differ()
-assert pathlib.Path(_verify.reference_dir()).is_dir(), 'installed wheel has no reference_cards/'
+# (lane verify-in-core, 2026-12-08: mojolearn._verify is deleted; `identity --check` above runs in the core)
+assert (package / 'reference_cards').is_dir(), 'installed wheel has no reference_cards/'
 print('PASS installed identity payload')
 print('Byte LM IDENTICAL native available; numerical training qualification separate')
 PYBYTE

@@ -12,10 +12,10 @@ docs/release/RUNTIME_QUALIFICATION.md is the contract; in short:
   directory was taken on the same device class and either
   - ``wheel-bytes``: the same candidate wheel bytes and the same test closure, or
   - ``closure``: the same unit source closure (test file + its static test helpers + the package
-    Python modules they import, closed over the package's imports by tools/lane_select.py) or a
-    closure whose only differences the shared selector rules call inert (the release
-    ``__version__`` literal, docstring/comment-only edits), and the native modules the unit loaded
-    carry the same bytes in the new wheels, and the same interpreter.
+    Python modules they import) and the native modules the unit loaded carry the same bytes in the
+    new wheels, and the same interpreter. The package-side walk was tools/lane_select.py, deleted
+    with the old Python verify (at 838ad63a2e), so unit_closure is never available
+    (NO_PRODUCT_CLOSURE) and only ``wheel-bytes`` reuse applies.
   ``--redo`` runs every unit.
 * A unit's budget is three times its last measured seconds, at least 120 s (DEFAULT_BUDGET_S with
   no history); the whole-run budget stays the outer cap. That budget is the serial bound: a unit that
@@ -26,13 +26,11 @@ docs/release/RUNTIME_QUALIFICATION.md is the contract; in short:
   correctness records on NVIDIA/AMD, the macOS wheel smoke on Apple), which every gate runs and
   never reuses; ``qualify`` is every unit here, run only when its reuse rule refuses.
 """
-import ast
 import datetime as dt
 import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
 
 UNIT_SCHEMA = "mojolearn.runtime-qualifier-unit.v1"
 PLAN_SCHEMA = "mojolearn.runtime-qualifier-plan.v1"
@@ -48,7 +46,6 @@ MIN_BUDGET_S = 120
 DEFAULT_BUDGET_S = 1800
 PASSING = ("passed", "not-applicable")
 TEST_PREFIX = "bindings/mojolearn/tests/"
-PKG_PREFIX = "bindings/mojolearn/"
 #: the gate's own installed smoke per vendor: always run by the gate step, never reused, never a unit here
 SMOKE = {
     "nvidia": "tools/gate_smoke_box.py release-light-v1 correctness (the eleven installed records)",
@@ -123,96 +120,20 @@ def test_closure(frozen_tests, unit):
     return dict(sorted(proof["closure"].items())), unresolved
 
 
-def _package_imports(path):
-    """The `mojolearn` module names one test-side Python file imports (tests modules excluded)."""
-    try:
-        tree = ast.parse(Path(path).read_text())
-    except (OSError, SyntaxError, UnicodeError):
-        return None
-    names = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
-            names.add(node.module)
-            names.update(node.module + "." + alias.name for alias in node.names)
-    return sorted(n for n in names if (n == "mojolearn" or n.startswith("mojolearn."))
-                  and n != "mojolearn.tests" and not n.startswith("mojolearn.tests."))
+#: Why the package side of a unit's closure is never derived: the walk was tools/lane_select.py _python_closure
+#: (deleted with the old Python verify; at 838ad63a2e). An unknown closure is never reused by closure: the unit runs.
+NO_PRODUCT_CLOSURE = "the package closure walk (tools/lane_select.py) is deleted; the unit is not reused by closure"
 
 
-def package_seeds(names, listing):
-    """Package files for imported module names: the module (or package __init__) and every parent
-    package's __init__ (importing mojolearn.a runs mojolearn/__init__.py first)."""
-    files = set(listing)
-    seeds = {PKG_PREFIX + "__init__.py"} & files
-    for name in names:
-        parts = name.split(".")[1:]
-        for depth in range(len(parts) + 1):
-            base = PKG_PREFIX + "/".join(parts[:depth])
-            for candidate in ((base.rstrip("/") + "/__init__.py"), base + ".py") if depth else ():
-                if candidate in files:
-                    seeds.add(candidate)
-    return sorted(seeds)
-
-
-def product_closure(seeds, lane_select=None):
-    """The package's own whole-file import closure of SEEDS (tools/lane_select.py _python_closure: the
-    same walk, with its backwards subclass/patch edge, every identity lane's Python door uses)."""
-    if lane_select is None:
-        import lane_select
-    return sorted(lane_select._python_closure(seeds))
-
-
-def _blob_ids(git_root, commit, prefix):
-    raw = subprocess.check_output(["git", "-C", str(git_root), "ls-tree", "-r", "-z", commit, "--", prefix])
-    out = {}
-    for row in raw.split(b"\0"):
-        if row:
-            metadata, name = row.split(b"\t", 1)
-            out[name.decode()] = metadata.split()[2].decode()
-    return out
-
-
-def git_blob_id(data):
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
-
-
-def unit_closure(source_root, git_root, source_commit, frozen_tests, unit, *, lane_select=None):
+def unit_closure(source_root, git_root, source_commit, frozen_tests, unit):
     """The unit's source closure at SOURCE_COMMIT: {definition, available, why, tests, product,
-    tests_sha256, product_sha256, sha256}. Unavailable (never reused by closure) when the test walk
-    is unresolved, the selector is not this tree's, or a product file's working bytes differ from the
-    commit."""
+    tests_sha256, product_sha256, sha256}. The test side is walked (test_closure); the package side
+    is not derived (NO_PRODUCT_CLOSURE), so the closure is always unavailable and the unit is reused
+    only under ``wheel-bytes``. SOURCE_ROOT and GIT_ROOT are kept for the callers' signature."""
     tests, unresolved = test_closure(frozen_tests, unit)
-    result = dict(definition=CLOSURE_DEFINITION, source_commit=source_commit, available=True, why=[],
-                  tests=tests, tests_sha256=digest(tests))
-    if unresolved:
-        result.update(available=False, why=["test closure unresolved: " + r for r in unresolved[:5]])
-    if lane_select is None:
-        import lane_select
-    if Path(lane_select.ROOT).resolve() != Path(source_root).resolve():
-        result.update(available=False, why=result["why"] + ["tools/lane_select.py is not the source tree's"])
-        result.update(product={}, product_sha256=None, sha256=None)
-        return result
-    names = set()
-    for rel in tests:
-        if rel.endswith(".py"):
-            found = _package_imports(Path(frozen_tests) / rel)
-            if found is None:
-                result.update(available=False, why=result["why"] + ["cannot parse " + rel])
-                continue
-            names.update(found)
-    listing = lane_select._python_files()
-    files = product_closure(package_seeds(sorted(names), listing), lane_select)
-    blobs = _blob_ids(git_root, source_commit, PKG_PREFIX)
-    product = {}
-    for rel in files:
-        data = (Path(source_root) / rel).read_bytes()
-        if blobs.get(rel) != git_blob_id(data):
-            result.update(available=False, why=result["why"] + ["working bytes differ from the commit: " + rel])
-        product[rel] = sha256_bytes(data)
-    result.update(product=product, product_sha256=digest(product),
-                  sha256=digest(dict(tests=result["tests_sha256"], product=digest(product))))
-    return result
+    why = ["test closure unresolved: " + r for r in unresolved[:5]] + [NO_PRODUCT_CLOSURE]
+    return dict(definition=CLOSURE_DEFINITION, source_commit=source_commit, available=False, why=why,
+                tests=tests, tests_sha256=digest(tests), product={}, product_sha256=None, sha256=None)
 
 
 def natives_of(installed):
@@ -222,28 +143,6 @@ def natives_of(installed):
         if row.get("native"):
             out[member] = row.get("sha256")
     return out
-
-
-def inert_changes(changed, old_commit, lane_select=None):
-    """(inert {path: reason}, live [path]) for product files whose bytes differ from OLD_COMMIT, judged
-    by the selector's shared rules (release_label_only: the release __version__ literal;
-    docstring_only: comments and docstrings). Anything those rules cannot prove stays live."""
-    if lane_select is None:
-        import lane_select
-    inert, live = {}, []
-    for path in changed:
-        reason = None
-        try:
-            reason = lane_select.release_label_only(old_commit, path)
-            if not reason and lane_select.docstring_only(old_commit, path):
-                reason = "docstring/comment-only edit (lane_select.docstring_only)"
-        except (OSError, ValueError, SyntaxError, subprocess.CalledProcessError):
-            reason = None
-        if reason:
-            inert[path] = reason
-        else:
-            live.append(path)
-    return inert, live
 
 
 # ---------------------------------------------------------------- receipts and the store

@@ -42,7 +42,7 @@ out=$tmpdir/_mojolearn_tokenizer_fast.so
 # Intentionally split compiler option lists, consistent with existing builders.
 # compiles the entry build/entry/entry__mojolearn_tokenizer_fast.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_tokenizer_fast.mojo.
 # The entry is named literally on the compile line (not "$entry_file"): tools/bincache.py script_plan reads this line
-# to key the binding cache and the stamps, and tools/lane_map_import_graph.py reads it to reach tokenizer/fast/.
+# to key the binding cache and the stamps.
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $target_flags $link_flags -I . -I bindings \
     build/entry/entry__mojolearn_tokenizer_fast.mojo -o "$out"

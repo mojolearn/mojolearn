@@ -71,8 +71,8 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS:
 
 WHAT IS NOT RESTATED, AND IS REFUSED BY NAME: the WIDE route (DEVIATION 593,
 `n_rows < n_cols`: the transposed single-panel QR, the wide rotation at 64
-sweeps and 1e-6, and the reflectors applied to the basis). No identity_break
-fixture is wide, so it would be unmeasured host code; the host fit raises
+sweeps and 1e-6, and the reflectors applied to the basis). No fixture of the
+old identity_break (838ad63a2e) was wide, so it would be unmeasured host code; the host fit raises
 instead of hashing something the gate never saw.
 
 THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` (read here through
@@ -82,9 +82,10 @@ through the halving tree, a different association for every column with more
 than one live lane, so `R`, and every output after it, moves in its last
 bits.
 
-The restatement is a prediction until measured. The CPU identity gate
-(`tools/identity_break.py --diff <3 GPU columns> <cpu json> --lanes
-pca-full-whiten --require-columns 4`) is the measurement.
+The restatement is a prediction until measured. The CPU column of the
+core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
+the old tools/identity_break.py lane `pca-full-whiten` is at 838ad63a2e) is the
+measurement.
 """
 from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt
 from x_decomp.cells import F32Ptr, svd_rotation_significant

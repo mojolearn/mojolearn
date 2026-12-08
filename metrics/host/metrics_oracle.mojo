@@ -119,7 +119,8 @@ same define also perturbs a VALUE each metric reads:
 `metrics_host_sabotage`.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the metrics lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lane is at 838ad63a2e) on the metrics lane is the measurement.
 """
 from metrics.impl.stats.detail.v_measure_compose import v_measure_from
 from std.math import fma

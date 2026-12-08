@@ -282,8 +282,8 @@ def parse_imports(text):
 
 #: Directory listings exact_source_file reads, keyed by directory, when a
 #: caller that knows the tree does not change under it opts in
-#: (cache_directory_listings; tools/lane_select.py resolves ~10^6 imports over
-#: one tree). None, the default, lists the directory on every call.
+#: (cache_directory_listings; tools/ops/mojo_import_check.py resolves every
+#: import over one tree). None, the default, lists the directory on every call.
 _DIR_NAMES = None
 
 
@@ -2228,7 +2228,7 @@ def cmd_build(argv, environ=None):
         return 2
     plain = [shell, script] + args
     # THE BOX-LOCAL ROUTE (2026-11-04): with no URL map but a hot directory
-    # (tools/box_merged_verify.sh keeps one on the box across jobs), the hot
+    # (a box job keeps one across jobs; the old tools/box_merged_verify.sh, deleted, at 838ad63a2e), the hot
     # directory alone is the cache; MOJOLEARN_BINCACHE_IMAGE names the image.
     hot_only = (not os.path.isfile(map_path) and bool(environ.get("MOJOLEARN_BINCACHE_HOT_DIR"))
                 and environ.get("MOJOLEARN_BINCACHE", "") != "0")

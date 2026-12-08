@@ -159,8 +159,8 @@ def git_commit(default=""):
 
 def cpu_model():
     """`sysctl -n machdep.cpu.brand_string` on macOS; `model name` from
-    /proc/cpuinfo, then lscpu "Model name" on Linux (the recipe of
-    tools/identity_break.py cpu_model)."""
+    /proc/cpuinfo, then lscpu "Model name" on Linux (the recipe of the old
+    tools/identity_break.py cpu_model; deleted, at 838ad63a2e)."""
     try:
         if sys.platform == "darwin":
             out = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True,
@@ -292,7 +292,7 @@ def new_record(kind, column, model, protocol, library):
 
 def write_record(path, record):
     """Written after every arm, so a run cut by a lease keeps what it has
-    (`complete` false), as tools/identity_break.py --json does."""
+    (`complete` false), as the old tools/identity_break.py --json did."""
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(record, fh, indent=1, sort_keys=False)

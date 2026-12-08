@@ -15,7 +15,7 @@ INSTALLED wheel in three arms, each in its own process:
     fault   the multi arm with a fault switched on (below), so the check is shown able to fail
 
 and compares the arms by output digest: sha256 of each named output's raw C-order bytes with its shape and dtype
-(the same definition as `tools/multi_gpu/verify_distributed.py digest`), folded into one short digest per arm. One run per
+(the same definition as the old `tools/multi_gpu/verify_distributed.py digest`, deleted; at 838ad63a2e), folded into one short digest per arm. One run per
 arm; a mismatch is a bug to fix, never a reason to rerun.
 
     MULTIGPU <unit> one=<d> multi=<d> fault=<d> OK|DIFFER|FAIL <reason>
@@ -127,7 +127,7 @@ def token_ids(np, X, batch, length, vocab=256):
 # ---------------------------------------------------------------------------------------------------- RECIPES
 # Each recipe takes (ml, np, fx, devices) and returns [(name, value), ...]: only public estimators, the public
 # multi-GPU entries and their documented attributes. A fresh estimator per arm. Ported from the removed par-* lanes
-# (experiments/removed/MOJOLEARN_PAR_VERIFY.patch, tools/identity_break.py) and from the logical-shard gate's
+# (experiments/removed/MOJOLEARN_PAR_VERIFY.patch, the old tools/identity_break.py at 838ad63a2e) and from the logical-shard gate's
 # recipes; the plain-fit side and the harness helpers of the removed lanes are not carried.
 def _svm(ml, np, fx, devices):
     from mojolearn_capi import parallel_classical as pc

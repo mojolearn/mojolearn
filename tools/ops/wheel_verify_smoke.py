@@ -5,14 +5,8 @@ from a BUILT wheel installed in a venv, run from an empty directory. NOT the ide
 nothing across vendors, records nothing and never replaces the release's one verification.
 
     wheel_verify_smoke.py imports --python PY --out DIR      every public module, one process per module
-    wheel_verify_smoke.py lanes   --python PY --out DIR      every CPU lane of verify's harness, a batch of lanes per
-                                                             process, one record per lane (--lane-batch 1: one
-                                                             process per lane)
     wheel_verify_smoke.py tests   --python PY --out DIR --tests-root bindings/mojolearn/tests
                                                              the Python tests, one process per test file
-    wheel_verify_smoke.py frames  --python PY --out DIR      the Python frames census (tools/ops/python_frames_census.py):
-                                                             the Python that runs inside every public call, one process
-                                                             per public class and per harness lane; REPORTS, GATES NOTHING
     wheel_verify_smoke.py fast    --python PY --out DIR --gpu
                                                              SMOKE_NUMERIC_MODE=fast: what fast promises
                                                              (tools/ops/fast_smoke.py), one process per case
@@ -24,20 +18,12 @@ nothing across vendors, records nothing and never replaces the release's one ver
     wheel_verify_smoke.py step    --out DIR --name N -- CMD  one command, logged, its rc in SUMMARY.txt
     wheel_verify_smoke.py plan    [--gpu]                    the allocation and parallel plan header lines
 
-GPU MODE (--gpu on imports/lanes/tests/plan; tools/ops/wheel_verify_smoke.sh SMOKE_SIDE=gpu; Andrew 2026-11-25: the
-smoke runs on the GPU side too, after every build): the install holds the core wheel and one GPU plugin wheel, and
-every lane runs BOTH sides in its one process (`--side both`, the GPU column to <lane>.gpu.json and the CPU column to
-<lane>.cpu.json, `--require-backend` the installation's own vendor, never cpu). A refused part on EITHER side fails
-the lane, exactly as a refused CPU part does in CPU mode; a side a lane declares it does not have (`_one_sided`,
-registry ONE_SIDED) reads N/A in its record and is never a failure. The worker count is the core allocation; every
-unit holds its own device context, so the GPU's memory is planned per unit (PARALLEL PLAN, GPU MEMORY).
-NO LANE IS HIDDEN: a batch of lanes shares a process (LANE BATCHES, at `batch_argv`), and every lane of a batch
-that did not finish clean (a crash, a timeout, a refusal) is run again ALONE in its own process, so no crash stops
-the others and every failure is attributed to its lane (there is no consecutive-crash stop here, unlike `verify
---all`'s in bindings/mojolearn/_verify_all.py); after the pools every listed lane's record is read back, and a lane
-with no record for a side it should have, no cells, a REFUSED cell, or a cell whose error says "not run after
-interruption" is a failure, whatever its exit code. lanes/SIDES.tsv lists each lane's state per side; the step's
-`lanes rc=` line is written after the lone reruns (the batch pool's own line is `lane-batches rc=`).
+GPU MODE (--gpu on imports/tests/plan; tools/ops/wheel_verify_smoke.sh SMOKE_SIDE=gpu; Andrew 2026-11-25: the
+smoke runs on the GPU side too, after every build): the install holds the core wheel and one GPU plugin wheel. The
+worker count is the core allocation; every unit holds its own device context, so the GPU's memory is planned per unit
+(PARALLEL PLAN, GPU MEMORY). (lane verify-in-core, 2026-12-08: the `lanes` and `frames` pools, which ran the old
+harness's lanes and the old package's verify fixtures, are deleted with them; the smoke's verify is the core verify,
+the shell's core-verify step.)
 
 PARALLEL PLAN (AGENTS.md "parallelize tests and experiments by default"): every pool's units are independent
 processes run across all cores (one worker per core this process may use). The plan input is an earlier run's
@@ -85,9 +71,8 @@ gets one line per crash with its top native frame (gdb) and top Python frame (fa
 diagnostics only: the unit's status stays `crash`.
 
 NUMERIC MODE (SMOKE_NUMERIC_MODE, default identical; lane fast-tier-coexist, 2026-11-29): every unit's process gets
-MOJOLEARN_NUMERIC_MODE=<mode>. `verify` itself makes the identity claim of identical only and refuses a fast process
-with exit 3 (bindings/mojolearn/_verify.py EXIT_REFUSED_FAST); the shell's selftest step expects that refusal under fast
-(`step --expect-rc 3`). The `plan` header names the mode. Under identical nothing here changes.
+MOJOLEARN_NUMERIC_MODE=<mode>. A `step` whose command answers a documented exit under fast takes `--expect-rc N`
+(the old package's selftest step and bindings/mojolearn/_verify.py are deleted). The `plan` header names the mode. Under identical nothing here changes.
 
 FAST SMOKE (SMOKE_NUMERIC_MODE=fast, a GPU wheel built with MOJOLEARN_RELEASE_MODES="identical fast"; lane
 fast-tier-fix-1, 2026-11-29): it asks what `fast` promises and nothing else. The `fast` pool runs
@@ -96,8 +81,7 @@ one small GPU fit and query in fast and in identical on the harness's light fixt
 identical arm's shapes, the fast binary read back and quality within the case's stated band (never on bits); for
 every family without fast kernels the by-name refusal; the documented refusals (device='cpu', a fast model on the
 host, digest_) once each (verify's is the selftest step). <out>/fast/PLAN.json lists the install's fast bindings,
-the cases and the bindings no case covers (also on a SUMMARY.txt line). The identical-mode lanes are NOT run under fast
-(the shell leaves `lanes` out of the fast STEPS: they are covered by the identical smoke), and the tests step runs only
+the cases and the bindings no case covers (also on a SUMMARY.txt line). The tests step runs only
 the test files that ask the fast tier (they name the `needs_fast_tier` marker, bindings/pytest.ini); their
 identical-only tests skip in a fast process by the `needs_identical_process` marker. The pool's committed plan input,
 wheel_verify_smoke_plan/fast.tsv, holds per fit case the measured seconds and peak RSS of the lane on the same fixture
@@ -175,8 +159,6 @@ GPU_SAMPLE_SECONDS = 1.0
 DEVICE_OOM = re.compile(r"CUDA_ERROR_OUT_OF_MEMORY|cudaErrorMemoryAllocation|CUDA out of memory|"
                         r"hipErrorOutOfMemory|hipErrorMemoryAllocation|HIP_ERROR_OUT_OF_MEMORY|HIP out of memory|"
                         r"kIOGPUCommandBufferCallbackErrorOutOfMemory|MTLCommandBufferErrorOutOfMemory")
-#: the harness's error prefix for a cell a stopped sweep never ran (bindings/mojolearn/_verify_all.py)
-NOT_RUN = "not run after interruption"
 #: margin on a measured peak RSS when reserving memory for a unit
 MEM_MARGIN = 1.25
 #: the committed plan inputs (one results.tsv per pool, from the first smoke); --memory-from overrides
@@ -569,15 +551,12 @@ class MemoryGate:
             self.cond.notify_all()
 
 
-def plan_workers(args, name, units, plan_map=None):
+def plan_workers(args, name, units):
     """(workers, plan, host MB available, note, gpu) of one pool. workers: one per core (--jobs overrides). gpu (GPU
     mode, else None): {info, budget (GPU_MEM_SHARE of the device's free MB, None without a GPU tool), default_mb (the
-    reservation of a unit with no measured device peak)}. plan_map: plan -> the plan of these units, when the units
-    are not the plan's own (lane batches)."""
+    reservation of a unit with no measured device peak)}."""
     source = plan_source(args, name)
     plan = load_plan(source) if source else {}
-    if plan_map is not None:
-        plan = plan_map(plan)
     avail = mem_available_mb()
     workers = args.jobs or cores()
     gpu = None
@@ -725,24 +704,19 @@ def crash_trace(uname, argv, out, cwd, env):
 
 
 def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), environment=None, skips=False,
-             check=None, envs=None, plan_map=None, plan_name=None, crash_traces=True, summary_name=None):
+             check=None, envs=None):
     """units: [(unit name, argv)]. Runs the parallel units across the planned workers, then `serial` ones alone.
     envs: {unit: environment} for units that run under their own environment (the adapters step: one per extra and
     side); every other unit runs under ENV.
     environment: {unit: (regex, reason)}; a failing unit whose log matches its regex is status `env`, not failed.
     skips: the units are pytest files run with -rs; a passing file whose every test was skipped is `env`.
     check: check(unit) -> None or a reason; called after a unit that exited ok, a reason turns it `failed` (the
-    lanes pool: a lane whose record is missing a side, or holds a refused or never-run cell).
-    plan_map / plan_name: the plan input of pool `plan_name` (default `name`) mapped to these units (lane batches).
-    crash_traces: rerun a crashed unit under faulthandler and gdb (False for a lane batch: its lanes are rerun alone,
-    and a crashed lane's trace is taken then).
-    summary_name: the pool's SUMMARY.txt line starts `<summary_name> rc=` (default `name`): the lane batches' line is
-    `lane-batches rc=`, and the lanes step's verdict line `lanes rc=` is written after the lone reruns."""
+    fast pool: a case whose record's verdict is not ok or n/a)."""
     environment = dict(environment or {})
     out = Path(args.out) / name
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    workers, plan, avail, note, gpu = plan_workers(args, plan_name or name, list(units), plan_map)
+    workers, plan, avail, note, gpu = plan_workers(args, name, list(units))
     print(f"{name}: {len(units)} unit(s), {len(serial)} serial; {note}", flush=True)
     results = {}
     skipped = {}
@@ -824,9 +798,7 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     wall = time.time() - started
     crashed = [u for u in order if results[u][1] == "crash"]
     tops = {}
-    if crashed and not crash_traces:
-        tops = {u: "not traced: a lane batch; its lanes are rerun alone and traced there" for u in crashed}
-    elif crashed:
+    if crashed:
         with ThreadPoolExecutor(max_workers=max(1, min(workers, len(crashed)))) as pool:
             for u, top in zip(crashed, pool.map(lambda u: crash_trace(u, argv_of[u], args.out, cwd,
                                                                            envs.get(u, env) if envs else env), crashed)):
@@ -850,7 +822,7 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     peaks = [results[u][3] for u in order if results[u][3] is not None]
     busy = sum(results[u][2] for u in order) / wall if wall > 0 else 0.0
     rc = 1 if failed or not order else 0
-    label = summary_name or name
+    label = name
     line = (f"{label} rc={rc} units={len(order)} failed={len(failed)} seconds={wall:.0f} "
             f"avg_busy_workers={busy:.1f} peak_rss_mb_max={max(peaks):.0f} {note} "
             f"results={name}/results.tsv" if peaks else
@@ -931,423 +903,9 @@ def cmd_imports(args):
     return run_pool("imports", units, args, cwd, child_env(), args.timeout, environment=IMPORT_ENVIRONMENT)
 
 
-def lane_files(jdir, lane, gpu):
-    """{side: the lane's record path} of one lane unit: CPU mode one CPU record, GPU mode both sides."""
-    jdir = Path(jdir)
-    if gpu:
-        return {"gpu": jdir / f"{lane}.gpu.json", "cpu": jdir / f"{lane}.cpu.json"}
-    return {"cpu": jdir / f"{lane}.json"}
-
-
-def side_state(path, declared=None, side=None, lane=None, properties=None):
-    """Classify a side from the training verdict and every probe verdict present in its record."""
-    from verify_surface_index import stable_digest
-
-    try:
-        doc = json.loads(Path(path).read_text())
-    except OSError:
-        return "missing", "no record written"
-    except ValueError as exc:
-        return "missing", f"record unreadable: {exc}"
-    cells = doc.get("cells") if isinstance(doc, dict) else None
-    if not isinstance(cells, dict) or not cells:
-        return "missing", "record holds no cells"
-    if lane is not None:
-        if doc.get("complete") is not True:
-            return "invalid", "record did not finish"
-        if doc.get("side") != side or set(cells) != {lane + "/base"}:
-            return "invalid", f"expected the {side} record for {lane}/base"
-        if doc.get("mode") != "identical" or doc.get("repeats") != 1:
-            return "invalid", "expected one identical-mode smoke fit"
-        collected = doc.get("parts_collected")
-        if not isinstance(collected, list) or not all(isinstance(part, str) for part in collected):
-            return "invalid", "invalid collected probe list"
-        if properties is not None and (collected != sorted(properties)
-                                       or doc.get("parts_omitted") != ["batch", "rlpair"]
-                                       or doc.get("partial_column") is not True):
-            return "invalid", "record does not contain the property probes requested from the installed harness"
-    applicable = False
-    na_detail = ""
-    reasons = set()
-    for key, cell in cells.items():
-        if not isinstance(cell, dict) or "verdict" not in cell:
-            return "invalid", f"{key}: missing cell verdict"
-        if declared is not None and not declared.get(side) and cell["verdict"] == "N/A":
-            return "invalid", f"{key}: expected a computed result on the {side} side"
-        error = cell.get("error")
-        if NOT_RUN in str(error):
-            return "not-run", f"{key}: {str(error)[:240]}"
-        for part, verdict in cell.items():
-            if part != "verdict" and not part.endswith("_verdict"):
-                continue
-            if verdict in ("STABLE", "N/A"):
-                field = "hashes" if part == "verdict" else part.removesuffix("_verdict")
-                values = cell.get(field)
-                if not isinstance(values, list) or not values:
-                    return "invalid", f"{key} {part}: missing {field} values"
-                if lane is not None and len(values) != 1:
-                    return "invalid", f"{key} {part}: expected one result"
-                if verdict == "STABLE":
-                    if not stable_digest(cell, "train" if part == "verdict" else field):
-                        return "invalid", f"{key} {part}: invalid or inconsistent digest"
-                    applicable = True
-                else:
-                    if not all(isinstance(v, str) and v.startswith("n/a:") for v in values):
-                        return "invalid", f"{key} {part}: missing N/A reason"
-                    reasons.update(values)
-                    na_detail = values[0][:160]
-                continue
-            if verdict == "REFUSED":
-                detail = cell.get(part.removesuffix("_verdict") + "_error") or cell.get("probe_error") or error
-                return "refused", f"{key} {part}: {str(detail or verdict)[:240]}"
-            if verdict in ("DIVERGENT", "MOVED", "RELOAD-MOVED", "BATCH_MOVED", "RLPAIR_MOVED"):
-                return "divergent", f"{key} {part}: {verdict} {str(cell.get('oracle_errors', ''))[:240]}".rstrip()
-            return "invalid", f"{key} {part}: unexpected verdict {verdict!r}"
-        if cell.get("oracle_errors"):
-            return "divergent", f"{key}: {str(cell['oracle_errors'])[:240]}"
-        for field, detail in cell.items():
-            if (field == "error" or field.endswith("_error")) and detail:
-                return "refused", f"{key} {field}: {str(detail)[:240]}"
-        if lane is not None:
-            for part in ("infer", "model", "batch", *collected):
-                if part + "_verdict" not in cell:
-                    return "invalid", f"{key}: missing {part} verdict"
-    if declared is not None:
-        reason = declared.get(side)
-        if reason and (applicable or reasons != {reason}):
-            return "invalid", f"expected the installed harness to report {reason}"
-        if not reason and not applicable:
-            return "invalid", f"applicable side produced only N/A values: {na_detail}"
-    if not applicable:
-        return "n/a", na_detail
-    return "ok", ""
-
-
-def lane_check(jdir, gpu, declarations=None, properties=None):
-    """The lanes pool's post-check (run_pool check=): a lane fails when any side it should have is not ok or n/a."""
-    def check(lane):
-        bad = []
-        for side, path in lane_files(jdir, lane, gpu).items():
-            state, detail = side_state(path, declarations[lane] if declarations is not None else None,
-                                       side, lane, properties)
-            if state not in ("ok", "n/a"):
-                bad.append(f"{side} side {state}: {detail}")
-        return "; ".join(bad) or None
-    return check
-
-
-def sides_report(out, jdir, lanes, gpu, declarations=None, properties=None):
-    """lanes/SIDES.tsv (lane, side, state, detail) and one SUMMARY.txt line of counts per side: the lanes that never
-    ran on a side are named here as failures, never left out."""
-    rows, counts = [], {}
-    for lane in lanes:
-        for side, path in lane_files(jdir, lane, gpu).items():
-            state, detail = side_state(path, declarations[lane] if declarations is not None else None,
-                                       side, lane, properties)
-            rows.append((lane, side, state, detail))
-            counts.setdefault(side, {}).setdefault(state, 0)
-            counts[side][state] += 1
-    (Path(out) / "lanes" / "SIDES.tsv").write_text("lane\tside\tstate\tdetail\n" + "".join(
-        "\t".join((lane, side, state, detail.replace("\t", " ").replace("\n", " "))) + "\n"
-        for lane, side, state, detail in rows))
-    order = ("ok", "n/a", "refused", "not-run", "missing", "divergent", "invalid")
-    summary(out, "  lanes sides: " + "; ".join(
-        f"{side} " + " ".join(f"{s}={counts[side].get(s, 0)}" for s in order) for side in sorted(counts, reverse=True))
-            + " (lanes/SIDES.tsv)")
-    return rows
-
-
-def lane_argv(python, lane, jdir, gpu, vendor):
-    """One lane unit: the harness on the base fixture, one fit per cell, refusals fail the process. GPU mode: both
-    sides in this one process, --require-backend the installation's vendor (never cpu)."""
-    files = lane_files(jdir, lane, gpu)
-    argv = [python, "-I", "-m", "mojolearn._identity_break", "--lanes", lane, "--fixtures", "base", "--repeats", "1"]
-    if gpu:
-        argv += ["--side", "both", "--require-backend", vendor, "--json", str(files["gpu"]),
-                 "--cpu-json", str(files["cpu"])]
-    else:
-        argv += ["--require-backend", "cpu", "--json", str(files["cpu"])]
-    # REMOVED (lane fast-tier-fix-1, 2026-11-29): `--allow-fast` under SMOKE_NUMERIC_MODE=fast. The lanes are
-    # identical-mode units (their records must read one identical-mode fit, `side_state`), so a fast run of them
-    # could only read `invalid`; the fast smoke asks its own cases (`cmd_fast`) and `cmd_lanes` refuses fast.
-    return argv + ["--fail-on-refused", "--no-batch", "--no-rlpair"]
-
-
-#: LANE BATCHES (lane verify-speed-1, 2026-11-30). The L40S smoke of 79542eaaa0 ran 1,107 lane processes in 14,603
-#: process-seconds; their cells took 1,538. Every lane process paid about LANE_FIXED_SECONDS before and between its
-#: sides whatever it computed (x-huber: 10.2 s for 0.32 s of cells), so the pool now runs a batch of lanes per
-#: process with the harness's `--record-per-lane` (each lane's records exactly as the lane alone writes them), and
-#: reruns ALONE every lane of a batch that did not finish clean (`batch_reruns`), so a crash, a hang or a refusal is
-#: still attributed to its lane by the per-lane form. `--lane-batch 1` (SMOKE_LANE_BATCH=1) is the per-lane form.
-LANE_FIXED_SECONDS = 10.0
-#: a lane's planned seconds above which it runs alone (nlme: 96 s), so no batch carries a long lane's tail
-LANE_ALONE_SECONDS = 60.0
-#: the most lanes one process runs
-LANE_BATCH_MAX = 24
-#: memory reserved per extra lane of a batch beyond its largest member's measured peak (MB). NOT MEASURED: the
-#: batch's peak RSS lands in lanes/results.tsv, and lanes/LANE_SECONDS.tsv keeps the per-lane seconds.
-LANE_BATCH_GROWTH_MB = 256
-#: batches per worker the size aims at, so longest-first scheduling can balance the workers
-LANE_BATCHES_PER_WORKER = 4
-
-
-def batch_argv(python, lanes, jdir, gpu, vendor):
-    """One lane batch: lane_argv's command for every lane in `lanes`, in one process, one record per lane
-    (`--record-per-lane`, `{lane}` in the record paths)."""
-    argv = lane_argv(python, "{lane}", jdir, gpu, vendor)
-    argv[argv.index("--lanes") + 1] = ",".join(lanes)
-    return argv + ["--record-per-lane"]
-
-
-def lane_batch_size(args, lanes, plan, workers, avail):
-    """Lanes per process: --lane-batch when given, else the smallest of LANE_BATCH_MAX, the size that leaves
-    LANE_BATCHES_PER_WORKER batches per worker, and what a worker's share of the available memory holds at the
-    largest measured lane peak plus LANE_BATCH_GROWTH_MB per further lane."""
-    if getattr(args, "lane_batch", 0):
-        return max(1, args.lane_batch)
-    balance = -(-len(lanes) // max(1, workers * LANE_BATCHES_PER_WORKER))
-    peaks = [plan[n][1] for n in lanes if n in plan and plan[n][1]]
-    biggest = max(peaks) * MEM_MARGIN if peaks else float(MEM_PER_WORKER_MB)
-    by_memory = LANE_BATCH_MAX
-    if avail:
-        share = avail * 0.9 / max(1, workers)
-        by_memory = 1 + int(max(0.0, share - biggest) // LANE_BATCH_GROWTH_MB)
-    return max(1, min(LANE_BATCH_MAX, balance, by_memory))
-
-
-def declared_batch_keys(lanes, path=None):
-    """{lane: batch key} for every lane bindings/lane_tests/*.json (or the map's `lane_tests`) DECLARES:
-    `declared:<families>`.
-    Lane post090-verify-split-1 (2026-12-01): a record of several lanes holds the loads of their one process, and
-    tools/release_families.py `check --records` judges each declared lane's record against its own declaration, so a
-    batch holds lanes of one declared set only (`lane_batches` groups by this key), and a declared lane never shares a
-    process with a lane of another set. An undeclared lane keeps its fragment key. A file that cannot be read declares
-    nothing (the batches are what they were)."""
-    declared = {}
-    sources = [Path(path)] if path else [ROOT / "bindings" / "release_families.json"] + sorted(
-        (ROOT / "bindings" / "lane_tests").glob("*.json"))
-    for src in sources:              # the map's own `lane_tests` and bindings/lane_tests/*.json
-        try:
-            doc = json.loads(src.read_text())
-        except (OSError, ValueError):
-            continue
-        declared.update(doc.get("lane_tests") or {} if src.name == "release_families.json" else doc)
-    out = {}
-    for lane, value in declared.items():
-        if lane in lanes and isinstance(value, (str, list)):
-            out[lane] = "declared:" + "+".join(sorted([value] if isinstance(value, str) else value))
-    return out
-
-
-def lane_batches(lanes, families, plan, size, cap_seconds):
-    """[[lane, ...]]: the lanes in family order (a family's lanes share a process, so its bindings load once),
-    registry order within a family; a lane planned above LANE_ALONE_SECONDS alone; a batch closes at `size` lanes
-    or when its planned cell seconds would pass cap_seconds (a third of the unit timeout), and where a declared set
-    begins or ends (`declared_batch_keys`: a batch never mixes a declared lane with a lane of another key)."""
-    order = {n: i for i, n in enumerate(lanes)}
-    first = {}
-    for n in lanes:
-        first.setdefault(families.get(n, ""), order[n])
-    ordered = sorted(lanes, key=lambda n: (first[families.get(n, "")], order[n]))
-    batches, current, seconds = [], [], 0.0
-    for n in ordered:
-        planned = plan.get(n, (LANE_FIXED_SECONDS, None))[0]
-        if planned > LANE_ALONE_SECONDS:
-            batches.append([n])
-            continue
-        work = max(0.5, planned - LANE_FIXED_SECONDS)
-        key, last = families.get(n, ""), families.get(current[-1], "") if current else ""
-        border = current and key != last and (key.startswith("declared:") or last.startswith("declared:"))
-        if current and (len(current) >= size or seconds + work > cap_seconds or border):
-            batches.append(current)
-            current, seconds = [], 0.0
-        current.append(n)
-        seconds += work
-    if current:
-        batches.append(current)
-    return batches
-
-
-def batch_plan(batches, names):
-    """plan -> the plan of the batch units: seconds LANE_FIXED_SECONDS plus each member's planned seconds above it
-    (at least 0.5), host and device peaks the largest member's plus LANE_BATCH_GROWTH_MB per further member; a batch none of whose
-    lanes is measured is left out (unknown units start first)."""
-    def mapped(plan):
-        out = {}
-        for name, members in zip(names, batches):
-            known = [plan[n] for n in members if n in plan]
-            if not known:
-                continue
-            seconds = LANE_FIXED_SECONDS + sum(max(0.5, row[0] - LANE_FIXED_SECONDS) for row in known)
-            grow = LANE_BATCH_GROWTH_MB * (len(members) - 1)
-            peaks = [row[1] for row in known if len(row) > 1 and row[1]]
-            gpu_peaks = [row[2] for row in known if len(row) > 2 and row[2]]
-            # host and device peaks alike: the largest member's plus the growth allowance per further member
-            out[name] = (seconds, (max(peaks) + grow) if peaks else None,
-                         (max(gpu_peaks) + grow) if gpu_peaks else None)
-        return out
-    return mapped
-
-
-def batch_reruns(out, jdir, batches, names, gpu, declarations, properties):
-    """{lane: its batch check's reason, or None} to run alone after the batch pool: in every batch whose unit was not
-    `ok`, each lane whose record
-    does not read ok or n/a on every side it should have (a crash or a timeout leaves the rest of its batch without
-    records), or every lane of the batch when each one reads clean (the process failed outside the lanes' records).
-    Their records are moved aside first, so no batch record can satisfy the lone run's check."""
-    status = {}
-    try:
-        for line in (Path(out) / "lanes" / "results.tsv").read_text().splitlines()[1:]:
-            r = line.split("\t")
-            if len(r) >= 3:
-                status[r[0]] = r[2]
-    except OSError:
-        pass
-    check = lane_check(jdir, gpu, declarations, properties)
-    rerun = {}
-    for name, members in zip(names, batches):
-        if status.get(name) == "ok":
-            continue
-        reasons = {n: check(n) for n in members}
-        bad = {n: r for n, r in reasons.items() if r}
-        rerun.update(bad or {n: None for n in members})
-    aside = Path(jdir).parent / "json-batch"
-    aside.mkdir(parents=True, exist_ok=True)
-    for lane in rerun:
-        for path in lane_files(jdir, lane, gpu).values():
-            if path.exists():
-                path.replace(aside / path.name)
-    return rerun
-
-
-def write_lane_seconds(out, jdir, lanes, gpu):
-    """lanes/LANE_SECONDS.tsv (the results.tsv columns): per lane the seconds its records' run blocks took
-    (`run.seconds_total`, both sides), the per-lane view of a batched pool; peak RSS is per process, so `-`."""
-    rows = []
-    for lane in lanes:
-        total, found = 0.0, True
-        for path in lane_files(jdir, lane, gpu).values():
-            try:
-                total += float(((json.loads(Path(path).read_text()).get("run") or {}).get("seconds_total")) or 0.0)
-            except (OSError, ValueError, TypeError, AttributeError):
-                found = False
-        rows.append(f"{lane}\t0\t{'ok' if found else 'missing'}\t{total:.1f}\t-\t-\tjson/\n")
-    (Path(out) / "lanes" / "LANE_SECONDS.tsv").write_text("unit\trc\tstatus\tseconds\tpeak_rss_mb\tpeak_gpu_mb\tlog\n"
-                                                          + "".join(rows))
-
-
-def cmd_lanes(args):
-    """(c) every lane of verify's own harness (mojolearn._identity_break, the byte copy `verify --all` imports and
-    calls per cell), on the base fixture, one fit per cell, one process per lane. The harness's own full-column
-    selection: every lane but RECORD_EXCLUDED_PREFIXES; CPU mode also leaves out the lanes declared with no CPU side
-    (`_one_sided(lane, missing="cpu")`, registry ONE_SIDED), GPU mode keeps them (their CPU side reads N/A) and runs
-    both sides of every lane (module docstring, GPU MODE). --no-batch --no-rlpair stamp each JSON
-    partial_column=true, so _verify_reference.admit() refuses it: nothing here can become a record, and nothing is
-    compared with any column or reference table."""
-    if NUMERIC_MODE == "fast":
-        summary(args.out, "lanes rc=1 the lanes are identical-mode units (the identical smoke runs them); under "
-                          "SMOKE_NUMERIC_MODE=fast the smoke's `fast` step asks what fast promises")
-        return 1
-    cwd = empty_dir(args.out, "lanes")
-    gpu = bool(getattr(args, "gpu", False))
-    vendor = "cpu"
-    if gpu:
-        vendor = probe(args.python, "import mojolearn as ml; print(ml.vendor())", cwd)
-        if vendor not in ("cuda", "hip", "metal"):
-            summary(args.out, f"lanes rc=1 GPU mode on an installation whose mojolearn.vendor() is {vendor!r}")
-            return 1
-    keep = "True" if gpu else "(h.one_sided(n) or ('',))[0] != 'cpu'"
-    listed = probe(args.python, "import json, mojolearn as ml, mojolearn._identity_break as h; "
-                   f"lanes = {{n: {{s: h.one_sided_na(n, s) "
-                   f"for s in ('cpu', 'gpu')}} for n in h.record_lanes() if {keep}}}; "
-                   "families = {n: f for f, ns in h.LANE_FRAGMENTS.items() for n in ns}; "
-                   "print(json.dumps([lanes, h.PROPERTY_PARTS, families]))", cwd)
-    declarations, properties, families = json.loads(listed)
-    families.update(declared_batch_keys(lanes=declarations))
-    lanes = list(declarations)
-    if not lanes:
-        summary(args.out, "lanes rc=1 installed harness listed no applicable record lanes")
-        return 1
-    jdir = Path(args.out) / "lanes" / "json"
-    jdir.mkdir(parents=True, exist_ok=True)
-    if any(jdir.iterdir()):
-        # A child can exit before producing a record. Keep the previous run's
-        # files available without letting one satisfy this invocation's check.
-        import tempfile
-        previous = Path(tempfile.mkdtemp(prefix="previous-", dir=jdir.parent))
-        jdir.rename(previous / "json")
-        jdir.mkdir()
-    extra = {"MOJOLEARN_COMMIT": args.commit} if args.commit else {}
-    units = [(lane, lane_argv(args.python, lane, jdir, gpu, vendor)) for lane in lanes]
-    workers, plan, avail, _, _ = plan_workers(args, "lanes", units)
-    size = lane_batch_size(args, lanes, plan, workers, avail)
-    if size == 1:
-        # THE PER-LANE FORM: one process per lane, as before batches
-        rc = run_pool("lanes", units, args, cwd, child_env(extra), args.timeout,
-                      check=lane_check(jdir, gpu, declarations, properties))
-        sides_report(args.out, jdir, lanes, gpu, declarations, properties)
-        return max(rc, lane_loads_report(args.out, jdir))
-    batches = lane_batches(lanes, families, plan, size, args.timeout / 3.0)
-    names = [f"batch{i:03d}-{members[0]}" + (f"+{len(members) - 1}" if len(members) > 1 else "")
-             for i, members in enumerate(batches)]
-    members_of = dict(zip(names, batches))
-    single = lane_check(jdir, gpu, declarations, properties)
-
-    def batch_check(name):
-        bad = [f"{lane}: {reason}" for lane in members_of[name] for reason in [single(lane)] if reason]
-        return "; ".join(bad) or None
-    batch_units = [(name, batch_argv(args.python, members, jdir, gpu, vendor)) for name, members in zip(names, batches)]
-    run_pool("lanes", batch_units, args, cwd, child_env(extra), args.timeout, check=batch_check,
-             plan_map=batch_plan(batches, names), crash_traces=False, summary_name="lane-batches")
-    rerun = batch_reruns(args.out, jdir, batches, names, gpu, declarations, properties)
-    summary(args.out, f"  lanes batches: up to {size} lanes a process, {len(batches)} processes for {len(lanes)} lanes "
-                      f"(--record-per-lane); {len(rerun)} lane(s) rerun alone"
-                      + (f": {', '.join(list(rerun)[:60])}" + (" ..." if len(rerun) > 60 else "") if rerun else ""))
-    if rerun:
-        alone = [(lane, lane_argv(args.python, lane, jdir, gpu, vendor)) for lane in rerun]
-        run_pool("lanes-alone", alone, args, cwd, child_env(extra), args.timeout, check=single, plan_name="lanes")
-    write_lane_seconds(args.out, jdir, lanes, gpu)
-    rows = sides_report(args.out, jdir, lanes, gpu, declarations, properties)
-    bad = sorted({lane for lane, _, state, _ in rows if state not in ("ok", "n/a")})
-    # A lane whose batch record was refused, divergent or invalid and whose lone run is clean: recorded, never
-    # hidden. Its verdict is the lone run (the per-lane form); failing only beside other lanes means it depends on
-    # what an earlier lane left in the process, a harness defect to fix. (A lane with no record after its batch
-    # crashed or timed out is not one: it never ran there.)
-    batch_only = [lane for lane, reason in rerun.items()
-                  if lane not in bad and reason and " side missing:" not in reason]
-    if batch_only:
-        summary(args.out, "  lanes BATCH-ONLY failures (clean alone; the lane depends on process state another "
-                          f"lane left): {', '.join(batch_only)}")
-    # THE STEP'S VERDICT LINE (the shell reads the first `lanes rc=`): every lane's final state, after the lone reruns
-    summary(args.out, f"lanes rc={1 if bad else 0} lanes={len(lanes)} failed={len(bad)} processes={len(batches)} "
-            f"rerun_alone={len(rerun)} results=lanes/results.tsv lanes/LANE_SECONDS.tsv lanes/SIDES.tsv")
-    if bad:
-        summary(args.out, "  lanes failed: " + ", ".join(bad[:200])
-                + (f" ... (+{len(bad) - 200}, see lanes/SIDES.tsv)" if len(bad) > 200 else ""))
-    loads_rc = lane_loads_report(args.out, jdir)
-    return 1 if bad or loads_rc else 0
-
-
-def lane_loads_report(out, jdir):
-    """THE DECLARED LANES' LOADS (lane post090-verify-split-1, 2026-12-01): every lane record under `jdir` of a lane
-    bindings/release_families.json declares (`lane_tests`) must show its process loaded no binding and no Python
-    glue file of a family outside the declaration and `shared` (tools/release_families.py `record_problems`, the
-    check `kept_refusals` makes at the release). One verdict line, `lane-loads rc=`, and the problems in
-    lanes/LANE_LOADS.txt; rc 1 when any declared lane loaded another family, so a declaration cannot rot."""
-    try:
-        sys.path.insert(0, str(ROOT / "tools"))
-        import release_families as RF
-        fam = RF.load()
-        found, checked, read = RF.record_problems(fam, RF.record_files(jdir))
-    except (SystemExit, OSError, ValueError, ImportError) as exc:
-        summary(out, f"lane-loads rc=1 the check could not run: {type(exc).__name__}: {str(exc)[:200]}")
-        return 1
-    (Path(out) / "lanes" / "LANE_LOADS.txt").write_text("".join(line + "\n" for line in found))
-    summary(out, f"lane-loads rc={1 if found else 0} records={read} declared_lanes_checked={len(checked)} "
-                 f"of {len(fam.lane_tests)} problems={len(found)} results=lanes/LANE_LOADS.txt")
-    for line in found[:20]:
-        summary(out, "  lane-loads " + line[:400])
-    return 1 if found else 0
+# (lane verify-in-core, 2026-12-08: the `lanes` pool, the old harness's lanes through mojolearn._identity_break
+# with its record checks, lane batches and family loads report, is deleted with that harness; the smoke's verify is
+# the core verify, tools/ops/core_verify_column.sh, run by tools/ops/wheel_verify_smoke.sh's core-verify step.)
 
 
 #: the fast smoke's cases (module docstring FAST SMOKE): run by the venv's interpreter, by path
@@ -1762,80 +1320,9 @@ def cmd_adapters(args):
     return rc
 
 
-def cmd_frames(args):
-    """(e) THE PYTHON FRAMES CENSUS (tools/ops/python_frames_census.py; AGENTS.md "No Python in the runtime"): every
-    public class member and public function of the INSTALLED wheel, called with verify's own endpoint fixtures and
-    harness lanes under sys.setprofile; <out>/python-frames/census.tsv lists per member the Python functions entered
-    inside the call and its binding calls, SUMMARY.txt the totals, the 30 Python functions inside the most public
-    calls (the remaining runtime Python: the work list) and per family totals. One unit per public class and per CPU
-    lane, through run_pool (all cores, memory admission, longest first). It reports and gates nothing: the step's
-    line is rc=0 whatever the census finds, and a unit that crashes is listed, never a failure of the smoke."""
-    try:
-        return _frames(args)
-    except Exception as exc:   # reports, gates nothing: a broken census is one line, never a failed smoke
-        summary(args.out, f"frames rc=0 census not taken: {type(exc).__name__}: {str(exc)[:300]} (reports; gates nothing)")
-        return 0
-    except SystemExit as exc:
-        summary(args.out, f"frames rc=0 census not taken: {str(exc)[:300]} (reports; gates nothing)")
-        return 0
-
-
-def _frames(args):
-    import python_frames_census as census
-    fdir = Path(args.out) / "python-frames"
-    fdir.mkdir(parents=True, exist_ok=True)
-    cwd = empty_dir(args.out, "frames")
-    tool = str(Path(__file__).resolve().parent / "python_frames_census.py")
-    pkg = probe(args.python, "import importlib.util as u; print(u.find_spec('mojolearn').submodule_search_locations[0])",
-                cwd)
-    p = subprocess.run([sys.executable, str(ROOT / "tools" / "public_api_surface.py"), pkg],
-                       capture_output=True, text=True)
-    (fdir / "surface.txt").write_text(p.stdout)
-    if p.returncode != 0 or not p.stdout.strip():
-        summary(args.out, f"frames rc=0 census not taken: public_api_surface.py rc={p.returncode} (reports; gates nothing)")
-        return 0
-    rc, _, seconds, _ = run_unit([args.python, "-I", tool, "inventory", "--surface", str(fdir / "surface.txt"),
-                                  "--out", str(fdir)], fdir / "inventory.log", cwd, child_env(), args.timeout)
-    if rc != 0 or not (fdir / "inventory.json").is_file():
-        summary(args.out, f"frames rc=0 census not taken: inventory rc={rc} log=python-frames/inventory.log "
-                          "(reports; gates nothing)")
-        return 0
-    inv = json.loads((fdir / "inventory.json").read_text())
-    units = [(u["name"], [args.python, "-I", tool, "unit", "--inventory", str(fdir / "inventory.json"),
-                          "--unit", u["name"], "--out", str(fdir / "units")]) for u in inv["units"]]
-    run_pool("python-frames", units, args, cwd, child_env(), args.timeout)
-    lines = census.report(fdir)
-    for line in lines:
-        summary(args.out, line)
-    print("\n".join(lines[:1]), flush=True)
-    return 0
-
-
-#: verify --tamper-test's problem lines that are a reference older than the source, not a failure: the public
-#: endpoint and tape checks read OWED until the release records their references (bindings/mojolearn/_verify_all.py
-#: `cmd_self_test`; `_verify_api_runner._judge_side`: stale fixtures with no failure read OWED, any failure FAILED)
-_OWED_PROBLEM = re.compile(r"^  - public (tape|endpoints) checks read OWED: ")
-
-
-def selftest_owed_only(log):
-    """The number of problem lines when `verify --tamper-test` failed ONLY because its public checks read OWED, else 0.
-
-    THE PRE-RECORD STATE (lane smoke4-recipes-1, 2026-12-01). Between releases every change to an endpoint fixture or
-    to the bits leaves the shipped references older than the source, so the selftest exits 1 with "public endpoints
-    checks read OWED" and "public tape checks read OWED" until the release's one record; the identical smoke of every
-    round read selftest rc=1 for it (rounds 11 and 12 on the L40S), hiding the two real endpoint failures beside it.
-    This accepts that state and nothing else: the tamper test's own lines (a perturbation that did not diverge) and any
-    public check that reads FAILED (an endpoint that raised or refused) are problem lines of another form, and fail."""
-    try:
-        text = Path(log).read_text(errors="replace")
-    except OSError:
-        return 0
-    if "RESULT: THE VERIFIER IS NOT TRUSTWORTHY" not in text:
-        return 0
-    problems = [line for line in text.split("RESULT:", 1)[1].splitlines()[1:] if line.startswith("  - ")]
-    if not problems or not all(_OWED_PROBLEM.match(line) for line in problems):
-        return 0
-    return len(problems)
+# (lane verify-in-core, 2026-12-08: the `frames` pool, tools/ops/python_frames_census.py over the old package's verify
+# fixtures and harness lanes, and the old `verify --tamper-test` OWED acceptance (--accept-owed) are deleted with the
+# old verify.)
 
 
 def cmd_step(args):
@@ -1848,10 +1335,6 @@ def cmd_step(args):
     expect = args.expect_rc
     verdict = 0 if rc == expect else (rc if rc != 0 else 1)
     shown = f" exit={rc} expected_exit={expect}" if expect != 0 else ""
-    owed = selftest_owed_only(Path(args.out) / f"{args.name}.log") if args.accept_owed and rc == 1 else 0
-    if owed:
-        verdict = 0
-        shown += f" exit=1 owed_only={owed} (public checks read OWED: references older than this source; recorded at the release)"
     summary(args.out, f"{args.name} rc={verdict}{shown} seconds={seconds:.0f} peak_rss_mb={peak:.0f} "
                       f"log={args.name}.log")
     if rc in CRASH_RC:
@@ -1921,8 +1404,7 @@ def main(argv=None):
                        "<pool>/results.tsv")
         if name == "adapters":
             p.add_argument("--tests-root", required=True)
-    for name, fn, timeout in (("imports", cmd_imports, 300), ("lanes", cmd_lanes, 900),
-                              ("frames", cmd_frames, 900), ("fast", cmd_fast, 900), ("tests", cmd_tests, 1800),
+    for name, fn, timeout in (("imports", cmd_imports, 300), ("fast", cmd_fast, 900), ("tests", cmd_tests, 1800),
                               ("step", cmd_step, 1800)):
         p = sub.add_parser(name)
         p.set_defaults(func=fn)
@@ -1938,10 +1420,6 @@ def main(argv=None):
             p.add_argument("--cwd", default="")
             p.add_argument("--expect-rc", type=int, default=0,
                            help="the command's expected exit for this run (default 0); it reads rc=0")
-            p.add_argument("--accept-owed", action="store_true",
-                           help="verify --tamper-test only: an exit 1 whose every RESULT problem is a public check "
-                                "that reads OWED (a reference older than this source, recorded at the release) "
-                                "reads rc=0 with the count on the line (`selftest_owed_only`)")
             p.add_argument("cmd", nargs=argparse.REMAINDER)
             continue
         p.add_argument("--python", required=True, help="the venv's python, holding the installed wheel")
@@ -1949,11 +1427,6 @@ def main(argv=None):
         p.add_argument("--memory-from", default="", help="an earlier run's <pool>/results.tsv: the plan input "
                        "(seconds, peak RSS and peak GPU memory per unit); default "
                        "tools/ops/wheel_verify_smoke_plan/<pool>.gpu.tsv in GPU mode, else <pool>.tsv")
-        if name == "lanes":
-            p.add_argument("--commit", default="", help="MOJOLEARN_COMMIT for the harness's provenance")
-            p.add_argument("--lane-batch", type=int, default=int(os.environ.get("SMOKE_LANE_BATCH") or 0),
-                           help="lanes per process (LANE BATCHES above); 1 is one process per lane; default "
-                                "(0, SMOKE_LANE_BATCH unset) planned from the workers and the memory")
         if name == "tests":
             p.add_argument("--tests-root", required=True)
     args = ap.parse_args(argv)

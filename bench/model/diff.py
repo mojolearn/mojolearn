@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The verdicts over bench/model records, in the style of
-tools/identity_break.py --diff.
+"""The verdicts over bench/model records, in the style of the old
+tools/identity_break.py --diff (deleted; at 838ad63a2e).
 
     python3 bench/model/diff.py --diff a.json b.json [c.json ...] [--require-columns N] [--arms f1,f2]
     python3 bench/model/diff.py --ratio ours.json torch.json [--arms f1,f2]

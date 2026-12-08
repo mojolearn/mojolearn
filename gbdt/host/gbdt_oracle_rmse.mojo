@@ -19,7 +19,7 @@ the device kernels this fit reaches unchanged (the grid and the binarize,
 both histogram families, the pinned partition stats, the Cosine score, the
 lane folds, `choose_scale_kernel`, the model text).
 
-THE CONFIGURATION THIS COVERS, by name (tools/identity_break.py `gbdt-rmse`:
+THE CONFIGURATION THIS COVERS, by name (the old tools/identity_break.py at 838ad63a2e, `gbdt-rmse`:
 20 trees, depth 6, `loss="RMSE"`, every other option at its default). It is
 the gbdt-symmetric configuration with the loss swapped, and the binding
 refuses by name what it refuses there, plus `leaf_estimation_iterations`
@@ -87,7 +87,7 @@ of every tree moves, the cursor moves with it, and every fixture's model and
 predictions move. The symmetric arm's walker sabotage never runs here.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the gbdt-rmse lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the gbdt-rmse lane is the measurement.
 """
 from std.memory import bitcast
 from gbdt.metrics.sample_quantile import calculate_weighted_target_average

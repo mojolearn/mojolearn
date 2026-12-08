@@ -128,7 +128,7 @@ so every estimated leaf of every tree moves and every fixture's model and
 predictions move with it.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the gbdt-symmetric lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the gbdt-symmetric lane is the measurement.
 """
 from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, floor, fma, isfinite, log, log2, sqrt

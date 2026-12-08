@@ -279,7 +279,6 @@ mojolearn = [
     # portable GPU-trained models with their manifest (docs/VERIFY.md).
     "verify_reference/*.json",
     "verify_reference/models/*",
-    "verify_reference/ctr_models/*.npz",
     # the single-device verify commands' reference reports (_verify_extended.py), when admitted
     "verify_reference/extended/*.json",
     "cuda/*.so", "cuda/identical/*.so", "cuda/.libs/*",

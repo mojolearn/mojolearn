@@ -2,7 +2,7 @@
 # native-check: cpu
 """Native checks of lane custom-evidence's bodies (autograd/model_verify_report.mojo): the one report writer of every
 verify-model sidecar (`verify_report_text`, `verify_array_entry`) and the one comparison (`verify_compare_text`:
-Python's `compare` of bindings/mojolearn/_verify_model.py, moved; verify_model through C and Python's verify-model
+Python's `compare` of the old bindings/mojolearn/_verify_model.py (at 838ad63a2e), moved; verify_model through C and Python's verify-model
 call it).
 
 Every expectation is Python's own behaviour, stated by rule: the sidecar's bytes are the text the three earlier

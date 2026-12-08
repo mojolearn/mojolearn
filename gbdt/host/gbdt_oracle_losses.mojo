@@ -3,7 +3,7 @@
 """The GradientBoosting fit on the host for the pointwise losses other than
 Logloss and RMSE on symmetric trees, with the Exact leaf estimator and the
 row bootstraps (lane/cpu-training-gbdt-losses, 2026-09-15): the
-gbdt-parametric-losses and gbdt-exact-mae lanes of tools/identity_break.py.
+gbdt-parametric-losses and gbdt-exact-mae lanes of the old tools/identity_break.py, at 838ad63a2e.
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu`, a `DeviceContext` or a
 module that defines a kernel. The imports are the `checks/numerics` seams,
@@ -71,7 +71,7 @@ symmetric oracle does, and one quarter to every Exact leaf, so every loss's
 leaves move.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the two lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the two lanes is the measurement.
 """
 from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, fma, isfinite, log

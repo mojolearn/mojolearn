@@ -192,30 +192,6 @@ def test_identity_admit_refuses_a_disagreeing_column_in_every_mode(tmp_path, mon
     assert r.admitted() is None
 
 
-def test_identity_admit_carries_the_soft_failures(tmp_path, monkeypatch):
-    import release_identity_wheels as RIW
-    monkeypatch.delenv(RIW.REFERENCE_ENV, raising=False)   # the step sets it; restored after the test
-    r = make(tmp_path, identity_on_wheels=True)
-    r.soft_fail("amd", "adapters", "unit adapters did not pass")
-    monkeypatch.setattr(r, "recorded", lambda step: dict(done=True))
-    monkeypatch.setattr(r, "all_record_dirs", lambda: [])
-    # nothing recorded: the references are still admitted for this freeze and repacked (lane verify-ships)
-    import identity_at_freeze
-    table = tmp_path / "admitted-table.json"
-    table.write_text("{}")
-    done = []
-    monkeypatch.setattr(r, "admit_data_only", lambda: done.append("data-only") or "a" * 40)
-    monkeypatch.setattr(identity_at_freeze, "source_equal", lambda *a, **k: True)
-    monkeypatch.setattr(type(r), "src", property(lambda self: tmp_path))
-    monkeypatch.setattr(r, "admitted_table", lambda commit: table)
-    monkeypatch.setattr(r, "extended_members", lambda: {})
-    monkeypatch.setattr(r, "repack", lambda t, extra=None: done.append("repack") or {})
-    monkeypatch.setattr(r, "commit_evidence", lambda: [])
-    r.step_identity_admit()
-    assert done == ["data-only", "repack"]
-    assert [f["name"] for f in r.admitted()["soft_failures"]] == ["adapters"]
-
-
 # ---------------------------------------------------------------- the TestPyPI rehearsal
 def test_rehearsal_secondary_checks_are_soft_and_the_sha256_hard(tmp_path):
     r = make(tmp_path, identity_on_wheels=True)

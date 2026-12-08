@@ -1,6 +1,6 @@
 """IVF-FLAT's build and search on the host, for a box with no GPU
 (lane/cpu-training-embedding-ivf, 2026-09-15; the ivf and ivf-euclidean
-lanes of tools/identity_break.py).
+lanes of the old tools/identity_break.py, at 838ad63a2e).
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu` or a `DeviceContext`,
 and no GPU binding imports this file. `host_ivf_build` and the search here are
@@ -70,7 +70,8 @@ reported bits differ on every fixture, a root that rounds a one-unit step
 back included.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the ivf and ivf-euclidean lanes is the
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lanes are at 838ad63a2e) on the ivf and ivf-euclidean lanes is the
 measurement.
 """
 from core.classical_distance import direct_squared_distance, direct_distance_step

@@ -91,7 +91,7 @@ export MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
 # so -j 1 narrows the BYTE variance and does not remove it; it was never the
 # thing that made a release reproducible. Two things are: the release contract
 # is the OUTPUT digest (same bits on Apple, NVIDIA and AMD, decided on the
-# hardware by tools/identity_break.py), and a released AMD binary's bytes are
+# hardware by the core verify, tools/ops/core_verify_column.sh), and a released AMD binary's bytes are
 # frozen by the binding cache (tools/bincache.py, keyed on the worker count)
 # and by release reuse (tools/release_reuse.py packs the published bytes and
 # notes a gfx942 rebuild that differs, with its canonical class from

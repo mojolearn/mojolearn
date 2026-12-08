@@ -52,20 +52,6 @@ json.dump(dict(wheel=str(wheel), wheel_sha256=hashlib.sha256(wheel.read_bytes())
 print('fake smoke', status)
 sys.exit(0 if status == 'PASSED' else 1)
 '''
-# The DigitalOcean path's box: the box command itself is replaced by a column
-# that ran to the end (the column's own judging is the --ssh path's business).
-DO_SSH_SHIM = r'''#!/bin/bash
-cmd="${@: -1}"
-case "$cmd" in
-  *"nohup bash "*"/box.sh "*)
-    d="$FAKE_BOX_DIR"
-    if [ -n "${FAKE_COLUMN:-}" ]; then cp "$FAKE_COLUMN" "$d/column.json"; else printf '{"lanes": {}}\n' > "$d/column.json"; fi
-    echo 0 > "$d/column.exit"
-    echo install_exit=0 > "$d/column.txt"; echo done > "$d/box.done"
-    echo STARTED; exit 0 ;;
-esac
-exec bash -c "$cmd"
-'''
 
 
 class FakeCloud(http.server.BaseHTTPRequestHandler):
@@ -178,10 +164,9 @@ class SmokeTests(unittest.TestCase):
                     pass
         return result
 
-    def selection(self, backend='hip'):
-        path = self.dir / f'selection-{backend}.json'
-        path.write_text(json.dumps({'backend': backend, 'lanes': ['hf-checkpoint']}))
-        return str(path)
+    def amd_plugin(self):
+        """The AMD plugin wheel a --vendor hip smoke needs (hip runs the expanded smoke only with its plugin)."""
+        return str(self.plugin('mojolearn_amd'))
 
     def test_dry_run_plans_one_pod_and_two_files(self):
         r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--out', str(self.dir / 'o'))
@@ -219,7 +204,7 @@ class SmokeTests(unittest.TestCase):
     # ---------------------------------------------------------------- providers
     def test_hip_dry_run_default_auto_plans_runpod_then_digitalocean(self):
         r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--vendor', 'hip',
-                           '--column', self.selection(), '--out', str(self.dir / 'o'))
+                           '--plugin', self.amd_plugin(), '--out', str(self.dir / 'o'))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('provider auto: RunPod once, DigitalOcean when RunPod has no', r.stdout)
         self.assertNotIn('Hot Aisle', r.stdout)
@@ -236,7 +221,7 @@ class SmokeTests(unittest.TestCase):
         (self.dir / 'gpu.lock').mkdir()
         (self.dir / 'gpu.lock' / 'owner').write_text('lane=someone-else\n')
         r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--vendor', 'hip',
-                           '--provider', 'do', '--do-regions', 'nyc2', '--column', self.selection(),
+                           '--provider', 'do', '--do-regions', 'nyc2', '--plugin', self.amd_plugin(),
                            '--out', str(self.dir / 'o'))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('provider do (DigitalOcean only)', r.stdout)
@@ -253,10 +238,10 @@ class SmokeTests(unittest.TestCase):
         r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--provider', 'lambda')
         self.assertIn('--provider must be runpod, do or auto', r.stderr)
         r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--vendor', 'hip',
-                           '--column', self.selection(), '--provider', 'hotaisle')
+                           '--plugin', self.amd_plugin(), '--provider', 'hotaisle')
         self.assertIn('--provider must be runpod, do or auto', r.stderr)
         r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--vendor', 'hip',
-                           '--column', self.selection(), '--do-regions', 'tor1;rm')
+                           '--plugin', self.amd_plugin(), '--do-regions', 'tor1;rm')
         self.assertIn('--do-regions', r.stderr)
 
     def start_cloud(self, runpod='nostock', refuse_regions=()):
@@ -266,12 +251,16 @@ class SmokeTests(unittest.TestCase):
         self.cloud = srv
         return 'http://127.0.0.1:%d' % srv.server_address[1]
 
-    def rented_env(self, base, shim=DO_SSH_SHIM):
+    def rented_env(self, base):
+        # The DigitalOcean path's box runs here, as the --ssh path's does: the ssh shim runs each remote command
+        # and the timeout shim stands in for the expanded smoke of the AMD plugin (a PASSED hip receipt).
         shims = self.dir / 'bin'
         shims.mkdir()
-        for name, body in (('ssh', shim), ('sha256sum', SHA_SHIM)):
+        for name, body in (('ssh', SSH_SHIM), ('sha256sum', SHA_SHIM), ('timeout', TIMEOUT_SHIM)):
             (shims / name).write_text(body)
             (shims / name).chmod(0o755)
+        (shims / 'STATUS').write_text('PASSED')
+        (shims / 'VENDOR').write_text('hip')
         for name, text in (('runpod.key', 'fake-runpod-key'), ('do.token', 'dop_v1_fake')):
             (self.dir / name).write_text(text + '\n')
             (self.dir / name).chmod(0o600)
@@ -290,50 +279,21 @@ class SmokeTests(unittest.TestCase):
         e.update(env or {})
         out = self.dir / 'out'
         r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--vendor', 'hip',
-                           '--provider', provider, '--column', self.selection(), '--rent',
+                           '--provider', provider, '--plugin', self.amd_plugin(), '--rent',
                            '--lease', '10', '--smoke-seconds', '60', '--out', str(out), *extra, env=e, timeout=240)
         return r, out, self.cloud.log
 
-    # ---------------------------------------------------------------- reference columns
-    def columns(self, amd_hash):
-        """The Apple reference and the column the fake AMD box brings home."""
-        def col(vendor, h):
-            return {'mode': 'identical', 'repeats': 1, 'vendor': vendor, 'commit': COMMIT, 'complete': True,
-                    'cells': {'rf-clf/base': {'verdict': 'STABLE', 'hashes': [h], 'parts': [{'predict': h}]}}}
-        apple, amd = self.dir / 'apple.json', self.dir / 'amd.json'
-        apple.write_text(json.dumps(col('apple-m4', 'aaaa')))
-        amd.write_text(json.dumps(col('amd-mi300x', amd_hash)))
-        return apple, amd
-
-    def test_column_agreeing_with_the_apple_reference_passes(self):
-        apple, amd = self.columns('aaaa')
-        r, out, _ = self.rent('do', env={'FAKE_COLUMN': str(amd)}, extra=('--ref-column', str(apple)))
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('no DIVERGENT cell against the reference column(s)', r.stdout)
-        self.assertIn('summary: IDENTICAL=1', (out / 'diff-ref-hip.txt').read_text())
-
-    def test_a_divergent_cell_against_the_apple_reference_fails(self):
-        apple, amd = self.columns('bbbb')
-        r, out, _ = self.rent('do', env={'FAKE_COLUMN': str(amd)}, extra=('--ref-column', str(apple)))
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn('DIVERGENT against the reference column(s)', r.stdout)
-        self.assertIn('rf-clf/base', r.stdout)
-        self.assertIn('destroy_confirmed=1', (out / 'teardown.txt').read_text())
-
-    def test_cpu_column_is_still_a_reference_by_its_old_name(self):
-        apple, amd = self.columns('bbbb')
-        r, out, _ = self.rent('do', env={'FAKE_COLUMN': str(amd)}, extra=('--cpu-column', str(apple)))
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn('DIVERGENT against the reference column(s)', r.stdout)
-
-    def test_ref_column_refusals(self):
-        apple, _ = self.columns('aaaa')
-        r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--ref-column', str(apple))
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn('--ref-column needs --column', r.stderr)
-        r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--vendor', 'hip',
-                           '--column', self.selection(), '--ref-column', str(self.dir / 'missing.json'))
-        self.assertIn('no reference column', r.stderr)
+    # ---------------------------------------------------------------- the old column options
+    def test_old_column_options_are_refused(self):
+        # --column / --ref-column / --cpu-column ran the old harness's lanes (deleted in lane verify-in-core); a
+        # device column is tools/ops/core_verify_column.sh
+        for opt in ('--column', '--ref-column', '--cpu-column'):
+            with self.subTest(opt=opt):
+                r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--vendor', 'hip',
+                                   opt, str(self.dir / 'x.json'), '--out', str(self.dir / 'o'))
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("ran the old harness's lanes", r.stderr)
+                self.assertFalse((self.dir / 'o').exists())
 
     def posts(self, log, path):
         return [x for x in log if x[0] == 'POST' and x[1] == path]
@@ -366,7 +326,8 @@ class SmokeTests(unittest.TestCase):
         self.assertIn('DigitalOcean dead-man cancelled', r.stdout)
         self.assertIn('released the shared GPU lock', r.stdout)
         self.assertFalse((self.dir / 'gpu.lock').exists())
-        self.assertTrue((out / 'column-hip.json').is_file())
+        self.assertEqual(json.loads((out / 'results.json').read_text())['installed']['vendor'], 'hip')
+        self.assertIn('verdict=PASSED', (out / 'smoke.txt').read_text())
         self.assertIn('rented=do target=root@127.0.0.1', (out / 'smoke.txt').read_text())
         watchdog = (out / 'watchdog_check.txt').read_text()
         self.assertIn('WATCHDOG_ALIVE', watchdog)
@@ -417,7 +378,7 @@ class SmokeTests(unittest.TestCase):
         e = self.rented_env(base)
         (self.dir / 'do.token').chmod(0o644)
         r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--vendor', 'hip',
-                           '--provider', 'do', '--column', self.selection(), '--rent',
+                           '--provider', 'do', '--plugin', self.amd_plugin(), '--rent',
                            '--out', str(self.dir / 'out'), env=e)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('mode 644, must be 600', r.stderr)
@@ -554,7 +515,7 @@ runpy.run_path(str(pathlib.Path(__file__).with_name('timeout.real')), run_name='
     def test_split_plugin_refusals(self):
         for plugin, extra, why in ((self.plugin('mojolearn_amd'), (), 'plugin of --vendor cuda'),
                                    (self.plugin('mojolearn_nvidia', '0.0.1'), (), 'plugin of --vendor cuda'),
-                                   (self.plugin('mojolearn_nvidia'), ('--vendor', 'hip', '--column', self.selection()),
+                                   (self.plugin('mojolearn_nvidia'), ('--vendor', 'hip'),
                                     'plugin of --vendor hip')):
             with self.subTest(plugin=plugin.name, extra=extra):
                 r = self.run_smoke(str(self.wheel), '--expected-source-commit', COMMIT, '--plugin', str(plugin),
@@ -638,9 +599,6 @@ installed_projects = {n: v for n in projects}
 (d / 'out' / 'results.json').write_text(json.dumps(dict(wheel=None, wheel_sha256=None, status='PASSED', scope='expanded',
     source_commit='c' * 40, jobs=[{'name': 'x'}], installed=dict(vendor=vendor, version=v, gpu_arch='sm_89' if vendor == 'cuda' else 'gfx942'),
     installed_from=dict(python='/x/iv/bin/python', expected_version=v, distributions=installed_projects))))
-if vendor == 'hip':  # the column the AMD leg ran from the same install
-    (d / 'column.json').write_text('{"lanes": {}}\n'); (d / 'column.exit').write_text('0\n')
-    (d / 'column.txt').write_text('install_exit=0\n')
 (d / 'smoke.exit').write_text('0\n'); (d / 'box.done').write_text('done\n')
 '''
 
@@ -729,7 +687,6 @@ class FromIndexTests(unittest.TestCase):
                     'FAKE_VENDOR': vendor, 'FAKE_INDEX': index})
         out = self.dir / 'out'
         r = self.run_smoke('--from-index', index, '--version', IV, '--vendor', vendor, '--ssh', 'fake@box',
-                           *(('--column', SmokeTests.selection(self)) if vendor == 'hip' else ()),
                            '--out', str(out), env=env)
         return r, out, box
 
@@ -752,11 +709,12 @@ class FromIndexTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn('index check FAILED: mojolearn came from files.pythonhosted.org', (out / 'smoke.txt').read_text())
 
-    def test_ssh_path_amd_with_a_column_uses_the_same_install(self):
+    def test_ssh_path_amd_smokes_the_index_install(self):
         r, out, _ = self.ssh_index(vendor='hip', index='pypi')
         script = (out / 'box.sh').read_text()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('$IV/bin/python -m mojolearn._identity_break', script)
+        self.assertIn(f'--installed-python $IV/bin/python --expected-version {IV}', script)
+        self.assertNotIn('mojolearn._identity_break', script)
         self.assertNotIn('rv/bin/pip install', script)
         self.assertIn(f'"mojolearn=={IV}"', script)
         self.assertNotIn('test.pypi.org', script)

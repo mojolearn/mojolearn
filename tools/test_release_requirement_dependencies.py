@@ -252,83 +252,29 @@ class Dependencies(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identical"):
             self.expand(config=dict(self.config, release_modes=["fast", "identical"]))
 
-    def _pair(self):
-        old = manifest(self.expand(("identity",)), "a" * 40)
-        changed = snapshot()
-        for lane in changed["lanes"].values():
-            lane["sources"]["core/shared.mojo"] = "edited one definition"
-        new = manifest(self.expand(("identity",), changed), "b" * 40)
-        selection = dict(lanes=["one"], unattributed=[], precision_limitations=[],
-            base_revision=old["source_revision"], source_revision=new["source_revision"],
-            changed_paths=["core/shared.mojo"], selector_sources={"tools/lane_select.py": "selector"})
-        return old, new, dict(selections={"nvidia": selection})
+    # The named-edit selector reuse proofs that were here went with tools/lane_select.py (deleted; at 838ad63a2e):
+    # the core verify runs every lane on every column, so no lane is retained by a selector.
 
-    def test_named_edit_reuses_other_lane_with_original_fingerprints(self):
-        old, new, selected = self._pair()
-        with patch.object(d, "frozen_snapshot", return_value=selected), patch.object(d, "_revision", side_effect=lambda root, rev: rev):
-            plan = d.equivalence_proofs(".", old, new)
-            self.assertEqual(plan["units"]["identity-nvidia/one"]["decision"], "affected")
-            row = plan["units"]["identity-nvidia/two"]
-            self.assertEqual(row["decision"], "retained")
-            proof = row["reuse_proof"]
-            self.assertNotEqual(proof["old_fingerprint"], proof["new_fingerprint"])
-            self.assertFalse(d.validate_equivalence_proof(".", proof,
-                old["requirements"]["identity-nvidia/two"], new["requirements"]["identity-nvidia/two"]))
-
-    def test_caller_authored_selector_or_fingerprint_is_rejected(self):
-        old, new, selected = self._pair()
-        with patch.object(d, "frozen_snapshot", return_value=selected), patch.object(d, "_revision", side_effect=lambda root, rev: rev):
-            proof = d.equivalence_proofs(".", old, new)["units"]["identity-nvidia/two"]["reuse_proof"]
-            for field in ("old_fingerprint", "new_fingerprint", "unit_id"):
-                forged = dict(proof, **{field: "forged"})
-                forged.pop("digest")
-                forged["digest"] = d.digest(forged)
-                self.assertTrue(d.validate_equivalence_proof(".", forged,
-                    old["requirements"]["identity-nvidia/two"], new["requirements"]["identity-nvidia/two"]))
-            selected["selections"]["nvidia"]["lanes"].append("two")
-            self.assertTrue(d.validate_equivalence_proof(".", proof,
-                old["requirements"]["identity-nvidia/two"], new["requirements"]["identity-nvidia/two"]))
-
-    def test_unknown_selector_never_means_rerun_everything(self):
-        old, new, selected = self._pair()
-        selected["selections"]["nvidia"]["unattributed"] = ["new/unknown.mojo"]
-        with patch.object(d, "frozen_snapshot", return_value=selected), patch.object(d, "_revision", side_effect=lambda root, rev: rev):
-            plan = d.equivalence_proofs(".", old, new)
-        self.assertTrue(all(row["decision"] == "blocked" for row in plan["units"].values()))
-
-    def test_limited_selected_lane_does_not_block_unaffected_lane(self):
-        old, new, selected = self._pair()
-        selected["selections"]["nvidia"]["precision_limitations"] = [dict(lane="one", paths=["core/shared.mojo"])]
-        with patch.object(d, "frozen_snapshot", return_value=selected), patch.object(d, "_revision", side_effect=lambda root, rev: rev):
-            plan = d.equivalence_proofs(".", old, new)
-        self.assertEqual(plan["units"]["identity-nvidia/one"]["decision"], "blocked")
-        self.assertEqual(plan["units"]["identity-nvidia/two"]["decision"], "retained")
-
-    def test_changed_coverage_or_flags_cannot_reuse_named_edit_proof(self):
-        old, new, selected = self._pair()
-        for key in ("contract", "execution_environment"):
-            edited = copy.deepcopy(new)
-            edited["requirements"]["identity-nvidia/two"]["inputs"][key]["changed"] = True
-            with patch.object(d, "frozen_snapshot", return_value=selected), patch.object(d, "_revision", side_effect=lambda root, rev: rev):
-                plan = d.equivalence_proofs(".", old, edited)
-            self.assertEqual(plan["units"]["identity-nvidia/two"]["decision"], "affected")
-
-    def test_unresolved_inputs_never_reuse_even_same_fingerprint(self):
-        old, new, selected = self._pair()
-        new = copy.deepcopy(old)
-        new["requirements"]["identity-nvidia/one"]["missing_inputs"] = ["toolchain"]
-        with patch.object(d, "frozen_snapshot", return_value=selected), patch.object(d, "_revision", side_effect=lambda root, rev: rev):
-            plan = d.equivalence_proofs(".", old, new)
-        self.assertEqual(plan["units"]["identity-nvidia/one"]["decision"], "blocked")
-
-    def test_missing_evidence_requires_restore_not_rerun(self):
-        old, new, selected = self._pair()
-        with patch.object(d, "frozen_snapshot", return_value=selected), patch.object(d, "_revision", side_effect=lambda root, rev: rev):
-            plan = d.equivalence_proofs(".", old, new,
-                retained_evidence={"identity-nvidia/two": [{"path": "/absent/retained-evidence.json", "sha256": "a" * 64}]})
-        row = plan["units"]["identity-nvidia/two"]
-        self.assertEqual(row["decision"], "retained")
-        self.assertEqual(row["evidence"]["status"], "restore-required")
+    def test_a_core_verify_lane_reaches_the_whole_library(self):
+        # the lanes the frozen snapshot gives now (_worker_snapshot): the core verify's sources, `whole_library`,
+        # no per-lane bindings; each lane's context is every binding of its vendor's target
+        def core(snap):
+            snap["lanes"] = {lane: dict(sources={d.CORE_VERIFY_TABLE: "table"}, bindings=[], whole_library=True,
+                                        precision_limitations=[]) for lane in ("one", "two")}
+            return snap
+        expanded = self.expand(("identity",), core(snapshot()))
+        rows = {r["id"]: r for r in expanded["requirements"]}
+        keys = sorted(b["key"] for b in snapshot()["bindings"])
+        for lane in ("one", "two"):
+            row = rows["identity-nvidia/" + lane]
+            self.assertFalse(row["unresolved_inputs"])
+            self.assertEqual(sorted(row["resolved_inputs"]["execution_environment"][lane]["bindings"]), keys)
+        changed = core(snapshot())
+        changed["bindings"][0]["identity"]["flags"] = {"identical": False}
+        before, after = manifest(expanded, "a"), manifest(self.expand(("identity",), changed), "b")
+        moved = {rid for rid, row in before["requirements"].items()
+                 if row["fingerprint"] != after["requirements"][rid]["fingerprint"]}
+        self.assertEqual(moved, {"identity-nvidia/one", "identity-nvidia/two"})     # one binding edit, every lane
 
     def test_outside_tree_sources_are_rejected(self):
         for path in ("../secret", "/absolute", "tools/*.py"):
@@ -347,7 +293,7 @@ class FrozenSource(unittest.TestCase):
             git("config", "user.email", "test@example.test")
             git("config", "user.name", "Dependency Test")
             (root / "tools").mkdir()
-            for name in ("release_reuse.py", "lane_select.py", "bincache.py"):
+            for name in ("release_reuse.py", "bincache.py"):
                 (root / "tools" / name).write_text("from pathlib import Path\nROOT=Path(__file__).resolve().parent.parent\n")
             (root / "recipe.json").write_text("frozen recipe")
             git("add", ".")
@@ -379,7 +325,7 @@ class CurrentFrozenSource(unittest.TestCase):
         self.git("config", "user.email", "test@example.test")
         self.git("config", "user.name", "Dependency Test")
         (self.root / "tools").mkdir()
-        for name in ("release_reuse.py", "lane_select.py", "bincache.py"):
+        for name in ("release_reuse.py", "bincache.py"):
             (self.root / "tools" / name).write_text("from pathlib import Path\nROOT=Path(__file__).resolve().parent.parent\n")
         (self.root / "recipe.json").write_text("frozen recipe")
         (self.root / "entry.sh").write_text("#!/bin/sh\nexit 0\n")

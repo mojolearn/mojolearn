@@ -21,7 +21,7 @@ What it does, for every .so present in both trees (or for two files):
 
 It never decides that a difference is harmless. A difference with zero FLOAT lines is
 still a difference: it is reported, the exit status is 1, and output identity still
-has to be proven on the hardware (tools/identity_break.py --diff against the CPU column).
+has to be proven on the hardware (the core verify, tools/ops/core_verify_column.sh, against the CPU column).
 
 USAGE
     python3 tools/compare_gpu_builds.py A_DIR B_DIR        # two build-set trees
@@ -48,7 +48,7 @@ Host code outside the code objects is reported (host sections, blanked host dige
 but not judged: a GPU binary's host side is CPU codegen, reproducible at any -j.
 --canonical exits 0 when every pair is at least SAME-KERNELS. Nothing here says that a
 CODE-DIFFERS build computes different results; output identity is decided on the
-hardware (tools/identity_break.py), as before.
+hardware (the core verify, tools/ops/core_verify_column.sh), as before.
 
 Exit 0: every compared binary is byte-identical (with --canonical: SAME-KERNELS or
 better). 1: something differs. 2: usage error.

@@ -1,6 +1,6 @@
 {
  "_doc": [
-  "DECLARED (lane nf-randstreams, 2026-12-01): the random-streams lanes of tools/identity_lanes/randstreams.py load",
+  "DECLARED (lane nf-randstreams, 2026-12-01): the random-streams lanes of the old tools/identity_lanes/randstreams.py (deleted; at 838ad63a2e) load",
   "the family's own bindings only (_randstreams_door.py connects _mojolearn_x_randstreams_host and, on a GPU,",
   "_mojolearn_x_randstreams): randstreams."
  ],

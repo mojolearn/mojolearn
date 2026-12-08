@@ -226,15 +226,8 @@ class SplitWheels(unittest.TestCase):
         self.assertEqual(json.loads(next(out.glob("SPLIT-*.json")).read_text())["problems"], [])
         self.assertFalse(list(out.glob("API-*.json")))
 
-    def test_core_checks_committed_verification_inputs_before_writing(self):
-        out = Path(tempfile.mkdtemp(dir=self.root))
-        args = [a for s in self.set_dirs for a in ("--set", s)]
-        with mock.patch("verification_repository.validate_payload",
-                        side_effect=ValueError("uncommitted verification fixture")) as gate:
-            with self.assertRaisesRegex(ValueError, "uncommitted verification"):
-                pw.main(args + ["--wheels", pw.gpu_plugins.CORE_PROFILE, "--out", str(out)])
-        gate.assert_called_once()
-        self.assertFalse(list(out.glob("*.whl")))
+    # (lane verify-in-core, 2026-12-08: the test of tools/verification_repository.py's gate went with that tool)
+
     def test_the_three_wheels_are_the_combined_wheel(self):
         """Identity: same members, same paths, same bytes; only .dist-info differs."""
         single = {pw.gpu_plugins.installed_member(n): b for n, b in members(self.single).items() if ".dist-info/" not in n}

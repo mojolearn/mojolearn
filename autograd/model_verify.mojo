@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The numbers of a model verification report (python/mojolearn/_verify_model.py,
-`python -m mojolearn verify-model`).
+"""The numbers of a model verification report (`python -m mojolearn_capi verify-model`;
+the old bindings/mojolearn/_verify_model.py is at 838ad63a2e).
 
 A report says which model ran (the file's SHA-256 and its description hash),
 on which inputs (each input's digest) and what came out (each output's
@@ -190,7 +190,7 @@ def verify_fill(addr: Int, count: Int, s: Int, st: Int, id_range: Int = 0) raise
 # (1, n_features_in_): verify_fill, the report's seed, stream 0) on the SEEDED RING GRAPH below, which depends on
 # the sample's node count N only; the report records `"graph": {"kind": "ring", "nodes": N, "edges": E}` (E = 2N,
 # or N for the small rings of one and two nodes: `verify_ring_edges`) and
-# verify-model rebuilds the same graph from those words (bindings/mojolearn/_verify_model.py), with no user input.
+# verify-model rebuilds the same graph from those words (as the old bindings/mojolearn/_verify_model.py at 838ad63a2e did), with no user input.
 
 comptime VERIFY_GRAPH_RING = "ring"
 

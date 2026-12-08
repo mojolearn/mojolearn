@@ -173,7 +173,7 @@ def cgroup_memory_headroom(root='/sys/fs/cgroup'):
 
 def mem_available(meminfo='/proc/meminfo'):
     if meminfo == '/proc/meminfo' and sys.platform == 'darwin':
-        # A hosted macOS runner (.github/workflows/cpu-identity-gate.yml sizes its host builds here): no
+        # A hosted macOS runner (a GitHub macOS build sizes its host builds here): no
         # /proc/meminfo; the machine's memory, which the darwin rule takes a fraction of (LAPTOP_MEMORY_FRACTION).
         import subprocess
         return int(subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True,

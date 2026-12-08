@@ -18,7 +18,6 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import release  # noqa: E402
-import release_check  # noqa: E402
 
 COMMIT = "a" * 40
 #: the Linux core, mojolearn-core (2026-10-20)
@@ -176,39 +175,6 @@ class Columns(unittest.TestCase):
             # the default is github for either layout (default_build_backend, 2026-10-26)
             self.assertEqual(release.main(["0.8.14"]).build_backend,
                              release.default_build_backend(release.git("rev-parse", "HEAD")))
-
-
-class ReleaseCheck(unittest.TestCase):
-    def test_cpu_pass_is_opt_in(self):
-        self.assertEqual(release_check.default_backends([]), ("metal",))
-        self.assertEqual(release_check.default_backends(["--cpu-column"]), ("cpu", "metal"))
-
-    def run_main(self, argv):
-        started = []
-
-        class Proc:
-            def __init__(self, cmd, **kw):
-                started.append(cmd)
-
-            def wait(self):
-                return 0
-
-            def poll(self):
-                return 0
-        with tempfile.TemporaryDirectory() as d, \
-                mock.patch.dict(os.environ, MOJOLEARN_RELEASE_CHECK_DIR=d), \
-                mock.patch.object(sys, "argv", ["release_check.py", "--diagnostic-only", *argv]), \
-                mock.patch.object(release_check, "subprocess",
-                                  argparse.Namespace(Popen=Proc, STDOUT=release_check.subprocess.STDOUT)):
-            self.assertEqual(release_check.main(), 0)
-        self.assertTrue(all("--diagnostic-only" in c for c in started))
-        return [c[-2] for c in started]
-
-    def test_default_runs_the_apple_pass_alone(self):
-        self.assertEqual(self.run_main([]), ["--apple-pass"])
-
-    def test_cpu_column_runs_both_at_once(self):
-        self.assertEqual(self.run_main(["--cpu-column"]), ["--apple-pass", "--cpu-pass"])
 
 
 if __name__ == "__main__":

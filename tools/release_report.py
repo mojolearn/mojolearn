@@ -154,7 +154,8 @@ def producing_step(name, section="ledger"):
         return name
     m = ID_RE.fullmatch(name)
     if m:
-        return "reference-refresh (tools/reference_refresh.sh %s column; admitted at the freeze)" % m.group(1)
+        return ("the core verify's %s column (tools/ops/core_verify_column.sh; admitted by "
+                "tools/ops/core_verify_admit.py)" % m.group(1))
     kind, _, vendor = name.partition("-")
     vendor = vendor.split("/")[0]
     if kind == "compile":
@@ -163,8 +164,8 @@ def producing_step(name, section="ledger"):
         if vendor in ("apple", "nvidia", "amd"):
             return "gate-" + vendor
         return "none (no producer in the release step graph)"
-    if name == "coverage-source":
-        return "tools/verify_coverage_audit.py (admitted by tools/release_ledger_admission.py coverage-source)"
+    # (coverage-source's producer, the old tools/verify_coverage_audit.py, is deleted with the old Python verify: it
+    # has none in the release step graph.)
     if kind == "performance":
         return "performance campaign (outside the release)"
     return "none (no producer in the release step graph)"
@@ -238,18 +239,10 @@ def next_action(version, commit, name, state, row, section="ledger", plan_restor
     m = ID_RE.fullmatch(name)
     if m:
         col = identity_column(name, row)
-        refresh = "tools/reference_refresh.sh %s %s" % (c12, col)
+        refresh = ("run the core verify's %s column at %s (tools/ops/core_verify_column.sh), then admit the columns "
+                   "(tools/ops/core_verify_admit.py)" % (col, c12))
         if state == "failed":
             return "fix the code (a digest mismatch is a bug, never a rerun), then %s" % refresh
-        if state == "blocked-provenance":
-            why = " ".join(row.get("reasons") or ())
-            if "selector provenance" in why or "dependency equivalence" in why:
-                # the pre-2026-11-04 ledger path: identity rows are judged by the admitted reference now
-                return "re-judge with the reference admission (tooling with release_identity_reference.py): %s --report" % rel
-            if "reference admission unavailable" in why:
-                return "repair the frozen reference analysis: python3 tools/release_requirements.py plan --ledger %s " \
-                       "--explain --json" % (ledger_path or "<release>/requirements.json")
-            return refresh
         return refresh
     kind, _, vendor = name.partition("-")
     vendor = vendor.split("/")[0]
@@ -266,10 +259,6 @@ def next_action(version, commit, name, state, row, section="ledger", plan_restor
         prefix = ""
     if step.startswith("gate-") or step in ("macos-build", "linux-builds"):
         return prefix + "%s --only %s" % (rel, step)
-    if name == "coverage-source":
-        return prefix + ("python3 tools/release_ledger_admission.py admit --ledger %s --root . --adapter coverage-source "
-                         "--producer audit=<tools/verify_coverage_audit.py --json output>"
-                         % (ledger_path or "<release>/requirements.json"))
     return prefix + "add a producer for %s (none in the release step graph), then %s --report" % (name, rel)
 
 

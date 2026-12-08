@@ -217,8 +217,8 @@ burn ONE extra draw on every keyed stream before its first real one, so
 every split threshold (the device-draw restatement `draw_threshold_device`
 and the host splitter's `uniform_threshold` alike) and every rescue pick
 moves, every ExtraTrees forest fit through a host binding built that way
-differs from the GPU columns, and `.github/workflows/cpu-identity-gate.yml`
-can require DIVERGENT on et-clf and et-reg. (The first placement, inside
+differs from the GPU columns, and the CPU column of the core verify
+(tools/ops/core_verify_column.sh) can require DIVERGENT on et-clf and et-reg. (The first placement, inside
 `uniform_threshold`, was measured INERT on the CPU column: the restated
 device search draws through `draw_threshold_device`, which never calls it.)
 Never passed by a shipping build;

@@ -22,19 +22,11 @@ class InstalledSupplementTests(unittest.TestCase):
             out = root / 'output'
             venv = out / 'venv/bin'
             venv.mkdir(parents=True)
-            python = venv / 'bindings'
+            python = venv / 'python'
             python.write_text('#!' + sys.executable + '\n' + '''
 import json, os, sys
 args = sys.argv[1:]
-if args[0] == '-m':
-    lanes = args[args.index('--lanes') + 1]
-    stage = 'umap-column' if lanes == 'umap' else 'earlier-column'
-elif 'record' in args:
-    stage = 'umap-record'
-elif 'check' in args:
-    stage = 'umap-cpu-replay'
-else:
-    stage = 'verifier'
+stage = 'verifier'
 with open(os.environ['CALL_LOG'], 'a') as f:
     f.write(json.dumps(dict(stage=stage, args=args, cwd=os.getcwd(),
                            pythonpath=os.environ.get('PYTHONPATH'),
@@ -65,33 +57,24 @@ sys.exit(17 if stage == os.environ.get('FAIL_STAGE') else 0)
             calls = [json.loads(line) for line in log.read_text().splitlines()]
             return result, (out / 'exit_code').read_text().strip(), calls
 
-    def test_captures_then_replays_installed_umap_before_success(self):
+    # The old-package lane columns and UMAP replay stages are deleted with the old Python verify (at 838ad63a2e);
+    # the script keeps the surface gate and the verifier-CLI check.
+    def test_runs_the_verifier_check_after_the_surface_gate(self):
         result, marker, calls = self.run_gate()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(marker, '0')
-        self.assertEqual([c['stage'] for c in calls], [
-            'earlier-column', 'earlier-column', 'umap-column',
-            'umap-record', 'umap-cpu-replay', 'verifier'])
-        column, record, replay = calls[2:5]
-        self.assertEqual(column['args'][column['args'].index('--repeats') + 1], '2')
-        self.assertEqual(column['args'][column['args'].index('--require-backend') + 1], 'cuda')
-        for call in (column, record, replay):
-            self.assertIsNone(call['pythonpath'])
-            self.assertTrue(call['cwd'].endswith('/output'))
-            self.assertEqual(call['gate_commit'], 'a' * 40)
-        for call in (record, replay):
-            self.assertEqual(call['args'][call['args'].index('--package-root') + 1], '')
-        self.assertTrue(replay['args'][replay['args'].index('--gpu-column') + 1]
-                        .endswith('/umap-column.json'))
+        self.assertEqual([c['stage'] for c in calls], ['verifier'])
+        call = calls[0]
+        self.assertTrue(call['args'][0].endswith('/tools/qualify_verifier_wheel.py'))
+        self.assertTrue(call['cwd'].endswith('/output'))
+        self.assertEqual(call['gate_commit'], 'a' * 40)
+        self.assertEqual(call['args'][call['args'].index('--expected-source-commit') + 1], 'a' * 40)
 
-    def test_each_supplement_failure_invalidates_surface_success(self):
-        for stage in ('earlier-column', 'umap-column', 'umap-record',
-                      'umap-cpu-replay', 'verifier'):
-            with self.subTest(stage=stage):
-                result, marker, calls = self.run_gate(stage)
-                self.assertEqual(result.returncode, 17, result.stderr)
-                self.assertEqual(marker, '1')
-                self.assertEqual(calls[-1]['stage'], stage)
+    def test_a_verifier_failure_invalidates_surface_success(self):
+        result, marker, calls = self.run_gate('verifier')
+        self.assertEqual(result.returncode, 17, result.stderr)
+        self.assertEqual(marker, '1')
+        self.assertEqual(calls[-1]['stage'], 'verifier')
 
 
 if __name__ == '__main__':

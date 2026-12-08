@@ -11,8 +11,9 @@ Extensions for LLE, Isomap, MDS, Eigenmaps, and Spectral Clustering" (NIPS
 2003), section 3 (spectral clustering), with Fowlkes, Belongie, Chung and
 Malik, "Spectral Grouping Using the Nystrom Method" (TPAMI 2004), followed
 by the fit's own k-means assignment. The device spelling is
-`spectral/impl/spectral_predict.mojo`; `tools/identity_break.py`'s infer and
-batch parts hold the two to the same bytes.
+`spectral/impl/spectral_predict.mojo`; the core verify
+(core/schema/verify_lanes*.json; the old `tools/identity_break.py`'s infer and
+batch parts are at 838ad63a2e) holds the two to the same bytes.
 
 WHAT THE FIT KEEPS (`SpectralPredictionState`, filled by the `_keep` fit
 entries only when `prediction_data=True`, COPIES of values the fit already

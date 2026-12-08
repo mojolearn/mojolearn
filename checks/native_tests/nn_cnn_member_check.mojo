@@ -16,7 +16,7 @@ C reader hands them) by x_cnn/nn_cnn_layer_member.mojo `nn_cnn_slot_new`, and ru
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
         checks/native_tests/nn_cnn_member_check.mojo
 
-The host column's define is required (tools/algos_lane_check.py `native_flags`, "native-check: cpu"): without it the
+The host column's define is required (tools/ops/native_fault_runner.py `native_flags`, "native-check: cpu"): without it the
 layers take the GPU column's resident forms (x_cnn/nn_cnn_layers.mojo NN_CNN_DEVICE), which the host entry refuses.
 Kept inputs are borrowed (lane nn-cnn2): each case names its x again after the backward.
 """

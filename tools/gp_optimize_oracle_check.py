@@ -139,7 +139,6 @@ evidence includes the differing values printed by this program.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import math
 import os
 import sys
@@ -173,12 +172,61 @@ ALPHA = 2.0 ** -20            # the profile ridge, DEVIATION 1772
 LOG2PI = math.log(2.0 * math.pi)
 
 
-def _load_identity_break():
-    spec = importlib.util.spec_from_file_location(
-        "_identity_break_fixture", ROOT / "tools" / "identity_break.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+# THE LANE'S NINE FIXTURES: the rule of the old tools/identity_break.py `fixture` / `labels_for` (deleted with the
+# old Python verify; at 838ad63a2e), written here so the oracle reads no deleted tool. Test data only.
+FIXTURE_N, FIXTURE_D = 20000, 16
+
+
+def _hashed_uniform(n, d, seed):
+    """Uniform [0, 1) float32 from sha256 of the cell index (no RNG-family assumption)."""
+    import hashlib
+    dig = hashlib.sha256(np.arange(n * d, dtype=np.uint64).tobytes() + str(seed).encode()).digest()
+    stream = bytearray()
+    blk = 0
+    while len(stream) < n * d * 4:
+        stream += hashlib.sha256(dig + blk.to_bytes(8, "little")).digest()
+        blk += 1
+    u32 = np.frombuffer(bytes(stream[: n * d * 4]), dtype=np.uint32)
+    return (u32.astype(np.float64) / 2**32).astype(np.float32).reshape(n, d)
+
+
+def fixture(kind, n=FIXTURE_N, d=FIXTURE_D, seed=0):
+    """(X, y_clf, y_reg) of the fixture `kind`."""
+    rng = np.random.default_rng(seed)
+    if kind == "base":
+        X = rng.standard_normal((n, d)).astype(np.float32)
+    elif kind == "ties":
+        X = rng.integers(0, 6, size=(n, d)).astype(np.float32)
+    elif kind == "hashed":
+        X = (_hashed_uniform(n, d, seed) * 4.0 - 2.0).astype(np.float32)
+    elif kind == "wide":
+        X = (rng.standard_normal((n, d)).astype(np.float32) * np.logspace(-4, 4, d).astype(np.float32)).astype(
+            np.float32)
+    elif kind == "denormal":
+        X = rng.standard_normal((n, d)).astype(np.float32)
+        X[: n // 4, :3] = (X[: n // 4, :3] * np.float32(1e-40)).astype(np.float32)
+    elif kind == "denormal_ftz":
+        X = fixture("denormal", n, d, seed)[0].copy()
+        sub = (X != 0) & (np.abs(X) < np.finfo(np.float32).tiny)
+        X[sub] = np.copysign(np.float32(0.0), X[sub])
+    elif kind == "dupes":
+        X = rng.standard_normal((n, d)).astype(np.float32)
+        X[n // 2:] = X[: n - n // 2]
+        X[:, d - 2] = np.float32(3.5)
+        X[:, d - 1] = np.float32(0.0)
+    elif kind == "odd":
+        X = rng.standard_normal((12345, 17)).astype(np.float32)
+    elif kind == "negative":
+        X = (-np.abs(rng.standard_normal((n, d))) - 2.0).astype(np.float32)
+    else:
+        raise ValueError(kind)
+    s = X[:, 3] + 0.5 * X[:, 4]
+    y_clf = (s > np.median(s)).astype(np.int32)
+    w = np.random.default_rng(seed + 1).standard_normal(X.shape[1]).astype(np.float32)
+    y_reg = np.zeros(X.shape[0], dtype=np.float32)
+    for j in range(X.shape[1]):  # over the columns: the fixture's fixed accumulation order, no BLAS
+        y_reg = (y_reg + X[:, j] * w[j]).astype(np.float32)
+    return X, y_clf, y_reg
 
 
 # --------------------------------------------------------------------------
@@ -339,7 +387,7 @@ LANES = {
 
 
 def build_kernel(ml, kind):
-    """THE LANE'S KERNEL, spelled as `tools/identity_break.py` spells it."""
+    """THE LANE'S KERNEL, spelled as the old tools/identity_break.py lane spelled it (deleted; at 838ad63a2e)."""
     if kind == "rbf":
         return ml.ConstantKernel(1.0) * ml.RBF(1.0) + ml.WhiteKernel(0.1)
     return (ml.ConstantKernel(1.0) * ml.Matern([1.0, 1.0, 1.0, 1.0], nu=2.5)
@@ -370,8 +418,8 @@ def fit_lane(ml, kind, restarts, random_state, X, y, start=None):
     return kernel, ml.GaussianProcessRegressor(**kw).fit(X, y)
 
 
-def lane_data(identity_break, fixture):
-    X, _yc, yr = identity_break.fixture(fixture)
+def lane_data(kind):
+    X, _yc, yr = fixture(kind)
     return np.ascontiguousarray(X[:64, :4]), np.ascontiguousarray(yr[:64])
 
 
@@ -625,7 +673,6 @@ def main(argv=None, out=sys.stdout):
     # (_expose_d_harness.bind_or_exit, build_gp.sh) went with the old package's doors.
     import mojolearn_capi as ml
 
-    identity_break = _load_identity_break()
     rep = Report(out)
     rng = np.random.default_rng(20260916)
     arms = set(filter(None, args.only.split(","))) or {"REFERENCE", "STATIONARY",
@@ -637,9 +684,9 @@ def main(argv=None, out=sys.stdout):
           f"MOJOLEARN_NUMERIC_MODE={os.environ.get('MOJOLEARN_NUMERIC_MODE', '')!r}", file=out)
     for lane in lanes:
         print(f"[{lane}]", file=out)
-        for fixture in fixtures:
-            X, y = lane_data(identity_break, fixture)
-            run_fixture(rep, ml, lane, fixture, X, y, rng, arms, args.strict)
+        for kind in fixtures:
+            X, y = lane_data(kind)
+            run_fixture(rep, ml, lane, kind, X, y, rng, arms, args.strict)
 
     if args.sabotage_expected:
         if rep.disagreements:

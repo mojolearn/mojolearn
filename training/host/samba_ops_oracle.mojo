@@ -3,7 +3,7 @@
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The Samba stack's host-pointer operations and the gradient accumulate on
 the host (the training-primitives and optim-adam-clip lanes of
-tools/identity_break.py; lane/cpu-training-misc, 2026-09-15):
+the old tools/identity_break.py, at 838ad63a2e; lane/cpu-training-misc, 2026-09-15):
 `training/samba_ops.mojo`'s embedding forward and backward, RMSNorm forward
 and backward, the LM head GEMM forward and backward and the balanced-tree
 accumulate, spelled on the host.

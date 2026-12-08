@@ -129,7 +129,8 @@ solver's dots walked descending), so the loss, the gradient and every
 accepted step move. Read back by `estimators_host_sabotage`.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the logistic lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lane is at 838ad63a2e) on the logistic lane is the measurement.
 """
 from std.math import isinf, isnan, sqrt
 from std.sys.compile import is_defined

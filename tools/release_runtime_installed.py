@@ -186,8 +186,7 @@ def plan_units(args, out, selected, wheels, *, closure_of=None, payload=None, in
         history = prior.get(unit, [])
         decision, detail = units.decide(unit, history, wheels=wheels, device=device, closure=closure,
                                         payload=payload, interpreter=interpreter,
-                                        redo=getattr(args, "redo", False),
-                                        inert=units.inert_changes if closure.get("available") else None)
+                                        redo=getattr(args, "redo", False))
         # prior_s: the unit's last serial seconds (None: no history), recorded beside its budget; the
         # qualifier places units by GPU memory (qualify_native_runtime_installed.gpu_unit_limits), not by it
         prior_s = units.last_seconds(history)

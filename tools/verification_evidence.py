@@ -8,9 +8,11 @@ column (cpu, nvidia, amd, apple) in the repo. git history is the history: no dat
 
     stage    ON THE BOX, at the end of a job: read the job's results dir and write one evidence PART
              (`<out>/MANIFEST.json` and the files it lists) under `<results>/evidence/<column>/<part>/`. Parts:
-               record   tools/identity_wheel_record.py: identity-wheels.json, every column record JSON the
-                        recorder wrote (the reference tables admission builds from), per-chunk record logs
-               verify   tools/ops/identity_record_job.sh: the whole `verify --all` JSON report, the single-device
+               record   the old tools/identity_wheel_record.py (deleted; at 838ad63a2e): identity-wheels.json, every
+                        column record JSON the recorder wrote (the reference tables admission builds from), per-chunk
+                        record logs; kept for the records of that recorder still fetched
+               verify   the old tools/ops/identity_record_job.sh (deleted; at 838ad63a2e; the core verify's column
+                        is tools/ops/core_verify_column.sh): the whole `verify --all` JSON report, the single-device
                         verify commands' reports split out of it (extended/<profile>.json), what each side did per
                         lane (what-ran.json, with the "different paths, same bits" sample), the tamper-test summary
                proving  tools/ops/proving_job.sh: pass/fail/error counts and the failed test names per pytest step
@@ -26,8 +28,9 @@ column (cpu, nvidia, amd, apple) in the repo. git history is the history: no dat
              proving run and the smoke of one commit sit side by side. `--commit` commits the column directories
              (git add -A verification/latest/<column>) with a message naming the parts and the commit.
 
-Where it runs automatically: the release (tools/release_identity_wheels.py identity-admit) installs and commits the
-evidence of every fetched column on `ref/<commit12>` beside the admission; `tools/box_persist.py fetch --extract
+Where it runs automatically: the release's admission installed and committed the evidence of every fetched column
+on `ref/<commit12>` (the old tools/release_identity_wheels.py identity-admit, deleted; at 838ad63a2e; the core
+verify's columns are admitted by tools/ops/core_verify_admit.py); `tools/box_persist.py fetch --extract
 --evidence` installs and commits a fetched job's parts. By hand, after any fetch:
 
     python3 tools/verification_evidence.py install --from <fetched dir> [--from ...] --commit
@@ -252,7 +255,8 @@ def stage(results, out, column, part, commit=None, root=ROOT):
                             keep_json(src, "tables/%s/w%s-%s" % (col.get("label"), chunk.get("worker"), src.name))
         for path in sorted(results.glob("*/w*/record.log")):
             logs.append((path, Path("logs") / path.parent.parent.name / (path.parent.name + "-record.log")))
-        # the single-device verify commands' reference captures (tools/admit_extended_references.py), whole
+        # the single-device verify commands' reference captures (the old tools/admit_extended_references.py, deleted;
+        # at 838ad63a2e), whole
         for path in sorted(results.glob("extended-references/*/*.json")):
             keep_json(path, "extended-references/%s/%s" % (path.parent.name, path.name))
         for path in sorted(results.glob("extended-references/*/*.log")):
@@ -330,7 +334,8 @@ def install(dirs, tree=ROOT, commit=False, say=print):
     for column, parts in sorted(by_column.items()):
         dest = tree / LATEST / column
         # A column may hold parts of several commits: a release that admits older records of the same content
-        # (release_content_key: the 0.9.0 Apple column took records made at two candidate commits) installs each
+        # (the old tools/release_content_key.py, deleted: the 0.9.0 Apple column took records made at two candidate
+        # commits) installs each
         # record's own evidence. Every part keeps its own commit; the column names them all.
         commits = sorted({doc.get("commit") or "?" for _, _, doc in parts})
         new_commit = commits[0] if len(commits) == 1 else None

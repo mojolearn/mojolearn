@@ -8,7 +8,7 @@ runs; its lane then reads DIFFERS and the test fails, which is how the arm is pr
 
 RELEASE ONLY (AGENTS.md part 1, "RELEASE-ONLY WORK"): comparing lanes with their references happens once, at the
 release, on the CPU column the references were recorded from. This file therefore carries no `# native-check:` marker
-(tools/ops/native_testsuite.sh never builds it in a round); tools/algos_lane_check.py --native-faults builds and runs it
+(tools/ops/native_testsuite.sh never builds it in a round); tools/ops/native_fault_runner.py builds and runs it
 for its rows. Light: each lane is one call on its conformance fixture (a few values). Serial by nature: a handful of
 one-call lanes, each a few microseconds; the lane order is the tests' order.
 """

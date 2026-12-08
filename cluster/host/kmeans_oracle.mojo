@@ -146,7 +146,8 @@ define also selects); see their comments for why the label arm has a define
 of its own.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the kmeans lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lane is at 838ad63a2e) on the kmeans lane is the measurement.
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -201,7 +202,7 @@ comptime KMEANS_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 #: a gate that passed.
 #:
 #: THERE ARE TWO ARMS HERE AND THEY ARE NOT THE SAME DEFINE, FOR A REASON THAT
-#: WAS ALSO MEASURED. `tools/identity_break.py`'s `_km_probe` asserts, before
+#: WAS ALSO MEASURED. The old `tools/identity_break.py`'s (838ad63a2e) `_km_probe` asserts, before
 #: it hashes anything, that `predict` over the TRAINING rows is `labels_` bit
 #: for bit. An arm that moves `predict` therefore makes that assertion raise,
 #: and the lane's infer and model cells read REFUSED rather than DIVERGENT.

@@ -2,8 +2,8 @@
 
 A Python/data-only refreeze launches no build and no cross-compile; a finished
 leg's begun compile runs are recorded from its own output; one gate predicate
-decides step_gate_<vendor>, publication and the record; the committed identity
-table admission is an identity producer of the ledger.
+decides step_gate_<vendor>, publication and the record; retained attempts join
+only declared requirements.
 
     python3 -m pytest -q tools/test_release_ledger_evidence.py
 """
@@ -265,41 +265,9 @@ class OneGatePredicate(Base):
         self.assertEqual([x.split(":")[0] for x in reasons], ["published-amd"])
 
 
-class IdentityTableAdmission(unittest.TestCase):
-    def test_adapter_is_registered_as_an_identity_producer(self):
-        import release_ledger_admission as admission
-        self.assertEqual(admission.ADAPTERS["identity-table-admission"], ("release_requirements_retained", "identity"))
-        self.assertIn(("identity", "tools/release_requirements_retained.py"), admission.tools())
-
-    def test_readme_records_are_content_addressed(self):
-        import release_requirements_retained as retained
-        with tempfile.TemporaryDirectory() as d:
-            root = pathlib.Path(d)
-            (root / "adm").mkdir()
-            sha = "0" * 64
-            (root / "adm" / "README.md").write_text(
-                f"| `verification/records/identity/retained/{sha}/apple-m4.identical.json` | x |\n"
-                f"| `verification/records/identity/retained/{sha}/apple-m4.identical.json` | dup |\n"
-                # a README written before 2026-11-25 cites the old root; it is read at the new one
-                f"| `bench/results/identity_break/retained/{sha}/apple-m4.identical.json` | old spelling |\n")
-            self.assertEqual(retained.admission_records(root, "adm"),
-                             [(f"verification/records/identity/retained/{sha}/apple-m4.identical.json", sha)])
-            (root / "adm" / "README.md").write_text("nothing")
-            with self.assertRaises(ValueError):
-                retained.admission_records(root, "adm")
-
-    def test_optional_loader_absence_is_proven_by_loaded_witnesses(self):
-        import release_requirements_retained as retained
-        import release_identity_evidence as ident
-        record = dict(package=dict(bindings=[dict(module="mojolearn._host._mojolearn_tokenizer_host")]))
-        contract = {"_mojolearn_tokenizer_fast": dict(present=False, predicate={})}
-        retained._optional_files(ident, record, "p", contract)
-        with self.assertRaises(ValueError):
-            retained._optional_files(ident, record, "p", {"_mojolearn_tokenizer_fast": dict(present=True)})
-        record["package"]["bindings"].append(dict(module="mojolearn._fast._mojolearn_tokenizer_fast"))
-        with self.assertRaises(ValueError):
-            retained._optional_files(ident, record, "p", contract)
-
+# The identity-table-admission adapter and its README record reader (admission_records) went with the old Python
+# verify (lane verify-in-core; at 838ad63a2e); the column admission is tools/ops/core_verify_admit.py.
+class RetainedAttempts(unittest.TestCase):
     def test_retained_attempts_join_only_declared_requirements_once(self):
         import release_requirements_retained as retained
         doc = dict(requirements={"identity-cpu/x": {}}, attempts=[dict(id="A")])
@@ -332,70 +300,8 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TableBackedIdentityAdmission(unittest.TestCase):
-    """identity-<vendor>/<lane> from the reference table's cited records when another column was not
-    re-recorded at the admission revision (Andrew, 2026-10-31: re-record only changed lanes)."""
-
-    @staticmethod
-    def by_vendor(record, path, ref, revision, equivalent=()):
-        return ("apple" if "apple" in record["vendor"] else "amd"), []
-
-    def facts(self, root, own_sha, cited):
-        return dict(source_root=str(root), source_revision=NEW, readme=dict(path=str(root / "README.md"), sha256="r" * 64),
-                    records=[dict(cls="amd", path=str(root / "amd.identical.json"), sha256=own_sha,
-                                  size=(root / "amd.identical.json").stat().st_size,
-                                  provenance=dict(path=str(root / "amd.identical.json"), sha256=own_sha), lanes=["ols"])],
-                    table=dict(path="t", revision=OLD, sha256="t" * 64), cited=cited)
-
-    def table_case(self, apple_digest="1234567890abcdef"):
-        import release_requirements_retained as retained
-        import release_identity_evidence as ident
-        import test_release_identity_evidence as fixtures
-        root = pathlib.Path(tempfile.mkdtemp()).resolve()
-        amd = fixtures.record("amd", ["ols"], commit=NEW)
-        apple = fixtures.record("apple", ["ols"], commit=OLD, digests={("ols", f): apple_digest for f in fixtures.FIXTURES})
-        (root / "amd.identical.json").write_text(json.dumps(amd))
-        (root / "apple.identical.json").write_text(json.dumps(apple))
-        amd_sha = ident.reference(root / "amd.identical.json")["sha256"]
-        apple_sha = ident.reference(root / "apple.identical.json")["sha256"]
-        digest = "1234567890abcdef"
-        cells = {f"ols/{f}": {"train": dict(cols={"amd": 0, "apple": 1}, ref=digest),
-                              "infer": dict(cols={"amd": 0, "apple": 1}, ref=digest[::-1]),
-                              "batchgrad": dict(cols={"amd": 0, "apple": 1}, ref="n/a:no-backward")}
-                 for f in fixtures.FIXTURES}
-        table = dict(records=[dict(sha256=amd_sha), dict(sha256=apple_sha)], cells=cells)
-        retained._TABLES[(str(root.resolve()), OLD)] = (dict(path="t", revision=OLD, sha256="t" * 64), table)
-        cited = [dict(index=0, cls="amd", commit=NEW, path=str(root / "amd.identical.json"), sha256=amd_sha),
-                 dict(index=1, cls="apple", commit=OLD, path=str(root / "apple.identical.json"), sha256=apple_sha)]
-        environment = dict(target="linux-64", loader_routes={})
-        return retained, ident, root, amd_sha, cited, environment
-
-    def test_unit_admitted_from_the_table_when_the_other_column_is_older(self):
-        retained, ident, root, amd_sha, cited, environment = self.table_case()
-        with mock.patch.object(ident, "record_errors", side_effect=self.by_vendor), \
-                mock.patch.object(ident, "platform_target", return_value="linux-64"):
-            rows, refs = retained.table_check_unit(ident, "ols", "amd", ("amd", "apple"), NEW, environment,
-                                                   self.facts(root, amd_sha, cited))
-        self.assertEqual([(r["id"], r["status"], r["expected"], r["completed"]) for r in rows],
-                         [(ident.BASE_COVERAGE, "passed", 6, 6), ("lane:ols", "passed", 6, 6)])
-        self.assertIn(cited[1]["path"], [r["path"] for r in refs])
-
-    def test_a_cited_column_whose_bytes_disagree_with_the_table_is_refused(self):
-        retained, ident, root, amd_sha, cited, environment = self.table_case(apple_digest="feedfeedfeedfeed")
-        with mock.patch.object(ident, "record_errors", side_effect=self.by_vendor), \
-                mock.patch.object(ident, "platform_target", return_value="linux-64"):
-            with self.assertRaisesRegex(ValueError, "apple column feedfeedfeedfeed differs from the table"):
-                retained.table_check_unit(ident, "ols", "amd", ("amd", "apple"), NEW, environment,
-                                          self.facts(root, amd_sha, cited))
-
-    def test_a_table_citing_another_own_record_is_refused(self):
-        retained, ident, root, amd_sha, cited, environment = self.table_case()
-        cited[0] = dict(cited[0], sha256="0" * 64)
-        with mock.patch.object(ident, "record_errors", side_effect=self.by_vendor), \
-                mock.patch.object(ident, "platform_target", return_value="linux-64"):
-            with self.assertRaisesRegex(ValueError, "cites another amd record"):
-                retained.table_check_unit(ident, "ols", "amd", ("amd", "apple"), NEW, environment,
-                                          self.facts(root, amd_sha, cited))
+# The table-backed identity admission tests over the old tools/release_identity_evidence.py (deleted; at
+# 838ad63a2e) went with it; admission is now tools/ops/core_verify_admit.py.
 
 
 class RetainedProducersWiring(Base):

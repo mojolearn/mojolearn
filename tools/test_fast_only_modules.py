@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""tools/fast_only_modules.py: which Mojo modules no identical build can feel, and its two users (lane_select's
-select, release_reuse's identical view). No device, no network, no compile."""
+"""tools/fast_only_modules.py: which Mojo modules no identical build can feel, and its user (release_reuse's
+identical view; the old tools/lane_select.py select, its other user, is deleted; at 838ad63a2e). No device, no network, no compile."""
 import os
 import sys
 import textwrap
@@ -95,27 +95,6 @@ def test_an_edit_counts_only_when_both_sides_are_proven():
     assert fom.fast_only_change(DECISION, code) is None
     opened = DECISION.replace("comptime XF_ONE = XF_NVAMD", "comptime XF_ONE = TARGET_HAS_AMD_GPU")
     assert fom.fast_only_change(DECISION, opened) is None
-
-
-def test_lane_select_selects_no_lane_for_a_fast_only_edit():
-    import lane_select as ls
-    path, ref = "core/classical_fast_nvamd.mojo", "0000000000fast-only-test"
-    old = (ROOT / path).read_text()
-    new = old.replace("comptime CF_EIGH_TRIDIAG = CLASSICAL_FAST_NVAMD", "comptime CF_EIGH_TRIDIAG = False")
-    assert new != old
-    saved_read, saved_git = dict(ls._read.cache), dict(ls._GIT_SHOW)
-    try:
-        ls._GIT_SHOW[f"{ref}:{path}"] = old
-        ls._read.cache[path] = new
-        out = ls.select([path], ref=ref, sources={"lane_a": {path}})
-    finally:
-        ls._read.cache.clear()
-        ls._read.cache.update(saved_read)
-        ls._GIT_SHOW.clear()
-        ls._GIT_SHOW.update(saved_git)
-    assert out["lanes"] == []
-    assert not out["unattributed"]
-    assert "fast-only decision module" in out["reasons"][path]
 
 
 FASTMOD = textwrap.dedent('''\
