@@ -213,6 +213,29 @@ def member_state_find(handle: Int) raises -> MemberStatePtr:
     return entry
 
 
+def member_state_find_held(handle: Int) raises -> MemberStatePtr:
+    """`member_state_find`, and also a state whose free was DEFERRED because another state holds it (lane wire6: a
+    conformal class or explainer holds the CALLER's nested estimator, as the old Python object kept a reference, so its
+    record's values still name a state the C caller has freed). Read only through a holder's record values (get_params
+    / set_params / clone of the holder); a live state pays nothing more than `member_state_find`. Refused in the same
+    words when the state is neither live nor held."""
+    try:
+        return member_state_find(handle)
+    except:
+        pass
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var address = 0
+    shared_slot_lock(lock)
+    try:
+        address = _entry_address(handle)
+    finally:
+        shared_slot_unlock(lock)
+    if address == 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+    return MemberStatePtr(unsafe_from_address=address)
+
+
 def member_state_release(handle: Int):
     """Forget `handle`'s entry (its plan and its record) and free its slot for a later mint. Never raises; a handle
     that is not live is left alone. Once per free. Interface version 13 (lane wire-core): the states it held are let go
@@ -343,6 +366,63 @@ def _entry_address(handle: Int) raises -> Int:
     if entry[].generation != generation or not (entry[].live or entry[].free_pending):
         return 0
     return address
+
+
+def _has_int(items: List[Int], value: Int) -> Bool:
+    for k in range(len(items)):  # small-loop(the handles one state holds: one to three)
+        if items[k] == value:
+            return True
+    return False
+
+
+def member_state_hold_set(entry: MemberStatePtr, want: List[Int]):
+    """Lane wire6: the states `entry` HOLDS become exactly `want` (a conformal class's / explainer's CALLER estimators,
+    which its record names: core/member_host_params.mojo `member_host_caller_handles`): each new one held (one that is
+    no longer live is skipped: there is nothing left to keep alive, and the record's reads then refuse it in words),
+    each no longer named let go (`member_state_unhold`: freed now when its C caller already freed it). Nothing changes
+    when the two agree (one short compare). Once per construction, set_params or waiting replacement of such a state;
+    never raises."""
+    try:
+        _hold_set(entry, want)
+    except:
+        pass
+
+
+def _hold_set(entry: MemberStatePtr, want: List[Int]) raises:
+    var have = List[Int]()
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    have = entry[].held.copy()
+    shared_slot_unlock(lock)
+    var same = len(have) == len(want)
+    if same:
+        for k in range(len(want)):  # small-loop(the held handles: one to three)
+            if have[k] != want[k]:
+                same = False
+                break
+    if same:
+        return
+    for k in range(len(want)):  # small-loop(the handles to hold: one to three)
+        if _has_int(have, want[k]):
+            continue
+        try:
+            member_state_hold(want[k])
+        except:
+            continue  # already freed by its caller: nothing to keep alive
+        shared_slot_lock(lock)
+        entry[].held.append(want[k])
+        shared_slot_unlock(lock)
+    for k in range(len(have)):  # small-loop(the handles held before: one to three)
+        if _has_int(want, have[k]):
+            continue
+        shared_slot_lock(lock)
+        for j in range(len(entry[].held)):  # small-loop(the handles the state holds)
+            if entry[].held[j] == have[k]:
+                _ = entry[].held.pop(j)
+                break
+        shared_slot_unlock(lock)
+        member_state_unhold(have[k])
 
 
 def member_state_keep_owned(handle: Int, held: Int) raises:

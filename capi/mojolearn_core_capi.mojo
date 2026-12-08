@@ -125,6 +125,7 @@ from core.member_route_rule import (
 )
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL,
+    MEMBER_FAMILY_EXPLAIN,
 )
 from core.conformal_held_result import conformal_held_result, conformal_held_names
 from core.member_schema import schema_find
@@ -172,7 +173,7 @@ from core.member_schema_types import (
     SchemaMethod, SchemaArray, SCHEMA_VALUE_BYTES, SCHEMA_OUT_STATE, SCHEMA_HOLDS_SELF, SCHEMA_ARRAY_INOUT,
     SCHEMA_ARRAY_SPARSE_BIT,
 )
-from core.member_state_ops import member_state_outputs
+from core.member_state_ops import member_state_outputs, member_state_hold_callers
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set, capi_error_get
@@ -3093,7 +3094,10 @@ def mojolearn_estimator_clone(state: Int, family: Int, clone: Int) abi("C") -> I
             raise Error("ValueError: mojolearn core C API: clone reads the schema: the state was made by "
                 + "mojolearn_member_new, not by name")
         var fam = entry[].plan.family
-        if fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL:
+        # lane wire6: a conformal class / explainer too (its record names the caller's estimators, which the clone
+        # must hold as the original does: core/member_state_ops.mojo `member_state_hold_callers`)
+        if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
+                or fam == MEMBER_FAMILY_EXPLAIN):
             # lane causal (W5) and lane P1b (D8), applied by lane wire-core: these classes are made only through their
             # admission (causal) or attach hook (PARALLEL), so the clone is the construction by name again from the
             # record's named values (core/member_state_ops.mojo `member_state_new_named`); one compare otherwise
@@ -3191,6 +3195,9 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
         # freed, the record swapped with the given grid and folds kept); the entry's plan, state and record are handed
         # over in place, so the caller's handle and its holders stay
         member_host_set_params(entry[].plan, entry[].state, entry[].record, given.keys, given.values)
+        # lane wire6: a conformal class / explainer holds the caller's estimators its new values name (two compares
+        # for every other family)
+        member_state_hold_callers(entry)
         return CAPI_OK
     except error:
         return _refused(String(error))
