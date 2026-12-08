@@ -1,6 +1,6 @@
 # The Rust adapter
 
-Mojolearn is in beta. Two crates over the C library `libmojolearn_core` (`capi/mojolearn_core.h`, ABI 11). The
+Mojolearn is in beta. Two crates over the C library `libmojolearn_core` (`capi/mojolearn_core.h`). The
 adapter computes nothing: every default, check, refusal text, algorithm and route is the core's.
 
 | crate | what | written how |
@@ -104,9 +104,8 @@ conformance cases are Rust data.
   `ArrayRef::of`; `NdArray::dtype` / `complex64` / `complex128` / `u32s` / `i8s` read such outputs; a datetime X is a
   `DateTimes` (nanoseconds, converted once).
 
-## What a publication to crates.io would need (nothing is published)
+## Installing
 
-Both manifests say `publish = false` until Andrew decides otherwise. A prebuilt or discoverable `libmojolearn_core` for users (a `-sys` crate cannot build it: the core is Mojo); a
-decision on the crate names `mojolearn` / `mojolearn-sys` (check they are free); a repository URL in the manifests;
-the generated files committed (crates.io packages the tree as it is); `cargo publish --dry-run` of both crates; and
-docs.rs builds, which have no core library (a `docs` feature or a `DOCS_RS` branch in `build.rs` that skips linking).
+The crates are built from this repository (`publish = false` in both manifests): add `rust/mojolearn` as a path
+dependency, with `MOJOLEARN_LIB_DIR` and `MOJOLEARN_RUNTIME_LIB_DIR` naming the core library and its runtime
+libraries, as above.
