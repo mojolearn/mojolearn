@@ -364,13 +364,14 @@ def surv_fit_options_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     var precision = 1.0e-7
     var r_precision = 1.0e-9
     var max_steps = 500.0
-    var value = finals[at].copy()
+    # read in place (care-trees-stats: the whole SchemaValue, then each key, were copied)
+    ref value = finals[at]
     if value.kind != SCHEMA_VALUE_DICT:
         schema_word_put(words, k, Float64(SURV_OPTIONS_NONE))
         return
     var code = SURV_OPTIONS_GIVEN
     for q in range(len(value.keys)):  # small-loop(the caller's fit_options keys)
-        var key = value.keys[q].copy()
+        ref key = value.keys[q]
         var x = value.numbers[q] if q < len(value.numbers) else 0.0
         if key == "step_size" and not aft:
             step_size = x

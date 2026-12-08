@@ -317,9 +317,11 @@ def _put_scalar(dst: MemberMatrix, value: Float64) raises:
         raise Error("member ABI: a scalar output is float32 or float64")
 
 
-def _need_dst(dst: MemberMatrix, rows: Int, cols: Int, what: String) raises:
+def _need_dst(dst: MemberMatrix, rows: Int, cols: Int, who: String, what: StaticString) raises:
+    """A dense host output view of rows x cols; the refusal names `who` + `what` (built only when it refuses:
+    care-trees-stats, was one String concatenation per call on the accepting path)."""
     if not dst.given() or dst.rows * dst.cols != rows * cols or dst.stride != dst.cols or dst.offset != 0:
-        raise Error("member ABI: " + what + " is a dense " + String(rows) + " x " + String(cols) + " output")
+        raise Error("member ABI: " + who + String(what) + " is a dense " + String(rows) + " x " + String(cols) + " output")
 
 
 def _options(call: _CallPtr) -> Tuple[Int, Int]:
@@ -758,12 +760,17 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                                                                and call[].y.given())
     var post_view = call[].y if operation == MEMBER_OP_SCORE_SAMPLES else call[].dst
     if post_given:
-        _need_dst(post_view, n, k, who + (String(".score_samples' posteriors") if operation == MEMBER_OP_SCORE_SAMPLES
-                                          else String(".predict_proba's output")))
+        if operation == MEMBER_OP_SCORE_SAMPLES:
+            _need_dst(post_view, n, k, who, ".score_samples' posteriors")
+        else:
+            _need_dst(post_view, n, k, who, ".predict_proba's output")
     var path_given = want_path and (not decode or call[].y.given())
     var path_view = call[].y if decode else call[].dst
     if path_given:
-        _need_dst(path_view, n, 1, who + (String(".decode's state sequence") if decode else String(".predict's output")))
+        if decode:
+            _need_dst(path_view, n, 1, who, ".decode's state sequence")
+        else:
+            _need_dst(path_view, n, 1, who, ".predict's output")
     var post_in_place = post_given and post_view.dense_host(MEMBER_F32)
     var path_in_place = path_given and path_view.dense_host(MEMBER_I32)
     var post = List[Float32](length=max(n * k, 1) if (want_post and not post_in_place) else 1, fill=Float32(0.0))

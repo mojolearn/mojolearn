@@ -227,13 +227,19 @@ def cox_prox_newton[S: CoxSteps](mut steps: S, mut beta: List[Float64], mut step
     # care-survival: they were allocated per Newton iteration)
     var a = List[Float64](length=max(p * p, 1), fill=0.0)
     var q = List[Float64](length=max(p, 1), fill=0.0)
+    # the model's point z and the accepted candidate, one buffer each for the whole solve (care-trees-stats: both were
+    # copies of beta / z allocated per Newton iteration); the candidate is swapped into beta when accepted
+    var nb = len(beta)
+    var z = List[Float64](length=nb, fill=0.0)
+    var cand = List[Float64](length=nb, fill=0.0)
     while True:  # driver-loop: over proximal Newton iterations (one shared step each)
         # the quadratic model: A = -H / n, q = A (z - beta) - g / n (z = beta: q = -g / n)
         for j in range(p):  # small-loop(p x p: the model's matrix)
             q[j] = mul(-step.grad[j], inv_n)
             for k in range(p):
                 a[j * p + k] = mul(-step.hess[j * p + k], inv_n)
-        var z = beta.copy()
+        for j in range(nb):  # small-loop(p: z starts at beta)
+            z[j] = beta[j]
         while True:  # small-loop(coordinate passes over the p x p model)
             passes += 1
             var max_update = 0.0
@@ -265,7 +271,8 @@ def cox_prox_newton[S: CoxSteps](mut steps: S, mut beta: List[Float64], mut step
             break
         # the move, halved toward beta while the penalized objective rises (a safeguard; idle near the optimum)
         var t = 1.0
-        var cand = z.copy()
+        for j in range(nb):  # small-loop(p: the candidate starts at z)
+            cand[j] = z[j]
         var trial = steps.evaluate(cand, spec.ties)
         var trial_objective = mul(-trial.loglik, inv_n) + coxnet_penalty(cand, alpha, l1, factor, p)
         var halvings = 0
@@ -282,7 +289,7 @@ def cox_prox_newton[S: CoxSteps](mut steps: S, mut beta: List[Float64], mut step
             var change = mul(a[j * p + j], mul(d, d))
             if change > largest:
                 largest = change
-        beta = cand^
+        swap(beta, cand)  # the accepted candidate is beta; the old beta's buffer is the next candidate's
         step = trial^
         objective = trial_objective
         if largest <= eps:
