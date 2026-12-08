@@ -107,7 +107,10 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
                  # sent, and the caller's own object is returned when the core answers the undefined NaN
                  # (cohen_kappa_score's replace_undefined_by)
-                 "undefined_returns"}
+                 "undefined_returns",
+                 # lane wiring-core (parity-main G02 W11; manifest only): Python's def takes **kwargs it ignores
+                 # (sparse_encode); the template adds `**_ignored`, sent nowhere
+                 "python_kwargs_ignored"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -1881,7 +1884,8 @@ def manifest_function(gen, f):
         out["python_required"] = list(f["python_required"])
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
-    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns"):
+    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
+                "python_kwargs_ignored"):
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if "." in f["name"]:

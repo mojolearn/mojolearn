@@ -128,7 +128,7 @@
       "conformance": {"refusal": {"param": "power_iteration_normalizer", "kind": "str", "value": "qr", "text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"}}
     },
     {
-      "name": "sparse_encode", "python": "sparse_encode",
+      "name": "sparse_encode", "python_kwargs_ignored": true, "python": "sparse_encode",
       "doc": "Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.",
       "signature": ["X", "dictionary", "*", "gram", "cov", "algorithm", "n_nonzero_coefs", "alpha", "copy_cov", "init", "max_iter", "n_jobs", "check_input", "verbose", "positive", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

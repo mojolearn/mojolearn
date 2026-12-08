@@ -2508,6 +2508,8 @@ def function_lines(f, def_name=None):
         args = [s for s in args if s.split("=")[0] != hidden_p] + ["**kwds"]
         kw_pre.append("    _kw_state = _class_for(%r)(**kwds) if kwds else None" % kw_to["class"])
         values = [(n, "_kw_state", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
+    if f.get("python_kwargs_ignored") and not any(s.startswith("**") for s in args):
+        args = list(args) + ["**_ignored"]  # lane wiring-core (G02 W11): Python's ignored **kwargs, sent nowhere
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
     order = [s["name"] for s in f["signature"] if not s["array"]]

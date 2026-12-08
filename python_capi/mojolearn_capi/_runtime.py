@@ -5285,7 +5285,9 @@ def _function_call(f, arrays, values, outs=()):
             for k in range(no):
                 if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
                     if s_dtypes[k] >= 0:
-                        outputs[k] = values_out[scalar]
+                        # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
+                        # returned it; the value word holds it exactly below 2**53)
+                        outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else values_out[scalar]
                     scalar += 1
                 elif dsts[k] is not None:
                     outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
