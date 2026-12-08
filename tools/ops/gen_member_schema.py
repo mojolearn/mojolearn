@@ -708,9 +708,15 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "python_answer",
                # lane parity-wiring round 2: a series-major "[s,h]" output presented (h,) by the core when one series
                # of a 1-D y was fitted (SCHEMA_SHAPE_FORM_SERIES_BY_Y; parity-main G11 W5, G15 W5)
-               "squeeze_series"}
+               "squeeze_series",
+               # lane wiring-core (manifest only): a rows x (t * o) answer presented as Python's (rows, t, o)
+               "python_rank3"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
-PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped")
+PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
+                  # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
+                  # G02 W7 admit methods), an array's elements as a list, a one-element answer's element (G10 W3),
+                  # a flat answer cut by its lengths into a tuple of tuples (G05 W3 butina_clustering)
+                  "dict_of", "list", "namespace", "scalar", "tuple_of_tuples")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -2838,9 +2844,20 @@ def check_wave1_method(e, m, w):
         pa = m["python_answer"]
         if (not isinstance(pa, dict) or pa.get("form") not in PYTHON_ANSWERS
                 or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
-                or not set(pa) <= {"form", "values", "shape"}):
-            problem(w, "python_answer is {\"form\": self | none | scalar_dict} or {\"form\": \"shaped\", \"values\": "
-                       "<output>, \"shape\": <output>}")
+                or (pa.get("form") == "tuple_of_tuples") != ("values" in pa and "lengths" in pa)
+                or not set(pa) <= {"form", "values", "shape", "lengths"}):
+            problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
+                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
+                       "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
+    if "python_rank3" in m:
+        # lane wiring-core (parity-main G17 W4 / G19 W4; manifest only): the rows x (t * o) answer presented as
+        # (rows, t, o), t the named param's value or the stated count
+        r3 = m["python_rank3"]
+        if (not isinstance(r3, dict) or set(r3) != {"middle"} or not (
+                (isinstance(r3["middle"], str) and r3["middle"] in [p.get("name") for p in e.get("params", [])
+                                                                   if isinstance(p, dict)])
+                or (_is_int(r3["middle"]) and r3["middle"] >= 1))):
+            problem(w, "python_rank3 is {\"middle\": <a param of the estimator, or a count >= 1>}")
     if "python_returns" in m and not isinstance(m["python_returns"], list) and m["python_returns"] != "tuple":
         # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
@@ -5673,7 +5690,9 @@ def manifest_method(m):
                 "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
                 "python_tuple_property", "python_property",
                 # lane parity-wiring round 2: Python's answer form of the call
-                "python_answer"):
+                "python_answer",
+                # lane wiring-core: a rows answer presented as (rows, t, o)
+                "python_rank3"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):

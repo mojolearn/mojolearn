@@ -2729,6 +2729,39 @@ def _shaped(result, values, shape):
     return v.reshape(dims) if hasattr(v, "reshape") else v
 
 
+def _rank3(rows, middle):
+    """A rows x (t * o) answer as Python's (rows, t, o) array, t = `middle` (lane wiring-core: a forest's
+    staged_predict, parity-main G17 W4 / G19 W4). A view, no copy."""
+    if rows is None or not hasattr(rows, "reshape"):
+        return rows
+    return rows.reshape(rows.shape[0], int(middle), -1)
+
+
+def _answer_form(value, form, *args):
+    """Lane wiring-core: a method's answer in a Python form the manifest names (layout only): "dict_of" (the RESULT's
+    named fields as a dict), "list" (an array's elements as a list), "tuple_of_tuples" (a flat answer cut by its
+    lengths into a tuple of tuples), "namespace" (the fields as a SimpleNamespace), "scalar" (a one-element answer's
+    element). Nothing computed."""
+    if value is None:
+        return None
+    if form == "list":
+        return value.tolist() if hasattr(value, "tolist") else list(value)
+    if form == "scalar":
+        return value.reshape(-1)[0].item() if hasattr(value, "reshape") else value
+    if form == "namespace":
+        items = value.items() if isinstance(value, dict) else (
+            value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
+        return types.SimpleNamespace(**dict(items))
+    if form == "dict_of":
+        items = value.items() if isinstance(value, dict) else (
+            value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
+        return dict(items)
+    if form == "tuple_of_tuples":
+        flat, lengths = _field(value, args[0]), _field(value, args[1])
+        return tuple(tuple(int(x) for x in part) for part in _split_by(flat, lengths))
+    raise ValueError("mojolearn_capi: no answer form %r" % (form,))
+
+
 def _split_by(flat, lengths, minus=0, ends=False):
     """A flat output cut into a list of per-item arrays by its lengths output (each length less `minus`: CSI's edges
     are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form); with `ends` (lane

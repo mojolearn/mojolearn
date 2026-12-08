@@ -1349,6 +1349,12 @@ def method_lines(e, m):
     if len(m.get("outputs", [])) == 1 and outs_c:
         cf = outs_c[0]["container_form"]
         call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
+    r3 = m.get("python_rank3") if isinstance(m.get("python_rank3"), dict) else None
+    if r3:
+        # lane wiring-core (parity-main G17 W4 / G19 W4): the rows x (t * o) answer as Python's (rows, t, o) array, t the
+        # named param's value (a forest's n_estimators) or the stated count (one tree); a view, no copy
+        mid = r3["middle"]
+        call = "_rank3(%s, %s)" % (call, ("self.get_params()[%r]" % mid) if isinstance(mid, str) else int(mid))
     pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
     if pa and pa.get("form") in ("self", "none"):
         pre.append("        %s" % call)
@@ -1357,6 +1363,11 @@ def method_lines(e, m):
         call = "_scalar_dict(%s)" % call
     elif pa and pa.get("form") == "shaped":
         call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
+    elif pa and pa.get("form") == "tuple_of_tuples":
+        call = "_answer_form(%s, 'tuple_of_tuples', %r, %r)" % (call, pa["values"], pa["lengths"])
+    elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
+        # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
+        call = "_answer_form(%s, %r)" % (call, pa["form"])
     if form == "named_self":
         # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality)
         pre.append("        %s" % call)
@@ -2169,7 +2180,9 @@ def estimators_py(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained, _contain, _scalar_dict, _shaped)", "",
+            "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
+            # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
+            "                       _rank3, _answer_form)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
