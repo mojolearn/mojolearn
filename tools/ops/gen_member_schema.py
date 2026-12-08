@@ -6712,7 +6712,12 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')):
                # NOT_ON_COLUMN on the Apple GPU column, which has no float64 (core VerifyLane.needs_float64,
                # core/core_verify.mojo `_needs_float64_here`); every other column runs it
-               "needs_float64"}
+               "needs_float64",
+               # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
+               # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
+               # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
+               # core/verify_batch_shards.mojo `batch_source_rows_write`); the fit method must take a `source` param
+               "fit_source"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -7192,6 +7197,22 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "shards takes true (the core verify's batch-shard fixture is the lane's path)")
             else:
                 extra["shards"] = True
+        if "fit_source" in cv:
+            # lane core-asks: the fit reads a BatchSource of the fixture's rows (VerifyLane.source_batch)
+            fs = cv["fit_source"]
+            batch = fs.get("batch_size") if isinstance(fs, dict) else None
+            takes_source = fit and any(isinstance(p, dict) and p.get("name") == "source" and p.get("type") == "estimator"
+                                       for p in fm.get("params", []))
+            if (not isinstance(fs, dict) or set(fs) != {"batch_size"} or not isinstance(batch, int)
+                    or isinstance(batch, bool) or batch < 1):
+                problem(where, "fit_source is {\"batch_size\": a positive integer}")
+            elif not takes_source:
+                problem(where, "fit_source needs a fit whose method takes an estimator param `source` (%s.%s takes "
+                               "none)" % (name, fm["name"] if fm else "fit"))
+            elif any(k == "source" for k in (cv.get("fit_keywords") or {})):
+                problem(where, "fit_source gives the fit's source: fit_keywords names no `source`")
+            else:
+                extra["fit_source"] = batch
         if "calls_first" in cv:
             # nn2a W8: the calls build the state before its fit (no call is digested: the fitted state is)
             if cv["calls_first"] is not True or calls is None or not fit:

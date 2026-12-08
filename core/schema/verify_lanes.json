@@ -239,6 +239,26 @@
                {"method": "train_step", "arrays": [{"key": "X", "from": "x", "shape": [12, 3]}, {"key": "y", "from": "y", "shape": [12, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}, {"key": "devices", "kind": "numbers", "tuple": [0]}, {"key": "logical_shards", "kind": "int", "integer": 2}]},
                {"method": "state_dict", "digest": true}]},
 
+    {"lane": "distributed.sequential_rows", "profile": "distributed", "old_case": "(lane core-asks) Sequential.fit(devices=, logical_shards=) in row order (the source lane's partner)",
+     "note": "lane core-asks (genfix6's open W-DG7 row): Sequential's lane model (linear 4, relu, linear 1, mse, sgd lr 0.01) fitted on the shared fixture's 12 x 3 rows with epochs=2, batch_size=12, shuffle=False, seed 0, devices=[0], logical_shards=2: two batches of the 12 rows in order, each two logical shards folded in order. The partner of distributed.sequential_source (the same rows, batches and order through a BatchSource). Tamper: the fit's first X word. Reference OWED until the CPU column's record.",
+     "estimator": "Sequential", "calls_first": true,
+     "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+               {"method": "relu"},
+               {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+     "fit_keywords": {"epochs": 2, "batch_size": 12, "shuffle": false, "seed": 0, "devices": [0], "logical_shards": 2}},
+
+    {"lane": "distributed.sequential_source", "profile": "distributed", "old_case": "(lane driver-gaps W-DG7) Sequential.fit(source=, devices=, logical_shards=)",
+     "same_as": "distributed.sequential_rows",
+     "note": "lane core-asks (genfix6's open W-DG7 row): distributed.sequential_rows' model fitted from a BatchSource instead of arrays: the core verify writes the shared fixture's 12 x 3 rows as twelve one-step records with their y as targets (core/verify_batch_shards.mojo batch_source_rows_write) and makes BatchSource(path, batch_size=12, inputs=('steps',), target='targets', shuffle=False) on it (\"fit_source\": core VerifyLane.source_batch, core/core_verify.mojo _fixture_fit_source); fit(source=, epochs=2, seed=0, devices=[0], logical_shards=2): each epoch one batch of the 12 rows in record order, split into two logical shards (lane driver-gaps: a source fit takes the array fit's plan). same_as distributed.sequential_rows: a source of one-step rows trains what the arrays train. Tamper: the fixture's first X word, bumped before the rows are written (the fit reads it from the file), so the digest moves. Reference OWED until the CPU column's record.",
+     "estimator": "Sequential", "calls_first": true,
+     "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+               {"method": "relu"},
+               {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+     "fit_keywords": {"epochs": 2, "seed": 0, "devices": [0], "logical_shards": 2},
+     "fit_source": {"batch_size": 12}},
+
     {"lane": "distributed.program_array", "profile": "distributed", "old_case": "(lane driver-gaps) Program.fit on arrays (the period lane's partner)",
      "note": "genfix6 (lane driver-gaps W-DG7): distributed.session_custom's program (x @ w captured, w a (4, 1) ramp) trained in place by Program.fit on arrays (ramp inputs 19 x 4, ramp targets 19 x 1, targets=True: the inputs then the targets in the array block), Adam lr 0.01, mse, 3 epochs, batches of 7, shuffle=False; the digest is run() on the ramp inputs. Tamper: the fit's first input word. Reference OWED until the CPU column's record.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
@@ -602,7 +622,7 @@
      ]},
 
     {"lane": "graph.training_analytic_sgd", "profile": "graph", "old_case": "training_after_optimization (lane wire6: the OPEN training case of core-verify-commands)",
-     "note": "Program.fit (lane wire6): the one-weight program x @ w (x a (3,1) placeholder, w 0) trained in place by SGD lr 1/8, one full-batch epoch on X = 1, y = 2 (mse): the analytic gradient d mean((w - 2)^2)/dw = -4 at w = 0 gives w = 1/2, so run(X) answers 1/2 on every row (the oracle; the form of distributed.analytic_sgd without the distribution). Tamper: the fit's first target.",
+     "note": "Program.fit (lane wire6): the one-weight program x @ w (x a (3,1) placeholder, w 0) trained in place by SGD lr 1/8, one full-batch epoch on X = 1, y = 2 (mse): the analytic gradient d mean((w - 2)^2)/dw = -4 at w = 0 gives w = 1/2, so run(X) answers 1/2 on every row (the oracle; the form of distributed.analytic_sgd without the distribution). The arrays are the inputs then the targets (Program.fit's array block; targets = true), as graph.conditional_training gives them (lane core-asks: they were targets first, so the fit trained on X = 2, y = 1, whose gradient 4 * (2w - 1) = -4 at w = 0 happens to give the same w). Tamper: the fit's first input word (X[0] one ULP above 1: the gradient -(4/5)(X[0] + 4) moves, so w and the digest move).",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [0.5, 0.5, 0.5, 0.5, 0.5], "atol": 0.0},
      "calls": [
@@ -611,7 +631,7 @@
        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$o"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
        {"method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
-       {"on": "$p", "method": "fit", "tamper": true, "arrays": [{"key": "targets", "dtype": "F32", "shape": [5, 1], "data": [2.0, 2.0, 2.0, 2.0, 2.0]}, {"key": "arrays", "dtype": "F32", "shape": [5, 1], "data": [1.0, 1.0, 1.0, 1.0, 1.0]}], "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "loss", "kind": "str", "text": "mse"}, {"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 5}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"on": "$p", "method": "fit", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [5, 1], "data": [1.0, 1.0, 1.0, 1.0, 1.0]}, {"key": "arrays", "dtype": "F32", "shape": [5, 1], "data": [2.0, 2.0, 2.0, 2.0, 2.0]}], "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "loss", "kind": "str", "text": "mse"}, {"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 5}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "targets", "kind": "bool", "integer": 1}]},
        {"on": "$p", "method": "run", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [5, 1], "data": [1.0, 1.0, 1.0, 1.0, 1.0]}], "digest": true}
      ]},
 

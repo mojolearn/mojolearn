@@ -296,6 +296,10 @@ def verify_lane_lines(v, name):
         # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture as the lane's path
         # (core/verify_types.mojo VerifyLane.shards, core/verify_batch_shards.mojo)
         lines.append("    lane.shards = True")
+    if v.get("fit_source"):
+        # lane core-asks: the fit reads a BatchSource of the fixture's rows (core/verify_types.mojo
+        # VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`)
+        lines.append("    lane.source_batch = %d" % int(v["fit_source"]))
     if v.get("needs_float64"):
         # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
         # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)
