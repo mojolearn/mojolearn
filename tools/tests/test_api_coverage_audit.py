@@ -144,6 +144,37 @@ def test_stale_and_unregistered_declared_rows(tmp_path):
     assert any("missing/none.patch" in p for p in problems)
 
 
+def test_unguarded_rows_take_a_declared_guard_or_reason(tmp_path):
+    t = tree(tmp_path, with_bad=False)
+    manifest = json.loads((t / A.MANIFEST).read_text())
+    for name, fam in (("Baz", "GAMMA"), ("Qux", "DELTA")):
+        manifest["estimators"].append({"name": name, "family": fam, "devices": ["cpu", "gpu"], "routed": True,
+                                       "c_pending": None, "methods": [{"name": "fit", "op": "FIT"}]})
+    write(t, A.MANIFEST, json.dumps(manifest))
+    text = (t / A.VERIFY_TABLE).read_text()
+    text = text.replace('m.good_fn"\ncomptime VERIFY_COVERAGE_FLAGS', 'm.good_fn\\nBaz\\nQux"\ncomptime VERIFY_COVERAGE_FLAGS')
+    text = text.replace('11111"\ncomptime VERIFY_COVERAGE_WHY', '111110000000000"\ncomptime VERIFY_COVERAGE_WHY')
+    text = text.replace('\\n-"\n', '\\n-\\nA spec with nothing to digest.\\nA spec with nothing to digest."\n', 1)
+    write(t, A.VERIFY_TABLE, text)
+    write(t, A.FAMILIES, (t / A.FAMILIES).read_text() + "comptime MEMBER_FAMILY_GAMMA = 2\ncomptime MEMBER_FAMILY_DELTA = 3\n")
+    write(t, A.MEMBER_RESOLVER, (t / A.MEMBER_RESOLVER).read_text() + "from core.member_route_rows_z import z_route_serves\n")
+    write(t, "core/member_route_rows_z.mojo", "\n".join([
+        "from core.member_families import MEMBER_FAMILY_GAMMA, MEMBER_FAMILY_DELTA", "", "",
+        "def z_route_serves(family: Int) -> Bool:",
+        "    return family == MEMBER_FAMILY_GAMMA or family == MEMBER_FAMILY_DELTA", ""]))
+    write(t, "gamma/late.mojo", "def gamma_member_v2():\n    comptime if MEMBER_ROUTE_COLUMN_HOST:\n        pass\n")
+    declared = ("Baz\troute_gpu\tgamma/late.mojo:2\nQux\tgpu\tFile work only: one entry reads the file on every "
+                "column.\nQux\troute_gpu\tgamma/late.mojo:1\n")
+    write(t, A.DECLARED, declared)
+    rows, problems, _s = A.audit(t, jobs=1)
+    r = by_entry(rows)
+    assert r["Baz.fit"]["cpu"] == "core/member_route_rows_z.mojo:4"
+    assert r["Baz.fit"]["gpu"] == "gamma/late.mojo:2 (declared)"
+    assert r["Qux.fit"]["gpu"].startswith("the same entry on every column, by design: File work only")
+    assert r["Baz.fit"]["verify"] == "-" and r["Baz.fit"]["fault"] == "n/a"
+    assert problems == ["Qux: declared route_gpu gamma/late.mojo:1 is no column guard line"]
+
+
 def test_two_workers_give_the_same_rows(tmp_path):
     t = tree(tmp_path)
     one, _p1, _s1 = A.audit(t, jobs=1)

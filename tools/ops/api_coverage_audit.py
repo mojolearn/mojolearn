@@ -20,10 +20,13 @@ estimator with no method, a named constructor, is one row of its own), with the 
                `entry.host`, file:line) after it. An entry whose `devices` lack "cpu" reads `gpu-only by design: <reason>`
                when tools/ops/api_coverage_declared.tsv records the reason, else NONE
   gpu          the GPU column: a function's device body (`entry.device`, file:line), else the first column guard of
-               its rows file (`comptime if [not] MEMBER_ROUTE_COLUMN_HOST`, a `COLUMN_CPU` / `TARGET_COLUMN` guard);
-               an estimator's the first column guard of its family's rows file. An entry whose `devices` lack "gpu"
-               reads `cpu-only by design: <reason>` when the declared file records the reason, else NONE. A served GPU
-               column whose rows file has no column guard is NONE (a host route on the GPU column: a GPU GAP)
+               its rows file (`comptime if [not] MEMBER_ROUTE_COLUMN_HOST`, a `COLUMN_CPU` / `TARGET_COLUMN` guard)
+               or, when the rows file has none, of the first module it imports that has one (a member that picks its
+               column at compile time); an estimator's the same for its family's rows file; else a declared
+               `route_gpu` guard line. An entry whose `devices` lack "gpu" reads `cpu-only by design: <reason>` when
+               the declared file records the reason, else NONE. A served GPU column with no guard found is NONE (a
+               host route on the GPU column: a GPU GAP) unless the declared file records why one entry is right on
+               every column (file work, a text parse)
   fault        the fault arms whose check exercises it: the rows of tools/identity_lanes/*.checks
                (`<driver>\\t<patch>`, the format of tools/algos_lane_check.py `prove_arm`) linked to the entry by
                  (1) NAME: the arm's comment block (the comment lines above its row) or its patch's added lines name
@@ -39,11 +42,14 @@ estimator with no method, a named constructor, is one row of its own), with the 
                lane by design reads `n/a` (no lane to catch a fault); an entry with a lane and no arm is NONE
   checks       the .checks file(s) registering the linked arms
 
-THE DECLARED FILE tools/ops/api_coverage_declared.tsv: TAB separated `entry`, `property` (cpu | gpu | verify | fault),
-`value`: for cpu / gpu the one sentence why the entry runs on the other column only (an entry with that column in its
-`devices` ignores the row: a stale row is reported); for verify the sentence why it has no lane (only for an entry
+THE DECLARED FILE tools/ops/api_coverage_declared.tsv: TAB separated `entry`, `property` (cpu | gpu | verify | fault |
+route_gpu), `value`: for cpu / gpu the one sentence why the entry runs on the other column only, or (its devices list
+the column but its route row names one entry for every column) why that one entry is right on both by design (file
+work, a text parse, a state's own routes); a row for an entry whose route the audit finds is stale and reported. For
+route_gpu `file:line` of the column guard that chooses the entry's GPU column where it sits deeper than the rows file
+and its first imports (checked to be a guard line). For verify the sentence why it has no lane (only for an entry
 whose generator reason is a gap); for fault the patch path of an arm registered in a .checks file that exercises the
-entry. `entry` is a row's entry name, or a class name for every method of the class.
+entry. `entry` is a row's entry name, or a class name for every method and named constructor of the class.
 
     python3 tools/ops/api_coverage_audit.py --out ~/mojolearn-evidence/api-coverage.tsv
     python3 tools/ops/api_coverage_audit.py --jobs 4 --out FILE      # the laptop: four workers at most
@@ -214,6 +220,23 @@ class ModuleIndex:
             if GUARD_RE.match(line):
                 return k
         return 0
+
+    def guard_ref(self, rel):
+        """"file:line" of the column guard that chooses this rows file's column: its own first guard, else the first
+        guard of a module it imports (one level, route infrastructure left out: a member or entry chosen at compile
+        time inside the member, as core/member_route_rows_nn1.mojo's), or None."""
+        own = self.guard_line(rel)
+        if own:
+            return "%s:%d" % (rel, own)
+        for module, _name in self.load(rel)["imports"].values():
+            if INFRA_MODULES.match(module):
+                continue
+            f = module_file(self.root, module)
+            if f and f != rel:
+                line = self.guard_line(f)
+                if line:
+                    return "%s:%d" % (f, line)
+        return None
 
 
 def serves_bodies(lines):
@@ -450,7 +473,7 @@ def read_declared(root):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         cells = line.split("\t")
-        if len(cells) >= 3 and cells[1] in ("cpu", "gpu", "verify", "fault"):
+        if len(cells) >= 3 and cells[1] in ("cpu", "gpu", "verify", "fault", "route_gpu"):
             out.setdefault((cells[0].strip(), cells[1]), []).append(cells[2].strip())
     return out
 
@@ -564,8 +587,8 @@ def _row(item):
         cpu_route = (route + (" host " + host_ref if host_ref else "")) if route else None
         if dev_ref:
             gpu_route = "device " + dev_ref
-        elif rows and ctx["guards"].get(rows[0][0]):
-            gpu_route = "%s:%d" % (rows[0][0], ctx["guards"][rows[0][0]])
+        elif rows:
+            gpu_route = ctx["guards"].get(rows[0][0])
         else:
             gpu_route = None
     else:
@@ -576,27 +599,36 @@ def _row(item):
         gpu_route = None
         for rel, _line in rows:
             if ctx["guards"].get(rel):
-                gpu_route = "%s:%d" % (rel, ctx["guards"][rel])
+                gpu_route = ctx["guards"][rel]
                 break
-        if gpu_route is None and rows and ctx["guards"].get(MEMBER_RESOLVER) and rows[0][0] == MEMBER_RESOLVER:
-            gpu_route = "%s:%d" % (MEMBER_RESOLVER, ctx["guards"][MEMBER_RESOLVER])
         if owner.get("c_pending") or owner.get("routed") is False:
             cpu_route = gpu_route = None
     stale = []
+    declared_cpu = _declared(entry, owner_name, "cpu")
+    declared_gpu = _declared(entry, owner_name, "gpu")
     if "cpu" in devices:
-        cpu = cpu_route or "NONE"
-        if _declared(entry, owner_name, "cpu"):
-            stale.append("cpu")
+        if cpu_route:
+            cpu = cpu_route
+            if declared_cpu:
+                stale.append("cpu")
+        else:
+            cpu = ("no CPU route row, by design: " + declared_cpu[0]) if declared_cpu else "NONE"
     else:
-        declared = _declared(entry, owner_name, "cpu")
-        cpu = ("gpu-only by design: " + declared[0]) if declared else "NONE"
+        cpu = ("gpu-only by design: " + declared_cpu[0]) if declared_cpu else "NONE"
     if "gpu" in devices:
-        gpu = gpu_route or "NONE"
-        if _declared(entry, owner_name, "gpu"):
-            stale.append("gpu")
+        named = [v for v in _declared(entry, owner_name, "route_gpu") if v in ctx["route_gpu_ok"]]
+        if gpu_route:
+            gpu = gpu_route
+            if declared_gpu:
+                stale.append("gpu")
+        elif named:
+            # the column guard that chooses this entry's GPU column, where it sits deeper than the rows file and its
+            # first import (a late-bound member, a state's own spec); checked to hold a guard (`build_context`)
+            gpu = named[0] + " (declared)"
+        else:
+            gpu = ("the same entry on every column, by design: " + declared_gpu[0]) if declared_gpu else "NONE"
     else:
-        declared = _declared(entry, owner_name, "gpu")
-        gpu = ("cpu-only by design: " + declared[0]) if declared else "NONE"
+        gpu = ("cpu-only by design: " + declared_gpu[0]) if declared_gpu else "NONE"
     # fault
     if verify == "-":
         fault, checks = "n/a", "-"
@@ -643,9 +675,19 @@ def build_context(root):
     for rows in list(families.values()) + list(tables.values()):
         for rel, _line in rows:
             if rel not in guards:
-                guards[rel] = index.guard_line(rel)
-    if MEMBER_RESOLVER not in guards:
-        guards[MEMBER_RESOLVER] = index.guard_line(MEMBER_RESOLVER)
+                guards[rel] = index.guard_ref(rel)
+    declared = read_declared(root)
+    route_gpu_ok, route_problems = set(), []
+    for (entry, prop), values in declared.items():
+        if prop != "route_gpu":
+            continue
+        for v in values:
+            rel, _, line = v.rpartition(":")
+            lines = index.load(rel)["lines"] if rel and (root / rel).is_file() else []
+            if line.isdigit() and 1 <= int(line) <= len(lines) and GUARD_RE.match(lines[int(line) - 1]):
+                route_gpu_ok.add(v)
+            else:
+                route_problems.append("%s: declared route_gpu %s is no column guard line" % (entry, v))
     arms, missing = fault_arms(root)
     by_word, by_target, by_dir = {}, {}, {}
     for k, a in enumerate(arms):
@@ -659,7 +701,8 @@ def build_context(root):
         del a["words"]
     ctx = {"coverage": coverage, "extra": extra_lanes(root), "families": families, "family_files": family_files,
            "tables": tables, "fn_schema": fn_schema, "bodies": bodies, "guards": guards, "arms": arms,
-           "by_word": by_word, "by_target": by_target, "by_dir": by_dir, "declared": read_declared(root)}
+           "by_word": by_word, "by_target": by_target, "by_dir": by_dir, "declared": declared,
+           "route_gpu_ok": route_gpu_ok, "route_problems": route_problems}
     return manifest, ctx, missing
 
 
@@ -679,7 +722,7 @@ def audit(root, jobs=None):
             for part in pool.map(_rows, chunks):
                 results.extend(part)
     rows = [r for r, _s in results]
-    problems = sorted({"%s: declared %s row is stale (its devices hold %s)" % (r[0].split(".", 1)[0] if r[1] == "method"
+    problems = sorted({"%s: declared %s row is stale (the audit finds its own %s route)" % (r[0].split(".", 1)[0] if r[1] == "method"
                                                                             else r[0], p, p)
                        for r, s in results for p in s})
     registered = {a["patch"] for a in ctx["arms"]}
@@ -688,7 +731,8 @@ def audit(root, jobs=None):
             for v in values:
                 if v not in registered:
                     problems.append("%s: declared fault %s is no registered arm with a patch on disk" % (entry, v))
-    gaps = {c: sum(1 for r in rows if r[COLUMNS.index(c)] == "NONE") for c in ("verify", "cpu", "gpu", "fault")}
+    problems += ctx["route_problems"]
+    gaps ={c: sum(1 for r in rows if r[COLUMNS.index(c)] == "NONE") for c in ("verify", "cpu", "gpu", "fault")}
     summary = {"entries": len(rows), "with_verify": sum(1 for r in rows if r[2] not in ("NONE", "-")),
                "verify_by_design": sum(1 for r in rows if r[2] == "-"),
                "with_cpu": sum(1 for r in rows if r[4] != "NONE"),
