@@ -197,6 +197,10 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
         elif key == "group_id":
             call.groups = _ids(views[i], held.groups)
         elif key == "pairs":
+            # a key is an array the caller passed: an empty one is refused, never read as "no pairs" (the door's
+            # words, bindings/trees_public_gbdt_fit_door.mojo:1077); once per fit
+            if views[i].rows == 0:
+                raise Error("mojolearn: pairs is empty")
             call.pairs = views[i]
         elif key == "pairs_weight":
             call.pairs_weight = member_host_cast(views[i], True, held.pairs_weight)
@@ -212,6 +216,11 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
         raise Error("mojolearn: grouped validation needs eval_set=(X_eval, y_eval, eval_group_id)")
     if not grouped and len(eval_items) != 2:
         raise Error("mojolearn: eval_set must be (X_eval, y_eval)")
+    if views[eval_items[0]].rows == 0:
+        # a zero-row X_eval is refused, never read as "no eval_set" (gbdt/gbdt_member.mojo tests eval_x.rows > 0);
+        # the door's words, bindings/trees_public_gbdt_fit_door.mojo:1215 (its feature-count check, :1211, stays the
+        # member's, gbdt/gbdt_member.mojo `eval_set X has ... features`); once per fit
+        raise Error("mojolearn: eval_set X has no rows")
     call.eval_x = member_host_cast(views[eval_items[0]], True, held.eval_x)
     var y = views[eval_items[1]]
     if y.given() and y.cols <= 0:
