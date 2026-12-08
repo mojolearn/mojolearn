@@ -255,7 +255,6 @@ def nn_layer_norm_new(w: _F64P, count: Int) raises -> NnLayerSlot:
         slot.weight = List[Float32](length=d, fill=Float32(1))
     if slot.has_bias:
         slot.bias = List[Float32](length=d, fill=Float32(0))
-    slot.wb_stale = True  # the one writer of weight / bias today (`_ln_weights_written`'s rule)
     slot.scalars = [Float64(d), slot.eps]
     return slot^
 
@@ -263,7 +262,7 @@ def nn_layer_norm_new(w: _F64P, count: Int) raises -> NnLayerSlot:
 def _ln_weights_written(slot: _SlotP):
     """EVERY writer of a LayerNorm's `weight` or `bias` calls this (care-neural, 2026-12-08): the device copy the
     device-tensor calls keep is then uploaded again before its next read. Writers today (rg over the repo): the
-    constructor only (`nn_layer_norm_new`, which sets the flag on its value); the member has no import, set_params,
+    constructor only (`nn_layer_norm_new`: a new slot starts with the flag set, NnLayerSlot.__init__); the member has no import, set_params,
     load_state_dict or optimizer write-back, and EXPORT copies the words out (capi `mojolearn_member_export`)."""
     slot[].wb_stale = True
 
