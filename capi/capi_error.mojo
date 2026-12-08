@@ -9,7 +9,7 @@ thread's `pthread_self` word (core/operation_lock.mojo reads it the same way), u
 
 Cost: only the REFUSAL path and the reader touch the slot (a lock, a scan of the threads that refused, one
 String store); the success path of every function touches nothing here. The table holds at most
-`CAPI_ERROR_THREADS` threads; past that, a new thread takes the entry `thread word mod CAPI_ERROR_THREADS`
+`CAPI_ERROR_THREADS` threads; past that, a new thread takes the entry a multiplicative hash of its thread word names
 (an old thread's text is then lost, never another thread's text shown as its own: the entry's thread word is
 rewritten with it).
 
@@ -60,7 +60,11 @@ def capi_error_set(var text: String):
             slot[].texts.append(text^)
         else:
             if at < 0:
-                at = (me & 0x7FFFFFFFFFFFFFFF) % CAPI_ERROR_THREADS
+                # lane leftovers-a (concurrency latent item): a thread word is an aligned address (pthread_t is a
+                # pointer on macOS, a page-aligned TCB address on Linux), so `word % 256` was 0 for every thread and
+                # each new thread past the table's size evicted entry 0 only. A multiplicative hash of the word's
+                # bits spreads them over the whole table.
+                at = Int((UInt64(me) * UInt64(0x9E3779B97F4A7C15)) >> 56) % CAPI_ERROR_THREADS
             slot[].threads[at] = me
             slot[].texts[at] = text^
         shared_slot_unlock(word)
