@@ -3101,7 +3101,8 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     # (its words are the state's; the byte LM's parameters array would otherwise live in the record for the state's
     # life, and be copied here): the record holds None for it, never a copy. One compare per param per construction
     var dropped = List[String]()
-    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
+    # leftovers3 (audit-wire): the generator's precomputed flag skips the scan for an estimator with no such param
+    for j in range(len(e.params) if e.drops_values else 0):  # small-loop(the estimator's parameters, once per construction)
         if not e.params[j].keep_value:
             dropped.append(e.params[j].name.copy())
     if len(dropped) == 0:
