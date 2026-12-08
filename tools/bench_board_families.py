@@ -3368,6 +3368,518 @@ def np_scales():
     return np.arange(1, 33, dtype=np.float64)
 
 
+# ===============================================================================================================
+# lane measure-lists round 3 (2026-12-08): the families the round-2 RESULT listed without a lane, and the rest of the
+# C library's public functions with something to time (capi/mojolearn_api.json, read by hand against these modules):
+# ECG, bioequivalence and PBPK, the other graph convolutions and neural operators, image registration and the other
+# image metrics and morphology, the other PDEs, the conformal estimator classes and functions, GEE / MixedGLM, the
+# covariance functions and classes, EEG spatial filters, ComBat, the other copulas, the other Kalman filters,
+# unobserved components, wavelet packets, the rest of signal, astro, finance, portfolio, chem, bayes and FFT.
+# One table row per public function (FN below): the inputs come from one generator per group, the call passes
+# `device="gpu"` only where the function takes it (resolved once per function and process, never in the clock).
+# ===============================================================================================================
+ECG_LINES, ECG_FS, ECG_SECONDS = 16, 360, 3_600    # 16 one-hour lines at the MIT-BIH sampling rate
+BE_SUBJECTS = 100_000
+PBPK_SUBJECTS = 1_000
+REG_SIDE = UNET2_SIDE                               # registration volumes 128^3 (the 2-D U-Net side)
+MT_EPOCHS, MT_CH, MT_TIMES, MT_SFREQ = 64, 8, 1_024, 256.0
+_DEV = {}
+
+
+def _gpu_kw(fn):
+    """{'device': 'gpu'} when `fn` takes a device keyword, else {} (inspected once per function and process)."""
+    key = id(fn)
+    if key not in _DEV:
+        import inspect
+        try:
+            _DEV[key] = {"device": "gpu"} if "device" in inspect.signature(fn).parameters else {}
+        except (TypeError, ValueError):
+            _DEV[key] = {}
+    return _DEV[key]
+
+
+def gen_geo3(np, D, small):
+    """Geodesy, rotation and orbit inputs (ORBITS points): geodetic points, their ECEF coordinates on a sphere,
+    local offsets, unit quaternions and their rotation matrices, Euler angles, orbital elements and states."""
+    n = 20_000 if small else ORBITS
+    rng = _rng(np, 531)
+    lat, lon = rng.uniform(-80, 80, n), rng.uniform(-180, 180, n)
+    alt = rng.uniform(0, 10_000, n)
+    R = 6_371_000.0 + alt
+    la, lo = np.radians(lat), np.radians(lon)
+    x, y, z = R * np.cos(la) * np.cos(lo), R * np.cos(la) * np.sin(lo), R * np.sin(la)
+    q = rng.standard_normal((n, 4))
+    q /= np.linalg.norm(q, axis=1, keepdims=True)
+    a, b, c, d = q[:, 3], q[:, 0], q[:, 1], q[:, 2]                 # scalar last
+    M = np.stack([np.stack([a * a + b * b - c * c - d * d, 2 * (b * c - a * d), 2 * (b * d + a * c)], 1),
+                  np.stack([2 * (b * c + a * d), a * a - b * b + c * c - d * d, 2 * (c * d - a * b)], 1),
+                  np.stack([2 * (b * d - a * c), 2 * (c * d + a * b), a * a - b * b - c * c + d * d], 1)], 1)
+    O = gen_orbits(np, D, small)
+    f32 = lambda v: np.ascontiguousarray(v, dtype=np.float32)  # noqa: E731
+    return {"lat": f32(lat), "lon": f32(lon), "alt": f32(alt), "x": x, "y": y, "z": z,
+            "e": rng.normal(0, 1_000, n), "nn": rng.normal(0, 1_000, n), "u": rng.normal(0, 100, n),
+            "q": f32(q), "p": f32(q[::-1]), "t": f32(rng.random(n)), "M": f32(M), "angles": f32(rng.uniform(-90, 90, (n, 3))),
+            "era": rng.uniform(0, 2 * np.pi, n), "jd_day": np.full(n, 2_460_000.5), "jd_frac": rng.random(n),
+            "lat2": f32(rng.uniform(-80, 80, n)), "lon2": f32(rng.uniform(-180, 180, n)),
+            "az": f32(rng.uniform(0, 360, n)), "dist": f32(rng.uniform(1e3, 1e7, n)),
+            "ka": rng.uniform(6.8e6, 4.2e7, n), "kecc": rng.uniform(0, 0.5, n), "kinc": rng.uniform(0, 90, n),
+            "kraan": rng.uniform(0, 360, n), "kargp": rng.uniform(0, 360, n), "knu": rng.uniform(0, 360, n),
+            "r0": O["r0"], "v0": O["v0"], "r0s": O["r0"][:1_000], "v0s": O["v0"][:1_000],
+            "teval": np.linspace(0.0, 5_400.0, 100)}
+
+
+def gen_fin(np, D, small):
+    """Finance inputs: 1,000,000 options with their Black-Scholes call prices, P&L samples, a 100-asset book and
+    1,000-position stress scenarios, asset returns for the CVaR portfolios."""
+    n = 20_000 if small else ORBITS
+    rng = _rng(np, 541)
+    O = {k: v[:n] for k, v in gen_options(np, D, small).items()}
+    price = bs_call_ref(np, O["S"], O["K"], O["t"], O["r"], O["sigma"]).astype(np.float32)
+    m = 50 if small else 100
+    A = rng.standard_normal((m, m)) * 0.01
+    S = gen_assets(np, D, small)
+    rets = (_rng(np, 542).standard_normal((500 if small else RETURNS, S["cov"].shape[0])) * 0.01
+            + S["mu"]).astype(np.float32)
+    return dict(O, price=price, q=np.full(n, 0.01, np.float32), pnl=rng.standard_normal(10 * n).astype(np.float32),
+                w=np.full(m, 1.0 / m), mean=np.zeros(m), cov=A @ A.T + 1e-4 * np.eye(m),
+                pos=rng.standard_normal(1_000), scen=rng.standard_normal((10_000 if not small else 100, 1_000)) * 0.01,
+                mu=S["mu"], acov=S["cov"], rets=rets, **{k + "_mc": v for k, v in gen_mc(np, D, small).items()})
+
+
+def gen_sig3(np, D, small):
+    """The signal lanes' batch plus its filters, a second batch, multitaper epochs and an irregular series."""
+    S = gen_signal(np, D, small)
+    rng = _rng(np, 551)
+    e, c, t = (4, 2, 256) if small else (MT_EPOCHS, MT_CH, MT_TIMES)
+    tt = np.sort(rng.uniform(0, 1_000, 100_000 if not small else 1_000))
+    return dict(S, x2=np.roll(S["x"], 7, axis=1), sos=np.array([list(S["b"]) + list(S["a"])]),
+                h=np.hanning(63) / np.hanning(63).sum(), mt=rng.standard_normal((e, c, t)),
+                ls_t=tt, ls_y=np.sin(0.3 * tt) + rng.standard_normal(tt.size), ls_f=np.linspace(0.01, 1.0, 1_000),
+                cp=np.r_[rng.normal(0, 1, 5_000), rng.normal(2, 1, 5_000)])
+
+
+def gen_ecg(np, D, small):
+    """Synthetic ECG lines (ECG_FS Hz): a narrow QRS-like spike per beat (RR about 0.8 s, jittered), a slow
+    baseline wander and noise; the planted beat positions of the first line."""
+    lines, n = (2, ECG_FS * 60) if small else (ECG_LINES, ECG_FS * ECG_SECONDS)
+    rng = _rng(np, 561)
+    sig = 0.05 * rng.standard_normal((lines, n)) + 0.1 * np.sin(2 * np.pi * 0.2 * np.arange(n) / ECG_FS)
+    beats = None
+    for i in range(lines):                           # driver-loop: over the lines (16)
+        rr = rng.normal(0.8, 0.05, int(n / (0.7 * ECG_FS)))
+        pos = (np.cumsum(rr) * ECG_FS).astype(np.int64)
+        pos = pos[pos < n - 10]
+        for k in range(-3, 4):                       # driver-loop: over the 7 samples of the spike
+            sig[i, pos + k] += np.exp(-0.5 * k * k)
+        beats = pos if beats is None else beats
+    return {"sig": sig.astype(np.float64), "beats": beats, "rr": np.diff(beats).astype(np.float64)}
+
+
+def gen_be(np, D, small):
+    """A 2x2 crossover bioequivalence study (log-normal exposures) and PBPK dosing records (NONMEM layout)."""
+    n = 200 if small else BE_SUBJECTS
+    rng = _rng(np, 571)
+    ref = rng.lognormal(3.0, 0.3, n)
+    k = 20 if small else PBPK_SUBJECTS
+    times = np.r_[0.0, np.asarray(PK_TIMES)]
+    return {"test": ref * rng.lognormal(0.02, 0.1, n), "reference": ref, "sequence": rng.integers(0, 2, n),
+            "time": np.tile(times, k), "id": np.repeat(np.arange(k), times.size),
+            "evid": np.tile(np.r_[1, np.zeros(times.size - 1, np.int64)], k),
+            "amt": np.tile(np.r_[PK_DOSE, np.zeros(times.size - 1)], k), "cmt": np.ones(k * times.size, np.int64)}
+
+
+def gen_reg(np, D, small):
+    """Registration volumes: a smooth field and the same field shifted by 3 voxels along each axis; a small
+    displacement field."""
+    s = 32 if small else REG_SIDE
+    f = smooth_field(np, (s, s, s)).astype(np.float32)
+    disp = (0.5 * np.stack([np.sin(np.arange(s) / 7.0)[:, None, None] * np.ones((s, s, s))] * 3)).astype(np.float32)
+    return {"fixed": f, "moving": np.roll(f, (3, 3, 3), axis=(0, 1, 2)), "disp": disp,
+            "rot": np.array([[0.99, -0.1, 0.0], [0.1, 0.99, 0.0], [0.0, 0.0, 1.0]], np.float32)}
+
+
+def gen_pde(np, D, small):
+    s = 128 if small else PDE_SIDE
+    u = smooth_field(np, (s, s)).astype(np.float32)
+    h = (1.0 + 0.1 * u).astype(np.float32)
+    n1 = 1_024 if small else 65_536
+    return {"u0": u, "h": h, "hu": np.zeros_like(h), "hv": np.zeros_like(h),
+            "u1": np.sin(np.linspace(0, 2 * np.pi, n1, endpoint=False)).astype(np.float32)}
+
+
+def gen_nops(np, D, small):
+    """Neural-operator inputs: the GCN lane's graph with the weights of SAGE / GAT / GIN, Fourier layers' inputs
+    and complex weights, a DeepONet's nets."""
+    G = gen_gcn(np, D, small)
+    d = G["x"].shape[1]
+    rng = _rng(np, 581)
+    w = lambda *s: (rng.standard_normal(s) / math.sqrt(s[-1])).astype(np.float32)  # noqa: E731
+    b1, c1, p1, m1 = (2, 4, 256, 8) if small else (32, 32, 4_096, 16)
+    b2, c2, s2, m2 = (2, 4, 32, 4) if small else (16, 32, 256, 16)
+    return dict(G, wl=w(d, d), bl=np.zeros(d, np.float32), wr=w(d, d), att_s=w(d), att_d=w(d), w1=w(d, d),
+                bb1=np.zeros(d, np.float32), w2=w(d, d), bb2=np.zeros(d, np.float32),
+                grad=np.ones_like(G["x"]), x1=rng.standard_normal((b1, c1, p1)).astype(np.float32),
+                sw1=w(c1, c1, m1, 2), x2=rng.standard_normal((b2, c2, s2, s2)).astype(np.float32),
+                sw2=w(c2, c2, 2 * m2, m2, 2), du=rng.standard_normal((1_024, 100)).astype(np.float32),
+                dy=rng.uniform(0, 1, (10_000, 2)).astype(np.float32),
+                bw=[w(64, 100), w(64, 64)], bbias=[np.zeros(64, np.float32)] * 2, tw=[w(64, 2), w(64, 64)],
+                tbias=[np.zeros(64, np.float32)] * 2)
+
+
+def gen_conf3(np, D, small):
+    """Conformal inputs: regression and classification calibration / test halves, interval and set arrays."""
+    n, k = (2_000, 4) if small else (CONF_N, 10)
+    C = gen_conformal(np, D, small)
+    rng = _rng(np, 591)
+    logits = rng.standard_normal((n, k))
+    P = np.exp(logits) / np.exp(logits).sum(1, keepdims=True)
+    y = np.array([rng.choice(k, p=r) for r in P[:min(n, 20_000)]] * (n // min(n, 20_000)))[:n]
+    lo, hi = C["pred_test"] - 1.645, C["pred_test"] + 1.645
+    return dict(C, proba=P, ycls=y.astype(np.float64), intervals=np.stack([lo, hi], 1)[:, :, None],
+                sets=(P > 0.05)[:, :, None], lo=lo, hi=hi, lo_c=C["pred_cal"] - 1.645, hi_c=C["pred_cal"] + 1.645,
+                folds=rng.integers(0, 5, n), oof=C["pred_cal"], pfolds=np.stack([C["pred_test"]] * 5))
+
+
+def gen_tab3(np, D, small):
+    """Tabular regression / classification rows for the conformal estimators, GEE and the mixed GLM, ComBat sites
+    and EEG epochs (CSP / SPoC / Xdawn: trials x channels x times with a class-dependent band power)."""
+    n, p = (2_000, 5) if small else (200_000, 20)
+    rng = _rng(np, 601)
+    X = rng.standard_normal((n, p))
+    beta = rng.normal(0, 1, p)
+    y = X @ beta + rng.standard_normal(n)
+    groups = rng.integers(0, 1_000 if not small else 20, n)
+    yb = (rng.random(n) < 1.0 / (1.0 + np.exp(-(X[:, 0] + rng.normal(0, 1, 1_000 if not small else 20)[groups]))))
+    tr, ch, tm = (40, 8, 128) if small else (2_000, 32, 512)
+    lab = rng.integers(0, 2, tr)
+    E = rng.standard_normal((tr, ch, tm)) * (1.0 + 0.5 * lab[:, None, None] * (np.arange(ch) < 4)[None, :, None])
+    site = rng.integers(0, 4, n)
+    F = X + rng.normal(0, 1, (4, p))[site]
+    return {"X": X, "y": y, "yb": yb.astype(np.float64), "ycls": (y > 0).astype(np.int64), "groups": groups,
+            "exog": np.column_stack([np.ones(n), X[:, :3]]), "Xq": X[:LOOP_ROWS], "eeg": E, "eeg_y": lab,
+            "eeg_t": E[:, :4].mean(1).var(1), "combat": np.column_stack([F, site]).astype(np.float64)}
+
+
+def _staged(builder):
+    """A prep that builds our own preparation once per process (chem molecules, a fitted transform's output)."""
+    return lambda ml, np, X, p: builder(np, X)
+
+
+#: slug -> (xlane, public path, generator, positional args (X keys, 'P:<key>' prep keys or literals), keywords,
+#: fit text, peer, prep or None)
+FN = {}
+
+
+def _fn(slug, xlane, path, gen, args, kw, text, peer, prep=None):
+    FN[slug] = (xlane, path, gen, args, kw, text, peer, prep)
+
+
+_LL0 = (45.0, 7.0, 0.0)
+for _n, _a in (("quaternion_multiply", ("p", "q")), ("quaternion_slerp", ("q", "p", "t")),
+               ("quaternion_to_matrix", ("q",)), ("matrix_to_quaternion", ("M",)), ("quaternion_to_euler", ("q", "xyz")),
+               ("euler_to_quaternion", ("xyz", "angles")), ("ecef2geodetic", ("x", "y", "z")),
+               ("ecef2enu", ("x", "y", "z") + _LL0), ("ecef2ned", ("x", "y", "z") + _LL0),
+               ("geodetic2enu", ("lat", "lon", "alt") + _LL0), ("geodetic2ned", ("lat", "lon", "alt") + _LL0),
+               ("enu2ecef", ("e", "nn", "u") + _LL0), ("ned2ecef", ("nn", "e", "u") + _LL0),
+               ("enu2geodetic", ("e", "nn", "u") + _LL0), ("ned2geodetic", ("nn", "e", "u") + _LL0),
+               ("eci_to_ecef", ("x", "y", "z", "era")), ("ecef_to_eci", ("x", "y", "z", "era")),
+               ("earth_rotation_angle", ("jd_day", "jd_frac")), ("vincenty_inverse", ("lat", "lon", "lat2", "lon2")),
+               ("vincenty_direct", ("lat", "lon", "az", "dist")),
+               ("kepler_to_state", ("ka", "kecc", "kinc", "kraan", "kargp", "knu")), ("state_to_kepler", ("r0", "v0")),
+               ("propagate_orbits", ("r0s", "v0s", "teval")), ("ballistic_trajectory", ("r0s", "v0s", "teval"))):
+    # a string argument that names no input ('xyz', 'c', 'db4', 'up-and-out') is passed as the literal it is
+    _fn("astro-" + _n.replace("_", "-"), "astro", "astro." + _n, gen_geo3, _a, {},
+        "astro.%s(1,000,000 points)" % _n if not _n.startswith(("propagate", "ballistic")) else
+        "astro.%s(1,000 states, 100 times)" % _n, "pymap3d / scipy Rotation / poliastro")
+
+for _n, _a, _k in (("black_scholes_merton", ("c", "S", "K", "t", "r", "sigma", "q"), {}),
+                   ("vega", ("c", "S", "K", "t", "r", "sigma"), {}), ("rho", ("c", "S", "K", "t", "r", "sigma"), {}),
+                   ("implied_volatility", ("price", "S", "K", "t", "r", "c"), {}),
+                   ("simulate_gbm", (100.0, 0.05, 0.2, 1.0, 252, 100_000), {"random_state": SEED}),
+                   ("simulate_ou", (0.0, 1.0, 0.0, 0.2, 1.0, 252, 100_000), {"random_state": SEED}),
+                   ("simulate_heston", (100.0, 0.04, 0.05, 2.0, 0.04, 0.3, -0.7, 1.0, 252, 100_000),
+                    {"random_state": SEED}),
+                   ("mc_asian", ("c", "S_mc", "K_mc", "T_mc", "r_mc", "sigma_mc"),
+                    {"n_paths": MC_PATHS, "random_state": SEED}),
+                   ("mc_barrier", ("c", "S_mc", "K_mc", "T_mc", "r_mc", "sigma_mc", "K_mc", "up-and-out"),
+                    {"n_paths": MC_PATHS, "random_state": SEED}),
+                   ("mc_american", ("c", "S_mc", "K_mc", "T_mc", "r_mc", "sigma_mc"),
+                    {"n_paths": MC_PATHS, "random_state": SEED}),
+                   ("var_es", ("pnl",), {"confidence": 0.99}), ("value_at_risk", ("pnl",), {"confidence": 0.99}),
+                   ("expected_shortfall", ("pnl",), {"confidence": 0.99}),
+                   ("monte_carlo_var", ("w", "mean", "cov"), {"confidence": 0.99}),
+                   ("stress_test", ("pos", "scen"), {})):
+    _fn("mcrisk-" + _n.replace("_", "-"), "mcrisk", "mcrisk." + _n, gen_fin, _a, _k, "mcrisk.%s" % _n,
+        "py_vollib / QuantLib / riskfolio")
+for _n, _a, _k in (("mean_variance", ("mu", "acov"), {}), ("risk_parity", ("acov",), {}),
+                   ("min_cvar", ("rets",), {}), ("cvar_efficient_return", ("rets", "mu", 0.0005), {}),
+                   ("cvar_efficient_risk", ("rets", "mu", 0.05), {}),
+                   ("cvar_efficient_frontier", ("rets", "mu", "targets"), {})):
+    _fn("portfolio-" + _n.replace("_", "-"), "portfolio", "portfolio." + _n, gen_fin, _a, _k,
+        "portfolio.%s(1,000 assets)" % _n, "PyPortfolioOpt")
+for _n, _a, _k in (("filtfilt", ("b", "a", "x"), {}), ("sosfiltfilt", ("sos", "x"), {}),
+                   ("upfirdn", ("h", "x"), {"up": 2, "down": 1}), ("resample_poly", ("x", 3, 2), {"axis": -1}),
+                   ("firwin", (255, 0.2), {}), ("butter", (8, 0.2), {"output": "sos"}),
+                   ("cheby1", (8, 1.0, 0.2), {"output": "sos"}), ("cheby2", (8, 40.0, 0.2), {"output": "sos"}),
+                   ("lfilter_zi", ("b", "a"), {}), ("sosfilt_zi", ("sos",), {}), ("periodogram", ("x",), {}),
+                   ("spectrogram", ("x",), {"nperseg": 256}), ("csd", ("x", "x2"), {"nperseg": SIG_NPERSEG}),
+                   ("wavedec", ("x", "db4"), {"level": 5}), ("cusum", ("x",), {}),
+                   ("online_changepoint_detection", ("cp",), {}),
+                   ("csd_array_multitaper", ("mt", MT_SFREQ), {}), ("coherence_multitaper", ("mt", MT_SFREQ), {}),
+                   ("tfr_array_multitaper", ("mt", MT_SFREQ, "freqs"), {}),
+                   ("multitaper_jackknife", ("mt", MT_SFREQ), {}), ("dpss", (4_096, 4.0), {"Kmax": 7}),
+                   ("lombscargle", ("ls_t", "ls_y", "ls_f"), {}), ("psd_array_multitaper", ("mt", MT_SFREQ), {}),
+                   ("multitaper_ftest", ("mt", MT_SFREQ), {}),
+                   ("istft", ("P:Z",), {"nperseg": 256}), ("idwt", ("P:cA", "P:cD", "db4"), {}),
+                   ("waverec", ("P:coeffs", "db4"), {})):
+    _fn("signal-" + _n.replace("_", "-"), "signal", "signal." + _n, gen_sig3, _a, _k,
+        "signal.%s(the signal lanes' batch)" % _n, "scipy.signal / pywt / mne",
+        prep=(_staged(lambda np, X: {"Z": _api("signal.stft")(X["x"][:64], nperseg=256)[-1]})
+              if _n == "istft" else
+              _staged(lambda np, X: dict(zip(("cA", "cD"), _api("signal.dwt")(X["x"], "db4"))))
+              if _n == "idwt" else
+              _staged(lambda np, X: {"coeffs": _api("signal.wavedec")(X["x"], "db4", level=5)})
+              if _n == "waverec" else None))
+for _n, _a in (("compute_iou", ("y_pred", "y")), ("get_confusion_matrix", ("y_pred", "y")),
+               ("compute_volume_similarity", ("y_pred", "y")), ("compute_hausdorff_distance", ("y_pred", "y")),
+               ("compute_average_surface_distance", ("y_pred", "y"))):
+    _fn("medimg-" + _n.replace("_", "-"), "image", "medimg." + _n, gen_dice, _a, {},
+        "medimg.%s(8 x 4 classes x 96^3 one-hot)" % _n, "monai.metrics")
+for _n, _a, _k in (("binary_fill_holes", ("m",), {}), ("binary_dilation", ("m",), {"iterations": 1}),
+                   ("binary_opening", ("m",), {"iterations": 1}), ("binary_closing", ("m",), {"iterations": 1}),
+                   ("get_largest_connected_component_mask", ("m",), {}), ("region_sizes", ("P:labels",), {})):
+    _fn("medimg-" + _n.replace("_", "-"), "image", "medimg." + _n, gen_mask3, _a, _k,
+        "medimg.%s(256^3 binary volume)" % _n, "scipy.ndimage / monai",
+        prep=_staged(lambda np, X: {"labels": (X["m"] > 0.5).astype(np.int64) * 2}) if _n == "region_sizes" else None)
+for _n, _a, _k in (("register_rigid", ("fixed", "moving"), {"number_of_iterations": 100}),
+                   ("register_affine", ("fixed", "moving"), {"number_of_iterations": 100}),
+                   ("demons_registration", ("fixed", "moving"), {"number_of_iterations": 50}),
+                   ("affine_transform", ("fixed", "rot"), {"order": 1}), ("warp", ("fixed", "disp"), {"order": 1}),
+                   ("compose_displacement_fields", ("disp", "disp"), {})):
+    _fn("medimg-" + _n.replace("_", "-"), "image", "medimg." + _n, gen_reg, _a, _k,
+        "medimg.%s(128^3 volumes)" % _n, "SimpleITK / scipy.ndimage")
+for _n, _a, _k in (("advection", ("u0", (1.0, 0.5)), {"dt": 0.4, "steps": PDE_STEPS}),
+                   ("wave", ("u0",), {"speed": 1.0, "dt": 0.5, "steps": PDE_STEPS}),
+                   ("shallow_water", ("h", "hu", "hv"), {"steps": PDE_STEPS}),
+                   ("spectral_poisson", ("u0",), {}), ("spectral_heat", ("u0",), {"diffusivity": 0.1, "t": 1.0}),
+                   ("spectral_burgers", ("u1",), {"viscosity": 0.01, "dt": 1e-4, "steps": 1_000})):
+    _fn("pde-" + _n.replace("_", "-"), "pde", "pde." + _n, gen_pde, _a, _k, "pde.%s(2,048^2 grid)" % _n,
+        "py-pde / dedalus")
+for _n, _a, _k in (("sage_conv", ("x", "edge_index", "wl", "bl", "wr"), {}),
+                   ("gat_conv", ("x", "edge_index", "wl", "att_s", "att_d"), {"heads": 1}),
+                   ("gin_conv", ("x", "edge_index", "w1", "bb1", "w2", "bb2"), {}),
+                   ("gcn_conv_backward", ("grad", "x", "edge_index", "weight"), {}),
+                   ("spectral_conv1d", ("x1", "sw1"), {}), ("spectral_conv2d", ("x2", "sw2"), {}),
+                   ("deeponet", ("du", "dy", "bw", "bbias", "tw", "tbias"), {})):
+    _fn("neuralops-" + _n.replace("_", "-"), "sequence", "neuralops." + _n, gen_nops, _a, _k,
+        "neuralops.%s(the GCN lane's graph / Fourier and DeepONet inputs)" % _n,
+        "torch_geometric / neuraloperator / DeepXDE")
+for _n, _a, _k in (("split_conformal_set", ("proba", "ycls", "proba"), {}),
+                   ("regression_coverage_score", ("y_test", "intervals"), {}),
+                   ("regression_mean_width_score", ("intervals",), {}),
+                   ("classification_coverage_score", ("ycls", "sets"), {}),
+                   ("classification_mean_width_score", ("sets",), {}),
+                   ("cross_conformal_interval", ("y_cal", "oof", "folds", "pfolds"), {}),
+                   ("conformalized_quantile_interval", ("lo", "hi", "y_cal", "lo_c", "hi_c"), {}),
+                   ("adaptive_conformal_interval", ("y_test", "pred_test"), {})):
+    _fn("conformal-" + _n.replace("_", "-"), "conformal", "conformal." + _n, gen_conf3, _a, _k,
+        "conformal.%s(1,000,000 rows)" % _n, "MAPIE")
+for _n, _a in (("empirical_covariance", ("X",)), ("shrunk_covariance", ("P:emp",)),
+               ("ledoit_wolf_shrinkage", ("X",)), ("oas", ("X",)), ("log_likelihood", ("P:emp", "P:prec"))):
+    _fn("covariance-" + _n.replace("_", "-"), "covariance", "covariance." + _n, gen_cov, _a, {},
+        "covariance.%s(X 200,000 x 100)" % _n, "sklearn.covariance",
+        prep=_staged(lambda np, X: {"emp": np.cov(X["X"].astype(np.float64), rowvar=False, bias=True),
+                                    "prec": np.linalg.inv(np.cov(X["X"].astype(np.float64), rowvar=False, bias=True))})
+        if _n in ("shrunk_covariance", "log_likelihood") else None)
+for _n, _a, _k in (("path_fingerprint", ("P:mols",), {}), ("molecular_descriptors", ("P:mols",), {}),
+                   ("maxmin_pick", ("P:fps", 1_000), {}), ("butina_clustering", ("P:fps", 0.6), {})):
+    _fn("chem-" + _n.replace("_", "-"), "stats", "chem." + _n, gen_smiles, _a, _k,
+        "chem.%s(100,000 molecules)" % _n, "RDKit",
+        prep=_staged(lambda np, X: (lambda m: {"mols": m, "fps": _api("chem.morgan_fingerprint")(m)})(
+            _api("chem.read_smiles")(X["smiles"]))))
+for _n in ("rhat", "ess", "mcse"):
+    _fn("bayes-" + _n, "stats", "bayes." + _n, lambda np, D, small: {"draws": {"theta": _rng(np, 611).standard_normal(
+        (4, 1_000, 100 if not small else 5))}}, ("draws",), {}, "bayes.%s(4 chains x 1,000 draws x 100)" % _n,
+        "ArviZ")
+for _n, _a, _k in (("ifft", ("cx",), {}), ("hfft", ("cx",), {}), ("ihfft", ("x",), {}), ("ifftn", ("c3",), {}),
+                   ("irfftn", ("c3",), {}), ("ifft2", ("c3",), {}), ("rfft2", ("x3",), {}), ("irfft2", ("c3",), {}),
+                   ("fftfreq", (1 << 24,), {}), ("rfftfreq", (1 << 24,), {}), ("fftshift", ("x",), {}),
+                   ("ifftshift", ("x",), {})):
+    _fn("fft-" + _n, "fft", "fft." + _n, lambda np, D, small: (lambda S: dict(
+        S, cx=(S["x"] + 1j * S["x2"]).astype(np.complex64), x3=S["x"][:16].reshape(16, 128, -1),
+        c3=(S["x"][:16] + 0j).astype(np.complex64).reshape(16, 128, -1)))(gen_sig3(np, D, small)), _a, _k,
+        "fft.%s(the FFT lanes' batch)" % _n, "numpy.fft / cupy.fft")
+_fn("optimize-linprog", "linalg", "optimize.linprog", gen_qp, ("q", "A", "u"), {}, "optimize.linprog(500 variables)",
+    "scipy.optimize.linprog (HiGHS)")
+_fn("diffusion-pseudotime", "stats", "diffusion_pseudotime",
+    lambda np, D, small: {"dm": gen_embedding(np, D, small)["Z"][:, :10]}, ("dm", 0), {},
+    "diffusion_pseudotime(200,000 cells x 10 components, root 0)", "scanpy.tl.dpt")
+_fn("survival-to-long-format", "survival", "survival.to_long_format", gen_competing, ("time",), {},
+    "survival.to_long_format(200,000 durations)", "lifelines to_long_format")
+_fn("survival-concordance-tv", "survival", "survival.concordance_index_time_varying", gen_competing,
+    ("P:zero", "time", "event", "P:score"), {}, "survival.concordance_index_time_varying(200,000 rows)", "lifelines",
+    prep=_staged(lambda np, X: {"zero": np.zeros(X["time"].size), "score": X["X"][:, 0].astype(np.float64)}))
+_fn("survival-cox-elastic-net-path", "survival", "survival.cox_elastic_net_path", gen_competing,
+    ("X", "time", "event"), {}, "survival.cox_elastic_net_path(200,000 x 20)", "glmnet coxnet path")
+for _n, _a, _k in (("pan_tompkins_detect", ("sig", ECG_FS), {}), ("calc_rr", ("beats",), {"fs": ECG_FS}),
+                   ("calc_mean_hr", ("rr",), {"fs": ECG_FS}), ("hrv_time_domain", ("beats", ECG_FS), {}),
+                   ("correct_peaks", ("P:sig0", "beats", 36, 72), {}),
+                   ("compare_annotations", ("beats", "beats", 54), {})):
+    _fn("ecg-" + _n.replace("_", "-"), "signal", "ecg." + _n, gen_ecg, _a, _k,
+        "ecg.%s(16 one-hour lines at 360 Hz)" % _n, "wfdb.processing / neurokit2",
+        prep=_staged(lambda np, X: {"sig0": X["sig"][0]}) if _n == "correct_peaks" else None)
+_fn("pharmadev-bioequivalence", "pmx", "pharmadev.bioequivalence", gen_be, ("test", "reference", "sequence"),
+    {"design": "2x2", "alpha": 0.05, "theta1": 0.8}, "pharmadev.bioequivalence(100,000 subjects, 2x2)",
+    "PowerTOST / pingouin")
+_fn("pharmadev-pbpk-simulate", "pmx", "pharmadev.pbpk_simulate", gen_be, ("time", "amt"), {},
+    "pharmadev.pbpk_simulate(1,000 subjects, one oral dose)", "PK-Sim / mrgsolve PBPK")
+
+
+def _fn_lane(slug):
+    """Register FN[slug]: one public function call on its group's inputs ('P:<key>' our staged preparation; the
+    PBPK records' id / evid / cmt and the multitaper frequencies / CVaR targets are built here, before the call)."""
+    xlane, path, gen, args, kw, text, peer, prep = FN[slug]
+
+    def call(fn, X, P, p):
+        extra = {}
+        if slug == "pharmadev-pbpk-simulate":
+            extra = {"id": X["id"], "evid": X["evid"], "cmt": X["cmt"]}
+        vals = []
+        for a in args:
+            if isinstance(a, str) and a.startswith("P:"):
+                vals.append(P[a[2:]])
+            elif isinstance(a, str) and a in X:
+                vals.append(X[a])
+            elif a == "freqs":
+                vals.append(_np_linspace(4.0, 40.0, 10))
+            elif a == "targets":
+                vals.append(_np_linspace(0.0002, 0.001, 10))
+            else:
+                vals.append(a)
+        return fn(*vals, **dict(kw, **extra, **_gpu_kw(fn)))
+    rec = {k: v for k, v in kw.items()}
+    rec.update({"arg%d" % i: a for i, a in enumerate(args) if not isinstance(a, str) or a in ("c", "db4", "up-and-out")})
+    _lane(slug, xlane, (path, path.rsplit(".", 1)[-1]), gen, call, _finite, text, "finite fraction of the outputs",
+          "_mojolearn", params=rec, prep=prep, stage_prep=prep is not None, peer=peer)
+
+
+def _np_linspace(a, b, n):
+    import numpy as np
+    return np.linspace(a, b, n)
+
+
+for _slug in list(FN):
+    _fn_lane(_slug)
+
+
+# ---- round 3 estimators: conformal classes, GEE / MixedGLM, copulas, Kalman variants, unobserved components,
+# ---- wavelet packets, EEG spatial filters, ComBat, the covariance estimators, the time-varying Cox fit
+def _conf_reg():
+    """fit_conformalize on all rows (cross conformal), else fit on the first 100,000 and conformalize on the rest."""
+    def call(fn, X, P, p):
+        m = fn(**p)
+        if hasattr(m, "fit_conformalize"):
+            m.fit_conformalize(X["X"], X["y"])
+        else:
+            m.fit(X["X"][:100_000], X["y"][:100_000])
+            m.conformalize(X["X"][100_000:], X["y"][100_000:])
+        return m
+    return call
+
+
+for _s, _c, _kw in (("split-conformal-regressor", "SplitConformalRegressor",
+                     dict(confidence_level=0.9, conformity_score="absolute", prefit=False)),
+                    ("conformalized-quantile-regressor", "ConformalizedQuantileRegressor",
+                     dict(confidence_level=0.9, prefit=False)),
+                    ("cross-conformal-regressor", "CrossConformalRegressor",
+                     dict(confidence_level=0.9, conformity_score="absolute", method="plus", cv=5))):
+    _lane("conformal-" + _s, "conformal", _c, gen_tab3, _conf_reg(),
+          lambda np, X, o, p: finite_summary(np, o), "%s(LinearRegression).fit / conformalize(200,000 x 20)" % _c,
+          "finite fraction of the intervals", "_mojolearn", params=dict(_kw, **_GPU),
+          out=lambda np, r, X, P, p: flat(np, r.predict_interval(X["Xq"])), peer="MAPIE %s" % _c)
+_lane("conformal-split-conformal-classifier", "conformal", "SplitConformalClassifier", gen_tab3,
+      lambda fn, X, P, p: (lambda m: (m.fit(X["X"][:100_000], X["ycls"][:100_000]),
+                                     m.conformalize(X["X"][100_000:], X["ycls"][100_000:]), m)[-1])(fn(**p)),
+      _finite, "SplitConformalClassifier(LogisticRegression, lac).fit / conformalize(200,000 x 20)",
+      "finite fraction of the prediction sets", "_mojolearn",
+      params=dict(confidence_level=0.9, conformity_score="lac", prefit=False, **_GPU),
+      out=lambda np, r, X, P, p: flat(np, r.predict_set(X["Xq"])), peer="MAPIE SplitConformalClassifier")
+_loop("loop-conformal-predict-interval", "conformal", "SplitConformalRegressor",
+      lambda fn, X, P, p: (lambda m: (m.fit(X["X"][:2_500], X["yr"][:2_500]),
+                                     m.conformalize(X["X"][2_500:], X["yr"][2_500:]), m)[-1])(fn(**p)),
+      lambda m, X, P, p: m.predict_interval(X["Xq"]), _finite,
+      "SplitConformalRegressor(LinearRegression).fit / conformalize(5,000 x 16)", "predict_interval(5,000 rows)",
+      "finite fraction of the intervals", "_mojolearn",
+      params=dict(confidence_level=0.9, conformity_score="absolute", prefit=False, **_GPU),
+      peer="MAPIE predict_interval")
+_lane("mixedmodels-gee", "stats", "GEE", gen_tab3,
+      lambda fn, X, P, p: fn(X["y"], X["exog"], X["groups"], cov_struct=_api("mixedmodels.Exchangeable")(),
+                             **p).fit(), _finite,
+      "GEE(200,000 rows, 1,000 clusters, exchangeable).fit()", "finite fraction of the estimates", "_mojolearn",
+      params=dict(_GPU), out=_fitted_attrs("params", "bse"), peer="statsmodels GEE")
+_lane("mixedmodels-mixedglm", "stats", "MixedGLM", gen_tab3,
+      lambda fn, X, P, p: fn(X["yb"], X["exog"], X["groups"], family=_api("mixedmodels.Binomial")(), **p).fit(),
+      _finite, "MixedGLM(binomial, 200,000 rows, 1,000 groups).fit()", "finite fraction of the estimates",
+      "_mojolearn", params=dict(_GPU), out=_fitted_attrs("params", "fe_params"), peer="statsmodels BinomialBayesMixedGLM")
+for _c, _ctor in (("StudentTCopula", dict(df=5.0)), ("ClaytonCopula", dict(theta=2.0)),
+                  ("GumbelCopula", dict(theta=2.0)), ("FrankCopula", dict(theta=4.0))):
+    _lane("copula-%s" % _c[:-6].lower(), "stats", _c, gen_copula,
+          (lambda kw: lambda fn, X, P, p: fn(**dict(kw, **({"corr": X["corr"]} if "df" in kw else {})),
+                                             k_dim=(X["corr"].shape[0] if "df" in kw else 2), **_GPU).rvs(
+              nobs=p["nobs"], random_state=SEED))(_ctor), _finite, "%s.rvs(1,000,000)" % _c,
+          "finite fraction of the draws", "_mojolearn", params=dict(_ctor, nobs=COPULA_N, **_GPU),
+          out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="statsmodels %s" % _c)
+for _c in ("ExtendedKalmanFilter", "UnscentedKalmanFilter"):
+    _lane("statespace-%s" % _c.lower().replace("kalmanfilter", "-kalman-filter"), "sequence", _c, gen_kalman,
+          lambda fn, X, P, p: fn(**p).filter(X["obs"]), _finite,
+          "%s(constant velocity, position).filter(100,000 steps)" % _c, "finite fraction of the filtered states",
+          "_mojolearn", params=dict(transition_model="constant_velocity", observation_model="position", dt=1.0,
+                                    **_GPU), peer="filterpy %s" % _c)
+_lane("statespace-unobserved-components", "sequence", "UnobservedComponents", gen_pelt,
+      lambda fn, X, P, p: fn(X["sig"][:20_000, 0], **p).fit(maxiter=200), _finite,
+      "UnobservedComponents(local linear trend, 20,000 points).fit(nm, 200 iterations)",
+      "finite fraction of the fitted results", "_mojolearn",
+      params=dict(level=True, trend=True, stochastic_level=True, stochastic_trend=True, **_GPU),
+      out=_fitted_attrs("params", "llf"), peer="statsmodels UnobservedComponents")
+_lane("signal-wavelet-packet", "signal", ("signal.WaveletPacket", "WaveletPacket"), gen_signal,
+      lambda fn, X, P, p: fn(X["x"], "db4", **p).get_level(4), _finite,
+      "signal.WaveletPacket(1,024 x 16,384, db4, 4 levels).get_level(4)", "finite fraction of the nodes' data",
+      "_mojolearn", params=dict(mode="symmetric", maxlevel=4, **_GPU),
+      out=lambda np, r, X, P, p: {"n%d" % i: np.asarray(getattr(nd, "data", nd)) for i, nd in enumerate(r)},
+      peer="pywt.WaveletPacket")
+for _c, _ctor, _y in (("CSP", dict(n_components=4), "eeg_y"), ("SPoC", dict(n_components=4), "eeg_t"),
+                      ("Xdawn", dict(nfilter=4), "eeg_y")):
+    _lane("eeg-%s" % _c.lower(), "stats", _c, gen_tab3,
+          (lambda y: lambda fn, X, P, p: fn(**p).fit(X["eeg"], X[y]))(_y), _finite,
+          "%s(4 components).fit(2,000 trials x 32 channels x 512)" % _c, "finite fraction of the filters",
+          "_mojolearn", params=dict(_ctor, **_GPU), out=lambda np, r, X, P, p: flat(np, r.transform(X["eeg"][:64])),
+          peer="mne.decoding / pyriemann %s" % _c)
+_lane("combat-harmonize", "prep", "ComBat", gen_tab3,
+      lambda fn, X, P, p: fn(**p).fit_transform(X["combat"]), _finite,
+      "ComBat(site column, empirical Bayes).fit_transform(200,000 subjects x 20 features, 4 sites)",
+      "finite fraction of the harmonized features", "_mojolearn",
+      params=dict(batch_col=20, eb=True, parametric=True, **_GPU), peer="neuroCombat")
+for _c in ("EmpiricalCovariance", "ShrunkCovariance", "LedoitWolf", "OAS"):
+    _lane("covariance-%s-estimator" % _c.lower(), "covariance", _c, gen_cov,
+          lambda fn, X, P, p: fn(**p).fit(X["X"]), _finite, "%s().fit(200,000 x 100)" % _c,
+          "finite fraction of the covariance", "_mojolearn", params=dict(_GPU),
+          out=_fitted_attrs("covariance_", "precision_", "shrinkage_"), peer="sklearn.covariance.%s" % _c)
+def _ctv_table(np, X):
+    """The (start, stop] table the time-varying Cox fit reads: covariates, start 0, stop T, event (our preparation)."""
+    Xc = X["train_X"].astype(np.float64)
+    n = Xc.shape[0]
+    return {"table": np.column_stack([Xc, np.zeros(n), X["train_time"], X["train_event"].astype(np.float64)]),
+            "q": Xc.shape[1]}
+
+
+_lane("survival-cox-time-varying", "survival", "CoxTimeVaryingFitter", gen_survival,
+      lambda fn, X, P, p: fn(**p).fit(P["table"], start_col=P["q"], stop_col=P["q"] + 1, event_col=P["q"] + 2),
+      _finite, "CoxTimeVaryingFitter(efron).fit(200,000 subjects x 20, one (0, T] interval each)",
+      "finite fraction of the fitted coefficients", "_mojolearn", params=dict(penalizer=0.0, ties="efron", **_GPU),
+      prep=_staged(_ctv_table), stage_prep=True, out=_fitted_attrs("params_", "standard_errors_"),
+      peer="lifelines CoxTimeVaryingFitter")
+
+
 # ---- the language model (LanguageModel: a compiled Sequential decoder) ---------------------------------------------
 LM_CFG = dict(length=16, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64, n_layers=2, vocab_size=64)
 

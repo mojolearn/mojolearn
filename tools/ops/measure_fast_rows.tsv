@@ -259,6 +259,7 @@ algos/loop-copula-logpdf/synthetic/rows=full	loop:copula	-	-	-
 algos/loop-randstream-random/synthetic/rows=full	loop:randstreams	-	-	-
 algos/loop-lm-next-tokens/synthetic/rows=full	loop:lm-generate-step	-	-	-
 algos/loop-lm-train-step/synthetic/rows=full	loop:lm-train-step	-	-	-
+algos/loop-conformal-predict-interval/synthetic/rows=full	loop:conformal	-	-	-
 # mixed-precision training (Sequential.compile(autocast='bfloat16')): a fast-only feature, planned by the fast board
 # only (modes_only), so this row is in no identical list
 algos/seq-amp-fit/synthetic/rows=full	fastonly:autocast	-	-	-
