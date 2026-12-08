@@ -1021,6 +1021,10 @@ struct MemberCall(Movable):
     # categorical (its cat_features at FIT, its fitted map at a predict); rows 0 = not given (every other caller).
     var x_text: MemberMatrix
     var x_text_info: MemberMatrix
+    # The same for a fit's held-out X given as a table (GradientBoosting's eval_set; core/member_fit_arrays.mojo):
+    # `eval_x` its dense float32 X, these its keyed columns' keys and info rows; rows 0 = not given.
+    var eval_x_text: MemberMatrix
+    var eval_x_text_info: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1082,6 +1086,8 @@ struct MemberCall(Movable):
         self.out_state_count = 0
         self.x_text = MemberMatrix()
         self.x_text_info = MemberMatrix()
+        self.eval_x_text = MemberMatrix()
+        self.eval_x_text_info = MemberMatrix()
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no

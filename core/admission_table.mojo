@@ -32,7 +32,7 @@ does, every piece's rows run on every worker (host_parallelize over row chunks);
 over the table's structure. No Python is read: the adapter lays its cells out once (its UNPACK).
 """
 
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, ADMIT_STRIDED_SWAP, ADMIT_DTYPE_I16
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8
 from core.host_parallel import host_parallelize
@@ -142,27 +142,28 @@ struct _Fail(Copyable, Movable):
     var bad: Bool
 
 
-def _cell(row: Int, feature: Int) -> String:
+def _cell(name: String, row: Int, feature: Int) -> String:
     """`X[row][feature]`, the old door's `name + _at(r, j)` (built only when a refusal is raised)."""
-    return "X[" + String(row) + "][" + String(feature) + "]"
+    return name + "[" + String(row) + "][" + String(feature) + "]"
 
 
-def table_refusal(why: Int, row: Int, place: Int, feature: Int) -> String:
+def table_refusal(name: String, why: Int, row: Int, place: Int, feature: Int) -> String:
     """The refusal text of a keyed feature in the role that refuses it, in the old door's words
-    (bindings/gbdt_category_unpack.mojo `_read_cell`, `_fixed_text_array`, `_pandas_frame`); `place` is
-    TABLE_WHERE_CELL (X[row][feature]) or TABLE_WHERE_CATEGORIES (row `row` of the feature's categories)."""
-    var at = _cell(row, feature)
+    (bindings/gbdt_category_unpack.mojo `_read_cell`, `_fixed_text_array`, `_pandas_frame`); `name` is the argument
+    ("X", or "eval_set X" as the old fit door named the held-out X); `place` is TABLE_WHERE_CELL (X[row][feature]) or
+    TABLE_WHERE_CATEGORIES (row `row` of the feature's categories)."""
+    var at = _cell(name, row, feature)
     if place == TABLE_WHERE_CATEGORIES:
-        at = "X column " + String(feature) + " categories[" + String(row) + "][0]"
+        at = name + " column " + String(feature) + " categories[" + String(row) + "][0]"
     if why == TABLE_WHY_NOT_NUMBER:
         return "TypeError: mojolearn: " + at + " is not a number; only the cat_features columns may hold text or None"
     if why == TABLE_WHY_TEXT_NOT_NUMBER:
         return "ValueError: mojolearn: " + at + " is not a number; only the cat_features columns may hold text"
     if why == TABLE_WHY_ARROW_OUTSIDE:
-        return ("TypeError: mojolearn: X column " + String(feature) + " is an Arrow column outside cat_features; an "
+        return ("TypeError: mojolearn: " + name + " column " + String(feature) + " is an Arrow column outside cat_features; an "
                 + "Arrow column is admitted as text of a cat_features column")
     if why == TABLE_WHY_CODES_ARROW:
-        return ("TypeError: mojolearn: X column " + String(feature) + " is a Categorical of Arrow text; only the "
+        return ("TypeError: mojolearn: " + name + " column " + String(feature) + " is a Categorical of Arrow text; only the "
                 + "cat_features columns may hold text")
     if why == TABLE_WHY_KEY_RANGE:
         return "ValueError: mojolearn: " + at + " is an integer category outside -2**61 .. 2**61; pass it as text"
@@ -173,7 +174,8 @@ def table_refusal(why: Int, row: Int, place: Int, feature: Int) -> String:
                 + "scalar of those; a categorical cell is admitted by its exact type")
     if why == TABLE_WHY_OVERFLOW:
         return "ValueError: mojolearn: " + at + " is an integer outside the 64-bit range"
-    return "RuntimeError: mojolearn core: X column " + String(feature) + " refused with an unknown reason " + String(why)
+    return ("RuntimeError: mojolearn core: " + name + " column " + String(feature) + " refused with an unknown reason "
+            + String(why))
 
 
 def table_family_refusal(feature: Int) -> String:
@@ -181,6 +183,13 @@ def table_family_refusal(feature: Int) -> String:
     Gbdt member's): refused at the boundary, before its door."""
     return ("TypeError: mojolearn: X column " + String(feature) + " holds text, Python cells or categories; only "
             + "GradientBoosting's cat_features columns may hold text, so this estimator takes X as numbers")
+
+
+def table_block_refusal(array: String, method: String) -> String:
+    """A table given in an array block where the array is not a table X (every array but a fit's eval_set X): refused
+    by name, never read as float32 words."""
+    return ("TypeError: mojolearn core: " + method + ": " + array + " is a table (MOJOLEARN_X_TABLE); a table is "
+            + "taken as X and as eval_set's X only")
 
 
 def _f32_nan() -> Float32:
@@ -219,15 +228,15 @@ def _fill_nan(n: Int, dst: Int, stride: Int):
     host_parallelize(fill, units)
 
 
-def _numbers(desc: Int, n: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises:
+def _numbers(name: String, desc: Int, n: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises:
     """A NUMBERS piece: its values to `dst[r * stride]` as float32 (an integer or float64 through float64 first, the
     old door's pandas promotion of a frame with text columns), and, when `keys` != 0, the key of each float32 value
     (the key a numeric column of a text X got: `category_keys_from_f32`)."""
     var held = List[UInt64]()
-    var a = admission_array(desc, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, "X column " + String(feature), False, False,
-                            held)
+    var a = admission_array(desc, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, name + " column " + String(feature), False,
+                            False, held)
     if a.rows != n:
-        raise Error("ValueError: mojolearn core: X column " + String(feature) + ": a numbers piece of "
+        raise Error("ValueError: mojolearn core: " + name + " column " + String(feature) + ": a numbers piece of "
                     + String(a.rows) + " rows where its piece says " + String(n))
     if n <= 0:
         return
@@ -452,11 +461,11 @@ def _arrow_text_buffers(array: Int, what: String, mut validity: Int, mut offsets
         raise Error("TypeError: mojolearn: " + what + " is an Arrow string array without offsets")
 
 
-def _arrow(array: Int, schema: Int, n: Int, feature: Int, keys: Int) raises:
+def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: Int) raises:
     """An ARROW piece: the key of each element to `keys[r]` (a string / large_string element its text key, a null
     the missing key; a dictionary array's values keyed once, then every index mapped), rows across the workers. The
     old door's admission of the chunk (bindings/arrow_c_data_unpack.mojo `arrow_text_pieces`), its words."""
-    var what = "X column " + String(feature)
+    var what = name + " column " + String(feature)
     if array == 0 or schema == 0:
         raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece needs its ArrowArray (data) and its "
                     + "ArrowSchema (aux)")
@@ -523,7 +532,8 @@ def _arrow(array: Int, schema: Int, n: Int, feature: Int, keys: Int) raises:
     _ = len(table)
 
 
-def _fixed_text(piece: _I64P, n: Int, first: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises -> _Fail:
+def _fixed_text(name: String, piece: _I64P, n: Int, first: Int, feature: Int, dst: Int, stride: Int,
+                keys: Int) raises -> _Fail:
     """A FIXED_TEXT piece (a numpy U or S column): its cells keyed as text into `keys` (the key a str or bytes cell
     of the same UTF-8 bytes gets) and parsed as numbers into `dst[r * stride]` (NaN where a cell is not one), with
     the first cell that is not a number kept for the numeric role (`category_fixed_text`, the old door's reader, run
@@ -534,10 +544,10 @@ def _fixed_text(piece: _I64P, n: Int, first: Int, feature: Int, dst: Int, stride
     var row_stride = Int(piece[9])
     var wide = (flags & TABLE_FIXED_UCS4) != 0
     if (flags & TABLE_FIXED_SWAPPED) != 0:
-        raise Error("TypeError: mojolearn: X is a unicode array in non-native byte order; pass it in native order "
-                    + "(`X.astype(X.dtype.newbyteorder('='))`)")
+        raise Error("TypeError: mojolearn: " + name + " is a unicode array in non-native byte order; pass it in "
+                    + "native order (`X.astype(X.dtype.newbyteorder('='))`)")
     if itemsize < 0 or (wide and itemsize % 4 != 0) or (n > 0 and base == 0):
-        raise Error("ValueError: mojolearn core: X column " + String(feature) + ": a fixed-width text piece of "
+        raise Error("ValueError: mojolearn core: " + name + " column " + String(feature) + ": a fixed-width text piece of "
                     + String(itemsize) + "-byte cells at address " + String(base))
     if n <= 0:
         return _Fail(0, -1, 0, -1, False)
@@ -548,7 +558,7 @@ def _fixed_text(piece: _I64P, n: Int, first: Int, feature: Int, dst: Int, stride
     var kp = CategoryKeyPtr(unsafe_from_address=keys)
     var keyed = category_fixed_text(base, itemsize, wide, row_stride, 0, n, 1, Int(key_slot.unsafe_ptr()), kp, vp)
     if keyed[2] == CATEGORY_TEXT_INVALID:
-        raise Error(table_refusal(TABLE_WHY_KEY_TEXT, keyed[0] + first, TABLE_WHERE_CELL, feature))
+        raise Error(table_refusal(name, TABLE_WHY_KEY_TEXT, keyed[0] + first, TABLE_WHERE_CELL, feature))
     var parsed = category_fixed_text(base, itemsize, wide, row_stride, 0, n, 1, Int(number_slot.unsafe_ptr()), kp,
                                      vp)
     _scatter(Int(values.unsafe_ptr()), n, dst, stride)
@@ -564,12 +574,12 @@ def _piece_at(pieces: Int, p: Int) -> _I64P:
     return _I64P(unsafe_from_address=pieces + 8 * TABLE_COLUMN_WORDS * p)
 
 
-def _codes(piece: _I64P, n: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises -> _Fail:
+def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises -> _Fail:
     """A CODES piece (a pandas Categorical): its k categories read once (keys, and numbers where they are numbers;
     the old door's Categorical branch of `_pandas_frame`), then every row's code mapped to its category's key and
     number (`category_keys_from_codes` / `category_values_from_codes`: -1 is the missing category, a code outside
     -1 .. k-1 refused there in its words), rows across the workers."""
-    var what = "X column " + String(feature)
+    var what = name + " column " + String(feature)
     var desc = Int(piece[4])
     if desc == 0:
         raise Error("ValueError: mojolearn core: " + what + ": a codes piece needs its codes descriptor (data)")
@@ -615,7 +625,7 @@ def _codes(piece: _I64P, n: Int, feature: Int, dst: Int, stride: Int, keys: Int)
         var key_at = ck + 8 * at
         var value_at = cv + 4 * at
         if kind == TABLE_COLUMN_NUMBERS:
-            _numbers(Int(cp[4]), rows, feature, value_at, 1, key_at)
+            _numbers(name, Int(cp[4]), rows, feature, value_at, 1, key_at)
         elif kind == TABLE_COLUMN_CELLS:
             var got = _cells(Int(cp[4]), Int(cp[5]), Int(cp[6]), Int(cp[7]), rows, value_at, 1, key_at)
             if got.bad:
@@ -628,7 +638,7 @@ def _codes(piece: _I64P, n: Int, feature: Int, dst: Int, stride: Int, keys: Int)
                 out.key_why = got.key_why
                 out.key_row = got.key_row + at
         elif kind == TABLE_COLUMN_ARROW:
-            _arrow(Int(cp[4]), Int(cp[5]), rows, feature, key_at)
+            _arrow(name, Int(cp[4]), Int(cp[5]), rows, feature, key_at)
             if out.num_why == 0:
                 out.num_why = TABLE_WHY_CODES_ARROW
                 out.num_row = -1
@@ -648,23 +658,23 @@ def _codes(piece: _I64P, n: Int, feature: Int, dst: Int, stride: Int, keys: Int)
     return out^
 
 
-def table_admit(address: Int, mut held: List[UInt64]) raises -> TableAdmitted:
+def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> TableAdmitted:
     """THE TABLE X of a call (module note): the `mojolearn_table` at `address` admitted into `held` (sized here; the
     caller keeps it alive past every read of the answer's addresses). Each feature's pieces must cover the table's
     rows in order; a feature is KEYED when any of its pieces is not NUMBERS. The pieces run one after another, each
-    over every worker."""
+    over every worker. `name` is the argument in refusals ("X"; "eval_set X", the old fit door's name)."""
     if address == 0:
-        raise Error("ValueError: mojolearn core: X: the table descriptor is NULL")
+        raise Error("ValueError: mojolearn core: " + name + ": the table descriptor is NULL")
     var t = _I64P(unsafe_from_address=address)
     var rows = Int(t[0])
     var cols = Int(t[1])
     var n_pieces = Int(t[2])
     var pieces = Int(t[3])
     if rows < 0 or cols < 0 or n_pieces < 0 or (n_pieces > 0 and pieces == 0):
-        raise Error("ValueError: mojolearn core: X: a table of " + String(rows) + " rows, " + String(cols)
+        raise Error("ValueError: mojolearn core: " + name + ": a table of " + String(rows) + " rows, " + String(cols)
                     + " columns and " + String(n_pieces) + " pieces at address " + String(pieces))
     if cols == 0:
-        raise Error("ValueError: mojolearn: X has no features")
+        raise Error("ValueError: mojolearn: " + name + " has no features")
     var covered = List[Int](length=cols, fill=0)
     var keyed_of = List[Int](length=cols, fill=-1)
     for p in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
@@ -673,10 +683,10 @@ def table_admit(address: Int, mut held: List[UInt64]) raises -> TableAdmitted:
         var feature = Int(w[1])
         var piece_rows = Int(w[2])
         if kind < TABLE_COLUMN_NUMBERS or kind > TABLE_COLUMN_CODES:
-            raise Error("ValueError: mojolearn core: X: piece " + String(p) + " is of kind " + String(kind)
+            raise Error("ValueError: mojolearn core: " + name + ": piece " + String(p) + " is of kind " + String(kind)
                         + ", not a MOJOLEARN_COLUMN_* word")
         if feature < 0 or feature >= cols or piece_rows < 0:
-            raise Error("ValueError: mojolearn core: X: piece " + String(p) + " fills column " + String(feature)
+            raise Error("ValueError: mojolearn core: " + name + ": piece " + String(p) + " fills column " + String(feature)
                         + " with " + String(piece_rows) + " rows of a table of " + String(cols) + " columns")
         covered[feature] += piece_rows
         if kind != TABLE_COLUMN_NUMBERS:
@@ -685,7 +695,7 @@ def table_admit(address: Int, mut held: List[UInt64]) raises -> TableAdmitted:
     var first_keyed = -1
     for j in range(cols):  # driver-loop: over the table's columns
         if covered[j] != rows:
-            raise Error("ValueError: mojolearn core: X column " + String(j) + ": its pieces hold "
+            raise Error("ValueError: mojolearn core: " + name + " column " + String(j) + ": its pieces hold "
                         + String(covered[j]) + " rows of a table of " + String(rows))
         if keyed_of[j] >= 0:
             keyed_of[j] = keyed
@@ -721,26 +731,26 @@ def table_admit(address: Int, mut held: List[UInt64]) raises -> TableAdmitted:
         var kdst = keys + 8 * (k * rows + s) if k >= 0 else 0
         var got = _Fail(0, -1, 0, -1, False)
         if kind == TABLE_COLUMN_NUMBERS:
-            _numbers(Int(w[4]), n, feature, dst, cols, kdst)
+            _numbers(name, Int(w[4]), n, feature, dst, cols, kdst)
         elif kind == TABLE_COLUMN_CELLS:
             got = _cells(Int(w[4]), Int(w[5]), Int(w[6]), Int(w[7]), n, dst, cols, kdst)
             if got.bad:
-                raise Error("ValueError: mojolearn core: X column " + String(feature) + ": a cell's tag is not a "
-                            + "MOJOLEARN_CELL_* word, or its text offsets run backwards")
+                raise Error("ValueError: mojolearn core: " + name + " column " + String(feature) + ": a cell's tag "
+                            + "is not a MOJOLEARN_CELL_* word, or its text offsets run backwards")
             if got.num_why == TABLE_WHY_OVERFLOW and got.key_why == TABLE_WHY_OVERFLOW:
                 # an integer outside int64 is refused in either role (the old door's PyLong read), where it is
-                raise Error(table_refusal(TABLE_WHY_OVERFLOW, got.num_row + s, TABLE_WHERE_CELL, feature))
+                raise Error(table_refusal(name, TABLE_WHY_OVERFLOW, got.num_row + s, TABLE_WHERE_CELL, feature))
         elif kind == TABLE_COLUMN_FIXED_TEXT:
-            got = _fixed_text(w, n, s, feature, dst, cols, kdst)
+            got = _fixed_text(name, w, n, s, feature, dst, cols, kdst)
         elif kind == TABLE_COLUMN_ARROW:
-            _arrow(Int(w[4]), Int(w[5]), n, feature, kdst)
+            _arrow(name, Int(w[4]), Int(w[5]), n, feature, kdst)
             _fill_nan(n, dst, cols)
             got.num_why = TABLE_WHY_ARROW_OUTSIDE
         else:
-            got = _codes(w, n, feature, dst, cols, kdst)
+            got = _codes(name, w, n, feature, dst, cols, kdst)
             if got.num_why == TABLE_WHY_OVERFLOW or got.key_why == TABLE_WHY_OVERFLOW:
                 var row = got.num_row if got.num_why == TABLE_WHY_OVERFLOW else got.key_row
-                raise Error(table_refusal(TABLE_WHY_OVERFLOW, row, TABLE_WHERE_CATEGORIES, feature))
+                raise Error(table_refusal(name, TABLE_WHY_OVERFLOW, row, TABLE_WHERE_CATEGORIES, feature))
         # the first refusal of each role, in row order (the pieces of a feature come in row order); a categories
         # row stays a categories row
         var place = TABLE_WHERE_CATEGORIES if kind == TABLE_COLUMN_CODES else TABLE_WHERE_CELL
@@ -757,6 +767,52 @@ def table_admit(address: Int, mut held: List[UInt64]) raises -> TableAdmitted:
     _ = len(keyed_of)
     _ = len(start)
     return TableAdmitted(dense, keys, info, rows, cols, keyed, first_keyed)
+
+
+def table_reorder(keys: Int, info: Int, keyed: Int, rows: Int, order: List[Int]) raises:
+    """A table X whose columns the call's names put into the fitted order (core/admission_feature_names.mojo
+    `feature_names_reorder`: new column j is old column `order[j]`): its keyed columns' info rows take their new
+    feature and, with their key rows, are put in ascending new-feature order again (the order the Gbdt member's walk
+    reads), in place in the boundary's block. Once per call that reorders a table X by name; keyed x rows words moved
+    once."""
+    if keyed <= 0:
+        return
+    var cols = len(order)
+    var new_of = List[Int](length=max(cols, 1), fill=-1)
+    for j in range(cols):  # small-loop(the columns): the inverse permutation
+        if order[j] >= 0 and order[j] < cols:
+            new_of[order[j]] = j
+    var ip = _I64P(unsafe_from_address=info)
+    var new_feature = List[Int](length=keyed, fill=-1)
+    var sorted_k = List[Int](capacity=keyed)
+    for k in range(keyed):  # small-loop(the keyed columns): their new feature, insertion-sorted by it
+        var f = Int(ip[k * TABLE_INFO_WORDS])
+        var nf = new_of[f] if f >= 0 and f < cols else -1
+        if nf < 0:
+            raise Error("ValueError: mojolearn core: the column order leaves out table column " + String(f))
+        new_feature[k] = nf
+        var pos = len(sorted_k)
+        sorted_k.append(k)
+        while pos > 0 and new_feature[sorted_k[pos - 1]] > nf:  # small-loop(the keyed columns)
+            sorted_k[pos] = sorted_k[pos - 1]
+            pos -= 1
+        sorted_k[pos] = k
+    var old_info = List[Int64](length=keyed * TABLE_INFO_WORDS, fill=Int64(0))
+    for w in range(keyed * TABLE_INFO_WORDS):  # small-loop(the info words)
+        old_info[w] = ip[w]
+    var old_keys = List[UInt64](unsafe_uninit_length=max(keyed * rows, 1))
+    var kp = CategoryKeyPtr(unsafe_from_address=keys)
+    var op = CategoryKeyPtr(unsafe_from_address=Int(old_keys.unsafe_ptr()))
+    if rows > 0:
+        unsafe_memcpy(dest=op, src=kp, count=keyed * rows)
+    for i in range(keyed):  # driver-loop: over the keyed columns (one key row moved each)
+        var k = sorted_k[i]
+        if rows > 0:
+            unsafe_memcpy(dest=kp + i * rows, src=op + k * rows, count=rows)
+        ip[i * TABLE_INFO_WORDS] = Int64(new_feature[k])
+        for w in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
+            ip[i * TABLE_INFO_WORDS + w] = old_info[k * TABLE_INFO_WORDS + w]
+    _ = len(old_keys)
 
 
 def table_keys_of_column(dense: Int, rows: Int, cols: Int, feature: Int, keys: Int):

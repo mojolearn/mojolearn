@@ -37,6 +37,8 @@ from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEM
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_host_door import member_host_cast
 from core.archive_member_common import archive_enum_table
+# lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
+from core.admission_table import table_admit, table_block_refusal, TABLE_X, TABLE_INFO_WORDS
 
 #: the query-wise losses, whose held-out set carries its query ids (the door's `grouped`)
 comptime _GROUPED: StaticString = "QueryRMSE,PairLogit,YetiRank,lambdarank,rank_xendcg"
@@ -50,6 +52,8 @@ struct FitArraysHeld(Movable):
     var pairs_weight: List[Float32]
     var groups: List[Int64]
     var eval_groups: List[Int64]
+    #: an eval_set X given as a table: its dense float32 X, keys and info rows (core/admission_table.mojo)
+    var eval_table: List[UInt64]
 
     def __init__(out self):
         self.eval_x = List[Float32]()
@@ -57,6 +61,33 @@ struct FitArraysHeld(Movable):
         self.pairs_weight = List[Float32]()
         self.groups = List[Int64]()
         self.eval_groups = List[Int64]()
+        self.eval_table = List[UInt64]()
+
+
+def _eval_x(view: MemberMatrix, mut call: MemberCall, mut held: FitArraysHeld) raises:
+    """The held-out X into `call.eval_x`: cast once as X is (`member_host_cast`), or, given as a table (lane
+    old-python-core r2 F8), admitted as the call's X is (`table_admit`, named "eval_set X" as the old fit door named
+    it): its dense float32 X, and its non-numeric columns' keys for the member (`call.eval_x_text` / `_info`)."""
+    if (view.dtype & TABLE_X) == 0:
+        call.eval_x = member_host_cast(view, True, held.eval_x)
+        return
+    var t = table_admit("eval_set X", view.data, held.eval_table)
+    call.eval_x = MemberMatrix(t.dense, t.rows, t.cols, MEMBER_F32)
+    if t.keyed > 0 and t.rows > 0:
+        call.eval_x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
+        call.eval_x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+
+
+def _tables_refused(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix]) raises:
+    """A table is taken as eval_set's X only (its first item): any other keyword array given as a table is refused
+    by name, never read as float32 words. One bit test per array."""
+    var seen_eval = False
+    for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
+        var first_eval = keys[i] == "eval_set" and not seen_eval
+        if keys[i] == "eval_set":
+            seen_eval = True
+        if (views[i].dtype & TABLE_X) != 0 and not first_eval:
+            raise Error(table_block_refusal(keys[i], record.name + ".fit"))
 
 
 def _loss_of(record: MemberSchemaRecord) raises -> String:
@@ -174,7 +205,7 @@ def _adapter_eval_set(record: MemberSchemaRecord, keys: List[String], views: Lis
         for i in range(call.eval_y.rows):  # native input marshaling: the door's finiteness pass, once per fit
             if not isfinite(p[i]):
                 raise Error("eval_set y must be finite")
-    call.eval_x = member_host_cast(views[items[0]], True, held.eval_x)
+    _eval_x(views[items[0]], call, held)
 
 
 def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
@@ -183,6 +214,7 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
     once per fit given arrays, after X, y and the weights are in `call`; `held` stays alive past the member's FIT."""
     if len(keys) == 0:
         return
+    _tables_refused(record, keys, views)
     var cls = record.name.copy()
     if cls == "GradientBoostingClassifier" or cls == "GradientBoostingRegressor":
         _adapter_eval_set(record, keys, views, call, held)
@@ -221,7 +253,7 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
         # the door's words, bindings/trees_public_gbdt_fit_door.mojo:1215 (its feature-count check, :1211, stays the
         # member's, gbdt/gbdt_member.mojo `eval_set X has ... features`); once per fit
         raise Error("mojolearn: eval_set X has no rows")
-    call.eval_x = member_host_cast(views[eval_items[0]], True, held.eval_x)
+    _eval_x(views[eval_items[0]], call, held)
     var y = views[eval_items[1]]
     if y.given() and y.cols <= 0:
         y.cols = 1

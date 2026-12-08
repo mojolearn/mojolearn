@@ -190,7 +190,9 @@ from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIM
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
-from core.admission_table import table_admit, table_family_refusal, TABLE_X, TABLE_INFO_WORDS
+from core.admission_table import (
+    table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS,
+)
 from core.member_families import MEMBER_FAMILY_GBDT
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
@@ -340,7 +342,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
     if (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
         var descriptor = call.x.data
-        var t = table_admit(descriptor, held.x)
+        var t = table_admit("X", descriptor, held.x)
         if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
             raise Error(table_family_refusal(t.first_keyed))
         # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
@@ -934,6 +936,9 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
                  method: String) raises:
     """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
     array float32 row-major. Python's words where the door has them."""
+    if (word & TABLE_X) != 0:
+        # lane old-python-core r2 F8: a table is X (or eval_set's X) only, never read as float32 words; one bit test
+        raise Error(table_block_refusal(name, _what(est, method)))
     var sparse = (word & MEMBER_LAYOUT_SPARSE) != 0
     var code = word & 255
     # (parity-wiring, parity-main G05 W6: MOJOLEARN_DTYPE_BOOL 16 is one byte a value, the schema's "BOOL" bit: the U8
@@ -1284,6 +1289,9 @@ def _feature_names_x(entry: MemberStatePtr, mut call: MemberCall, names: List[St
     var item = 8 if (dtype == MEMBER_F64 or dtype == MEMBER_I64) else (1 if dtype == MEMBER_U8 else 4)
     var column_major = (call.x.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
     call.x.data = feature_names_reorder(call.x.data, call.x.rows, call.x.cols, item, column_major, order, held)
+    if call.x_text.rows > 0:
+        # lane old-python-core r2 F8: a table X's keyed columns follow their columns (in place in the boundary's block)
+        table_reorder(call.x_text.data, call.x_text_info.data, call.x_text.rows, call.x_text.cols, order)
 
 
 def _apply_settings(entry: MemberStatePtr, m: SchemaMethod, named: _Named) raises:
@@ -1563,6 +1571,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(strided.y)
             _ = len(fit_views)  # read through call's views during the fit
             _ = len(fit_held.eval_x)
+            _ = len(fit_held.eval_table)  # lane old-python-core r2 F8: an eval_set X given as a table
             _ = len(fit_held.groups)
             _ = len(fit_held.eval_groups)
             _ = len(fit_held.eval_y)

@@ -230,3 +230,25 @@ def test_text_in_numeric_pandas_column_refused():
     df = _gci_pd.DataFrame({"c": cat, "x": [str(v) for v in num]}, dtype=object)
     with pytest.raises(TypeError, match="only the cat_features columns may hold text"):
         _gci_model().fit(df, y)
+
+
+# lane old-python-core r2 F8: the held-out X of eval_set in the same text forms as X (the table form; the old fit
+# door read it through the same admission, naming it "eval_set X")
+@_gci_needs_pandas
+def test_eval_set_text_forms_agree():
+    cat, num, y = _gci_data()
+    rows = [[cat[i], float(num[i])] for i in range(_GCI_N)]
+    half = _GCI_N // 2
+    as_rows = _gci_model().fit(rows, y, eval_set=(rows[half:], y[half:])).predict(rows)
+    frame = _gci_frame(cat[half:], num[half:], "category")
+    as_frame = _gci_model().fit(rows, y, eval_set=(frame, y[half:])).predict(rows)
+    np.testing.assert_array_equal(as_frame, as_rows)
+
+
+@_gci_needs_pandas
+def test_eval_set_text_outside_cat_features_refused():
+    cat, num, y = _gci_data()
+    rows = [[cat[i], float(num[i])] for i in range(_GCI_N)]
+    bad = [[cat[i], cat[i]] for i in range(8)]
+    with pytest.raises(TypeError, match=r"eval_set X\[0\]\[1\] is not a number"):
+        _gci_model().fit(rows, y, eval_set=(bad, y[:8]))

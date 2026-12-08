@@ -1273,11 +1273,14 @@ def _x_in(X, arg="X", x3=False, xdtype=None, x4=False):
 # and refuses in the old package's words. Taken only for such an X: a numeric X never reaches this code beyond one
 # type test (a DataFrame: one look at its dtypes).
 
-X_TABLE = _W.get("X_TABLE", 8192)
-_COLUMN_NUMBERS, _COLUMN_CELLS, _COLUMN_FIXED_TEXT, _COLUMN_ARROW, _COLUMN_CODES = 1, 2, 3, 4, 5
-_FIXED_UCS4, _FIXED_SWAPPED = 1, 2
+# (the manifest's core words, capi/mojolearn_core.h's values: tools/ops/gen_member_schema.py CORE_WORDS)
+X_TABLE = _W["X_TABLE"]
+_COLUMN_NUMBERS, _COLUMN_CELLS, _COLUMN_FIXED_TEXT, _COLUMN_ARROW, _COLUMN_CODES = (
+    _W["COLUMN_NUMBERS"], _W["COLUMN_CELLS"], _W["COLUMN_FIXED_TEXT"], _W["COLUMN_ARROW"], _W["COLUMN_CODES"])
+_FIXED_UCS4, _FIXED_SWAPPED = _W["FIXED_UCS4"], _W["FIXED_SWAPPED"]
 (_CELL_NONE, _CELL_INTEGER, _CELL_REAL, _CELL_TEXT, _CELL_NA, _CELL_WIDE, _CELL_OVERFLOW, _CELL_BAD_TEXT,
- _CELL_OTHER) = range(9)
+ _CELL_OTHER) = (_W["CELL_NONE"], _W["CELL_INTEGER"], _W["CELL_REAL"], _W["CELL_TEXT"], _W["CELL_NA"],
+                 _W["CELL_WIDE"], _W["CELL_OVERFLOW"], _W["CELL_BAD_TEXT"], _W["CELL_OTHER"])
 _INT64_LOW, _INT64_END = -(1 << 63), 1 << 63
 
 
@@ -3324,10 +3327,19 @@ def _block_arrays(specs, given, named_keys=None):
     dtypes = (c_int64 * n)()
     shapes = (c_void_p * n)()
     keep = [addrs, ranks, dtypes, shapes]
+    # lane old-python-core r2 F8: a fit's eval_set X (its first item) of text or categories is THE TABLE X, as X is
+    first_eval = next((i for i, item in enumerate(items) if item[0] == "eval_set"), -1)
     for k, (name, s, a) in enumerate(items):
         if a is None:
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
             continue
+        if k == first_eval:
+            found = _table_in(a, "eval_set X")
+            if found is not None and found.dtype == X_TABLE:  # (numbers keep the array path below)
+                ext = (c_int64 * 2)(found.rows, found.cols)
+                keep.append((found, ext))
+                addrs[k], ranks[k], dtypes[k], shapes[k] = found.addr, 2, found.dtype, ctypes.addressof(ext)
+                continue
         inout = s[1] == _ARRAY_INOUT_ROLE
         accept = tuple(_ANY_TYPECODE.values()) if inout else (_accept_of(s[2]) if s[2] else _CORE_REALS)
         found, rank, shape = _function_array(a, name, accept)

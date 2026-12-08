@@ -118,6 +118,8 @@ from core.result_store import (
 # this one (the importers of core/function_call.mojo are the route rows, function_route, the function table, core_verify
 # and the C / Mojo API roots)
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_GIVEN
+# lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE) is a member's X only; a function's array is refused in words
+from core.admission_table import table_block_refusal, TABLE_X
 from core.member_param_tree import member_param_json_texts
 
 #: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
@@ -1894,6 +1896,11 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
                           n_values: Int, present: Int) raises -> Int:
     """`function_call_body` after the JSON texts: the strided arrays admitted, then the dense body."""
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
+        if (arrays[i].dtype & TABLE_X) != 0:
+            var which = "array " + String(i)
+            if i < len(array_keys):
+                which = array_keys[i].copy()
+            raise Error(table_block_refusal(which, plan.params.name.copy()))
         if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0 and arrays[i].data != 0:
             var held = List[List[UInt64]]()
             var shapes = List[List[Int64]]()

@@ -6411,7 +6411,13 @@ CORE_WORDS = {
     # leftovers3 W-LO9: a None inside NUMBERS / a DICT number (a hex define: the header regex reads decimals only)
     "NONE_NAN_BITS": 0x7FF800004E4F4E45,
     # wire6 / adapters3 W6-2: the per-call notice flag and the "a notice was raised" return code
-    "CALL_NOTICES": 2305843009213693952, "NOTICED": 3}
+    "CALL_NOTICES": 2305843009213693952, "NOTICED": 3,
+    # lane old-python-core r2 F8: THE TABLE X (core/admission_table.mojo TABLE_*): the x_dtype flag, the piece kinds,
+    # the fixed-width text flags and the cell tags every adapter lays a text / categorical X out with
+    "X_TABLE": 8192, "TABLE_WORDS": 6, "COLUMN_WORDS": 12, "COLUMN_NUMBERS": 1, "COLUMN_CELLS": 2,
+    "COLUMN_FIXED_TEXT": 3, "COLUMN_ARROW": 4, "COLUMN_CODES": 5, "FIXED_UCS4": 1, "FIXED_SWAPPED": 2,
+    "CELL_NONE": 0, "CELL_INTEGER": 1, "CELL_REAL": 2, "CELL_TEXT": 3, "CELL_NA": 4, "CELL_WIDE": 5,
+    "CELL_OVERFLOW": 6, "CELL_BAD_TEXT": 7, "CELL_OTHER": 8}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 

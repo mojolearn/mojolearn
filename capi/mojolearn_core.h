@@ -621,8 +621,11 @@ typedef struct mojolearn_strided {
  * the unseen code), and a text column outside cat_features is refused in words naming the cell (X[i][j]). Any other
  * family is refused in words when the table holds a column that is not NUMBERS. No adapter encodes, sorts or hashes:
  * it lays its cells out once (CELLS) or hands its buffers by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table
- * is the call's x only: never pass one in an array block (GradientBoosting's eval_set X there takes numbers); a
- * meta-estimator's X (a family other than GBDT) with a non-numeric column is refused in words. */
+ * is taken as the call's x and as a fit's eval_set X (the first eval_set entry of the array block, its array_dtypes
+ * word MOJOLEARN_X_TABLE, rank 2, shape the table's rows and cols; named "eval_set X" in refusals); any other array
+ * (a method's or a function's) given as a table is refused in words. A meta-estimator's X (a family other than GBDT)
+ * with a non-numeric column is refused in words. Given column names that reorder X (R's by-name convention) reorder
+ * the table's columns and their keys together. */
 #define MOJOLEARN_X_TABLE 8192
 #define MOJOLEARN_TABLE_WORDS 6
 #define MOJOLEARN_COLUMN_WORDS 12
