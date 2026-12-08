@@ -6,9 +6,9 @@ large shape, timed ONCE after a small warm-up (which pays the binding load
 and the process-lifetime DeviceContext), with a sha256 of every output so a
 speed change can show its bits did not move.
 
-    MOJOLEARN_NUMERIC_MODE=identical pixi run python tools/sequence_speed.py \
+    MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical pixi run python tools/sequence_speed.py \
         --data ~/data/higgs_speed.npz --out /root/speed/before.json [--algos lstm,gru]
-    MOJOLEARN_VENDOR=cpu ...                  # the CPU column: digests only, never timed
+    MOJOLEARN_LIB_NAME=mojolearn_core ...     # the CPU column: digests only, never timed
     python tools/sequence_speed.py --compare before.json after.json
     ... --algos lstm,gru,rnn --expect sequence/checks/rnn_fit_digests.json
 
@@ -26,8 +26,8 @@ refuses when a digest moved (IDENTICAL: the bits must not change).
 it ran, and exits 1 on any DIFFER or error (the recurrent fits' check since
 the hand backward was deleted: sequence/checks/rnn_fit_digests.json).
 
-OUR CPU IS NEVER TIMED (Andrew, Oct 2 2026): on the host column (MOJOLEARN_VENDOR=cpu
-or a CPU-only install) every *_s field is dropped and SEQ_PROFILE is refused; the
+OUR CPU IS NEVER TIMED (Andrew, Oct 2 2026): on the host column (the loaded core library's
+`column()["device"] == "cpu"`) every *_s field is dropped and SEQ_PROFILE is refused; the
 digests stay."""
 import argparse
 import hashlib
@@ -43,7 +43,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 # SEQ_SPEED_PYTHON: another checkout's python/ (tools/sequence_apple_ab.sh
 # times every variant with this one harness)
-sys.path.insert(0, os.environ.get("SEQ_SPEED_PYTHON") or str(ROOT / "bindings"))
+sys.path.insert(0, os.environ.get("SEQ_SPEED_PYTHON") or str(ROOT / "python_capi"))
 
 
 def digest(*arrays):
@@ -341,8 +341,8 @@ def main():
     args = ap.parse_args()
     if args.compare:
         return compare(*args.compare)
-    import mojolearn as ml
-    host = os.environ.get("MOJOLEARN_VENDOR", "").strip().lower() == "cpu" or ml.vendor() == "cpu"
+    import mojolearn_capi as ml
+    host = ml.column()["device"] == "cpu"
     if host:
         if os.environ.get("SEQ_PROFILE"):
             raise SystemExit("sequence_speed: SEQ_PROFILE refused on the host column: our CPU is never "
