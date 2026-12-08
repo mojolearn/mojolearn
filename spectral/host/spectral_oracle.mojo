@@ -671,11 +671,12 @@ def host_null_lock[dt: DType](L: HostLaplacian[dt], norm_laplacian: Bool, k: Int
         return lock^
     var take = min(len(roots), k)
     lock = List[Scalar[dt]](length=take * n, fill=Scalar[dt](0))
-    for j in range(take):
-        var w = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
+    # one work vector for every locked component, each element written by the component's pass (care-classical
+    # 2026-12-08: was a fresh n-word list per component)
+    var w = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
+    for j in range(take):  # driver-loop: over the locked components (at most k)
         for p in range(n):
-            if par[p] == roots[j]:
-                w[p] = L.diag[p] if norm_laplacian else Scalar[dt](1)
+            w[p] = (L.diag[p] if norm_laplacian else Scalar[dt](1)) if par[p] == roots[j] else Scalar[dt](0)
         if j > 0:
             _host_reorth_twice[dt](lock, w, j, n)
         var nrm = _norm2[dt](w, n)

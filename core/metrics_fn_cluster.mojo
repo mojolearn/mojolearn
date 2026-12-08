@@ -23,8 +23,7 @@ from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_ENTROPY,
     CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_SILHOUETTE, CLUSTER_OP_TRUSTWORTHINESS,
-    cluster_pair_run, cluster_hcv_run, cluster_scalar_run, cluster_load_run, cluster_value_loaded_run,
-    cluster_silhouette_loaded_run, cluster_free_run,
+    cluster_pair_run, cluster_hcv_run, cluster_scalar_run, cluster_silhouette_run, cluster_trustworthiness_run,
 )
 from core.metrics_exp_common_run import (
     cluster_request_run, contingency_dtype_code, CLU_CONTINGENCY, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB,
@@ -113,17 +112,9 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var lo = Int(mcls_min_i32(words, n))
     var hi = Int(mcls_max_i32(words, n))
     var entry = _table(a)
-    var value = 0.0
-    var handle = cluster_load_run(entry, CLUSTER_OP_ENTROPY, lab, 0, n, lo, hi, 0, 0)
-    if handle == 0:
-        value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, lab, 0, n, lo, hi)
-    else:
-        try:
-            value = cluster_value_loaded_run(entry, handle)
-        except error:
-            cluster_free_run(entry, handle)
-            raise error^
-        cluster_free_run(entry, handle)
+    # care-classical (2026-12-08): the one-call operations here and below (the two-phase LOAD / ON_LOADED / FREE is
+    # the Python door's GIL window; a C call holds none: no heap handle, one entry call, the same body and copies).
+    var value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, lab, 0, n, lo, hi)
     _ = len(held)  # read through its address above
     if f[FF_PARAM2] == 0.0:
         fn_scalar(a, FA_OUT0, value)
@@ -168,14 +159,7 @@ def _kl(a: FnWords, q: FnWords) raises -> Int:
         raise Error("mojolearn kl_divergence: Q has a negative entry; refused here (metrics/README.md "
                     + "HAND-OFF ask 3) rather than letting log of a negative reach the fold")
     var entry = _table(a)
-    var handle = cluster_load_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0, 0, 0)
-    var value = 0.0
-    try:
-        value = cluster_value_loaded_run(entry, handle)
-    except error:
-        cluster_free_run(entry, handle)
-        raise error^
-    cluster_free_run(entry, handle)
+    var value = cluster_scalar_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0)
     fn_scalar(a, FA_OUT0, value)
     return 0
 
@@ -211,15 +195,7 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
         scores = List[Float32](length=max(rows, 1), fill=Float32(0.0))
         sa = Int(scores.unsafe_ptr())
     var entry = _table(a)
-    var handle = cluster_load_run(entry, CLUSTER_OP_SILHOUETTE, a[FA_TRUE], Int(mapped.unsafe_ptr()), rows, cols, k,
-                                  chunk, 0)
-    var mean = 0.0
-    try:
-        mean = cluster_silhouette_loaded_run(entry, handle, sa)
-    except error:
-        cluster_free_run(entry, handle)
-        raise error^
-    cluster_free_run(entry, handle)
+    var mean = cluster_silhouette_run(entry, a[FA_TRUE], Int(mapped.unsafe_ptr()), rows, cols, k, chunk, sa)
     _ = len(mapped)  # read through its address above
     _ = len(scores)
     _ = len(held)
@@ -238,15 +214,8 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
     if batch < 1:
         raise Error("mojolearn trustworthiness: batch_size must be at least 1, got " + String(batch))
     var entry = _table(a)
-    var handle = cluster_load_run(entry, CLUSTER_OP_TRUSTWORTHINESS, a[FA_TRUE], a[FA_PRED], q[FI_N], q[FI_COLS],
-                                  q[FI_D], q[FI_K], batch)
-    var value = 0.0
-    try:
-        value = cluster_value_loaded_run(entry, handle)
-    except error:
-        cluster_free_run(entry, handle)
-        raise error^
-    cluster_free_run(entry, handle)
+    var value = cluster_trustworthiness_run(entry, a[FA_TRUE], a[FA_PRED], q[FI_N], q[FI_COLS], q[FI_D], q[FI_K],
+                                            batch)
     fn_scalar(a, FA_OUT0, value)
     return 0
 

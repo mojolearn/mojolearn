@@ -345,6 +345,53 @@ def cluster_scalar_run(entry: EntryRef, operation: Int, first: Int, second: Int,
 # lane XG-A, wave 7b: the one-call typed runs `cluster_silhouette_run`, `cluster_trustworthiness_run`,
 # `cluster_roc_auc_run` and `cluster_pr_curve_run` deleted with their last callers (the doors call the two-phase
 # runs below); the one-call operations stay in the table. Code recoverable at d549796112.
+# Care-classical (2026-12-08): written again from d549796112 for the C function entry (core/metrics_fn_cluster.mojo,
+# core/metrics_fn_scores.mojo), which holds no GIL: the two-phase form cost it a heap handle and two more entry calls
+# per call for nothing. The same bodies and copies (the one-call operations run both halves in one call).
+
+
+def cluster_silhouette_run(entry: EntryRef, x: Int, codes: Int, rows: Int, cols: Int, k: Int, chunk: Int,
+                           scores: Int) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_SILHOUETTE in one call: X (rows x cols float32) and its class codes in [0, k) the
+    caller keeps alive; the rows' float32 coefficients at `scores`, their mean returned."""
+    var mean: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 4] = [x, codes, scores, Int(mean.unsafe_ptr())]
+    var p: Array[Int, 4] = [rows, cols, k, chunk]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_SILHOUETTE, a, p, f)
+    var value = mean[0]
+    _ = mean
+    return value
+
+
+def cluster_trustworthiness_run(entry: EntryRef, x: Int, embedded: Int, n: Int, m: Int, d: Int, n_neighbors: Int,
+                                batch_size: Int) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_TRUSTWORTHINESS in one call: one float64 answer."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 3] = [x, embedded, Int(value.unsafe_ptr())]
+    var p: Array[Int, 5] = [n, m, d, n_neighbors, batch_size]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_TRUSTWORTHINESS, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer
+
+
+def cluster_roc_auc_run(entry: EntryRef, flags: Int, scores: Int, n: Int, dst: Int) raises:
+    """THE TYPED RUN of CLUSTER_OP_ROC_AUC in one call: the float32 AUC at `dst`."""
+    var a: Array[Int, 3] = [flags, scores, dst]
+    var p: Array[Int, 3] = [n, 0, 0]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_ROC_AUC, a, p, f)
+
+
+def cluster_pr_curve_run(entry: EntryRef, flags: Int, scores: Int, n: Int, precision: Int, recall: Int,
+                         thresholds: Int) raises -> Int:
+    """THE TYPED RUN of CLUSTER_OP_PR_CURVE in one call: m, the threshold count."""
+    var a: Array[Int, 5] = [flags, scores, precision, recall, thresholds]
+    var p: Array[Int, 3] = [n, 0, 0]
+    var f: Array[Float64, 1] = [0.0]
+    return entry_ref_call(entry, CLUSTER_OP_PR_CURVE, a, p, f)
 
 
 def cluster_load_run(entry: EntryRef, target: Int, first: Int, second: Int, w0: Int, w1: Int, w2: Int, w3: Int,
@@ -415,4 +462,17 @@ def cluster_confusion_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int
 
 # TOMBSTONE: `cluster_prf_run` (the one-call typed run of CLUSTER_OP_PRF) deleted 2026-12-05 by lane R3-FUN, wave 7
 # round 3, with its last caller (bindings/mcls_classify_door.mojo `_prf` runs the two-phase form); the operation stays
-# in the table. Code recoverable at 9206dd28fd.
+# in the table. Code recoverable at 9206dd28fd. Written again below (care-classical, 2026-12-08) for the C function
+# entry (core/metrics_fn_cls.mojo `_prf`), which holds no GIL and so has no use for the two-phase form.
+
+
+def cluster_prf_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int, average: Int, positive: Int, zero: Int,
+                    selected: Int, dst: Int) raises -> Int:
+    """THE TYPED RUN of CLUSTER_OP_PRF in one call: n int32 codes of each side (the caller keeps them alive) into
+    k labels; `average` (0 None, 1 binary, 2 micro, 3 macro, 4 weighted), `positive` the positive index,
+    `zero` zero_division, `selected` the selected label count; the 3 * width + 3 float32 words at `dst` (width =
+    selected for average 0, else 1). Answers the words written. The same body as the two-phase form's loaded half."""
+    var a: Array[Int, 3] = [truth, pred, dst]
+    var p: Array[Int, 6] = [n, k, average, positive, zero, selected]
+    var f: Array[Float64, 1] = [0.0]
+    return entry_ref_call(entry, CLUSTER_OP_PRF, a, p, f)

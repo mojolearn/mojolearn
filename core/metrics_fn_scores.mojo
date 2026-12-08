@@ -36,9 +36,7 @@ from core.mcls_ranking_run import (
     mc_roc_binary_stages, mc_roc_ovr_stages, mc_fold_auc_value, roc_ovr_micro_run_slot, roc_ovo_run_slot,
     RocOvo, ROC_OVO_ROWS, ROC_OVO_LABEL, _CO_PR, _CO_EMPTY, _CO_ZERO_CLASS,
 )
-from core.metrics_cluster_table import (
-    CLUSTER_OP_ROC_AUC, CLUSTER_OP_PR_CURVE, cluster_load_run, cluster_loaded_run, cluster_free_run,
-)
+from core.metrics_cluster_table import cluster_roc_auc_run, cluster_pr_curve_run
 from core.metrics_exp_curve_run import (
     curve_request_run, top_k_threshold, top_k_reads_scores, CV_AP_BINARY, CV_AP_MICRO, CV_AP_OVR, CV_TOP_K,
     CV_RESULT_ZERO_DIVISION,
@@ -220,13 +218,9 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
     var flags = _flags(lab, pos)
     var result: Array[Float32, 1] = [Float32(0.0)]
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
-    var handle = cluster_load_run(entry, CLUSTER_OP_ROC_AUC, Int(flags.unsafe_ptr()), a[FA_PRED], n, 0, 0, 0, 0)
-    try:
-        _ = cluster_loaded_run(entry, handle, Int(result.unsafe_ptr()), 0, 0)
-    except error:
-        cluster_free_run(entry, handle)
-        raise error^
-    cluster_free_run(entry, handle)
+    # care-classical (2026-12-08): the one-call CLUSTER_OP_ROC_AUC (the two-phase form is the Python door's GIL
+    # window; a C call holds none: no heap handle, one entry call, the same body and copies).
+    cluster_roc_auc_run(entry, Int(flags.unsafe_ptr()), a[FA_PRED], n, Int(result.unsafe_ptr()))
     _ = len(flags)  # read through its address above
     var res = FnOut()
     res.f64("score", Float64(result[0]))
@@ -458,30 +452,23 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         if positive.text != lab.classes.text:
             raise Error("pos_label must use the same type as y_true")
     var flags = _flags(lab, positive)
-    var precision = List[Float32](length=n + 1, fill=Float32(0.0))
-    var recall = List[Float32](length=n + 1, fill=Float32(0.0))
-    var thresholds = List[Float32](length=max(n, 1), fill=Float32(0.0))
+    # care-classical (2026-12-08): the curve is written straight into the RESULT's three fields at their bounds (n + 1,
+    # n + 1, n) and cut to the curve's length, as roc_curve's are (core/metrics_fn_entry.mojo `_curve`): no three
+    # scratch Lists of n words and no three copies per call. The one-call CLUSTER_OP_PR_CURVE (no GIL in a C call:
+    # no heap handle, one entry call, the same body and copies).
+    var precision = res.vector("precision", MEMBER_F32, n + 1)
+    var recall = res.vector("recall", MEMBER_F32, n + 1)
+    var thresholds = res.vector("thresholds", MEMBER_F32, n)
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
-    var handle = cluster_load_run(entry, CLUSTER_OP_PR_CURVE, Int(flags.unsafe_ptr()), a[FA_PRED], n, 0, 0, 0, 0)
-    var size = 0
-    try:
-        size = cluster_loaded_run(entry, handle, Int(precision.unsafe_ptr()), Int(recall.unsafe_ptr()),
-                                  Int(thresholds.unsafe_ptr()))
-    except error:
-        cluster_free_run(entry, handle)
-        raise error^
-    cluster_free_run(entry, handle)
+    var size = cluster_pr_curve_run(entry, Int(flags.unsafe_ptr()), a[FA_PRED], n, precision, recall, thresholds)
     _ = len(flags)  # read through its address above
     if not (1 <= size and size <= n):
         raise Error("RuntimeError: precision_recall_curve returned an invalid threshold count")
     if lab.classes.find(positive, 0) < 0 or positive.text != lab.classes.text:
         res.notice(FN_NOTICE_USER, "No positive class found in y_true; recall is set to one for all thresholds.")
-    res.copy_in("precision", MEMBER_F32, Int(precision.unsafe_ptr()), size + 1)
-    res.copy_in("recall", MEMBER_F32, Int(recall.unsafe_ptr()), size + 1)
-    res.copy_in("thresholds", MEMBER_F32, Int(thresholds.unsafe_ptr()), size)
-    _ = len(precision)  # read through its address above
-    _ = len(recall)
-    _ = len(thresholds)
+    res.cut("precision", size + 1)
+    res.cut("recall", size + 1)
+    res.cut("thresholds", size)
     return res.mint()
 
 
