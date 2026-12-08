@@ -287,8 +287,8 @@ def nan_cells_device(x: Int, cells: Int, colmiss: Int, info: Int, n: Int, d: Int
     var total = n * d
     comptime if NC_FIT_LEAN:
         if colmiss_only == 1:
-            var bx = pool_take["MojolearnXNeighborsNanFitXV2"](ctx, total)
-            var bc = pool_take["MojolearnXNeighborsNanFitCmTotalV2"](ctx, d + 1)
+            var bx = pool_take["MojolearnXNeighborsNanFitXV3"](ctx, total)
+            var bc = pool_take["MojolearnXNeighborsNanFitCmTotalV3"](ctx, d + 1)
             if total > 0:
                 fold_x_fill(ctx, bx, x, total)  # THE FOLD X WORD (a negative x: one device copy of the slot)
             ctx.enqueue_memset(bc, Float32(0.0))   # the int32 zero's bits
@@ -304,8 +304,8 @@ def nan_cells_device(x: Int, cells: Int, colmiss: Int, info: Int, n: Int, d: Int
             ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=info),
                              src_buf=bc.create_sub_buffer[DType.int32](d, 1))
             ctx.synchronize()
-            pool_give["MojolearnXNeighborsNanFitXV2"](bx^)
-            pool_give["MojolearnXNeighborsNanFitCmTotalV2"](bc^)
+            pool_give["MojolearnXNeighborsNanFitXV3"](bx^)
+            pool_give["MojolearnXNeighborsNanFitCmTotalV3"](bc^)
             return
     comptime if NC_COLMISS_ONLY:
         if colmiss_only == 1:

@@ -1125,7 +1125,7 @@ def grp_fit_fused_run(
     var pd = _ptr(dst, max(count, 1))
     var best = NONFINITE_NONE
     var ctx = xd_ctx()
-    var buf = pool_take["MojolearnXDecompCls2ScanV2"](ctx, max(cnt, 1))
+    var buf = pool_take["MojolearnXDecompCls2ScanV3"](ctx, max(cnt, 1))
     var st = GRP_STAGE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](st[].lock.unsafe_ptr())
     shared_slot_wait_lock(lock)  # lane concurrency: held across the scan's wait, so a waiter yields instead of spinning
@@ -1169,7 +1169,7 @@ def grp_fit_fused_run(
             best = st[].host.value().unsafe_ptr()[0]
     finally:
         shared_slot_unlock(lock)
-    pool_give["MojolearnXDecompCls2ScanV2"](buf^)
+    pool_give["MojolearnXDecompCls2ScanV3"](buf^)
     return -1 if best == NONFINITE_NONE else Int(best)
 
 
