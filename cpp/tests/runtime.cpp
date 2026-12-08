@@ -768,6 +768,54 @@ void second_wave_forms() {
     CHECK(std::string(mojolearn::ConstantLR::kind()) == "constant");
 }
 
+// lane forms-a: one light case per wave-4 form (the folds words, a lent float32 buffer, the containers, the record sent
+// as its parts); none needs a fitted model
+void fourth_wave_forms() {
+    // THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS 17): [P, train counts, test counts, train rows, test rows]
+    const Value folds = Value::fold_pairs({{{0, 1}, {2}}, {{2}, {0, 1}}});
+    const Keywords kw{{"cv", folds}};
+    const mojolearn::detail::Pack p = mojolearn::detail::pack(kw);
+    const std::vector<std::int64_t> words = {2, 2, 1, 1, 2, 0, 1, 2, 2, 0, 1};
+    CHECK(p.kinds()[0] == MOJOLEARN_VALUE_FOLD_PAIRS && p.integers()[0] == 11);
+    CHECK(std::memcmp(p.tuples()[0], words.data(), words.size() * sizeof(std::int64_t)) == 0);
+
+    // a float32 buffer DESCRIBED (ARRAY | STRIDED) and, in a lending pack, LENT from 64 elements under its f32 key
+    auto state = std::make_shared<std::vector<float>>(64, 0.5f);
+    const Value lent = Value::float32(state, 8);
+    const Value small = Value::float32(std::make_shared<std::vector<float>>(2, 1.0f));
+    mojolearn::detail::Pack lend(true);
+    lend.add("conv_state", lent);
+    lend.add("x", small);
+    const std::int64_t strided = MOJOLEARN_VALUE_ARRAY | MOJOLEARN_VALUE_STRIDED;
+    CHECK(lend.kinds()[0] == (strided | MOJOLEARN_VALUE_LENT) && lend.kinds()[1] == strided);
+    const auto *d = reinterpret_cast<const mojolearn_strided *>(lend.tuples()[0]);
+    CHECK(d->data == state->data() && d->dtype == MOJOLEARN_DTYPE_F32 && d->rank == 2 && d->extent0 == 8 &&
+          d->extent1 == 8 && d->stride0 == 32 && d->stride1 == 4);
+    CHECK(lend.lent().size() == 1 && lend.lent()[0].first == mojolearn::detail::f32_lent_key("conv_state"));
+    check::expect_error(__LINE__, [] { (void)Value::float32(std::make_shared<std::vector<float>>(3), 2); },
+                        "ValueError: mojolearn: a float32 value of 3 elements does not have 2 columns",
+                        "a float32 value not of whole rows");
+
+    // the containers' pieces: a tuple of mixed types, a dict of two reads
+    const double runs[3] = {10.0, 0.5, 1.0};
+    const auto t = mojolearn::detail::tuple_at<std::tuple<std::int64_t, double, bool>>(runs, std::index_sequence_for<int, int, int>{});
+    CHECK(std::get<0>(t) == 10 && std::get<1>(t) == 0.5 && std::get<2>(t));
+    const std::map<std::int64_t, double> dict = mojolearn::detail::dict_of(std::vector<std::int64_t>{1, 2},
+                                                                           std::vector<double>{0.25, 0.75});
+    CHECK(dict.size() == 2 && dict.at(1) == 0.25 && dict.at(2) == 0.75);
+    expect_any_error(__LINE__, [] { (void)mojolearn::detail::dict_of(std::vector<int>{1}, std::vector<int>{1, 2}); },
+                     "a dict of one key and two values");
+
+    // THE RECORD SENT AS ITS PARTS: an absent part is an absent Input
+    const mojolearn::Outputs empty_record;
+    CHECK(!mojolearn::detail::record_part(empty_record, "atom_ptr").present());
+    const std::int64_t shape[1] = {2};
+    const std::int64_t ptr[2] = {0, 3};
+    const Input raw = Input::raw(ptr, MOJOLEARN_DTYPE_I64, 1, shape);
+    CHECK(raw.present() && raw.data() == static_cast<const void *>(ptr) && raw.rows() == 2 &&
+          raw.dtype() == MOJOLEARN_DTYPE_I64);
+}
+
 void threads() {
     // two models of one family on two threads at once: the runtime's process-wide lock (a kind without
     // MOJOLEARN_GIL_FREE) or the core's tracing (a kind with it) keeps them apart; each gives the serial answer
@@ -827,5 +875,6 @@ int main() {
     check::expect_ok(__LINE__, x_less_rows, "X-less rows methods sized by y's rows; a sparse pattern matrix");
     check::expect_ok(__LINE__, sparse_and_values, "a sparse X, INTEGERS and TEXTS values");
     check::expect_ok(__LINE__, second_wave_forms, "the second wave's forms (tuple texts, lent, digest, held arrays)");
+    check::expect_ok(__LINE__, fourth_wave_forms, "the fourth wave's forms (folds, lent float32, containers, records)");
     return check::summary("runtime");
 }
