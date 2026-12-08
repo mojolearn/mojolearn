@@ -1151,7 +1151,8 @@ struct PrepMemberStore(Defaultable, Movable):
 # V4 (lane pyout-w6-L6e): PrepMemberSlot gained the device-copy words `dev_*` (`_dev_source`).
 # V5 (audit lane L6f): PrepMemberSlot gained `dev_epoch`, `dev_epoch_at`, `dev_memo_route`.
 # V6 (lane M-PREP): PrepMemberSlot gained `label_table`, `label_lookup` (kind 18's TEXT classes, built once per fit).
-comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV6", 6]
+# V7 (hand-numbers, 2026-12-08): PrepMemberSlot gained `derived`, `mlb_codes`, `mlb_counts`, which moved neither.
+comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV7", 7]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

@@ -423,7 +423,9 @@ struct XLinearMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XLinearMemberStore, "MojolearnXLinearMemberStoreV4", 4]
+# V5 (hand-numbers, 2026-12-08): XLinearMemberSlot gained `bayes_sigma`, `x_scale`, which moved neither
+# (core/shared_slot.mojo THE RULE).
+comptime _STORE = SharedSlot[XLinearMemberStore, "MojolearnXLinearMemberStoreV5", 5]
 comptime _SlotP = MutPointer[XLinearMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
