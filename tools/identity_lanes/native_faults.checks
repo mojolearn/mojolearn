@@ -1150,7 +1150,7 @@ checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_mul_add.patch
 # faults-seq-wide-emb-bwd-run: seq_wide.mojo:2082 the embedding backward skips each row's first position. Caught by
 # seq_wide_check test_seq_wide_embedding_grads_by_hand (the table's row 1 gradient 6 for 9)
 checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_emb_bwd_run.patch
-# faults-seq-wide-cosine64: seq_wide.mojo:4120 the binary64 cosine schedule runs backwards. Caught by seq_wide_check
+# faults-seq-wide-cosine64: seq_wide.mojo:4225 the binary64 cosine schedule runs backwards. Caught by seq_wide_check
 # test_seq_wide_schedules64 (epoch 2 of T_max 2: 1 for 0)
 checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_cosine64.patch
 # ---- dist-optim (lane dist-optim, 2026-12-07: the optimizer gradient all-reduce, training/optimizer_all_reduce.mojo)
