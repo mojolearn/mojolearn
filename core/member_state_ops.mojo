@@ -391,20 +391,23 @@ def member_state_route_y(record: MemberSchemaRecord, family: Int, operation: Int
     care-spine: that copy paid a schema lookup and a method scan per fit and per partial step, where this reads bit
     tests on the inputs the record read at construction; lane audit-move-c). The schema lookup and the method scan only
     when the record cannot decide."""
+    # lane leftovers-a (smoke dcb495ca05 p1b / lack_b*: "<Est> has no fit method of operation 0"): the C fit and every
+    # in-core caller pass 0 for a plain FIT (member_state_fit's word), the schema's fit methods are MEMBER_OP_FIT
+    var op = MEMBER_OP_FIT if operation == 0 else operation
     var known = -1
-    if operation == MEMBER_OP_PARTIAL_FIT:
+    if op == MEMBER_OP_PARTIAL_FIT:
         known = record.partial_inputs
-    elif operation == MEMBER_OP_FIT and fit_output >= 0 and fit_output < len(record.fit_inputs):
+    elif op == MEMBER_OP_FIT and fit_output >= 0 and fit_output < len(record.fit_inputs):
         known = record.fit_inputs[fit_output]
     var classes = _y_role_known(known, record.y_raw, y_supplied)
     if classes != MEMBER_CLASSES_GIVEN:
         return classes
     if record.index >= 0:
-        member_present_y_role(schema_estimator_ref(record.index)[], True, operation, fit_output, record.y_raw,
+        member_present_y_role(schema_estimator_ref(record.index)[], True, op, fit_output, record.y_raw,
                               y_supplied, classes)
     else:
         var blank = SchemaEstimator(String(""), family, 0, 0)
-        member_present_y_role(blank, False, operation, fit_output, record.y_raw, y_supplied, classes)
+        member_present_y_role(blank, False, op, fit_output, record.y_raw, y_supplied, classes)
     return classes
 
 
