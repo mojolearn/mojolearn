@@ -1772,7 +1772,14 @@ def block_method_lines(e, m):
         # lane wiring-core (parity-main G02 W7, G08 W4): an admit method's answer in Python's form (its RESULT's fields
         # as a dict: SCVI.get_state, get_reconstruction_error, Program.profile / vjp_if / ...); "values" names a one-
         # output method's field
-        call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa.get("values"))
+        if pa.get("when_param"):
+            # lane wiring-core (parity-main G02 W8): the form only when that param is truthy (run_dynamic(profile=True)
+            # answers its dict; otherwise the plain outputs)
+            pre.append("        _answer = %s" % call)
+            call = "(_answer_form(_answer, %r, %r) if %s else _answer)" % (pa["form"], pa.get("values"),
+                                                                          pa["when_param"])
+        else:
+            call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa.get("values"))
         if pa.get("params_as"):
             # lane wiring-core (parity-main G08 W5): the estimator's own get_params() under that key (SCVI.get_state's
             # init_params, which set_state reads back); the adapter's own record, nothing computed

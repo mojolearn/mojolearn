@@ -2898,7 +2898,9 @@ def check_wave1_method(e, m, w):
                 or (pa.get("form") == "attribute" and pa.get("values") not in
                     [a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)])
                 or ("params_as" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["params_as"], str)))
-                or not set(pa) <= {"form", "values", "shape", "lengths", "params_as"}):
+                or ("when_param" in pa and pa["when_param"] not in
+                    [q.get("name") for q in m.get("params", []) if isinstance(q, dict)])
+                or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
