@@ -15,7 +15,7 @@ from core.native_descriptor_call import native_descriptor_call
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
 from core.xseq_marshal import xseq_min_max_f32
 from core.host_finite_scan import host_all_finite_f32
-from sequence.xseq_neural_run import XseqRunF32P, xseq_run_shape_text
+from sequence.xseq_steps import XseqRunF32P, xseq_run_shape_text  # lane split-build round 2: moved there unchanged
 
 
 def xseq_run_vector_rows(shape: List[Int], name: String) raises -> Int:

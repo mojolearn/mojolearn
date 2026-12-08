@@ -78,7 +78,7 @@ from spectral.spectral_admit import spectral_check_matrix_square
 from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
 from neighbors.neighbors_knn_run import knn_check_y_rows, knn_labels_finite
 from core.member_abi import MEMBER_IGNORES_Y
-from sequence.xseq_neural_run import xseq_run_as_f32_check
+from sequence.xseq_steps import xseq_run_as_f32_check  # lane split-build round 2: moved there unchanged (model-free)
 
 #: core/schema/xneighbors.json OneClassSVM's kind (the precomputed kernel and the weights rows of spec C30)
 comptime XNEIGHBORS_HOST_KIND_OCSVM = 2

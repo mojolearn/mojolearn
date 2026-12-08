@@ -37,9 +37,10 @@ from bindings.admitted_sequence_door import admit_nd_f32
 from bindings.xseq_public_lifecycle_pyapi_door import xseq_public_labels, xseq_private_input
 from core.xseq_marshal import xseq_codes_f32, xseq_take_native
 from sequence.perf3_seq_resident_words import seq_resident_token
+from sequence.xseq_steps import xseq_run_as_f32_check  # lane split-build round 2: moved there unchanged
 from sequence.xseq_neural_run import (
     XseqNeuralEntry, XseqOptimizer, XseqRnnFitRequest, XseqRnnPredictRequest, XseqMlpFitRequest, XseqMlpPredictRequest,
-    xseq_run_as_f32_check, xseq_run_argmax, xseq_run_threshold, xseq_run_curve_min,
+    xseq_run_argmax, xseq_run_threshold, xseq_run_curve_min,
     xseq_run_opt_sgd, xseq_run_opt_adam, xseq_run_opt_nadam, xseq_run_opt_lion, xseq_run_opt_rmsprop,
     xseq_run_opt_adagrad, xseq_run_rnn_cell, xseq_run_rnn_gates, xseq_run_rnn_rank_check, xseq_run_rnn_dims_check,
     xseq_run_rnn_param_count, xseq_run_rnn_schedule, xseq_run_rnn_fit, xseq_run_rnn_layout,
