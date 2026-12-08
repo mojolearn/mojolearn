@@ -202,14 +202,14 @@ def _split_unit_open(slot: _UnitsPtr, unit: Int) raises -> Int:
     comptime if CompilationTarget.is_macos():
         flags = 2 | 4
     var cpath = path  # as_c_string_slice mutates: an owned copy, named again after the call
-    var handle = external_call["dlopen", Int](cpath.as_c_string_slice().unsafe_ptr(), c_int(flags))
+    var handle = Int(external_call["dlopen", _U8P](cpath.as_c_string_slice().unsafe_ptr(), c_int(flags)))
     _ = cpath
     if handle == 0:
         raise Error("RuntimeError: mojolearn core: the family unit '" + name + "' of this library could not be loaded ("
-            + path + "): " + _c_text(external_call["dlerror", Int]()) + "; it is installed beside the library")
+            + path + "): " + _c_text(Int(external_call["dlerror", _U8P]())) + "; it is installed beside the library")
     var symbol = "mjunit_" + name + "_v1"
-    var address = external_call["dlsym", Int](_U8P(unsafe_from_address=handle),
-                                              symbol.as_c_string_slice().unsafe_ptr())
+    var address = Int(external_call["dlsym", _U8P](_U8P(unsafe_from_address=handle),
+                                                  symbol.as_c_string_slice().unsafe_ptr()))
     _ = symbol
     if address == 0:
         raise Error("RuntimeError: mojolearn core: " + path + " has no entry mjunit_" + name + "_v1")
