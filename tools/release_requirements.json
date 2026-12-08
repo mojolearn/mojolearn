@@ -22,24 +22,6 @@
       ]
     },
     {
-      "id": "coverage-source",
-      "scope": "Changed registrations reconciled; no missing required lanes or fault arms",
-      "coverage": [
-        "coverage mapping and exclusions reviewed"
-      ],
-      "source_inputs": {
-        "checker": [
-          "tools/verify_coverage_audit.py",
-          "tools/identity_lanes/*"
-        ]
-      },
-      "configuration": [
-        "release_modes"
-      ],
-      "kind": "source",
-      "stage": "pre"
-    },
-    {
       "id": "compile-apple",
       "scope": "Integrated identical build for apple",
       "coverage": [
@@ -63,7 +45,6 @@
           "bindings/pypi_limits.json",
           "bindings/pypi_limits.py",
           "bindings/release_workflow_test.sh",
-          "bindings/verifier_patch.py",
           "bindings/verify_alpha_artifacts.py",
           "bindings/wheel_ci.py",
           "bindings/build*.sh",
@@ -96,7 +77,6 @@
       ],
       "source_inputs": {
         "tests": [
-          "bindings/mojolearn/_verify*.py",
           "bindings/mojolearn/tests/*.py",
           "tools/test_native_runtime_audit.py",
           "tools/qualify_native_runtime_installed.py",
@@ -126,10 +106,12 @@
       ],
       "source_inputs": {
         "verifier": [
-          "bindings/mojolearn/_verify*.py",
-          "tools/lane_select.py",
+          "core/core_verify.mojo",
+          "core/schema/verify_lanes.json",
+          "core/schema/verify_lanes.d/*",
           "tools/identity_lanes/*",
-          "tools/admit_identity_columns.sh"
+          "tools/ops/core_verify_column.sh",
+          "tools/ops/core_verify_admit.py"
         ]
       },
       "configuration": [
@@ -163,7 +145,6 @@
           "bindings/pypi_limits.json",
           "bindings/pypi_limits.py",
           "bindings/release_workflow_test.sh",
-          "bindings/verifier_patch.py",
           "bindings/verify_alpha_artifacts.py",
           "bindings/wheel_ci.py",
           "bindings/build*.sh",
@@ -196,7 +177,6 @@
       ],
       "source_inputs": {
         "tests": [
-          "bindings/mojolearn/_verify*.py",
           "bindings/mojolearn/tests/*.py",
           "tools/test_native_runtime_audit.py",
           "tools/qualify_native_runtime_installed.py",
@@ -226,10 +206,12 @@
       ],
       "source_inputs": {
         "verifier": [
-          "bindings/mojolearn/_verify*.py",
-          "tools/lane_select.py",
+          "core/core_verify.mojo",
+          "core/schema/verify_lanes.json",
+          "core/schema/verify_lanes.d/*",
           "tools/identity_lanes/*",
-          "tools/admit_identity_columns.sh"
+          "tools/ops/core_verify_column.sh",
+          "tools/ops/core_verify_admit.py"
         ]
       },
       "configuration": [
@@ -263,7 +245,6 @@
           "bindings/pypi_limits.json",
           "bindings/pypi_limits.py",
           "bindings/release_workflow_test.sh",
-          "bindings/verifier_patch.py",
           "bindings/verify_alpha_artifacts.py",
           "bindings/wheel_ci.py",
           "bindings/build*.sh",
@@ -296,7 +277,6 @@
       ],
       "source_inputs": {
         "tests": [
-          "bindings/mojolearn/_verify*.py",
           "bindings/mojolearn/tests/*.py",
           "tools/test_native_runtime_audit.py",
           "tools/qualify_native_runtime_installed.py",
@@ -326,10 +306,12 @@
       ],
       "source_inputs": {
         "verifier": [
-          "bindings/mojolearn/_verify*.py",
-          "tools/lane_select.py",
+          "core/core_verify.mojo",
+          "core/schema/verify_lanes.json",
+          "core/schema/verify_lanes.d/*",
           "tools/identity_lanes/*",
-          "tools/admit_identity_columns.sh"
+          "tools/ops/core_verify_column.sh",
+          "tools/ops/core_verify_admit.py"
         ]
       },
       "configuration": [
@@ -363,7 +345,6 @@
           "bindings/pypi_limits.json",
           "bindings/pypi_limits.py",
           "bindings/release_workflow_test.sh",
-          "bindings/verifier_patch.py",
           "bindings/verify_alpha_artifacts.py",
           "bindings/wheel_ci.py",
           "bindings/build*.sh",
@@ -396,7 +377,6 @@
       ],
       "source_inputs": {
         "tests": [
-          "bindings/mojolearn/_verify*.py",
           "bindings/mojolearn/tests/*.py",
           "tools/test_native_runtime_audit.py",
           "tools/qualify_native_runtime_installed.py",
@@ -426,10 +406,12 @@
       ],
       "source_inputs": {
         "verifier": [
-          "bindings/mojolearn/_verify*.py",
-          "tools/lane_select.py",
+          "core/core_verify.mojo",
+          "core/schema/verify_lanes.json",
+          "core/schema/verify_lanes.d/*",
           "tools/identity_lanes/*",
-          "tools/admit_identity_columns.sh"
+          "tools/ops/core_verify_column.sh",
+          "tools/ops/core_verify_admit.py"
         ]
       },
       "configuration": [

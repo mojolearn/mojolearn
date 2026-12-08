@@ -278,6 +278,24 @@ def test_round2_method_keys():
     assert "exog as Python takes it" in mt.method_doc(mt.plan.method_plan(fc))
 
 
+def test_table_x_reads_the_plan():
+    # lane forms-c (plan `x_table` / `text_x`, TABLE_FORM): a method whose X may be a table carries 'x_table', true in
+    # its method_info (Model.method_args lays a table out with table_in only then); an admit method or an X of a stated
+    # element type does not; the class doc says which variables a table may hold
+    assert mt.plan.method_plan(method("predict"))["x_table"] is True
+    assert mt.plan.method_plan(method("step", call="admit"))["x_table"] is False
+    assert mt.plan.method_plan(method("encode", x_dtype="U8"))["x_table"] is False
+    assert mt.plan.method_plan(method("sample", inputs=()))["x_table"] is False
+    gb = estimator("GB", family="GBDT")
+    files = render(manifest([estimator(), gb]))
+    schema = files[PKG + "+internal/ml_schema_Est.m"]
+    assert mt.method_info(mt.plan.method_plan(method("predict"))).endswith(", 'x_table', true)")
+    assert "'x_table'" not in mt.method_info(mt.plan.method_plan(method("sample", inputs=())))
+    assert "'x_table', true" in schema
+    assert "X may be a table of numeric and logical variables" in files[PKG + "Est.m"]
+    assert "cellstr, string and categorical variables as categories (cat_features)" in files[PKG + "GB.m"]
+
+
 def test_round2_function_output_keys():
     # lane forms-b round 2: bool_outputs, state_family (its families output leaves), handle_family + given_param,
     # split_ends (true and "offsets")

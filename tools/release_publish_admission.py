@@ -32,7 +32,8 @@ POLICY_FILES = ("tools/release_publish_admission.py", "tools/release_evidence.py
                 "tools/gate_autograd_artifacts.py", "tools/pypi_wheel_install.py",
                 "tools/release_gate_reuse.py", "tools/release_incremental_gate.py",
                 "tools/retained_release_composition.py", "tools/release_macos_assembly.py", "tools/release_repair_gate.py",
-                "tools/coverage_sabotage.py", "tools/identity_lanes/coverage_sabotage.tsv",
+                # (tools/coverage_sabotage.py, the old sabotage checker, is deleted with the old Python verify)
+                "tools/identity_lanes/coverage_sabotage.tsv",
                 "x_neighbors/sabotage/coverage_precise_p2m_transpose_i.patch",
                 "x_neighbors/sabotage/coverage_precise_p2m_const_cols.patch")
 
@@ -78,38 +79,20 @@ def source_revision(root, source):
     return actual
 
 
-#: tools/release.py --identity-on-wheels: the data-only repack receipts (tools/wheel_table_repack.py) of the wheels
-#: whose admitted reference table was repacked after qualification, colon separated
+#: tools/release.py --identity-on-wheels: the data-only repack receipts of the wheels whose admitted reference table
+#: was repacked after qualification, colon separated. Their writer and reader (tools/wheel_table_repack.py) are
+#: deleted with the old Python verify (at 838ad63a2e): no repack is admitted.
 REPACK_ENV = "MOJOLEARN_REPACK_RECEIPTS"
 
 
 def repacked_from(path, found, qualified_hashes, receipts=None):
-    """(receipt sha256, input sha256) when PATH (sha256 FOUND) is a data-only repack of a qualified wheel: a receipt
-    names FOUND as its output and a qualified hash as its input, the input file is still those bytes, and every
-    member but the reference table and RECORD (the native members included) is byte-identical in the two wheels.
-    None when no receipt names it. A receipt that names it but does not hold is refused, never ignored."""
-    import wheel_table_repack as W
+    """None: no published wheel is admitted as a data-only repack of a qualified one any more (the old verify's table
+    repack, tools/wheel_table_repack.py, is deleted). A repack receipt that is given anyway is refused, never
+    ignored."""
     paths = receipts if receipts is not None else [p for p in os.environ.get(REPACK_ENV, "").split(":") if p]
-    for receipt_path in paths:
-        doc = json.loads(Path(receipt_path).read_text())
-        if doc.get("schema") != W.SCHEMA or (doc.get("output") or {}).get("sha256") != found:
-            continue
-        if Path(doc["output"]["file"]).name != Path(path).name:
-            raise ValueError("repack receipt names another file: " + Path(receipt_path).name)
-        source = Path((doc.get("input") or {}).get("path") or "/nonexistent")
-        if doc["input"].get("sha256") not in qualified_hashes:
-            raise ValueError("repack receipt input is not a qualified artifact: " + Path(path).name)
-        if not source.is_file() or sha256(source) != doc["input"]["sha256"]:
-            raise ValueError("repack receipt input bytes are gone or changed: " + str(source))
-        before, after = W.members(source), W.members(path)
-        record = [n for n in before if n.endswith(".dist-info/RECORD")]
-        moved = sorted(n for n in set(before) | set(after) if before.get(n) != after.get(n)
-                       and n != W.TABLE_MEMBER and n not in record)
-        if moved or set(before) != set(after):
-            raise ValueError("repacked wheel changed more than the reference table: " + ", ".join(moved[:5]))
-        if any(after.get(n) != d for n, d in (doc.get("native_members") or {}).items()):
-            raise ValueError("repacked wheel native members differ from the receipt")
-        return sha256(receipt_path), doc["input"]["sha256"]
+    if paths:
+        raise ValueError("repack receipts were written by the old verify's table repack (tools/wheel_table_repack.py, "
+                         "deleted); none is admitted: " + Path(paths[0]).name)
     return None
 
 

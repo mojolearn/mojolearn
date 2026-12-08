@@ -125,7 +125,7 @@ def _python_sources(tree):
     # suites, publication/version facts and verification-only controllers.
     return {p for p in tree if p.startswith("bindings/mojolearn/") and p.endswith(".py")
             and "/tests/" not in p and Path(p).name != "_version.py"
-            and (not Path(p).name.startswith("_verify") or Path(p).name == "_verify_native_runtime.py")}
+            and not Path(p).name.startswith("_verify")}
 
 
 def _source_inputs(tree, fixed):

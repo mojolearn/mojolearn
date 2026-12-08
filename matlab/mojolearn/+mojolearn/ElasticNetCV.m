@@ -3,6 +3,7 @@ classdef ElasticNetCV < mojolearn.Model
 %
 %   m = mojolearn.ElasticNetCV(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     l1_ratio: The l1 share of the penalty, in (0, 1], or a list of them to search (float|array, default 0.5).

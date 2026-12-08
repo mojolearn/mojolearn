@@ -6418,7 +6418,10 @@ CORE_WORDS = {
     "X_TABLE": 8192, "TABLE_WORDS": 6, "COLUMN_WORDS": 12, "COLUMN_NUMBERS": 1, "COLUMN_CELLS": 2,
     "COLUMN_FIXED_TEXT": 3, "COLUMN_ARROW": 4, "COLUMN_CODES": 5, "FIXED_UCS4": 1, "FIXED_SWAPPED": 2,
     "CELL_NONE": 0, "CELL_INTEGER": 1, "CELL_REAL": 2, "CELL_TEXT": 3, "CELL_NA": 4, "CELL_WIDE": 5,
-    "CELL_OVERFLOW": 6, "CELL_BAD_TEXT": 7, "CELL_OTHER": 8}
+    "CELL_OVERFLOW": 6, "CELL_BAD_TEXT": 7, "CELL_OTHER": 8,
+    # lane forms-c: a CODES piece's one-based codes (R's factor, Julia's refs); A DEVICE ARRAY THE CALLER OWNS (the
+    # array block flag and the descriptor's word count: the Torch and MAX adapters' device tensors)
+    "COLUMN_ONE_BASED": 1, "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 
@@ -7260,7 +7263,13 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # lane's run must be refused in (core `_refusal_digest`)
                "batch", "expect_refusal",
                # lane verify-in-core: the fit's sample weights (core VerifyLane.fit_weights)
-               "sample_weight",
+               "sample_weight", "fit_partial",
+               # lane verify-in-core round 2 (sub-lane P): more partial fits after the fit (VerifyLane.partial_fits),
+               # set_params on the made state ({param: value}; VerifyLane.set_keys / set_values) before the fit or,
+               # with set_params_after_fit, between two fits, and an expect_refusal that is the CPU column's only
+               # ("refusal_column": "cpu"; VerifyLane.refusal_cpu_only). A fit keyword whose value is an array is the
+               # fit's keyword array (VerifyLane.fit_block; `_fit_array_keywords`).
+               "partial_fits", "set_params", "set_params_after_fit", "refusal_column",
                # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
                # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
                # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
@@ -7300,9 +7309,134 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      "tamper",
                      # lane parity-wiring (lane coverage W2): the call's extra products kept by name
                      # (tools/ops/gen_verify_table.py `calls_lines` keep_picks)
-                     "also"}
+                     "also",
+                     # lane verify-in-core round 2 (sub-lane P): true keeps the call's INOUT arrays as RESULT fields
+                     # (core VerifyCall.keep_inout: zero_grad's buffer). Also new in this round, in the existing keys: a
+                     # value {"key", "refs": ["make:<k>", ...]} (a LIST of made states: Sequential.parallel's branches)
+                     # and an array {"key", "ref": "$name", "field": a RESULT field | "*"} (an earlier call's output
+                     # array: core VerifyCall.array_ref_calls / array_ref_fields)
+                     "inout"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
+
+
+#: lane verify-in-core round 2 (sub-lane P): the rules of a GENERATED case array {"key", "dtype": F32 | F64, "shape",
+#: "gen": rule, "k"?} (tools/ops/gen_verify_table.py `generated_values` writes its values once, integer arithmetic
+#: only, so its bytes are the same on every machine): wide and boundary fixtures larger than a literal may be
+#:   hash      a pseudo-random grid in [-1, 1) (multiples of 1/512)      ramp      lane NN3's ramp
+#:   spectrum  a symmetric n x n matrix Q diag(1..n) Q (Q a Householder reflection): a separated spectrum
+#:   repeated  as spectrum with eigenvalues in blocks of four equal ones  coupled   rows x cols, columns in coupled pairs
+#:   twins     columns in EQUAL pairs (a singular covariance)
+#:   ties      values from four levels      dupes  rows repeated in pairs      negative  every value below -1
+#:   denormal  float32 subnormal values     mod    integers i % k (labels, group ids), "k" given
+VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", "ties", "dupes", "negative", "denormal",
+                    "mod")
+
+
+def _case_array_ok(a, keys=None, text=True):
+    """A case array of a lane (the data form {key, dtype, rows, cols | shape, data}), or (lane verify-in-core round 2)
+    its GENERATED form {key, dtype, shape, gen: VERIFY_GEN_RULES word, k} or its RAW-WORD form {key, dtype: F32 | F64,
+    shape, bits: [unsigned words]} (NaN and infinity payloads), or a fixture column {key, from: x | y | codes, shape?}.
+    `keys`: the keys it may have (None: any); `text`: whether a TEXT array is allowed."""
+    if not isinstance(a, dict) or (keys is not None and a.get("key") not in keys):
+        return False
+    if "from" in a:
+        return a["from"] in ("x", "y", "codes") and set(a) <= {"key", "from", "shape"}
+    if a.get("dtype") not in DTYPE_CODES or (not text and a.get("dtype") in ("TEXT", "text")):
+        return False
+    if "gen" in a:
+        return (a["gen"] in VERIFY_GEN_RULES and isinstance(a.get("shape"), list) and 1 <= len(a["shape"]) <= 8
+                and all(_is_int(e) and e > 0 for e in a["shape"]) and set(a) <= {"key", "dtype", "shape", "gen", "k"}
+                and (a["gen"] != "mod" or (_is_int(a.get("k")) and a["k"] > 0)))
+    if "bits" in a:
+        return (a.get("dtype") in ("F32", "F64") and isinstance(a.get("shape"), list) and isinstance(a["bits"], list)
+                and all(_is_int(w) and w >= 0 for w in a["bits"]) and set(a) <= {"key", "dtype", "shape", "bits"})
+    return isinstance(a.get("data"), list) and ("shape" in a or "rows" in a)
+
+
+#: lane verify-in-core round 2 (sub-lane P): the safetensors weight rules of a lane's generated checkpoint file
+#: (tools/ops/gen_verify_table.py `safetensors_bytes`): "p3lm3" capi/tests/smoke_p3lm3.h's integer-arithmetic weights
+#: (a rank-1 tensor 1.0, element k of tensor t ((k * 7 + t * 3) % 13 - 6) / 16), "ramp" lane NN3's ramp
+VERIFY_SAFETENSORS_RULES = ("p3lm3", "ramp")
+#: the ONNX value types an "onnx" file's initializers and graph inputs may name (onnx.proto3 TensorProto.DataType)
+VERIFY_ONNX_TYPES = {"F32": 1, "I64": 7, "I32": 6, "U8": 2, "BOOL": 9, "F64": 11}
+
+
+def _verify_file_ok(f):
+    """One file of a lane's "files" (core VerifyLane.file_names / file_texts / file_binary / file_tamper): its name in
+    the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole) and ONE form: "text";
+    or, binary, "hex" (its bytes), "source" (a repository file, embedded by gen_verify_table.py, at most 256 KiB),
+    "safetensors" {"tensors": [[name, [extents]], ...], "rule": VERIFY_SAFETENSORS_RULES word} or "onnx" {"inputs":
+    [[name, type, [dims]]], "outputs": [[name, type, [dims]]], "initializers": [[name, type, [dims], "ramp" | [values]]],
+    "nodes": [[op, [inputs], [outputs], {attr: int | float | [ints] | text}]], "opset": int}; "tamper_at" the byte a
+    file's tamper moves (default: the first data byte of a generated file, none for hex / source; a text file with
+    it, a digit that keeps the file parsing; -1: this file takes no tamper, the lane's marked call does)."""
+    if not isinstance(f, dict) or not isinstance(f.get("name"), str):
+        return False
+    if not re.match(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?$", f["name"]) or ".." in f["name"]:
+        return False
+    forms = [k for k in ("text", "hex", "source", "safetensors", "onnx") if k in f]
+    if len(forms) != 1 or set(f) - {"name", forms[0], "tamper_at"}:
+        return False
+    if "tamper_at" in f and (not _is_int(f["tamper_at"]) or f["tamper_at"] < -1):
+        return False
+    v = f[forms[0]]
+    if forms[0] == "text":
+        return isinstance(v, str)
+    if forms[0] == "hex":
+        return isinstance(v, str) and len(v) % 2 == 0 and re.match(r"^[0-9a-f]*$", v) is not None
+    if forms[0] == "source":
+        p = REPO / v if isinstance(v, str) else None
+        return p is not None and ".." not in v and p.is_file() and p.stat().st_size <= 256 * 1024
+    if forms[0] == "safetensors":
+        ts = v.get("tensors") if isinstance(v, dict) else None
+        return (isinstance(ts, list) and ts and set(v) <= {"tensors", "rule"} and v.get("rule") in VERIFY_SAFETENSORS_RULES
+                and all(isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], list)
+                        and all(_is_int(e) and e > 0 for e in x[1]) for x in ts))
+    g = v if isinstance(v, dict) else {}
+
+    def typed(rows, n):
+        return isinstance(rows, list) and all(
+            isinstance(x, list) and len(x) == n and isinstance(x[0], str) and x[1] in VERIFY_ONNX_TYPES
+            and isinstance(x[2], list) and all(_is_int(e) or isinstance(e, str) for e in x[2]) for x in rows)
+    return (set(g) <= {"inputs", "outputs", "initializers", "nodes", "opset"} and typed(g.get("inputs"), 3)
+            and typed(g.get("outputs"), 3) and typed(g.get("initializers", []), 4) and _is_int(g.get("opset", 17))
+            and isinstance(g.get("nodes"), list) and g["nodes"] and all(
+                isinstance(n, list) and len(n) in (3, 4) and isinstance(n[0], str) and isinstance(n[1], list)
+                and isinstance(n[2], list) and (len(n) == 3 or isinstance(n[3], dict)) for n in g["nodes"]))
+
+
+def _fit_array_keywords(fm, source, where):
+    """lane verify-in-core round 2 (sub-lane P): the fit keywords of `source` whose value is an ARRAY (a case array
+    without its key, or a list of them: a tuple keyword such as eval_set=(X_eval, y_eval, eval_group_id)), split off as
+    [{key, ...case array}] in order (core VerifyLane.fit_block): each names a fit param the C fit takes as a keyword
+    array ("array_block": GradientBoosting's eval_set, group_id, pairs, pairs_weight) or an array the fit method
+    declares (C54: Sequential.fit's lengths, graph); the other keywords are returned for `_verify_values`."""
+    if not isinstance(source, dict):
+        return source, []
+    named = {p.get("name") for p in fm.get("params", []) if isinstance(p, dict) and p.get("array_block")}
+    declared = {a.get("name") for a in fm.get("arrays", []) if isinstance(a, dict) and not a.get("variadic")}
+    plain, arrays = {}, []
+    for name, value in source.items():
+        items = value if isinstance(value, list) and value and all(isinstance(v, dict) for v in value) else [value]
+        if not all(isinstance(v, dict) and ("dtype" in v or "from" in v) for v in items):
+            plain[name] = value
+            continue
+        if name not in named and name not in declared:
+            problem(where, "%s is given an array, but %s takes no keyword array %s (an array_block param or a declared "
+                           "array of the fit)" % (name, fm.get("name"), name))
+            continue
+        for v in items:
+            a = dict(v, key=name)
+            if not _case_array_ok(a, text=False):
+                problem(where, "%s's array is a numeric case array {dtype, shape | rows, cols, data} (or gen / bits / "
+                               "from)" % name)
+                continue
+            if "from" not in a and len(a.get("shape") or [a.get("rows")] + ([a["cols"]] if a.get("cols") else [])) > 2:
+                problem(where, "%s's array is a vector or a matrix" % name)
+                continue
+            arrays.append(a)
+    return plain, arrays
 
 
 def _verify_fill(t, fill, where):
@@ -7402,9 +7536,23 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             as_index[c["as"]] = k
         for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
             if not isinstance(v, dict) or "key" not in v:
-                problem(w, "values are function-case values {key, kind, ...} or {key, ref}")
+                problem(w, "values are function-case values {key, kind, ...} or {key, ref} or {key, refs}")
             elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))):
                 problem(w, "ref %r names no earlier call's \"as\" nor a make" % (v["ref"],))
+            elif "refs" in v and (set(v) != {"key", "refs"} or not isinstance(v["refs"], list) or not v["refs"]
+                                  or not all(re.match(r"^make:(\d+)$", str(r)) and int(str(r)[5:]) < n_made
+                                             for r in v["refs"])):
+                # lane verify-in-core round 2 (sub-lane P): a list of made states (an ESTIMATOR_LIST value)
+                problem(w, "refs is a nonempty list of \"make:<k>\" (made states, as one list value)")
+        for a in c.get("arrays", []) if isinstance(c.get("arrays", []), list) else []:
+            if isinstance(a, dict) and "ref" in a:
+                # lane verify-in-core round 2 (sub-lane P): an earlier call's RESULT field as this array
+                if set(a) != {"key", "ref", "field"} or a["ref"] not in seen or a["ref"] in also_names \
+                        or not isinstance(a["field"], str) or not a["field"]:
+                    problem(w, "a ref array is {\"key\", \"ref\": an earlier call's \"as\", \"field\": its RESULT "
+                               "field, \"*\" (every field, in order) or \"#0\" (its first field, under this key)}")
+        if "inout" in c and c["inout"] is not True:
+            problem(w, "inout takes true (the call's INOUT arrays are kept as RESULT fields)")
         if "as" in c:
             if not (isinstance(c["as"], str) and c["as"].startswith("$")):
                 problem(w, "as is \"$name\"")
@@ -7426,7 +7574,8 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         if "tamper" in c:
             # genfix3 (W-VC2): true only, on one call of the lane
             if c["tamper"] is not True:
-                problem(w, "tamper takes true (this call's first float32 word is the one the tamper moves)")
+                problem(w, "tamper takes true (this call's first float32 word, else its first numeric word of any "
+                           "dtype, is the one the tamper moves)")
             tampers += 1
     if tampers > 1:
         problem(where, "two calls say \"tamper\": true; the tamper moves one call's word")
@@ -7640,8 +7789,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 # {key, dtype, rows, cols, data, shape}) instead of the lane's fixture
                 fa = mk["fit_arrays"]
                 if item.get("fit") is not True or not isinstance(fa, list) or not fa or not all(
-                        isinstance(a, dict) and a.get("key") in ("X", "y") and a.get("dtype") in DTYPE_CODES
-                        and isinstance(a.get("data"), list) and ("shape" in a or "rows" in a) for a in fa):
+                        _case_array_ok(a, keys=("X", "y")) and "from" not in a for a in fa):
                     problem(w, "fit_arrays is a nonempty list of case arrays {key: X | y, dtype, rows, cols, data} of "
                                "a make with \"fit\": true")
                 else:
@@ -7686,9 +7834,13 @@ def check_conformance_verify(estimators, functions=(), classes=None):
         if not fit and "fit_keywords" in cv:
             problem(where, "fit_keywords without a fit")
         fit_keywords = []
+        fit_block = []
         if fit:
             source = cv["fit_keywords"] if "fit_keywords" in cv else (
                 (t.get("conformance_fit") or {}).get("keywords") or {})
+            # lane verify-in-core round 2 (sub-lane P): a keyword whose value is an array is the fit's keyword array
+            # (core VerifyLane.fit_block), the rest are values
+            source, fit_block = _fit_array_keywords(fm, source, where + " fit_keywords")
             fit_keywords = _verify_values("%s.%s" % (name, fm["name"]), source, where + " fit_keywords",
                                           fm.get("params", []))
         call = None
@@ -7769,11 +7921,11 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 extra["skip_fields"] = list(cv["skip_fields"])
         if "files" in cv:
             files = cv["files"]
-            if not isinstance(files, list) or not all(isinstance(f, dict) and set(f) == {"name", "text"}
-                                                      and isinstance(f["name"], str) and f["name"]
-                                                      and "/" not in f["name"] and isinstance(f["text"], str)
-                                                      for f in files):
-                problem(where, "files is [{\"name\": a file name in the lane's directory, \"text\": its text}]")
+            if not isinstance(files, list) or not all(_verify_file_ok(f) for f in files):
+                problem(where, "files is [{\"name\": a file name in the lane's directory (one sub-directory level "
+                               "allowed), and one of \"text\": its text, \"hex\": its bytes, \"source\": a repository "
+                               "file whose bytes it holds, \"safetensors\": {tensors, rule} or \"onnx\": {graph}; "
+                               "\"tamper_at\": the byte the tamper moves (binary forms)}]")
             else:
                 extra["files"] = [dict(f) for f in files]
         if "gpu_only" in cv and cv["gpu_only"] is not True:
@@ -7803,6 +7955,12 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "expect_refusal is the words (one line) the lane's run must be refused in")
             else:
                 extra["expect_refusal"] = cv["expect_refusal"]
+        if "fit_partial" in cv:
+            # lane verify-in-core round 2: the lane's fit is one partial_fit on its fixture (VerifyLane.fit_partial)
+            if cv["fit_partial"] is not True:
+                problem(where, "fit_partial takes true (the lane's fit is one partial_fit on its fixture)")
+            else:
+                extra["fit_partial"] = True
         if "sample_weight" in cv:
             # lane verify-in-core: the fit's sample weights, one per fixture row (VerifyLane.fit_weights)
             sw = cv["sample_weight"]
@@ -7811,6 +7969,58 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "sample_weight is a list of numbers, one per fixture row")
             else:
                 extra["sample_weight"] = [float(w) for w in sw]
+        if fit_block:
+            # lane verify-in-core round 2 (sub-lane P): the fit's keyword arrays (core VerifyLane.fit_block)
+            if "fit_source" in cv or "fit_output" in cv or "partial_fits" in cv:
+                problem(where, "a fit keyword array goes with the lane's fixture fit (no fit_source, fit_output or "
+                               "partial_fits)")
+            else:
+                extra["fit_block"] = fit_block
+        if "partial_fits" in cv:
+            # lane verify-in-core round 2: k more partial_fit calls on the fixture after the lane's fit
+            pf = cv["partial_fits"]
+            has_partial = any(isinstance(m, dict) and m.get("name") == "partial_fit" and not m.get("c_pending")
+                              for m in t.get("methods", []))
+            if not _is_int(pf) or not 1 <= pf <= 8 or not fit or not has_partial or "fit_source" in cv \
+                    or "fit_output" in cv:
+                problem(where, "partial_fits is 1 .. 8 more partial fits after the lane's fixture fit, on an estimator "
+                               "that serves partial_fit (no fit_source, no fit_output)")
+            else:
+                extra["partial_fits"] = pf
+        if "set_params" in cv:
+            # lane verify-in-core round 2 (the old get/set_params lanes): set_params on the made state (core
+            # VerifyLane.set_keys / set_values, core/core_verify.mojo `_set_params`); an expect_refusal lane may name an
+            # unknown parameter (its value's kind read from the JSON value)
+            sp = cv["set_params"]
+            if not isinstance(sp, dict) or not sp or "fit_output" in cv or "fit_source" in cv:
+                problem(where, "set_params is {param: value} (not with fit_output or fit_source)")
+            else:
+                known = {p.get("name") for p in t["params"] if isinstance(p, dict)}
+                if "expect_refusal" in cv:
+                    values = _verify_values(name, {k: v for k, v in sp.items() if k in known},
+                                            where + " set_params", t["params"])
+                    for k, v in sp.items():
+                        if k in known:
+                            continue
+                        kind = ("bool" if isinstance(v, bool) else "int" if _is_int(v) else "float"
+                                if isinstance(v, float) else "str" if isinstance(v, str) else None)
+                        if kind is None:
+                            problem(where, "set_params %s's value is a bool, int, float or text" % k)
+                        else:
+                            values.append({"param": k, "kind": kind, "value": v})
+                else:
+                    values = _verify_values(name, sp, where + " set_params", t["params"])
+                extra["set_params"] = values
+        if "set_params_after_fit" in cv:
+            if cv["set_params_after_fit"] is not True or "set_params" not in cv or not fit:
+                problem(where, "set_params_after_fit takes true, with set_params and a fit (fit, set_params, fit again)")
+            else:
+                extra["set_params_after_fit"] = True
+        if "refusal_column" in cv:
+            if cv["refusal_column"] != "cpu" or "expect_refusal" not in cv:
+                problem(where, "refusal_column takes \"cpu\", with expect_refusal (a GPU column serves the call)")
+            else:
+                extra["refusal_column"] = "cpu"
         if "shards" in cv:
             # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
             # and gives its directory as the construction's path (VerifyLane.shards)
@@ -7849,9 +8059,8 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "fit_output is {\"method\": a served FIT method of %s, \"arrays\": [case arrays], "
                                "\"dst\": {\"dtype\", \"shape\"}}" % name)
             elif not isinstance(fo_arrays, list) or not fo_arrays or not all(
-                    isinstance(a, dict) and a.get("key") in ("X", "y") and a.get("dtype") in DTYPE_CODES
-                    and a.get("dtype") not in ("TEXT", "text") and isinstance(a.get("data"), list)
-                    and ("shape" in a or "rows" in a) for a in fo_arrays) or len(
+                    # lane verify-in-core round 2: a generated or raw-word array too (`_case_array_ok`)
+                    _case_array_ok(a, keys=("X", "y"), text=False) and "from" not in a for a in fo_arrays) or len(
                     {a["key"] for a in fo_arrays}) != len(fo_arrays):
                 problem(where, "fit_output arrays is a nonempty list of numeric case arrays {key: X | y (once each), "
                                "dtype, rows, cols | shape, data}")
@@ -7914,7 +8123,10 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
 #: "calls", "values" (a {"key", "ref"} names a make or a call's output), "arrays", "digest", "skip_fields"}).
 VERIFY_LANES_DIR = "verify_lanes.d"
 VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "note", "old_case", "profile",
-                             "cost_allow", "expect_refusal"}
+                             "cost_allow", "expect_refusal",
+                             # lane verify-in-core round 2 (sub-lane P): the key of the FLOAT / INT / TEXT value the
+                             # tamper moves when the lane gives no numeric array (core VerifyLane.tamper_value)
+                             "tamper_value"}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -7961,9 +8173,20 @@ def check_verify_lanes(estimators, functions=()):
                 problem("%s %s" % (path.name, name), "verify is one object (the function conformance.verify form: "
                         "makes, calls, values, arrays, digest), given instead of values and arrays")
                 continue
+            tv = x.get("tamper_value")
+            if tv is not None:
+                # lane verify-in-core round 2: the value the tamper moves names a float / int / str value of the lane
+                vals = list(x.get("values", [])) + list((x.get("verify") or {}).get("values", []))
+                if not any(isinstance(v, dict) and v.get("key") == tv and v.get("kind") in ("float", "int", "str")
+                           for v in vals):
+                    problem("%s %s" % (path.name, name), "tamper_value %r names no float, int or str value of the "
+                            "lane" % (tv,))
+                    continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
+            if tv is not None:
+                function_lanes[-1]["tamper_value"] = str(tv)
             continue
         if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
             continue

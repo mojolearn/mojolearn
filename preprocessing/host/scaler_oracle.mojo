@@ -3,7 +3,7 @@
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """StandardScaler and MinMaxScaler on the host, for a box with no GPU
 (workstream E batch 2, the standard-scaler and minmax-scaler lanes of
-tools/identity_break.py, 2026-09-14).
+the old tools/identity_break.py, at 838ad63a2e; 2026-09-14).
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu` or a `DeviceContext`,
 and no GPU binding imports this file. Every kernel of `preprocessing/
@@ -76,7 +76,8 @@ scaler lanes under the sabotage build). Read back by
 `preprocessing_host_sabotage` and `estimators_host_sabotage`.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the two scaler lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lanes are at 838ad63a2e) on the two scaler lanes is the measurement.
 """
 from std.memory import bitcast
 from std.sys.compile import is_defined

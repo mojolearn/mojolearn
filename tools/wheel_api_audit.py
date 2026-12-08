@@ -7,18 +7,167 @@ omits or carries stale Python implementation/verifier bytes or bundled reference
 assets from this source.
 """
 import argparse
+import ast
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import sys
 import tempfile
 import zipfile
 
-import verify_surface_index as matrix
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bindings'))
 import pypi_limits  # noqa: E402  per-project PyPI upload limits (bindings/pypi_limits.json)
+
+
+# ------------------------------------------------------------------ the public surface, read without importing
+# The surface walk below was tools/verify_surface_index.py's public_surface (deleted with the old Python verify, at
+# 838ad63a2e); it is kept here, unchanged in what it reads, because this audit compares that surface with a wheel.
+# `matrix.ROOT` is the tree it reads (inspect_wheel points it at an unpacked wheel).
+
+def _module_all(path):
+    try:
+        tree = ast.parse(Path(path).read_text())
+    except (OSError, SyntaxError):
+        return []
+    names = []
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id in ("__all__", "_DEPRECATED_ALIASES") for t in node.targets):
+            try:
+                names.extend(ast.literal_eval(node.value))
+            except (ValueError, TypeError):
+                continue
+    return list(dict.fromkeys(names))
+
+
+def _package_index(root):
+    """(kinds, aliases) over the package's top level; an alias (`A = B`, or a `_DEPRECATED_ALIASES` literal)
+    resolves to the class it names."""
+    kinds, aliases = {}, {}
+    for path in sorted(Path(root, "bindings/mojolearn").glob("*.py")):
+        try:
+            tree = ast.parse(path.read_text())
+        except (OSError, SyntaxError):
+            continue
+        rel = os.path.relpath(path, root)
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef):
+                kinds.setdefault(node.name, ("class", rel))
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                kinds.setdefault(node.name, ("function", rel))
+            elif (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                  and isinstance(node.value, ast.Name)):
+                aliases.setdefault(node.targets[0].id, node.value.id)
+            elif (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                  and node.targets[0].id == "_DEPRECATED_ALIASES"):
+                for old, new in ast.literal_eval(node.value).items():
+                    aliases.setdefault(old, new)
+    return kinds, aliases
+
+
+#: public import paths not re-exported by mojolearn.__all__
+_EXTRA_PUBLIC_MODULES = (
+    "parallel_preprocessing", "parallel_classical", "parallel_ensemble", "parallel_graph", "parallel_neighbors",
+    "parallel_neighbors_reference", "parallel_training", "parallel_forecasting", "parallel_gaussian_process",
+    "parallel_ivf", "parallel_model_selection",
+)
+
+
+def _package_export(root, path, export, seen=None):
+    """Resolve a nested package export without importing it; resolution stays in its defining module."""
+    path = Path(path)
+    seen = set() if seen is None else seen
+    key = (path, export)
+    fallback = ("name", os.path.relpath(path, root), export)
+    if key in seen or not path.is_file():
+        return fallback
+    seen.add(key)
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == export:
+            kind = "class" if isinstance(node, ast.ClassDef) else "function"
+            return kind, os.path.relpath(path, root), export
+        if isinstance(node, ast.ImportFrom) and node.level and node.module:
+            for alias in node.names:
+                if (alias.asname or alias.name) == export:
+                    parent = path.parent
+                    for _ in range(node.level - 1):
+                        parent = parent.parent
+                    target = parent.joinpath(*node.module.split("."))
+                    target = target / "__init__.py" if target.is_dir() else target.with_suffix(".py")
+                    return _package_export(root, target, alias.name, seen)
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == export for t in node.targets):
+            if isinstance(node.value, ast.Name):
+                return _package_export(root, path, node.value.id, seen)
+    return fallback
+
+
+def _public_surface(root):
+    """({name: (kind, where, target)}, [module]): every top-level export or `<submodule>.<export>` of the tree at
+    ROOT, and `target` the real class or function it names."""
+    index, aliases = _package_index(root)
+    top = _module_all(os.path.join(root, "bindings/mojolearn/__init__.py"))
+    surface, modules = {}, []
+
+    def resolve(export, fallback):
+        target = aliases.get(export, export)
+        kind, where = index.get(target, ("name", fallback))
+        return kind, where, target
+
+    for name in top:
+        package = Path(root) / "bindings/mojolearn" / name
+        if (package / "__init__.py").is_file():
+            for path in sorted(package.rglob("*.py")):
+                relative = path.relative_to(package)
+                if any(p.startswith("_") for p in relative.parts[:-1]):
+                    continue
+                if path.name.startswith("_") and path.name != "__init__.py":
+                    continue
+                parts = relative.parts[:-1] if path.name == "__init__.py" else (*relative.parts[:-1], path.stem)
+                module = ".".join((name, *parts))
+                modules.append(module)
+                for export in _module_all(path):
+                    surface[f"{module}.{export}"] = _package_export(root, path, export)
+            continue
+        sub = os.path.join(root, f"bindings/mojolearn/{name}.py")
+        if os.path.exists(sub) and name not in index:
+            modules.append(name)
+            for export in _module_all(sub):
+                surface[f"{name}.{export}"] = resolve(export, f"bindings/mojolearn/{name}.py")
+            continue
+        surface[name] = resolve(name, "bindings/mojolearn/__init__.py")
+    impl = os.path.join(root, "bindings/mojolearn/_metrics_impl.py")
+    if "metrics" in top and os.path.exists(impl):
+        modules.append("metrics")
+        surface.pop("metrics", None)
+        for node in ast.parse(Path(impl).read_text()).body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("_"):
+                surface[f"metrics.{node.name}"] = ("function", "bindings/mojolearn/_metrics_impl.py", node.name)
+    for module in _EXTRA_PUBLIC_MODULES:
+        path = os.path.join(root, f"bindings/mojolearn/{module}.py")
+        if not Path(path).is_file():
+            continue
+        tree = ast.parse(Path(path).read_text())
+        declared = _module_all(path)
+        modules.append(module)
+        for node in tree.body:
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                if node.name.startswith("_") or (declared and node.name not in declared):
+                    continue
+                kind = "class" if isinstance(node, ast.ClassDef) else "function"
+                surface[f"{module}.{node.name}"] = (kind, f"bindings/mojolearn/{module}.py", node.name)
+    for m in modules:
+        surface.pop(m, None)
+    return surface, sorted(set(modules))
+
+
+class matrix:  # noqa: N801  the name the audit below always used for the surface index
+    ROOT = str(Path(__file__).resolve().parents[1])
+
+    @classmethod
+    def public_surface(cls):
+        return _public_surface(cls.ROOT)
 
 
 def source_payload(root):
@@ -36,13 +185,9 @@ def source_payload(root):
         if any(part in ('tests', '__pycache__') for part in relative.parts):
             continue
         result['mojolearn/' + relative.as_posix()] = path
-    # Both builders must embed the current executable verifier, not just its
-    # CLI. Source checkouts need not contain these generated copies.
-    for module, tool in (('_identity_break.py', 'identity_break.py'),
-                         ('_identity_trace_diff.py', 'identity_trace_diff.py')):
-        result['mojolearn/' + module] = root / 'tools' / tool
-    for fragment in sorted((root / "tools" / "identity_lanes").glob("*.py")):
-        result["mojolearn/_identity_lane_" + fragment.name] = fragment
+    # Both builders embed tools/identity_trace_diff.py as mojolearn/_identity_trace_diff.py. (The old harness copies,
+    # _identity_break.py and _identity_lane_*.py, are deleted with the old Python verify; at 838ad63a2e.)
+    result['mojolearn/_identity_trace_diff.py'] = root / 'tools' / 'identity_trace_diff.py'
     return result
 
 

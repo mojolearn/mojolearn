@@ -15390,6 +15390,54 @@ pub mod models {
 
     }
 
+    /// The public module `safetensors`.
+    pub mod safetensors {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
+        ///
+        /// Its outputs: `values` (array). Optional arguments through [`WidenF16`].
+        pub fn widen_f16<'a>(bits: impl Into<ArrayRef<'a>>) -> WidenF16<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"bits", bits.into());
+            WidenF16 { call }
+        }
+
+        /// The call of [`widen_f16`]: its optional arguments, then [`WidenF16::call`].
+        #[must_use]
+        pub struct WidenF16<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> WidenF16<'a> {
+            /// Where the widening runs: None uses this library's column; every column returns the same bits (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WIDEN_F16)
+            }
+        }
+
+        static F_WIDEN_F16: FunctionCell = FunctionCell::new(c"models.safetensors.widen_f16");
+
+    }
+
 }
 
 /// The public module `lowbit`.

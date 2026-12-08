@@ -12,8 +12,8 @@ bench/results/release_verification/ were removed from the tree on 2026-11-06 (0.
 first current set); they stay in git history, and provenance_history() reads them through git.
 
 WHY bench/results/release_evidence/: every tool already treats bench/results/ as evidence that cannot move a
-bit (tools/lane_select.py INERT_PREFIXES, tools/identity_code_equal.py INERT), so the record commit never looks
-like a source change to the identity-at-freeze check, the lane selector or the reuse planner; lean lane
+bit (the old tools/identity_code_equal.py INERT and tools/lane_select.py INERT_PREFIXES, both deleted), so the record
+commit never looks like a source change to the reuse planner; lean lane
 worktrees (tools/lean_worktree.sh) leave bench/results/ out, so lanes never pay for it; nothing under bench/
 is packaged into a wheel.
 
@@ -524,7 +524,8 @@ def derived_apple_identity(ctx):
 
 def derived_apple_adapters(ctx):
     """The Apple adapter smoke: this release's report when gate-apple ran it; when the unit was REUSED (same key on
-    the same device class, release_identity_wheels.apple_adapter_unit_gate) the report of the run that recorded the
+    the same device class, as the old release_identity_wheels.apple_adapter_unit_gate decided, deleted) the report of
+    the run that recorded the
     reused unit, with the unit record that admitted it. None (the item is missing, the set fails) when neither is found."""
     rel = Path(ctx.rel)
     own = rel / "gate-apple" / "adapters" / "adapter-smoke.json"

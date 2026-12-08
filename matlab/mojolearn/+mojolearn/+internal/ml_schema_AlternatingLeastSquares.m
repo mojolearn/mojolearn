@@ -37,7 +37,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'recommend', 'similar_items'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'show_progress'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'show_progress'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'show_progress'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'show_progress'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{2} = struct('call', 'result', 'outputs', {{'ids', 'scores'}}, 'param_names', {{'userid', 'user_items', 'N', 'filter_already_liked_items'}}, 'param_types', {{'int', 'array|None', 'int', 'bool'}}, 'positional', {{'userid', 'user_items', 'N', 'filter_already_liked_items'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', 'result', 'outputs', {{'ids', 'scores'}}, 'param_names', {{'itemid', 'N'}}, 'param_types', {{'int', 'int'}}, 'positional', {{'itemid', 'N'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

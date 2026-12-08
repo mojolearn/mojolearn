@@ -3,7 +3,7 @@
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """The Embedding layer's forward gather and backward fold on the host, for a
 box with no GPU (lane/cpu-training-embedding-ivf, 2026-09-15; the embedding
-and embedding-sort lanes of tools/identity_break.py).
+and embedding-sort lanes of the old tools/identity_break.py, at 838ad63a2e).
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu` or a `DeviceContext`,
 and no GPU binding imports this file. The profile is
@@ -64,7 +64,8 @@ plan checks still pass and the cell is a wrong answer, not a refusal. Read
 back by `embedding_host_sabotage`.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the embedding and embedding-sort lanes is the
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lanes are at 838ad63a2e) on the embedding and embedding-sort lanes is the
 measurement.
 """
 from std.sys.compile import is_defined

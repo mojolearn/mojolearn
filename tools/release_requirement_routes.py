@@ -150,7 +150,7 @@ def _routes_table(root, read):
 
 
 def loader_routes(root, surface):
-    """Read the same frozen metadata registry already used by lane_select.
+    """Read the frozen binding metadata registry (``surface``: the frozen tree's host_surface module).
 
     Registry aliases count only when the frozen loader actually consumes that
     map. Unknown loader syntax or unguarded binding uses stay unresolved.

@@ -32,7 +32,7 @@ THE NEGATIVE CONTROL is the fit's: `GBDT_ORACLE_HOST_SABOTAGE` adds 1.0 to the
 walker's lambda in `gbdt_oracle_losses.mojo`, so every QueryRMSE leaf moves.
 
 The restatement is a prediction until measured; the four-column diff of
-tools/identity_break.py on the gbdt-query-rmse lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the gbdt-query-rmse lane is the measurement.
 """
 
 from checks.numerics import ftz

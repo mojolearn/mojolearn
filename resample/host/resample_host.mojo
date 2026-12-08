@@ -3,7 +3,7 @@
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 """`bootstrap`, `permutation_test` and `monte_carlo_integrate` on the host,
 for a box with no GPU (the bootstrap, permutation-test and monte-carlo lanes
-of tools/identity_break.py; lane/cpu-training-misc, 2026-09-15).
+of the old tools/identity_break.py, at 838ad63a2e; lane/cpu-training-misc, 2026-09-15).
 
 HOST ONLY. No DeviceContext, no kernel launch, nothing here imports
 `max.gpu` or `std.gpu`. `resample/estimator.mojo` is the device path this

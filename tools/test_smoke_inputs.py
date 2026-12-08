@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/smoke_inputs.py and the drivers' smoke input mode without a device: the smoke's arrays are the identity
-verification's fixture `base`, the drivers' prep builds its blocks from it, the loaders read a synthetic file in
+"""tools/smoke_inputs.py and the drivers' smoke input mode without a device: the smoke's arrays are the old identity
+verification's fixture `base` (its rule kept in smoke_inputs `_draw`), the drivers' prep builds its blocks from it, the loaders read a synthetic file in
 their own schema generated on the box, and a timed run never sees any of it."""
 import argparse
 import importlib.util
@@ -33,9 +33,12 @@ def smoke_mode(monkeypatch, tmp_path):
 
 # ------------------------------------------------------------------ the fixture is the verification's
 def test_a_recipe_takes_the_verify_fixture_and_its_held_out_draw():
-    ib = SI._identity_break()
-    X, yc, yr = ib.fixture("base")
-    Xh = ib.heldout("base")
+    # fixture `base` and its held-out draw, by the rule smoke_inputs keeps (`_draw`; the old tools/identity_break.py
+    # `fixture("base")` / `heldout("base")`, deleted; at 838ad63a2e)
+    X, yc, yr = SI._draw(0)
+    Xh = SI._draw(SI.HELDOUT_SEED)[0]
+    assert X.shape == (SI.FIXTURE_ROWS, SI.FIXTURE_COLS) and X.dtype == np.float32
+    assert all(np.array_equal(a, b) for a, b in zip(SI.base(), (X, yc, yr, Xh)))
     for task, want in (("clf", yc), ("reg", yr)):
         got, y, meta = SI.for_recipe("algos", "ridge", "taxi", 2000, task)
         assert np.array_equal(got, X[:2000]) and np.array_equal(meta["Xq"], Xh[:2000])

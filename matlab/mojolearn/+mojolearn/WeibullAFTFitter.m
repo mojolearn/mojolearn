@@ -3,6 +3,7 @@ classdef WeibullAFTFitter < mojolearn.Model
 %
 %   m = mojolearn.WeibullAFTFitter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     alpha: Confidence level of the intervals is 1 - alpha (float, default 0.05).

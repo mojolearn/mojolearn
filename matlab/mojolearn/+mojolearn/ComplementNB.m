@@ -3,6 +3,7 @@ classdef ComplementNB < mojolearn.Model
 %
 %   m = mojolearn.ComplementNB(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused (float, default 1.0).

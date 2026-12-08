@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(78453080586769821LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1093449585099977346LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -16940,6 +16940,38 @@ inline AnyArray mode_policy_mask(const Keywords &keywords = Keywords()) {
     return answer.take(0);
 }
 
+
+namespace models {
+namespace safetensors {
+
+/// The parameters of widen_f16 (Python's names); a field left unset is not sent: the core's default applies.
+struct widen_f16_params {
+    /// str or None, default None: Where the widening runs: None uses this library's column; every column returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
+/// Python: widen_f16(bits, *, device=None). Returns the array values (F32 None).
+inline AnyArray widen_f16(const Input &bits, const widen_f16_params &params = widen_f16_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("models.safetensors.widen_f16");  // found once per process
+    static const char *const names[] = {"bits"};
+    const Input arrays[] = {bits};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace safetensors
+} // namespace models
 
 
 /// The parameters of woe_binning (Python's names); a field left unset is not sent: the core's default applies.

@@ -22,15 +22,19 @@ says which device and numeric mode that is.
 
 - A table is read in its column order into one numeric matrix. Double and integer columns are read as numbers;
   logical columns are read as 1 (`TRUE`) and 0 (`FALSE`), as `as.matrix()` and `model.matrix()` read them.
-- Any other column is refused with its name: a factor, a character column, a `Date` or date-time, a list column, a
-  `bit64::integer64` column. Encode it as numbers first, for example with `stats::model.matrix()` or
-  `recipes::step_dummy()`, or give its integer codes to `one_hot_encoder()` or `ordinal_encoder()`. A factor is never
-  read as its codes behind your back.
+- A table with character or factor columns is passed to the core column by column, without making a matrix: number
+  columns where they are, a factor by its codes and levels, a character column laid out once as text (`NA` is the
+  missing category). Gradient boosting (`gradient_boosting_classifier()`, `gradient_boosting_regressor()`) reads the
+  columns its `cat_features` names as categories, and the fitted model keeps those categories, so `predict()` takes
+  the same kind of table. Every other estimator takes numbers only and refuses a text or factor column in the core's
+  words; encode it as numbers first, for example with `stats::model.matrix()` or `recipes::step_dummy()`.
+- The table is read during the call only; the model keeps its own copy of what it learned.
+- Any other column is refused with its name: a `Date` or date-time, a list column, a `bit64::integer64` column.
 
 ```r
 houses$style <- factor(c("flat", "house", "flat", "house"))
 fit(ridge(), houses, price)
-#> Error: X: every column must be numeric or logical; column 'style' is a factor. Encode it as numbers first ...
+#> Error: TypeError: mojolearn: X column ... holds text, Python cells or categories; only GradientBoosting's ...
 ```
 
 - A one-column table is one feature. A table with no rows is passed on and refused by the estimator in its own

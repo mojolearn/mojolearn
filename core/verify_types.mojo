@@ -150,6 +150,11 @@ comptime VERIFY_FILL_NN3_RAMP = 1
 comptime VERIFY_ON_LANE = -1
 #: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound
 comptime VERIFY_PORT_MARK = "{verify_port}"
+#: lane verify-in-core round 2 (sub-lane P): a VerifyArray of a call that is AN EARLIER CALL'S OUTPUT (its dtype word):
+#: its bytes are taken at run time from the RESULT field VerifyCall.array_ref_fields names of the call (product)
+#: VerifyCall.array_ref_calls names, in the order of the call's ref arrays (state_dict -> load_state_dict, encode ->
+#: decode, sync_state -> load_state); a field "*" stands for every field of that RESULT, in order, each one array
+comptime VERIFY_ARRAY_REF = -8
 
 
 struct VerifyCall(Copyable, Movable):
@@ -176,7 +181,9 @@ struct VerifyCall(Copyable, Movable):
     # lane core-verify-commands: THE TAMPER'S CALL: when one call of a lane says so, VERIFY_FLAG_TAMPER changes the first
     # float32 word of THAT call's arrays (a run's input, a fit's targets) and of no earlier call's (a captured program's
     # placeholder, whose value no output reads); False for every call of every other lane (the first array given).
-    # Written by the generator from a call's "tamper": true (WIRING W-VC2).
+    # Written by the generator from a call's "tamper": true (WIRING W-VC2). Lane verify-in-core round 2 (sub-lane P): a
+    # marked call with no float32 array moves the first word of its first numeric array of any dtype (an int32 token
+    # id + bump: a language model's train_step / logits on ids alone); a float32 array is still preferred.
     var tamper: Bool
     # lane parity-large-c (G16, the verify-graph control-checkpoint cases): MORE PRODUCTS of this call, each kept after
     # its own product as one more entry of the run's product list (core/core_verify.mojo `_run_lane_call`, `_pick`):
@@ -185,6 +192,16 @@ struct VerifyCall(Copyable, Movable):
     # `ref_calls` / `on_call` index that product list (equal to the call index while no call keeps picks). Written by
     # the generator from a call's "also" (WIRING, tools/ops/gen_verify_table.py).
     var keep_picks: List[String]
+    # lane verify-in-core round 2 (sub-lane P): THE ARRAY REFS. Each array of `arrays` whose dtype is VERIFY_ARRAY_REF
+    # is, in order, the RESULT field `array_ref_fields[i]` ("*": every field, in order) of the earlier call whose
+    # product index is `array_ref_calls[i]`; `keep_result` marks a call whose RESULT a later call's ref reads (its
+    # fields kept by the run, core/core_verify.mojo `_run_lane_call`); `keep_inout` keeps the call's INOUT arrays as they
+    # were left (zero_grad's buffer) as RESULT fields named by the declared array. Written by the generator from a call
+    # array {"key", "ref": "$name", "field"} and a call's "inout": true. Empty / False for every other call.
+    var array_ref_calls: List[Int]
+    var array_ref_fields: List[String]
+    var keep_result: Bool
+    var keep_inout: Bool
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -199,6 +216,10 @@ struct VerifyCall(Copyable, Movable):
         self.on_call = -1
         self.tamper = False
         self.keep_picks = List[String]()
+        self.array_ref_calls = List[Int]()
+        self.array_ref_fields = List[String]()
+        self.keep_result = False
+        self.keep_inout = False
 
 
 struct VerifyLane(Movable):
@@ -341,6 +362,38 @@ struct VerifyLane(Movable):
     # the lane's fit as its sample weights (MemberCall.weights; core/core_verify.mojo `_fixture_fit`). Written by the
     # generator from a lane's "sample_weight": [numbers].
     var fit_weights: List[Float32]
+    # lane verify-in-core round 2: the lane's fit is ONE partial_fit on its fixture (MEMBER_OP_PARTIAL_FIT; the old
+    # verify's partial_fit sweep), the fitted state digested. Written by the generator from "fit_partial": true.
+    var fit_partial: Bool
+    # lane verify-in-core round 2 (sub-lane P; the old verify's GradientBoosting eval_set / group_id / pairs fits and
+    # Sequential's lengths / graph fits): THE FIT'S KEYWORD ARRAYS, given to the lane's fixture fit as the C library's
+    # mojolearn_member_call_named gives a FIT its arrays: a fit method that declares an array block (C54: Sequential's
+    # lengths, graph) gets them in its declared order (an absent optional one address 0), any other fit gets them by name
+    # (core/member_fit_arrays.mojo `member_fit_arrays`: eval_set's items as entries keyed eval_set in order, group_id,
+    # pairs, pairs_weight). Written by the generator from a fit keyword whose value is an array (or a list of arrays).
+    var fit_block: List[VerifyArray]
+    # lane verify-in-core round 2: `partial_fits` more partial_fit calls on the same fixture after the lane's fit (the
+    # old verify's warm-start lanes: MLP partial_fit x2, an RNN's partial_fit after fit). Written from "partial_fits": k.
+    var partial_fits: Int
+    # lane verify-in-core round 2: THE VALUE TAMPER of a function lane whose inputs are values only (mcrisk's
+    # simulations, read_nmtran's control stream): the value named `tamper_value` moves under VERIFY_FLAG_TAMPER (a FLOAT
+    # by `bump` float32 ULPs, an INT by `bump`, a TEXT's first ASCII digit by `bump`). Written from "tamper_value".
+    var tamper_value: String
+    # lane verify-in-core round 2: a lane's BINARY FILES (VerifyLane.file_names / file_texts): `file_binary[k]` True
+    # when file_texts[k] holds the file's bytes as hex (a safetensors checkpoint, an ONNX model), `file_tamper[k]` the
+    # byte the tamper moves in it (-1: none; the first file with one takes the tamper). Both empty for a lane of text
+    # files only (the old rule: the first file's first byte). Written by the generator from "files".
+    var file_binary: List[Bool]
+    var file_tamper: List[Int]
+    # lane verify-in-core round 2 (the old get/set_params lanes): set_params on the lane's state (the C library's
+    # mojolearn_estimator_set_params body, core/member_host_params.mojo `member_host_set_params`) with these values,
+    # after its construction (and its first fit when `set_after_fit`: then the lane fits again). Empty for every other.
+    var set_keys: List[String]
+    var set_values: List[SchemaValue]
+    var set_after_fit: Bool
+    # lane verify-in-core round 2 (the old optim-io-capability lane): the lane's expect_refusal is the CPU column's; a
+    # GPU column (which serves what the CPU library refuses) reports NOT_ON_COLUMN. Written from "refusal_column": "cpu".
+    var refusal_cpu_only: Bool
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -398,13 +451,24 @@ struct VerifyLane(Movable):
         self.batch = False
         self.expect_refusal = String("")
         self.fit_weights = List[Float32]()
+        self.fit_partial = False
+        self.fit_block = List[VerifyArray]()  # lane verify-in-core round 2: empty, no allocation, for every other lane
+        self.partial_fits = 0
+        self.tamper_value = String("")
+        self.file_binary = List[Bool]()
+        self.file_tamper = List[Int]()
+        self.set_keys = List[String]()
+        self.set_values = List[SchemaValue]()
+        self.set_after_fit = False
+        self.refusal_cpu_only = False
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
-        fixture, or runs a loopback peer (run serially: module note of core/core_verify.mojo, PARALLEL PLAN)."""
+        fixture, or runs a loopback peer, or remakes its state by set_params (run serially: module note of
+        core/core_verify.mojo, PARALLEL PLAN)."""
         return (len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
                 or self.fill_method.byte_length() > 0 or self.shards or len(self.peer) > 0
-                or len(self.file_names) > 0 or self.source_batch > 0)
+                or len(self.file_names) > 0 or self.source_batch > 0 or len(self.set_keys) > 0)
 
 
 struct VerifyFixture(Movable):

@@ -19,14 +19,9 @@
 #            itself runs last and stages the plan's data from R2 (measuresmoke-data.json) group by group;
 #   disk     "DISK free=<GB> after <phase>" after every phase; a box with less free than GATE_DISK_NEED_GB
 #            (tools/ops/gate_disk_plan.py) is refused at the start; the gate's venvs go once its reports are home;
-#   identity when GATE_IDENTITY_COLUMNS is set (tools/release.py --identity-on-wheels, Andrew 2026-11-05: ONE
-#            execution of the identity lanes per device class, on the built wheels): tools/identity_wheel_record.py
-#            installs the exact wheels (sha256 against GATE_IDENTITY_SHA256), selects the owed lanes by the
-#            recorder's reuse rule and records them, every column on its own GPU(s) when the box has several,
-#            into out/identity/ (identity-wheels.json + the column records); the gate below then runs with
-#            --no-identity-lanes, so no lane runs twice;
-#            with GATE_RECORD_STAGES one recorder run per release family into out/identity/stages/<family>/,
-#            each finished stage copied into the results dir and uploaded at once (never lost with the job);
+#   identity when GATE_IDENTITY_COLUMNS is set: REFUSED (lane verify-in-core, 2026-12-08: it ran the old recorder
+#            tools/identity_wheel_record.py, deleted with the old harness; a GPU column of the verification is the
+#            core verify, tools/ops/core_verify_column.sh);
 #   pixi     the tree's locked default environment (the Mojo compiler the builder records);
 #   build    the eight autograd executables: tools/gate_autograd_artifacts.py build (BUILD_ARGV; with a
 #            retained set it reuses each proven-unchanged binary; a refused reuse falls back to a fresh
@@ -257,144 +252,12 @@ disk_line measuresmoke-setup
 PHASE=identity
 irc=0
 if [ -n "${GATE_IDENTITY_COLUMNS:-}" ]; then
-    if [ "$GATE_VENDOR" = nvidia ]; then
-        ngpu=$(nvidia-smi -L | grep -c '^GPU ')
-    else
-        ngpu=$(rocm-smi --showid --csv 2>/dev/null | grep -c '^card' || true)
-        [ "$ngpu" -gt 0 ] || ngpu=1
-    fi
-    shas=(); for x in "${GATE_IDENTITY_SHA256[@]}"; do shas+=(--sha256 "$x"); done
-    whl=(); for w in "${GATE_WHEELS[@]}"; do whl+=(--wheel "$w"); done
-    mkdir -p "$GATE_WORK/out/identity"
-    # THE BOX EACH RECORD NAMES (run.box, provenance run_box=; lane post-record-device-time): the RunPod pod id
-    # (container env, or /etc/rp_environment for an ssh session), else the droplet id from the DigitalOcean
-    # metadata service on the droplet itself; a launcher's own IDENTITY_RECORD_BOX wins. Unknown: unset, and
-    # the record writes null with the reason.
-    if [ -z "${IDENTITY_RECORD_BOX:-}" ]; then
-        pod="${RUNPOD_POD_ID:-}"
-        if [ -z "$pod" ] && [ -r /etc/rp_environment ]; then
-            pod=$( { sed -n 's/^export RUNPOD_POD_ID=//p' /etc/rp_environment | head -n 1 | tr -d '"'; } 2>/dev/null || true)
-        fi
-        if [ -n "$pod" ]; then
-            export IDENTITY_RECORD_BOX="runpod:$pod"
-        elif grep -qi '^digitalocean' /sys/class/dmi/id/sys_vendor 2>/dev/null; then
-            droplet=$(curl -fsS -m 3 http://169.254.169.254/metadata/v1/id 2>/dev/null || true)
-            if [[ "$droplet" =~ ^[0-9]+$ ]]; then export IDENTITY_RECORD_BOX="digitalocean:$droplet"; fi
-        fi
-    fi
-    say "identity: columns $GATE_IDENTITY_COLUMNS on $ngpu GPU(s), $(alloc_cores) core(s) of $(nproc) visible, box ${IDENTITY_RECORD_BOX:-unnamed}"
-    # THE FAMILIES THAT RECORD (AGENTS.md part 4, Andrew 2026-11-28): release.py's family plan names them in
-    # GATE_RECORD_FAMILIES (all under --rebuild-all; none when every family keeps its columns)
-    [ -n "${GATE_RECORD_STAGES+x}" ] || GATE_RECORD_STAGES=()
-    if [ "${#GATE_RECORD_STAGES[@]}" -gt 0 ]; then
-        # IN STAGES (record-stages-1, Andrew 2026-12-01: "the verification should work that way for EVERYTHING"):
-        # one recorder run per release family (GATE_RECORD_STAGES: "<family>=lane.<a>,lane.<b>,...", smallest
-        # first, from tools/release.py), each into out/identity/stages/<family>/. A finished stage is copied into
-        # the results dir AT ONCE and uploaded (a `periodic` snapshot through the persist runner; else the runner's
-        # next periodic upload carries it), so a box that dies, a lease that ends or a failed later phase loses only
-        # the unfinished stage: the Mac takes every finished stage into its advance store whatever the job's exit.
-        # Below the stage floor (GATE_STAGE_DISK_FLOOR_GB) no further stage starts. The merged summary
-        # out/identity/identity-wheels.json is what the gate verdict reads, as before.
-        persist_stage() {
-            local runner=${MOJOLEARN_PERSIST_RUNNER:-/root/box-persist/bin/box_persist_run.sh} json=${MOJOLEARN_PERSIST_JSON:-}
-            if [ -z "$json" ] && [ -n "${MOJOLEARN_PERSIST_TAG:-}" ] && [ -f "/root/box-persist/active/$MOJOLEARN_PERSIST_TAG.env" ]; then
-                json=$(sed -n 's/^JSON=//p' "/root/box-persist/active/$MOJOLEARN_PERSIST_TAG.env" | head -n 1)
-            fi
-            if [ -n "$json" ] && [ -f "$json" ] && [ -f "$runner" ] && bash "$runner" --snapshot "$json" "$RES" periodic; then
-                say "identity stage $1: uploaded"
-            else
-                say "identity stage $1: in the results dir; the next periodic upload carries it"
-            fi
-        }
-        # the source recorder's stage flags, when it has them (from the source commit after 0.9.0): the extended
-        # references in the first stage only, one venv for every stage
-        stage_extra=(); first_extra=()
-        if grep -q -- '"--reuse-venv"' tools/identity_wheel_record.py; then first_extra+=(--reuse-venv); fi
-        stage_extra=("${first_extra[@]}")
-        if grep -q -- '"--extended"' tools/identity_wheel_record.py; then stage_extra+=(--extended no); fi
-        first_stage=1
-        for ent in "${GATE_RECORD_STAGES[@]}"; do
-            sname=${ent%%=*}; stoks=${ent#*=}
-            [[ "$sname" =~ ^[a-z_]+$ ]] && [ -n "$stoks" ] || { say "identity: bad stage entry ${ent:0:80}"; irc=2; continue; }
-            free=$(disk_free_gb)
-            if awk -v f="$free" -v n="${GATE_STAGE_DISK_FLOOR_GB:-5}" 'BEGIN { exit !(f < n) }'; then
-                say "identity stage $sname NOT started: ${free}GB free, below the stage floor ${GATE_STAGE_DISK_FLOOR_GB:-5}GB"
-                irc=1
-                break
-            fi
-            sout="$GATE_WORK/out/identity/stages/$sname"
-            mkdir -p "$sout"
-            say "identity stage $sname: $(tr ',' '\n' <<< "$stoks" | wc -l | tr -d ' ') lane(s), ${free}GB free"
-            src=0
-            python3 tools/identity_wheel_record.py --columns "$GATE_IDENTITY_COLUMNS" --record-families "$stoks" \
-                --label-device "$GATE_IDENTITY_LABEL_DEVICE" "${whl[@]}" "${shas[@]}" --gpus "$ngpu" \
-                --out "$sout" --venv "$GATE_WORK/identity-venv" \
-                $( [ "$first_stage" = 1 ] && printf '%s ' "${first_extra[@]}" || printf '%s ' "${stage_extra[@]}" ) \
-                > "$J/identity-$sname.log" 2>&1 || src=$?
-            first_stage=0
-            grep -E '^identity-wheels: (busy plan|timing|DONE|FAILED)' "$J/identity-$sname.log" | head -n 4 || true
-            # the stage's own record: its name and lanes (the Mac keeps it under this stage), and its evidence part
-            # renamed record-<stage> so the stages' parts sit side by side in verification/latest/<column>/
-            python3 - "$sout" "$sname" "$stoks" "$src" <<'PYSTAGE' || say "identity stage $sname: stage.json not written"
-import json, pathlib, sys
-out, name, toks, rc = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4])
-lanes = [t[len("lane."):] for t in toks.split(",") if t.startswith("lane.")]
-(out / "stage.json").write_text(json.dumps(dict(schema="mojolearn.record-stage.v1", stage=name, lanes=lanes,
-                                                rc=rc), indent=1, sort_keys=True) + "\n")
-for part in out.glob("evidence/*/record"):
-    m = part / "MANIFEST.json"
-    try:
-        doc = json.loads(m.read_text())
-    except (OSError, ValueError):
-        continue
-    doc["part"] = "record-" + name
-    m.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
-    part.rename(part.with_name("record-" + name))
-PYSTAGE
-            [ "$src" = 0 ] || irc=$src
-            mkdir -p "$RES/out/identity/stages"
-            ( cd "$GATE_WORK/out/identity/stages" && tar cf - --exclude=venv --exclude='.venv' "$sname" ) \
-                | tar xf - -C "$RES/out/identity/stages" || say "identity stage $sname: copying it home failed"
-            persist_stage "$sname"
-            say "identity stage $sname exited $src"
-        done
-        # the merged summary the verdict reads: every stage's columns, chunks and failures; ok only when every
-        # stage was ok and every stage ran
-        python3 - "$GATE_WORK/out/identity" "${#GATE_RECORD_STAGES[@]}" > "$J/identity.log" 2>&1 <<'PYMERGE' || { [ "$irc" != 0 ] || irc=1; }
-import json, pathlib, sys
-root, want = pathlib.Path(sys.argv[1]), int(sys.argv[2])
-docs = []
-for p in sorted(root.glob("stages/*/identity-wheels.json")):
-    try:
-        docs.append((p.parent.name, json.loads(p.read_text())))
-    except (OSError, ValueError):
-        docs.append((p.parent.name, {}))
-merged = dict(schema="mojolearn.identity-wheels.v1", columns={}, stages=[n for n, _ in docs], failures=[], ok=True)
-for name, d in docs:
-    merged["ok"] = merged["ok"] and d.get("ok") is True
-    merged["failures"] += ["%s: %s" % (name, f) for f in d.get("failures") or []]
-    for k in ("nproc", "gpus", "box", "wheels", "workers_per_device"):
-        merged.setdefault(k, d.get(k))
-    for col, row in (d.get("columns") or {}).items():
-        m = merged["columns"].setdefault(col, dict(label=row.get("label"), owed=0, reused=None, chunks=[], rc=0))
-        m["owed"] += row.get("owed") or 0
-        m["chunks"] += row.get("chunks") or []
-        m["rc"] = m["rc"] or row.get("rc") or 0
-    merged.setdefault("extended_references", d.get("extended_references"))
-if len(docs) != want:
-    merged["ok"] = False
-    merged["failures"].append("%d of %d stage(s) left a summary" % (len(docs), want))
-(root / "identity-wheels.json").write_text(json.dumps(merged, indent=1, sort_keys=True) + "\n")
-print("identity-wheels: %s (%d stage(s))" % ("DONE" if merged["ok"] else "FAILED", len(docs)))
-sys.exit(0 if merged["ok"] else 1)
-PYMERGE
-    else
-    python3 tools/identity_wheel_record.py --columns "$GATE_IDENTITY_COLUMNS" --record-families "${GATE_RECORD_FAMILIES:-all}" \
-        --label-device "$GATE_IDENTITY_LABEL_DEVICE" "${whl[@]}" "${shas[@]}" --gpus "$ngpu" \
-        --out "$GATE_WORK/out/identity" --venv "$GATE_WORK/identity-venv" > "$J/identity.log" 2>&1 || irc=$?
-    fi
-    grep -E '^identity-wheels: (busy plan|timing|gpu memory|.*REUSED|DONE|FAILED)' "$J/identity.log" | head -n 12 || true
-    say "identity record exited $irc"
+    # (lane verify-in-core, 2026-12-08: the recorder this phase ran, tools/identity_wheel_record.py, and the old
+    # harness are deleted; a GPU column of the release's one verification is the core verify,
+    # tools/ops/core_verify_column.sh --target sm_89|gfx942 on the build's C library. tools/ops/release_gate.py refuses
+    # --identity-columns before a box is rented; a gate.env that still names columns fails here, never records.)
+    say "identity: GATE_IDENTITY_COLUMNS=$GATE_IDENTITY_COLUMNS asks the deleted old recorder; the GPU column is tools/ops/core_verify_column.sh"
+    irc=2
 fi
 
 disk_line identity
@@ -478,7 +341,7 @@ PHASE=shardcheck
 # GATE_WHEELS) and records out/shardcheck/shardcheck.json; any lane not MATCH fails the job. It is not the real
 # two-GPU check: that stays tools/two_device_checks.sh.
 # It runs AFTER the overlay phase: the tool is a GATE_OVERLAY file (tools/ops/release_gate.py), so the box runs the
-# same LANES / COUNTS / SCHEMA the Mac judges with (tools/release_identity_wheels.py imports the Mac's copy), and a
+# same LANES / COUNTS / SCHEMA the Mac judges with (the old tools/release_identity_wheels.py imported the Mac's copy), and a
 # tool fix after the freeze reaches the box without a refreeze.
 # NumPy: the wheels declare no dependencies (bindings/pyproject.toml; numpy is the `numpy`/`verify` extra) and the
 # tool's worker builds its fixtures and the verifier digest with NumPy (harness only, never the runtime), so the

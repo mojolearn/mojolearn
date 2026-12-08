@@ -19,7 +19,7 @@ the fixed-point scale on the host, `greedy_search_helper_depthwise.mojo:
 ONE DRIVER FOR BOTH POLICIES, as on the device
 (`greedy_search_helper_depthwise.mojo:725-2552`, `fit_non_symmetric_tree`,
 one function with four policy branches). THE CONFIGURATIONS THIS COVERS are
-the lanes' (tools/identity_break.py): `gbdt-depthwise` is 20 trees, depth 6,
+the lanes' (the old tools/identity_break.py at 838ad63a2e): `gbdt-depthwise` is 20 trees, depth 6,
 Depthwise, Logloss, Cosine; `gbdt-lossguide` is 20 trees, max_leaves 32,
 Lossguide, Logloss, NewtonL2 (the policy's default score function), depth 6.
 Since 2026-09-15 (lane/cpu-training-gbdt-losses) also
@@ -127,7 +127,7 @@ which both policies call for every tree, so every leaf value, every cursor
 and therefore every later tree's structure and every prediction move.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the two lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the two lanes is the measurement.
 """
 from std.math import exp, fma, log, sqrt
 from std.memory import bitcast

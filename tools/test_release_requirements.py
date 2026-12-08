@@ -359,20 +359,31 @@ def native_manifest(tmp_path, revision='a' * 40, source='old', flags=None):
                 requirements={'identity': wanted})
 
 
+#: every lane of the fixture's core verify table: the unit's lane 'two' and another
+CORE_VERIFY_LANES = ['one', 'two']
+
+
 @pytest.fixture
 def native_ledger(tmp_path, monkeypatch):
+    """A ledger over native_manifest whose frozen snapshot answers as release_requirement_dependencies does now:
+    the core verify runs every lane on every column, so a change selects EVERY lane for every vendor asked, with the
+    core verify's sources as the selector sources, never an unattributed path or a precision limitation (the old
+    per-lane selector, tools/lane_select.py, is deleted; at 838ad63a2e). A native source change therefore always
+    reaches an identity unit: there is no named-edit selector reuse."""
     import release_requirement_dependencies as D
-    calls, selected = [], dict(lanes=['one'], unattributed=[], precision_limitations=[])
+    calls = []
     def snapshot(root, revision, request, **kwargs):
         calls.append((revision, copy.deepcopy(request)))
-        selection = dict(copy.deepcopy(selected), base_revision=request['base_revision'], source_revision=revision,
-                         changed_paths=['core/shared.mojo'], selector_sources={'tools/lane_select.py': 'frozen-selector'})
-        return {'selections': {'nvidia': selection}}
+        return {'selections': {vendor: dict(lanes=list(CORE_VERIFY_LANES), unattributed=[], precision_limitations=[],
+                                            base_revision=request['base_revision'], source_revision=revision,
+                                            changed_paths=['core/shared.mojo'],
+                                            selector_sources={D.CORE_VERIFY_TABLE: 'frozen-table'})
+                               for vendor in request.get('vendors', ['cpu', 'apple', 'nvidia', 'amd'])}}
     monkeypatch.setattr(D, 'frozen_snapshot', snapshot)
     monkeypatch.setattr(D, '_revision', lambda root, revision: revision)
     led = R.RequirementsLedger(tmp_path / 'native-ledger.json')
     led.sync(native_manifest(tmp_path))
-    return led, calls, selected
+    return led, calls
 
 
 def test_default_catalog_expands_units_and_retains_context(tmp_path, monkeypatch):
@@ -409,69 +420,27 @@ def test_default_catalog_expands_units_and_retains_context(tmp_path, monkeypatch
     assert len(calls) == 2
 
 
-def test_equivalence_reuses_actual_pass_without_fabricating_new_execution(native_ledger, tmp_path):
-    led, calls, _ = native_ledger
-    record(led, tmp_path)
-    original = copy.deepcopy(led.read()['attempts'][0])
-    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited one definition'))
-    row = led.plan()['identity']
-    assert calls
-    assert row['status'] == 'passed' and row['action'] == 'reuse'
-    assert row['tested_revision'] == 'a' * 40 and row['source_revision'] == 'b' * 40
-    assert row['receipt'] == original['receipt']
-    assert row['equivalence_proof']['old_fingerprint'] == original['fingerprint']
-    assert row['parent_requirement'] == 'identity-nvidia'
-    assert row['provenance_sources'] == ['core/shared.mojo']
-    assert led.begin('identity') is None
-    assert led.read()['attempts'] == [original] and len(led.read()['runs']) == 1
+# The named-edit selector reuse tests (a pass reused across a native source change the selector proved reached none
+# of the unit's lanes, its proof's tampering and revalidation) went with tools/lane_select.py (deleted; at
+# 838ad63a2e): every lane is selected now, so such a change is always affected.
 
 
 def test_legacy_run_manifest_reconstructs_inputs_for_proof(native_ledger, tmp_path):
-    led, _, _ = native_ledger
+    led, calls = native_ledger
     record(led, tmp_path)
     with tampered(led) as doc:
         for entry in (doc['runs'][0], doc['attempts'][0]):
             entry['manifest'] = {k: entry['manifest'][k] for k in
                                  ('source_revision', 'fingerprint', 'coverage', 'kind', 'stage')}
     led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
-    assert led.plan()['identity']['status'] == 'passed'
-
-
-@pytest.mark.parametrize('tamper', ['digest', 'rehashed-selector', 'missing'])
-def test_equivalence_proof_tampering_cannot_qualify(native_ledger, tmp_path, tamper):
-    import release_requirement_dependencies as D
-    led, _, _ = native_ledger
-    record(led, tmp_path)
-    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
-    with led.edit() as doc:
-        proof = doc['status']['identity']['equivalence_proof']
-        if tamper == 'digest':
-            proof['digest'] = 'forged'
-        elif tamper == 'missing':
-            doc['status']['identity']['equivalence_proof'] = None
-        else:
-            proof['selection']['lanes'] = []
-            proof.pop('digest')
-            proof['digest'] = D.digest(proof)
     row = led.plan()['identity']
-    assert row['status'] == 'untested' and row['action'] == 'complete-provenance'
-    assert row['dependency_decision'] == 'blocked'
-    assert 'proof invalid' in row['reasons'][0]
-
-
-def test_equivalence_revalidates_frozen_selector_not_just_saved_digest(native_ledger, tmp_path):
-    led, _, selected = native_ledger
-    record(led, tmp_path)
-    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
-    selected['lanes'].append('two')
-    row = led.plan()['identity']
-    assert row['status'] == 'untested' and row['dependency_decision'] == 'blocked'
-    assert 'does not reproduce' in row['reasons'][0]
+    # the inputs are reconstructed (no complete-provenance): the source change is judged, and reaches the unit
+    assert calls and row['dependency_decision'] == 'affected' and row['action'] == 'run'
 
 
 @pytest.mark.parametrize('changed', ['flags', 'coverage', 'environment', 'recipe'])
 def test_non_source_inputs_cannot_use_source_equivalence(native_ledger, tmp_path, changed):
-    led, calls, _ = native_ledger
+    led, calls = native_ledger
     record(led, tmp_path)
     target = native_manifest(tmp_path, 'b' * 40, 'edited')
     wanted = target['requirements']['identity']
@@ -491,7 +460,7 @@ def test_non_source_inputs_cannot_use_source_equivalence(native_ledger, tmp_path
 
 
 def test_no_selector_work_for_untested_or_only_failed_rows(native_ledger, tmp_path):
-    led, calls, _ = native_ledger
+    led, calls = native_ledger
     led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
     led.plan()
     assert not calls
@@ -503,7 +472,7 @@ def test_no_selector_work_for_untested_or_only_failed_rows(native_ledger, tmp_pa
 
 @pytest.mark.parametrize('missing', [False, True])
 def test_equivalent_source_missing_bytes_requires_restore_not_rerun(native_ledger, tmp_path, missing):
-    led, calls, _ = native_ledger
+    led, calls = native_ledger
     path = record(led, tmp_path)
     led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
     calls.clear()
@@ -519,56 +488,28 @@ def test_equivalent_source_missing_bytes_requires_restore_not_rerun(native_ledge
     assert len(led.read()['runs']) == 1
 
 
-@pytest.mark.parametrize('limited', [False, True])
-def test_unresolved_selection_is_blocked_not_a_blanket_rerun(native_ledger, tmp_path, limited):
-    led, _, selected = native_ledger
-    record(led, tmp_path)
-    if limited:
-        selected['precision_limitations'] = [{'lane': 'two', 'paths': ['core/shared.mojo']}]
-    else:
-        selected['unattributed'] = ['new/unknown.mojo']
-    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
-    row = led.plan()['identity']
-    assert row['dependency_decision'] == 'blocked' and row['action'] == 'complete-provenance'
-    with pytest.raises(ValueError, match='selector provenance unresolved'):
-        led.begin('identity')
+# The unresolved-selection tests (an unattributed path or a precision limitation blocking reuse) and the tests of a
+# later failure on selector-equivalent inputs went with tools/lane_select.py (deleted; at 838ad63a2e): the core
+# verify's selection has no unattributed path and selects every lane, so no changed source is equivalent.
 
 
-def test_proven_source_change_reaching_lane_is_explicitly_affected(native_ledger, tmp_path):
-    led, _, selected = native_ledger
+def test_a_native_source_change_reaches_every_identity_unit(native_ledger, tmp_path):
+    led, calls = native_ledger
     record(led, tmp_path)
-    selected['lanes'].append('two')
-    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
+    original = copy.deepcopy(led.read()['attempts'][0])
+    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited one definition'))
     row = led.plan()['identity']
-    assert row['dependency_decision'] == 'affected' and row['action'] == 'run'
+    assert calls and calls[0][1]['vendors'] == ['nvidia']
+    assert row['status'] == 'untested' and row['dependency_decision'] == 'affected' and row['action'] == 'run'
     assert any('source changes reach this unit' in reason for reason in row['reasons'])
-
-
-def test_later_equivalent_failure_or_pending_cannot_hide_behind_exact_old_pass(native_ledger, tmp_path):
-    led, _, _ = native_ledger
-    record(led, tmp_path)
-    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
-    reason = 'new negative control is required'
-    run = led.begin('identity', reason=reason, invalidation_paths=[invalidation_evidence(tmp_path, reason)])
-    led.sync(native_manifest(tmp_path))
-    assert led.plan()['identity']['action'] == 'resume'
-    assert led.plan()['identity']['active_revision'] == 'b' * 40
-    assert 'different inputs' in led.plan()['identity']['reasons'][0]
-    path = tmp_path / 'new-failure.log'
-    path.write_text('failed')
-    led.record(run, 'failed', [path], 'negative control failed on later run', 1, 1, 0, failed=1)
-    row = led.plan()['identity']
-    assert row['status'] == 'untested' and row['action'] == 'repair'
-    assert 'later failure on equivalent inputs' in row['reasons'][0]
-    assert row['failure_equivalence_proof']['old_revision'] == 'b' * 40
-    assert not led.gate()[0]
+    assert not row.get('equivalence_proof')
+    assert led.read()['attempts'] == [original] and len(led.read()['runs']) == 1   # nothing fabricated
 
 
 def test_revert_to_qualified_inputs_ignores_failed_changed_arithmetic(native_ledger, tmp_path):
-    led, _, selected = native_ledger
+    led, _ = native_ledger
     record(led, tmp_path)
     original = led.read()['attempts'][0]
-    selected['lanes'].append('two')
     led.sync(native_manifest(tmp_path, 'b' * 40, 'changed arithmetic'))
     failed = record(led, tmp_path, status='failed')
     failed.unlink()  # Unrelated historical bytes do not force this valid cell to rerun.
@@ -582,7 +523,7 @@ def test_revert_to_qualified_inputs_ignores_failed_changed_arithmetic(native_led
 
 
 def test_revert_to_qualified_flags_ignores_other_configuration_failure(native_ledger, tmp_path):
-    led, calls, _ = native_ledger
+    led, calls = native_ledger
     record(led, tmp_path)
     led.sync(native_manifest(tmp_path, flags={'CXXFLAGS': '-changed'}))
     record(led, tmp_path, status='failed')
@@ -591,20 +532,8 @@ def test_revert_to_qualified_flags_ignores_other_configuration_failure(native_le
     assert not calls
 
 
-def test_later_failure_with_unresolved_equivalence_blocks_reuse(native_ledger, tmp_path):
-    led, _, selected = native_ledger
-    record(led, tmp_path)
-    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
-    record(led, tmp_path, status='failed', reason='new failure')
-    selected['unattributed'] = ['unknown/source.mojo']
-    led.sync(native_manifest(tmp_path))
-    row = led.plan()['identity']
-    assert row['status'] == 'untested' and row['action'] == 'complete-provenance'
-    assert 'cannot scope later failed run' in row['reasons'][0]
-
-
 def test_invalid_original_receipt_cannot_acquire_an_equivalence_pass(native_ledger, tmp_path):
-    led, calls, _ = native_ledger
+    led, calls = native_ledger
     record(led, tmp_path)
     with tampered(led) as doc:
         doc['attempts'][0]['receipt']['source_revision'] = 'b' * 40
@@ -615,7 +544,7 @@ def test_invalid_original_receipt_cannot_acquire_an_equivalence_pass(native_ledg
 
 
 def test_begin_retains_expanded_requirement_metadata(native_ledger):
-    led, _, _ = native_ledger
+    led, _ = native_ledger
     run_id = led.begin('identity')
     run = next(run for run in led.read()['runs'] if run['id'] == run_id)
     assert run['manifest']['parent_requirement'] == 'identity-nvidia'
@@ -624,37 +553,12 @@ def test_begin_retains_expanded_requirement_metadata(native_ledger):
     assert R.RequirementsLedger._attempt_requirement(run)['inputs'] == run['inputs']
 
 
-def test_invalid_proof_stays_blocked_across_sync(native_ledger, tmp_path):
-    led, _, _ = native_ledger
-    record(led, tmp_path)
-    target = native_manifest(tmp_path, 'b' * 40, 'edited')
-    led.sync(target)
-    with led.edit() as doc:
-        doc['status']['identity']['equivalence_proof']['digest'] = 'tampered'
-    led.sync(target)
-    led.sync(target)
-    assert led.plan()['identity']['status'] == 'untested'
-    assert led.read()['status']['identity']['equivalence_proof']['digest'] == 'tampered'
-
-
 def test_restoration_and_missing_inputs_cannot_be_bypassed_with_rerun_reason(ledger, tmp_path):
     path = record(ledger, tmp_path)
     path.unlink()
     with pytest.raises(ValueError, match='restore provenance'):
         ledger.begin('identity', reason='a reason cannot recover missing evidence bytes')
     assert len(ledger.read()['runs']) == 1
-
-
-def test_later_failed_evidence_also_needs_restoration(native_ledger, tmp_path):
-    led, _, _ = native_ledger
-    record(led, tmp_path)
-    led.sync(native_manifest(tmp_path, 'b' * 40, 'edited'))
-    path = record(led, tmp_path, status='failed', reason='negative control')
-    path.unlink()
-    led.sync(native_manifest(tmp_path))
-    assert led.plan()['identity']['action'] == 'restore-evidence'
-    with pytest.raises(ValueError, match='restore provenance'):
-        led.begin('identity')
 
 
 def test_old_late_finish_cannot_replace_newer_run_result(ledger, tmp_path):
@@ -676,7 +580,7 @@ def test_old_late_finish_cannot_replace_newer_run_result(ledger, tmp_path):
 
 
 def test_original_attempt_outcome_tampering_cannot_reuse(native_ledger, tmp_path):
-    led, calls, _ = native_ledger
+    led, calls = native_ledger
     record(led, tmp_path)
     with tampered(led) as doc:
         doc['attempts'][0]['coverage']['skipped'] = 1
@@ -686,7 +590,7 @@ def test_original_attempt_outcome_tampering_cannot_reuse(native_ledger, tmp_path
 
 
 def test_original_contract_metadata_tampering_cannot_reuse(native_ledger, tmp_path):
-    led, calls, _ = native_ledger
+    led, calls = native_ledger
     record(led, tmp_path)
     with tampered(led) as doc:
         doc['attempts'][0]['manifest']['coverage'] = ['invented easier coverage']
@@ -723,7 +627,7 @@ def test_unsupported_producers_require_evidence_admission_before_new_execution(t
 
 
 def test_unsupported_producer_keeps_exact_input_change_reasons(native_ledger, tmp_path, monkeypatch):
-    ledger, _, _ = native_ledger
+    ledger, _ = native_ledger
     record(ledger, tmp_path, status='failed')
     monkeypatch.setattr(R, 'producer_admission_available', PRODUCTION_PRODUCER_ADMISSION)
     ledger.sync(native_manifest(tmp_path, 'b' * 40, 'edited', flags={'CXXFLAGS': '-new'}))
@@ -883,32 +787,22 @@ def _builder_manifest(tmp_path, revision, builder_hash, flags='fixed'):
     return target
 
 
-@pytest.mark.parametrize('case', ['proven', 'not-asked', 'reached', 'flags'])
-def test_a_builder_hash_change_is_retained_only_on_the_selector_proof(native_ledger, tmp_path, monkeypatch, case):
-    """An identity unit whose inputs differ ONLY in a file-keyed hash (a
-    builder, a loader route source) is judged by tools/lane_select.py's
-    selection over the changed files, the same rule as native sources: retained
-    when the selector was asked about that file and selects none of the unit's
-    lanes; affected when it was not asked, when it selects a lane, or when
-    anything else (a flag) changed too."""
-    import release_requirement_dependencies as D
-    led, calls, selected = native_ledger
-    paths = ['core/shared.mojo'] if case == 'not-asked' else ['bindings/linux/build_sets.sh']
-    real = D.frozen_snapshot
-
-    def snapshot(root, revision, request, **kwargs):
-        got = real(root, revision, request, **kwargs)
-        got['selections']['nvidia']['changed_paths'] = paths
-        return got
-    monkeypatch.setattr(D, 'frozen_snapshot', snapshot)
+@pytest.mark.parametrize('case', ['builder', 'flags'])
+def test_a_builder_hash_change_reaches_every_identity_unit(native_ledger, tmp_path, case):
+    """An identity unit whose inputs differ ONLY in a file-keyed hash (a builder, a loader route source) is judged by
+    the frozen snapshot's selection, the same rule as native sources; that selection is every lane (the core verify;
+    the old per-file selector tools/lane_select.py is deleted; at 838ad63a2e), so the change reaches the unit and it
+    is affected, never retained on a selector proof. A change in anything else (a flag) is affected without asking."""
+    led, calls = native_ledger
     led.sync(_builder_manifest(tmp_path, 'a' * 40, 'h-old'))
     record(led, tmp_path)
-    if case == 'reached':
-        selected['lanes'].append('two')
     led.sync(_builder_manifest(tmp_path, 'b' * 40, 'h-new', flags='changed' if case == 'flags' else 'fixed'))
     row = led.plan()['identity']
-    if case == 'proven':
-        assert row['status'] == 'passed' and row['action'] == 'reuse', (row.get('dependency_decision'), row.get('reasons'))
-        assert row['equivalence_proof']['selector_proven_files'] == ['bindings/linux/build_sets.sh']
+    assert row['status'] == 'untested' and row['dependency_decision'] == 'affected'
+    assert not row.get('equivalence_proof')
+    if case == 'builder':
+        assert calls and row['action'] == 'run'
+        assert any('source changes reach this unit' in reason for reason in row['reasons'])
     else:
-        assert row['status'] == 'untested' and row['dependency_decision'] == 'affected'
+        assert not calls
+        assert row.get('dependency_reason') == 'execution, coverage, recipe, flags or build inputs changed'

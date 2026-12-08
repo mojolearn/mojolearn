@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 78453080586769821LL;
+inline constexpr std::int64_t schema_hash = 1093449585099977346LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -280,12 +280,14 @@ public:
     /// A model of a state the core made for the caller (clone<IVFPQIndex>(), mojolearn::load<IVFPQIndex>), of this class.
     explicit IVFPQIndex(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     IVFPQIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
@@ -383,12 +385,14 @@ public:
     /// A model of a state the core made for the caller (clone<IVFSQIndex>(), mojolearn::load<IVFSQIndex>), of this class.
     explicit IVFSQIndex(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     IVFSQIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
@@ -478,12 +482,14 @@ public:
     /// A model of a state the core made for the caller (clone<IVFRaBitQIndex>(), mojolearn::load<IVFRaBitQIndex>), of this class.
     explicit IVFRaBitQIndex(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     IVFRaBitQIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
@@ -585,12 +591,14 @@ public:
     /// A model of a state the core made for the caller (clone<CagraIndex>(), mojolearn::load<CagraIndex>), of this class.
     explicit CagraIndex(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     CagraIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
@@ -1130,6 +1138,7 @@ public:
     /// A model of a state the core made for the caller (clone<CoxTimeVaryingFitter>(), mojolearn::load<CoxTimeVaryingFitter>), of this class.
     explicit CoxTimeVaryingFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     /// Keywords (by name): event_col (int, required): Position of the event column (nonzero: the interval ended with the event).; start_col (int, required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'.; stop_col (int, required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'.; id_col (int or None, default None): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)).; weights_col (int or None, default None): Position of the column of positive row weights.; show_progress (bool, default False): Must be False; read iterations_ and converged_ after the fit.; robust (bool, default False): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True).; strata (int or None, default None): Position of the stratum column (instead of the constructor's).; initial_point (array or None, default None): Must be None in the C form; the iterations start from zero.; formula (str or None, default None): Must be None: the covariates are the table's columns that have no role.; fit_options (dict or None, default None): Must be None: its keys are the keywords below.; step_size (float, default 0.95): Initial Newton step size (lifelines' fit_options['step_size']).; precision (float, default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8).; r_precision (float, default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given.; max_steps (int, default 50): Most Newton iterations (lifelines' fit_options['max_steps'])..
     CoxTimeVaryingFitter &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -1137,6 +1146,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_partial_hazard(X): F64 [m] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_partial_hazard(const Input &X, const Keywords &keywords = Keywords()) {
@@ -1146,6 +1156,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_partial_hazard(X): F64 [m] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_log_partial_hazard(const Input &X, const Keywords &keywords = Keywords()) {
@@ -1327,18 +1338,21 @@ public:
     /// A model of a state the core made for the caller (clone<ComBat>(), mojolearn::load<ComBat>), of this class.
     explicit ComBat(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     ComBat &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -1476,17 +1490,20 @@ public:
     /// A model of a state the core made for the caller (clone<LogisticRegressionPropensityModel>(), mojolearn::load<LogisticRegressionPropensityModel>), of this class.
     explicit LogisticRegressionPropensityModel(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     LogisticRegressionPropensityModel &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): answers, every output by name, in the outputs' order (Outputs: p F64).
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): runs the fit and answers, every output by name, in the outputs' order (Outputs: p F64).
     Outputs fit_predict(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
@@ -1559,6 +1576,7 @@ public:
     /// A model of a state the core made for the caller (clone<IPWEstimator>(), mojolearn::load<IPWEstimator>), of this class.
     explicit IPWEstimator(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, treatment, y, p, X, treatment, y, p): fits the model in place and returns it.
     /// Keywords (by name): treatment (array or list of numbers, required): Treatment indicator of each row (0 or 1).; p (array or list of numbers or None, default None): Propensity scores to use instead of fitting a model (clipped to clip_bounds)..
     IPWEstimator &fit(const Input &X = Input(), const Input &y = Input(), const Value &X_ = Value(), const Value &treatment = Value(), const Value &y_ = Value(), const Value &p = Value(), const Keywords &keywords = Keywords()) {
@@ -1566,6 +1584,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// estimate_ate(X, treatment, y, p, X, treatment, y, p): runs the fit and answers, every output by name, in the outputs' order (Outputs: effect F64, lower F64, upper F64).
     /// Keywords (by name): treatment (array or list of numbers, required): Treatment indicator of each row (0 or 1).; p (array or list of numbers or None, default None): Propensity scores to use instead of fitting a model..
     Outputs estimate_ate(const Input &X = Input(), const Input &y = Input(), const Value &X_ = Value(), const Value &treatment = Value(), const Value &y_ = Value(), const Value &p = Value(), const Keywords &keywords = Keywords()) {
@@ -1683,18 +1702,21 @@ public:
 
     // LEFT: DRLearner.fit: cpp_template: method fit's positional order ['y', 'T'] leaves out its input(s) X, sample_weight
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// effect(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
     Outputs effect(const Input &X = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// ate(X): answers, every output by name, in the outputs' order (Outputs: ate F64).
     /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
     Outputs ate(const Input &X = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// ate_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64).
     /// Keywords (by name): T0 (int or float, default 0): Not read (econml's signature).; T1 (int or float, default 1): Not read (econml's signature).; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
     Outputs ate_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) {
@@ -1809,12 +1831,14 @@ public:
     /// A model of a state the core made for the caller (clone<NearestNeighborMatch>(), mojolearn::load<NearestNeighborMatch>), of this class.
     explicit NearestNeighborMatch(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// match(X, treatment, treatment): answers, every output by name, in the outputs' order (Outputs: treated_index I64, control_index I64).
     /// Keywords (by name): treatment (array or list of numbers, required): Treatment indicator of each row (0 or 1)..
     Outputs match(const Input &X, const Value &treatment = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"treatment", &treatment}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// estimate_att(y, X, treatment, y, X, treatment): answers, every output by name, in the outputs' order (Outputs: att F64, stderr F64).
     /// Keywords (by name): treatment (array or list of numbers, required): Treatment indicator of each row (0 or 1)..
     Outputs estimate_att(const Input &y = Input(), const Input &X = Input(), const Value &y_ = Value(), const Value &X_ = Value(), const Value &treatment = Value(), const Keywords &keywords = Keywords()) {
@@ -1897,18 +1921,21 @@ public:
 
     // LEFT: SLearner.fit: cpp_template: method fit's positional order ['y', 'T'] leaves out its input(s) X
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// effect(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
     Outputs effect(const Input &X = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// ate(X): answers, every output by name, in the outputs' order (Outputs: ate F64).
     /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
     Outputs ate(const Input &X = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -1968,18 +1995,21 @@ public:
 
     // LEFT: TLearner.fit: cpp_template: method fit's positional order ['y', 'T'] leaves out its input(s) X
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// effect(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
     Outputs effect(const Input &X = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// ate(X): answers, every output by name, in the outputs' order (Outputs: ate F64).
     /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
     Outputs ate(const Input &X = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -2045,18 +2075,21 @@ public:
 
     // LEFT: XLearner.fit: cpp_template: method fit's positional order ['y', 'T'] leaves out its input(s) X
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// effect(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
     Outputs effect(const Input &X = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// ate(X): answers, every output by name, in the outputs' order (Outputs: ate F64).
     /// Keywords (by name): T0 (int or float, default 0): The control treatment: must be 0.; T1 (int or float, default 1): The treated treatment: must be 1..
     Outputs ate(const Input &X = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): answers, every output by name, in the outputs' order (Outputs: effect F64).
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -2137,12 +2170,14 @@ public:
     /// A model of a state the core made for the caller (clone<ElasticNet>(), mojolearn::load<ElasticNet>), of this class.
     explicit ElasticNet(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     ElasticNet &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -2152,6 +2187,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -2241,12 +2277,14 @@ public:
     /// A model of a state the core made for the caller (clone<Lasso>(), mojolearn::load<Lasso>), of this class.
     explicit Lasso(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     Lasso &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -2256,6 +2294,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -2318,12 +2357,14 @@ public:
     /// A model of a state the core made for the caller (clone<Cholesky>(), mojolearn::load<Cholesky>), of this class.
     explicit Cholesky(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Cholesky &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// solve(X): F32 [n,r] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> solve(const Input &X, const Keywords &keywords = Keywords()) {
@@ -2444,12 +2485,14 @@ public:
     /// A model of a state the core made for the caller (clone<CNNClassifier>(), mojolearn::load<CNNClassifier>), of this class.
     explicit CNNClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     CNNClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -2463,6 +2506,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -2932,6 +2976,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"nobs", &nobs}, {"args", &args}, {"random_state", &random_state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// logpdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): Parameters to use in place of the copula's own..
     template <class T = float>
@@ -2939,6 +2984,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// pdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): Parameters to use in place of the copula's own..
     template <class T = float>
@@ -2946,6 +2992,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_corr_param(X): answers, every output by name, in the outputs' order (Outputs: param F64).
     Outputs fit_corr_param(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -3013,6 +3060,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"nobs", &nobs}, {"args", &args}, {"random_state", &random_state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// logpdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): Parameters to use in place of the copula's own..
     template <class T = float>
@@ -3020,6 +3068,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// pdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): Parameters to use in place of the copula's own..
     template <class T = float>
@@ -3027,6 +3076,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_corr_param(X): answers, every output by name, in the outputs' order (Outputs: param F64).
     Outputs fit_corr_param(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -3087,6 +3137,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"nobs", &nobs}, {"args", &args}, {"random_state", &random_state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// logpdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3094,6 +3145,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// pdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3101,6 +3153,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// cdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3108,6 +3161,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_corr_param(X): answers, every output by name, in the outputs' order (Outputs: param F64).
     Outputs fit_corr_param(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -3172,6 +3226,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"nobs", &nobs}, {"args", &args}, {"random_state", &random_state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// logpdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3179,6 +3234,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// pdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3186,6 +3242,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// cdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3193,6 +3250,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_corr_param(X): answers, every output by name, in the outputs' order (Outputs: param F64).
     Outputs fit_corr_param(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -3257,6 +3315,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"nobs", &nobs}, {"args", &args}, {"random_state", &random_state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// logpdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3264,6 +3323,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// pdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3271,6 +3331,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// cdf(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): args (tuple of numbers or None, default ()): (theta,) to use in place of the copula's own..
     template <class T = float>
@@ -3278,6 +3339,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"args", &args}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_corr_param(X): answers, every output by name, in the outputs' order (Outputs: param F64).
     Outputs fit_corr_param(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -3336,17 +3398,20 @@ public:
     /// A model of a state the core made for the caller (clone<EmpiricalCovariance>(), mojolearn::load<EmpiricalCovariance>), of this class.
     explicit EmpiricalCovariance(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     EmpiricalCovariance &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> mahalanobis(const Input &X, const Keywords &keywords = Keywords()) {
@@ -3356,6 +3421,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// error_norm(X): one number.
     /// Keywords (by name): norm (str, default 'frobenius'): 'frobenius' or 'spectral'.; scaling (bool, default True): Divide the squared norm by the number of features.; squared (bool, default True): Return the squared norm (else its square root)..
     double error_norm(const Input &X, const Keywords &keywords = Keywords()) {
@@ -3430,17 +3496,20 @@ public:
     /// A model of a state the core made for the caller (clone<ShrunkCovariance>(), mojolearn::load<ShrunkCovariance>), of this class.
     explicit ShrunkCovariance(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     ShrunkCovariance &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> mahalanobis(const Input &X, const Keywords &keywords = Keywords()) {
@@ -3450,6 +3519,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// error_norm(X): one number.
     /// Keywords (by name): norm (str, default 'frobenius'): 'frobenius' or 'spectral'.; scaling (bool, default True): Divide the squared norm by the number of features.; squared (bool, default True): Return the squared norm (else its square root)..
     double error_norm(const Input &X, const Keywords &keywords = Keywords()) {
@@ -3524,17 +3594,20 @@ public:
     /// A model of a state the core made for the caller (clone<LedoitWolf>(), mojolearn::load<LedoitWolf>), of this class.
     explicit LedoitWolf(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     LedoitWolf &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> mahalanobis(const Input &X, const Keywords &keywords = Keywords()) {
@@ -3544,6 +3617,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// error_norm(X): one number.
     /// Keywords (by name): norm (str, default 'frobenius'): 'frobenius' or 'spectral'.; scaling (bool, default True): Divide the squared norm by the number of features.; squared (bool, default True): Return the squared norm (else its square root)..
     double error_norm(const Input &X, const Keywords &keywords = Keywords()) {
@@ -3618,17 +3692,20 @@ public:
     /// A model of a state the core made for the caller (clone<OAS>(), mojolearn::load<OAS>), of this class.
     explicit OAS(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     OAS &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> mahalanobis(const Input &X, const Keywords &keywords = Keywords()) {
@@ -3638,6 +3715,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// error_norm(X): one number.
     /// Keywords (by name): norm (str, default 'frobenius'): 'frobenius' or 'spectral'.; scaling (bool, default True): Divide the squared norm by the number of features.; squared (bool, default True): Return the squared norm (else its square root)..
     double error_norm(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4203,12 +4281,14 @@ public:
     /// A model of a state the core made for the caller (clone<CSP>(), mojolearn::load<CSP>), of this class.
     explicit CSP(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     CSP &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4218,12 +4298,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,q] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4317,12 +4399,14 @@ public:
     /// A model of a state the core made for the caller (clone<SPoC>(), mojolearn::load<SPoC>), of this class.
     explicit SPoC(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SPoC &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4332,12 +4416,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,q] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4418,12 +4504,14 @@ public:
     /// A model of a state the core made for the caller (clone<Xdawn>(), mojolearn::load<Xdawn>), of this class.
     explicit Xdawn(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     Xdawn &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,q] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4433,6 +4521,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,q], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -4557,12 +4646,14 @@ public:
     /// A model of a state the core made for the caller (clone<DARTRegressor>(), mojolearn::load<DARTRegressor>), of this class.
     explicit DARTRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     DARTRegressor &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4572,6 +4663,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -4689,12 +4781,14 @@ public:
     /// A model of a state the core made for the caller (clone<DARTClassifier>(), mojolearn::load<DARTClassifier>), of this class.
     explicit DARTClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     DARTClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4708,6 +4802,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4717,6 +4812,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4726,6 +4822,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -4811,12 +4908,14 @@ public:
     /// A model of a state the core made for the caller (clone<PCA>(), mojolearn::load<PCA>), of this class.
     explicit PCA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PCA &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4826,12 +4925,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4937,12 +5038,14 @@ public:
     /// A model of a state the core made for the caller (clone<TruncatedSVD>(), mojolearn::load<TruncatedSVD>), of this class.
     explicit TruncatedSVD(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     TruncatedSVD &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -4952,12 +5055,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5059,12 +5164,14 @@ public:
     /// A model of a state the core made for the caller (clone<KernelDensity>(), mojolearn::load<KernelDensity>), of this class.
     explicit KernelDensity(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     KernelDensity &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5074,6 +5181,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
@@ -5147,18 +5255,21 @@ public:
     /// A model of a state the core made for the caller (clone<DBSCAN>(), mojolearn::load<DBSCAN>), of this class.
     explicit DBSCAN(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     DBSCAN &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y, sample_weight): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5246,12 +5357,14 @@ public:
     /// A model of a state the core made for the caller (clone<LinearDiscriminantAnalysis>(), mojolearn::load<LinearDiscriminantAnalysis>), of this class.
     explicit LinearDiscriminantAnalysis(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     LinearDiscriminantAnalysis &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5265,6 +5378,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5274,6 +5388,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5283,6 +5398,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_joint_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_joint_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5292,6 +5408,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5301,6 +5418,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5310,12 +5428,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -5428,12 +5548,14 @@ public:
     /// A model of a state the core made for the caller (clone<QuadraticDiscriminantAnalysis>(), mojolearn::load<QuadraticDiscriminantAnalysis>), of this class.
     explicit QuadraticDiscriminantAnalysis(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     QuadraticDiscriminantAnalysis &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5447,6 +5569,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5456,6 +5579,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5465,6 +5589,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_joint_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_joint_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5474,6 +5599,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5483,6 +5609,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -5583,12 +5710,14 @@ public:
     /// A model of a state the core made for the caller (clone<BaggingClassifier>(), mojolearn::load<BaggingClassifier>), of this class.
     explicit BaggingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     BaggingClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5602,6 +5731,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5611,6 +5741,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -5708,12 +5839,14 @@ public:
     /// A model of a state the core made for the caller (clone<BaggingRegressor>(), mojolearn::load<BaggingRegressor>), of this class.
     explicit BaggingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     BaggingRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5723,6 +5856,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -5795,12 +5929,14 @@ public:
     /// A model of a state the core made for the caller (clone<AdaBoostClassifier>(), mojolearn::load<AdaBoostClassifier>), of this class.
     explicit AdaBoostClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     AdaBoostClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5810,6 +5946,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5819,6 +5956,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5832,6 +5970,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -5909,12 +6048,14 @@ public:
     /// A model of a state the core made for the caller (clone<AdaBoostRegressor>(), mojolearn::load<AdaBoostRegressor>), of this class.
     explicit AdaBoostRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     AdaBoostRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -5924,6 +6065,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -6006,6 +6148,7 @@ public:
     /// A model of a state the core made for the caller (clone<GridSearchCV>(), mojolearn::load<GridSearchCV>), of this class.
     explicit GridSearchCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): groups (array or list of numbers or None, default None): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)..
     GridSearchCV &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -6013,6 +6156,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6022,6 +6166,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6031,6 +6176,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6040,6 +6186,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6049,6 +6196,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -6126,6 +6274,7 @@ public:
     /// A model of a state the core made for the caller (clone<RandomizedSearchCV>(), mojolearn::load<RandomizedSearchCV>), of this class.
     explicit RandomizedSearchCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): groups (array or list of numbers or None, default None): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)..
     RandomizedSearchCV &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -6133,6 +6282,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6142,6 +6292,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6151,6 +6302,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6160,6 +6312,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6169,6 +6322,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -6225,6 +6379,7 @@ public:
     /// A model of a state the core made for the caller (clone<RFE>(), mojolearn::load<RFE>), of this class.
     explicit RFE(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// `keywords` may hold fit keywords of the estimator given as estimator (Python's **fit_params): the core forwards them and refuses an unknown name in that estimator's words.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     /// Keywords (by name): feature_importances (bool, default False): A forest estimator's request to compute ``feature_importances_`` in the final fit..
@@ -6233,6 +6388,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6242,6 +6398,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6251,6 +6408,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6260,11 +6418,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6274,6 +6434,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -6395,12 +6556,14 @@ public:
     /// A model of a state the core made for the caller (clone<IterativeImputer>(), mojolearn::load<IterativeImputer>), of this class.
     explicit IterativeImputer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     IterativeImputer &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6415,6 +6578,7 @@ public:
         return call_names(input_features, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -6490,12 +6654,14 @@ public:
     /// A model of a state the core made for the caller (clone<VotingClassifier>(), mojolearn::load<VotingClassifier>), of this class.
     explicit VotingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     VotingClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6509,6 +6675,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6518,11 +6685,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F64 [n,m] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6532,6 +6701,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -6600,12 +6770,14 @@ public:
     /// A model of a state the core made for the caller (clone<VotingRegressor>(), mojolearn::load<VotingRegressor>), of this class.
     explicit VotingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     VotingRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6615,11 +6787,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F64 [n,m] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6629,6 +6803,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted).
     template <class T = double>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -6699,12 +6874,14 @@ public:
     /// A model of a state the core made for the caller (clone<StackingClassifier>(), mojolearn::load<StackingClassifier>), of this class.
     explicit StackingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     StackingClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I64 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6718,6 +6895,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6727,11 +6905,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F64 [n,m] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6746,6 +6926,7 @@ public:
         return call_names(input_features, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -6815,12 +6996,14 @@ public:
     /// A model of a state the core made for the caller (clone<StackingRegressor>(), mojolearn::load<StackingRegressor>), of this class.
     explicit StackingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     StackingRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6830,11 +7013,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F64 [n,m] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6849,6 +7034,7 @@ public:
         return call_names(input_features, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted).
     template <class T = double>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -6905,12 +7091,14 @@ public:
     /// A model of a state the core made for the caller (clone<OneVsRestClassifier>(), mojolearn::load<OneVsRestClassifier>), of this class.
     explicit OneVsRestClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     OneVsRestClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6924,6 +7112,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -6933,6 +7122,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -6995,12 +7185,14 @@ public:
     /// A model of a state the core made for the caller (clone<CalibratedClassifierCV>(), mojolearn::load<CalibratedClassifierCV>), of this class.
     explicit CalibratedClassifierCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     CalibratedClassifierCV &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7014,6 +7206,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7023,6 +7216,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -7076,12 +7270,14 @@ public:
     /// A model of a state the core made for the caller (clone<MultiOutputRegressor>(), mojolearn::load<MultiOutputRegressor>), of this class.
     explicit MultiOutputRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     MultiOutputRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7091,6 +7287,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -7140,12 +7337,14 @@ public:
     /// A model of a state the core made for the caller (clone<MultiOutputClassifier>(), mojolearn::load<MultiOutputClassifier>), of this class.
     explicit MultiOutputClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     MultiOutputClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int64_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7155,6 +7354,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7164,6 +7364,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -7440,6 +7641,7 @@ public:
     /// A model of a state the core made for the caller (clone<ImportedTreeModel>(), mojolearn::load<ImportedTreeModel>), of this class.
     explicit ImportedTreeModel(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): output_margin (bool, default False): Return the raw margins.; pred_leaf (bool, default False): Return each row's leaf index in every tree.; iteration_range (tuple of numbers or list of numbers or None, default None): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration.; raw_score (bool, default False): LightGBM's word for output_margin.; start_iteration (int, default 0): LightGBM's first iteration to use.; num_iteration (int or None, default None): Iterations to use; None, or 0 or less, uses every remaining one.; missing (float, default nan): An XGBoost model's extra missing value (NaN is always missing).; pred_contribs (bool, default False): Return the exact TreeSHAP contributions (the bias last).; pred_interactions (bool, default False): Return the SHAP interaction values.; approx_contribs (bool, default False): Must be False.; pred_contrib (bool, default False): LightGBM's contributions layout.; validate_features (bool, default True): Require exactly n_features_in_ columns.; strict_shape (bool, default False): Always one column per output.; training (bool, default False): Must be False..
     template <class T = float>
@@ -7573,12 +7775,14 @@ public:
     /// A model of a state the core made for the caller (clone<ExtraTreesClassifier>(), mojolearn::load<ExtraTreesClassifier>), of this class.
     explicit ExtraTreesClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     ExtraTreesClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7592,6 +7796,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7601,11 +7806,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7615,6 +7822,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7624,6 +7832,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_with_leaves(X): answers, every output by name, in the outputs' order (Outputs: prediction F32, leaves I32).
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -7738,12 +7947,14 @@ public:
     /// A model of a state the core made for the caller (clone<ExtraTreesRegressor>(), mojolearn::load<ExtraTreesRegressor>), of this class.
     explicit ExtraTreesRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     ExtraTreesRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7753,11 +7964,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7767,6 +7980,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -7776,6 +7990,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_with_leaves(X): answers, every output by name, in the outputs' order (Outputs: prediction F32, leaves I32).
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -7928,6 +8143,7 @@ public:
     /// A model of a state the core made for the caller (clone<InverseRealSHT>(), mojolearn::load<InverseRealSHT>), of this class.
     explicit InverseRealSHT(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// __call__(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): pairs (bool, default False): Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64..
     template <class T = float>
@@ -8096,6 +8312,7 @@ public:
     /// A model of a state the core made for the caller (clone<InverseRealVectorSHT>(), mojolearn::load<InverseRealVectorSHT>), of this class.
     explicit InverseRealVectorSHT(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// __call__(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): pairs (bool, default False): Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64..
     template <class T = float>
@@ -9149,6 +9366,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// forecast(X): F32 [t,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): steps (int, required): Number of steps to forecast..
     template <class T = float>
@@ -9632,6 +9850,7 @@ public:
     /// A model of a state the core made for the caller (clone<RandomForestClassifier>(), mojolearn::load<RandomForestClassifier>), of this class.
     explicit RandomForestClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): feature_importances (bool, default False): Also compute `feature_importances_` during this fit..
     RandomForestClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -9639,6 +9858,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -9652,6 +9872,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -9661,11 +9882,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
@@ -9675,6 +9898,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -9684,6 +9908,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_with_leaves(X): answers, every output by name, in the outputs' order (Outputs: prediction F32, leaves I32).
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -9821,6 +10046,7 @@ public:
     /// A model of a state the core made for the caller (clone<RandomForestRegressor>(), mojolearn::load<RandomForestRegressor>), of this class.
     explicit RandomForestRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     /// Keywords (by name): feature_importances (bool, default False): Also compute `feature_importances_` during this fit..
     RandomForestRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -9828,6 +10054,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -9837,11 +10064,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
@@ -9851,6 +10080,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -9860,6 +10090,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_with_leaves(X): answers, every output by name, in the outputs' order (Outputs: prediction F32, leaves I32).
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -10077,6 +10308,7 @@ public:
     /// A model of a state the core made for the caller (clone<GradientBoosting>(), mojolearn::load<GradientBoosting>), of this class.
     explicit GradientBoosting(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight, eval_set, group_id, subgroup_id, pairs, pairs_weight, eval_set, group_id, subgroup_id, pairs, pairs_weight): fits the model in place and returns it.
     /// Keywords (by name): eval_set (tuple of numbers or list of numbers or None, default None): Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model.; group_id (array or list of numbers or None, default None): One query id per row (integers or strings); rows of a query are consecutive.; subgroup_id (array or list of numbers or None, default None): Not read by any loss; refused by name.; pairs (array or list of numbers or None, default None): PairLogit only: integer row-index pairs [winner, loser], each inside one group; requires group_id.; pairs_weight (array or list of numbers or None, default None): One weight per pair, default 1.0.; eval_at (int or None, default None): For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30)..
     GradientBoosting &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &eval_set = Value(), const Value &group_id = Value(), const Value &subgroup_id = Value(), const Value &pairs = Value(), const Value &pairs_weight = Value(), const Keywords &keywords = Keywords()) {
@@ -10084,6 +10316,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10093,6 +10326,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10102,6 +10336,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_classes(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int64_t>
     Matrix<T> predict_classes(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10313,6 +10548,7 @@ public:
     /// A model of a state the core made for the caller (clone<GradientBoostingClassifier>(), mojolearn::load<GradientBoostingClassifier>), of this class.
     explicit GradientBoostingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight, eval_set, eval_set): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): eval_set (tuple of numbers or list of numbers or None, default None): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels..
     GradientBoostingClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &eval_set = Value(), const Keywords &keywords = Keywords()) {
@@ -10320,6 +10556,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10333,6 +10570,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10342,6 +10580,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10351,6 +10590,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -10552,6 +10792,7 @@ public:
     /// A model of a state the core made for the caller (clone<GradientBoostingRegressor>(), mojolearn::load<GradientBoostingRegressor>), of this class.
     explicit GradientBoostingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight, eval_set, eval_set): fits the model in place and returns it.
     /// Keywords (by name): eval_set (tuple of numbers or list of numbers or None, default None): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model..
     GradientBoostingRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &eval_set = Value(), const Keywords &keywords = Keywords()) {
@@ -10559,6 +10800,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10568,6 +10810,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -10657,6 +10900,7 @@ public:
     /// A model of a state the core made for the caller (clone<OrderedRMSE>(), mojolearn::load<OrderedRMSE>), of this class.
     explicit OrderedRMSE(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     /// Keywords (by name): permutation (array or list of numbers or None, required): The row order of the ordered boosting: one row id per training row, each row once..
     OrderedRMSE &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -10664,6 +10908,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10673,6 +10918,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10682,6 +10928,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_classes(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int64_t>
     Matrix<T> predict_classes(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10788,12 +11035,14 @@ public:
     /// A model of a state the core made for the caller (clone<ExperimentalTwoLevelFeatureFreq>(), mojolearn::load<ExperimentalTwoLevelFeatureFreq>), of this class.
     explicit ExperimentalTwoLevelFeatureFreq(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     ExperimentalTwoLevelFeatureFreq &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10803,6 +11052,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10812,6 +11062,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_classes(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int64_t>
     Matrix<T> predict_classes(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10935,6 +11186,7 @@ public:
         return HostGBDT(detail::made_by_name("HostGBDT.from_file", keywords));
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -10944,6 +11196,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -11038,12 +11291,14 @@ public:
     /// A model of a state the core made for the caller (clone<VariogramModel>(), mojolearn::load<VariogramModel>), of this class.
     explicit VariogramModel(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     VariogramModel &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// variogram(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> variogram(const Input &X, const Keywords &keywords = Keywords()) {
@@ -11053,6 +11308,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// covariance(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> covariance(const Input &X, const Keywords &keywords = Keywords()) {
@@ -11174,6 +11430,7 @@ public:
     /// A model of a state the core made for the caller (clone<SimpleKriging>(), mojolearn::load<SimpleKriging>), of this class.
     explicit SimpleKriging(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SimpleKriging &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
@@ -11309,6 +11566,7 @@ public:
     /// A model of a state the core made for the caller (clone<OrdinaryKriging>(), mojolearn::load<OrdinaryKriging>), of this class.
     explicit OrdinaryKriging(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     OrdinaryKriging &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
@@ -11459,6 +11717,7 @@ public:
     /// A model of a state the core made for the caller (clone<UniversalKriging>(), mojolearn::load<UniversalKriging>), of this class.
     explicit UniversalKriging(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     UniversalKriging &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
@@ -11600,6 +11859,7 @@ public:
     /// A model of a state the core made for the caller (clone<OrdinaryKriging3D>(), mojolearn::load<OrdinaryKriging3D>), of this class.
     explicit OrdinaryKriging3D(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     OrdinaryKriging3D &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
@@ -11711,12 +11971,14 @@ public:
     /// A model of a state the core made for the caller (clone<GaussianProcessRegressor>(), mojolearn::load<GaussianProcessRegressor>), of this class.
     explicit GaussianProcessRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     GaussianProcessRegressor &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -11726,16 +11988,19 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_std(X): two outputs by name (Outputs): std (F32 [n]), sized by the core for the call, and mean (F32 [n]), written straight into the arrays returned.
     Outputs predict_std(const Input &X, const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT_STD, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), keywords, "std", MOJOLEARN_DTYPE_F32, "mean", MOJOLEARN_DTYPE_F32, true);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cov(X): two outputs by name (Outputs): cov (F32 [n,n]), sized by the core for the call, and mean (F32 [n]), written straight into the arrays returned.
     Outputs predict_cov(const Input &X, const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "cov", MOJOLEARN_DTYPE_F32, "mean", MOJOLEARN_DTYPE_F32, false);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// sample_y(X): F32 [n,s] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): n_samples (int, default 1): Number of joint draws.; random_state (int, default 0): Seed of the draws, an int in [0, 2**64)..
     template <class T = float>
@@ -11749,6 +12014,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"theta", &theta}, {"eval_gradient", &eval_gradient}, {"clone_kernel", &clone_kernel}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -11862,12 +12128,14 @@ public:
     /// A model of a state the core made for the caller (clone<GaussianProcessClassifier>(), mojolearn::load<GaussianProcessClassifier>), of this class.
     explicit GaussianProcessClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     GaussianProcessClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -11881,6 +12149,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -11890,6 +12159,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// latent_mean_and_variance(X): two outputs by name (Outputs): mean (F32 [n]), sized by the core for the call, and var (F32 [n]), written straight into the arrays returned.
     Outputs latent_mean_and_variance(const Input &X, const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), keywords, "mean", MOJOLEARN_DTYPE_F32, "var", MOJOLEARN_DTYPE_F32, true);
@@ -11901,6 +12171,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"theta", &theta}, {"eval_gradient", &eval_gradient}, {"clone_kernel", &clone_kernel}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -12420,6 +12691,7 @@ public:
     /// A model of a state the core made for the caller (clone<PageRank>(), mojolearn::load<PageRank>), of this class.
     explicit PageRank(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PageRank &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
@@ -12487,12 +12759,14 @@ public:
     /// A model of a state the core made for the caller (clone<Louvain>(), mojolearn::load<Louvain>), of this class.
     explicit Louvain(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Louvain &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -12572,12 +12846,14 @@ public:
     /// A model of a state the core made for the caller (clone<Leiden>(), mojolearn::load<Leiden>), of this class.
     explicit Leiden(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Leiden &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -12639,6 +12915,7 @@ public:
     /// A model of a state the core made for the caller (clone<PAGA>(), mojolearn::load<PAGA>), of this class.
     explicit PAGA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PAGA &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
@@ -12747,12 +13024,14 @@ public:
     /// A model of a state the core made for the caller (clone<PhenoGraph>(), mojolearn::load<PhenoGraph>), of this class.
     explicit PhenoGraph(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PhenoGraph &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -12838,24 +13117,28 @@ public:
     /// A model of a state the core made for the caller (clone<HDBSCAN>(), mojolearn::load<HDBSCAN>), of this class.
     explicit HDBSCAN(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     HDBSCAN &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// approximate_predict(X): two outputs by name (Outputs): labels (I32 [n]), sized by the core for the call, and probabilities (F32 [n]), written straight into the arrays returned.
     /// Keywords (by name): device (str or None, default None): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side..
     Outputs approximate_predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), keywords, "labels", MOJOLEARN_DTYPE_I32, "probabilities", MOJOLEARN_DTYPE_F32, true);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// membership_vector(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): batch_size (int, default 4096): Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive.; device (str or None, default None): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side..
     template <class T = float>
@@ -12958,18 +13241,21 @@ public:
     /// A model of a state the core made for the caller (clone<AgglomerativeClustering>(), mojolearn::load<AgglomerativeClustering>), of this class.
     explicit AgglomerativeClustering(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     AgglomerativeClustering &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13074,12 +13360,14 @@ public:
     /// A model of a state the core made for the caller (clone<IsolationForest>(), mojolearn::load<IsolationForest>), of this class.
     explicit IsolationForest(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     IsolationForest &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13089,6 +13377,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13098,6 +13387,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13107,6 +13397,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -13179,12 +13470,14 @@ public:
     /// A model of a state the core made for the caller (clone<Nystroem>(), mojolearn::load<Nystroem>), of this class.
     explicit Nystroem(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Nystroem &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,q] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13194,6 +13487,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,q], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -13272,12 +13566,14 @@ public:
     /// A model of a state the core made for the caller (clone<RBFSampler>(), mojolearn::load<RBFSampler>), of this class.
     explicit RBFSampler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     RBFSampler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,q] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13287,6 +13583,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,q], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -13362,12 +13659,14 @@ public:
     /// A model of a state the core made for the caller (clone<KernelRidge>(), mojolearn::load<KernelRidge>), of this class.
     explicit KernelRidge(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     KernelRidge &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13377,6 +13676,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -13479,12 +13779,14 @@ public:
     /// A model of a state the core made for the caller (clone<SVC>(), mojolearn::load<SVC>), of this class.
     explicit SVC(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     SVC &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13494,6 +13796,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13507,6 +13810,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13516,6 +13820,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13525,6 +13830,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -13641,12 +13947,14 @@ public:
     /// A model of a state the core made for the caller (clone<SVR>(), mojolearn::load<SVR>), of this class.
     explicit SVR(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     SVR &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13656,6 +13964,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -13758,12 +14067,14 @@ public:
     /// A model of a state the core made for the caller (clone<KMeans>(), mojolearn::load<KMeans>), of this class.
     explicit KMeans(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     KMeans &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13773,12 +14084,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y, sample_weight): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13788,12 +14101,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), sample_weight, keywords);
@@ -13869,12 +14184,14 @@ public:
     /// A model of a state the core made for the caller (clone<LinearRegression>(), mojolearn::load<LinearRegression>), of this class.
     explicit LinearRegression(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     LinearRegression &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13884,6 +14201,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -13949,12 +14267,14 @@ public:
     /// A model of a state the core made for the caller (clone<Ridge>(), mojolearn::load<Ridge>), of this class.
     explicit Ridge(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     Ridge &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -13964,6 +14284,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -14058,12 +14379,14 @@ public:
     /// A model of a state the core made for the caller (clone<LinearSVC>(), mojolearn::load<LinearSVC>), of this class.
     explicit LinearSVC(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     LinearSVC &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -14073,6 +14396,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -14086,6 +14410,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -14190,12 +14515,14 @@ public:
     /// A model of a state the core made for the caller (clone<LinearSVR>(), mojolearn::load<LinearSVR>), of this class.
     explicit LinearSVR(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     LinearSVR &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -14205,6 +14532,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -14516,27 +14844,32 @@ public:
         return SmallByteLanguageModelTrainer(detail::made_by_name("SmallByteLanguageModelTrainer.from_checkpoint_bytes", keywords));
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// train_step(X): answers, every output by name, in the outputs' order (Outputs: loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32).
     Outputs train_step(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// train_steps(X): answers, every output by name, in the outputs' order (Outputs: losses F32, loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32).
     Outputs train_steps(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// evaluate(X): one number.
     double evaluate(const Input &X, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 3, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// logits(X): answers, every output by name, in the outputs' order (Outputs: logits F32).
     /// Keywords (by name): lengths (list of numbers or None, default None): Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0..
     Outputs logits(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// next_bytes(X): answers, every output by name, in the outputs' order (Outputs: next I64).
     /// Keywords (by name): lengths (list of numbers or None, default None): Ragged row lengths, as for logits..
     Outputs next_bytes(const Input &X, const Keywords &keywords = Keywords()) {
@@ -14688,27 +15021,32 @@ public:
     /// A model of a state the core made for the caller (clone<LanguageModelTrainer>(), mojolearn::load<LanguageModelTrainer>), of this class.
     explicit LanguageModelTrainer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// train_step(X): answers, every output by name, in the outputs' order (Outputs: loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32).
     Outputs train_step(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// train_steps(X): answers, every output by name, in the outputs' order (Outputs: losses F32, loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32).
     Outputs train_steps(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// evaluate(X): one number.
     double evaluate(const Input &X, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 3, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// logits(X): answers, every output by name, in the outputs' order (Outputs: logits F32).
     /// Keywords (by name): lengths (list of numbers or None, default None): Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0..
     Outputs logits(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// next_bytes(X): answers, every output by name, in the outputs' order (Outputs: next I64).
     /// Keywords (by name): lengths (list of numbers or None, default None): Ragged row lengths, as for logits..
     Outputs next_bytes(const Input &X, const Keywords &keywords = Keywords()) {
@@ -14847,24 +15185,28 @@ public:
         return LanguageModelInference(detail::made_by_name("LanguageModelInference.from_checkpoint", keywords));
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// logits(X): answers, every output by name, in the outputs' order (Outputs: logits F32).
     /// Keywords (by name): lengths (list of numbers or None, default None): Ragged row lengths: padding positions get +0.0.; threaded (bool or None, default None): Override the instance setting.; threads (int or None, default None): Override the instance setting..
     Outputs logits(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 20, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// loss_bits(X): answers, every output by name, in the outputs' order (Outputs: bits I64).
     /// Keywords (by name): threaded (bool or None, default None): Override the instance setting.; threads (int or None, default None): Override the instance setting..
     Outputs loss_bits(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 21, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// loss(X): one number.
     /// Keywords (by name): threaded (bool or None, default None): Override the instance setting.; threads (int or None, default None): Override the instance setting..
     double loss(const Input &X, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 22, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// next_bytes(X): answers, every output by name, in the outputs' order (Outputs: next I64).
     /// Keywords (by name): lengths (list of numbers or None, default None): Ragged row lengths, as for logits.; threaded (bool or None, default None): Override the instance setting.; threads (int or None, default None): Override the instance setting..
     Outputs next_bytes(const Input &X, const Keywords &keywords = Keywords()) {
@@ -16694,12 +17036,14 @@ public:
     /// A model of a state the core made for the caller (clone<LogisticRegression>(), mojolearn::load<LogisticRegression>), of this class.
     explicit LogisticRegression(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     LogisticRegression &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -16709,6 +17053,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I64 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -16722,6 +17067,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -16731,6 +17077,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -16740,6 +17087,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -16845,12 +17193,14 @@ public:
     /// A model of a state the core made for the caller (clone<QNRegressor>(), mojolearn::load<QNRegressor>), of this class.
     explicit QNRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     QNRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -16860,6 +17210,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -16989,18 +17340,21 @@ public:
     /// A model of a state the core made for the caller (clone<UMAP>(), mojolearn::load<UMAP>), of this class.
     explicit UMAP(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     UMAP &fit(const Input &X = Input(), const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X = Input(), const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -17838,18 +18192,21 @@ public:
     /// A model of a state the core made for the caller (clone<GaussianMixture>(), mojolearn::load<GaussianMixture>), of this class.
     explicit GaussianMixture(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     GaussianMixture &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -17859,6 +18216,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -17868,6 +18226,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -17877,16 +18236,19 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// bic(X): one number.
     double bic(const Input &X, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 71, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// aic(X): one number.
     double aic(const Input &X, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 72, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
@@ -18038,18 +18400,21 @@ public:
     /// A model of a state the core made for the caller (clone<MLPRegressor>(), mojolearn::load<MLPRegressor>), of this class.
     explicit MLPRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     MLPRegressor &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y): one more batch over the fitted state; returns the model.
     MLPRegressor &partial_fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18059,6 +18424,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -18210,18 +18576,21 @@ public:
     /// A model of a state the core made for the caller (clone<MLPClassifier>(), mojolearn::load<MLPClassifier>), of this class.
     explicit MLPClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     MLPClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, classes): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     MLPClassifier &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}});
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18235,6 +18604,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18244,6 +18614,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -18336,18 +18707,21 @@ public:
     /// A model of a state the core made for the caller (clone<GaussianNB>(), mojolearn::load<GaussianNB>), of this class.
     explicit GaussianNB(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     GaussianNB &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, classes, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     GaussianNB &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}});
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18361,6 +18735,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18370,6 +18745,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18379,6 +18755,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_joint_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_joint_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18388,6 +18765,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -18470,18 +18848,21 @@ public:
     /// A model of a state the core made for the caller (clone<MultinomialNB>(), mojolearn::load<MultinomialNB>), of this class.
     explicit MultinomialNB(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     MultinomialNB &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, classes, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     MultinomialNB &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}});
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18495,6 +18876,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18504,6 +18886,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18513,6 +18896,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_joint_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_joint_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18522,6 +18906,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -18604,18 +18989,21 @@ public:
     /// A model of a state the core made for the caller (clone<BernoulliNB>(), mojolearn::load<BernoulliNB>), of this class.
     explicit BernoulliNB(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     BernoulliNB &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, classes, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     BernoulliNB &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}});
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18629,6 +19017,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18638,6 +19027,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18647,6 +19037,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_joint_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_joint_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18656,6 +19047,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -18738,18 +19130,21 @@ public:
     /// A model of a state the core made for the caller (clone<ComplementNB>(), mojolearn::load<ComplementNB>), of this class.
     explicit ComplementNB(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     ComplementNB &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, classes, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     ComplementNB &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}});
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18763,6 +19158,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18772,6 +19168,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18781,6 +19178,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_joint_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_joint_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18790,6 +19188,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -18872,18 +19271,21 @@ public:
     /// A model of a state the core made for the caller (clone<CategoricalNB>(), mojolearn::load<CategoricalNB>), of this class.
     explicit CategoricalNB(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     CategoricalNB &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, classes, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     CategoricalNB &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}});
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18897,6 +19299,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18906,6 +19309,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18915,6 +19319,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_joint_log_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_joint_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -18924,6 +19329,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -19013,24 +19419,28 @@ public:
     /// A model of a state the core made for the caller (clone<NearestNeighbors>(), mojolearn::load<NearestNeighbors>), of this class.
     explicit NearestNeighbors(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     NearestNeighbors &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// kneighbors(X, n_neighbors, return_distance, n_neighbors, return_distance): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I64 [n,k]), written straight into the arrays returned.
     /// Keywords (by name): n_neighbors (int or None, default None): Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`.; return_distance (bool, default True): Return the distances as well as the indices..
     Outputs kneighbors(const Input &X, const Value &n_neighbors = Value(), const Value &return_distance = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I64, true, {{"n_neighbors", &n_neighbors}, {"return_distance", &return_distance}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors(X, radius, return_distance, sort_results, radius, return_distance, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I64, distances F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`. Must be positive and finite.; return_distance (bool, default True): Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it.; sort_results (bool, default False): Sort each row by increasing distance (ties by the lower index)..
     Outputs radius_neighbors(const Input &X = Input(), const Value &radius = Value(), const Value &return_distance = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"radius", &radius}, {"return_distance", &return_distance}, {"sort_results", &sort_results}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors_graph(X, radius, mode, sort_results, radius, mode, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I32, data F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`.; mode (str, default 'connectivity'): 'connectivity' stores 1.0 for every neighbor, 'distance' its distance.; sort_results (bool, default False): Store each row's entries by increasing distance..
     Outputs radius_neighbors_graph(const Input &X = Input(), const Value &radius = Value(), const Value &mode = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
@@ -19105,12 +19515,14 @@ public:
     /// A model of a state the core made for the caller (clone<KNeighborsClassifier>(), mojolearn::load<KNeighborsClassifier>), of this class.
     explicit KNeighborsClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     KNeighborsClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -19124,6 +19536,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -19133,23 +19546,27 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// kneighbors(X, n_neighbors, return_distance, n_neighbors, return_distance): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I64 [n,k]), written straight into the arrays returned.
     /// Keywords (by name): n_neighbors (int or None, default None): Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`.; return_distance (bool, default True): Return the distances as well as the indices..
     Outputs kneighbors(const Input &X, const Value &n_neighbors = Value(), const Value &return_distance = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I64, true, {{"n_neighbors", &n_neighbors}, {"return_distance", &return_distance}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors(X, radius, return_distance, sort_results, radius, return_distance, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I64, distances F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`. Must be positive and finite.; return_distance (bool, default True): Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it.; sort_results (bool, default False): Sort each row by increasing distance (ties by the lower index)..
     Outputs radius_neighbors(const Input &X = Input(), const Value &radius = Value(), const Value &return_distance = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"radius", &radius}, {"return_distance", &return_distance}, {"sort_results", &sort_results}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors_graph(X, radius, mode, sort_results, radius, mode, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I32, data F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`.; mode (str, default 'connectivity'): 'connectivity' stores 1.0 for every neighbor, 'distance' its distance.; sort_results (bool, default False): Store each row's entries by increasing distance..
     Outputs radius_neighbors_graph(const Input &X = Input(), const Value &radius = Value(), const Value &mode = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
@@ -19231,12 +19648,14 @@ public:
     /// A model of a state the core made for the caller (clone<KNeighborsRegressor>(), mojolearn::load<KNeighborsRegressor>), of this class.
     explicit KNeighborsRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     KNeighborsRegressor &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -19246,23 +19665,27 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// kneighbors(X, n_neighbors, return_distance, n_neighbors, return_distance): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I64 [n,k]), written straight into the arrays returned.
     /// Keywords (by name): n_neighbors (int or None, default None): Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`.; return_distance (bool, default True): Return the distances as well as the indices..
     Outputs kneighbors(const Input &X, const Value &n_neighbors = Value(), const Value &return_distance = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I64, true, {{"n_neighbors", &n_neighbors}, {"return_distance", &return_distance}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors(X, radius, return_distance, sort_results, radius, return_distance, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I64, distances F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`. Must be positive and finite.; return_distance (bool, default True): Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it.; sort_results (bool, default False): Sort each row by increasing distance (ties by the lower index)..
     Outputs radius_neighbors(const Input &X = Input(), const Value &radius = Value(), const Value &return_distance = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"radius", &radius}, {"return_distance", &return_distance}, {"sort_results", &sort_results}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors_graph(X, radius, mode, sort_results, radius, mode, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I32, data F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`.; mode (str, default 'connectivity'): 'connectivity' stores 1.0 for every neighbor, 'distance' its distance.; sort_results (bool, default False): Store each row's entries by increasing distance..
     Outputs radius_neighbors_graph(const Input &X = Input(), const Value &radius = Value(), const Value &mode = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
@@ -19328,12 +19751,14 @@ public:
     /// A model of a state the core made for the caller (clone<RadiusNeighbors>(), mojolearn::load<RadiusNeighbors>), of this class.
     explicit RadiusNeighbors(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     RadiusNeighbors &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors(X, radius, return_distance, sort_results, radius, return_distance, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I64, distances F32).
     /// Keywords (by name): radius (float or None, default None): Search radius for this call; None uses the constructor's `radius`. Must be positive and finite.; return_distance (bool, default True): Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it.; sort_results (bool, default False): Sort each row by increasing distance..
     Outputs radius_neighbors(const Input &X = Input(), const Value &radius = Value(), const Value &return_distance = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
@@ -19409,12 +19834,14 @@ public:
     /// A model of a state the core made for the caller (clone<RadiusNeighborsClassifier>(), mojolearn::load<RadiusNeighborsClassifier>), of this class.
     explicit RadiusNeighborsClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     RadiusNeighborsClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -19428,6 +19855,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -19437,17 +19865,20 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors(X, radius, return_distance, sort_results, radius, return_distance, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I64, distances F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`.; return_distance (bool, default True): Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it.; sort_results (bool, default False): Sort each row by increasing distance (ties by the lower index)..
     Outputs radius_neighbors(const Input &X = Input(), const Value &radius = Value(), const Value &return_distance = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"radius", &radius}, {"return_distance", &return_distance}, {"sort_results", &sort_results}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors_graph(X, radius, mode, sort_results, radius, mode, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I32, data F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`.; mode (str, default 'connectivity'): 'connectivity' stores 1.0 for every neighbor, 'distance' its distance.; sort_results (bool, default False): Store each row's entries by increasing distance..
     Outputs radius_neighbors_graph(const Input &X = Input(), const Value &radius = Value(), const Value &mode = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
@@ -19538,12 +19969,14 @@ public:
     /// A model of a state the core made for the caller (clone<RadiusNeighborsRegressor>(), mojolearn::load<RadiusNeighborsRegressor>), of this class.
     explicit RadiusNeighborsRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     RadiusNeighborsRegressor &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -19553,17 +19986,20 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors(X, radius, return_distance, sort_results, radius, return_distance, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I64, distances F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`.; return_distance (bool, default True): Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it.; sort_results (bool, default False): Sort each row by increasing distance (ties by the lower index)..
     Outputs radius_neighbors(const Input &X = Input(), const Value &radius = Value(), const Value &return_distance = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"radius", &radius}, {"return_distance", &return_distance}, {"sort_results", &sort_results}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// radius_neighbors_graph(X, radius, mode, sort_results, radius, mode, sort_results): answers, every output by name, in the outputs' order (Outputs: indptr I32, indices I32, data F32).
     /// Keywords (by name): radius (float or None, default None): Search radius; None uses the constructor's `radius`.; mode (str, default 'connectivity'): 'connectivity' stores 1.0 for every neighbor, 'distance' its distance.; sort_results (bool, default False): Store each row's entries by increasing distance..
     Outputs radius_neighbors_graph(const Input &X = Input(), const Value &radius = Value(), const Value &mode = Value(), const Value &sort_results = Value(), const Keywords &keywords = Keywords()) {
@@ -19636,17 +20072,20 @@ public:
     /// A model of a state the core made for the caller (clone<IVFIndex>(), mojolearn::load<IVFIndex>), of this class.
     explicit IVFIndex(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     IVFIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// extend(X, y): one more batch over the fitted state; returns the model.
     IVFIndex &extend(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT);
@@ -19857,6 +20296,7 @@ public:
         return NonlinearMixedEffects(detail::made_by_name("NonlinearMixedEffects.from_nmtran", keywords));
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     /// Keywords (by name): AMT (array or None, default None): Dose amounts, one per record.; EVID (array or None, default None): Event types: 0 observation (unless MDV is 1), 1 dose, 2 other event, 3 reset, 4 reset and dose; absent, a record with AMT > 0 is a dose.; MDV (array or None, default None): Missing dependent variable flags (1: the record is not an observation).; RATE (array or None, default None): Infusion rates: > 0 makes a dose an infusion of duration AMT / RATE.; CMT (array or None, default None): The compartment each dose enters.; SS (array or None, default None): Steady state: 1 (or 2, without reset) gives the steady state of doses every II.; II (array or None, default None): Interdose intervals.; ADDL (array or None, default None): Additional doses, every II.; COV (array or None, default None): Covariates, one row per record (n_records x n_covariates; a vector is one covariate)..
     NonlinearMixedEffects &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -19864,6 +20304,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): AMT (array or None, default None): Dose amounts, one per record.; EVID (array or None, default None): Event types, as fit's.; MDV (array or None, default None): Missing dependent variable flags.; RATE (array or None, default None): Infusion rates.; CMT (array or None, default None): Dose compartments.; SS (array or None, default None): Steady-state flags.; II (array or None, default None): Interdose intervals.; ADDL (array or None, default None): Additional doses.; COV (array or None, default None): Covariates, one row per record.; kind (str, default 'ipred'): 'ipred' (each fitted subject's empirical Bayes estimates; a subject not in the fit gets eta = 0) or 'pred' (the population prediction)..
     template <class T = float>
@@ -19874,6 +20315,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// simulate(X): F32 [r,n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): AMT (array or None, default None): Dose amounts, one per record.; EVID (array or None, default None): Event types, as fit's.; MDV (array or None, default None): Missing dependent variable flags.; RATE (array or None, default None): Infusion rates.; CMT (array or None, default None): Dose compartments.; SS (array or None, default None): Steady-state flags.; II (array or None, default None): Interdose intervals.; ADDL (array or None, default None): Additional doses.; COV (array or None, default None): Covariates, one row per record.; seed (int, default 0): Seed of the random effects and residuals.; n_replicates (int or None, default None): Replicates of the whole data set drawn at once (NONMEM's $SIMULATION NSUBPROBLEMS); None: one..
     template <class T = float>
@@ -20127,6 +20569,7 @@ public:
     /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
     Mamba1Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba1Block", params.pack(), weights, Input()) {}
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): state (estimator or None, default None): None runs a self-contained prefill from a zero state; a Mamba1State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged, right-padded batch; padding outputs are exactly +0.0. Not with state..
     template <class T = float>
@@ -20134,6 +20577,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"state", &state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): state (estimator, required): The state, updated in place..
     template <class T = float>
@@ -20141,6 +20585,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"state", &state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, norm.weight F32, in_proj.weight F32, conv1d.weight F32, conv1d.bias F32, x_proj.weight F32, dt_proj.weight F32, dt_proj.bias F32, A_log F32, D F32, out_proj.weight F32).
     Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
@@ -20227,6 +20672,7 @@ public:
     /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
     Mamba2Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba2Block", params.pack(), weights, Input()) {}
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): state (estimator or None, default None): None: a self-contained prefill; a Mamba2State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
     template <class T = float>
@@ -20234,6 +20680,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"state", &state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): state (estimator, required): The state, updated in place..
     template <class T = float>
@@ -20241,6 +20688,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"state", &state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, block_norm.weight F32, in_proj.weight F32, conv1d.weight F32, conv1d.bias F32, dt_bias F32, A_log F32, D F32, norm.weight F32, out_proj.weight F32).
     Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
@@ -20322,6 +20770,7 @@ public:
     /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
     Mamba3Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba3Block", params.pack(), weights, Input()) {}
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): state (estimator or None, default None): None: a self-contained prefill; a Mamba3State is read and updated in place.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
     template <class T = float>
@@ -20329,6 +20778,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"state", &state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): state (estimator, required): The state, updated in place..
     template <class T = float>
@@ -20336,6 +20786,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"state", &state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, block_norm.weight F32, in_proj.weight F32, dt_bias F32, B_norm.weight F32, C_norm.weight F32, B_bias F32, C_bias F32, D F32, out_proj.weight F32).
     Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
@@ -20488,6 +20939,7 @@ public:
     /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
     TransformerBlock(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("TransformerBlock", params.pack(), weights, Input()) {}
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): state (estimator or None, default None): None: a fresh prefill; a TransformerState's cache is read and updated.; lengths (list of numbers or tuple of numbers or None, default None): B lengths in [1, L] for a ragged batch. Not with state..
     template <class T = float>
@@ -20495,6 +20947,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"state", &state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): state (estimator, required): The state, updated in place..
     template <class T = float>
@@ -20502,6 +20955,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"state", &state}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// backward(X, y): answers, every output by name, in the outputs' order (Outputs: x F32, input_layernorm.weight F32, post_attention_layernorm.weight F32, q_proj.weight F32, k_proj.weight F32, v_proj.weight F32, o_proj.weight F32, gate_proj.weight F32, up_proj.weight F32, down_proj.weight F32).
     Outputs backward(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords);
@@ -20585,6 +21039,7 @@ public:
     /// A model of a state the core made for the caller (clone<Mamba1DecodeSession>(), mojolearn::load<Mamba1DecodeSession>), of this class.
     explicit Mamba1DecodeSession(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
@@ -20594,6 +21049,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decode(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decode(const Input &X, const Keywords &keywords = Keywords()) {
@@ -20645,6 +21101,7 @@ public:
     /// A model of a state the core made for the caller (clone<Mamba2DecodeSession>(), mojolearn::load<Mamba2DecodeSession>), of this class.
     explicit Mamba2DecodeSession(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
@@ -20654,6 +21111,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decode(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decode(const Input &X, const Keywords &keywords = Keywords()) {
@@ -20705,6 +21163,7 @@ public:
     /// A model of a state the core made for the caller (clone<Mamba3DecodeSession>(), mojolearn::load<Mamba3DecodeSession>), of this class.
     explicit Mamba3DecodeSession(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
@@ -20714,6 +21173,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decode(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decode(const Input &X, const Keywords &keywords = Keywords()) {
@@ -20765,6 +21225,7 @@ public:
     /// A model of a state the core made for the caller (clone<TransformerDecodeSession>(), mojolearn::load<TransformerDecodeSession>), of this class.
     explicit TransformerDecodeSession(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// step(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> step(const Input &X, const Keywords &keywords = Keywords()) {
@@ -20774,6 +21235,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decode(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decode(const Input &X, const Keywords &keywords = Keywords()) {
@@ -20783,6 +21245,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// forward(X): F32 [n,t,f] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
@@ -22921,12 +23384,14 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"shape", &shape}, {"fan_in", &fan_in}, {"fan_out", &fan_out}, {"gain", &gain}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// dropout(X, p, offset, stream, p, offset, stream): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64, seed I64, stream I64, offset I64, p F64, scale F64).
     /// Keywords (by name): p (float, required): Drop probability in [0, 1).; offset (int, default 0): Element index of x[0] within the stream.; stream (int or None, default None): Stream id; None takes the next one..
     Outputs dropout(const Input &X, const Value &p = Value(), const Value &offset = Value(), const Value &stream = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"p", &p}, {"offset", &offset}, {"stream", &stream}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// dropout_backward(X, key, key): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
     /// Keywords (by name): key (dict, required): The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}..
     Outputs dropout_backward(const Input &X, const Value &key = Value(), const Keywords &keywords = Keywords()) {
@@ -23319,6 +23784,7 @@ public:
     /// A model of a state the core made for the caller (clone<MoEBlock>(), mojolearn::load<MoEBlock>), of this class.
     explicit MoEBlock(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// forward(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
@@ -23866,6 +24332,7 @@ public:
     /// A model of a state the core made for the caller (clone<LayerNorm>(), mojolearn::load<LayerNorm>), of this class.
     explicit LayerNorm(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// forward(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> forward(const Input &X, const Keywords &keywords = Keywords()) {
@@ -23875,6 +24342,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// __call__(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> operator()(const Input &X, const Keywords &keywords = Keywords()) {
@@ -23884,6 +24352,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// backward(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> backward(const Input &X, const Keywords &keywords = Keywords()) {
@@ -26951,12 +27420,14 @@ public:
     explicit SCVI(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     // LEFT: SCVI.load: cpp_template: constructor SCVI.load 'load' meets the runtime Model's member load of the same C++ name in class SCVI
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, batch, labels, batch, labels): fits the model in place and returns it.
     SCVI &fit(const Input &X, const Value &batch = Value(), const Value &labels = Value(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, 0, {{"batch", &batch}, {"labels", &labels}});
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, batch, labels, batch, labels): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Value &batch = Value(), const Value &labels = Value(), const Keywords &keywords = Keywords()) {
@@ -27170,6 +27641,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 107, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     /// Keywords (by name): epochs (int, default 10): Passes over the training data.; batch_size (int or None, default None): Samples per optimizer step (None: 32, or the earlier fit's with resume).; shuffle (bool or None, default None): Shuffle every epoch (None: True, or the earlier fit's with resume).; seed (int, default 0): The seed of the initial weights, the shuffles and dropout.; resume (bool, default False): Continue the earlier fit (its parameters, optimizer state and schedule position).; restore_best_weights (bool, default False): Keep the parameters of the best validation epoch (needs validation_data).; source (estimator or None, default None): A BatchSource streaming the training data (X and y None).; steps (int or None, default None): With source: train at most this many batches in this call.; y_ndim (int or None, default None): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.; devices (int or list of numbers or None, default None): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way).; logical_shards (int or None, default None): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.; checkpoint_every (int or None, default None): Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch.; checkpoint_path (str or None, default None): The checkpoint file each period replaces (with checkpoint_every)..
     Sequential &fit(const Input &X = Input(), const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -27177,12 +27649,14 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): dtype (str, default 'float32'): 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype..
     AnyArray predict(const Input &X, const Value &lengths = Value(), const Value &dtype = Value(), const Value &graph = Value(), const Keywords &keywords = Keywords()) {
         return call_rows_any(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}, {"dtype", &dtype}, {"graph", &graph}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): dtype (str, default 'float32'): 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype..
     AnyArray predict_proba(const Input &X, const Value &lengths = Value(), const Value &dtype = Value(), const Value &graph = Value(), const Keywords &keywords = Keywords()) {
@@ -29968,6 +30442,7 @@ public:
     /// A model of a state the core made for the caller (clone<ParallelForestPredictor>(), mojolearn::load<ParallelForestPredictor>), of this class.
     explicit ParallelForestPredictor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -29977,6 +30452,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -30038,6 +30514,7 @@ public:
     /// A model of a state the core made for the caller (clone<ParallelQueries>(), mojolearn::load<ParallelQueries>), of this class.
     explicit ParallelQueries(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// query(X): answers, every output by name, in the outputs' order (Outputs: distances F32, indices I64, indptr I32, values F64).
     /// Keywords (by name): method (str or None, default None): 'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples'; None: the first method the estimator supports in that order.; n_neighbors (int or None, default None): kneighbors' number of neighbors; None uses the estimator's.; return_distance (bool, default True): kneighbors and radius_neighbors: also return the distances.; radius (float or None, default None): radius_neighbors' search radius; None uses the estimator's.; sort_results (bool, default False): radius_neighbors: sort each row by increasing distance..
     Outputs query(const Input &X = Input(), const Keywords &keywords = Keywords()) {
@@ -30093,12 +30570,14 @@ public:
     /// A model of a state the core made for the caller (clone<ReferenceShardedNeighbors>(), mojolearn::load<ReferenceShardedNeighbors>), of this class.
     explicit ReferenceShardedNeighbors(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// kneighbors(X, n_neighbors, return_distance, n_neighbors, return_distance): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I64 [n,k]), written straight into the arrays returned.
     /// Keywords (by name): n_neighbors (int or None, default None): Number of neighbors; None uses the estimator's n_neighbors.; return_distance (bool, default True): Also return the distances..
     Outputs kneighbors(const Input &X, const Value &n_neighbors = Value(), const Value &return_distance = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I64, true, {{"n_neighbors", &n_neighbors}, {"return_distance", &return_distance}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -30108,6 +30587,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -30158,6 +30638,7 @@ public:
         return DistributedIVFIndex(detail::made_by_name("DistributedIVFIndex.from_index", keywords));
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// search(X): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I64 [n,k]), written straight into the arrays returned.
     Outputs search(const Input &X, const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I64, true);
@@ -30236,6 +30717,7 @@ public:
 
     // LEFT: PLSRegression.fit: cpp_template: fit's positional argument Y has no C++ form
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
@@ -30247,11 +30729,13 @@ public:
 
     // LEFT: PLSRegression.inverse_transform: cpp_template: inverse_transform's positional argument Y has no C++ form
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): runs the fit and answers, every output by name, in the outputs' order (Outputs: x_scores F32, y_scores F32).
     Outputs fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
@@ -30366,12 +30850,14 @@ public:
     /// A model of a state the core made for the caller (clone<PLSCanonical>(), mojolearn::load<PLSCanonical>), of this class.
     explicit PLSCanonical(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PLSCanonical &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
@@ -30383,11 +30869,13 @@ public:
 
     // LEFT: PLSCanonical.inverse_transform: cpp_template: inverse_transform's positional argument Y has no C++ form
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): runs the fit and answers, every output by name, in the outputs' order (Outputs: x_scores F32, y_scores F32).
     Outputs fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
@@ -30491,12 +30979,14 @@ public:
     /// A model of a state the core made for the caller (clone<CCA>(), mojolearn::load<CCA>), of this class.
     explicit CCA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     CCA &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
@@ -30508,11 +30998,13 @@ public:
 
     // LEFT: CCA.inverse_transform: cpp_template: inverse_transform's positional argument Y has no C++ form
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): runs the fit and answers, every output by name, in the outputs' order (Outputs: x_scores F32, y_scores F32).
     Outputs fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
@@ -30616,12 +31108,14 @@ public:
     /// A model of a state the core made for the caller (clone<RobustScaler>(), mojolearn::load<RobustScaler>), of this class.
     explicit RobustScaler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     RobustScaler &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -30631,6 +31125,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -30698,12 +31193,14 @@ public:
     /// A model of a state the core made for the caller (clone<MaxAbsScaler>(), mojolearn::load<MaxAbsScaler>), of this class.
     explicit MaxAbsScaler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     MaxAbsScaler &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -30713,6 +31210,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -30783,12 +31281,14 @@ public:
     /// A model of a state the core made for the caller (clone<Binarizer>(), mojolearn::load<Binarizer>), of this class.
     explicit Binarizer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Binarizer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool or None, default None): Accepted for scikit-learn compatibility; transform always returns a new array..
     template <class T = float>
@@ -30796,6 +31296,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"copy", &copy}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -30855,12 +31356,14 @@ public:
     /// A model of a state the core made for the caller (clone<Normalizer>(), mojolearn::load<Normalizer>), of this class.
     explicit Normalizer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Normalizer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool or None, default None): Accepted for scikit-learn compatibility; transform always returns a new array..
     template <class T = float>
@@ -30868,6 +31371,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"copy", &copy}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -30933,12 +31437,14 @@ public:
     /// A model of a state the core made for the caller (clone<PolynomialFeatures>(), mojolearn::load<PolynomialFeatures>), of this class.
     explicit PolynomialFeatures(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PolynomialFeatures &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,p] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -30948,6 +31454,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,p], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -31026,12 +31533,14 @@ public:
     /// A model of a state the core made for the caller (clone<QuantileTransformer>(), mojolearn::load<QuantileTransformer>), of this class.
     explicit QuantileTransformer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     QuantileTransformer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31041,12 +31550,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31123,12 +31634,14 @@ public:
     /// A model of a state the core made for the caller (clone<PowerTransformer>(), mojolearn::load<PowerTransformer>), of this class.
     explicit PowerTransformer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PowerTransformer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31138,12 +31651,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31222,12 +31737,14 @@ public:
     /// A model of a state the core made for the caller (clone<SimpleImputer>(), mojolearn::load<SimpleImputer>), of this class.
     explicit SimpleImputer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SimpleImputer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31237,6 +31754,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -31315,12 +31833,14 @@ public:
     /// A model of a state the core made for the caller (clone<KBinsDiscretizer>(), mojolearn::load<KBinsDiscretizer>), of this class.
     explicit KBinsDiscretizer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     KBinsDiscretizer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31330,12 +31850,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31423,12 +31945,14 @@ public:
     /// A model of a state the core made for the caller (clone<SplineTransformer>(), mojolearn::load<SplineTransformer>), of this class.
     explicit SplineTransformer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     SplineTransformer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,p] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31438,6 +31962,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n,p], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -31518,12 +32043,14 @@ public:
     /// A model of a state the core made for the caller (clone<OrdinalEncoder>(), mojolearn::load<OrdinalEncoder>), of this class.
     explicit OrdinalEncoder(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     OrdinalEncoder &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31533,12 +32060,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31622,12 +32151,14 @@ public:
     /// A model of a state the core made for the caller (clone<OneHotEncoder>(), mojolearn::load<OneHotEncoder>), of this class.
     explicit OneHotEncoder(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     OneHotEncoder &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31637,12 +32168,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31724,12 +32257,14 @@ public:
     /// A model of a state the core made for the caller (clone<TargetEncoder>(), mojolearn::load<TargetEncoder>), of this class.
     explicit TargetEncoder(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     TargetEncoder &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31739,6 +32274,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -31812,6 +32348,7 @@ public:
     /// A model of a state the core made for the caller (clone<Log1pTransformer>(), mojolearn::load<Log1pTransformer>), of this class.
     explicit Log1pTransformer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Log1pTransformer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
@@ -31823,6 +32360,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, -1}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31837,6 +32375,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -31898,6 +32437,7 @@ public:
     /// A model of a state the core made for the caller (clone<ArcsinhTransformer>(), mojolearn::load<ArcsinhTransformer>), of this class.
     explicit ArcsinhTransformer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     ArcsinhTransformer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
@@ -31909,6 +32449,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, -1}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -31923,6 +32464,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -31934,6 +32476,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -32007,6 +32550,7 @@ public:
     /// A model of a state the core made for the caller (clone<TotalCountNormalizer>(), mojolearn::load<TotalCountNormalizer>), of this class.
     explicit TotalCountNormalizer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     TotalCountNormalizer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
@@ -32018,6 +32562,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, -1}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -32032,6 +32577,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -32103,6 +32649,7 @@ public:
     /// A model of a state the core made for the caller (clone<ClippedStandardScaler>(), mojolearn::load<ClippedStandardScaler>), of this class.
     explicit ClippedStandardScaler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     ClippedStandardScaler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
@@ -32114,6 +32661,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, -1}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -32128,6 +32676,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -32205,12 +32754,14 @@ public:
     /// A model of a state the core made for the caller (clone<RegressOut>(), mojolearn::load<RegressOut>), of this class.
     explicit RegressOut(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     RegressOut &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X, y): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -32220,6 +32771,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords, y);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -32316,12 +32868,14 @@ public:
     /// A model of a state the core made for the caller (clone<HighlyVariableGenes>(), mojolearn::load<HighlyVariableGenes>), of this class.
     explicit HighlyVariableGenes(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     HighlyVariableGenes &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -32336,6 +32890,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -32532,6 +33087,7 @@ public:
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): labels [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): threshold (float or None, default None): Values above this are the positive class; None is halfway between neg_label and pos_label..
     template <class T = double>
@@ -32591,12 +33147,14 @@ public:
     /// A model of a state the core made for the caller (clone<MultiLabelBinarizer>(), mojolearn::load<MultiLabelBinarizer>), of this class.
     explicit MultiLabelBinarizer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     MultiLabelBinarizer &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X, y): I32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -32606,12 +33164,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords, y);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (I32 [n,k], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = std::int32_t>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): answers, every output by name, in the outputs' order (Outputs: labels I32, counts I64).
     Outputs inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -32687,12 +33247,14 @@ public:
     /// A model of a state the core made for the caller (clone<Scrublet>(), mojolearn::load<Scrublet>), of this class.
     explicit Scrublet(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Scrublet &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -33044,12 +33606,14 @@ public:
     /// A model of a state the core made for the caller (clone<StandardScaler>(), mojolearn::load<StandardScaler>), of this class.
     explicit StandardScaler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     StandardScaler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool or None, default None): None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer..
     template <class T = float>
@@ -33057,12 +33621,14 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"copy", &copy}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool or None, default None): None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer..
     template <class T = float>
@@ -33070,6 +33636,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"copy", &copy}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
     StandardScaler &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
@@ -33147,12 +33714,14 @@ public:
     /// A model of a state the core made for the caller (clone<MinMaxScaler>(), mojolearn::load<MinMaxScaler>), of this class.
     explicit MinMaxScaler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     MinMaxScaler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -33162,12 +33731,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -33177,6 +33748,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y): one more batch over the fitted state; returns the model.
     MinMaxScaler &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT);
@@ -33362,12 +33934,14 @@ public:
     /// A model of a state the core made for the caller (clone<VarianceThreshold>(), mojolearn::load<VarianceThreshold>), of this class.
     explicit VarianceThreshold(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     VarianceThreshold &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -33377,6 +33951,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -33446,12 +34021,14 @@ public:
     /// A model of a state the core made for the caller (clone<SelectKBest>(), mojolearn::load<SelectKBest>), of this class.
     explicit SelectKBest(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SelectKBest &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -33461,6 +34038,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -33567,6 +34145,7 @@ public:
     /// A model of a state the core made for the caller (clone<CategoricalHMM>(), mojolearn::load<CategoricalHMM>), of this class.
     explicit CategoricalHMM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, lengths, lengths): fits the model in place and returns it.
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; they must sum to n_samples. None means X is one sequence..
     CategoricalHMM &fit(const Input &X, const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
@@ -33574,18 +34153,21 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, lengths, lengths): one number.
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence..
     double score(const Input &X, const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X, lengths, lengths): answers, every output by name, in the outputs' order (Outputs: log_prob F64, posteriors F64).
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence..
     Outputs score_samples(const Input &X, const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence..
     template <class T = double>
@@ -33593,6 +34175,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence..
     template <class T = std::int64_t>
@@ -33600,6 +34183,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decode(X, lengths, algorithm, lengths, algorithm): answers, every output by name, in the outputs' order (Outputs: log_prob F64, state_sequence I64).
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence.; algorithm (str or None, default None): 'viterbi' or 'map'; None uses the model's algorithm..
     Outputs decode(const Input &X, const Value &lengths = Value(), const Value &algorithm = Value(), const Keywords &keywords = Keywords()) {
@@ -33727,6 +34311,7 @@ public:
     /// A model of a state the core made for the caller (clone<GaussianHMM>(), mojolearn::load<GaussianHMM>), of this class.
     explicit GaussianHMM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, lengths, lengths): fits the model in place and returns it.
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; they must sum to n_samples. None means X is one sequence..
     GaussianHMM &fit(const Input &X, const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
@@ -33734,18 +34319,21 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, lengths, lengths): one number.
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence..
     double score(const Input &X, const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X, lengths, lengths): answers, every output by name, in the outputs' order (Outputs: log_prob F64, posteriors F64).
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence..
     Outputs score_samples(const Input &X, const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence..
     template <class T = double>
@@ -33753,6 +34341,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence..
     template <class T = std::int64_t>
@@ -33760,6 +34349,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decode(X, lengths, algorithm, lengths, algorithm): answers, every output by name, in the outputs' order (Outputs: log_prob F64, state_sequence I64).
     /// Keywords (by name): lengths (list of numbers or None, default None): Length of each sequence in X; None means one sequence.; algorithm (str or None, default None): 'viterbi' or 'map'; None uses the model's algorithm..
     Outputs decode(const Input &X, const Value &lengths = Value(), const Value &algorithm = Value(), const Keywords &keywords = Keywords()) {
@@ -33873,6 +34463,7 @@ public:
     /// A model of a state the core made for the caller (clone<ParticleFilter>(), mojolearn::load<ParticleFilter>), of this class.
     explicit ParticleFilter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter(X, y): fits the model in place and returns it.
     ParticleFilter &filter(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
@@ -34253,6 +34844,7 @@ public:
     /// A model of a state the core made for the caller (clone<LSTMRegressor>(), mojolearn::load<LSTMRegressor>), of this class.
     explicit LSTMRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best, X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best): fits the model in place and returns it.
     /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
     LSTMRegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Value &validation_data = Value(), const Value &restore_best = Value(), const Keywords &keywords = Keywords()) {
@@ -34260,6 +34852,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, lengths, sample_weight, h_0, c_0, X, y, lengths, sample_weight, h_0, c_0): one more batch over the fitted state; returns the model.
     /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
     LSTMRegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -34267,6 +34860,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = float>
@@ -34274,12 +34868,14 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight, lengths, lengths): one number.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// hidden_sequence(X, lengths, h_0, c_0, lengths, h_0, c_0): answers, every output by name, in the outputs' order (Outputs: hidden F32).
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
     Outputs hidden_sequence(const Input &X, const Value &lengths = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -34432,6 +35028,7 @@ public:
     /// A model of a state the core made for the caller (clone<LSTMClassifier>(), mojolearn::load<LSTMClassifier>), of this class.
     explicit LSTMClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best, X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
     LSTMClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Value &validation_data = Value(), const Value &restore_best = Value(), const Keywords &keywords = Keywords()) {
@@ -34439,6 +35036,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, lengths, sample_weight, h_0, c_0, X, y, lengths, sample_weight, h_0, c_0): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
     LSTMClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -34446,6 +35044,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = double>
@@ -34458,6 +35057,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords, {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = float>
@@ -34465,12 +35065,14 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight, lengths, lengths): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// hidden_sequence(X, lengths, h_0, c_0, lengths, h_0, c_0): answers, every output by name, in the outputs' order (Outputs: hidden F32).
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
     Outputs hidden_sequence(const Input &X, const Value &lengths = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -34627,6 +35229,7 @@ public:
     /// A model of a state the core made for the caller (clone<GRURegressor>(), mojolearn::load<GRURegressor>), of this class.
     explicit GRURegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best, X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best): fits the model in place and returns it.
     /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
     GRURegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Value &validation_data = Value(), const Value &restore_best = Value(), const Keywords &keywords = Keywords()) {
@@ -34634,6 +35237,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, lengths, sample_weight, h_0, c_0, X, y, lengths, sample_weight, h_0, c_0): one more batch over the fitted state; returns the model.
     /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
     GRURegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -34641,6 +35245,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = float>
@@ -34648,12 +35253,14 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight, lengths, lengths): one number.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// hidden_sequence(X, lengths, h_0, c_0, lengths, h_0, c_0): answers, every output by name, in the outputs' order (Outputs: hidden F32).
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
     Outputs hidden_sequence(const Input &X, const Value &lengths = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -34806,6 +35413,7 @@ public:
     /// A model of a state the core made for the caller (clone<GRUClassifier>(), mojolearn::load<GRUClassifier>), of this class.
     explicit GRUClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best, X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
     GRUClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Value &validation_data = Value(), const Value &restore_best = Value(), const Keywords &keywords = Keywords()) {
@@ -34813,6 +35421,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, lengths, sample_weight, h_0, c_0, X, y, lengths, sample_weight, h_0, c_0): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
     GRUClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -34820,6 +35429,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = double>
@@ -34832,6 +35442,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords, {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = float>
@@ -34839,12 +35450,14 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight, lengths, lengths): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// hidden_sequence(X, lengths, h_0, c_0, lengths, h_0, c_0): answers, every output by name, in the outputs' order (Outputs: hidden F32).
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
     Outputs hidden_sequence(const Input &X, const Value &lengths = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -35001,6 +35614,7 @@ public:
     /// A model of a state the core made for the caller (clone<RNNRegressor>(), mojolearn::load<RNNRegressor>), of this class.
     explicit RNNRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best, X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best): fits the model in place and returns it.
     /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
     RNNRegressor &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Value &validation_data = Value(), const Value &restore_best = Value(), const Keywords &keywords = Keywords()) {
@@ -35008,6 +35622,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, lengths, sample_weight, h_0, c_0, X, y, lengths, sample_weight, h_0, c_0): one more batch over the fitted state; returns the model.
     /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
     RNNRegressor &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -35015,6 +35630,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = float>
@@ -35022,12 +35638,14 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight, lengths, lengths): one number.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// hidden_sequence(X, lengths, h_0, c_0, lengths, h_0, c_0): answers, every output by name, in the outputs' order (Outputs: hidden F32).
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
     Outputs hidden_sequence(const Input &X, const Value &lengths = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -35180,6 +35798,7 @@ public:
     /// A model of a state the core made for the caller (clone<RNNClassifier>(), mojolearn::load<RNNClassifier>), of this class.
     explicit RNNClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best, X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): restore_best (bool, default True): With validation, end on the best epoch's parameters.; source (estimator or None, default None): Train from a sealed BatchSource instead of X and y..
     RNNClassifier &fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Value &validation_data = Value(), const Value &restore_best = Value(), const Keywords &keywords = Keywords()) {
@@ -35187,6 +35806,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, lengths, sample_weight, h_0, c_0, X, y, lengths, sample_weight, h_0, c_0): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): source (estimator or None, default None): Train from a sealed BatchSource instead of X and y.; steps (int or None, default None): With source, the number of batches this call trains..
     RNNClassifier &partial_fit(const Input &X = Input(), const Input &y = Input(), const Input &sample_weight = Input(), const Value &X_ = Value(), const Value &y_ = Value(), const Value &lengths = Value(), const Value &sample_weight_ = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -35194,6 +35814,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = double>
@@ -35206,6 +35827,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords, {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps.; h_0 (array or None, default None): Initial hidden state.; c_0 (array or None, default None): Initial cell state (LSTM)..
     template <class T = float>
@@ -35213,12 +35835,14 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"lengths", &lengths}, {"h_0", &h_0}, {"c_0", &c_0}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight, lengths, lengths): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps..
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &lengths = Value(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X3 | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords, {{"lengths", &lengths}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// hidden_sequence(X, lengths, h_0, c_0, lengths, h_0, c_0): answers, every output by name, in the outputs' order (Outputs: hidden F32).
     /// Keywords (by name): lengths (array or None, default None): Each sequence's number of valid steps; past it a sequence repeats its last valid state.; h_0 (array or None, default None): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).; c_0 (array or None, default None): Initial cell state (LSTM)..
     Outputs hidden_sequence(const Input &X, const Value &lengths = Value(), const Value &h_0 = Value(), const Value &c_0 = Value(), const Keywords &keywords = Keywords()) {
@@ -35369,12 +35993,14 @@ public:
     /// A model of a state the core made for the caller (clone<SGDClassifier>(), mojolearn::load<SGDClassifier>), of this class.
     explicit SGDClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     SGDClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35384,6 +36010,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35397,6 +36024,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35406,6 +36034,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -35532,12 +36161,14 @@ public:
     /// A model of a state the core made for the caller (clone<SGDRegressor>(), mojolearn::load<SGDRegressor>), of this class.
     explicit SGDRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     SGDRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35547,6 +36178,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -35663,12 +36295,14 @@ public:
     /// A model of a state the core made for the caller (clone<Perceptron>(), mojolearn::load<Perceptron>), of this class.
     explicit Perceptron(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     Perceptron &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35678,6 +36312,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35691,6 +36326,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -35808,12 +36444,14 @@ public:
     /// A model of a state the core made for the caller (clone<PassiveAggressiveClassifier>(), mojolearn::load<PassiveAggressiveClassifier>), of this class.
     explicit PassiveAggressiveClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     PassiveAggressiveClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35823,6 +36461,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35836,6 +36475,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -35950,12 +36590,14 @@ public:
     /// A model of a state the core made for the caller (clone<PassiveAggressiveRegressor>(), mojolearn::load<PassiveAggressiveRegressor>), of this class.
     explicit PassiveAggressiveRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PassiveAggressiveRegressor &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -35965,6 +36607,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -36066,12 +36709,14 @@ public:
     /// A model of a state the core made for the caller (clone<SGDOneClassSVM>(), mojolearn::load<SGDOneClassSVM>), of this class.
     explicit SGDOneClassSVM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     SGDOneClassSVM &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -36081,6 +36726,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -36090,6 +36736,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -36171,6 +36818,7 @@ public:
     /// A model of a state the core made for the caller (clone<Pelt>(), mojolearn::load<Pelt>), of this class.
     explicit Pelt(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X): fits the model in place and returns it.
     Pelt &fit(const Input &X, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
@@ -36183,6 +36831,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"pen", &pen}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, pen, pen): runs the fit and answers, every output by name, in the outputs' order (Outputs: breakpoints I64).
     /// Keywords (by name): pen (float, required): The penalty of each change point (ruptures' pen)..
     Outputs fit_predict(const Input &X, const Value &pen = Value(), const Keywords &keywords = Keywords()) {
@@ -36344,18 +36993,21 @@ public:
     /// A model of a state the core made for the caller (clone<SpectralClustering>(), mojolearn::load<SpectralClustering>), of this class.
     explicit SpectralClustering(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SpectralClustering &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -36446,12 +37098,14 @@ public:
     /// A model of a state the core made for the caller (clone<SpectralEmbedding>(), mojolearn::load<SpectralEmbedding>), of this class.
     explicit SpectralEmbedding(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SpectralEmbedding &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -36514,12 +37168,14 @@ public:
     /// A model of a state the core made for the caller (clone<DiffusionMap>(), mojolearn::load<DiffusionMap>), of this class.
     explicit DiffusionMap(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     DiffusionMap &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -36588,12 +37244,14 @@ public:
     /// A model of a state the core made for the caller (clone<KFold>(), mojolearn::load<KFold>), of this class.
     explicit KFold(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels of the rows (read by the group splitters only)..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels (read by the group-out splitters only)..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -36645,12 +37303,14 @@ public:
     /// A model of a state the core made for the caller (clone<StratifiedKFold>(), mojolearn::load<StratifiedKFold>), of this class.
     explicit StratifiedKFold(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -36702,12 +37362,14 @@ public:
     /// A model of a state the core made for the caller (clone<GroupKFold>(), mojolearn::load<GroupKFold>), of this class.
     explicit GroupKFold(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels of the rows (required)..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -36759,12 +37421,14 @@ public:
     /// A model of a state the core made for the caller (clone<StratifiedGroupKFold>(), mojolearn::load<StratifiedGroupKFold>), of this class.
     explicit StratifiedGroupKFold(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels of the rows (required)..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -36819,12 +37483,14 @@ public:
     /// A model of a state the core made for the caller (clone<TimeSeriesSplit>(), mojolearn::load<TimeSeriesSplit>), of this class.
     explicit TimeSeriesSplit(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -36867,12 +37533,14 @@ public:
     /// A model of a state the core made for the caller (clone<LeaveOneOut>(), mojolearn::load<LeaveOneOut>), of this class.
     explicit LeaveOneOut(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -36918,12 +37586,14 @@ public:
     /// A model of a state the core made for the caller (clone<LeavePOut>(), mojolearn::load<LeavePOut>), of this class.
     explicit LeavePOut(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -36966,12 +37636,14 @@ public:
     /// A model of a state the core made for the caller (clone<LeaveOneGroupOut>(), mojolearn::load<LeaveOneGroupOut>), of this class.
     explicit LeaveOneGroupOut(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels of the rows (required)..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels of the rows (required)..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -37017,12 +37689,14 @@ public:
     /// A model of a state the core made for the caller (clone<LeavePGroupsOut>(), mojolearn::load<LeavePGroupsOut>), of this class.
     explicit LeavePGroupsOut(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels of the rows (required)..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels of the rows (required)..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -37068,12 +37742,14 @@ public:
     /// A model of a state the core made for the caller (clone<PredefinedSplit>(), mojolearn::load<PredefinedSplit>), of this class.
     explicit PredefinedSplit(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -37130,12 +37806,14 @@ public:
     /// A model of a state the core made for the caller (clone<ShuffleSplit>(), mojolearn::load<ShuffleSplit>), of this class.
     explicit ShuffleSplit(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -37190,12 +37868,14 @@ public:
     /// A model of a state the core made for the caller (clone<GroupShuffleSplit>(), mojolearn::load<GroupShuffleSplit>), of this class.
     explicit GroupShuffleSplit(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Group labels of the rows (required)..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -37250,12 +37930,14 @@ public:
     /// A model of a state the core made for the caller (clone<StratifiedShuffleSplit>(), mojolearn::load<StratifiedShuffleSplit>), of this class.
     explicit StratifiedShuffleSplit(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -37307,12 +37989,14 @@ public:
     /// A model of a state the core made for the caller (clone<RepeatedKFold>(), mojolearn::load<RepeatedKFold>), of this class.
     explicit RepeatedKFold(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -37364,12 +38048,14 @@ public:
     /// A model of a state the core made for the caller (clone<RepeatedStratifiedKFold>(), mojolearn::load<RepeatedStratifiedKFold>), of this class.
     explicit RepeatedStratifiedKFold(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -37643,21 +38329,25 @@ public:
     /// A model of a state the core made for the caller (clone<KalmanFilter>(), mojolearn::load<KalmanFilter>), of this class.
     explicit KalmanFilter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter(X): answers, every output by name, in the outputs' order (Outputs: filtered_state_means F32, filtered_state_covariances F32).
     Outputs filter(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// smooth(X): answers, every output by name, in the outputs' order (Outputs: smoothed_state_means F32, smoothed_state_covariances F32).
     Outputs smooth(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// loglikelihood(X): answers, every output by name, in the outputs' order (Outputs: loglikelihood F32).
     Outputs loglikelihood(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter_information(X, initial_information_vector, initial_information_matrix, initial_information_vector, initial_information_matrix): answers, every output by name, in the outputs' order (Outputs: information_vectors F32, information_matrices F32).
     /// Keywords (by name): initial_information_vector (array or None, default None): The information vector of the state at the first observation, (n_dim_state,).; initial_information_matrix (array or None, default None): Its information matrix; give both or neither (default: made from the initial mean and covariance)..
     Outputs filter_information(const Input &X, const Value &initial_information_vector = Value(), const Value &initial_information_matrix = Value(), const Keywords &keywords = Keywords()) {
@@ -37727,11 +38417,13 @@ public:
     /// A model of a state the core made for the caller (clone<ExtendedKalmanFilter>(), mojolearn::load<ExtendedKalmanFilter>), of this class.
     explicit ExtendedKalmanFilter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter(X): answers, every output by name, in the outputs' order (Outputs: filtered_state_means F32, filtered_state_covariances F32).
     Outputs filter(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// loglikelihood(X): answers, every output by name, in the outputs' order (Outputs: loglikelihood F32).
     Outputs loglikelihood(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -37815,11 +38507,13 @@ public:
     /// A model of a state the core made for the caller (clone<UnscentedKalmanFilter>(), mojolearn::load<UnscentedKalmanFilter>), of this class.
     explicit UnscentedKalmanFilter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter(X): answers, every output by name, in the outputs' order (Outputs: filtered_state_means F32, filtered_state_covariances F32).
     Outputs filter(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// loglikelihood(X): answers, every output by name, in the outputs' order (Outputs: loglikelihood F32).
     Outputs loglikelihood(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -38023,29 +38717,34 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X, interpolate, interpolate): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): interpolate (bool, default False): False reads the step function; True interpolates linearly..
     Outputs predict(const Input &X, const Value &interpolate = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"interpolate", &interpolate}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// survival_function_at_times(X, label, label): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): label (str or None, default None): lifelines' name of its returned Series: no effect on the returned array.; interpolate (bool, default False): False reads the step function; True interpolates linearly..
     Outputs survival_function_at_times(const Input &X, const Value &label = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"label", &label}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// cumulative_density_at_times(X, label, label): answers, every output by name, in the outputs' order (Outputs: cumulative_density F64).
     /// Keywords (by name): label (str or None, default None): No effect on the returned array.; interpolate (bool, default False): False reads the step function; True interpolates linearly..
     Outputs cumulative_density_at_times(const Input &X, const Value &label = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"label", &label}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// percentile(X): answers, every output by name, in the outputs' order (Outputs: time F64).
     Outputs percentile(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// at_risk_counts(X): answers, every output by name, in the outputs' order (Outputs: counts F64).
     Outputs at_risk_counts(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -38174,6 +38873,7 @@ public:
     /// A model of a state the core made for the caller (clone<CoxPHFitter>(), mojolearn::load<CoxPHFitter>), of this class.
     explicit CoxPHFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, event_observed, event_observed): fits the model in place and returns it.
     /// Keywords (by name): event_observed (array or None, default None): 1 when the event was observed, 0 when censored; None means every event was observed.; strata (array or None, default None): Stratum label of each subject; give strata here or to the constructor, not both.; weights (array or None, default None): Positive weight of each subject.; cluster (array or None, default None): Cluster label of each subject: the robust variance with the score residuals summed within clusters.; robust (bool, default False): Use the robust (sandwich) variance.; initial_point (array or None, default None): Starting coefficients on the standardized covariates (zeros when None).; timeline (array or None, default None): Times at which predictions are reported (sorted); None uses the unique durations.; entry (array or None, default None): Time each subject entered the study (left truncation): at risk on (entry, duration].; fit_options (dict or None, default None): step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations.; show_progress (bool, default False): Must be False; read iterations_ and converged_ after the fit.; batch_mode (bool or None, default None): Accepted for lifelines compatibility and fixed: every value gives the same fit..
     CoxPHFitter &fit(const Input &X, const Input &y, const Value &event_observed = Value(), const Keywords &keywords = Keywords()) {
@@ -38181,42 +38881,49 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_partial_hazard(X): answers, every output by name, in the outputs' order (Outputs: partial_hazard F64).
     /// Keywords (by name): strata (array or None, default None): Stratum of each row (required when fitted with strata)..
     Outputs predict_partial_hazard(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_partial_hazard(X): answers, every output by name, in the outputs' order (Outputs: log_partial_hazard F64).
     /// Keywords (by name): strata (array or None, default None): Stratum of each row..
     Outputs predict_log_partial_hazard(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cumulative_hazard(X, times, times): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (default timeline_); between the baseline's times the baseline is interpolated linearly.; strata (array or None, default None): Stratum of each row..
     Outputs predict_cumulative_hazard(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_survival_function(X, times, times): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (default timeline_).; strata (array or None, default None): Stratum of each row..
     Outputs predict_survival_function(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     /// Keywords (by name): strata (array or None, default None): Stratum of each row..
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_percentile(X, p, p): answers, every output by name, in the outputs' order (Outputs: percentile F64).
     /// Keywords (by name): p (float, default 0.5): Survival probability in [0, 1] (checked by the member: "ValueError: CoxPHFitter: p must be in [0, 1]").; strata (array or None, default None): Stratum of each row..
     Outputs predict_percentile(const Input &X, const Value &p = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"p", &p}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_expectation(X): answers, every output by name, in the outputs' order (Outputs: expectation F64).
     /// Keywords (by name): strata (array or None, default None): Stratum of each row..
     Outputs predict_expectation(const Input &X, const Keywords &keywords = Keywords()) {
@@ -38376,6 +39083,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// cumulative_density_at_times(X, label, label): answers, every output by name, in the outputs' order (Outputs: cumulative_density F64).
     /// Keywords (by name): label (str or None, default None): No effect on the returned array..
     Outputs cumulative_density_at_times(const Input &X, const Value &label = Value(), const Keywords &keywords = Keywords()) {
@@ -38473,6 +39181,7 @@ public:
     /// A model of a state the core made for the caller (clone<FineGrayFitter>(), mojolearn::load<FineGrayFitter>), of this class.
     explicit FineGrayFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, event_observed, event_of_interest, event_observed, event_of_interest): fits the model in place and returns it.
     /// Keywords (by name): event_observed (array, required): 0 for a censored subject, k > 0 for an event of cause k (whole numbers).; event_of_interest (int, required): The cause to model; it must be one of the codes in event_observed.; weights (array or None, default None): Positive weight of each subject.; robust (bool, default True): Standard errors from the sandwich estimate with each subject's rows as one cluster.; fit_options (dict or None, default None): step_size, precision, r_precision and max_steps of the iterations, as in CoxPHFitter..
     FineGrayFitter &fit(const Input &X, const Input &y, const Value &event_observed = Value(), const Value &event_of_interest = Value(), const Keywords &keywords = Keywords()) {
@@ -38480,6 +39189,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cumulative_incidence(X, times, times): answers, every output by name, in the outputs' order (Outputs: incidence F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses timeline_..
     Outputs predict_cumulative_incidence(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
@@ -38637,6 +39347,7 @@ public:
     /// A model of a state the core made for the caller (clone<CauseSpecificCoxFitter>(), mojolearn::load<CauseSpecificCoxFitter>), of this class.
     explicit CauseSpecificCoxFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, event_observed, event_observed): fits the model in place and returns it.
     /// Keywords (by name): event_observed (array, required): 0 for a censored subject, k > 0 for an event of cause k (whole numbers).; weights (array or None, default None): Positive weight of each subject.; entry (array or None, default None): Time each subject entered the study (left truncation); each before its duration.; robust (bool, default False): Use the robust (sandwich) variance in every model.; fit_options (dict or None, default None): As in CoxPHFitter.fit..
     CauseSpecificCoxFitter &fit(const Input &X, const Input &y, const Value &event_observed = Value(), const Keywords &keywords = Keywords()) {
@@ -38644,6 +39355,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cumulative_incidence(X, times, times): answers, every output by name, in the outputs' order (Outputs: incidence F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses the models' baseline times.; event_of_interest (int or None, default None): The cause to read; None reads every cause in causes_ order..
     Outputs predict_cumulative_incidence(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
@@ -38723,6 +39435,7 @@ public:
     /// A model of a state the core made for the caller (clone<WeibullAFTFitter>(), mojolearn::load<WeibullAFTFitter>), of this class.
     explicit WeibullAFTFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, event_observed, event_observed): fits the model in place and returns it.
     /// Keywords (by name): event_observed (array or None, default None): 1 when the event was observed, 0 when censored; None means every event was observed.; weights (array or None, default None): Positive weight of each subject.; ancillary (bool or None, default False): Must be False (or None): the scale parameter has an intercept only.; fit_options (dict or None, default None): precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton iterations.; initial_point (array or None, default None): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it..
     WeibullAFTFitter &fit(const Input &X = Input(), const Input &y = Input(), const Value &event_observed = Value(), const Keywords &keywords = Keywords()) {
@@ -38730,29 +39443,34 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_survival_function(X, times, times): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses timeline_..
     Outputs predict_survival_function(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cumulative_hazard(X, times, times): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read (sorted ascending in the result); None uses timeline_..
     Outputs predict_cumulative_hazard(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_percentile(X, p, p): answers, every output by name, in the outputs' order (Outputs: percentile F64).
     /// Keywords (by name): p (float, default 0.5): Survival probability in (0, 1)..
     Outputs predict_percentile(const Input &X, const Value &p = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"p", &p}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_expectation(X): answers, every output by name, in the outputs' order (Outputs: expectation F64).
     Outputs predict_expectation(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -38872,6 +39590,7 @@ public:
     /// A model of a state the core made for the caller (clone<ExponentialAFTFitter>(), mojolearn::load<ExponentialAFTFitter>), of this class.
     explicit ExponentialAFTFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, event_observed, event_observed): fits the model in place and returns it.
     /// Keywords (by name): event_observed (array or None, default None): 1 when the event was observed, 0 when censored.; weights (array or None, default None): Positive weight of each subject.; ancillary (bool or None, default False): Must be False (or None).; fit_options (dict or None, default None): precision, r_precision and max_steps of the Newton iterations.; initial_point (array or None, default None): Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it..
     ExponentialAFTFitter &fit(const Input &X = Input(), const Input &y = Input(), const Value &event_observed = Value(), const Keywords &keywords = Keywords()) {
@@ -38879,29 +39598,34 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_survival_function(X, times, times): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_survival_function(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cumulative_hazard(X, times, times): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_cumulative_hazard(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_percentile(X, p, p): answers, every output by name, in the outputs' order (Outputs: percentile F64).
     /// Keywords (by name): p (float, default 0.5): Survival probability in (0, 1)..
     Outputs predict_percentile(const Input &X, const Value &p = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"p", &p}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_expectation(X): answers, every output by name, in the outputs' order (Outputs: expectation F64).
     Outputs predict_expectation(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -39021,6 +39745,7 @@ public:
     /// A model of a state the core made for the caller (clone<LogNormalAFTFitter>(), mojolearn::load<LogNormalAFTFitter>), of this class.
     explicit LogNormalAFTFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, event_observed, event_observed): fits the model in place and returns it.
     /// Keywords (by name): event_observed (array or None, default None): 1 when the event was observed, 0 when censored.; weights (array or None, default None): Positive weight of each subject.; ancillary (bool or None, default False): Must be False (or None).; fit_options (dict or None, default None): precision, r_precision and max_steps of the Newton iterations.; initial_point (array or None, default None): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it..
     LogNormalAFTFitter &fit(const Input &X = Input(), const Input &y = Input(), const Value &event_observed = Value(), const Keywords &keywords = Keywords()) {
@@ -39028,29 +39753,34 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_survival_function(X, times, times): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_survival_function(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cumulative_hazard(X, times, times): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_cumulative_hazard(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_percentile(X, p, p): answers, every output by name, in the outputs' order (Outputs: percentile F64).
     /// Keywords (by name): p (float, default 0.5): Survival probability in (0, 1)..
     Outputs predict_percentile(const Input &X, const Value &p = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"p", &p}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_expectation(X): answers, every output by name, in the outputs' order (Outputs: expectation F64).
     Outputs predict_expectation(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -39170,6 +39900,7 @@ public:
     /// A model of a state the core made for the caller (clone<LogLogisticAFTFitter>(), mojolearn::load<LogLogisticAFTFitter>), of this class.
     explicit LogLogisticAFTFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, event_observed, event_observed): fits the model in place and returns it.
     /// Keywords (by name): event_observed (array or None, default None): 1 when the event was observed, 0 when censored.; weights (array or None, default None): Positive weight of each subject.; ancillary (bool or None, default False): Must be False (or None).; fit_options (dict or None, default None): precision, r_precision and max_steps of the Newton iterations.; initial_point (array or None, default None): Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it..
     LogLogisticAFTFitter &fit(const Input &X = Input(), const Input &y = Input(), const Value &event_observed = Value(), const Keywords &keywords = Keywords()) {
@@ -39177,29 +39908,34 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_survival_function(X, times, times): answers, every output by name, in the outputs' order (Outputs: survival F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_survival_function(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cumulative_hazard(X, times, times): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64).
     /// Keywords (by name): times (float or array or None, default None): Times to read; None uses timeline_..
     Outputs predict_cumulative_hazard(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_percentile(X, p, p): answers, every output by name, in the outputs' order (Outputs: percentile F64).
     /// Keywords (by name): p (float, default 0.5): Survival probability in (0, 1)..
     Outputs predict_percentile(const Input &X, const Value &p = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"p", &p}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_median(X): answers, every output by name, in the outputs' order (Outputs: median F64).
     Outputs predict_median(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_expectation(X): answers, every output by name, in the outputs' order (Outputs: expectation F64).
     Outputs predict_expectation(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
@@ -39337,6 +40073,7 @@ public:
     /// A model of a state the core made for the caller (clone<RandomSurvivalForest>(), mojolearn::load<RandomSurvivalForest>), of this class.
     explicit RandomSurvivalForest(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     /// Keywords (by name): numeric_mode (str or None, default None): The numeric tier; None uses this library's..
     RandomSurvivalForest &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -39344,18 +40081,21 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): answers, every output by name, in the outputs' order (Outputs: risk F32).
     /// Keywords (by name): numeric_mode (str or None, default None): The numeric tier; None uses this library's..
     Outputs predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_cumulative_hazard_function(X, return_array, return_array): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F32).
     /// Keywords (by name): return_array (bool, default True): Must be True: the functions are returned as one array.; numeric_mode (str or None, default None): The numeric tier; None uses this library's..
     Outputs predict_cumulative_hazard_function(const Input &X, const Value &return_array = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"return_array", &return_array}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_survival_function(X, return_array, return_array): answers, every output by name, in the outputs' order (Outputs: survival F32).
     /// Keywords (by name): return_array (bool, default True): Must be True.; numeric_mode (str or None, default None): The numeric tier; None uses this library's..
     Outputs predict_survival_function(const Input &X, const Value &return_array = Value(), const Keywords &keywords = Keywords()) {
@@ -39449,12 +40189,14 @@ public:
     /// A model of a state the core made for the caller (clone<DecisionTreeClassifier>(), mojolearn::load<DecisionTreeClassifier>), of this class.
     explicit DecisionTreeClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     DecisionTreeClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39468,6 +40210,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39477,11 +40220,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39491,6 +40236,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39500,6 +40246,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_with_leaves(X): answers, every output by name, in the outputs' order (Outputs: prediction F32, leaves I32).
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -39620,12 +40367,14 @@ public:
     /// A model of a state the core made for the caller (clone<DecisionTreeRegressor>(), mojolearn::load<DecisionTreeRegressor>), of this class.
     explicit DecisionTreeRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     DecisionTreeRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39635,11 +40384,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39649,6 +40400,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39658,6 +40410,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_with_leaves(X): answers, every output by name, in the outputs' order (Outputs: prediction F32, leaves I32).
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -39769,12 +40522,14 @@ public:
     /// A model of a state the core made for the caller (clone<RandomTreesEmbedding>(), mojolearn::load<RandomTreesEmbedding>), of this class.
     explicit RandomTreesEmbedding(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     RandomTreesEmbedding &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F64 [n,w] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39784,11 +40539,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): runs the fit and answers, every output by name, in the outputs' order (Outputs: embedding F64).
     Outputs fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39890,6 +40647,7 @@ public:
         return HostForest(detail::made_by_name("HostForest.from_file", keywords));
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -39899,6 +40657,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     AnyArray predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows_any(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -40002,12 +40761,14 @@ public:
     /// A model of a state the core made for the caller (clone<TSNE>(), mojolearn::load<TSNE>), of this class.
     explicit TSNE(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     TSNE &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -40109,12 +40870,14 @@ public:
     /// A model of a state the core made for the caller (clone<MiniBatchKMeans>(), mojolearn::load<MiniBatchKMeans>), of this class.
     explicit MiniBatchKMeans(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     MiniBatchKMeans &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
     MiniBatchKMeans &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
@@ -40126,18 +40889,21 @@ public:
         return call_names(input_features, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y, sample_weight): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40147,6 +40913,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40156,6 +40923,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), sample_weight, keywords);
@@ -40258,24 +41026,28 @@ public:
     /// A model of a state the core made for the caller (clone<BisectingKMeans>(), mojolearn::load<BisectingKMeans>), of this class.
     explicit BisectingKMeans(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     BisectingKMeans &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y, sample_weight): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40285,6 +41057,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40294,6 +41067,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), sample_weight, keywords);
@@ -40382,18 +41156,21 @@ public:
     /// A model of a state the core made for the caller (clone<MeanShift>(), mojolearn::load<MeanShift>), of this class.
     explicit MeanShift(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     MeanShift &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40501,12 +41278,14 @@ public:
     /// A model of a state the core made for the caller (clone<OPTICS>(), mojolearn::load<OPTICS>), of this class.
     explicit OPTICS(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     OPTICS &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -40603,18 +41382,21 @@ public:
     /// A model of a state the core made for the caller (clone<AffinityPropagation>(), mojolearn::load<AffinityPropagation>), of this class.
     explicit AffinityPropagation(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     AffinityPropagation &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40740,18 +41522,21 @@ public:
     /// A model of a state the core made for the caller (clone<BayesianGaussianMixture>(), mojolearn::load<BayesianGaussianMixture>), of this class.
     explicit BayesianGaussianMixture(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     BayesianGaussianMixture &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40761,6 +41546,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40770,6 +41556,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -40779,6 +41566,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
@@ -40923,12 +41711,14 @@ public:
     /// A model of a state the core made for the caller (clone<Harmony>(), mojolearn::load<Harmony>), of this class.
     explicit Harmony(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Harmony &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
@@ -41050,18 +41840,21 @@ public:
     /// A model of a state the core made for the caller (clone<SelfOrganizingMap>(), mojolearn::load<SelfOrganizingMap>), of this class.
     explicit SelfOrganizingMap(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SelfOrganizingMap &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41192,18 +41985,21 @@ public:
     /// A model of a state the core made for the caller (clone<FlowSOM>(), mojolearn::load<FlowSOM>), of this class.
     explicit FlowSOM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     FlowSOM &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41309,18 +42105,21 @@ public:
     /// A model of a state the core made for the caller (clone<IncrementalPCA>(), mojolearn::load<IncrementalPCA>), of this class.
     explicit IncrementalPCA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     IncrementalPCA &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y): one more batch over the fitted state; returns the model.
     IncrementalPCA &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41330,12 +42129,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41464,6 +42265,7 @@ public:
     /// A model of a state the core made for the caller (clone<NMF>(), mojolearn::load<NMF>), of this class.
     explicit NMF(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     /// Keywords (by name): W (array or None, default None): Starting W, of shape (n_samples, n_components); read with init='custom' only.; H (array or None, default None): Starting H, of shape (n_components, n_features); read with init='custom' only..
     NMF &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -41471,6 +42273,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, W, H, W, H): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     /// Keywords (by name): W (array or None, default None): Starting W, of shape (n_samples, n_components); read with init='custom' only.; H (array or None, default None): Starting H, of shape (n_components, n_features); read with init='custom' only..
     template <class T = float>
@@ -41478,6 +42281,7 @@ public:
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"W", &W}, {"H", &H}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41487,6 +42291,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41572,12 +42377,14 @@ public:
     /// A model of a state the core made for the caller (clone<GaussianRandomProjection>(), mojolearn::load<GaussianRandomProjection>), of this class.
     explicit GaussianRandomProjection(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     GaussianRandomProjection &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41587,12 +42394,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41678,12 +42487,14 @@ public:
     /// A model of a state the core made for the caller (clone<SparseRandomProjection>(), mojolearn::load<SparseRandomProjection>), of this class.
     explicit SparseRandomProjection(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SparseRandomProjection &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41693,12 +42504,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41799,18 +42612,21 @@ public:
     /// A model of a state the core made for the caller (clone<FastICA>(), mojolearn::load<FastICA>), of this class.
     explicit FastICA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     FastICA &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
@@ -41818,6 +42634,7 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"copy", &copy}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
@@ -41922,18 +42739,21 @@ public:
     /// A model of a state the core made for the caller (clone<FactorAnalysis>(), mojolearn::load<FactorAnalysis>), of this class.
     explicit FactorAnalysis(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     FactorAnalysis &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41943,6 +42763,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -41952,6 +42773,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
@@ -42091,18 +42913,21 @@ public:
     /// A model of a state the core made for the caller (clone<DictionaryLearning>(), mojolearn::load<DictionaryLearning>), of this class.
     explicit DictionaryLearning(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     DictionaryLearning &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42112,6 +42937,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42239,18 +43065,21 @@ public:
     /// A model of a state the core made for the caller (clone<MiniBatchDictionaryLearning>(), mojolearn::load<MiniBatchDictionaryLearning>), of this class.
     explicit MiniBatchDictionaryLearning(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     MiniBatchDictionaryLearning &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42260,6 +43089,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42350,18 +43180,21 @@ public:
     /// A model of a state the core made for the caller (clone<SparseCoder>(), mojolearn::load<SparseCoder>), of this class.
     explicit SparseCoder(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SparseCoder &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42371,6 +43204,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42467,18 +43301,21 @@ public:
     /// A model of a state the core made for the caller (clone<SparsePCA>(), mojolearn::load<SparsePCA>), of this class.
     explicit SparsePCA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SparsePCA &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42488,6 +43325,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42601,18 +43439,21 @@ public:
     /// A model of a state the core made for the caller (clone<MiniBatchSparsePCA>(), mojolearn::load<MiniBatchSparsePCA>), of this class.
     explicit MiniBatchSparsePCA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     MiniBatchSparsePCA &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42622,6 +43463,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42704,17 +43546,20 @@ public:
     /// A model of a state the core made for the caller (clone<MinCovDet>(), mojolearn::load<MinCovDet>), of this class.
     explicit MinCovDet(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     MinCovDet &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> mahalanobis(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42816,12 +43661,14 @@ public:
     /// A model of a state the core made for the caller (clone<EllipticEnvelope>(), mojolearn::load<EllipticEnvelope>), of this class.
     explicit EllipticEnvelope(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     EllipticEnvelope &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42831,12 +43678,14 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42846,6 +43695,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F32 [n,o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42855,11 +43705,13 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> mahalanobis(const Input &X, const Keywords &keywords = Keywords()) {
@@ -42997,18 +43849,21 @@ public:
     /// A model of a state the core made for the caller (clone<LatentDirichletAllocation>(), mojolearn::load<LatentDirichletAllocation>), of this class.
     explicit LatentDirichletAllocation(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     LatentDirichletAllocation &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// partial_fit(X, y): one more batch over the fitted state; returns the model.
     LatentDirichletAllocation &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): normalize (bool, default True): Normalize each row of the document-topic distribution to sum to one..
     template <class T = float>
@@ -43019,6 +43874,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     /// Keywords (by name): normalize (bool, default True): Normalize each row of the document-topic distribution to sum to one..
     template <class T = float>
@@ -43026,11 +43882,13 @@ public:
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// perplexity(X, sub_sampling, sub_sampling): one number.
     /// Keywords (by name): sub_sampling (bool, default False): Scale the document count by total_samples, as the online updates do..
     double perplexity(const Input &X, const Value &sub_sampling = Value(), const Keywords &keywords = Keywords()) {
@@ -43143,18 +44001,21 @@ public:
     /// A model of a state the core made for the caller (clone<Isomap>(), mojolearn::load<Isomap>), of this class.
     explicit Isomap(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Isomap &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -43263,18 +44124,21 @@ public:
     /// A model of a state the core made for the caller (clone<LocallyLinearEmbedding>(), mojolearn::load<LocallyLinearEmbedding>), of this class.
     explicit LocallyLinearEmbedding(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     LocallyLinearEmbedding &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -43374,6 +44238,7 @@ public:
     /// A model of a state the core made for the caller (clone<MDS>(), mojolearn::load<MDS>), of this class.
     explicit MDS(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, init, init): fits the model in place and returns it.
     /// Keywords (by name): init (array or None, default None): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start..
     MDS &fit(const Input &X, const Input &y = Input(), const Value &init = Value(), const Keywords &keywords = Keywords()) {
@@ -43381,6 +44246,7 @@ public:
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, init, init): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     /// Keywords (by name): init (array or None, default None): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start..
     template <class T = float>
@@ -43453,12 +44319,14 @@ public:
     /// A model of a state the core made for the caller (clone<ClassicalMDS>(), mojolearn::load<ClassicalMDS>), of this class.
     explicit ClassicalMDS(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     ClassicalMDS &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
@@ -43543,6 +44411,7 @@ public:
     /// A model of a state the core made for the caller (clone<AlternatingLeastSquares>(), mojolearn::load<AlternatingLeastSquares>), of this class.
     explicit AlternatingLeastSquares(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, show_progress, show_progress): fits the model in place and returns it.
     /// Keywords (by name): show_progress (bool, default False): Accepted for compatibility with implicit; no progress is shown..
     AlternatingLeastSquares &fit(const Input &X, const Value &show_progress = Value(), const Keywords &keywords = Keywords()) {
@@ -43646,12 +44515,14 @@ public:
     /// A model of a state the core made for the caller (clone<PoissonRegressor>(), mojolearn::load<PoissonRegressor>), of this class.
     explicit PoissonRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     PoissonRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -43661,6 +44532,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -43739,12 +44611,14 @@ public:
     /// A model of a state the core made for the caller (clone<GammaRegressor>(), mojolearn::load<GammaRegressor>), of this class.
     explicit GammaRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     GammaRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -43754,6 +44628,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -43838,12 +44713,14 @@ public:
     /// A model of a state the core made for the caller (clone<TweedieRegressor>(), mojolearn::load<TweedieRegressor>), of this class.
     explicit TweedieRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     TweedieRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -43853,6 +44730,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -43928,12 +44806,14 @@ public:
     /// A model of a state the core made for the caller (clone<HuberRegressor>(), mojolearn::load<HuberRegressor>), of this class.
     explicit HuberRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     HuberRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -43943,6 +44823,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44042,12 +44923,14 @@ public:
     /// A model of a state the core made for the caller (clone<BayesianRidge>(), mojolearn::load<BayesianRidge>), of this class.
     explicit BayesianRidge(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     BayesianRidge &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     /// Keywords (by name): return_std (bool, default False): Also return the standard deviation of the posterior predictive distribution..
     template <class T = float>
@@ -44055,11 +44938,13 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"return_std", &return_std}});
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_std(X): two outputs by name (Outputs): y_std (F32 [n]), sized by the core for the call, and y_mean (F32 [n]), written straight into the arrays returned.
     Outputs predict_std(const Input &X, const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT_STD, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), keywords, "y_std", MOJOLEARN_DTYPE_F32, "y_mean", MOJOLEARN_DTYPE_F32, true);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44168,12 +45053,14 @@ public:
     /// A model of a state the core made for the caller (clone<ARDRegression>(), mojolearn::load<ARDRegression>), of this class.
     explicit ARDRegression(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     ARDRegression &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44183,6 +45070,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44286,12 +45174,14 @@ public:
     /// A model of a state the core made for the caller (clone<Lars>(), mojolearn::load<Lars>), of this class.
     explicit Lars(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     Lars &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44301,6 +45191,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44398,12 +45289,14 @@ public:
     /// A model of a state the core made for the caller (clone<LassoLars>(), mojolearn::load<LassoLars>), of this class.
     explicit LassoLars(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     LassoLars &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44413,6 +45306,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44498,12 +45392,14 @@ public:
     /// A model of a state the core made for the caller (clone<QuantileRegressor>(), mojolearn::load<QuantileRegressor>), of this class.
     explicit QuantileRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     QuantileRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44513,6 +45409,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44597,12 +45494,14 @@ public:
     /// A model of a state the core made for the caller (clone<RidgeClassifier>(), mojolearn::load<RidgeClassifier>), of this class.
     explicit RidgeClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     RidgeClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44612,6 +45511,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44625,6 +45525,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44705,12 +45606,14 @@ public:
     /// A model of a state the core made for the caller (clone<RidgeCV>(), mojolearn::load<RidgeCV>), of this class.
     explicit RidgeCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     RidgeCV &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44720,6 +45623,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44826,12 +45730,14 @@ public:
     /// A model of a state the core made for the caller (clone<LassoCV>(), mojolearn::load<LassoCV>), of this class.
     explicit LassoCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     LassoCV &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44841,6 +45747,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -44954,12 +45861,14 @@ public:
     /// A model of a state the core made for the caller (clone<ElasticNetCV>(), mojolearn::load<ElasticNetCV>), of this class.
     explicit ElasticNetCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     ElasticNetCV &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -44969,6 +45878,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -45088,12 +45998,14 @@ public:
     /// A model of a state the core made for the caller (clone<LogisticRegressionCV>(), mojolearn::load<LogisticRegressionCV>), of this class.
     explicit LogisticRegressionCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     LogisticRegressionCV &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45103,6 +46015,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45116,6 +46029,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45125,6 +46039,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -45208,12 +46123,14 @@ public:
     /// A model of a state the core made for the caller (clone<IsotonicRegression>(), mojolearn::load<IsotonicRegression>), of this class.
     explicit IsotonicRegression(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     IsotonicRegression &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45223,6 +46140,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45237,12 +46155,14 @@ public:
         return call_names(input_features, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -45313,12 +46233,14 @@ public:
     /// A model of a state the core made for the caller (clone<NearestCentroid>(), mojolearn::load<NearestCentroid>), of this class.
     explicit NearestCentroid(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     NearestCentroid &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45332,6 +46254,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45341,6 +46264,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45350,6 +46274,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_log_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45359,6 +46284,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 104, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -45450,18 +46376,21 @@ public:
     /// A model of a state the core made for the caller (clone<LocalOutlierFactor>(), mojolearn::load<LocalOutlierFactor>), of this class.
     explicit LocalOutlierFactor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     LocalOutlierFactor &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I64 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int64_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int64_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45471,6 +46400,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45480,6 +46410,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45571,18 +46502,21 @@ public:
     /// A model of a state the core made for the caller (clone<OneClassSVM>(), mojolearn::load<OneClassSVM>), of this class.
     explicit OneClassSVM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     OneClassSVM &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_predict(X, y, sample_weight): fits the model in place and returns the training rows' predict (I64 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int64_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), sample_weight, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int64_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45592,6 +46526,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// decision_function(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45601,6 +46536,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45722,18 +46658,21 @@ public:
     /// A model of a state the core made for the caller (clone<KernelPCA>(), mojolearn::load<KernelPCA>), of this class.
     explicit KernelPCA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     KernelPCA &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45807,18 +46746,21 @@ public:
     /// A model of a state the core made for the caller (clone<PolynomialCountSketch>(), mojolearn::load<PolynomialCountSketch>), of this class.
     explicit PolynomialCountSketch(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     PolynomialCountSketch &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45889,12 +46831,14 @@ public:
     /// A model of a state the core made for the caller (clone<AdditiveChi2Sampler>(), mojolearn::load<AdditiveChi2Sampler>), of this class.
     explicit AdditiveChi2Sampler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     AdditiveChi2Sampler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
@@ -45906,6 +46850,7 @@ public:
         return call_sparse(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45976,18 +46921,21 @@ public:
     /// A model of a state the core made for the caller (clone<SkewedChi2Sampler>(), mojolearn::load<SkewedChi2Sampler>), of this class.
     explicit SkewedChi2Sampler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SkewedChi2Sampler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -46070,12 +47018,14 @@ public:
     /// A model of a state the core made for the caller (clone<LabelPropagation>(), mojolearn::load<LabelPropagation>), of this class.
     explicit LabelPropagation(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     LabelPropagation &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -46089,6 +47039,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -46098,6 +47049,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -46189,12 +47141,14 @@ public:
     /// A model of a state the core made for the caller (clone<LabelSpreading>(), mojolearn::load<LabelSpreading>), of this class.
     explicit LabelSpreading(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     LabelSpreading &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -46208,6 +47162,7 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
@@ -46217,6 +47172,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
@@ -46305,18 +47261,21 @@ public:
     /// A model of a state the core made for the caller (clone<KNNImputer>(), mojolearn::load<KNNImputer>), of this class.
     explicit KNNImputer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     KNNImputer &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -46391,12 +47350,14 @@ public:
     /// A model of a state the core made for the caller (clone<SVGP>(), mojolearn::load<SVGP>), of this class.
     explicit SVGP(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// fit(X, y): fits the model in place and returns it.
     SVGP &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
         return *this;
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
@@ -46406,16 +47367,19 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_f(X): two outputs by name (Outputs): mean (F32 [n]), sized by the core for the call, and var (F32 [n]), written straight into the arrays returned.
     Outputs predict_f(const Input &X, const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 104, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), keywords, "mean", MOJOLEARN_DTYPE_F32, "var", MOJOLEARN_DTYPE_F32, true);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_y(X): two outputs by name (Outputs): mean (F32 [n]), sized by the core for the call, and var (F32 [n]), written straight into the arrays returned.
     Outputs predict_y(const Input &X, const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 105, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), keywords, "mean", MOJOLEARN_DTYPE_F32, "var", MOJOLEARN_DTYPE_F32, true);
     }
 
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);

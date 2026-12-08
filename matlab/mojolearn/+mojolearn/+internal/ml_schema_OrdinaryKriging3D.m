@@ -38,6 +38,6 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'execute'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{2} = struct('call', 'result', 'outputs', {{'kvalues', 'sigmasq'}}, 'param_names', {{'style', 'xpoints', 'ypoints', 'zpoints', 'mask', 'backend', 'n_closest_points'}}, 'param_types', {{'str', 'array|list', 'array|list', 'array|list', 'array|None', 'str', 'int|None'}}, 'positional', {{'style', 'xpoints', 'ypoints', 'zpoints', 'mask', 'backend', 'n_closest_points'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

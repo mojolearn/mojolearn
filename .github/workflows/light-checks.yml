@@ -35,14 +35,9 @@ jobs:
         # (lane verify-in-core: coverage_sabotage.py, the old harness's arm runner, is deleted; the native arms run
         # through tools/ops/native_fault_runner.py)
         run: python3 tools/sabotage_patches_apply_check.py
-      - name: No fixture shrunk below its declared floor
-        # A floor recorded in prose is not a floor: on 2026-09-16 one was
-        # written down, overridden by the next lane and then recorded as kept
-        # by a third document. --self-test runs first so a check that cannot
-        # refuse anything fails here rather than passing quietly.
-        run: |
-          python3 tools/fixture_floors.py --self-test
-          python3 tools/fixture_floors.py
+      # (lane verify-in-core, 2026-12-08: the step "No fixture shrunk below its declared floor" ran
+      # tools/fixture_floors.py over the old tools/identity_break.py lanes; both are deleted (at 838ad63a2e). The core
+      # verify's fixtures are in core/schema/verify_lanes*.json.)
       - name: Every workflow parses, and only this one starts by itself
         run: |
           python3 -m venv /tmp/yaml-venv
@@ -63,28 +58,9 @@ jobs:
       - name: Scheduler and checkpoint regressions (CPU only, no bindings)
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_algorithm_scope.py tools/test_backend_control.py tools/test_gate_scope.py tools/test_logical_shard_identity.py tools/test_release_measurement_smoke.py tools/test_check_light_release.py
-      - name: Every lane is accounted for, and no public algorithm is laneless
-        # Three lanes added since v0.8.8 were in NEITHER the shipped table nor
-        # PUBLIC_PENDING_LANES on 2026-09-20. Each mechanism refused them for
-        # a correct reason and handed them to the other, so nothing failed and
-        # nothing counted. The same file also counts the 70 lanes the shipped
-        # verifier does not run (55 of them by prefix, which no list can see)
-        # and the public algorithms with no lane at all.
-        #
-        # IT RUNS ON THE VENV PYTHON, NOT THE SYSTEM ONE. Two of its
-        # cross-checks import the harness, which needs numpy: under a bare
-        # python3 they report themselves SKIPPED and the step still passes,
-        # which is a check quietly not running. --self-test runs first, for
-        # the same reason it does above.
-        # (lane verify-in-core, 2026-12-08: the old harness's lane accounting, coverage declarations and sabotage
-        # coverage are deleted with it; the core verify's coverage is tools/ops/api_coverage_audit.py and
-        # gen_verify_table's coverage rows)
-        run: |
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_sabotage_prebuild.py \
-            tools/tests/test_wheel_verify_smoke.py::SideStates
-      - name: Tiny verifier rejects faults and endpoint inventory is current
-        # Source inspection and comparator tests only; no GPU, fits or timing.
-        run: |
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_light_verifier.py tools/test_light_verifier_command.py tools/test_verification_endpoint_calls.py tools/test_verification_inventory.py
-          /tmp/yaml-venv/bin/python tools/verification_endpoints.py --check
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/test_release_measurement_smoke.py tools/test_check_light_release.py
+      # (lane verify-in-core, 2026-12-08: the steps "Every lane is accounted for, and no public algorithm is laneless"
+      # (the old harness's lane accounting, the wheel smoke's SideStates, tools/test_sabotage_prebuild.py of the old
+      # sabotage job) and "Tiny verifier rejects faults and endpoint inventory is current" (the old light verifier,
+      # bindings/mojolearn/_verify_light.py, and its endpoint inventory) are dropped with the old verify; the core
+      # verify's coverage is tools/ops/api_coverage_audit.py and gen_verify_table's coverage rows.)

@@ -102,7 +102,9 @@ _W = dict({"CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "LAYOUT_STRIDED": 2048,
            "NONE_NAN_BITS": 0x7FF800004E4F4E45,
            # adapters3 (wire6 W6-2): the per-call notice channel (capi/mojolearn_core.h MOJOLEARN_CALL_NOTICES, bit 61,
            # or-ed into a call's flags; rc MOJOLEARN_NOTICED: success, the call left warnings to read)
-           "CALL_NOTICES": 1 << 61, "NOTICED": 3}, **getattr(_K, "CORE_WORDS", {}))
+           "CALL_NOTICES": 1 << 61, "NOTICED": 3,
+           # lane forms-c: a caller's device array (capi MOJOLEARN_LAYOUT_DEVICE, MOJOLEARN_DEVICE_ARRAY_WORDS)
+           "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22}, **getattr(_K, "CORE_WORDS", {}))
 CLASSES_GIVEN = _W["CLASSES_GIVEN"]
 #: adapters4 (genfix4 G4-4 / genfix5 G5-2): a float16 model's outputs, attributes and RESULT fields in their own dtype
 DTYPE_F16 = _W["DTYPE_F16"]
@@ -2872,28 +2874,165 @@ def _bunch_method(method, spec):
 # ---- python_answer "torch" (lane old-python-core r2 F4; old bindings/mojolearn/importers/_program.py:62-81,
 # ImportedProgram.run_torch, and its door). Presentation only: a method's PyTorch inputs and outputs.
 
-#: The refusal of a device tensor, naming what the C interface lacks (the old door lent CUDA / ROCm tensors on GPU 0
-#: as device buffers).
-_TORCH_DEVICE_TEXT = ("%s: a %s tensor cannot be run here: the C interface has no entry that takes a caller's device "
-                      "pointer (the old run_torch lent CUDA / ROCm tensors on GPU 0 as device buffers); move it to the "
-                      "CPU with .cpu() (the outputs come back on the CPU)")
+# ---- lane forms-c: A DEVICE ARRAY THE CALLER OWNS (capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE,
+# mojolearn_device_array; autograd/session_op_admit.mojo `SessionArrays.device_input`). A framework's array on a GPU
+# (a PyTorch CUDA / ROCm tensor, a MAX buffer on its accelerator) is described by its DLPack layout (`__dlpack_device__`,
+# `__dlpack__`: device, address, dtype, shape, strides; LAYOUT ONLY, no element is read) and lent to a Program's run as
+# a device array; the core reads it device to device, refuses in words any device it cannot read (another ordinal or
+# vendor, the CPU library, Metal) and writes the outputs into device arrays the framework allocated on the inputs'
+# device. LIFETIME: borrowed for the call; the framework's own stream is synchronized before it (the old door
+# synchronized the device), the arrays and their DLPack capsules are kept until the call returns.
+
+LAYOUT_DEVICE = _W["LAYOUT_DEVICE"]
+_DEVICE_ARRAY_WORDS = _W["DEVICE_ARRAY_WORDS"]
+#: DLPack's device types (dlpack.h DLDeviceType): host memory is no device array
+_DL_HOST = frozenset((1, 3))  # kDLCPU, kDLCUDAHost
+#: DLPack device type -> MOJOLEARN_VENDOR_* (kDLCUDA 2, kDLMetal 8, kDLROCM 10); any other device type is sent as its
+#: own number and refused by the core in words ("an unknown device")
+_DL_VENDOR = {2: 2, 8: 1, 10: 3, 13: 2}  # (13: kDLCUDAManaged)
+#: DLPack (code, bits) -> MOJOLEARN_DTYPE_* (kDLInt 0, kDLUInt 1, kDLFloat 2, kDLBfloat 4); any other is sent as 255
+#: and refused by the core in words ("not one this method takes")
+_DL_DTYPE = {(2, 32): 0, (2, 64): 1, (2, 16): 6, (4, 16): 7, (0, 8): 10, (0, 32): 2, (0, 64): 3, (1, 8): 4, (1, 32): 9}
 
 
-def _torch_inputs(tensors):
-    """A torch-form method's inputs, before the call: a PyTorch tensor on a device is refused in words (the C library
-    takes host buffers only); a host tensor is lent by the admission through its detached view (`_strided_in`, no
-    copy). One attribute read per input, once per call; nothing for a caller of any other method."""
-    for k, t in enumerate(tensors):  # driver-loop: over the call's input tensors
-        device = getattr(t, "device", None)
-        kind = getattr(device, "type", "cpu")
-        if type(t).__module__ == "torch" and kind != "cpu":
-            raise TypeError(_TORCH_DEVICE_TEXT % ("run_torch input %d" % k, kind))
+class _DLDevice(ctypes.Structure):
+    _fields_ = [("device_type", ctypes.c_int32), ("device_id", ctypes.c_int32)]
+
+
+class _DLDataType(ctypes.Structure):
+    _fields_ = [("code", ctypes.c_uint8), ("bits", ctypes.c_uint8), ("lanes", ctypes.c_uint16)]
+
+
+class _DLTensor(ctypes.Structure):
+    """dlpack.h DLTensor (the first member of DLManagedTensor, which a "dltensor" capsule points to)."""
+    _fields_ = [("data", c_void_p), ("device", _DLDevice), ("ndim", ctypes.c_int32), ("dtype", _DLDataType),
+                ("shape", POINTER(c_int64)), ("strides", POINTER(c_int64)), ("byte_offset", ctypes.c_uint64)]
+
+
+class _DeviceArray:
+    """One caller-owned device array as the core reads it: its 22-word descriptor, its rank, shape and dtype word,
+    and what keeps it alive for the call (the framework object and its DLPack capsule)."""
+    __slots__ = ("desc", "rank", "shape", "dtype", "keep")
+
+    def __init__(self, desc, rank, shape, dtype, keep):
+        self.desc, self.rank, self.shape, self.dtype, self.keep = desc, rank, shape, dtype, keep
+
+
+def _device_array(obj):
+    """`obj` as a _DeviceArray when it lives on a device (DLPack's device is not host memory), else None (a host
+    array: the ordinary array path). Reads the layout through DLPack once; converts and copies nothing."""
+    probe = getattr(obj, "__dlpack_device__", None)
+    if probe is None:
+        return None
+    kind, ordinal = probe()
+    if int(kind) in _DL_HOST:
+        return None
+    src = obj.detach() if type(obj).__module__ == "torch" and hasattr(obj, "detach") else obj  # (a grad tensor)
+    capsule = src.__dlpack__()
+    t = _DLTensor.from_address(_CAPSULE_POINTER(capsule, b"dltensor"))
+    rank = int(t.ndim)
+    shape = tuple(int(t.shape[a]) for a in range(rank))
+    item = (int(t.dtype.bits) * int(t.dtype.lanes)) // 8
+    if t.strides:
+        strides = tuple(int(t.strides[a]) * item for a in range(rank))
+    else:  # DLPack's NULL strides: C order
+        strides, step = [0] * rank, item
+        for a in range(rank - 1, -1, -1):
+            strides[a] = step
+            step *= shape[a]
+    dtype = _DL_DTYPE.get((int(t.dtype.code), int(t.dtype.bits)), 255) if int(t.dtype.lanes) == 1 else 255
+    desc = (c_int64 * _DEVICE_ARRAY_WORDS)()
+    desc[0] = (t.data or 0) + int(t.byte_offset)
+    desc[1], desc[2] = dtype, rank
+    desc[3], desc[4], desc[5] = _DL_VENDOR.get(int(kind), int(kind) + 1000), int(ordinal), 0
+    for a in range(rank):  # driver-loop: over the array's axes (at most eight; the core refuses more)
+        if a < 8:
+            desc[6 + a], desc[14 + a] = shape[a], strides[a]
+    return _DeviceArray(desc, rank, shape, dtype, (obj, src, capsule))
+
+
+def _program_output_specs(est):
+    """An imported program's outputs as [(shape, "float32" | "int32")], read once from its io description and kept on
+    the object (the old door's snapshot of the output specs)."""
+    d = est.__dict__
+    specs = d.get("_device_output_specs")
+    if specs is None:
+        io = est._io()
+        if isinstance(io, (str, bytes, bytearray)):
+            io = _json.loads(io)
+        specs = d["_device_output_specs"] = [(tuple(int(n) for n in item[1]), str(item[2])) for item in io["outputs"]]
+    return specs
+
+
+def _device_run(est, call, arrays, empty, synchronize):
+    """A Program's run on device arrays (the old run_torch's device route): every array of the run lent as a device
+    array (a host one among them is passed as it is and the core refuses the mix in words), one output per program
+    output allocated by the framework (`empty(shape, dtype_name)`) on the inputs' device and lent too, the framework's
+    stream synchronized (`synchronize()`), the call made (`call(block)`), the outputs answered (one, or a tuple).
+    Driver loops over the program's inputs and outputs, once per call."""
+    block = []
+    keep = []
+    for a in arrays:  # driver-loop: over the run's input arrays
+        lent = _device_array(a)
+        block.append(a if lent is None else lent)
+        keep.append(lent)
+    outputs = [empty(shape, dtype) for shape, dtype in _program_output_specs(est)]
+    for o in outputs:  # driver-loop: over the program's outputs
+        lent = _device_array(o)
+        block.append(o if lent is None else lent)
+        keep.append(lent)
+    synchronize()
+    call(tuple(block))
+    del keep
+    return outputs[0] if len(outputs) == 1 else tuple(outputs)
+
+
+def _torch_empty(first, shape, dtype):
+    torch = sys.modules["torch"]
+    return torch.empty(shape, dtype=torch.int32 if dtype == "int32" else torch.float32, device=first.device)
+
+
+def _torch_synchronize(first):
+    if first.device.type == "cuda":
+        sys.modules["torch"].cuda.synchronize(first.device)  # the old door's device-wide synchronize before the run
+
+
+#: THE FRAMEWORKS whose device arrays a run takes: {top-level module: (empty(first, shape, dtype_name),
+#: synchronize(first))}: how the framework allocates the outputs on the first device array's device and finishes its
+#: own writes. PyTorch's here; MAX's registered by mojolearn.adapters.max when it is imported.
+_DEVICE_FRAMEWORKS = {"torch": (_torch_empty, _torch_synchronize)}
+
+
+def _on_device(a):
+    """Whether `a` lives on a device (its DLPack device is not host memory): one probe call."""
+    probe = getattr(a, "__dlpack_device__", None)
+    return probe is not None and int(probe()[0]) not in _DL_HOST
+
+
+def _torch_run(est, call, tensors):
+    """run_torch (lane old-python-core r2 F4; lane forms-c the device route): host tensors are lent through their
+    detached views and the outputs answered as host tensors (`_torch_answer`); arrays on a GPU (PyTorch tensors, MAX
+    buffers with mojolearn.adapters.max imported) are lent as device arrays and the outputs allocated by their framework
+    on the first one's device (`_device_run`). One DLPack device probe per input per call decides which; a caller of any
+    other method pays nothing."""
+    first = next((t for t in tensors if _on_device(t)), None)
+    if first is None:
+        return _torch_answer(call(tensors), tensors)
+    framework = type(first).__module__.split(".")[0]
+    hooks = _DEVICE_FRAMEWORKS.get(framework)
+    if hooks is None:
+        raise TypeError("run_torch: a device array of %s cannot be run here: its outputs need a framework that "
+                        "allocates them on the device (PyTorch tensors, or MAX buffers with mojolearn.adapters.max "
+                        "imported); copy it to the host first" % framework)
+    empty, synchronize = hooks
+    return _device_run(est, call, tensors, lambda shape, dtype: empty(first, shape, dtype),
+                       lambda: synchronize(first))
 
 
 def _torch_answer(value, tensors):
     """A torch-form method's answer as PyTorch tensors: each output array by torch.from_numpy (no copy; the array is
-    the call's own), a tuple of outputs as a tuple. The outputs are host tensors (the first input's device, as the old
-    run_torch answered, is the CPU: a device input is refused by `_torch_inputs`)."""
+    the call's own), a tuple of outputs as a tuple. The outputs are host tensors (the inputs were host tensors: a
+    device input takes `_device_run`)."""
     torch = sys.modules.get("torch")
     if torch is None:
         import torch  # a caller of run_torch has PyTorch (its inputs are tensors); imported only here
@@ -3362,6 +3501,14 @@ def _block_arrays(specs, given, named_keys=None):
                 keep.append((found, ext))
                 addrs[k], ranks[k], dtypes[k], shapes[k] = found.addr, 2, found.dtype, ctypes.addressof(ext)
                 continue
+        if type(a) is _DeviceArray:
+            # lane forms-c: a caller's device array (`_device_run`): its descriptor, rank and shape as given; the core
+            # refuses it for any method but a Program's run (one identity test per array)
+            ext = (c_int64 * max(a.rank, 1))(*a.shape)
+            keep.append((a, ext))
+            addrs[k], ranks[k], dtypes[k], shapes[k] = (ctypes.addressof(a.desc), a.rank, a.dtype | LAYOUT_DEVICE,
+                                                         ctypes.addressof(ext))
+            continue
         inout = s[1] == _ARRAY_INOUT_ROLE
         accept = tuple(_ANY_TYPECODE.values()) if inout else (_accept_of(s[2]) if s[2] else _CORE_REALS)
         found, rank, shape = _function_array(a, name, accept)

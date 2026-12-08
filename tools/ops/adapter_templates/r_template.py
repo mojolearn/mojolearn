@@ -411,6 +411,11 @@ def method_data(m):
             text += ", outputs = c(%s)" % ", ".join(json.dumps(n) for n in outs)
     if m.get("nested_result") == "__":
         text += ", nested = TRUE"  # a field "a__b" is result$a$b (R/model.R `.ml_nest`)
+    if not m.get("x_table") and any(i["name"] == "X" for i in m.get("inputs") or []):
+        # lane forms-c (plan TABLE_FORM, method key x_table): a method whose X is no table (a typed admission, an X of a
+        # stated dtype) refuses a data frame of character or factor columns in R's words (R/model.R `.check_x`); every
+        # other method's X may be one (THE TABLE X), so the common case writes nothing
+        text += ", x_table = FALSE"
     if m["result_object_attributes"]:
         # feature 6: the method returns an object of those attribute reads (STL fit's DecomposeResult)
         text += ", result_object = c(%s), result_class = %s" % (
@@ -1496,7 +1501,9 @@ RUNTIME_DOCS = [
      "fit method's keywords by name (for a random forest, feature_importances = TRUE).",
      [("fit", None, "model, ..."), ("fit", "mojolearn_model", "model, X = NULL, y = NULL, sample_weight = NULL, ...")],
      [("model", "an unfitted model from one of the estimator functions."),
-      ("X", "a numeric matrix or data frame, one row per sample; a sparse matrix of the Matrix package where the "
+      ("X", "a numeric matrix or data frame, one row per sample; a data frame with character or factor columns (a "
+            "table: gradient boosting reads those columns as categories where cat_features names them; every other "
+            "estimator takes numbers only); a sparse matrix of the Matrix package where the "
             "estimator takes one; a rows x steps x features array for a sequence model; NULL for an estimator fitted "
             "on y alone (a forecaster's series, a label transformer's labels)."),
       ("y", "the targets: numbers for a regressor; a factor, character, logical or numeric vector of labels for a "
@@ -1688,6 +1695,16 @@ def rd_page(name, title, description, usages, arguments, value, aliases=()):
     return "\n".join(out) + "\n"
 
 
+def table_doc(e):
+    """lane forms-c (plan TABLE_FORM): the man page's sentence on THE TABLE X for an estimator whose family reads text
+    columns (`text_x`) and whose methods take a table (`x_table`); "" for any other."""
+    if not e.get("text_x") or not any(_method_of(m).get("x_table") for m in e["offered_methods"]):
+        return ""
+    return (" X may be a data frame with character and factor columns: those named by cat_features are read as "
+            "categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its "
+            "categories.")
+
+
 def man_pages(plans):
     """r/mojolearn/man/<name>.Rd for every export: each estimator's constructor from the manifest's doc lines, R's
     idiom aliases (FIT_NOW, DISPATCH) from theirs, the runtime's from RUNTIME_DOCS."""
@@ -1744,8 +1761,8 @@ def man_pages(plans):
             args.insert(0, (e["construct_input"], "the data the object is made from."))
         if estimator_dots(e):
             args.append(("...", "nothing positional: the parameters after it are given by name."))
-        pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core." % (
-            e["doc"].rstrip("."), e["name"]), [(name, None, constructor_formals(e))], args,
+        pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core.%s" % (
+            e["doc"].rstrip("."), e["name"], table_doc(e)), [(name, None, constructor_formals(e))], args,
             "the model, made from data." if data else "an unfitted model; fit() returns the fitted one.")
     for alias, spec in FIT_NOW.items():
         e = by_name.get(spec["estimator"])

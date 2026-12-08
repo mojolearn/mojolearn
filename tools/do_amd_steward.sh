@@ -3,8 +3,9 @@
 # droplet ("treat AMD like Apple", 2026-09-27). Lanes that hold no AMD box of
 # their own submit AMD identity checks to it with tools/apple_steward.py
 # (steward `do-amd`), exactly as they submit to the cloud Macs; it works its
-# queue one request at a time on its one GPU (tools/algos_lane_check.sh,
-# CPU == AMD, the sabotage DISAGREE, reversed AGREE).
+# queue one request at a time on its one GPU (the old tools/algos_lane_check.sh
+# requests are gone with it, at 838ad63a2e; an AMD column is the core verify,
+# tools/ops/core_verify_column.sh).
 #
 #   tools/do_amd_steward.sh up [minutes]    RENTS the droplet (one GPU droplet per
 #                                           account: takes /tmp/mojolearn-do-gpu.lock and

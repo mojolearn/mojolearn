@@ -83,9 +83,10 @@ through the PCA oracle's Gram reduce (chunks walked descending) and
 coefficient moves; nothing here needs an arm of its own. Read back by
 `estimators_host_sabotage`.
 
-The restatement is a prediction until measured. The CPU identity gate
-(`tools/identity_break.py --diff <3 GPU columns> <cpu json> --lanes
-ols,ridge --require-columns 4`) is the measurement.
+The restatement is a prediction until measured. The CPU column of the
+core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
+the old tools/identity_break.py lanes ols, ridge are at 838ad63a2e) is the
+measurement.
 """
 from std.memory import bitcast
 from glm.impl.ols_cells import ols_equilibration_scale, ols_pinv_threshold

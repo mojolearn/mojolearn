@@ -637,7 +637,16 @@ def attribute_container(cf, expr):
 
 def method_doc(e, m):
     pname = m["public"]
-    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m))
+    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m) + table_doc(e, m))
+
+
+def table_doc(e, m):
+    """Lane forms-c (plan `x_table`, `text_x`, TABLE_FORM "lean"): X is an `NDArray`, and a `Table` is one (`Coe`:
+    `Table.toNDArray`, Runtime.lean), so every method whose X may be a table takes it as it is; the doc says so where
+    the estimator's family reads text and categorical columns (GradientBoosting's cat_features)."""
+    if m.get("x_table") and e.get("text_x"):
+        return " `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`)."
+    return ""
 
 
 def method_forms_doc(m):

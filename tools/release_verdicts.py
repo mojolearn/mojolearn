@@ -9,8 +9,8 @@ harness defect (a venv without pytest, a 5 s timer, a torch install timeout, a s
 verification passed.
 
 CHECK_CLASS below is the ONE table of which check decides what ships (hard) and which is recorded, notified and
-fixed in a later lane while the release continues (soft). tools/release.py and tools/release_identity_wheels.py
-judge every gate with it: a gate passes when its HARD parts passed, even when its box job exited non-zero because
+fixed in a later lane while the release continues (soft). tools/release.py judges every gate with it (as the old
+tools/release_identity_wheels.py did, deleted with the old Python verify): a gate passes when its HARD parts passed, even when its box job exited non-zero because
 a SOFT part failed. Each SOFT failure is logged as "SOFT FAIL <vendor> <unit>: <reason>" the moment it is read,
 appended once to <release dir>/soft-failures.json (the machine record), carried into the identity admission
 record, and notified (tools/notify.sh when the repository has one). No text summary of them is written anywhere

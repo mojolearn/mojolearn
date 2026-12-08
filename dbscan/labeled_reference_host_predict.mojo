@@ -8,7 +8,8 @@ NEW CAPABILITY, NOT A REFERENCE FEATURE. Neither cuML nor scikit-learn
 labels a new row under a fitted DBSCAN or AgglomerativeClustering
 (DEVIATION 2740). This file is the CPU spelling of
 `core/labeled_reference_predict.mojo`, the device pass; the two are held
-to the same bytes by `tools/identity_break.py`'s infer and batch parts.
+to the same bytes by the core verify (core/schema/verify_lanes*.json; the old
+`tools/identity_break.py`'s infer and batch parts are at 838ad63a2e).
 
 THE RULE, ONE FUNCTION FOR BOTH ESTIMATORS. Given reference rows `R`
 (`n_refs x n_features`), one Int32 `key` and one Int32 `label` per

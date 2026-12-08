@@ -896,13 +896,54 @@ def interpreter_identity():
                 executable_sha256=digest(Path(sys.executable).resolve()))
 
 
+def binding_artifacts(*, require_loaded=True, pkg="mojolearn"):
+    """Every loaded `pkg` binding extension (`<pkg>.*._mojolearn*` in sys.modules), hashed: module, file,
+    path_source, sha256, size, mtime, artifact_source_commit "unverified". Routing placeholders of `<pkg>._backend`
+    (Python modules, never native bytes) are skipped; a loaded extension whose path is missing, conflicting, not an
+    extension or empty is an error; with require_loaded, so is finding none. Read from sys.modules only: nothing is
+    imported. (The worker's inventory of what it loaded; the same rule as the old
+    bindings/mojolearn/_verify_provenance.py binding_artifacts, deleted with the old Python verify at 838ad63a2e.)"""
+    backend = sys.modules.get(pkg + "._backend")
+    placeholders = tuple(value for key in ("_HostBinding", "_NoGpuBinding", "_MissingUpperTier", "_IdenticalOnlyTier")
+                         if isinstance(value := vars(backend).get(key) if backend else None, type))
+    found = []
+    for name, mod in sorted(list(sys.modules.items())):
+        if not name.startswith(pkg + ".") or not name.rsplit(".", 1)[-1].startswith("_mojolearn"):
+            continue
+        if type(mod) in placeholders:
+            continue
+        fields = vars(mod) if mod is not None else {}
+        spec = fields.get("__spec__")
+        file_path, origin = fields.get("__file__"), getattr(spec, "origin", None)
+        paths = {os.path.realpath(os.fspath(value)) for value in (file_path, origin)
+                 if value and value not in ("built-in", "frozen")}
+        if len(paths) != 1:
+            raise RuntimeError(f"native binding provenance unresolved for {name}: missing or conflicting loaded paths")
+        path = paths.pop()
+        if not path.endswith((".so", ".dylib", ".pyd")):
+            raise RuntimeError(f"native binding provenance unresolved for {name}: {path} is not an extension")
+        try:
+            st = os.stat(path)
+            sha = digest(path)
+        except OSError as exc:
+            raise RuntimeError(f"native binding provenance unresolved for {name}: {path}: {exc}") from exc
+        if st.st_size < 1 or len(sha) != 64:
+            raise RuntimeError(f"native binding provenance unresolved for {name}: empty artifact {path}")
+        found.append({"module": name, "file": path, "path_source": "__file__" if file_path else "__spec__.origin",
+                      "sha256": sha, "size": st.st_size,
+                      "mtime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(st.st_mtime)),
+                      "artifact_source_commit": "unverified"})
+    if require_loaded and not found:
+        raise RuntimeError("no loaded native binding provenance")
+    return found
+
+
 def worker(request_path):
     request = json.loads(Path(request_path).read_text())
     out, tests = Path(request["out"]), Path(request["tests"])
     require(Path.cwd() == out / "work", "test worker must run outside the source checkout")
     import mojolearn
     import pytest
-    from mojolearn._verify import binding_artifacts
     require(mojolearn.vendor() == request["vendor"], "installed backend silently changed")
     from mojolearn import _backend
     require(_backend.default_mode() == request["numeric_mode"], "installed numeric mode differs")
@@ -1144,8 +1185,8 @@ BUSY_EVERY_S = 60
 #: (0.8.66 run t, 1x RTX 4090, 48 cores: five units at once each ran about five times its serial seconds and blew
 #: its serial budget) is fixed since by the shared-GPU budget: a unit beside N others runs under N x its serial
 #: bounds (run and one-test), so GPU-bound units queueing on the device no longer fail. The count per GPU is
-#: therefore set by memory, as the identity recorder sets its workers (identity_wheel_record.py GPU_GIB_PER_WORKER,
-#: 14 workers on the L40S): a GPU takes FREE // UNIT_GPU_MEMORY_BYTES units (its free memory when the run starts),
+#: therefore set by memory, as the old identity recorder set its workers (the deleted identity_wheel_record.py
+#: GPU_GIB_PER_WORKER, 14 workers on the L40S): a GPU takes FREE // UNIT_GPU_MEMORY_BYTES units (its free memory when the run starts),
 #: and a unit starts on it only while its free memory now holds one more unit. The per-unit figure is the larger of
 #: UNIT_GPU_MEMORY_BYTES and the GPU memory measured per running unit during this run (used now less used at the
 #: start, over the units on that GPU). Apple has unified memory: the host-memory bound is its GPU bound, no count.
@@ -1222,7 +1263,7 @@ def gpu_memory(vendor, ids, *, env=None, run=subprocess.run):
                 if len(parts) == 3 and all(x.replace(".", "", 1).isdigit() for x in parts):
                     found[parts[0]] = (int(float(parts[1]) * 2**20), int(float(parts[2]) * 2**20))
             return {gpu: found[gpu] for gpu in ids if gpu in found}
-        # the JSON form the identity recorder reads on the MI300X (identity_wheel_record.py gpu_free_gib)
+        # the JSON form the old identity recorder read on the MI300X (the deleted identity_wheel_record.py gpu_free_gib)
         listing = run(["rocm-smi", "--showmeminfo", "vram", "--json"], capture_output=True, text=True,
                       timeout=60).stdout or ""
         for card, row in (json.loads(listing or "{}") or {}).items():

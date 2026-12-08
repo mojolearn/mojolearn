@@ -24,7 +24,9 @@ from . import _generated_constants as _constants
 from . import _generated_estimators as _estimators
 from . import _generated_functions as _functions
 from ._runtime import (Array, LibraryError, MojolearnError, NotFittedError, UndefinedMetricWarning, column,
-                       core_text, core_version, estimator_names, load_model)
+                       core_text, core_version, estimator_names, load_model,
+                       # lane old-python-core's ask (via verify-in-core): the old package's public ROCm refusal
+                       RocmRuntimeConflict)
 
 __version__ = _constants.__version__
 
@@ -32,7 +34,7 @@ __version__ = _constants.__version__
 _runtime._resolve_all(_estimators._METHODS, _functions._FUNCTIONS)
 
 _public = ["Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
-           "core_text", "core_version", "estimator_names", "load_model", "__version__"]
+           "core_text", "core_version", "estimator_names", "load_model", "RocmRuntimeConflict", "__version__"]
 
 # the estimators, and the maker functions of those made by a module-level function (the manifest's python_def:
 # make_scorer); the runtime wraps a loaded model or a handle-valued attribute in its class by the core's name

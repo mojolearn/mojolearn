@@ -2,7 +2,7 @@
 \name{host_gbdt}
 \alias{host_gbdt}
 \title{CPU inference for a saved gradient-boosting model}
-\description{CPU inference for a saved gradient-boosting model. The estimator HostGBDT of the mojolearn core.}
+\description{CPU inference for a saved gradient-boosting model. The estimator HostGBDT of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
 \usage{
 host_gbdt(..., loss, text, n_features_in, approx_dim, n_classes = NULL, numeric_mode = NULL, bias = NULL, estimator = "GradientBoosting", category_map = NULL)
 }

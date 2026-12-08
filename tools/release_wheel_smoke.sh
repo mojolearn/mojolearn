@@ -68,18 +68,10 @@
 #                        where every AMD leg of this repository has rented)
 #   --do-image ID        the DigitalOcean image (default 188571990, the ROCm image
 #                        tools/do_release061_leg.sh builds the AMD set on)
-#   --column SELECTION   also run the release pass's cells for the lanes in
-#                        SELECTION (a verify_lanes --write-selection file for this
-#                        vendor) from the INSTALLED wheel: fixtures base,denormal,odd,
-#                        one fit, --fail-on-refused, --require-backend <vendor>.
-#                        column.json comes home.
-#   --ref-column FILE    with --column, repeatable: diff the GPU column against
-#                        these columns of the same commit in ONE
-#                        tools/identity_break.py --diff (diff-ref-<vendor>.txt);
-#                        any DIVERGENT cell fails the run, named lane/fixture/part.
-#                        tools/release.py passes the Apple (Metal) column of the
-#                        release, and the CPU column too when it ran one.
-#   --cpu-column FILE    the same as --ref-column FILE (kept for old command lines).
+#   (--column, --ref-column and --cpu-column are refused: they ran the old harness's
+#                        lanes from the installed wheel and diffed them with
+#                        tools/identity_break.py, both deleted in lane verify-in-core,
+#                        2026-12-08; a device column is tools/ops/core_verify_column.sh)
 #   --plugin WHEEL       THE SPLIT LINUX PACKAGES (bindings/mojolearn/gpu_plugins.py):
 #                        <wheel> is then the core `mojolearn_core-*` and WHEEL a plugin of
 #                        the same version (mojolearn_nvidia-* or mojolearn_amd-*).
@@ -87,8 +79,8 @@
 #                        plugin of this --vendor. `pip install mojolearn` installs
 #                        the core and every plugin, so tools/release.py passes them
 #                        all: the box installs exactly what a user gets. All are shipped, sha256-checked on the
-#                        box and installed together, by the smoke and by the
-#                        column; the receipt names every plugin and its sha256.
+#                        box and installed together by the smoke; the receipt
+#                        names every plugin and its sha256.
 #                        With a plugin the expanded smoke runs on hip too, so each
 #                        plugin has a receipt of its own vendor
 #                        (tools/check_light_release.py).
@@ -107,9 +99,8 @@
 #                        own file host and every other dependency from PyPI's, the
 #                        dependency confusion guard; `import mojolearn` loads this
 #                        vendor's set from its plugin at V), then the SAME expanded
-#                        smoke (qualify_verifier_wheel.py --installed-python) and the
-#                        optional --column / --ref-column pass, from that installed
-#                        package. --expected-source-commit is optional here (checked
+#                        smoke (qualify_verifier_wheel.py --installed-python), from
+#                        that installed package. --expected-source-commit is optional here (checked
 #                        against the installed package when given); --plugin is
 #                        refused. pip_report.json, index_check.json, the dist listing
 #                        (dists.txt) and results.json come home in --out (default
@@ -167,7 +158,7 @@ SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLeve
 WHEEL=""; COMMIT=""; OUT=""; GPU="${MOJOLEARN_SMOKE_GPU:-NVIDIA GeForce RTX 4090}"
 IMAGE="${MOJOLEARN_SMOKE_IMAGE:-runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04}"
 CUDA="13.0"; LEASE=45; SMOKE_SECONDS=1800; SSH_GIVEN=""; RENT=0; LOCAL=0
-VENDOR=cuda; SELECTION=""; REFS=(); GPU_SET=0; IMAGE_SET=0; CUDA_SET=0
+VENDOR=cuda; GPU_SET=0; IMAGE_SET=0; CUDA_SET=0
 PROVIDER=auto
 PLUGINS=(); PLUGIN=""; PLUGIN_SHA=""
 FROM_INDEX=""; IDX_VERSION=""; FETCH_EXTRA=""; INDEX_ARGS=""; INDEX_CHECK_SHA=""
@@ -207,11 +198,11 @@ while [ $# -gt 0 ]; do
         --do-size) shift; DO_SIZE="${1:-}" ;;
         --do-regions) shift; DO_REGIONS="${1:-}" ;;
         --do-image) shift; DO_IMAGE="${1:-}" ;;
-        --column) shift; SELECTION="${1:-}" ;;
+        --column|--ref-column|--cpu-column)
+            die "$1 ran the old harness's lanes (mojolearn._identity_break, deleted in lane verify-in-core); a device column is tools/ops/core_verify_column.sh" ;;
         --plugin) shift; PLUGINS+=("${1:-}") ;;
         --from-index) shift; FROM_INDEX="${1:-}"; [ -n "$FROM_INDEX" ] || die "--from-index needs testpypi or pypi" ;;
         --version) shift; IDX_VERSION="${1:-}" ;;
-        --ref-column|--cpu-column) shift; REFS+=("${1:-}") ;;
         --lease) shift; LEASE="${1:-}" ;;
         --smoke-seconds) shift; SMOKE_SECONDS="${1:-}" ;;
         --ssh) shift; SSH_GIVEN="${1:-}" ;;
@@ -263,33 +254,14 @@ printf '%s' "$DO_SIZE" | grep -Eq '^gpu-[a-z0-9-]+$' || die "--do-size '$DO_SIZE
 printf '%s' "$DO_REGIONS" | grep -Eq '^[a-z0-9]+(,[a-z0-9]+)*$' || die "--do-regions must be region slugs separated by commas"
 printf '%s' "$DO_IMAGE" | grep -Eq '^[0-9]+$' || die "--do-image must be a numeric DigitalOcean image id"
 # The expanded smoke runs on cuda, and on hip when a split plugin is given
-# (the amd plugin's light-route receipt); a combined wheel's hip leg is its
-# column alone.
+# (the amd plugin's light-route receipt); a combined wheel's hip leg, which ran
+# only the old column, is refused.
 RUN_SMOKE=0
 { [ "$VENDOR" = cuda ] || [ "${#PLUGINS[@]}" -gt 0 ]; } && RUN_SMOKE=1
 # --from-index installs the split release (both plugins), so each vendor
 # runs the smoke, as a split local-file column does.
 [ -z "$FROM_INDEX" ] || RUN_SMOKE=1
-[ "$RUN_SMOKE" = 1 ] || [ -n "$SELECTION" ] || die "--vendor hip runs no smoke; give --column (or --plugin)"
-LANES=""
-if [ -n "$SELECTION" ]; then
-    [ -f "$SELECTION" ] || die "no selection file $SELECTION"
-    LANES=$(python3 - "$SELECTION" "$VENDOR" <<'PY'
-import json, re, sys
-d = json.load(open(sys.argv[1]))
-if d.get("backend") != sys.argv[2]:
-    sys.exit("the selection is for backend %r, not %r" % (d.get("backend"), sys.argv[2]))
-lanes = d.get("lanes") or []
-if not lanes or not all(re.fullmatch(r"[a-z0-9][a-z0-9_.-]*", n) for n in lanes):
-    sys.exit("the selection names no lanes, or a malformed lane")
-print(",".join(lanes))
-PY
-) || die "bad --column selection: $LANES"
-fi
-for _ref in ${REFS[@]+"${REFS[@]}"}; do
-    [ -n "$SELECTION" ] || die "--ref-column needs --column"
-    [ -f "$_ref" ] || die "no reference column $_ref"
-done
+[ "$RUN_SMOKE" = 1 ] || die "--vendor hip runs no smoke; give --plugin"
 INDEX_CHECK="$ROOT/tools/index_release_check.py"
 if [ -n "$FROM_INDEX" ]; then
     # THE USER'S INSTALL: no wheel file; the version and the index name it.
@@ -455,27 +427,12 @@ if [ "$ADAPTERS" = 1 ]; then
       --out $RDIR/adapters${ADAPTER_INSTALL:+ --install $ADAPTER_INSTALL} > adapter_smoke.log 2>&1
   echo \$? > adapter_smoke.exit
 fi
-if [ -n "$LANES" ]; then
-  # The release column from the INSTALLED wheel, run outside any checkout.
-  # A fresh DigitalOcean image may still hold the apt lock from cloud-init.
-  "\$PY" -m venv $RDIR/rv > column_venv.log 2>&1 || { (apt-get -o DPkg::Lock::Timeout=120 update -qq && apt-get -o DPkg::Lock::Timeout=120 install -y -qq python3-venv) >> column_venv.log 2>&1 && "\$PY" -m venv $RDIR/rv >> column_venv.log 2>&1; }
-  $RDIR/rv/bin/pip install --disable-pip-version-check "$RDIR/$(basename "$WHEEL")"$PLUGIN_BOX_PATHS numpy >> column_venv.log 2>&1
-  echo "install_exit=\$?" > column.txt
-  mkdir -p $RDIR/run && cd $RDIR/run
-  export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_COMMIT=$COMMIT
-  $RDIR/rv/bin/python -c 'import mojolearn as m; print("version", m.__version__, "vendor", m.vendor())' >> $RDIR/column.txt 2>&1
-  $RDIR/rv/bin/python -m mojolearn verify --tamper-test > $RDIR/selftest.log 2>&1; echo "selftest_exit=\$?" >> $RDIR/column.txt
-  timeout -k 20 $SMOKE_SECONDS $RDIR/rv/bin/python -m mojolearn._identity_break --lanes "$LANES" --json $RDIR/column.json \\
-      --repeats 1 --fixtures base,denormal,odd --fail-on-refused --require-backend $VENDOR --no-batch --no-rlpair > $RDIR/column.log 2>&1
-  echo \$? > $RDIR/column.exit
-  cd $RDIR
-fi
 echo done > $RDIR/box.done
 BOX_EOF
 # THE USER'S INSTALL (--from-index): a fresh venv, pip resolves mojolearn==V
 # from the index exactly as a user's command does (--report, --no-cache-dir
 # and --no-input change nothing it resolves), then the index verdict, the
-# SAME expanded smoke and the optional column, all from that one install.
+# SAME expanded smoke, all from that one install.
 # Composed always (a heredoc inside a compound command trips old bash), used
 # only with --from-index.
 _commit_arg=""; [ -z "$COMMIT" ] || _commit_arg=" --expected-source-commit $COMMIT"
@@ -513,19 +470,6 @@ timeout -k 20 $SMOKE_SECONDS "\$PY" qualify_verifier_wheel.py --installed-python
 echo \$? > smoke.exit
 else
 echo "pip install mojolearn==$VERSION from $FROM_INDEX failed (install.log); no smoke" > smoke.log; echo 1 > smoke.exit
-fi
-if [ -n "$LANES" ]; then
-  # The release column from the SAME installed package: no second install.
-  echo "install_exit=\$(cat $RDIR/install.exit)" > column.txt
-  mkdir -p $RDIR/run && cd $RDIR/run
-  _pkg=\$(\$IV/bin/python -c 'import importlib.util as u; print(list(u.find_spec("mojolearn").submodule_search_locations)[0])' 2>/dev/null)
-  export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_COMMIT=\$(cat "\$_pkg/identity_columns/COMMIT" 2>/dev/null)
-  \$IV/bin/python -c 'import mojolearn as m; print("version", m.__version__, "vendor", m.vendor())' >> $RDIR/column.txt 2>&1
-  \$IV/bin/python -m mojolearn verify --tamper-test > $RDIR/selftest.log 2>&1; echo "selftest_exit=\$?" >> $RDIR/column.txt
-  timeout -k 20 $SMOKE_SECONDS \$IV/bin/python -m mojolearn._identity_break --lanes "$LANES" --json $RDIR/column.json \\
-      --repeats 1 --fixtures base,denormal,odd --fail-on-refused --require-backend $VENDOR --no-batch --no-rlpair > $RDIR/column.log 2>&1
-  echo \$? > $RDIR/column.exit
-  cd $RDIR
 fi
 echo done > $RDIR/box.done
 BOX_EOF
@@ -698,7 +642,6 @@ echo "  install  pip install --report $RDIR/pip_report.json $INDEX_ARGS 'mojolea
 echo "  judges   tools/index_release_check.py verify: all release projects at $VERSION, each from its index host, the $VENDOR set loaded from its plugin"
 echo "  ships    tools/qualify_verifier_wheel.py (sha256 $(printf %s "$QUALIFY_SHA" | cut -c1-16)...) + tools/index_release_check.py (sha256 $(printf %s "$INDEX_CHECK_SHA" | cut -c1-16)...), no wheel"
 echo "  smoke    qualify_verifier_wheel.py --installed-python --scope expanded, bounded ${SMOKE_SECONDS}s"
-[ -z "$LANES" ] || echo "  column   $LANES from the installed package; references: ${#REFS[@]}"
 echo "  out      $OUT"
 # BEFORE ANYTHING IS RENTED: the index serves all release projects at V.
 python3 "$INDEX_CHECK" precheck --index "$FROM_INDEX" --version "$VERSION" \
@@ -1138,7 +1081,7 @@ say "smoke exit: ${SMOKE_EXIT:-none}"
 
 say "fetching the results"
 mkdir -p "$OUT/remote"
-bx 300 "cd $RDIR && tar czf - box.txt box.log smoke.log smoke.exit out column.txt column_venv.log selftest.log column.log column.exit column.json column.json.errors.txt $FETCH_EXTRA 2>/dev/null" < /dev/null \
+bx 300 "cd $RDIR && tar czf - box.txt box.log smoke.log smoke.exit out $FETCH_EXTRA 2>/dev/null" < /dev/null \
     | ( cd "$OUT/remote" && tar xzf - ) || echo "  FETCH INCOMPLETE"
 [ -f "$OUT/remote/box.txt" ] && sed 's/^/  box: /' "$OUT/remote/box.txt"
 if [ -f "$OUT/remote/out/results.json" ]; then
@@ -1225,36 +1168,6 @@ print('verdict=%s jobs=%d vendor=%s%s' % ('PASSED' if not problems else 'FAILED'
 sys.exit(1 if problems else 0)
 PY
 _v=${PIPESTATUS[0]}
-fi
-# The column, judged here: it ran to the end on this vendor, and (with
-# --ref-column) no cell differs from any reference column of the same commit.
-if [ -n "$LANES" ]; then
-    [ -f "$OUT/remote/column.txt" ] && sed 's/^/  column: /' "$OUT/remote/column.txt"
-    _cx=$(tr -d '[:space:]' < "$OUT/remote/column.exit" 2>/dev/null)
-    [ -f "$OUT/remote/column.json" ] && cp "$OUT/remote/column.json" "$OUT/column-$VENDOR.json"
-    if [ "$_cx" != 0 ] || [ ! -f "$OUT/remote/column.json" ]; then
-        say "COLUMN FAILED (exit ${_cx:-none}); refused cells and their errors:"
-        grep -E '^# CELL .* REFUSED' "$OUT/remote/column.log" 2>/dev/null | head -20
-        [ -f "$OUT/remote/column.json.errors.txt" ] && head -40 "$OUT/remote/column.json.errors.txt"
-        _v=1
-    else
-        cp "$OUT/remote/column.json" "$OUT/column-$VENDOR.json"
-        say "column complete: $OUT/column-$VENDOR.json"
-        if [ "${#REFS[@]}" -gt 0 ]; then
-            python3 "$ROOT/tools/identity_break.py" --diff "${REFS[@]}" "$OUT/column-$VENDOR.json" > "$OUT/diff-ref-$VENDOR.txt" 2>&1
-            _dv=$(grep -c 'DIVERGENT' "$OUT/diff-ref-$VENDOR.txt" || true)
-            grep -E '^summary' "$OUT/diff-ref-$VENDOR.txt" | sed 's/^/  /'
-            if ! grep -q '^summary' "$OUT/diff-ref-$VENDOR.txt"; then
-                say "the reference diff printed no summary:"; tail -20 "$OUT/diff-ref-$VENDOR.txt"
-                _v=1
-            elif [ "${_dv:-0}" != 0 ]; then
-                say "DIVERGENT against the reference column(s) ${REFS[*]}:"; grep 'DIVERGENT' "$OUT/diff-ref-$VENDOR.txt" | head -40
-                _v=1
-            else
-                say "no DIVERGENT cell against the reference column(s) ($OUT/diff-ref-$VENDOR.txt)"
-            fi
-        fi
-    fi
 fi
 # The framework adapters, judged here: FAILED fails the smoke; NO_FRAMEWORK
 # (no torch on the box to run them with) is said, not passed.

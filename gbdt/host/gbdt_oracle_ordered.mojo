@@ -13,7 +13,7 @@ halving fold and the pinned partition stats. `create_folds`,
 `plan_fold_layout` and `make_fold_doc_indices` are RESTATED below, because
 their modules import kernel modules.
 
-THE CONFIGURATION THIS COVERS, by name (tools/identity_break.py
+THE CONFIGURATION THIS COVERS, by name (the old tools/identity_break.py at 838ad63a2e,
 `gbdt-ordered-rmse`: 20 trees, depth 6, the default border_count 128,
 learning_rate 0.03 and l2 3.0, one explicit permutation, unit weights). The
 binding refuses `sample_weight` by name. All three histogram policies are
@@ -78,7 +78,7 @@ THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
 so every leaf of every cursor moves and every fixture's model moves.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the gbdt-ordered-rmse lane is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the gbdt-ordered-rmse lane is the measurement.
 """
 from std.math import ceil, isfinite, log2
 

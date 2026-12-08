@@ -328,13 +328,10 @@ def payload(stage, commit, runner, python, env):
     for name in ("LICENSE", "NOTICE", "README.md"):
         shutil.copy2(stage / name, stage / "bindings" / name)
     shutil.copy2(stage / "CITATION.cff", pkg / "CITATION.cff")
-    for name in ("identity_trace_diff.py", "identity_break.py"):
-        shutil.copy2(stage / "tools" / name, pkg / ("_" + name))
-    for path in (stage / "tools/identity_lanes").glob("*.py"):
-        shutil.copy2(path, pkg / ("_identity_lane_" + path.name))
-    runner.run("verification-payload", [python, stage / "tools/verification_ctr_payload.py",
-               "--output", pkg / "verify_reference/ctr_models"], cwd=stage, env=env)
-    record = runner.run("identity-record", [python, pkg / "host_surface.py", "--training-gpu-column-record"], env=env).read_text().strip()
+    # The old Python verify's payload (tools/identity_break.py, identity_trace_diff.py and identity_lanes/*.py copied
+    # into the package, and the CTR models staged by tools/verification_ctr_payload.py) is gone with that verify
+    # (deleted; at 838ad63a2e): the core verify (core/core_verify.mojo) carries its own lanes and fixtures.
+    record =runner.run("identity-record", [python, pkg / "host_surface.py", "--training-gpu-column-record"], env=env).read_text().strip()
     require(record and len(PurePosixPath(record).parts) == 1 and record not in (".", ".."), "invalid identity record")
     columns = runner.run("identity-columns", [python, pkg / "host_surface.py", "--training-gpu-columns"], env=env).read_text().split()
     target = pkg / "identity_columns" / record

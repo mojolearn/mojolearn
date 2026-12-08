@@ -107,6 +107,7 @@ from core.member_host_params import (
     member_host_lend_specs, member_host_class,
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import MEMBER_LAYOUT_DEVICE  # lane forms-c: a caller's device array (a Program's run)
 from core.member_host_door import member_host_fit_sparse_result  # lane sparse2 W1 (lane integ2)
 from core.archive_member_entry import archive_class_format
 from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
@@ -191,9 +192,10 @@ from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import (
-    table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS,
+    table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in,
 )
 from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_families import MEMBER_FAMILY_NN_SESSION  # lane forms-c: `_device_method`
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN, ADMIT_ACCEPT_CORE_REALS,
@@ -341,15 +343,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
     is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
     if (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
-        var descriptor = call.x.data
-        var t = table_admit("X", descriptor, held.x)
-        if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
-            raise Error(table_family_refusal(t.first_keyed))
-        # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
-        call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
-        if t.keyed > 0 and t.rows > 0:
-            call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
-            call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+        table_call_in(call, family, held.x)  # lane forms-c: the one body the Mojo API's Member calls too
     elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
         var a = admission_array(call.x.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
@@ -932,13 +926,33 @@ def _what(est: String, method: String) -> String:
     return est + "." + method
 
 
+#: lane forms-c (ABI 15, same bump): the one method that reads a caller's device array (MOJOLEARN_LAYOUT_DEVICE): a
+#: Program's (and an ImportedProgram's) run, query 2000 of the NN_SESSION member (autograd/session_member.mojo
+#: SESSION_Q_PROGRAM_RUN: `run` and `run_torch`, the old door's device route of ImportedProgram.run_torch). WIRING: a
+#: schema key on the array (gen_member_schema) would make this data; until then it is this one compare.
+comptime _DEVICE_RUN_QUERY = 2000
+
+
+@always_inline
+def _device_method(family: Int, query: Int) -> Bool:
+    """Whether the method reads a caller's device array (one compare, once per call that has an array block)."""
+    return family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY
+
+
 def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: Int, est: String,
-                 method: String) raises:
+                 method: String, device_ok: Bool) raises:
     """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
-    array float32 row-major. Python's words where the door has them."""
-    if (word & TABLE_X) != 0:
-        # lane old-python-core r2 F8: a table is X (or eval_set's X) only, never read as float32 words; one bit test
-        raise Error(table_block_refusal(name, _what(est, method)))
+    array float32 row-major. Python's words where the door has them. `device_ok`: the method reads a caller's device
+    array (MOJOLEARN_LAYOUT_DEVICE: a Program's run, `_device_method`); every other method refuses one."""
+    if (word & (TABLE_X | MEMBER_LAYOUT_DEVICE)) != 0:
+        # lane old-python-core r2 F8: a table is X (or eval_set's X) only, never read as float32 words; lane forms-c: a
+        # device array only where the method reads it (its dtype and rank are checked below as any array's). One bit
+        # test for every other array (the two flags tested together)
+        if (word & TABLE_X) != 0:
+            raise Error(table_block_refusal(name, _what(est, method)))
+        if not device_ok:
+            raise Error("TypeError: " + _what(est, method) + ": " + name + " is a device array "
+                + "(MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host first")
     var sparse = (word & MEMBER_LAYOUT_SPARSE) != 0
     var code = word & 255
     # (parity-wiring, parity-main G05 W6: MOJOLEARN_DTYPE_BOOL 16 is one byte a value, the schema's "BOOL" bit: the U8
@@ -960,7 +974,8 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     _ = data
 
 
-def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks: Int, dtypes: Int) raises -> Bool:
+def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks: Int, dtypes: Int,
+                   device_ok: Bool) raises -> Bool:
     """THE COMMON BLOCK (lane care-spine): positional (`keys` NULL), every fixed array given non-NULL in the declared
     order (any extra ones the variadic list's), each passing `_array_check` and needing no float32 cast: True, and the
     caller passes the caller's own words through with no list built. False (nothing raised for a block that is merely
@@ -983,12 +998,12 @@ def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks
         var word = Int(_array_word(dtypes, i))
         if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
             return False  # a cast: the general reading holds it
-        _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name)
+        _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name, device_ok)
     return True
 
 
 def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
-                 dtypes: Int) raises -> _ArrayBlock:
+                 dtypes: Int, device_ok: Bool) raises -> _ArrayBlock:
     """The caller's array block matched to the method's declared arrays (C54; module note above): `keys` NULL = the
     declared order (a variadic list last), else each array's name (a variadic list's name repeated); an unknown name
     refused in the method's words; a required array not given refused in Python's words; each checked
@@ -1005,10 +1020,18 @@ def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: I
         # declared-name matching refused every caller name: "got an unexpected array 'schema'")
         if keys == 0:
             raise Error("TypeError: " + _what(est, method.name) + ": its arrays are named: array_keys must not be NULL")
+        if not device_ok and dtypes != 0:
+            # lane forms-c: a device array only where the method reads it (a named block is not `_array_check`ed:
+            # state_dict-like loads, never a step's block)
+            for i in range(n):  # small-loop(the arrays of one call)
+                if (Int(_array_word(dtypes, i)) & MEMBER_LAYOUT_DEVICE) != 0:
+                    raise Error("TypeError: " + _what(est, method.name) + ": array " + String(i) + " is a device "
+                        + "array (MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host "
+                        + "first")
         block.through = True
         block.keys = keys
         return block^
-    if keys == 0 and _block_through(method, est, n, arrays, ranks, dtypes):
+    if keys == 0 and _block_through(method, est, n, arrays, ranks, dtypes, device_ok):
         # lane care-spine: the caller's own words in the declared order, checked, no cast: no list built
         block.through = True
         return block^
@@ -1092,7 +1115,7 @@ def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: I
         var word = Int(_array_word(dtypes, i))
         var shape_at = shape_words[i] if shapes != 0 else 0
         if data != 0:
-            _array_check(spec.name, spec, data, rank, word, est, method.name)
+            _array_check(spec.name, spec, data, rank, word, est, method.name, device_ok)
         if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
             # declared float32 only: cast once (a 2-d view of the leading extents x the last; column-major only at
             # rank 2, as a caller can state it), the block's own buffer from here on
@@ -1544,7 +1567,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         if declares:
             ref am = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
                                                                                          method_query)]
-            block = _array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
+            block = _array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes,
+                                 _device_method(family, am.query))
             _block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
         elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
             if op != MEMBER_OP_FIT and entry[].record.named():

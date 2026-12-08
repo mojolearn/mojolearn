@@ -3,7 +3,7 @@
 """Standalone driver of the Laplace objective by directional passes (lane laplace-scratch-1; nlme/laplace_hd.mojo)
 through the PRODUCT backends: for the reproduction case of ~/mojolearn-evidence/apple-verify-34443620be/
 repro_nlme.py (CASEIDX=4; CPU reference OFV of the third-order jet method -24.81540820002556) and the verify lane's
-three Laplace cases (tools/identity_lanes/nlme.py nlme_laplace_, nlme_three_oral_, nlme_combined1_) it
+three Laplace cases (the old tools/identity_lanes/nlme.py, deleted; at 838ad63a2e: nlme_laplace_, nlme_three_oral_, nlme_combined1_) it
 
   - evaluates the objective and gradient once on the device (timed: the first launch of the five kernels) and on the
     host, and counts the words that differ;
@@ -31,7 +31,7 @@ comptime DEVICE = not is_defined["LAPLACE_NO_DEVICE"]()
 
 
 def _design(n_sub: Int, cmt: Float32) -> Population:
-    """tools/identity_lanes/nlme.py `_nlme_design`: per subject one dose of 100 at time 0, then eight observation
+    """The old tools/identity_lanes/nlme.py `_nlme_design` (deleted; at 838ad63a2e): per subject one dose of 100 at time 0, then eight observation
     times; covariate column 0 a weight."""
     var pop = Population(0, Float32(100.0), Float32(0.0), cmt)
     var times: List[Float32] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 13.0, 16.0]

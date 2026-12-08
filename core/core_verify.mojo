@@ -142,6 +142,16 @@ from core.verify_types import VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX
 from core.cross_vendor_member import cross_vendor_slot
 from core.cross_vendor_socket_run import cross_socket_open
 from core.native_posix_transport_run import posix_close
+# lane verify-in-core round 2 (sub-lane P): a fit's keyword arrays, set_params, array refs between calls, kept INOUT
+# arrays, value tampers and binary files in a sub-directory of the scratch directory
+from core.verify_types import VERIFY_ARRAY_REF
+from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
+from core.member_host_params import member_host_set_params
+from core.member_state_ops import member_state_hold_callers
+from core.member_schema_types import SCHEMA_ARRAY_INOUT, SCHEMA_VALUE_FLOAT
+from core.verify_scratch import verify_scratch_dir
+from std.os import mkdir
+from std.os.path import isdir
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -472,30 +482,40 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         first.flags = 0
         first.fit_output = 0
         member_state_fit(entry, first, MEMBER_OP_PARTIAL_FIT, 0, 0, List[String](), List[SchemaValue]())
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = _view(x_data, x_rows, x_cols, MEMBER_F32)
-    call.x.steps = steps if fx.steps == 0 else fx.steps  # a SEQUENCE fixture's L (lane wire-core, contract A6)
-    call.y = _view(y_data, y_rows, y_cols, y_dtype)
-    if len(fx.bytes) > 0:
-        # THE TEXT FIXTURE (lane LM1 G8; contract A6): X the documents' bytes (U8 1 x n), y their lengths (I64 d x 1)
-        call.x = _view(Int(fx.bytes.unsafe_ptr()), 1, len(fx.bytes), MEMBER_U8)
-        call.y = _view(Int(fx.lengths.unsafe_ptr()), len(fx.lengths), 1, MEMBER_I64)
-        x_rows = 1
-        x_cols = len(fx.bytes)
-    call.weights = MemberMatrix()
-    if len(lane.fit_weights) > 0:
-        # lane verify-in-core: the old verify's sample_weight fits (VerifyLane.fit_weights), one weight per X row
-        if len(lane.fit_weights) != x_rows:
-            raise Error("ValueError: " + _WORDS + lane.name + " gives " + String(len(lane.fit_weights))
-                + " sample weights for " + String(x_rows) + " rows")
-        call.weights = _view(Int(lane.fit_weights.unsafe_ptr()), x_rows, 1, MEMBER_F32)
-    call.classes = classes
-    call.flags = 0
-    call.fit_output = 0
-    # lane dist-train W-5 (wired by genfix4): a fit keyword's "{verify_dir}" text (Sequential.fit checkpoint_path)
-    # names a file of the verify's scratch directory, as a call's or a make's does; removed with them after the lane
-    # (`_scratch_paths`). One copy of the lane's few fit values per fit
-    member_state_fit(entry, call, 0, x_rows, x_cols, lane.fit_keys, _scratch_values(lane.fit_values))
+    # lane verify-in-core round 2 (sub-lane P): THE FIT'S KEYWORD ARRAYS (VerifyLane.fit_block, given to the first fit
+    # only) and `partial_fits` more partial fits on the same fixture (the old warm-start lanes); one length test each
+    # for every other lane
+    var block = _FitBlock()
+    for rep in range(1 + lane.partial_fits):  # driver-loop: over the lane's fit and its extra partial fits (a few)
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        call.x = _view(x_data, x_rows, x_cols, MEMBER_F32)
+        call.x.steps = steps if fx.steps == 0 else fx.steps  # a SEQUENCE fixture's L (lane wire-core, contract A6)
+        call.y = _view(y_data, y_rows, y_cols, y_dtype)
+        if len(fx.bytes) > 0:
+            # THE TEXT FIXTURE (lane LM1 G8; contract A6): X the documents' bytes (U8 1 x n), y their lengths (I64 d x 1)
+            call.x = _view(Int(fx.bytes.unsafe_ptr()), 1, len(fx.bytes), MEMBER_U8)
+            call.y = _view(Int(fx.lengths.unsafe_ptr()), len(fx.lengths), 1, MEMBER_I64)
+            x_rows = 1
+            x_cols = len(fx.bytes)
+        call.weights = MemberMatrix()
+        if len(lane.fit_weights) > 0:
+            # lane verify-in-core: the old verify's sample_weight fits (VerifyLane.fit_weights), one weight per X row
+            if len(lane.fit_weights) != x_rows:
+                raise Error("ValueError: " + _WORDS + lane.name + " gives " + String(len(lane.fit_weights))
+                    + " sample weights for " + String(x_rows) + " rows")
+            call.weights = _view(Int(lane.fit_weights.unsafe_ptr()), x_rows, 1, MEMBER_F32)
+        call.classes = classes
+        call.flags = 0
+        call.fit_output = 0
+        if rep == 0 and len(lane.fit_block) > 0:
+            _fit_block(entry, index, lane, call, block)
+        # lane dist-train W-5 (wired by genfix4): a fit keyword's "{verify_dir}" text (Sequential.fit checkpoint_path)
+        # names a file of the verify's scratch directory, as a call's or a make's does; removed with them after the lane
+        # (`_scratch_paths`). One copy of the lane's few fit values per fit
+        # lane verify-in-core round 2: a lane fitted through partial_fit (VerifyLane.fit_partial: one batch, the
+        # fixture), and every repeat after the first is a partial_fit (VerifyLane.partial_fits)
+        member_state_fit(entry, call, MEMBER_OP_PARTIAL_FIT if (lane.fit_partial or rep > 0) else 0, x_rows, x_cols,
+                         lane.fit_keys, _scratch_values(lane.fit_values))
     _ = len(fx.bytes)
     _ = len(fx.lengths)
     # the fit's views read these lists: alive past the fit (AGENTS.md part 6)
@@ -504,7 +524,94 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     _ = len(fx.codes)
     _ = len(ones)
     _ = len(pairs)
+    _ = len(block.ptrs)  # the fit's array words and views read these (lane verify-in-core round 2)
+    _ = len(block.shapes)
+    _ = len(block.ranks)
+    _ = len(block.dtypes)
+    _ = len(block.views)
+    _ = len(block.held.groups)
     return tampered
+
+
+struct _FitBlock(Movable):
+    """lane verify-in-core round 2 (sub-lane P): the words of a fit's keyword arrays (VerifyLane.fit_block) while the fit
+    reads them: a C54 block's addresses, ranks, shape addresses and dtypes in the method's declared order, or the named
+    views and what `member_fit_arrays` converted (FitArraysHeld). Empty, no allocation, for every lane without one."""
+    var ptrs: List[Int]
+    var ranks: List[Int64]
+    var shapes: List[Int]
+    var dtypes: List[Int64]
+    var keys: List[String]
+    var views: List[MemberMatrix]
+    var held: FitArraysHeld
+
+    def __init__(out self):
+        self.ptrs = List[Int]()
+        self.ranks = List[Int64]()
+        self.shapes = List[Int]()
+        self.dtypes = List[Int64]()
+        self.keys = List[String]()
+        self.views = List[MemberMatrix]()
+        self.held = FitArraysHeld()
+
+
+def _fit_block(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut call: MemberCall, mut block: _FitBlock) raises:
+    """lane verify-in-core round 2 (sub-lane P; VerifyLane.fit_block): the lane's fit keyword arrays into `call` as the C
+    library's mojolearn_member_call_named gives them to a FIT (capi/mojolearn_core_capi.mojo): a fit method that
+    declares an ARRAY BLOCK (C54: Sequential.fit's lengths, target_lengths, graph, graph_weight) takes them in its
+    declared order, a declared array the lane does not give absent (address 0; the trailing variadic list given empty),
+    a name it does not declare refused in words; any other fit takes them BY NAME through the core's one body
+    (core/member_fit_arrays.mojo `member_fit_arrays`: GradientBoosting's eval_set items, group_id, pairs, pairs_weight,
+    each a rank 1 (n x 1) or rank 2 view, checked there in the door's words). The lane's bytes are read in place (no
+    copy); `block` keeps the words alive past the fit. Once per such lane run."""
+    ref e = schema_estimator_ref(index)[]
+    var m = schema_method_find(e, lane.fit_method)
+    if m < 0:
+        raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + lane.fit_method)
+    ref declared = e.methods[m].arrays
+    if len(declared) > 0:
+        var fixed = len(declared) - (1 if declared[len(declared) - 1].variadic else 0)
+        for k in range(len(lane.fit_block)):  # small-loop(the lane's fit arrays: a few)
+            var known = False
+            for j in range(fixed):  # small-loop(the method's declared arrays)
+                if declared[j].name == lane.fit_block[k].key:
+                    known = True
+            if not known:
+                raise Error("RuntimeError: " + _WORDS + lane.name + ": " + e.name + "." + lane.fit_method
+                    + " declares no array '" + lane.fit_block[k].key + "'")
+        for j in range(fixed):  # small-loop(the method's declared arrays)
+            var at = -1
+            for k in range(len(lane.fit_block)):  # small-loop(the lane's fit arrays)
+                if lane.fit_block[k].key == declared[j].name:
+                    at = k
+                    break
+            if at < 0:
+                block.ptrs.append(0)  # an absent optional array
+                block.ranks.append(Int64(0))
+                block.shapes.append(0)
+                block.dtypes.append(Int64(MEMBER_F32))
+                continue
+            block.ptrs.append(Int(lane.fit_block[at].bytes.unsafe_ptr()))
+            block.ranks.append(Int64(len(lane.fit_block[at].shape)))
+            block.shapes.append(Int(lane.fit_block[at].shape.unsafe_ptr()) if len(lane.fit_block[at].shape) > 0 else 0)
+            block.dtypes.append(Int64(lane.fit_block[at].dtype))
+        call.arrays = Int(block.ptrs.unsafe_ptr())
+        call.array_count = len(block.ptrs)
+        call.array_ranks = Int(block.ranks.unsafe_ptr())
+        call.array_shapes = Int(block.shapes.unsafe_ptr())
+        call.array_dtypes = Int(block.dtypes.unsafe_ptr())
+        call.array_keys = 0
+        return
+    for k in range(len(lane.fit_block)):  # small-loop(the lane's fit arrays: a few)
+        ref a = lane.fit_block[k]
+        if len(a.shape) < 1 or len(a.shape) > 2:
+            raise Error("ValueError: " + _WORDS + lane.name + ": the fit's keyword array '" + a.key + "' has rank "
+                + String(len(a.shape)) + "; a fit's keyword arrays are vectors or matrices")
+        var rows = Int(a.shape[0])
+        var cols = Int(a.shape[1]) if len(a.shape) == 2 else 1
+        block.keys.append(a.key.copy())
+        block.views.append(MemberMatrix(Int(a.bytes.unsafe_ptr()), rows, cols, a.dtype))
+    member_fit_arrays(entry[].record, block.keys, block.views, call, block.held)
 
 
 def _fixture_fit_source(entry: MemberStatePtr, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool) raises -> Bool:
@@ -700,15 +807,34 @@ def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut
         # contract B7 (lane wire-gen2, nn2a W8): the calls BUILD the state (Sequential's layers, compile) before its
         # fit; the digest is then the fitted state's (or the lane's one call's)
         _run_calls(lane, handle, held)
+    if len(lane.set_keys) > 0 and not (lane.set_after_fit and lane.fit_method.byte_length() > 0):
+        _set_params(entry, lane)  # lane verify-in-core round 2: set_params on the made state, before its fit
     if lane.fit_method.byte_length() > 0:
+        if len(lane.set_keys) > 0 and lane.set_after_fit:
+            # lane verify-in-core round 2 (the old public-set-params lane): fitted, set_params, fitted again; the
+            # first fit is never tampered (the second's input is)
+            var first = verify_fixture(lane.fixture)
+            _ = _fixture_fit(entry, index, lane, first, False, call_reads)
+            _set_params(entry, lane)
         tampered = _fixture_fit(entry, index, lane, fx, tamper, call_reads)
-    elif tamper and not call_reads:
+    elif tamper and not call_reads and not _files_take_tamper(lane):
+        # (lane verify-in-core round 2: a lane whose files take the tamper, `_lane_files`, reads its moved word there)
         raise Error("ValueError: " + _WORDS + lane.name + " reads no input word to tamper with")
     if multi:
         return _calls_digest(entry, lane, handle, held, tamper and not tampered)
     if not calls:
         return member_digest_hex(entry[].plan, entry[].record, entry[].state)
     return _call_digest(entry, index, lane, fx, tamper and not tampered, handle)
+
+
+def _set_params(entry: MemberStatePtr, lane: VerifyLane) raises:
+    """lane verify-in-core round 2 (sub-lane P; the old get/set_params lanes): set_params on the lane's state with
+    VerifyLane.set_keys / set_values through the C library's own body (capi mojolearn_estimator_set_params:
+    core/member_host_params.mojo `member_host_set_params`, the state made again from the merged values in place, its
+    fit carried; then `member_state_hold_callers`). An unknown name or a refused value is refused in the body's words
+    (an expect_refusal lane). Once per such lane run."""
+    member_host_set_params(entry[].plan, entry[].state, entry[].record, lane.set_keys, lane.set_values)
+    member_state_hold_callers(entry)
 
 
 def _own_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, tamper: Bool) raises -> String:
@@ -982,7 +1108,7 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     var digest = String("")
     # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state); lane leftovers3: a lane with files, its
     # first file's (_lane_files)
-    var tampered = not tamper or lane.shards or len(lane.file_names) > 0
+    var tampered = not tamper or lane.shards or _files_take_tamper(lane)
     # lane core-verify-commands: THE TAMPER'S CALL (VerifyCall.tamper): only that call's first float32 word moves
     var marked = -1
     if not tampered:
@@ -993,11 +1119,12 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     var marked_done = False
     try:
         var outs = List[Int]()
+        var fields = List[ResultArray]()  # lane verify-in-core round 2: kept RESULT fields a ref array reads
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
             var digested = c == lane.digest_call or lane.calls[c].digest
             if marked >= 0:
                 tampered = c != marked  # True: no bump in this call
-            var done = _lane_or_peer_call(lane, c, digested, handle, held, outs, tampered)
+            var done = _lane_or_peer_call(lane, c, digested, handle, held, outs, fields, tampered)
             if marked >= 0 and c == marked:
                 marked_done = tampered
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
@@ -1037,8 +1164,9 @@ def _run_calls(lane: VerifyLane, handle: Int, held: List[Int]) raises:
     var tampered = True
     try:
         var outs = List[Int]()
+        var fields = List[ResultArray]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's building calls (a few)
-            var done = _run_lane_call(lane, c, handle, held, outs, tampered)
+            var done = _run_lane_call(lane, c, handle, held, outs, fields, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
     except error:
@@ -1061,9 +1189,10 @@ struct _CallDone(Movable):
 
 
 def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
-                   mut tampered: Bool) raises -> _CallDone:
+                   mut fields: List[ResultArray], mut tampered: Bool) raises -> _CallDone:
     """Call `c` of the lane (contract B7): its target (-1 the lane's state, k make k), its values with its references
-    (made states, earlier calls' products), its array block; its product appended to `outs`."""
+    (made states, earlier calls' products), its array block; its product appended to `outs`. `fields` (lane
+    verify-in-core round 2): the kept RESULT fields of earlier calls a ref array reads (empty for every lane without)."""
     ref vc = lane.calls[c]
     var target = handle
     if vc.on_call >= 0:
@@ -1095,15 +1224,106 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         tampered = _bump_first(own, lane.bump)
         var bumped = _run_method(target, vc.method, keys, values, own, tampered, lane.bump)
         _ = len(own)  # the call read these bytes through its words
+        _keep_result(vc, len(outs), bumped, fields)
         outs.append(-bumped.made[0] if len(bumped.made) > 0 else _first_word(bumped.kept))
         _keep_picks(lane, c, bumped, outs)
         return bumped^
-    var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered, lane.bump)
+    if len(vc.array_ref_calls) > 0:
+        # lane verify-in-core round 2 (sub-lane P): THE ARRAY REFS: the call's arrays with each ref array replaced by
+        # the RESULT field of the earlier call it names (state_dict's arrays to load_state_dict, encode's ids to
+        # decode); one copy of those few fields per such call, none for any other call
+        var own = _resolved_arrays(lane, c, fields)
+        var resolved = _run_method(target, vc.method, keys, values, own, tampered, lane.bump, vc.tamper,
+                                   vc.keep_inout)
+        _ = len(own)  # the call read these bytes through its words
+        _keep_result(vc, len(outs), resolved, fields)
+        outs.append(-resolved.made[0] if len(resolved.made) > 0 else _first_word(resolved.kept))
+        _keep_picks(lane, c, resolved, outs)
+        return resolved^
+    var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered, lane.bump, vc.tamper, vc.keep_inout)
+    _keep_result(vc, len(outs), done, fields)
     # a state a call made is kept NEGATED (its handle), a tensor id as it is: `_product_value` gives the one an
     # ESTIMATOR value (a Program handed to Session.run / gradcheck), the other an INT (lane nn1b)
     outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
     _keep_picks(lane, c, done, outs)
     return done^
+
+
+def _keep_result(vc: VerifyCall, product: Int, done: _CallDone, mut fields: List[ResultArray]):
+    """lane verify-in-core round 2 (VerifyCall.keep_result): the RESULT fields of a call a later call's array ref reads,
+    kept under "<product>:<field>" (`product` the call's product index, the generator's "$name"). Nothing for any
+    other call (one Bool test)."""
+    if not vc.keep_result:
+        return
+    for k in range(len(done.kept)):  # small-loop(the call's RESULT fields: a handful)
+        ref f = done.kept[k]
+        var kept = ResultArray(String(product) + ":" + f.name, f.dtype, f.rank, f.rows, f.cols, f.data.copy())
+        kept.shape = f.shape.copy()
+        fields.append(kept^)
+
+
+def _field_array(key: String, f: ResultArray) -> VerifyArray:
+    """A kept RESULT field as a call array named `key`: its dtype, its extents (rank 0 a scalar, 1 [rows], 2 [rows,
+    cols], 3 .. 8 its `shape`) and the bytes of its elements."""
+    var shape = List[Int64]()
+    if len(f.shape) > 0:
+        for d in range(len(f.shape)):  # small-loop(the field's extents)
+            shape.append(Int64(f.shape[d]))
+    elif f.rank == 1:
+        shape.append(Int64(f.rows))
+    elif f.rank >= 2:
+        shape.append(Int64(f.rows))
+        shape.append(Int64(f.cols))
+    var width = _element_width(f.dtype)
+    var n = f.count() * width if width > 0 else len(f.data)
+    var bytes = List[UInt8](capacity=max(n, 1))
+    for i in range(min(n, len(f.data))):  # small-loop(one light field's bytes)
+        bytes.append(f.data[i])
+    return VerifyArray(key.copy(), f.dtype, shape^, bytes^)
+
+
+def _resolved_arrays(lane: VerifyLane, c: Int, fields: List[ResultArray]) raises -> List[VerifyArray]:
+    """Call `c`'s arrays with its ref arrays (dtype VERIFY_ARRAY_REF) resolved from the kept RESULT fields
+    (`_keep_result`): the i-th ref array is field `array_ref_fields[i]` of product `array_ref_calls[i]` under the ref
+    array's own key, or with field "*" every field of that product in order, each under its own name, or with field
+    "#0" its first field under the ref array's key. A field that was not kept is refused in words naming it. Once per
+    such call."""
+    ref vc = lane.calls[c]
+    var out = List[VerifyArray](capacity=len(vc.arrays))
+    var r = 0
+    for j in range(len(vc.arrays)):  # small-loop(the call's arrays: a few)
+        if vc.arrays[j].dtype != VERIFY_ARRAY_REF:
+            out.append(vc.arrays[j].copy())
+            continue
+        if r >= len(vc.array_ref_calls):
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " has more ref arrays than refs")
+        var prefix = String(vc.array_ref_calls[r]) + ":"
+        var want = vc.array_ref_fields[r].copy()
+        r += 1
+        var found = False
+        for k in range(len(fields)):  # small-loop(the kept fields: a handful)
+            if not fields[k].name.startswith(prefix):
+                continue
+            var name = String(fields[k].name[byte = prefix.byte_length() : fields[k].name.byte_length()])
+            if want == "*":
+                # every numeric field (a TEXT field, a state_dict's list of names, is no array a load reads)
+                if fields[k].dtype != RESULT_DTYPE_TEXT:
+                    out.append(_field_array(name, fields[k]))
+                found = True
+            elif want == "#0":
+                # the RESULT's FIRST field under the ref array's own key (a transform's one output as inverse_transform's
+                # X, whatever the output is named)
+                out.append(_field_array(vc.arrays[j].key, fields[k]))
+                found = True
+                break
+            elif name == want:
+                out.append(_field_array(vc.arrays[j].key, fields[k]))
+                found = True
+                break
+        if not found:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " reads field '" + want
+                + "' of an earlier call's RESULT, which holds no such field")
+    return out^
 
 
 def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) raises:
@@ -1139,12 +1359,12 @@ def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) 
 
 
 def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, held: List[Int], mut outs: List[Int],
-                       mut tampered: Bool) raises -> _CallDone:
+                       mut fields: List[ResultArray], mut tampered: Bool) raises -> _CallDone:
     """Call `c` of a multi-call lane: with its loopback peer (`_run_with_peer`) when it is the digested call of a lane
     that has one, else alone (`_run_lane_call`)."""
     if digested and len(lane.peer) > 0:
-        return _run_with_peer(lane, c, handle, held, outs, tampered)
-    return _run_lane_call(lane, c, handle, held, outs, tampered)
+        return _run_with_peer(lane, c, handle, held, outs, fields, tampered)
+    return _run_lane_call(lane, c, handle, held, outs, fields, tampered)
 
 
 def _expect_check(lane: VerifyLane, kept: List[ResultArray]) raises:
@@ -1260,7 +1480,7 @@ def _peer_knock(port: Int):
 
 
 def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
-                   mut tampered: Bool) raises -> _CallDone:
+                   mut fields: List[ResultArray], mut tampered: Bool) raises -> _CallDone:
     """THE LOOPBACK PEER (lane leftovers3, Worker's lane: the door's cross-vendor run with its two sides in one process).
     Call `c`, a Coordinator's run on the lane's state (it listens, accepts the peer, drives its steps), runs in host task
     0 while task 1 waits for the port that run bound (`_peer_port`), makes the lane's peer with that port and calls its
@@ -1285,12 +1505,13 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     var words_at = Int(words.unsafe_ptr())
     var stop_at = Int(stop.unsafe_ptr())
     var outs_at = Int(UnsafePointer(to=outs))
+    var fields_at = Int(UnsafePointer(to=fields))  # lane verify-in-core round 2: kept RESULT fields (`_keep_result`)
     var tampered_at = Int(UnsafePointer(to=tampered))
     var lane_at = Int(UnsafePointer(to=lane))
     var held_at = Int(UnsafePointer(to=held))
 
-    def task(k: Int) {imm made_at, imm kept_at, imm name_at, imm words_at, imm stop_at, imm outs_at, imm tampered_at,
-                      imm lane_at, imm held_at, imm c, imm handle, imm server}:
+    def task(k: Int) {imm made_at, imm kept_at, imm name_at, imm words_at, imm stop_at, imm outs_at, imm fields_at,
+                      imm tampered_at, imm lane_at, imm held_at, imm c, imm handle, imm server}:
         var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
         ref the_lane = MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=lane_at)[]
         ref the_held = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=held_at)[]
@@ -1298,6 +1519,8 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
             try:
                 var done = _run_lane_call(the_lane, c, handle, the_held,
                                           MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=outs_at)[],
+                                          MutPointer[List[ResultArray], MutUntrackedOrigin](
+                                              unsafe_from_address=fields_at)[],
                                           MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=tampered_at)[])
                 swap(MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=made_at)[], done.made)
                 swap(MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=kept_at)[], done.kept)
@@ -1318,6 +1541,7 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
 
     host_parallelize(task, 2)
     _ = len(stop)  # polled through stop_at by the peer's task
+    _ = len(fields)  # written through fields_at by the call's task
     if words[0].byte_length() > 0:
         _free_held(got_made)
         raise Error(words[0])
@@ -1366,7 +1590,8 @@ def _product_value(product: Int) raises -> SchemaValue:
 
 
 def _run_method(target: Int, method_name: String, keys: List[String], values: List[SchemaValue],
-                arrays: List[VerifyArray], mut tampered: Bool, bump: Int = 1) raises -> _CallDone:
+                arrays: List[VerifyArray], mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False,
+                keep_inout: Bool = False) raises -> _CallDone:
     """ONE METHOD CALL of the core verify, as the C library runs mojolearn_member_call_named with no dsts and a RESULT
     (core/member_host_door.mojo `member_host_call`: an admit method its finals, a C54 method its array block in the
     declared order; an array of dtype -1 is an absent optional one, address 0; VERIFY_FILL_RAMP filled by the ramp
@@ -1398,23 +1623,126 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
         ranks.append(Int64(len(arrays[j].shape)) if dtype >= 0 else Int64(0))
         dtypes.append(Int64(dtype) if dtype >= 0 else Int64(MEMBER_F32))
         bufs.append(bytes^)
+    if not tampered and any_dtype:
+        # lane verify-in-core round 2 (sub-lane P): the marked call (VerifyCall.tamper) gave no float32 word: the first
+        # word of its first numeric array of any dtype moves (an int32 token id + bump)
+        for j in range(len(bufs)):  # small-loop(the call's arrays: a few)
+            var width = _element_width(Int(dtypes[j]))
+            if arrays[j].dtype >= 0 and width > 0 and len(bufs[j]) >= min(width, 8):
+                _bump_bytes(bufs[j], width, bump, Int(dtypes[j]))
+                tampered = True
+                break
     for j in range(len(bufs)):  # small-loop(the call's arrays): addresses once the lists stop growing
         var absent = arrays[j].dtype < 0 and arrays[j].dtype != VERIFY_FILL_RAMP
         ptrs.append(0 if absent else Int(bufs[j].unsafe_ptr()))
         shapes.append(0 if absent else Int(extents[j].unsafe_ptr()))
     var call = MemberCall(t_entry[].plan.route, t_entry[].state)
-    if len(ptrs) > 0:
+    # lane verify-in-core round 2 (sub-lane P): a method that declares NO array block reads its data as X and y (the
+    # byte language models' train_step / logits on int32 ids "X:given[b,l]"): a call array keyed "X" or "y" is that
+    # input (rank 1: X one row of n, y n x 1; rank 2: rows x cols; rank 3 (an X of n sequences of t steps of f): n x t*f
+    # with t steps, as the fixture fit hands a sequence X), in its own dtype, as the C caller gives it, never a block entry
+    var block_at = List[Int]()
+    var xy = False
+    if len(method.arrays) == 0:
+        for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
+            if ((arrays[j].key == "X" or arrays[j].key == "y") and ptrs[j] != 0 and len(extents[j]) >= 1
+                    and len(extents[j]) <= 3):
+                # a rank-1 X is ONE row (a text's bytes, a sequence's ids: "X:given[1,n]"); a rank-1 y is a column
+                var rows = Int(extents[j][0])
+                var cols = Int(extents[j][1]) if len(extents[j]) >= 2 else 1
+                var t = 0
+                if len(extents[j]) == 3:
+                    t = cols
+                    cols = t * Int(extents[j][2])
+                if len(extents[j]) == 1 and arrays[j].key == "X":
+                    rows = 1
+                    cols = Int(extents[j][0])
+                var view = MemberMatrix(ptrs[j], rows, cols, Int(dtypes[j]))
+                view.steps = t
+                if arrays[j].key == "X":
+                    call.x = view
+                else:
+                    call.y = view
+                xy = True
+            else:
+                block_at.append(j)
+    var bptrs = List[Int]()
+    var branks = List[Int64]()
+    var bshapes = List[Int]()
+    var bdtypes = List[Int64]()
+    if xy:
+        for q in range(len(block_at)):  # small-loop(the call's other arrays)
+            bptrs.append(ptrs[block_at[q]])
+            branks.append(ranks[block_at[q]])
+            bshapes.append(shapes[block_at[q]])
+            bdtypes.append(dtypes[block_at[q]])
+        if len(bptrs) > 0:
+            call.arrays = Int(bptrs.unsafe_ptr())
+            call.array_count = len(bptrs)
+            call.array_ranks = Int(branks.unsafe_ptr())
+            call.array_shapes = Int(bshapes.unsafe_ptr())
+            call.array_dtypes = Int(bdtypes.unsafe_ptr())
+    elif len(ptrs) > 0:
         call.arrays = Int(ptrs.unsafe_ptr())
         call.array_count = len(ptrs)
         call.array_ranks = Int(ranks.unsafe_ptr())
         call.array_shapes = Int(shapes.unsafe_ptr())
         call.array_dtypes = Int(dtypes.unsafe_ptr())
+    # lane verify-in-core round 2 (sub-lane P): a method that declares no array block but is given arrays reads them BY
+    # NAME (an optimizer's load_state_dict of state_dict's named arrays, "named": true): the arrays' keys as the C
+    # caller's NUL-ended names (MemberCall.array_keys); nothing for any other call
+    var key_bufs = List[List[UInt8]]()
+    var key_ptrs = List[Int]()
+    if len(method.arrays) == 0 and call.array_count > 0:
+        for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
+            var in_block = True
+            if xy:
+                in_block = False
+                for q in range(len(block_at)):  # small-loop(the call's other arrays)
+                    if block_at[q] == j:
+                        in_block = True
+            if not in_block:
+                continue
+            var raw = arrays[j].key.as_bytes()
+            var name = List[UInt8](capacity=len(raw) + 1)
+            for i in range(len(raw)):  # small-loop(one array name's bytes)
+                name.append(raw[i])
+            name.append(UInt8(0))
+            key_bufs.append(name^)
+        for q in range(len(key_bufs)):  # small-loop(the call's named arrays): addresses once the list stops growing
+            key_ptrs.append(Int(key_bufs[q].unsafe_ptr()))
+        call.array_keys = Int(key_ptrs.unsafe_ptr())
     call.flags = 0
     if method.query >= 0:
         call.flags = MEMBER_FAMILY_QUERY
         call.block = method.query
     var kept = List[ResultArray]()
-    member_host_call(t_entry[].plan, t_entry[].record, method.op, call, keys, values, MemberMatrix(), kept)
+    if xy:
+        # lane verify-in-core round 2: a call on X (and y) runs as the lane's one call runs (`_call_digest`): every
+        # output sized by the schema and kept by the core under the method's output names
+        member_host_call_result(t_entry[].plan, t_entry[].record, method.op, call, keys, values, kept)
+    else:
+        member_host_call(t_entry[].plan, t_entry[].record, method.op, call, keys, values, MemberMatrix(), kept)
+    if keep_inout:
+        # lane verify-in-core round 2 (VerifyCall.keep_inout; the old zero_grad lanes): each declared INOUT array as the
+        # call left it, a RESULT field named by the array (its bytes in the call's own buffer)
+        var n_decl = len(method.arrays)
+        for j in range(len(bufs)):  # small-loop(the call's arrays: a few)
+            # a variadic last array (zero_grad's grads) names every array from its place on
+            var s = j if j < n_decl else n_decl - 1
+            if s < 0 or (j >= n_decl and not method.arrays[s].variadic):
+                continue
+            if method.arrays[s].role != SCHEMA_ARRAY_INOUT or ptrs[j] == 0:
+                continue
+            var rank = len(extents[j])
+            var rows = Int(extents[j][0]) if rank >= 1 else 1
+            var cols = 0
+            if rank >= 2:
+                cols = 1
+                for d in range(1, rank):  # small-loop(the array's extents)
+                    cols *= Int(extents[j][d])
+            kept.append(ResultArray(method.arrays[s].name + String(j), Int(dtypes[j]), min(rank, 2), rows, cols,
+                                    bufs[j].copy()))
     var made = List[Int]()
     if method.has_state_output():
         made = member_state_outputs(t_entry, target, method, call, keys, values, 0, 0, kept)
@@ -1424,6 +1752,12 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     _ = len(ranks)
     _ = len(shapes)
     _ = len(dtypes)
+    _ = len(bptrs)  # the block without X and y (lane verify-in-core round 2)
+    _ = len(branks)
+    _ = len(bshapes)
+    _ = len(bdtypes)
+    _ = len(key_bufs)  # read through call.array_keys
+    _ = len(key_ptrs)
     return _CallDone(made^, kept^, e.name + "." + method_name)
 
 
@@ -1717,6 +2051,50 @@ def _element_width(dtype: Int) -> Int:
     return 0
 
 
+def _bump_value(mut values: List[SchemaValue], keys: List[String], name: String, bump: Int, lane: String) raises:
+    """lane verify-in-core round 2 (sub-lane P; VerifyLane.tamper_value): VERIFY_FLAG_TAMPER of the value named `name`: a
+    FLOAT by `bump` float32 ULPs (its float32 word + bump, so a function that reads it as float32 sees it; a zero or
+    subnormal one set to `bump`), an INT by `bump`, a TEXT's first ASCII digit by `bump` within 0 .. 9.
+    Refused in words for a name the lane does not give or a value of another kind. Once per tamper run."""
+    for k in range(min(len(keys), len(values))):  # small-loop(the lane's values: a few)
+        if keys[k] != name:
+            continue
+        if values[k].kind == SCHEMA_VALUE_FLOAT:
+            var word = Float32(values[k].number)
+            var e = (bitcast[DType.uint32](word) >> 23) & UInt32(0xFF)
+            if e == UInt32(0) or e == UInt32(0xFF):
+                values[k].number = Float64(bump)
+            else:
+                values[k].number = bitcast[DType.float32](bitcast[DType.uint32](word) + UInt32(bump)).cast[
+                    DType.float64]()
+            return
+        if values[k].kind == SCHEMA_VALUE_INT:
+            values[k].integer += Int64(bump)
+            return
+        if values[k].kind == SCHEMA_VALUE_TEXT and values[k].text.byte_length() > 0:
+            # the text's FIRST ASCII DIGIT moves by `bump` within 0 .. 9 (a control stream's or a JSON text's number:
+            # the text still parses, its value differs); a text with no digit is refused in words below
+            var raw = values[k].text.as_bytes()
+            var at = -1
+            for i in range(len(raw)):  # small-loop(one light text's bytes)
+                if raw[i] >= 48 and raw[i] <= 57:
+                    at = i
+                    break
+            if at < 0:
+                break
+            var digit = Int(raw[at]) - 48
+            var moved = (digit + bump) % 10
+            if moved == digit:
+                moved = (digit + 1) % 10  # a bump of a multiple of 10 still moves it
+            var n = values[k].text.byte_length()
+            values[k].text = (String(values[k].text[byte=0:at]) + chr(48 + moved)
+                + String(values[k].text[byte = at + 1 : n]))
+            return
+        break
+    raise Error("ValueError: " + _WORDS + lane + "'s tamper_value '" + name + "' names no float, int or ASCII text "
+        + "value of the lane")
+
+
 def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     """One function lane's digest (module note). Interface version 13 (lane wire-core; contract A6): a lane that makes
     states first (misc-a W-VERIFY-1, P1a W3) makes them (fitted where its make says), hands them to its params by
@@ -1726,7 +2104,16 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     states again after `_makes`, folded in). Under VERIFY_FLAG_TAMPER the call's first numeric array word is changed,
     else (no numeric array) the first fitted make's inputs (`_makes`)."""
     var arrays = lane.arrays.copy()  # this run's own bytes (a tamper changes them)
-    var tampered = not tamper or len(lane.file_names) > 0  # lane leftovers3: a lane with files, its first file's
+    var tampered = not tamper or _files_take_tamper(lane)  # lane leftovers3: a lane with files, its first file's
+    # lane verify-in-core round 2 (sub-lane P): THE VALUE TAMPER (VerifyLane.tamper_value): the named value moves
+    # instead of an array word (a lane whose inputs are values); no copy for any other lane
+    var bumped_values = List[SchemaValue]()
+    var by_value = False
+    if not tampered and lane.tamper_value.byte_length() > 0:
+        bumped_values = lane.values.copy()
+        _bump_value(bumped_values, lane.keys, lane.tamper_value, lane.bump, lane.name)
+        by_value = True
+        tampered = True
     for k in range(len(arrays)):  # small-loop(the lane's arrays: a few)
         if len(arrays[k].bytes) == 0:
             # an empty array is GIVEN with no elements (the C smoke passes a non-NULL address): one zero word to
@@ -1740,6 +2127,8 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     if not tampered and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
     if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0:
+        if by_value:
+            return _function_digest_with(lane, lane.keys, bumped_values, arrays, List[Int]())
         return _function_digest_with(lane, lane.keys, lane.values, arrays, List[Int]())
     var held = List[Int]()
     var minted = List[Int]()
@@ -1749,7 +2138,11 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
         written = _lane_files(lane, tamper)  # lane leftovers3: the lane's own files, before its makes read them
         _makes(lane, held, not tampered, arrays)
         var keys = lane.keys.copy()
-        var values = _scratch_values(lane.values)
+        var values: List[SchemaValue]
+        if by_value:
+            values = _scratch_values(bumped_values)
+        else:
+            values = _scratch_values(lane.values)
         for r in range(len(lane.refs)):  # small-loop(the references of one call: a few)
             keys.append(lane.refs[r].param.copy())
             values.append(_ref_value(lane.refs[r], held))
@@ -1770,9 +2163,10 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
             # contract B7 (nn1 W9, misc-a W-VERIFY-1): the lane's calls on its makes before the function; a value that
             # is call k's product (a tensor id, a state handle) given as an INT
             var outs = List[Int]()
+            var fields = List[ResultArray]()  # lane verify-in-core round 2: kept RESULT fields a ref array reads
             var call_tampered = tampered or _makes_fit(lane)  # the calls' first float32 word when nothing else took it
             for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
-                var done = _run_lane_call(lane, c, 0, held, outs, call_tampered)
+                var done = _run_lane_call(lane, c, 0, held, outs, fields, call_tampered)
                 for k in range(len(done.made)):  # small-loop(the states one call made: one)
                     minted.append(done.made[k])
             if not call_tampered:
@@ -1891,15 +2285,46 @@ def _lane_files(lane: VerifyLane, tamper: Bool) raises -> List[String]:
     makes; a tamper run writes the first with its first byte + 1 (the lane's tamper: a corpus's first character). Their
     paths (the caller removes them after the lane). No file: nothing done, no allocation."""
     var paths = List[String]()
-    for k in range(len(lane.file_names)):  # small-loop(the lane's files: one)
-        var raw = lane.file_texts[k].as_bytes()
-        var bytes = List[UInt8](capacity=max(len(raw), 1))
-        for i in range(len(raw)):  # small-loop(one light fixture file's bytes: tens)
-            bytes.append(raw[i])
-        if tamper and k == 0 and len(bytes) > 0:
-            bytes[0] += UInt8(lane.bump % 256)
+    var moved = False  # lane verify-in-core round 2: one file takes the tamper
+    for k in range(len(lane.file_names)):  # small-loop(the lane's files: one or two)
+        var bytes: List[UInt8]
+        if k < len(lane.file_binary) and lane.file_binary[k]:
+            # lane verify-in-core round 2 (sub-lane P): a BINARY file (a safetensors checkpoint, an ONNX model), its
+            # bytes as hex in the table
+            bytes = verify_hex_bytes(lane.file_texts[k])
+        else:
+            var raw = lane.file_texts[k].as_bytes()
+            bytes = List[UInt8](capacity=max(len(raw), 1))
+            for i in range(len(raw)):  # small-loop(one light fixture file's bytes: tens)
+                bytes.append(raw[i])
+        var at = 0 if k == 0 else -1  # the old rule: the first file's first byte
+        if len(lane.file_tamper) > 0:
+            at = lane.file_tamper[k] if k < len(lane.file_tamper) else -1
+        if tamper and not moved and at >= 0 and at < len(bytes):
+            bytes[at] += UInt8(lane.bump % 256)
+            moved = True
+        var slash = lane.file_names[k].rfind("/")
+        if slash > 0:
+            # a file of a sub-directory of the scratch directory (a checkpoint directory a loader reads whole), made
+            # at its first use and left with the scratch directory
+            var sub = verify_scratch_dir() + "/" + String(lane.file_names[k][byte=0:slash])
+            if not isdir(sub):
+                mkdir(sub, 0o700)
         paths.append(verify_scratch_write(lane.file_names[k], bytes))
     return paths^
+
+
+def _files_take_tamper(lane: VerifyLane) -> Bool:
+    """Whether the lane's files take its tamper (`_lane_files`): a lane with files whose tamper bytes are the old rule's
+    (no `file_tamper`), or one file with a tamper byte (lane verify-in-core round 2); else the lane's calls take it."""
+    if len(lane.file_names) == 0:
+        return False
+    if len(lane.file_tamper) == 0:
+        return True
+    for k in range(len(lane.file_tamper)):  # small-loop(the lane's files: one or two)
+        if lane.file_tamper[k] >= 0:
+            return True
+    return False
 
 
 def _safe_name(name: String) -> String:
@@ -2097,6 +2522,11 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
         _free_made(lane, pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
                              String("its kernels exist on a GPU column only, and this library is the CPU column"))
+    if lane.refusal_cpu_only and MEMBER_ROUTE_DEVICE != DEVICE_CPU:
+        # lane verify-in-core round 2 (VerifyLane.refusal_cpu_only): the CPU library's refusal; a GPU column serves it
+        _free_made(lane, pending)
+        return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
+                             String("its refusal is the CPU column's; a GPU column serves the call"))
     if _needs_float64_here(lane):
         _free_made(lane, pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),

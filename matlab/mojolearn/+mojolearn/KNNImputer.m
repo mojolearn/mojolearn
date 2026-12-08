@@ -3,6 +3,7 @@ classdef KNNImputer < mojolearn.Model
 %
 %   m = mojolearn.KNNImputer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     missing_values: The placeholder of a missing value: a number, or NaN (float, default NaN).

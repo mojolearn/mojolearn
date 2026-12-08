@@ -3,6 +3,7 @@ classdef QuantileRegressor < mojolearn.Model
 %
 %   m = mojolearn.QuantileRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     quantile: The quantile to predict, strictly between 0 and 1 (float, default 0.5).

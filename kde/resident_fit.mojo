@@ -25,7 +25,7 @@ the one difference is that a bad training set and a bad query count in the
 same call now name the training set first. The score is `kde/impl/kde.mojo::
 score_samples` over the same device bytes with the same `sum_weights`, and
 the scores come back through the same pinned download, so the bits are the
-one-shot entry's (`tools/identity_break.py`, the kde lanes, cuda against the
+one-shot entry's (the old `tools/identity_break.py` at 838ad63a2e, the kde lanes, cuda against the
 cpu host route). The context and the buffers are destroyed in DEVIATION
 1946's order, buffers before the context.
 """

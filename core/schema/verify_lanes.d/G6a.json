@@ -1138,7 +1138,7 @@
 
   {"lane": "identity.sequence-prophet", "old_case": "tools/identity_lanes/sequence.py:sequence-prophet", "profile": "identity",
    "note": "ProphetForecaster(seasonality_mode='multiplicative') on the series_times fixture: the fitted state (params_).",
-   "estimator": "ProphetForecaster", "construct": {"seasonality_mode": "multiplicative"}, "fixture": "series_times"},
+   "estimator": "ProphetForecaster", "construct": {"seasonality_mode": "multiplicative", "max_iter": 64}, "fixture": "series_times"},
 
   {"lane": "identity.sequence-moe", "old_case": "tools/identity_lanes/sequence.py:sequence-moe", "profile": "identity",
    "note": "MoEBlock(3, 4, num_experts=6, top_k=2, random_state=1) (a Mixtral block) over the fixture rows as tokens: forward.",

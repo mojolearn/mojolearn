@@ -119,17 +119,14 @@ def source_payload(source, pw):
     entries["mojolearn_diagnostics.py"] = source / "bindings/mojolearn_diagnostics.py"
     package = source / "bindings/mojolearn"
     entries["mojolearn/ALPHA_API.md"] = package / "ALPHA_API.md"
-    for rel in ("identity_trace_diff", "identity_break"):
-        entries["mojolearn/_" + rel + ".py"] = source / "tools" / (rel + ".py")
-    for path in sorted((source / "tools/identity_lanes").glob("*.py")):
-        entries[f"mojolearn/_identity_lane_{path.stem}.py"] = path
+    entries["mojolearn/_identity_trace_diff.py"] = source / "tools" / "identity_trace_diff.py"
+    # (lane verify-in-core, 2026-12-08: tools/identity_break.py and tools/identity_lanes/*.py are deleted; no copy ships)
     for directory in (package / "reference_cards", package / "verify_reference"):
         for path in sorted(directory.rglob("*")):
             if path.is_file() and not path.name.endswith(".pyc"):
                 entries["mojolearn/" + path.relative_to(package).as_posix()] = path
-    from verification_ctr_payload import model_entries
-    for name, path in model_entries(source).items():
-        entries["mojolearn/verify_reference/ctr_models/" + name] = path
+    # (lane verify-in-core: the old verify's CTR models, staged by the deleted tools/verification_ctr_payload.py, no
+    # longer ship)
     record_dir = pw.host_surface.training_gpu_column_record()
     for column in pw.host_surface.TRAINING_GPU_COLUMNS:
         path = source / column

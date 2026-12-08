@@ -1,7 +1,7 @@
 {
  "_doc": [
   "DECLARED (lane post090-vsplit-E, 2026-12-01; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4, batch E). The",
-  "lanes of tools/identity_lanes/functions_metrics.py (the metric functions: ml.metrics -> _metrics_impl ->",
+  "lanes of the old tools/identity_lanes/functions_metrics.py (deleted; at 838ad63a2e) (the metric functions: ml.metrics -> _metrics_impl ->",
   "_expansion_metrics, _metrics_door: `_mojolearn_metrics` and the metrics runtime owner, plus shared), metrics.py",
   "(the x-metrics lanes; x-metrics-search grid-searches a GradientBoostingRegressor: trees) and m_score.py (an",
   "estimator's `score`; a `<base>-score` lane re-runs its base lane, so it declares what the base lane's estimator",

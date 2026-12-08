@@ -196,9 +196,8 @@ checks artifact integrity and publishes). `pixi run release <v> --publish pypi`
 builds either Linux binding layout on GitHub runners (section 2d), skips the GPU wheel smokes, gates the
 macOS wheel on `tools/wheel_self_test.py` below, and publishes every package
 with `bindings/pypi/release_linux_publish.sh ... --preverified`. Its rehearsal skips
-`python-tests` and the GPU-box leg dry-runs. `--gpu-smoke` restores the old
-route: the NVIDIA/AMD wheel smokes, the expanded macOS smoke and light-smoke
-receipts.
+`python-tests` and the GPU-box leg dry-runs. The old `--gpu-smoke` route (the
+NVIDIA/AMD wheel smokes) is removed: the GPU columns are the core verify.
 
 When the user requests publication using completed checks on merged main,
 select `validation_profile=preverified` with prepared wheels and their pinned
@@ -227,28 +226,47 @@ the wheel's own bits. Regenerate it (below) and rebuild.
 Andrew, 2026-12-08: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE" (AGENTS.md
 "The old Python-only code is not used"). The release's one verification is the core verify (`core/core_verify.mojo`,
 reached through the C library) on each device, and nothing else: no old-package verifier, no admitted table, no
-repack. `tools/release.py` runs it with these steps (CoreVerifyColumns in the tool):
+repack, no old installed lanes on the gate boxes. Every column verifies the library the release ships, from the
+release build; nothing is built on this machine or on a gate box. `pixi run release` (tools/release_capi.py) runs it,
+and `tools/release.py`'s CoreVerifyColumns reads the same libraries and records; the columns, the ledger and the box
+job are one module, `tools/release_core_columns.py`.
 
-- `identity-at-freeze`: `python3 tools/ops/gen_verify_table.py --check` in the frozen source (the table compiled into
-  every library is what the recorded references give).
-- `identity-cpu`: THE CPU COLUMN FIRST, on this machine, from the host library of the frozen source
-  (`--core-lib-dir`, default `<source>/build/capi`; build it with `bash tools/ops/capi_build.sh --target host --mode
-  identical` where the build fits): `tools/record_identity_column.sh cpu <out>`. The record must leave
-  `core/verify_references.json` as the frozen source has it; a lane recorded anew or a moved digest HOLDS the release
-  with the recorded files under `<commit12>/core-verify/proposed/`: commit them, `--refreeze` (every library compiles
-  the references in, so they must be the frozen source's own CPU digests). Nothing is rented before it passes.
-- `gate-apple`: the Apple column (`apple-<chip>`, the metal library of the frozen source) under the Metal lock.
-- `gate-nvidia`, `gate-amd`: after each vendor's gate job, on the same held box, the GPU columns (NVIDIA `nvidia-<gpu>`
-  sm_89 and `ptx-<gpu>` sm_80; AMD `amd-<gpu>` gfx942): each library built in the box tree from the frozen source,
-  each column's `tools/record_identity_column.sh` started as soon as its library is built; both vendors at once.
-- `identity-admit`: every column `admissible=yes`, then the core's own compare of each column with the CPU column
-  (`python -m mojolearn_capi verify --compare cpu/core-verify.json <column>/core-verify.json`). A difference is a bug to
-  fix in code, never a reference to regenerate. Its record binds every publish.
+| column | library | where it comes from | where and how it runs |
+|---|---|---|---|
+| cpu | `libmojolearn_core.so` (Linux host) | the release build on the CPU box (`tools/ops/capi_release_build_job.sh`, `release_capi.py build-linux`) | on that box, by the build itself (`CAPI_VERIFY=full`: every lane): `verify-mojolearn_core.json` |
+| metal | `libmojolearn_core_metal_identical.dylib` | the Mac build (`--macos-libs`, the libraries `build-macos` packs) | this Mac, Metal lock: `tools/ops/core_verify_column.sh --target metal --lib-dir <macos libs>` |
+| cuda | `libmojolearn_core_sm_89_identical.so` | the candidate GitHub release (`release_capi.py candidate`) | the held NVIDIA pod: `bash tools/release_core_columns.py job` |
+| ptx | `libmojolearn_core_sm_80_identical.so` | the candidate GitHub release | the held NVIDIA pod, after cuda |
+| hip | `libmojolearn_core_gfx942_identical.so` | the candidate GitHub release | the held AMD box: `bash tools/release_core_columns.py job` |
 
-A version whose bits changed on purpose records the CPU column's new references before the freeze
-(`NEW_VERSION=1 tools/record_identity_column.sh cpu <out>`, commit `core/verify_references.json` and
-`core/verify_table.mojo`); every GPU column of the release then has to match them. Every column runs every lane, once
-per frozen source (its receipt `<commit12>/core-verify/<column>.json`).
+The box job unpacks the candidate's Linux wheels (each file checked against `SHA256SUMS`, each library against
+`columns.json`), runs `tools/ops/core_verify_column.sh` on each column of the box one after the other (one GPU; the
+core verify spreads its lanes over the cores itself: every lane, the tamper test, the per-lane time budget), then
+(`CORE_THEN_GATE=1`, the release_capi gate) `tools/ops/capi_gpu_gate_job.sh` smokes the installed wheels with a quick
+verify (the full one ran once, in the column).
+
+- `identity-at-freeze` (release.py): `python3 tools/ops/gen_verify_table.py --check` in the frozen source (the table
+  compiled into every library is what the recorded references give).
+- The CPU column (release_capi `build-linux`; release.py `identity-cpu` takes it from `<commit12>/linux-build/` or
+  `--core-build-tag`): a lane it reports OWED or DIFFERS HOLDS the release: record the references from that evidence
+  document (`python3 tools/ops/gen_verify_table.py --record <core-verify.json>`), commit `core/verify_references.json`
+  and `core/verify_table.mojo`, `--refreeze` (every library compiles the references in, so they must be the frozen
+  source's own CPU digests). Nothing is rented before it passes.
+- The Apple column (release_capi `smoke-macos`; release.py `gate-apple`).
+- The GPU columns (release_capi and release.py `gate-nvidia`, `gate-amd`): both vendors at once, each on its box.
+- The admission (release_capi `admit`; release.py `identity-admit`): `tools/ops/core_verify_admit.py --version <v>
+  --report cpu=... --report metal=... --report cuda=... --report ptx=... --report hip=... --out admit.json` (format
+  `mojolearn.core-verify-admit.v1`: every identical lane one digest across the columns that ran it). A difference is a
+  bug to fix in code, never a reference to regenerate.
+- THE LEDGER over those records (`release_core_columns.ledger`, written as `ledger.json`): one row per column (its
+  evidence document complete, of this version, `identical`, untampered, of its device and vendor, exit 0) and one for
+  the admission (ADMITTED, every column in it, each document still the bytes it admitted), in the old ledger's states
+  (passed, failed, missing-execution, blocked-provenance). The admission step, every publish (read again from the
+  records), `--status`, `--report` and the record read it. `python3 tools/release_core_columns.py ledger --version <v>
+  --report cpu=... --admit admit.json` prints it.
+
+Every column runs every lane, once per content: release_capi keeps each column's evidence under the library's sha256
+(`advance-records/capi-<column>-<sha16>.json`), release.py under `<commit12>/core-verify/<column>.json`.
 
 ## The one command
 
@@ -474,9 +492,7 @@ stock stops only its own gate: the run freezes, builds, packs and rehearses, and
 The release driver runs the rehearsal on the frozen source and keeps the logs
 in its `rehearsal` directory. The default rehearsal checks the wheel audit,
 documentation facts, both extension lists and the staged package's platform
-math. With `--gpu-smoke` it also runs the Python suite in identical mode
-and exercises the NVIDIA and AMD launch scripts in dry-run mode. To see the
-available checks, run `pixi run release-rehearsal --list`.
+math. To see the available checks, run `pixi run release-rehearsal --list`.
 
 ## 0b. Cross-compilation before a rented Linux build
 
@@ -661,7 +677,7 @@ lines above say WHICH leg is wrong before the packer says that one is.
 ## 2c. Rented CPU build (`--build-backend cpu-box`)
 
 Selecting `cpu-box` rents a RunPod CPU pod per release set. This backend
-accepts either binding layout, with or without `--gpu-smoke`. The release
+accepts either binding layout. The release
 driver waits for the cross-compile check in section 0b before renting.
 
 ```sh
@@ -920,8 +936,8 @@ manifest by its SHA256. `pack_wheel.py` checks every wheel against PyPI's
 
 The loader takes a native set when the device's architecture has one and the
 PTX set on every other NVIDIA GPU of compute capability 8.0 or newer. Its
-identity is its column in the reference table, recorded once on an NVIDIA box
-(`tools/record_identity_column.sh nvidia-ptx-<gpu>-sm80 <out>`) and admitted with
+identity is the `ptx` column of the core verify: `libmojolearn_core_sm_80_identical.so` verified on the held NVIDIA
+pod (`tools/ops/core_verify_column.sh --target sm_80`, run by `tools/release_core_columns.py job`) and admitted with
 the other columns; see [the NVIDIA PTX identity contract](NVIDIA_PTX_IDENTITY.md).
 
 ## 4. Install and test on real GPUs (OPTIONAL, never required for a release)
@@ -1166,43 +1182,20 @@ run `--only published` again. By hand:
 gh workflow run published-check.yml --ref main -f version=$V -f candidates='{"<wheel>": "<sha256>", ...}'
 ```
 
-## The release gate: smoke and measurement on the boxes (the `gate-nvidia` and `gate-amd` steps)
+## The release gate on the boxes (the `gate-nvidia` and `gate-amd` steps)
 
-After linux-pack and before any publish, `pixi run release <version> --publish pypi` runs each vendor's gate on its
-held lq box (`tools/release_lq_smoke.py --gate <vendor> <version>`; a box job, never a Mac job, nothing
-rented). On the box, `python3 tools/gate_smoke_box.py <vendor> <version> <out> all`:
+After the candidate GitHub release exists and before any publish, each vendor's gate is that vendor's core verify
+columns on its held box (the table in "The release's one verification" above): `bash tools/release_core_columns.py
+job` with `CAPI_CANDIDATE_TAG`, `CORE_COLUMNS` (`cuda,ptx` on the NVIDIA pod, `hip` on the AMD droplet) and, from
+`tools/release_capi.py`, `CORE_THEN_GATE=1` so the installed wheels are smoked after the columns
+(`tools/ops/capi_gpu_gate_job.sh`, quick verify, the library choice `CAPI_EXPECT_AUTO`, the fast libraries imported).
+`SUMMARY.md` line 3 says `result: green` or `red: ...`; `core-verify/<column>/core-verify.json` is each column's
+evidence and `core-verify/columns.json` the library bytes each column verified.
 
-1. setup: the bench venv from the published PyPI wheels (verified) and every pinned opponent;
-2. smoke: the 5 s "does it start" check of EVERY line of the vendor's plan (`--cpu-fallback`: CPU-opponent
-   and ours-only lines included);
-3. autograd: the autograd smoke entries;
-4. adapters: the gate also runs the installed-wheel framework adapter smoke on each vendor (`tools/adapter_gate.py`:
-   `run_torch` (the run-torch phase) and the front-ends, installed from the wheel's extras in a fresh venv, every phase compared byte for byte with the Python API; only PASSED passes, NO_FRAMEWORK fails), on NVIDIA and AMD
-   here and on the Mac in the `gate-apple` step (`--device mps`) before `publish-macos`; `MOJOLEARN_RELEASE_ADAPTERS=0`
-   skips it with the adapters themselves;
-5. measure: one scored run per arm of every plan line, IDENTICAL, one seed, against the peers the plan names
-   with the same explicit parameters; opponents already scored on the box are reused from its opponent store,
-   only missing ones are scored. Each line's evidence is uploaded to R2 as it finishes, and the lines' boards
-   are merged into `measure-*/board/board.json` (put on the rolling main board with
-   `tools/main_board_ingest.py --gate-board <box>=<path>`).
-
-The step is done only on verdict PASS (no FAILED smoke line, autograd exit 0, adapter smoke PASSED, every plan line measured, every
-opponent pair MATCHED). The
-`record` step refuses while a published Linux vendor has no passing gate, so a release cannot skip it. To run
-a gate by hand on a held box: `lq add nv CMD main gate-<version>-nvidia 'python3 tools/gate_smoke_box.py nvidia
-<version> /root/release-gate/<version>/nvidia/out all'` (and `amd` likewise).
-
-Apples-to-apples is enforced, not reported (Andrew, 2026-10-22): our `identical` mode is the only difference
-between a pair. Every opponent pair on the gate board must read MATCHED in its race's parameter check
-(`tools/board_pairing.py` `params_state` over the race's `params_check`, read back from each constructed arm).
-An opponent whose explicit parameters cannot be read back or differ is refused for that cell with the reason:
-the cell shows ours alone, the gate verdict is FAIL, and every refusal is listed in the gate report
-(`gate-smoke.json` `measure.pairs`, the verdict reasons, `measure-*/board/pair-check.json`). On every board
-(`tools/bench_board.py` save and render, `tools/main_board_ingest.py`) a pair that is not MATCHED shows no
-ratio and is never a best opponent: it reads `refused: <reason>`, or `unchecked` for an opponent copied from an
-older board that was never re-raced with the check. Copied cells stay visible as `unchecked` until the gate
-re-races their line and `--gate-board` replaces them with checked (or refused) cells.
-`tools/board_clock_audit.py` exits 1 on any ratio stored from an unchecked or refused pair.
+The gate of the old package (`tools/ops/release_gate.py` release-light-v1, `tools/gate_smoke_box.py`: the old
+package's installed correctness records, autograd entries, framework adapter phases, runtime qualifier and the
+measurement smoke) no longer runs in a release (2026-12-08). Measurement is ad hoc (AGENTS.md part 3) and is not part
+of publication.
 
 ## 7. Publish the docs and the site (docs.mojolearn.org, mojolearn.org)
 

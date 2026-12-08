@@ -4,8 +4,8 @@
 #
 # THE CPU CHECKS OF THE ONE RELEASE RUN (tools/release.py --identity-on-wheels, Andrew 2026-11-05: every check
 # that needs no GPU card runs on GitHub's free runners), against the built core wheel, from a clean tree at
-# SOURCE_COMMIT. .github/workflows/cpu-identity-gate.yml (mode wheel, job wheel-checks) runs it; the cpu identity
-# column itself runs in the same workflow's wheel-column matrix (tools/identity_wheel_record.py --columns cpu).
+# SOURCE_COMMIT. tools/ops/wheel_verify_smoke.sh runs it (the old .github/workflows/cpu-identity-gate.yml is deleted);
+# the cpu identity column is the CPU column of the core verify (tools/ops/core_verify_column.sh).
 # THE SOURCE IS FROZEN, THE TOOLING RUNS FROM HEAD (tools/release.py): this script and the tools it starts run
 # from their own checkout (the workflow's dispatching ref, main); SOURCE_ROOT (default: that same checkout) is
 # a checkout of SOURCE_COMMIT, the tree the runtime units and the autograd pytest entries read their tests from.

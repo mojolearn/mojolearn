@@ -13,8 +13,9 @@ WHAT IT CHECKS. Every `*/sabotage/*.patch` (and deeper `*/sabotage/**/*.patch`) 
 the patch must apply with no fuzz (git apply never fuzzes; an offset is allowed, as `git apply` would apply it).
 And every such patch must be NAMED by something that runs it (lane patch-recut follow-up, 2026-11-23: 93 patches
 applied but nothing ran them, so they proved nothing): the patch column of an arm in
-`tools/identity_lanes/coverage_sabotage.tsv` (run by tools/coverage_sabotage.py) or a non-comment line of a
-`tools/identity_lanes/*.checks` file (a seam check driver and its patch, run by tools/algos_lane_check.py). A patch
+`tools/identity_lanes/coverage_sabotage.tsv` (run by tools/ops/core_fault_runner.py) or a non-comment line of a
+`tools/identity_lanes/*.checks` file (a seam check driver and its patch, run by tools/ops/native_fault_runner.py;
+the old runners, tools/coverage_sabotage.py and tools/algos_lane_check.py, are deleted with the old Python verify). A patch
 named by neither prints `SABPATCH ORPHAN <patch>` and fails the check.
 And the runner must exist (lane arms-reapply, 2026-12-02: 49 .checks lines named five seam drivers deleted as dead
 code on 2026-11-21, and 221 arm rows sat in side tables the runner never reads): a `.checks` line whose driver is not

@@ -214,6 +214,25 @@ def testFormsB : IO Unit := do
   | .texts xs => check (xs == #["c", "a", "b"]) s!"classes read back as {xs}"
   | other => throw (IO.userError s!"classes read back as {other}")
 
+/-- lane forms-c: THE TABLE X as the C file lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core
+call: a float64 numbers column as one rank-1 piece, a text column with a missing value as one CELLS piece (tags TEXT /
+NONE, offsets, the UTF-8 back to back), a categorical as one CODES piece (int64 codes counting from 0, no flag) whose
+categories are a CELLS piece; then a text column given to Ridge, refused in the core's words. -/
+def testTable : IO Unit := do
+  let t : Table := { rows := 3, columns := #[
+      .numbers (NDArray.vector #[1.5, 2.5, 3.5]),
+      .texts #[some "red", none, some "blu"],
+      .codes (i64s #[1, 0, 1]) #["a", "b"]] }
+  let w ← Runtime.tableWords t
+  let want : Array Int64 := #[3, 3, 3,
+    1, 0, 3, 0, 0, 1, 3,
+    2, 1, 3, 0, 0, -1, -1, 3, 0, 3, 0, 3, 3, 6, 114, 101, 100, 98, 108, 117,
+    5, 2, 3, 0, 1, 3, 3,
+    2, 2, 2, 0, 0, -1, -1, 3, 3, 0, 1, 2, 97, 98]
+  check (w == want) s!"the table's words {w}"
+  let m ← Ridge.new
+  expectError (m.fit t (NDArray.vector #[1.0, 2.0, 3.0])) "TypeError: mojolearn: X column 1 holds text"
+
 def testVerify : IO Unit := do
   let col ← Mojolearn.column
   if col[2]! != "identical" then
@@ -322,6 +341,7 @@ def main (args : List String) : IO UInt32 := do
     runOne t "ParameterGrid: size and for-in" testGrid
     runOne t "digest of any value (the structure encoder)" testDigestValue
     runOne t "containers, explicit folds, named-value classes (lane forms-b)" testFormsB
+    runOne t "a Table X laid out as the header says (lane forms-c)" testTable
     runOne t "verify and coverage" testVerify
     runOne t "conformance: every generated class has a case or a reason" do
       check (cases.size > 0) "the replay has no case"

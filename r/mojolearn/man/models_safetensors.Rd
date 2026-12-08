@@ -7,6 +7,7 @@
 \usage{models_safetensors}
 \format{An environment holding:
 \itemize{
+\item widen_f16(bits, ..., device = NULL): Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
 \item DTYPES: safetensors dtype name -> (array typestr, memoryview cast code, itemsize).
 \item INDEX_NAME: The file name of a sharded checkpoint's index.
 \item SINGLE_NAME: The file name of a single-file checkpoint.

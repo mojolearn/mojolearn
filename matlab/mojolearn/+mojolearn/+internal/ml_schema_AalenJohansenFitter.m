@@ -36,5 +36,5 @@ s.answer_values = {};
 s.method_names = {'fit', 'cumulative_density_at_times'};
 s.method_info = cell(1, 2);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'event_observed', 'event_of_interest', 'timeline', 'entry', 'label', 'alpha', 'ci_labels', 'weights'}}, 'param_types', {{'array', 'int', 'array|None', 'array|None', 'str|None', 'float|None', 'tuple|None', 'array|None'}}, 'positional', {{'y', 'event_observed', 'event_of_interest', 'timeline', 'entry', 'label', 'alpha', 'ci_labels', 'weights'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'label'}}, 'param_types', {{'str|None'}}, 'positional', {{'X', 'label'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'label'}}, 'param_types', {{'str|None'}}, 'positional', {{'X', 'label'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 end

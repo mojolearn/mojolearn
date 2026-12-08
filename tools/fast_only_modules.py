@@ -23,8 +23,7 @@ Anything else (a def, a struct, an Int constant, another import, a string elsewh
 "not proven": the module stays in every closure, exactly as before. The predicate FAST_BUILD itself lives in
 checks/mode_policy.mojo, which is never fast-only, so a change to what FAST_BUILD means still reaches every lane.
 
-Users: tools/lane_select.py `select` (a changed module proven fast-only before and after selects no identity
-lane: identity lanes run identical builds only) and tools/release_reuse.py `tree_facts` (an identical or host
+Users: tools/release_reuse.py `tree_facts` (an identical or host
 binding's closure digest leaves out proven fast-only modules, so a fast-only edit reuses the published identical
 bytes; a build with candidate defines is still decided by `apply_defines`). Tests: tools/test_fast_only_modules.py.
 """
@@ -448,7 +447,7 @@ def identical_view(text, false, drop_imports=True):
     """(view text, [(module, [names])] kept imports, [(module, name, proven False)] dropped imports), or None
     (fail closed). `drop_imports=False` keeps every import (a package `__init__.mojo` re-exports its imports).
     A dropped name that is not proven False may still be re-exported to another file (`from <this module>
-    import name`): the caller checks that no file does (release_reuse.identical_view, lane_select)."""
+    import name`): the caller checks that no file does (release_reuse.identical_view)."""
     try:
         items = _logical(text)
         false = set(false) - _rebound(items, false)

@@ -5,8 +5,8 @@
 # DOES A DISPATCH-ONLY EDIT MOVE AN IDENTICAL BINARY? (lane tier-sep-classical, 2026-12-02; orchestrator only:
 # it compiles.) A fast route opened in a shared file adds an import, an `or CF_<NAME>` term and comment lines; the
 # identical value of every gate is unchanged, but the lines below shift. If the compiler embeds source positions
-# (debug info, assertion locations) the identical bytes move and the content key (tools/release_content_key.py)
-# owes those lanes once even on NVIDIA and the host. This builds one development group at OLD and NEW in two
+# (debug info, assertion locations) the identical bytes move and the wheels' content key (the old
+# tools/release_content_key.py, deleted; at 838ad63a2e) owes those lanes once even on NVIDIA and the host. This builds one development group at OLD and NEW in two
 # detached worktrees and compares the bytes.
 #
 #   bash tools/compile_slot.sh bash tools/ops/tier_sep_identical_bytes_probe.sh OLD NEW [group] [set]

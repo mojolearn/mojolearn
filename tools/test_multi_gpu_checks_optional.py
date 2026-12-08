@@ -20,8 +20,6 @@ SUITE_FILES = {
     "tools/ops/multi_gpu_checks_job.sh",
     "tools/test_multi_gpu_checks_optional.py",
     "docs/dev/MULTI_GPU_CHECKS.md",
-    # a docstring that says where the retired cells went; it reads no suite file
-    "tools/lane_accounting.py",
 }
 #: scanned whole: everything a release, a gate, an admission, a merge, a push or a wheel is made of
 SCANNED = (("tools", ("*.py", "*.sh", "*.json", "*.toml", "*.yml", "*.yaml", "*.tsv", "lq", "pre-commit", "pre-push")),
@@ -65,7 +63,7 @@ def test_no_release_gate_admission_workflow_hook_or_wheel_file_names_the_suite()
 
 def test_release_py_and_the_gate_job_exist_and_were_scanned():
     """The scan above is only a guard if the release tool and the gate job are among the scanned files."""
-    for path in ("tools/release.py", "tools/ops/release_gate_job.sh", "tools/admit_identity_columns.sh",
+    for path in ("tools/release.py", "tools/ops/release_gate_job.sh", "tools/ops/core_verify_admit.py",
                  "tools/hooks/pre-push", "tools/run_tool_tests.sh"):
         text = (ROOT / path).read_text(encoding="utf-8", errors="ignore")
         assert not any(token in text for token in TOKENS), path

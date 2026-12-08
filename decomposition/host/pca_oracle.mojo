@@ -53,7 +53,7 @@ kernel it mirrors and keeps its statements in its order:
                            else `gemm_tn_identical_v1`, profile
                            mojolearn.identical.gemm.fp32.v1 at OP_TN, whose
                            host definition is `gemm/host/gemm_oracle.mojo::
-                           gemm_oracle`. No identity_break fixture is wider
+                           gemm_oracle`. No old identity_break (838ad63a2e) fixture was wider
                            than 17 columns, so the v1 arm is UNMEASURED on
                            this lane and is named here rather than refused.
   `host_shift_columns`     `shift_columns_kernel`, `core/column_stats.mojo:
@@ -133,9 +133,10 @@ covariance the Jacobi receives differs in its last bits and every PCA and
 tSVD output moves. Read back by `estimators_host_sabotage`. The v1 arm
 past 128 columns carries `gemm_oracle`'s own arm under the same define.
 
-The restatement is a prediction until measured. The CPU identity gate
-(`tools/identity_break.py --diff <3 GPU columns> <cpu json> --lanes
-pca,pca-whiten,tsvd --require-columns 4`) is the measurement, and the
+The restatement is a prediction until measured. The CPU column of the
+core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
+the old tools/identity_break.py lanes pca, pca-whiten, tsvd are at 838ad63a2e)
+is the measurement, and the
 brief records what it has shown.
 """
 # TOMBSTONE: MOJOLEARN_CLASSICAL_PCA_COV=4 (arm c04, slower) deleted 2026-10-10 by lane/grid-act-6; code recoverable at 328b0ae58.

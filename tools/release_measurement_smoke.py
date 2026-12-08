@@ -26,7 +26,8 @@ A recipe whose own arm the binding declares unsupported on this vendor through t
 (`bench_board.unsupported_our_arms`, the same record the board shows) is UNSUPPORTED: listed by name, not a failure,
 exactly as the board's own smoke treats it. FAIL CLOSED: a recipe that raises, is refused, is skipped, times out,
 was never reached (its batch died, or the phase ceiling expired) or yields no record is a FAIL with a one-line reason.
-The release verdict (tools/release_identity_wheels.py `single_gate_ok`, `summary_errors` below) requires every
+The release verdict (`summary_errors` below, read by tools/release.py; the old tools/release_identity_wheels.py
+`single_gate_ok`, deleted; at 838ad63a2e, read it too) requires every
 planned recipe to be PASS or UNSUPPORTED.
 
 UNCONDITIONAL. tools/ops/release_gate_job.sh phase `measuresmoke` runs it in every release gate job on NVIDIA and AMD,
@@ -922,30 +923,46 @@ def cmd_run(args):
 
 # --------------------------------------------------------------------------------------------- the inputs
 # ONE FIXTURE SET FOR VERIFY AND SMOKE (Andrew 2026-11-08: "maybe the smoke fixtures should be the same as the
-# verify"): a recipe whose driver takes arrays is to run on the identity verification's own fixture set
-# (tools/identity_break.py `fixture("base")`, deterministic, shipped with the tooling, nothing staged); a recipe whose
+# verify"): a recipe whose driver takes arrays is to run on the old identity verification's fixture `base`
+# (tools/smoke_inputs.py `_draw`, deterministic, shipped with the tooling, nothing staged); a recipe whose
 # purpose is a dataset FILE loader (the gbm-bench .npz loaders of the trees family) or a corpus reader keeps a file.
 # smoke_inputs() is that mapping, recipe by recipe; `inputs` writes it as docs/measurements/SMOKE_INPUTS.md. The verify
-# lane is found from names only, never invented: the board lane's own name in identity_break.LANES, else the identity
-# lanes named "<board lane>-*", else (algos) the identity lanes whose own code touches the public class the board
-# races (bench_board_algos LANES[lane]["ours"]; tools/verify_coverage_audit.py lane_names). None found: NO VERIFY LANE.
+# lane is found from names only, never invented: the board lane's own name among the core verify's lanes
+# (core/schema/verify_lanes*.json, by the old lane name each keeps), else the lanes named "<board lane>-*", else
+# (algos) the lanes whose estimator is the public class the board races (bench_board_algos LANES[lane]["ours"]).
+# None found: NO VERIFY LANE.
 VERIFY_FIXTURE = "base"
 #: families whose recipes exercise a dataset FILE loader (tools/speed_gbdt_arm.py load_dataset reads the npz itself)
 FILE_LOADER_FAMILIES = ("trees",)
 INPUT_VERIFY, INPUT_FILE, INPUT_NONE = "verify fixture", "synthetic file", "NO VERIFY LANE"
 
 
+def _core_verify_lanes(root=ROOT):
+    """Every lane entry of the core verify's table sources (core/schema/verify_lanes.json and
+    core/schema/verify_lanes.d/*.json), read as data."""
+    schema = Path(root) / "core" / "schema"
+    out = []
+    for path in [schema / "verify_lanes.json"] + sorted((schema / "verify_lanes.d").glob("*.json")):
+        if path.is_file():
+            out.extend(e for e in (json.loads(path.read_text()).get("lanes") or []) if isinstance(e, dict))
+    return out
+
+
 def verify_lane_index():
-    """(identity lane names, {name a lane's own code touches: {lane}}, {lane: number of names})."""
-    import lane_select as ls
-    import verify_coverage_audit as V
-    ib = ls.identity_break()
-    names = V.lane_names(ls, ib)
-    by_name = {}
-    for lane, ns in names.items():
-        for n in ns:
-            by_name.setdefault(n, set()).add(lane)
-    return sorted(ib.LANES), by_name, {lane: len(ns) for lane, ns in names.items()}
+    """(verify lane names, {estimator a lane runs: {lane}}, {lane: number of names}), from the core verify's lanes
+    (a lane moved from the old tools/identity_break.py keeps that lane's name, its `old_case`; the old index, by
+    tools/lane_select.py and tools/verify_coverage_audit.py, is deleted; at 838ad63a2e)."""
+    lanes, by_name = set(), {}
+    for entry in _core_verify_lanes():
+        old = str(entry.get("old_case") or "")
+        lane = old.split(":", 1)[1] if old.startswith("tools/identity_break.py:") else str(entry.get("lane") or "")
+        if not lane:
+            continue
+        lanes.add(lane)
+        if entry.get("estimator"):
+            by_name.setdefault(str(entry["estimator"]), set()).add(lane)
+    width = {lane: sum(1 for named in by_name.values() if lane in named) for lane in lanes}
+    return sorted(lanes), by_name, width
 
 
 def verify_lanes_for(race, B, index):
@@ -999,8 +1016,8 @@ def inputs_table(vendors=VENDORS, B=None):
     counts = {k: sum(1 for r in rows.values() if r["input"] == k) for k in (INPUT_VERIFY, INPUT_FILE, INPUT_NONE)}
     text = ["# Measurement smoke inputs", "",
             "Generated by `python3 tools/release_measurement_smoke.py inputs` from the board plan "
-            "(`bench_board.plan_races`, identical, smoke shape) and the identity lanes (`tools/identity_break.py` "
-            "LANES). Do not edit by hand.", "",
+            "(`bench_board.plan_races`, identical, smoke shape) and the core verify's lanes "
+            "(`core/schema/verify_lanes*.json`). Do not edit by hand.", "",
             "Each board recipe's smoke input, all of it generated on the box (the smoke stages no data): the "
             "identity verification's own fixture (`%s`) of the verify lane named; a synthetic file in the loader's "
             "own schema for a recipe whose purpose is a dataset file loader or a corpus reader; or NO VERIFY LANE "

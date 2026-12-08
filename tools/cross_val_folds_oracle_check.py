@@ -82,7 +82,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -97,12 +96,19 @@ SPLITS = (2, 3, 5, 7)         # the lane hashes 3 and 5; 2 and 7 reach the
                               # remainder cases 2048 % k = 0 and 2048 % k = 4
 
 
-def _load_identity_break():
-    spec = importlib.util.spec_from_file_location(
-        "_identity_break_fixture", ROOT / "tools" / "identity_break.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def _base_fixture():
+    """(X, y_clf, y_reg) of the lane's fixture `base`: 20000 x 16 float32 standard normals of seed 0, the labels a
+    signed rule on columns 3 and 4 against its median and a fixed-order (elementwise, no BLAS) linear target with
+    weights of seed 1. The rule of the old tools/identity_break.py `fixture("base")` (deleted with the old Python
+    verify; at 838ad63a2e), written here so the oracle reads no deleted tool. Test data only."""
+    X = np.random.default_rng(0).standard_normal((20000, 16)).astype(np.float32)
+    s = X[:, 3] + 0.5 * X[:, 4]
+    y_clf = (s > np.median(s)).astype(np.int32)
+    w = np.random.default_rng(1).standard_normal(X.shape[1]).astype(np.float32)
+    y_reg = np.zeros(X.shape[0], dtype=np.float32)
+    for j in range(X.shape[1]):  # over the 16 columns: the fixed accumulation order of the fixture's rule
+        y_reg = (y_reg + X[:, j] * w[j]).astype(np.float32)
+    return X, y_clf, y_reg
 
 
 # --------------------------------------------------------------------------
@@ -282,9 +288,9 @@ def _sha(*arrays):
 # the cases
 # --------------------------------------------------------------------------
 
-def cases(identity_break):
+def cases():
     """The lane's own labels first, then label shapes it never sees."""
-    X, yc, yr = identity_break.fixture("base")
+    X, yc, yr = _base_fixture()
     Xn = np.ascontiguousarray(X[:N_ROWS])
     clf_labels = np.ascontiguousarray(yc[:N_ROWS]).tolist()
     reg_labels = np.ascontiguousarray(yr[:N_ROWS]).tolist()
@@ -488,7 +494,7 @@ def main(argv=None, out=sys.stdout):
     import mojolearn_capi as ml
     from mojolearn_capi import model_selection as ms
 
-    work = cases(_load_identity_break())
+    work = cases()
     rep = Report(out)
     rng = np.random.default_rng(20260916)
     print(f"cross_val_folds_oracle_check: {len(work)} label sequences, splits {SPLITS}, "

@@ -80,7 +80,8 @@ arm moves the embedded neighbors trustworthiness reads. The integer metrics
 the ranking) have no fold and are not expected to move.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the metrics-classification lane is the
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lane is at 838ad63a2e) on the metrics-classification lane is the
 measurement.
 """
 from std.math import fma

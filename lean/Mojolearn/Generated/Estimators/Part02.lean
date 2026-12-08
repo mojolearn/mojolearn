@@ -2196,19 +2196,19 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GradientBoosting := do
   return ⟨← Runtime.construct "GradientBoosting" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def fit (m : GradientBoosting) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (evalSet : Array NDArray := #[]) (groupId : Array NDArray := #[]) (subgroupId : Array NDArray := #[]) (pairs : Array NDArray := #[]) (pairsWeight : Array NDArray := #[]) (evalAt : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet ++ Runtime.blockMany "group_id" groupId ++ Runtime.blockMany "subgroup_id" subgroupId ++ Runtime.blockMany "pairs" pairs ++ Runtime.blockMany "pairs_weight" pairsWeight; if blk_.isEmpty then Runtime.call m.model 357 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("eval_at", evalAt)] kwargs) else Runtime.callRich m.model 357 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] (Runtime.given #[("eval_at", evalAt)] kwargs) blk_ #[("fit", 6)])
 
-/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : GradientBoosting) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 358 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : GradientBoosting) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 359 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
-/-- Python's `GradientBoosting.predict_classes`: the core runs it and returns its output. -/
+/-- Python's `GradientBoosting.predict_classes`: the core runs it and returns its output. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictClasses (m : GradientBoosting) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 360 "predict_classes" (Option.some X) Option.none Option.none kwargs
 
@@ -2399,23 +2399,23 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GradientBoostingClassifier := do
   return ⟨← Runtime.construct "GradientBoostingClassifier" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def fit (m : GradientBoostingClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (evalSet : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet; if blk_.isEmpty then Runtime.call m.model 363 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 363 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
 
-/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 364 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 365 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
-/-- The decision function of the fitted model for the rows of `X`. -/
+/-- The decision function of the fitted model for the rows of `X`. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def decisionFunction (m : GradientBoostingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 366 "decision_function" (Option.some X) Option.none Option.none kwargs
 
-/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
+/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def score (m : GradientBoostingClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 367 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
@@ -2601,15 +2601,15 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GradientBoostingRegressor := do
   return ⟨← Runtime.construct "GradientBoostingRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def fit (m : GradientBoostingRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (evalSet : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← (let blk_ := Runtime.blockMany "eval_set" evalSet; if blk_.isEmpty then Runtime.call m.model 368 "fit" (Option.some X) (Option.some y) sampleWeight kwargs else Runtime.callRich m.model 368 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ #[("fit", 6)])
 
-/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : GradientBoostingRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 369 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
+/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def score (m : GradientBoostingRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 370 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
@@ -2719,19 +2719,19 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OrderedRMSE := do
   return ⟨← Runtime.construct "OrderedRMSE" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def fit (m : OrderedRMSE) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (permutation : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 371 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("permutation", permutation)] kwargs)
 
-/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : OrderedRMSE) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 372 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : OrderedRMSE) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 373 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
-/-- Python's `OrderedRMSE.predict_classes`: the core runs it and returns its output. -/
+/-- Python's `OrderedRMSE.predict_classes`: the core runs it and returns its output. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictClasses (m : OrderedRMSE) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 374 "predict_classes" (Option.some X) Option.none Option.none kwargs
 
@@ -2849,19 +2849,19 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ExperimentalTwoLevelFeatureFreq := do
   return ⟨← Runtime.construct "ExperimentalTwoLevelFeatureFreq" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def fit (m : ExperimentalTwoLevelFeatureFreq) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 377 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
-/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : ExperimentalTwoLevelFeatureFreq) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 378 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : ExperimentalTwoLevelFeatureFreq) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 379 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
-/-- Python's `ExperimentalTwoLevelFeatureFreq.predict_classes`: the core runs it and returns its output. -/
+/-- Python's `ExperimentalTwoLevelFeatureFreq.predict_classes`: the core runs it and returns its output. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictClasses (m : ExperimentalTwoLevelFeatureFreq) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 380 "predict_classes" (Option.some X) Option.none Option.none kwargs
 
@@ -2985,11 +2985,11 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO HostGBDT := do
   return ⟨← Runtime.construct "HostGBDT" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : HostGBDT) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 383 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predictProba (m : HostGBDT) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 384 "predict_proba" (Option.some X) Option.none Option.none kwargs
 

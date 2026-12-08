@@ -18,9 +18,10 @@ tools/qualify_verifier_wheel.py --no-identity-lanes) are UNITS with what an iden
                                                           builder and runner tools; they are built on the box from
                                                           source, so no wheel member is in the key;
                                 autograd Python entries   the test file / probe runner + the package's Python import
-                                                          closure (runtime_qualifier_units.product_closure, the walk
-                                                          the runtime units and the identity lanes use) + the bytes
-                                                          of every native member of the vendor's wheels;
+                                                          closure (python_closure: not derivable since the walk,
+                                                          tools/lane_select.py, is deleted, so the closure is
+                                                          unavailable and the unit runs) + the bytes of every native
+                                                          member of the vendor's wheels;
                                 adapters                  the adapter runner tools + the package's Python closure of
                                                           `mojolearn` + every native member's bytes;
                                 install/load              no closure can be proved (it exercises the whole wheel): the
@@ -98,12 +99,51 @@ def entry(unit):
     return next(e for e in AS.ENTRIES if e["name"] == name)
 
 
+#: build manifests that carry the source commit among their build facts: digested with these fields dropped
+PROVENANCE_FIELDS = {"PTX_BASELINE.json": ("source_commit",)}
+#: build manifests that list the files of both tiers of their set directory: digested on their identical rows only
+TIER_MANIFESTS = {"PTX_BASELINE.json": ("files", "indexes")}
+
+
+def _identical_rows(rows):
+    """The rows of a tier manifest list ({file: <path in the set directory>, ...}) of the identical tier, in order;
+    None when the list is not that shape (the whole file is then digested)."""
+    if not isinstance(rows, list) or not all(isinstance(r, dict) and isinstance(r.get("file"), str) for r in rows):
+        return None
+    return [r for r in rows if r["file"].split("/", 1)[0] == "identical"]
+
+
+def member_digest(member, data):
+    """sha256 of one member's bytes; a PROVENANCE_FIELDS manifest without its source-commit fields; a TIER_MANIFESTS
+    manifest with only its identical rows. Unparsable or of another shape: the whole file (fail closed). (The rule of
+    the old column records' content key, tools/release_content_key.py member_digest, deleted with the old Python
+    verify; at 838ad63a2e.)"""
+    name = member.rsplit("/", 1)[-1]
+    drop = PROVENANCE_FIELDS.get(name)
+    tiered = TIER_MANIFESTS.get(name)
+    if drop or tiered:
+        try:
+            doc = json.loads(data)
+        except ValueError:
+            return sha256_bytes(data)
+        if not isinstance(doc, dict):
+            return sha256_bytes(data)
+        doc = {k: v for k, v in doc.items() if k not in (drop or ())}
+        for field in tiered or ():
+            if field in doc:
+                rows = _identical_rows(doc[field])
+                if rows is None:
+                    return sha256_bytes(data)
+                doc[field] = rows
+        return digest(doc)
+    return sha256_bytes(data)
+
+
 def wheel_members(wheels):
     """{member: sha256} over WHEELS (members of several wheels never collide: core and plugins are disjoint). A build
     manifest that names the source commit among its build facts (the PTX set's PTX_BASELINE.json) is digested without
-    that field (tools/release_content_key.py member_digest), so the freeze's commit never moves a unit key: the same
-    rule as the column records' content key (AGENTS.md part 4, 2026-12-01: every check runs once per content)."""
-    from release_content_key import member_digest
+    that field (member_digest), so the freeze's commit never moves a unit key (AGENTS.md part 4, 2026-12-01: every
+    check runs once per content)."""
     out = {}
     for w in wheels:
         with zipfile.ZipFile(w) as z:
@@ -126,23 +166,10 @@ def files_of(root, rels):
 
 
 def python_closure(root, seeds_from):
-    """The package's Python import closure of the mojolearn modules SEEDS_FROM (files) import, by the runtime
-    units' walk over F's lane_select; None when it cannot be computed (then the unit simply runs)."""
-    import runtime_qualifier_units as RQU
-    try:
-        import lane_select
-        if Path(lane_select.ROOT).resolve() != Path(root).resolve():
-            return None
-        names = set()
-        for f in seeds_from:
-            found = RQU._package_imports(Path(root) / f)
-            if found is None:
-                return None
-            names.update(found or ["mojolearn"])
-        seeds = RQU.package_seeds(sorted(names), lane_select._python_files())
-        return RQU.product_closure(seeds, lane_select)
-    except Exception:   # an unknown closure is never a reason to reuse
-        return None
+    """The package's Python import closure of the mojolearn modules SEEDS_FROM (files) import: None, always, since
+    the walk (tools/lane_select.py _python_closure) is deleted with the old Python
+    verify (at 838ad63a2e). An unknown closure is never a reason to reuse: the unit simply runs."""
+    return None
 
 
 def unit_key(unit, root, members):

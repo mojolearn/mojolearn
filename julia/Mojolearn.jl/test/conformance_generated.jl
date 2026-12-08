@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 78453080586769821
+const CONFORMANCE_SCHEMA_HASH = 1093449585099977346
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -4064,6 +4064,10 @@ const FUNCTION_CASES = Any[
    cases = Any[]),
   (path = "mode_policy_mask", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[]),
+  (path = "models.safetensors.widen_f16", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: widen_f16() got an unexpected keyword argument 'bogus'", refusal = (param = "device", value = "tpu", stage = "", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
+   cases = Any[
+    (source = "bindings/causal_checkpoint_door.mojo:721-724 at 838ad63a2e (checkpoint_widen_f16: storage that is not two-byte float16 or uint16 is refused; a float32 array here)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("bits") => Float32[1.0, 2.0]],
+      expect = Any[], refusal = "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage"),]),
   (path = "woe_binning", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: woe_binning() got an unexpected keyword argument 'bogus'", refusal = (param = "max_pvalue", value = 0.05, stage = "", text = "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)"),
    cases = Any[
     (source = "the door's refusal, bindings/prep_scorecard_native_door.mojo:198-200 (gamma must be 0)", values = Pair{Symbol,Any}[Symbol("gamma") => 1.0], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0], 1, 4)), Symbol("y") => Int64[0, 0, 1, 1]],

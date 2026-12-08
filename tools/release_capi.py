@@ -36,18 +36,24 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     and says so
   audit             tools/ops/capi_wheel.py audit over every wheel of both platforms (RECORD, metadata, tags, the
                     closure of every library, columns.json, the PyPI limits, nothing of the old package)
-  smoke-macos       this Mac: the macOS wheel in a fresh venv; the CPU and Metal identical columns through the core
-                    verify (python -m mojolearn verify), the Metal fast column imported
+  smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
+                    build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
+                    the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
+                    in a fresh venv (the CPU and Metal identical columns quick, the Metal fast column imported)
   candidate         ONE GitHub prerelease `release-candidate-<version>-<commit12>` at the frozen commit holding every
                     wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads
   gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
-                    to the frozen source): tools/ops/capi_gpu_gate_job.sh, sm_89 and sm_80 (PTX) identical verified,
-                    their fast libraries imported; submitted, then read on a rerun
-  gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942
-  admit             THE RELEASE'S ONE VERIFICATION: the core verify reports of every column (cpu from build-linux's
-                    box, metal from smoke-macos, cuda and ptx from gate-nvidia, hip from gate-amd) compared by lane
-                    verify-in-core's tool (ADMIT_TOOL below); a column whose library bytes were recorded before is
-                    taken by its content key (the library's sha256: AGENTS.md "every check runs once per content")
+                    to the frozen source): tools/release_core_columns.py job: the candidate's Linux wheels unpacked
+                    (SHA256SUMS, columns.json) and tools/ops/core_verify_column.sh on sm_89 (cuda) and sm_80 (ptx), then
+                    tools/ops/capi_gpu_gate_job.sh smokes the installed wheels (quick verify, the library choice, the
+                    fast libraries imported); submitted, then read on a rerun
+  gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942 (hip)
+  admit             THE RELEASE'S ONE VERIFICATION: the core verify evidence of every column (cpu from build-linux's
+                    box, metal from smoke-macos, cuda and ptx from gate-nvidia, hip from gate-amd) admitted by
+                    tools/ops/core_verify_admit.py (format mojolearn.core-verify-admit.v1), then THE LEDGER over those
+                    records (tools/release_core_columns.py: a row per column and one for the admission, ledger.json);
+                    a column whose library bytes were recorded before is taken by its content key (the library's
+                    sha256: AGENTS.md "every check runs once per content"). publish and record read the same ledger
   publish           --publish testpypi|pypi: .github/workflows/release-provenance.yml dispatched with the candidate tag
                     and the SHA256SUMS digest (core first, then the vendors, then mojolearn; the Trusted Publisher
                     environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
@@ -84,6 +90,9 @@ GATE_LANE = "release-gate"
 # THE ONE VERIFICATION's comparison: lane verify-in-core's tool (WIRING, old-python-release RESULT): it takes the core
 # verify reports of the columns and exits 0 when every identical lane has one digest across them
 ADMIT_TOOL = ROOT / "tools" / "ops" / "core_verify_admit.py"
+sys.path.insert(0, str(ROOT / "tools"))
+import release_core_columns as CC  # noqa: E402  (the columns, the ledger over the new records, the box job)
+COLUMN_JOB = "tools/release_core_columns.py"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
 COLUMNS = {
     "cpu": ("build-linux", "mojolearn_core"),
@@ -318,6 +327,9 @@ class Release:
         out = self.dist("macos")
         if out.exists():
             shutil.rmtree(out)
+        # the Apple libraries of the frozen commit: smoke-macos runs the Apple column over these exact files
+        self.state["macos_libs"] = str(Path(libs).resolve())
+        self.save()
         runtime = ROOT / ".pixi" / "envs" / "default" / "lib"
         run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
              "--runtime-dir", runtime, "--version", self.version] + (["--modes", self.args.modes] if self.args.modes else []),
@@ -337,15 +349,36 @@ class Release:
         if sys.platform != "darwin":
             raise Owed("smoke-macos runs on the Mac")
         out = self.rel / "smoke-macos"
+        libs = self.args.macos_libs or self.state.get("macos_libs")
+        if not libs:
+            raise Owed("the Apple libraries build-macos packed (--macos-libs) are not known")
+        lib = Path(libs) / ("lib%s.dylib" % CC.library("metal"))
+        if not lib.is_file():
+            raise Failed("%s is missing" % lib)
+        # the column verifies the bytes the macOS wheel ships: the library in the wheel is these bytes
+        shipped = self.library_sha(CC.library("metal"))
+        if shipped and sha256(lib) != shipped:
+            raise Failed("%s is not the Metal library the macOS wheel ships (sha256 %s, columns.json %s)" % (
+                lib, sha256(lib)[:12], shipped[:12]))
+        # THE APPLE COLUMN: the core verify of every lane, its tamper test and the per-lane budget, under the Metal
+        # lock (one Metal job on this Mac at a time; the core verify spreads its lanes over the cores itself)
+        column = out / "core-verify-metal"
+        rc = run([PY, "tools/mac_slot.py", "--wait-timeout", "3600", "metal", "--",
+                  "bash", CC.COLUMN_TOOL, "--target", "metal", "--mode", "identical", "--lib-dir", libs, column],
+                 self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False)
+        if rc != 0:
+            raise Failed("the Apple column (tools/ops/core_verify_column.sh --target metal) exited %d: %s" % (
+                rc, column / "SUMMARY.txt"))
+        self.keep_report("metal", column / "core-verify.json")
+        # the installed wheel: imports, the library choice, a quick verify (the full one is the column above, once)
         modes = (self.args.modes or "identical,fast").split(",")
         cmd = [PY, "tools/ops/capi_wheel.py", "smoke", "--wheels", self.dist("macos"), "--out", out,
-               "--column", "mojolearn_core", "--column", "mojolearn_core_metal_identical", "--full",
+               "--column", "mojolearn_core", "--column", "mojolearn_core_metal_identical",
                "--verify-must-pass", "--expect-auto", "mojolearn_core_metal_identical"]
         if "fast" in modes:
             cmd += ["--import-column", "mojolearn_core_metal_fast"]
         run(cmd, self.rel / "logs" / "smoke-macos.log")
-        self.keep_report("metal", out / "verify-mojolearn_core_metal_identical.json")
-        return "macOS wheel installed; CPU and Metal verified (%s)" % out
+        return "Apple column verified (%s); macOS wheel installed and smoked (%s)" % (column, out)
 
     # ---- candidate and gates
     @property
@@ -432,8 +465,12 @@ class Release:
             return "taken: every %s column was recorded for these library bytes" % vendor
         st = self.state["steps"].get(step) or {}
         logs = self.rel / "logs"
+        cols = [c for c, (src, _lib) in COLUMNS.items() if src == step]
+        # THE BOX JOB (tools/release_core_columns.py job): the vendor's GPU columns through
+        # tools/ops/core_verify_column.sh over the candidate's own library bytes, then the installed-wheel smoke
+        # (tools/ops/capi_gpu_gate_job.sh, CAPI_VERIFY=quick: the full verify ran once, in the columns)
         env = ["CAPI_CANDIDATE_TAG=" + self.candidate_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
-               "CAPI_REPO=" + REPO,
+               "CAPI_REPO=" + REPO, "CORE_COLUMNS=" + ",".join(cols), "CORE_THEN_GATE=1",
                # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
                "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0]]
         if not st.get("tag"):
@@ -442,7 +479,7 @@ class Release:
                 cmd = ["bash", "tools/nvidia_central.sh", "submit", GATE_LANE, "--note", "capi gate " + self.version]
                 for e in env:
                     cmd += ["--env", e]
-                run(cmd + ["tools/ops/capi_gpu_gate_job.sh"], logs / "gate-nvidia-submit.log", env=self.orch)
+                run(cmd + [COLUMN_JOB], logs / "gate-nvidia-submit.log", env=self.orch)
                 job = re.search(r"\b(nvc\d+-\d+)\b", (logs / "gate-nvidia-submit.log").read_text(errors="replace"))
                 tag = tag_of_job(job.group(1), GATE_LANE) if job else None
             else:
@@ -450,8 +487,7 @@ class Release:
                 run(["bash", "tools/do_amd_steward.sh", "update", self.commit], logs / "gate-amd-update.log", env=self.orch)
                 prefix = "capi-gate-amd-%s" % self.commit[:12]
                 run(["bash", "tools/do_amd_steward.sh", "run", prefix, "box-out/" + prefix,
-                     " ".join(env) + " bash tools/ops/capi_gpu_gate_job.sh"], logs / "gate-amd-run.log", env=self.orch,
-                    check=False)
+                     " ".join(env) + " bash " + COLUMN_JOB], logs / "gate-amd-run.log", env=self.orch, check=False)
                 tag = newest_tag(prefix)
             if not tag:
                 raise Failed("the %s gate's R2 tag was not found under %s (%s)" % (vendor, PERSIST_HOME, logs))
@@ -466,12 +502,21 @@ class Release:
         result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
         if not result or result.group(1) != "green":
             raise Failed("%s: %s" % (step, result.group(1) if result else "no result line"))
-        for c, (src, lib) in COLUMNS.items():
-            if src == step:
-                reports = sorted(dest.rglob("verify-%s.json" % lib))
-                if not reports:
-                    raise Failed("%s left no verify report for %s" % (step, lib))
-                self.keep_report(c, reports[-1])
+        for c in cols:
+            # the column's evidence document (tools/ops/core_verify_column.sh core-verify.json), whose library the
+            # job checked against the candidate's columns.json (core-verify/columns.json)
+            reports = sorted(dest.rglob("core-verify/%s/core-verify.json" % c))
+            if not reports:
+                raise Failed("%s left no core verify evidence of the %s column (%s)" % (step, c, dest))
+            ran_files = sorted(dest.rglob("core-verify/columns.json"))
+            if not ran_files:
+                raise Failed("%s left no core-verify/columns.json (%s)" % (step, dest))
+            ran = json.loads(ran_files[-1].read_text())
+            lib_sha = ((ran.get("columns") or {}).get(c) or {}).get("library_sha256")
+            if lib_sha != self.library_sha(COLUMNS[c][1]):
+                raise Failed("%s verified %s bytes %s, not the candidate's %s" % (
+                    step, COLUMNS[c][1], str(lib_sha)[:12], str(self.library_sha(COLUMNS[c][1]))[:12]))
+            self.keep_report(c, reports[-1])
         return "green (%s)" % st["tag"]
 
     def step_gate_nvidia(self):
@@ -491,7 +536,20 @@ class Release:
         for c, p in sorted(reports.items()):
             cmd += ["--report", "%s=%s" % (c, p)]
         run(cmd, self.rel / "logs" / "admit.log")
-        return "every identical lane agrees across %s" % ", ".join(sorted(reports))
+        ok, reasons = self.ledger()
+        if not ok:
+            raise Failed("the release ledger over the core verify records: " + "; ".join(reasons)[:600])
+        return "every identical lane agrees across %s; ledger %s passed" % (", ".join(sorted(reports)),
+                                                                           self.rel / "ledger.json")
+
+    def ledger(self):
+        """THE LEDGER over the new records (tools/release_core_columns.py): a row per column (its evidence document
+        complete, of this version, identical, of its device) and the admission's row (ADMITTED, every column in it,
+        each document still the bytes it admitted). Written to ledger.json; (ok, reasons)."""
+        reports = {c: self.rel / "reports" / ("%s.json" % c) for c in COLUMNS}
+        rows = CC.ledger(self.version, reports, self.rel / "admit.json", required=tuple(COLUMNS))
+        (self.rel / "ledger.json").write_text(json.dumps(rows, indent=1, sort_keys=True) + "\n")
+        return CC.ready(rows)
 
     # ---- publication
     def gh_run(self, workflow, inputs, log):
@@ -519,6 +577,10 @@ class Release:
         for s in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
             if not self.done(s):
                 raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
+        # the ledger read again from the records themselves (a step's "done" is not the evidence)
+        ok, reasons = self.ledger()
+        if not ok:
+            raise Failed("the release ledger blocks publication: " + "; ".join(reasons)[:600])
         run_id = self.gh_run("release-provenance.yml", {"publish": target, "candidate_tag": self.candidate_tag,
                                                         "manifest_sha256": self.state["manifest_sha256"]},
                              self.rel / "logs" / ("publish-%s.log" % target))
@@ -539,7 +601,7 @@ class Release:
             shutil.rmtree(out)
         out.mkdir(parents=True)
         items = {}
-        for name in ("audit.json", "admit.json", "SHA256SUMS"):
+        for name in ("audit.json", "admit.json", "ledger.json", "SHA256SUMS"):
             if (self.rel / name).is_file():
                 shutil.copy2(self.rel / name, out / name)
                 items[name] = sha256(out / name)

@@ -100,6 +100,18 @@ written into the program as run-time search paths.
   `std::complex<float>` and `std::complex<double>`, and a datetime X is `Input::datetimes(time_points)`.
 - **Sparse X.** `mojolearn::SparseMatrix::csr(rows, cols, data, indices, indptr, nnz)` (or `csc`, `coo`) passes your
   arrays as they are, where the method takes a sparse X (UMAP with `metric='precomputed'`).
+- **Table X.** An X with text or categorical columns is a `mojolearn::Table(rows, columns)` of
+  `mojolearn::TableColumn`s, given wherever X goes (and as a fit's `eval_set` X keyword array):
+  `TableColumn::numbers(vector)` lends the vector by pointer, `TableColumn::texts(strings, missing)` (or a vector of
+  `std::optional<std::string>`) is laid out once (a tag and a word per row, the bytes back to back, their offsets), and
+  `TableColumn::categorical(codes, categories, one_based)` (codes from 0, negative missing; `one_based` for codes
+  from 1) lends its codes by pointer with its categories as one texts or numbers column. Only GradientBoosting reads
+  text and categorical columns (its `cat_features`); any other estimator refuses them in words. Lifetime: the table
+  and the vectors it borrows outlive the call (a temporary table lives until the call returns); every column is lent
+  for that one call, and the library copies what a fitted model keeps (its category map).
+- **A matrix y.** A one-column `MatrixView` y is an (n, 1) matrix: a fit whose y is a vector ravels it with a
+  `DataConversionWarning` (to the warning handler and `warnings()`), as scikit-learn does; pass a `std::vector` for a
+  vector y. A construction's or a model file's warnings reach the handler too.
 - **Sparse answers.** A method's answer for a sparse X is a `mojolearn::SparseResult` whose `data`, `indptr` and
   `indices` are `mojolearn::AnyArray` in the library's own element types (`data` float32 or float64, `indptr` /
   `indices` int32 or int64): check `dtype()` and read them with `data<T>()` of that type. They are not widened to

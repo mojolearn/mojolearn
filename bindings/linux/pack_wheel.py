@@ -64,7 +64,7 @@ WHAT IS IN THE WHEEL, and why it matches the macOS one file for file except
 for the binaries: `mojolearn_diagnostics.py`, every `.py` directly under
 `bindings/mojolearn/` and each explicitly declared subpackage (no tests), the identity payload the
 macOS build copies in (since 0.8.6: `mojolearn/_identity_trace_diff.py`,
-`mojolearn/_identity_break.py`, `mojolearn/reference_cards/`,
+`mojolearn/reference_cards/` (the `_identity_break.py` copy went with the old harness),
 `mojolearn/identity_columns/<record>/` and its COMMIT witness), one copy of
 every host binding under `mojolearn/host/`,
 `mojolearn-<v>.dist-info/{METADATA,WHEEL,RECORD,entry_points.txt,
@@ -1676,9 +1676,8 @@ def main(argv=None, _gates=True):
     # THE IDENTITY PAYLOAD (the packaging lane, 2026-09-14; docs/VERIFY.md),
     # the same files bindings/macos/build_release_wheel.sh copies into the
     # package tree: the one card comparator and the reference card directory
-    # for `python -m mojolearn verify`, and tools/identity_break.py, the three
-    # training GPU columns the manifest names and a commit witness for
-    # `python -m mojolearn identity`. Read straight from their single sources
+    # of the old package, the three training GPU columns the manifest names and
+    # a commit witness (the old tools/identity_break.py copy is deleted; at 838ad63a2e). Read straight from their single sources
     # in this checkout; the wheel has no second implementation of anything.
     entries["mojolearn/_identity_trace_diff.py"] = source_root / "tools" / "identity_trace_diff.py"
     # (lane verify-in-core, 2026-12-08: the identity harness tools/identity_break.py and its lane modules
@@ -1695,10 +1694,9 @@ def main(argv=None, _gates=True):
     for src in sorted(verify_ref.glob("*.json")) + sorted((verify_ref / "models").glob("*")):
         if src.is_file():
             entries[f"mojolearn/{src.relative_to(package_root).as_posix()}"] = src
-    # The shared stager validates every fixture digest before either platform packs it.
-    from verification_ctr_payload import model_entries
-    for name, src in model_entries(source_root).items():
-        entries[f"mojolearn/verify_reference/ctr_models/{name}"] = src
+    # (lane verify-in-core, 2026-12-08: the old verify's saved CTR models, verify_reference/ctr_models staged by
+    # tools/verification_ctr_payload.py for bindings/mojolearn/_verification_ctr_models.py, are no longer packed:
+    # both are deleted with the old Python verify, at 838ad63a2e)
     record_dir = host_surface.training_gpu_column_record()
     for col in host_surface.TRAINING_GPU_COLUMNS:
         src = source_root / col
@@ -1723,10 +1721,8 @@ def main(argv=None, _gates=True):
     if not re.fullmatch("[0-9a-f]{40}", witness or ""):
         raise SystemExit("pack_wheel: no commit witness for the identity columns "
                          "(no release proof and no git checkout)")
-    if _gates and (not split or gpu_plugins.CORE_PROFILE in kinds):
-        from verification_repository import validate_payload
-        verification = validate_payload(source_root, witness)
-        entries.update(verification)
+    # (lane verify-in-core, 2026-12-08: tools/verification_repository.py, the git check of the old verify's
+    # payload, is deleted with that verify; the data above is read from this checkout as before.)
 
     for source_set in sets:
         for rel, path in source_set.files.items():

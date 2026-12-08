@@ -12,7 +12,6 @@ import fnmatch
 import hashlib
 import json
 import os
-import re
 import subprocess
 import tempfile
 from collections import Counter
@@ -87,8 +86,8 @@ def producer_admission_available(wanted):
     """
     if wanted.get("kind") == "candidate":
         return True
-    # Retained producers (Mac/Linux host builds, installed adapter smoke and the
-    # coverage audit) are admitted by tools/release_ledger_admission.py.
+    # Retained producers (Mac/Linux host builds, installed adapter smoke) are
+    # admitted by tools/release_ledger_admission.py.
     from release_ledger_admission import supports_requirement as retained
     if retained(wanted):
         return True
@@ -98,9 +97,9 @@ def producer_admission_available(wanted):
     if wanted.get("kind") == "runtime":
         from release_public_runtime_evidence import supports_requirement
         return supports_requirement(wanted)
-    if wanted.get("kind") == "identity":
-        from release_identity_evidence import supports_requirement
-        return supports_requirement(wanted)
+    # An identity unit has no structured producer here: its recorder (tools/release_identity_evidence.py) went
+    # with the old Python verify (at 838ad63a2e); the core verify's columns are admitted by
+    # tools/ops/core_verify_admit.py.
     return (wanted.get("kind") == "source"
             and wanted.get("inputs", {}).get("contract", {}).get("id") == "runtime-source")
 
@@ -223,7 +222,7 @@ class RequirementsLedger:
         self.path = Path(path)
         self.source_root = source_root
         self.evidence_log_dir = evidence_log_dir
-        # --explain: also run the cross-commit selector on identity rows, as a diagnostic only.
+        # --explain: kept for callers; no effect since the identity reference admission was removed.
         self.explain = explain
 
     def read(self):
@@ -439,159 +438,14 @@ class RequirementsLedger:
                 return True
         return False
 
-    @staticmethod
-    def _reference_row(doc, name, wanted, attempts, row, batch, *, root=None, log_dir=None, explain=False):
-        """IDENTITY ROWS ARE JUDGED BY THE REFERENCE ADMISSION (lane ledger-trusts-reference, 2026-11-04).
-
-        An attempt on these exact inputs decides first: a failure is repaired; a pass is reused unless a
-        failed attempt on the same closure contradicts it. Otherwise the admitted reference at the freeze
-        decides (tools/release_identity_reference.py): passed when the lane's closure is unchanged since
-        the records its admitted rows rest on, by the comparison the recorder makes; untested with the
-        reason otherwise. The cross-commit selector (``_equivalence``) never gates these rows; with
-        ``explain`` it runs as a diagnostic (``selector_diagnostic``)."""
-        exact = [a for a in attempts if a["fingerprint"] == wanted["fingerprint"]]
-        failed = [a for a in attempts if a["status"] == "failed" and a["fingerprint"] != wanted["fingerprint"]]
-        candidate = exact[-1] if exact else None
-        if candidate is not None and candidate["status"] != "passed":
-            if RequirementsLedger._retained_attempt(name, candidate, row) is not None:
-                row.update(status=candidate["status"], action="repair",
-                           reasons=["previous attempt failed: " + candidate["summary"]])
-            return
-        if explain:
-            older = [a for a in attempts if a["status"] == "passed" and a["fingerprint"] != wanted["fingerprint"]]
-            if older:
-                scratch = dict(reasons=[], attempt=older[-1]["id"])
-                try:
-                    old = RequirementsLedger._attempt_requirement(older[-1])
-                    RequirementsLedger._equivalence({}, name, old, wanted, scratch, root=root, log_dir=log_dir)
-                except (ValueError, TypeError, KeyError) as problem:
-                    scratch["reasons"] = [str(problem)]
-                row["selector_diagnostic"] = {k: scratch.get(k) for k in
-                                              ("status", "dependency_decision", "dependency_reason", "reasons")}
-        if candidate is not None:
-            later = {a["source_revision"] for a in attempts[attempts.index(candidate) + 1:]
-                     if a["status"] == "failed" and a["fingerprint"] != wanted["fingerprint"]}
-            verdict, error = batch(name) if later else (None, None)
-            if later and verdict is None:
-                row.update(action="complete-provenance", reasons=["cannot scope later failed run: "
-                                                                  + (error or "no admitted reference")])
-                return
-            contradicted = sorted(later & set((verdict or {}).get("failures", [])))
-            if contradicted:
-                row.update(action="repair", reasons=["later failure on an unchanged closure prevents reuse: "
-                                                     + ", ".join(r[:12] for r in contradicted)])
-                return
-            if RequirementsLedger._retained_attempt(name, candidate, row) is not None:
-                row.update(status="passed", action="reuse", reasons=["same declared inputs and verified retained evidence"])
-            return
-        # The reviewed release-label rule is an exact input proof, not a selector: an attempt whose
-        # inputs differ from these only in the unconsumed `__version__` literal is the same execution.
-        passed = [a for a in attempts if a["status"] == "passed" and a["fingerprint"] != wanted["fingerprint"]]
-        if passed and not any(a["status"] == "failed" for a in attempts[attempts.index(passed[-1]) + 1:]):
-            probe = dict(reasons=[])
-            old = RequirementsLedger._retained_attempt(name, passed[-1], probe)
-            from release_requirement_dependencies import version_label_proof
-            proof = version_label_proof(root or doc.get("source_root"), old, wanted) if old is not None else None
-            if proof:
-                row.update(probe)
-                row.update(status="passed", action="reuse", dependency_decision="retained",
-                           dependency_reason="only unconsumed release version literal changed",
-                           equivalence_proof=proof,
-                           reasons=["original passed execution retained: only the unconsumed release version literal changed"])
-                return
-        verdict, error = batch(name)
-        if verdict is None and error == "":
-            row["reasons"] = ["no qualification evidence recorded for this requirement"]
-            return
-        if verdict is None:
-            # A broken analysis never becomes a blanket rerun: repair the tool or the provenance.
-            row.update(action="complete-provenance", reasons=["reference admission unavailable: " + error])
-            return
-        row["reference"] = {k: copy.deepcopy(verdict[k]) for k in
-                            ("schema", "closure_definition", "source_revision", "table", "harness_sha256",
-                             "release_floor", "basis", "compared_classes", "closure_classes", "decision", "digest")}
-        if verdict["failures"] and failed:
-            row.update(action="repair", reasons=[
-                "failed attempt on an unchanged closure contradicts the admitted reference: "
-                + ", ".join(r[:12] for r in verdict["failures"])] + verdict["reasons"])
-            return
-        if verdict["decision"] == "passed":
-            own = sorted(item["commit"] for item in verdict["basis"] if item["cls"] == verdict["vendor"])
-            row.update(status="passed", action="reuse", evidence=copy.deepcopy(verdict["evidence"]),
-                       tested_revision=own[-1] if own else None,
-                       tested_revisions=sorted({item["commit"] for item in verdict["basis"]}),
-                       dependency_decision="reference-closure-unchanged", reasons=list(verdict["reasons"]))
-        else:
-            row.update(action="run", dependency_decision="reference-closure-" + verdict["decision"],
-                       reasons=list(verdict["reasons"]))
-
-    @staticmethod
-    def _reference_revision(root, revision):
-        """The revision whose committed table judges the identity rows of the freeze REVISION: the freeze itself,
-        or, under tools/release.py --identity-on-wheels, the admission commit of its one run on the built wheels
-        (MOJOLEARN_IDENTITY_REFERENCE_AT=<freeze>:<admission>). The admission is honoured only when it is
-        source-equal to the freeze (they differ in record outputs and the patched verify fixtures only,
-        tools/identity_at_freeze.py VERIFY_FIXTURES); otherwise
-        the rows are judged at the freeze, as without the option."""
-        for pair in (os.environ.get("MOJOLEARN_IDENTITY_REFERENCE_AT") or "").split(","):
-            freeze, _, admitted = pair.partition(":")
-            if freeze == revision and re.fullmatch(r"[0-9a-f]{40}", admitted or ""):
-                import identity_at_freeze
-                try:
-                    if identity_at_freeze.source_equal(root, revision, admitted, admission=True):
-                        return admitted
-                except identity_at_freeze.GitError:
-                    pass
-                raise ValueError("the identity admission %s is not source-equal to the freeze %s"
-                                 % (admitted[:12], revision[:12]))
-        return revision
-
-    @staticmethod
-    def _reference_batch(doc, root, log_dir):
-        """A lazy {row id: (verdict, error)} lookup: the frozen reference is read once, on first use."""
-        from release_identity_reference import unit_of
-        units = {}
-        for name, wanted in doc["requirements"].items():
-            if (unit_of(name, wanted) is not None and not wanted.get("missing_inputs")
-                    and wanted.get("fingerprint") == digest(wanted.get("inputs"))):
-                units.setdefault(wanted["source_revision"], {})[name] = wanted
-        failures = {}
-        for attempt in doc.get("attempts", []):
-            if attempt.get("status") == "failed" and isinstance(attempt.get("source_revision"), str):
-                failures.setdefault(attempt["requirement"], set()).add(attempt["source_revision"])
-        found = {}
-
-        def lookup(name):
-            wanted = doc["requirements"][name]
-            revision = wanted["source_revision"]
-            if revision not in found:
-                if not root:
-                    found[revision] = (None, "", "the frozen source root is unavailable")
-                else:
-                    from release_identity_reference import NoReference, verdicts
-                    group = units.get(revision, {})
-                    try:
-                        judged = RequirementsLedger._reference_revision(root, revision)
-                        found[revision] = (verdicts(root, judged, group, log_dir=log_dir,
-                                                    failures={k: sorted(failures.get(k, ())) for k in group}), None, None)
-                    except NoReference as error:
-                        found[revision] = (None, "", str(error))
-                    except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
-                        found[revision] = (None, str(error) or type(error).__name__, None)
-            verdicts_, error, absent = found[revision]
-            if verdicts_ is None:
-                # "" marks NO admitted reference at all: the row is simply unrecorded (action run).
-                return None, (error if absent is None else "")
-            if name not in verdicts_:
-                return None, "requirement inputs are unresolved"
-            return verdicts_[name], None
-        return lookup
+    # The identity rows' reference-admission judgement (_reference_row, _reference_revision, _reference_batch; lane
+    # ledger-trusts-reference, 2026-11-04) read the old verify table through tools/release_identity_reference.py and
+    # tools/identity_at_freeze.py (deleted with the old Python verify; at 838ad63a2e). Identity rows now take the
+    # ledger's generic path; the core verify's columns are admitted by tools/ops/core_verify_admit.py.
 
     @staticmethod
     def evaluate(doc, *, root=None, log_dir=None, explain=False):
         rows = {}
-        from release_identity_reference import unit_of
-        batch = RequirementsLedger._reference_batch(doc, root, log_dir)
         positions = {run["id"]: index for index, run in enumerate(doc.get("runs", []))}
         finished = {a["run_id"] for a in doc.get("attempts", [])}
         interruptions = {item["run_id"]: item for item in doc.get("interruptions", [])}
@@ -633,9 +487,6 @@ class RequirementsLedger:
                 # There is no algorithm verdict or fabricated coverage here.
                 if errors:
                     row.update(action="restore-evidence", reasons=errors)
-            elif unit_of(name, wanted) is not None:
-                RequirementsLedger._reference_row(doc, name, wanted, attempts, row, batch,
-                                                  root=root, log_dir=log_dir, explain=explain)
             elif candidate is not None:
                 later_failures = [a for a in attempts[attempts.index(candidate) + 1:] if a["status"] == "failed"]
                 conflicting = (candidate["status"] == "passed" and RequirementsLedger._conflicting_failure(
@@ -915,8 +766,8 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--stage", choices=("pre", "post"))
     ap.add_argument("--explain", action="store_true",
-                    help="also run the cross-commit dependency selector on identity rows; a diagnostic "
-                         "(selector_diagnostic), never the gate: identity rows are judged by the reference admission")
+                    help="accepted for compatibility; no effect since the old identity reference admission was "
+                         "removed (identity rows take the generic path)")
     args = ap.parse_args(argv)
     ledger = RequirementsLedger(args.ledger, source_root=args.root, evidence_log_dir=args.dependency_log_dir,
                                 explain=args.explain)

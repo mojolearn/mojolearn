@@ -41,7 +41,7 @@ a lane that loads linear and trees keeps its columns through a release that chan
 of every family (`_mojolearn_runtime_composition_host`, `_mojolearn_runtime_parallel_host`), so an edit in one
 family's code changes their identity; when that recorded every family, the family rule saved nothing. The map names,
 per lane, the shared ITEMS the lane loads (`lane_shared`, written by `derive --write`): the shared bindings among
-what it loads (lane_loads) and what `import mojolearn` itself runs (lane_select.import_called_bindings), and the
+what it loads (lane_loads) and what `import mojolearn` itself runs (the old lane_select.import_called_bindings), and the
 shared `python.rules` patterns that match a Python file it runs. Then:
   * a changed shared binding builds alone, with the members of its merged file (the other shared rows stay REUSE);
   * a lane records for a shared change only when a changed item is in its set (`shared_changed` in the plan); when a
@@ -51,18 +51,16 @@ shared `python.rules` patterns that match a Python file it runs. Then:
     (`shared_items`), the Linux runtime closure (.libs), --rebuild-all, a changed Python file no rule matches.
 A map with no `lane_shared` at all behaves as before: a shared change records every family.
 
-THE HARNESS IS IN THE DECISION TOO (audit finding 3, 2026-11-28). A lane records, whatever its families' verdict,
-when its fixture revision in the harness (tools/identity_break.py LANE_REVISIONS, and the `revision=` of its
-`_batch_decl`) differs from the revision the reference table holds for it, and every lane records when the harness
-code itself (HARNESS_PATHS, compared as syntax trees without the revision values, comments and docstrings) differs
-from the harness at the commit a kept cell was recorded at (harness_owed, folded in by settle): a change to a shared
-harness function is not expressed per lane, so nothing says which lane it left alone.
-`settle` then refuses to keep a family whose recorded columns do not rest on the bytes shipped (`kept_refusals`): every cell of every lane of a kept
+THE OLD HARNESS (audit finding 3, 2026-11-28; harness_owed, which read tools/identity_break.py's lane revisions) is
+removed with the old Python verify (at 838ad63a2e; see "the harness" below): the core verify runs every lane on
+every column. PER-LANE LOADS (lane_loads, lane_shared_loads, `derive`, `loaders`, `check --loads`) were derived by
+tools/lane_select.py, deleted with it; those commands now stop with LOADS_RETIRED.
+`settle` refuses to keep a family whose recorded columns do not rest on the bytes shipped (`kept_refusals`): every cell of every lane of a kept
 family must come from a record that ran installed release wheels, taken at a commit where each of the family's
 bindings had today's identity. Anything else records.
 
-A LANE MAY DECLARE WHAT IT TESTS (lane post090-verify-split-1, 2026-12-01). `derive` reads a lane's families from
-tools/lane_select.py, a static closure over every name the lane's Python can reach; on the round 14 tree 879 of
+A LANE MAY DECLARE WHAT IT TESTS (lane post090-verify-split-1, 2026-12-01). `derive` read a lane's families from
+the old tools/lane_select.py (deleted), a static closure over every name the lane's Python can reach; on the round 14 tree 879 of
 1,107 lanes came out with two to seventeen families (docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md), so a change to
 one family recorded most lanes. `lane_tests` in the map names, per lane, the families the lane TESTS; a declared lane
 takes that set instead of the derived one (`Families.lane_families`). The declaration is checked against what the
@@ -82,7 +80,6 @@ the over-approximation the declaration replaces).
 Nothing here builds, rents or records. Tests: tools/test_release_reuse_families.py.
 """
 import argparse
-import ast
 import fnmatch
 import hashlib
 import json
@@ -113,10 +110,6 @@ CLASS_WHEEL = {"nvidia": "nvidia", "ptx": "nvidia", "amd": "amd", "apple": "maco
 SHARED_PY = "py:"
 #: the shared item of a changed Python file that no rule of the map matches: no lane's set holds it (every lane records)
 SHARED_PY_UNMATCHED = "py:<no rule>"
-#: the verification harness: the file, the lane fragments and, under python.root, the verifier modules
-HARNESS = "tools/identity_break.py"
-HARNESS_PATHS = (HARNESS, "tools/identity_lanes")
-HARNESS_PY = "_verify*.py"
 
 
 class Families:
@@ -354,14 +347,19 @@ def known_bindings(root=ROOT):
 
 
 def all_lanes(root=ROOT, python=None):
-    """Every verify lane (tools/identity_columns.py lanes --scope all), the list every column records from."""
-    p = subprocess.run([python or sys.executable, "tools/identity_columns.py", "lanes", "--scope", "all"],
-                       cwd=str(root), capture_output=True, text=True)
-    text = (p.stdout or "").strip()
-    if p.returncode != 0 or not text:
-        raise SystemExit("release_families: could not list the lanes (rc %s): %s"
-                         % (p.returncode, (p.stderr or "").strip()[-400:]))
-    return [x for x in text.splitlines()[-1].split(",") if x]
+    """Every lane of the core verify (core/schema/verify_lanes.json and core/schema/verify_lanes.d/*.json), the
+    list every column runs. `python` is accepted for callers and unused (the old list came from a subprocess of
+    tools/identity_columns.py, deleted; at 838ad63a2e)."""
+    schema = Path(root) / "core" / "schema"
+    lanes = set()
+    for path in [schema / "verify_lanes.json"] + sorted((schema / "verify_lanes.d").glob("*.json")):
+        doc = read_json(path) if path.is_file() else None
+        for entry in (doc or {}).get("lanes") or []:
+            if isinstance(entry, dict) and entry.get("lane"):
+                lanes.add(str(entry["lane"]))
+    if not lanes:
+        raise SystemExit("release_families: the core verify's lane table lists no lane under %s" % schema)
+    return sorted(lanes)
 
 
 def check(fam, bindings, lanes, lane_bindings=None, lane_shared=None):
@@ -405,71 +403,21 @@ def check(fam, bindings, lanes, lane_bindings=None, lane_shared=None):
     return problems
 
 
+#: Why a lane's loads are no longer derived: the derivation was tools/lane_select.py (lane_sources,
+#: lane_called_bindings, import_called_bindings, package_import_time_closure; deleted with the old Python verify, at
+#: 838ad63a2e). The core verify runs every lane on every column, so no per-lane load set decides what records.
+LOADS_RETIRED = ("release_families: per-lane loads are no longer derived (tools/lane_select.py is deleted; the core "
+                 "verify runs every lane on every column)")
+
+
 def lane_loads(lanes=None):
-    """{lane: [binding]} each lane loads, from tools/lane_select.py lane_sources: the bindings its doors name, the
-    declared host routes, AND the bindings its calls reach (lane_select.lane_called_bindings: the runtime owners a
-    lane runs through the shared host owner's import aliases, `trees_native_call`, `labels_native_call`, ...,
-    which no door names). The names alone left nine runtime owners with no lane at all, so a lane could keep its
-    columns through a rebuild of an owner it runs (lane lane-loads-2, 2026-11-28); the union only adds bindings.
-    The expensive derivation (minutes, memoized on disk by lane_select)."""
-    import lane_select
-    _, why = lane_select.lane_sources()
-    called = lane_select.lane_called_bindings()
-    out = {}
-    for lane, w in why.items():
-        if lanes is None or lane in lanes:
-            out[lane] = sorted(set(w.get("bindings") or ()) | set(w.get("declared") or ())
-                               | set(called.get(lane) or ()))
-    return out
+    """{lane: [binding]} each lane loads: retired with tools/lane_select.py (LOADS_RETIRED); SystemExit."""
+    raise SystemExit(LOADS_RETIRED)
 
 
 def lane_shared_loads(fam, lanes=None):
-    """{lane: sorted [shared item] the lane loads, or None when that is not known}, from tools/lane_select.py:
-
-      * the shared bindings among what the lane loads (the bindings of lane_loads) and among what `import mojolearn`
-        itself runs in every lane's process (lane_select.import_called_bindings: derived from the package's
-        import-time code, not a list);
-      * `py:<pattern>` for every shared `python.rules` pattern that matches a Python file the lane runs: the files
-        of its derived sources under python.root and the files `import mojolearn` executes
-        (lane_select.package_import_time_closure).
-    None (unknown: the lane records on any shared change) when a file it runs is shared's because no rule matches
-    it. The expensive derivation, shared with lane_loads (memoized by lane_select)."""
-    import lane_select
-    sources, why = lane_select.lane_sources()
-    called = lane_select.lane_called_bindings()
-    at_import = set(lane_select.import_called_bindings())
-    prefix = fam.py_root + "/"
-    always = {p.replace(os.sep, "/") for p in lane_select.package_import_time_closure()}
-    rule_of = {}
-
-    def item(path):
-        """The shared item of one Python path: None (not shared's), a `py:` item, or False (shared's by no rule)."""
-        if path not in rule_of:
-            rel = path[len(prefix):]
-            if python_owner(fam, rel) != SHARED:
-                rule_of[path] = None
-            else:
-                rule = fam.python_rule(rel)
-                rule_of[path] = SHARED_PY + rule[0] if rule and rule[1] == SHARED else False
-        return rule_of[path]
-    out = {}
-    for lane, w in why.items():
-        if lanes is not None and lane not in lanes:
-            continue
-        loaded = set(w.get("bindings") or ()) | set(w.get("declared") or ()) | set(called.get(lane) or ()) | at_import
-        items = {fam.base(b) for b in loaded if fam.binding(b) == SHARED}
-        known = True
-        for path in {p.replace(os.sep, "/") for p in sources.get(lane) or ()} | always:
-            if not path.startswith(prefix):
-                continue
-            got = item(path)
-            if got is False:
-                known = False
-                break
-            if got:
-                items.add(got)
-        out[lane] = sorted(items) if known else None
-    return out
+    """{lane: [shared item] or None}: retired with tools/lane_select.py (LOADS_RETIRED); SystemExit."""
+    raise SystemExit(LOADS_RETIRED)
 
 
 def shared_sets(shared):
@@ -594,7 +542,7 @@ def loaders(fam, loads, bindings):
 
 # ---------------------------------------------------------------- what a declared lane's process loaded
 #: the `package.loads_protocol` of a record whose `bindings` and `loaded_python` are the loads of its own process
-#: (tools/identity_break.py; lane post090-verify-split-1, 2026-12-01)
+#: (written by the old tools/identity_break.py, deleted; at 838ad63a2e; lane post090-verify-split-1, 2026-12-01)
 LOADS_PROTOCOL = "lane-loads-v1"
 
 
@@ -867,141 +815,9 @@ def python_problems(fam, root=ROOT, files=None, workers=None):
     return problems
 
 
-#: HUB PART LOAD (bindings/mojolearn/_hub_parts.py; tools/lane_select.py `_hub_part_table`). The import-time calls a
-#: listed part module may make at its top level: registrations and connections of its OWN classes and owner, each
-#: written once per class or once per module, read by the native owners through the class (a dict keyed by the
-#: class, or a family table that only the part's classes reach). Nothing on this list runs an estimator, reads
-#: user data or calls back into another part. A new kind of top-level call is added here, by name, with its reason.
-HUB_PART_CALLS = frozenset((
-    "_native_trees_bridge.register", "_native_trees_bridge.register_boost", "_native_trees_bridge.register_meta",
-    "_native_archive_bridge.register", "_native_archive_bridge.lifetime", "_digest_fields.schema",
-    "_native_family_bridge.tables", "_native_family_bridge.connect", "_native_family_bridge.connect_bindings",
-    "_native_decomp_bridge.connect_public", "_native_runtime_manifold_bridge.connect", "_connect_native_init",
-    "_connect_explainers", "_enter_cluster_class",
-    # lane untangle-loads (2026-12-02): `_after_constructors(_connect_estimator_defaults)` in the three tree parts
-    # whose native owner reads `native_estimator_defaults` (stacking, calibration, multioutput); the defaults are
-    # read by those owners only, so a lane that uses no name of the part computes nothing with them
-    "_after_constructors",
-))
-#: The class decorators a listed part may put on its own top-level classes: each marks that class only
-#: (`_forest_protocol.forest_estimator`: the forest protocol's estimator kind on DecisionTreeClassifier/Regressor).
-HUB_PART_DECORATORS = frozenset(("forest_estimator",))
-#: builtins a literal value may be built with (no code of the package runs)
-_HUB_LITERAL_CALLS = frozenset(("dict", "frozenset", "tuple", "set", "list"))
-
-
-def _hub_literal(node):
-    """A value whose evaluation runs no package code: constants, containers of literals, names and attributes
-    (already bound objects), and the builtin containers over literals."""
-    if isinstance(node, (ast.Constant, ast.Name)):
-        return True
-    if isinstance(node, ast.Attribute):
-        return _hub_literal(node.value)
-    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
-        return all(_hub_literal(e) for e in node.elts)
-    if isinstance(node, ast.Dict):
-        return all(k is None or _hub_literal(k) for k in node.keys) and all(_hub_literal(v) for v in node.values)
-    if isinstance(node, ast.Starred):
-        return _hub_literal(node.value)
-    if isinstance(node, ast.BinOp):
-        return _hub_literal(node.left) and _hub_literal(node.right)
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _HUB_LITERAL_CALLS:
-        return all(_hub_literal(a) for a in node.args) and all(_hub_literal(k.value) for k in node.keywords)
-    return False
-
-
-def _hub_call_name(call):
-    func = call.func
-    if isinstance(func, ast.Name):
-        return func.id
-    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-        return func.value.id + "." + func.attr
-    return None
-
-
-def _hub_part_statement(top):
-    """None when one top-level statement of a listed part is allowed, else why not."""
-    if isinstance(top, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        for deco in getattr(top, "decorator_list", ()):
-            head = deco.func if isinstance(deco, ast.Call) else deco
-            if not (isinstance(top, ast.ClassDef) and isinstance(head, ast.Name) and head.id in HUB_PART_DECORATORS
-                    and (not isinstance(deco, ast.Call) or all(_hub_literal(a) for a in deco.args))):
-                return "a decorated top-level definition (`%s`)" % top.name
-        if isinstance(top, ast.ClassDef) and (top.keywords or not all(_hub_literal(b) for b in top.bases)):
-            return "a class statement with a metaclass, keywords or computed bases (`%s`)" % top.name
-        return None
-    if isinstance(top, ast.Delete) or (isinstance(top, ast.Expr) and isinstance(top.value, ast.Constant)):
-        return None
-    value = top.value if isinstance(top, (ast.Assign, ast.AnnAssign, ast.Expr)) else None
-    if value is None:
-        return "a %s statement" % type(top).__name__
-    if isinstance(top, (ast.Assign, ast.AnnAssign)):
-        targets = top.targets if isinstance(top, ast.Assign) else [top.target]
-        for target in targets:
-            if not all(isinstance(n, (ast.Name, ast.Tuple, ast.List, ast.Store)) for n in ast.walk(target)):
-                return "an assignment to something other than a module name"
-    if _hub_literal(value):
-        return None
-    if isinstance(value, ast.Call) and _hub_call_name(value) in HUB_PART_CALLS:
-        return None
-    return "a call or computed value at import (%s)" % (_hub_call_name(value) if isinstance(value, ast.Call)
-                                                       else type(value).__name__)
-
-
-def hub_part_problems(root=ROOT, py_root="bindings/mojolearn"):
-    """[problem] of every hub part load in the package (lane py-algo-a2, 2026-11-28): the door's table must be a
-    literal of string constants naming package modules that define each name at their top level, and each listed
-    module's top level must hold only what `_hub_part_statement` allows. This is the premise of the selector's rule
-    (a part none of whose names a lane uses is not charged to it); a statement outside it is refused here, so the
-    rule cannot silently under-select."""
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import lane_select
-    base = Path(root) / py_root
-    problems = []
-    for door in sorted(base.glob("*.py")):
-        text = door.read_text(encoding="utf-8", errors="replace")
-        if "_hub_parts.load(" not in text:
-            continue
-        rel = "%s/%s" % (py_root, door.name)
-        tree = ast.parse(text)
-        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                 and n.func.attr == "load" and isinstance(n.func.value, ast.Name) and n.func.value.id == "_hub_parts"]
-        tables = []
-        for call in calls:
-            table = lane_select._hub_part_table(rel, call)
-            on_top = any(isinstance(t, ast.Expr) and t.value is call for t in tree.body)
-            if table is None or not on_top:
-                problems.append("hub part load in %s:%d is not a top-level `_hub_parts.load(__name__, {literal})`"
-                                % (rel, call.lineno))
-                continue
-            tables.append(table)
-        for table in tables:
-            for module in sorted(set(table.values())):
-                path = base.joinpath(*module.split(".")).with_suffix(".py")
-                if not path.is_file():
-                    problems.append("hub part load in %s names %s, which is not a package module" % (rel, module))
-                    continue
-                part = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-                defined = set()
-                for top in part.body:
-                    why = _hub_part_statement(top)
-                    if why is not None:
-                        problems.append("hub part %s (listed by %s) line %d: %s; only imports, definitions, literal "
-                                        "assignments and HUB_PART_CALLS may run at its import"
-                                        % (path.name, rel, top.lineno, why))
-                    if isinstance(top, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                        defined.add(top.name)
-                    elif isinstance(top, (ast.Assign, ast.AnnAssign)):
-                        for target in (top.targets if isinstance(top, ast.Assign) else [top.target]):
-                            defined.update(n.id for n in ast.walk(target) if isinstance(n, ast.Name))
-                    elif isinstance(top, ast.ImportFrom):
-                        defined.update(a.asname or a.name for a in top.names)
-                for name, where in table.items():
-                    if where == module and name not in defined:
-                        problems.append("hub part load in %s maps %s to %s, which does not bind it at its top level"
-                                        % (rel, name, module))
-    return problems
+# HUB PART LOAD check (hub_part_problems and its HUB_PART_* rules) removed with tools/lane_select.py (deleted with
+# the old Python verify; code at 838ad63a2e): it guarded the premise of that selector's hub-part rule, and with every
+# lane run on every column there is no selector to under-select.
 
 
 # ---------------------------------------------------------------- the family plan
@@ -1255,8 +1071,8 @@ def selection_lines(fplan, lanes, fam=None, limit=12):
 def record_tokens(fplan, lanes=None):
     """The --record-families value of a plan, as a list: the families that record, `shared.<binding>` and
     `sharedpy.<token>` for each changed shared item, and `lane.<name>` for each lane the harness owes; ["all"] when
-    the harness owes every lane. tools/identity_wheel_record.py reads it back with plan_of_tokens, over the same
-    map, so the Mac and every box select the same lanes."""
+    the harness owes every lane. plan_of_tokens reads it back over the same map (the old reader,
+    tools/identity_wheel_record.py, is deleted; at 838ad63a2e)."""
     harness = (fplan or {}).get("harness_owed") or {}
     if harness.get("all"):
         return ["all"]
@@ -1333,240 +1149,17 @@ def render(fplan):
     return out
 
 
-# ---------------------------------------------------------------- the harness is in the decision
-_REVISION_MUTATORS = ("update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__")
-
-
-def _is_name(node, name):
-    return isinstance(node, ast.Name) and node.id == name
-
-
-def harness_revisions(root=ROOT):
-    """(lane revisions, batch revisions, None) of the harness under ROOT, read from its source without running it:
-    the literal `LANE_REVISIONS = {...}` of tools/identity_break.py, and `{lane: revision}` of every
-    `_batch_decl(spec, "lane", ..., revision="...")` there and in tools/identity_lanes/*.py (what fills
-    BATCH_REVISIONS). (None, None, why) when either cannot be read with certainty: LANE_REVISIONS not one literal
-    dict of strings, or changed by code; a `_batch_decl` with a revision whose lane names or revision are not
-    string constants; BATCH_REVISIONS written anywhere but in `_batch_decl`."""
-    root = Path(root)
-    paths = [root / HARNESS] + sorted((root / "tools" / "identity_lanes").glob("*.py"))
-    lane_revs, batch, batch_writes = None, {}, 0
-    for path in paths:
-        rel = str(path.relative_to(root))
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except (OSError, SyntaxError) as exc:
-            return None, None, "%s is not read (%s)" % (rel, type(exc).__name__)
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                if any(_is_name(t, "LANE_REVISIONS") for t in targets):
-                    if rel != HARNESS or lane_revs is not None or not isinstance(node, ast.Assign):
-                        return None, None, "LANE_REVISIONS is assigned more than once (%s)" % rel
-                    try:
-                        lane_revs = ast.literal_eval(node.value)
-                    except (ValueError, SyntaxError):
-                        return None, None, "LANE_REVISIONS is not a literal"
-            if isinstance(node, ast.Subscript) and isinstance(node.ctx, (ast.Store, ast.Del)):
-                if _is_name(node.value, "LANE_REVISIONS"):
-                    return None, None, "LANE_REVISIONS is changed by code (%s)" % rel
-                if _is_name(node.value, "BATCH_REVISIONS"):
-                    batch_writes += 1
-            if isinstance(node, ast.Call):
-                f = node.func
-                if isinstance(f, ast.Attribute) and f.attr in _REVISION_MUTATORS and (
-                        _is_name(f.value, "LANE_REVISIONS") or _is_name(f.value, "BATCH_REVISIONS")):
-                    return None, None, "%s is changed by code (%s)" % (f.value.id, rel)
-                if _is_name(f, "_batch_decl"):
-                    rev = [k.value for k in node.keywords if k.arg == "revision"]
-                    if any(k.arg is None for k in node.keywords):
-                        return None, None, "a _batch_decl takes ** arguments (%s)" % rel
-                    if not rev or (isinstance(rev[0], ast.Constant) and rev[0].value is None):
-                        continue
-                    names = node.args[1:]
-                    if not (isinstance(rev[0], ast.Constant) and isinstance(rev[0].value, str)) or not all(
-                            isinstance(n, ast.Constant) and isinstance(n.value, str) for n in names):
-                        return None, None, "a _batch_decl revision or lane name is not a string constant (%s line %d)" % (
-                            rel, node.lineno)
-                    for n in names:
-                        batch[n.value] = rev[0].value
-    if not isinstance(lane_revs, dict) or not all(isinstance(k, str) and isinstance(v, str)
-                                                  for k, v in lane_revs.items()):
-        return None, None, "LANE_REVISIONS is not a dict of strings"
-    if batch_writes != 1:
-        return None, None, "BATCH_REVISIONS is written in %d places (one expected, in _batch_decl)" % batch_writes
-    return lane_revs, batch, None
-
-
-def _harness_code(text):
-    """sha256 of a harness Python text as code: its syntax tree without docstrings, without the LANE_REVISIONS
-    value and without the `revision=` of a `_batch_decl` (those are compared per lane, harness_revisions).
-    Comments and layout are not in a syntax tree. The sha256 of the bytes for a text that does not parse."""
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return "bytes:" + hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
-    for node in ast.walk(tree):
-        body = getattr(node, "body", None)
-        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and body \
-                and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) \
-                and isinstance(body[0].value.value, str):
-            node.body = body[1:] or [ast.Pass()]
-        if isinstance(node, ast.Assign) and any(_is_name(t, "LANE_REVISIONS") for t in node.targets):
-            node.value = ast.Constant(value=None)
-        if isinstance(node, ast.Call) and _is_name(node.func, "_batch_decl"):
-            for k in node.keywords:
-                if k.arg == "revision":
-                    k.value = ast.Constant(value=None)
-    return hashlib.sha256(ast.dump(tree).encode()).hexdigest()
-
-
-def _harness_blob_code(job):
-    """(blob, _harness_code of the blob's text) for one (root, path, blob) unit; runs in a worker process."""
-    root, path, blob = job
-    p = subprocess.run(["git", "-C", root, "cat-file", "blob", blob], capture_output=True)
-    if p.returncode != 0:
-        return blob, None
-    data = p.stdout
-    if not path.endswith(".py"):
-        return blob, "bytes:" + hashlib.sha256(data).hexdigest()
-    return blob, _harness_code(data.decode("utf-8", "replace"))
-
-
-def _is_harness_path(fam, path):
-    if path == HARNESS or path.startswith("tools/identity_lanes/"):
-        return True
-    prefix = fam.py_root + "/"
-    return path.startswith(prefix) and fnmatch.fnmatchcase(path[len(prefix):], HARNESS_PY)
-
-
-def harness_tree(fam, commit, root=ROOT):
-    """{path: blob sha} of the harness files (HARNESS_PATHS, and HARNESS_PY under python.root) tracked at COMMIT."""
-    p = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "-z", commit, "--", HARNESS_PATHS[0],
-                        HARNESS_PATHS[1], fam.py_root], capture_output=True, text=True)
-    if p.returncode != 0:
-        raise ValueError("git ls-tree %s: %s" % (commit, (p.stderr or "").strip()[-200:]))
-    out = {}
-    for ent in p.stdout.split("\0"):
-        meta, _, path = ent.partition("\t")
-        parts = meta.split()
-        if len(parts) == 3 and parts[1] == "blob" and _is_harness_path(fam, path):
-            out[path] = parts[2]
-    return out
-
-
-def harness_today(fam, root=ROOT):
-    """{path: (git blob sha, bytes)} of the harness files in ROOT's working tree (the tracked ones, as they are on
-    disk: a harness edit counts before it is committed)."""
-    p = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", HARNESS_PATHS[0], HARNESS_PATHS[1],
-                        fam.py_root], capture_output=True, text=True)
-    if p.returncode != 0:
-        raise ValueError("git ls-files: %s" % (p.stderr or "").strip()[-200:])
-    out = {}
-    for path in p.stdout.split("\0"):
-        if path and _is_harness_path(fam, path):
-            data = (Path(root) / path).read_bytes()
-            out[path] = (hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), data)
-    return out
-
-
-def harness_owed(lanes, fam=None, source_root=ROOT, table=None, workers=None):
-    """dict(all=reason or "", lanes={lane: reason}): the LANES that record because of the harness, whatever their
-    families' verdict (audit finding 3, 2026-11-28). Over SOURCE_ROOT's harness, reference table and git history.
-
-      * PER LANE: the lane's revision in the harness (LANE_REVISIONS, and its `_batch_decl` revision) differs from
-        the one the reference table holds for it (`lane_revisions`, `batch_revisions`): its recorded cells hashed
-        another fixture.
-      * HARNESS CODE: a harness file differs, as code (_harness_code), from the same file at the commit a cell of
-        the lane was recorded at. A shared harness function is not expressed as a per-lane revision, so nothing
-        says which lanes such a change left alone: every lane with a cell from that commit records.
-      * `all` when the harness revisions cannot be read (harness_revisions): every lane records.
-    Unreadable history (a commit this clone lacks) records the lane. A lane with no cell is kept_refusals' to
-    refuse. One unit per distinct old harness blob, hashed across the cores (workers = cpu count, capped by the
-    unit count; a unit holds one source file)."""
-    fam = fam or load()
-    root = Path(source_root)
-    out = dict(all="", lanes={})
-    table = table if table is not None else read_json(root / TABLE)
-    if not table or not lanes:
-        return out
-    if not (root / HARNESS).is_file():
-        # a tree that holds no harness records no lane and has no fixture to compare (a synthetic source root)
-        return out
-    lane_revs, batch_revs, why = harness_revisions(root)
-    if why:
-        out["all"] = "the harness revisions are not read (%s): every lane records" % why
-        return out
-    t_lane, t_batch = table.get("lane_revisions") or {}, table.get("batch_revisions") or {}
-    for lane in lanes:
-        if lane_revs.get(lane) != t_lane.get(lane):
-            out["lanes"][lane] = "fixture revision changed: the harness says %r, its recorded cells %r" % (
-                lane_revs.get(lane), t_lane.get(lane))
-        elif batch_revs.get(lane) != t_batch.get(lane):
-            out["lanes"][lane] = "batch revision changed: the harness says %r, its recorded cells %r" % (
-                batch_revs.get(lane), t_batch.get(lane))
-    rest = [lane for lane in lanes if lane not in out["lanes"]]
-    records = table.get("records") or []
-    commits_of = {}
-    for lane, cells in _cell_commits(table, rest).items():
-        commits_of[lane] = sorted({str((records[idx] or {}).get("commit") or "") for _cls, idx in cells
-                                   if 0 <= idx < len(records)})
-    try:
-        today = harness_today(fam, root)
-    except (OSError, ValueError) as exc:
-        for lane in rest:
-            out["lanes"][lane] = "the harness is not read (%s)" % str(exc)[:160]
-        return out
-    trees = {}
-    for commit in sorted({c for cs in commits_of.values() for c in cs}):
-        try:
-            trees[commit] = harness_tree(fam, commit, root) if commit else None
-        except (ValueError, OSError):
-            trees[commit] = None
-    # the old blobs that are not today's bytes: hashed as code, once each
-    jobs = sorted({(str(root), path, blob) for tree in trees.values() if tree for path, blob in tree.items()
-                   if path in today and today[path][0] != blob})
-    codes = {}
-    if jobs:
-        n = max(1, min(len(jobs), int(workers or os.cpu_count() or 1)))
-        if n == 1:
-            codes = dict(_harness_blob_code(j) for j in jobs)
-        else:
-            from concurrent.futures import ProcessPoolExecutor
-            with ProcessPoolExecutor(max_workers=n) as pool:
-                codes = dict(pool.map(_harness_blob_code, jobs))
-    now_code = {}
-
-    def differs(commit):
-        """The first harness path whose code at COMMIT is not today's, "" when none, or a reason it is not known."""
-        tree = trees.get(commit)
-        if tree is None:
-            return "the harness at %s is not readable" % (commit[:12] or "an unnamed commit")
-        for path in sorted(set(tree) | set(today)):
-            if path not in tree or path not in today:
-                return "%s was %s" % (path, "added since" if path in today else "removed since")
-            if tree[path] == today[path][0]:
-                continue
-            if path not in now_code:
-                data = today[path][1]
-                now_code[path] = _harness_code(data.decode("utf-8", "replace")) if path.endswith(".py") \
-                    else "bytes:" + hashlib.sha256(data).hexdigest()
-            if codes.get(tree[path]) != now_code[path]:
-                return path
-        return ""
-    verdict = {commit: differs(commit) for commit in trees}
-    for lane in rest:
-        for commit in commits_of.get(lane) or ():
-            if verdict[commit]:
-                out["lanes"][lane] = "the harness code differs from the harness at %s, where its cells were " \
-                    "recorded (%s): a change not expressed as a per-lane revision records" % (
-                        commit[:12] or "?", verdict[commit])
-                break
-    return out
+# ---------------------------------------------------------------- the harness
+# Removed with the old Python verify (lane verify-in-core, 2026-12-08; code at 838ad63a2e): harness_revisions,
+# _harness_code, _harness_blob_code, _is_harness_path, harness_tree, harness_today and harness_owed read the old
+# harness (tools/identity_break.py LANE_REVISIONS and _batch_decl revisions, tools/identity_lanes/*.py,
+# bindings/mojolearn/_verify*.py) to decide which lanes the harness owed a record. The core verify runs every lane
+# on every column, so no lane is owed or kept by harness. A plan's `harness_owed` key, when one is given, is still
+# rendered (harness_lines).
 
 
 def harness_lines(owed, limit=12):
-    """The lines a command prints about harness_owed."""
+    """The lines a command prints about a plan's `harness_owed` (dict(all=reason, lanes={lane: reason}))."""
     if not owed or not (owed.get("all") or owed.get("lanes")):
         return ["HARNESS ok: every lane's fixture revision and harness code are those of its recorded cells"]
     if owed.get("all"):
@@ -1770,12 +1363,8 @@ def settle(plan, lanes, fam=None, source_root=ROOT, cache_dir=None):
     if refusals and not fams[SHARED].get("record"):
         fams[SHARED].update(record=True, record_reason="its lanes' loads are unknown, and one records")
     plan["families"]["kept_refusals"] = refusals
-    # THE HARNESS (harness_owed): asked only of the lanes that would otherwise keep their columns.
+    # (The old harness's owed lanes, harness_owed, are removed with the old Python verify; see "the harness".)
     plan["families"].pop("harness_owed", None)
-    recording_now = set(lanes_to_record(plan["families"], lanes, fam))
-    owed = harness_owed([lane for lane in lanes if lane not in recording_now], fam, source_root)
-    if owed["all"] or owed["lanes"]:
-        plan["families"]["harness_owed"] = owed
     return lanes_to_record(plan["families"], lanes, fam)
 
 
@@ -1784,7 +1373,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check")
-    c.add_argument("--lanes-file", default="", help="a comma or newline list of lanes (default: identity_columns lanes)")
+    c.add_argument("--lanes-file", default="", help="a comma or newline list of lanes (default: the core verify's lanes)")
     c.add_argument("--loads", action="store_true", help="also check each explicit lane against what it loads")
     c.add_argument("--records", default="", help="a record file or directory (a smoke's lanes/json, a record "
                                                  "outdir): also check each declared lane against what its process "
@@ -1843,16 +1432,11 @@ def main(argv=None):
                          lane_shared_loads(fam, set(lanes)) if a.loads else None)
         problems += merged_span_problems(fam)
         problems += python_problems(fam)
-        problems += hub_part_problems()
         if a.records:
             found, checked, read = record_problems(fam, record_files(a.records))
             problems += found
             print("FAMILIES-RECORDS %d record(s) read under %s, %d declared lane(s) of %d checked, %d problem(s)" % (
                 read, a.records, len(checked), len(fam.lane_tests), len(found)))
-        # THE HARNESS (shown, not a map problem): the lanes whose recorded cells ran another fixture revision or
-        # another harness; a release records them whatever their family's verdict (settle).
-        for line in harness_lines(harness_owed(lanes, fam)):
-            print(line)
         for line in problems:
             print("REFUSED " + line)
         print("FAMILIES-CHECK %s: %d binding(s), %d lane(s), %d merged file(s), %d python rule(s), %d problem(s)" % (
@@ -1883,9 +1467,6 @@ def main(argv=None):
         # enters; refused means every door is charged to every lane) and, per runtime owner, the lanes that load it.
         shared = lane_shared_loads(fam)
         for line in derive_shared_table(fam, shared):
-            print(line)
-        import lane_select
-        for line in lane_select.door_route_report():
             print(line)
         for name in sorted(b for b in fam.by_binding if b.startswith("_mojolearn_runtime_")
                            or b == "_mojolearn_tokenizer_host"):

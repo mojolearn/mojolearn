@@ -3,7 +3,7 @@
 """Standalone driver of FO / FOCE / FOCEI (and one Laplace case) through the PRODUCT backends (lane nlme-passes-1;
 the directional passes, nlme/passes.mojo; at a2ac2eb1da the same driver also built the second-order jets: the
 numbers of both are in ~/mojolearn-evidence/nlme-passes-1/run-j1.log and run-d1.log). It runs
-the cases of the verify lane `nlme` (tools/identity_lanes/nlme.py: same models, methods, error models, designs of six
+the cases of the verify lane `nlme` (the old tools/identity_lanes/nlme.py, deleted; at 838ad63a2e: same models, methods, error models, designs of six
 subjects) and prints, per case:
 
   HOST    the OFV and the gradient at the initial parameters, the largest deviation of the gradient from central
@@ -32,7 +32,7 @@ comptime STEADY = 20
 
 
 def _design(n_sub: Int, cmt: Float32) -> Population:
-    """tools/identity_lanes/nlme.py `_nlme_design`: per subject one dose of 100 at time 0, then eight observation
+    """The old tools/identity_lanes/nlme.py `_nlme_design` (deleted; at 838ad63a2e): per subject one dose of 100 at time 0, then eight observation
     times; covariate column 0 a weight."""
     var pop = Population(0, Float32(100.0), Float32(0.0), cmt)
     var times: List[Float32] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 13.0, 16.0]

@@ -3,7 +3,7 @@
 """The GradientBoosting fit on the host for the multi-output losses,
 MultiClass and MultiClassOneVsAll, on symmetric trees
 (lane/cpu-training-gbdt-losses, 2026-09-15): the gbdt-multiclass and
-gbdt-onevsall lanes of tools/identity_break.py; and MultiRMSE
+gbdt-onevsall lanes of the old tools/identity_break.py at 838ad63a2e; and MultiRMSE
 (lane/algos-trees, 2026-09-27), the trees-gbdt-multirmse lane: the target is
 `dim` dim-major planes, the der kernel is `multi_rmse_val_and_first_der_
 kernel`, and the Hessian is MultiClass's BLOCKED arm with
@@ -74,7 +74,7 @@ THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
 (`GBDT_ORACLE_HOST_SABOTAGE`) adds 1.0 to lambda, so every leaf moves.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the two lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on the two lanes is the measurement.
 """
 from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, fma, isfinite, log

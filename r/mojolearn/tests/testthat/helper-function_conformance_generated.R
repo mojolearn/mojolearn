@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "78453080586769821",
+  schema_hash = "1093449585099977346",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -4939,6 +4939,14 @@ function_conformance <- list(
          required_arrays = 0L, owes_case = TRUE, twice = TRUE,
          cases = list(
 )),
+    list(path = "models.safetensors.widen_f16", skip = NULL, unknown_keyword = "TypeError: widen_f16() got an unexpected keyword argument 'bogus'", refusal = list(param = "device", value = "tpu", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
+         required_arrays = 1L, owes_case = FALSE, twice = TRUE,
+         cases = list(
+      list(source = "bindings/causal_checkpoint_door.mojo:721-724 at 838ad63a2e (checkpoint_widen_f16: storage that is not two-byte float16 or uint16 is refused; a float32 array here)", skip = NULL,
+           values = list(),
+           arrays = list("bits" = c(0x1.0000000000000p+0, 0x1.0000000000000p+1)),
+           expect = list(),
+           refusal = "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage"))),
     list(path = "woe_binning", skip = NULL, unknown_keyword = "TypeError: woe_binning() got an unexpected keyword argument 'bogus'", refusal = list(param = "max_pvalue", value = 0x1.999999999999ap-5, text = "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)"),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(

@@ -3,6 +3,7 @@ classdef Harmony < mojolearn.Model
 %
 %   m = mojolearn.Harmony(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_clusters: Number of soft clusters; None uses min(round(n_samples / 30), 100), at least 1 (int|None, default null).

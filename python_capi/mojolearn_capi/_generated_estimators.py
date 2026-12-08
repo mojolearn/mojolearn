@@ -43161,8 +43161,7 @@ class ImportedProgram(_Estimator):
         ----------
         *tensors : array (F32/F64/F16/I8/I32/I64/U8/U32)
         """
-        _torch_inputs(tensors)
-        return _torch_answer(self._admit(_M_ImportedProgram_run_torch, (), _D_M_ImportedProgram_run_torch, _S_M_ImportedProgram_run_torch, (tensors,)), tensors)
+        return _torch_run(self, lambda _block: self._admit(_M_ImportedProgram_run_torch, (), _D_M_ImportedProgram_run_torch, _S_M_ImportedProgram_run_torch, (_block,)), tensors)
 
     def save(self, path, *, verify=_D_M_ImportedProgram_save[1]):
         """The fitted estimator's `save`: the core runs it and returns its output.

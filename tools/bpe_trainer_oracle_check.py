@@ -82,7 +82,6 @@ from __future__ import annotations
 import argparse
 import collections
 import concurrent.futures
-import importlib.util
 import json
 import os
 import sys
@@ -93,13 +92,17 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python_capi"))
 
 
-def _load_identity_break():
-    """`tools/identity_break.py` by path, for the lane's own fixture."""
-    spec = importlib.util.spec_from_file_location(
-        "_identity_break_fixture", ROOT / "tools" / "identity_break.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def _fixture_x(kind):
+    """X of the lane's fixture `kind` ("base" or "ties"), 20000 x 16 float32 of seed 0: the rule of the old
+    tools/identity_break.py `fixture` (deleted with the old Python verify; at 838ad63a2e), written here so the
+    oracle reads no deleted tool. Test data only."""
+    import numpy as np
+    rng = np.random.default_rng(0)
+    if kind == "base":
+        return rng.standard_normal((20000, 16)).astype(np.float32)
+    if kind == "ties":
+        return rng.integers(0, 6, size=(20000, 16)).astype(np.float32)
+    raise ValueError(kind)
 
 
 # --------------------------------------------------------------------------
@@ -431,16 +434,16 @@ def _show_pieces(ours, theirs):
 # the arms
 # --------------------------------------------------------------------------
 
-def corpora(identity_break):
+def corpora():
     """The corpora, the lane's own first.
 
     `lane` is the EXACT bytes the `bpe-trainer` lane trains on: the first
     4,096 bytes of the `base` fixture viewed as bytes. An oracle that ran on
     a different corpus would say nothing about the recorded cell.
     """
-    X = identity_break.fixture("base")[0]
+    X = _fixture_x("base")
     lane = memoryview(X.tobytes())[:4096].tobytes()
-    ties = identity_break.fixture("ties")[0]
+    ties = _fixture_x("ties")
     return [
         ("lane", [lane], 320, 2),
         ("ties-corpus", [ties_corpus()], 300, 2),
@@ -570,7 +573,7 @@ def main(argv=None, out=sys.stdout):
 
     import mojolearn_capi as ml
 
-    cases = corpora(_load_identity_break())
+    cases = corpora()
     rep = Report(out)
     wanted = set(filter(None, args.only.split(",")))
     need_train = not wanted or bool(wanted & {"TRAIN", "TIES", "ARTIFACT", "INVARIANT"})

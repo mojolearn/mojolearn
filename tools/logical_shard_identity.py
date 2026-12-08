@@ -31,12 +31,14 @@ counter). The fixtures are sized from the dispatchers' split rules (see THE LIST
 of the largest arm receives a shard.
 
 UNCONDITIONAL: the release's one verification round runs it every time, on the NVIDIA and AMD boxes, against the
-exact wheel bytes (tools/ops/release_gate_job.sh phase `shardcheck`; tools/release_identity_wheels.py
-`single_gate_ok` refuses a box job without a passing shardcheck.json). There is no change detection, no selector,
+exact wheel bytes (tools/ops/release_gate_job.sh phase `shardcheck`; the old tools/release_identity_wheels.py
+`single_gate_ok`, deleted with the old Python verify at 838ad63a2e, refused a box job without a passing
+shardcheck.json). There is no change detection, no selector,
 no closure or identity-table planner here, by design: the list is the list.
 
-The digest is the multi-device verifier's (`tools/multi_gpu/verify_distributed.py digest`: sha256 of the raw C-order bytes
-with shape and dtype); an arm's short digest is sha256 over its parts' (name, shape, dtype, sha256) lines.
+A part's digest is `part_digest` (sha256 of the raw C-order bytes with shape and dtype; the rule of the old
+tools/multi_gpu/verify_distributed.py `digest`, deleted; at 838ad63a2e); an arm's short digest is sha256 over its
+parts' (name, shape, dtype, sha256) lines.
 
 WHAT THIS DOES NOT COVER (say it plainly):
   * real inter-card transfer: every move is on one card (on AMD the cross-rank copies still take the host-staged
@@ -179,6 +181,12 @@ def devices_for(count, device=0):
 
 
 # ---------------------------------------------------------------------------------------------------- VERDICTS
+def part_digest(x):
+    """One part's digest: shape, dtype and sha256 of the raw C-order bytes (the rule of the old multi-device
+    verifier's `digest`, tools/multi_gpu/verify_distributed.py, deleted with the old Python verify; at 838ad63a2e)."""
+    return dict(shape=list(x.shape), dtype=x.dtype.str, sha256=hashlib.sha256(x.tobytes()).hexdigest())
+
+
 def arm_digest(parts):
     """The short digest of one arm: sha256 over its parts' (name, shape, dtype, sha256) lines, or None without
     parts (a lane that produced nothing never matches)."""
@@ -450,8 +458,6 @@ def worker(name, device, out_path):
             raise RuntimeError("%s is not set: the logical arms would be refused" % LOGICAL_ENV)
         import numpy as np
         import mojolearn as ml
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "multi_gpu"))
-        from verify_distributed import digest
         doc.update(mojolearn_version=getattr(ml, "__version__", None), mojolearn_file=ml.__file__)
         X, y = FIXTURES[fixture](np, np.random.default_rng(seed), rows, features)
         for count in COUNTS:
@@ -461,7 +467,7 @@ def worker(name, device, out_path):
             ranks_take(sys.modules)  # clear what earlier arms (and imports) recorded
             try:
                 for part, value in RECIPES[recipe](ml, X, y, devices_for(count, device)):
-                    arm["parts"].append(dict(name=part, **digest(np.asarray(value))))
+                    arm["parts"].append(dict(name=part, **part_digest(np.asarray(value))))
                 rank_errors = []
                 arm["ranks"] = ranks_take(sys.modules, rank_errors)
                 if rank_errors:

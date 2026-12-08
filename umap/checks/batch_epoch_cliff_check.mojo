@@ -13,8 +13,8 @@ so with `n_epochs` unset, one extra row in a request of ten thousand cut every
 OTHER row's refinement from 100 epochs to 30 and moved a row by 1.3616371 on a
 map whose clusters sit about 11 units apart, while the same one-row growth at
 9,999 moved no bit at all. It now reads `epochs = 100` and does not consult
-`n_queries`. `identity_break.py` records this coupling but its lanes pass
-`n_epochs=8`, so it is never reached there, and
+`n_queries`. The old `identity_break.py` (838ad63a2e) recorded this coupling but its lanes passed
+`n_epochs=8`, so it was never reached there, and
 `umap/checks/batch_determinism_check.mojo` runs batches of eight. This file
 crosses the boundary.
 

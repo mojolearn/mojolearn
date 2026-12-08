@@ -999,6 +999,10 @@ checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/mgh_centre.patch
 # faults-formats2-analyze-origin: medimg/formats_analyze.mojo:83 the SPM origin taken 0-based. Caught by
 # test_analyze_read_mat_write
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/analyze_origin.patch
+# old-python-core-r2-afni-ras-flip (lane old-python-core r2 F5, registered by lane verify-in-core):
+# medimg/formats_afni.mojo:437 only the first row of IJK_TO_DICOM_REAL is negated, so the AFNI affine keeps DICOM's P
+# for the second axis. Caught by test_afni_read
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/afni_ras_flip.patch
 # faults-formats2-parrec-rescale: medimg/formats_parrec.mojo:345 the 'dv' slope read from the scale slope column.
 # Caught by test_parrec_read
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/parrec_rescale.patch

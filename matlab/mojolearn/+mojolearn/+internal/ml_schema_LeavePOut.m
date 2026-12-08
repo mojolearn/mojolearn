@@ -34,6 +34,6 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'split', 'get_n_splits'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', 'result', 'outputs', {{'train', 'train_ends', 'test', 'test_ends'}}, 'param_names', {{'groups'}}, 'param_types', {{'array|list|str|None'}}, 'positional', {{'X', 'y', 'groups'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'groups'}}, 'param_types', {{'array|list|str|None'}}, 'positional', {{'X', 'y', 'groups'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', 'result', 'outputs', {{'train', 'train_ends', 'test', 'test_ends'}}, 'param_names', {{'groups'}}, 'param_types', {{'array|list|str|None'}}, 'positional', {{'X', 'y', 'groups'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'groups'}}, 'param_types', {{'array|list|str|None'}}, 'positional', {{'X', 'y', 'groups'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 end

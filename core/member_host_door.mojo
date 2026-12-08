@@ -229,6 +229,11 @@ from training.optim_member import optim_member_device_set  # already in this fil
 #: tools/ops/check_capi_header.py): element (i, j) at i + j * rows. An input view is cast to row-major by
 #: `member_host_cast`; an output view is written column-major by `_out_close`.
 comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
+#: lane forms-c (ABI 15, same bump; capi MOJOLEARN_LAYOUT_DEVICE): or-ed into an array block entry's dtype word, the
+#: pointer is a `mojolearn_device_array` descriptor of a device array the CALLER owns (core/device_route.mojo
+#: DEVICE_ARRAY_WORDS words). Taken only by a Program's run (autograd/session_op_admit.mojo `SessionArrays.device_input`;
+#: capi `_array_check` refuses it for every other method); never cast by this door.
+comptime MEMBER_LAYOUT_DEVICE = 16384
 #: core/admission_array.mojo ADMIT_LAYOUT_STRIDED (restated: the cast's guard only; interface version 14)
 comptime _LAYOUT_STRIDED = 2048
 

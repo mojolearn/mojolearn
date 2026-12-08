@@ -7,7 +7,7 @@ HOST ONLY. The imports are `dense_category_code` (the GPU-free validation
 the device fit itself runs on the host) and the symmetric oracle's token
 writer.
 
-WHAT THE LANE REACHES. tools/identity_break.py `gbdt-categorical-ctr` fits
+WHAT THE LANE REACHES. The old tools/identity_break.py (838ad63a2e) `gbdt-categorical-ctr` fits
 `cat_features=[0]`, `one_hot_features=[1]` and `permutation_count=2` on the
 coded columns of `_coded`, whose column 0 holds TWO categories. `train`
 (`gbdt/train.mojo:1244-1275`) makes a categorical column with at most

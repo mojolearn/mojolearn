@@ -144,9 +144,8 @@ def numpy_errors(path, relative):
 # Module level: the standard library and mojolearn only. Inside a function: also
 # an optional interop package, which the caller must tolerate being absent.
 OPTIONAL_LAZY_IMPORTS = {"sklearn"}  # scikit-learn protocol hooks; each falls back when it is missing
-# A source-tree-only check the shipped copy of tools/identity_break.py skips
-# by name when tools/ is absent (it reads bindings/*.mojo, which never ship).
-SOURCE_TREE_LAZY_IMPORTS = {}  # (lane verify-in-core: the harness copy that needed one is deleted)
+# (lane verify-in-core, 2026-12-08: the source-tree lazy-import exemption served only the shipped copy of
+# tools/identity_break.py, deleted with the old harness; the exemption is removed.)
 # The packages a pretrained model is rebuilt from, imported only inside the catalog check that rebuilds it
 # (mojolearn.models.verify_catalog_entry): the user who checks a torchvision, Hugging Face or ONNX model has its source
 # package; every other path of the wheel never imports them.
@@ -244,8 +243,6 @@ def dependency_errors(path, relative):
             if top in OPTIONAL_LAZY_IMPORTS and id(node) in lazy:
                 continue
             if id(node) in sparse_adapters:
-                continue
-            if top in SOURCE_TREE_LAZY_IMPORTS.get(relative, ()) and id(node) in lazy:
                 continue
             if top in MODEL_SOURCE_LAZY_IMPORTS.get(relative, ()) and id(node) in lazy:
                 continue

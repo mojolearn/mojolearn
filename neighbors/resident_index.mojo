@@ -25,7 +25,7 @@ knn_search_resident`, the body `knn_search` runs after its own upload:
 the norms, the transposed layout, the distance chain, the selection, the
 sort and the outputs are the same statements over the same bytes, so a
 search through a handle returns the bits `knn_search` returns
-(`tools/identity_break.py` lanes knn and knn-<metric>, the cuda column
+(the old `tools/identity_break.py` lanes knn and knn-<metric>, at 838ad63a2e; the cuda column
 before and after this file, IDENTICAL). The host binding has no entry
 here (a CPU search reads the caller's memory in place), so
 `python/mojolearn/neighbors.py` takes this door only where the loaded

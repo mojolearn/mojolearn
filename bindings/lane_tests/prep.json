@@ -1,6 +1,6 @@
 {
  "_doc": [
-  "DECLARED (lane post090-vsplit-E, 2026-12-01; batch E). The lanes of tools/identity_lanes/prep.py. `prep`: the",
+  "DECLARED (lane post090-vsplit-E, 2026-12-01; batch E). The lanes of the old tools/identity_lanes/prep.py (deleted; at 838ad63a2e). `prep`: the",
   "scalers, stateless, classify and rank lanes. decomp+linear+metrics+prep+trees: every lane whose names resolve to",
   "_prep_encode (encoders, imputers, kbins, spline, select/RFE, label encoders): `_families.DEPENDS['_prep_encode']`",
   "imports model_selection (scorer table: the metrics binding) and linear_model (the rank_genes_groups logreg",

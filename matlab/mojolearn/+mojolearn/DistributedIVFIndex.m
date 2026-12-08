@@ -3,6 +3,7 @@ classdef DistributedIVFIndex < mojolearn.Model
 %
 %   m = mojolearn.DistributedIVFIndex(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Methods: search
 %   Fitted attributes (properties): n_candidates_, n_features_in_, n_neighbors, metric_code_, devices

@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 78453080586769821,
+  "schema_hash": 1093449585099977346,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -48208,6 +48208,40 @@
       "data_outputs": [
         "value"
       ],
+      "twice": true
+    },
+    {
+      "function": "models.safetensors.widen_f16",
+      "source": null,
+      "cases": [
+        {
+          "source": "bindings/causal_checkpoint_door.mojo:721-724 at 838ad63a2e (checkpoint_widen_f16: storage that is not two-byte float16 or uint16 is refused; a float32 array here)",
+          "values": [],
+          "arrays": [
+            {
+              "key": "bits",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "device",
+        "kind": "str",
+        "value": "tpu",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"
+      },
+      "unknown_keyword": "TypeError: widen_f16() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [],
       "twice": true
     },
     {

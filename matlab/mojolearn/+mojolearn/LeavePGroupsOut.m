@@ -3,6 +3,7 @@ classdef LeavePGroupsOut < mojolearn.Model
 %
 %   m = mojolearn.LeavePGroupsOut(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_groups: Number of groups in each test set; must be less than the number of distinct groups (int, required).

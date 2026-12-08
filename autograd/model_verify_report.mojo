@@ -11,7 +11,7 @@ digest). Three writers produced it before this file, each with its own copy of t
 All three now call `verify_report_text`; the verifier (core/model_verify_entry.mojo, `verify-model` through C) calls
 it too, so a sidecar and the report it is compared with are written by the same function.
 
-`verify_compare_text` is Python's `compare` (bindings/mojolearn/_verify_model.py, moved here: the Python door now
+`verify_compare_text` is Python's `compare` (the old bindings/mojolearn/_verify_model.py at 838ad63a2e, moved here: the Python door
 calls this body through the x_sequence binding, `verify_compare_py`): each output MATCH or DIFFER against the
 expected report, and the notes that make the whole comparison DIFFER (another model file, another description,
 other inputs, another probe graph, another output count). Its words are Python's, character for character.
@@ -26,7 +26,7 @@ from core.native_json_value import (
 )
 from sequence.sequential_checkpoint_run import _quote
 
-#: autograd/model_verify.mojo's report format word (bindings/mojolearn/_verify_model.py FORMAT)
+#: autograd/model_verify.mojo's report format word (FORMAT of the old bindings/mojolearn/_verify_model.py, at 838ad63a2e)
 comptime VERIFY_REPORT_FORMAT = "mojolearn-model-verify/1"
 #: the verdict words
 comptime VERIFY_MATCH = "MATCH"

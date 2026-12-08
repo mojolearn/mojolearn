@@ -76,13 +76,20 @@ vector of other than one element is a tuple where the parameter takes one (`feat
 other vector or a matrix is refused in R (it is not one value the core takes).
 
 INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words). The R side checks R
-TYPES only (numeric or logical matrix, or a data frame / tibble of double, integer or logical columns; any other
-column refused naming it; numeric vectors) and hands a classifier's labels to the core as they are (text packed once
+TYPES only (numeric or logical matrix, or a data frame / tibble of double, integer or logical columns; a Date,
+date-time, list or integer64 column refused naming it; numeric vectors) and hands a classifier's labels to the core as they are (text packed once
 into one UTF-8 buffer; an NA label is refused by the glue, a value the core cannot see in text): the core encodes
 every label, text and numbers alike. Tables (R/frames.R): a fit from named columns keeps
 the names in the R model (the core's schema has no feature names) and a later call with a named table is
 reordered to them by name, a missing / unseen / repeated name refused; outputs keep the input's row names; a core
-NaN refusal of an input holding R's NA says so. Articles: [Fitting from a data frame or tibble](articles/data_frames.md)
+NaN refusal of an input holding R's NA says so. THE TABLE X (capi/mojolearn_core.h "A TABLE X"): a data frame with
+character or factor columns is passed as ONE borrowed `mojolearn_table` (`MOJOLEARN_X_TABLE`), column by column, never
+made a matrix: double columns by pointer (integer and logical ones as doubles, R's NA kept NaN), a factor by its
+integer codes with `MOJOLEARN_COLUMN_ONE_BASED` (NA_integer_ missing; no code shifted) and its levels, a character
+column laid out once as text cells (NA_character_ the missing category). Gradient boosting reads them where
+`cat_features` names them (fit, predict, and a fit's `eval_set` X); every other estimator's core refuses a text column
+in words. LIFETIME: the table is lent for the one call (the glue's descriptors are R_alloc'd for the .Call and the data
+frame is its argument); the fitted model keeps its own copy of the categories. Articles: [Fitting from a data frame or tibble](articles/data_frames.md)
 and [Using Mojolearn with tidymodels](articles/tidymodels.md) (the parsnip engine "mojolearn", R/tidymodels.R:
 registered when parsnip loads; parsnip, generics, workflows, recipes, tibble and dplyr are Suggests only).
 

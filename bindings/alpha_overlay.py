@@ -19,7 +19,6 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
-import sys
 import zipfile
 
 MAX_WHEEL = 8 * 1024**3
@@ -130,13 +129,10 @@ def assemble(base, python_root, version, out, allow_alpha_final_version=False, s
             'Python source overlay exceeds bounds')
     replacements['mojolearn/_version.py'] = ('__version__ = ' + repr(version) + '\n').encode()
     root = python_root.resolve().parent
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-    from verification_repository import validate_payload
+    # (lane verify-in-core, 2026-12-08: tools/verification_repository.py, which staged the old verify's payload
+    # here, is deleted with that verify; the base wheel's data members are kept as they are.)
     verification_commit = subprocess.check_output(
         ['git', '-C', str(root), 'rev-parse', source_commit or 'HEAD']).decode().strip()
-    verification = validate_payload(root, verification_commit)
-    for member, source in verification.items():
-        replacements[member] = source.read_bytes()
     replacements['mojolearn/identity_columns/COMMIT'] = (verification_commit + '\n').encode()
     source_hashes.update({name: hashlib.sha256(raw).hexdigest()
                          for name, raw in replacements.items() if name.endswith('.py')})
@@ -288,8 +284,6 @@ def assemble(base, python_root, version, out, allow_alpha_final_version=False, s
             required_module_registry=list(expected), availability='file inventory only; absent vendor/tier directories remain absent',
             current_numerical_qualification='NOT INHERITED; requires separate root validation')
         provenance['verification_source_commit'] = verification_commit
-        provenance['verification_source_sha256'] = {
-            name: hashlib.sha256(replacements[name]).hexdigest() for name in verification}
         if reuse is not None:
             provenance['native_reuse'] = reuse
             provenance['resource_overlay_sha256'] = {n: hashlib.sha256(replacements[n]).hexdigest()

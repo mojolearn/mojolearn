@@ -3,6 +3,7 @@ classdef SGDClassifier < mojolearn.Model
 %
 %   m = mojolearn.SGDClassifier(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     loss: The loss; 'log_loss' also gives `predict_proba` (str, default "hinge").

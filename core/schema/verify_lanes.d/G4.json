@@ -139,7 +139,8 @@
    "note": "ensemble.catboost_auto_learning_rate for RMSE with boost_from_average (the old second rate; the function's own lane is Logloss); a closed-form table rate with no array input, as the old lane",
    "function": "ensemble.catboost_auto_learning_rate",
    "values": [{"key": "loss", "kind": "str", "text": "RMSE"}, {"key": "n_rows", "kind": "int", "integer": 100000}, {"key": "iterations", "kind": "int", "integer": 1000}, {"key": "use_best_model", "kind": "bool", "integer": 0}, {"key": "boost_from_average", "kind": "bool", "integer": 1}],
-   "arrays": []},
+   "arrays": [],
+   "cost_allow": "iterations is an input of the closed-form rate (CatBoost's formula over rows and iterations); no loop runs (as the function's own lane, core/schema/functions/ensemble.json)"},
 
   {"lane": "identity.fn-linalg-matmul", "old_case": "functions_linalg.py:fn-linalg-matmul", "profile": "identity",
    "note": "linalg.matmul with transpose_a (OP_TN) of two 3 x 2 operands (the old tn part; NN is matmul's own lane, NT linalg.matmul's)",

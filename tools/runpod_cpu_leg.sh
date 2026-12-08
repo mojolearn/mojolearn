@@ -1,7 +1,8 @@
 #!/bin/bash
 # tools/runpod_cpu_leg.sh -- ONE RunPod CPU pod (no GPU) per lane, for heavy
 # CPU work that should not run on the shared Mac: host binding builds, the
-# identity_break CPU column, sabotage builds, pytest modules. 2026-09-15.
+# core verify's CPU column (was the identity_break column; deleted, at 838ad63a2e), sabotage builds, pytest
+# modules. 2026-09-15.
 #
 #   bash tools/runpod_cpu_leg.sh --lane NAME --cmd 'COMMAND' [options]   # DRY RUN
 #   bash tools/runpod_cpu_leg.sh --lane NAME --cmd 'COMMAND' ... --rent  # creates
@@ -211,8 +212,8 @@ POD_NAME="mojolearn-cpu-$LANE-$STAMP"
 # ---------------------------------------------------------------------------
 make_source() {
     ( cd "$WORKTREE" && git ls-files -z -- . ':!bench/results' ':!verification/records' ':!checks/native_tests/fixtures/mamba' ':!bench/oracle_*' ':!bench/minentropy_oracle.txt' ':!experiments/six_lane_integration' ':!experiments/performance_ideas/measurements' ) > "$TMPD/files0"
-    # The corpus tensors stay home, but its small manifests ship: the selector's
-    # data-file rule reads them by path (tools/test_lane_select_harness.py's
+    # The corpus tensors stay home, but its small manifests ship: the old selector's
+    # data-file rule (tools/lane_select.py, deleted) read them by path (tools/test_lane_select_harness.py's
     # checks/native_tests/fixtures/mamba/mamba2/*/manifest.json case raised StopIteration on the pod
     # tree, 2026-11-05) and the box's fresh `git add -A` index is all it lists.
     ( cd "$WORKTREE" && git ls-files -z -- ':(glob)checks/native_tests/fixtures/mamba/**/manifest.json' ) >> "$TMPD/files0"

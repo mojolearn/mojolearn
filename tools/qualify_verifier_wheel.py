@@ -11,8 +11,6 @@ import subprocess
 import tempfile
 import zipfile
 
-#: the tree this runner sits in: the multi-GPU tools (tools/multi_gpu/) are not in the wheel
-ROOT = Path(__file__).resolve().parent.parent
 COMMAND_TIMEOUT_SECONDS = 180  # Keep this standalone shipped runner dependency-free.
 
 
@@ -150,25 +148,11 @@ def expanded_checks(run, python, work, output, *, vendor, scope, devices=None):
             '--compare', str(output / 'loaded-lm-cpu-capture.json'),
             str(output / 'loaded-lm-gpu-capture.json')], work)
     if devices:
-        # the two-GPU checks are not verify commands and not in the wheel (Andrew, 2026-11-26): the multi-GPU tools
-        run('distributed', [python, str(ROOT / 'tools' / 'multi_gpu' / 'verify_distributed.py'),
-            '--devices', ','.join(map(str, devices)), '--require-installed',
-            '--out', str(output / 'distributed-capture.json')], work)
-        run('cross-validation', [python, str(ROOT / 'tools' / 'multi_gpu' / 'verify_parallel_cv.py'),
-            '--devices', ','.join(map(str, devices)), '--require-backend', vendor, '--require-installed',
-            '--out', str(output / 'cross-validation')], work)
-        report['cross_validation'] = 'NUMERICS_AND_PLACEMENT_CHECKED_EXECUTION_TRACE_OWED'
-        for name, selected in [('split', devices), ('reversed', tuple(reversed(devices)))]:
-            path = output / ('loaded-lm-' + name + '-capture.json')
-            # the layer-to-GPU split is not a verify option (Andrew, 2026-11-26: verify is one GPU only); the
-            # capture module's own entry point keeps it
-            run('loaded-lm-' + name, [python, '-m', 'mojolearn._verify_causal_lm',
-                '--device', 'gpu', '--formats', 'float32', 'bfloat16', 'int8',
-                '--layer-devices', *map(str, selected), '--output', str(path)], work)
-            run('loaded-lm-' + name + '-compare', [python, '-m', 'mojolearn', 'verify-causal-lm',
-                '--compare', str(output / 'loaded-lm-gpu-capture.json'), str(path)], work)
-        report['multi_gpu'] = dict(classical='NUMERICS_AND_PLACEMENT_CHECKED',
-                                   loaded_lm='SPLIT_AND_REVERSED_NUMERICS_CHECKED_PLACEMENT_TRACE_OWED')
+        # The two-GPU checks ran tools/multi_gpu/verify_distributed.py, tools/multi_gpu/verify_parallel_cv.py and
+        # `python -m mojolearn._verify_causal_lm --layer-devices`, all deleted with the old Python verify (at
+        # 838ad63a2e). Refused rather than reported as checked.
+        raise RuntimeError('multi-GPU qualification ran the old Python verify\'s multi-GPU tools (deleted); '
+                           'it is not available')
     return report
 
 
@@ -321,8 +305,9 @@ def qualify_jobs(run, save, manifest, python, work, output, models, scope, devic
     }
     if manifest.get("identity_lanes") == IDENTITY_RECORDED_ONCE:
         # ONE EXECUTION OF THE IDENTITY LANES PER DEVICE CLASS (Andrew 2026-11-05, release.py
-        # --identity-on-wheels): the column record of these exact installed wheels
-        # (tools/identity_wheel_record.py) ran every owed lane; these three re-ran a subset of them.
+        # --identity-on-wheels): the column record of these exact installed wheels (the old
+        # tools/identity_wheel_record.py, deleted; now the core verify's column) ran every lane; these three re-ran a
+        # subset of them.
         commands = {name: flags for name, flags in commands.items() if name not in IDENTITY_LANE_JOBS}
     if scope == 'cpu-only':
         commands = {name: flags for name, flags in commands.items() if name in ('coverage', 'models')}

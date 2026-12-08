@@ -7,7 +7,8 @@ Python adapter, not of the core.
 tools/release.py stays the ONE driver of a release round: it freezes, builds the Linux sets, runs the measurement
 build (`tools/release.py candidate`), packs, gates and records, and it registers every step in its one step graph
 (STEP_TABLE, PIPELINES, AFTER, wire_rehearsal). The steps that put the Python wheels on a package index are
-implemented here, as a mixin of its Release class (the pattern of tools/release_identity_wheels.py):
+implemented here, as a mixin of its Release class (the pattern of the old tools/release_identity_wheels.py, deleted;
+at 838ad63a2e):
 
   testpypi-rehearsal   step_testpypi_rehearsal, have_testpypi_rehearsal and the rehearsal_* helpers (the gated wheels
                        on TestPyPI, every package set resolved there, every sha256 compared, the macOS wheel

@@ -12,7 +12,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 78453080586769821
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 1093449585099977346
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -22993,6 +22993,23 @@ def _function_461() raises -> Int:
 
 
 def _function_462() raises -> Int:
+    """models.safetensors.widen_f16"""
+    var fid = function_id(String("models.safetensors.widen_f16"))
+    var replayed = 0
+    print("function conformance: models.safetensors.widen_f16 takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, 2.0]
+    akeys_c0.append(String("bits"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 2, 0))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: widen_f16 requires little-endian float16 or uint16 bit storage"), String("models.safetensors.widen_f16 case 0 (bindings/causal_checkpoint_door.mojo:721-724 at 838ad63a2e (checkpoint_widen_f16: storage that is not two-byte float16 or uint16 is refused; a float32 array here))"))
+    replayed += 1
+    return replayed
+
+
+def _function_463() raises -> Int:
     """woe_binning"""
     var fid = function_id(String("woe_binning"))
     var replayed = 0
@@ -23014,7 +23031,7 @@ def _function_462() raises -> Int:
     return replayed
 
 
-def _function_463() raises -> Int:
+def _function_464() raises -> Int:
     """woe_transform"""
     var fid = function_id(String("woe_transform"))
     var replayed = 0
@@ -23062,7 +23079,7 @@ def _function_463() raises -> Int:
     return replayed
 
 
-def _function_464() raises -> Int:
+def _function_465() raises -> Int:
     """select_features_by_iv"""
     var fid = function_id(String("select_features_by_iv"))
     var replayed = 0
@@ -23101,7 +23118,7 @@ def _function_464() raises -> Int:
     return replayed
 
 
-def _function_465() raises -> Int:
+def _function_466() raises -> Int:
     """scorecard_points"""
     var fid = function_id(String("scorecard_points"))
     var replayed = 0
@@ -23179,7 +23196,7 @@ def _function_465() raises -> Int:
     return replayed
 
 
-def _function_466() raises -> Int:
+def _function_467() raises -> Int:
     """scorecard_score"""
     var fid = function_id(String("scorecard_score"))
     var replayed = 0
@@ -23236,7 +23253,7 @@ def _function_466() raises -> Int:
     return replayed
 
 
-def _function_467() raises -> Int:
+def _function_468() raises -> Int:
     """population_stability_index"""
     var fid = function_id(String("population_stability_index"))
     var replayed = 0
@@ -23325,7 +23342,7 @@ def _function_467() raises -> Int:
     return replayed
 
 
-def _function_468() raises -> Int:
+def _function_469() raises -> Int:
     """characteristic_stability_index"""
     var fid = function_id(String("characteristic_stability_index"))
     var replayed = 0
@@ -23379,7 +23396,7 @@ def _function_468() raises -> Int:
     return replayed
 
 
-def _function_469() raises -> Int:
+def _function_470() raises -> Int:
     """ks_2samp"""
     var fid = function_id(String("ks_2samp"))
     var replayed = 0
@@ -23445,7 +23462,7 @@ def _function_469() raises -> Int:
     return replayed
 
 
-def _function_470() raises -> Int:
+def _function_471() raises -> Int:
     """scorecard_ks"""
     var fid = function_id(String("scorecard_ks"))
     var replayed = 0
@@ -23499,7 +23516,7 @@ def _function_470() raises -> Int:
     return replayed
 
 
-def _function_471() raises -> Int:
+def _function_472() raises -> Int:
     """logistic_inference"""
     var fid = function_id(String("logistic_inference"))
     var replayed = 0
@@ -23521,7 +23538,7 @@ def _function_471() raises -> Int:
     return replayed
 
 
-def _function_472() raises -> Int:
+def _function_473() raises -> Int:
     """logistic_conf_int"""
     var fid = function_id(String("logistic_conf_int"))
     var replayed = 0
@@ -23530,7 +23547,7 @@ def _function_472() raises -> Int:
     return replayed
 
 
-def _function_473() raises -> Int:
+def _function_474() raises -> Int:
     """signal.lfilter"""
     var fid = function_id(String("signal.lfilter"))
     var replayed = 0
@@ -23587,7 +23604,7 @@ def _function_473() raises -> Int:
     return replayed
 
 
-def _function_474() raises -> Int:
+def _function_475() raises -> Int:
     """signal.sosfilt"""
     var fid = function_id(String("signal.sosfilt"))
     var replayed = 0
@@ -23635,7 +23652,7 @@ def _function_474() raises -> Int:
     return replayed
 
 
-def _function_475() raises -> Int:
+def _function_476() raises -> Int:
     """signal.filtfilt"""
     var fid = function_id(String("signal.filtfilt"))
     var replayed = 0
@@ -23677,7 +23694,7 @@ def _function_475() raises -> Int:
     return replayed
 
 
-def _function_476() raises -> Int:
+def _function_477() raises -> Int:
     """signal.sosfiltfilt"""
     var fid = function_id(String("signal.sosfiltfilt"))
     var replayed = 0
@@ -23697,7 +23714,7 @@ def _function_476() raises -> Int:
     return replayed
 
 
-def _function_477() raises -> Int:
+def _function_478() raises -> Int:
     """signal.upfirdn"""
     var fid = function_id(String("signal.upfirdn"))
     var replayed = 0
@@ -23751,7 +23768,7 @@ def _function_477() raises -> Int:
     return replayed
 
 
-def _function_478() raises -> Int:
+def _function_479() raises -> Int:
     """signal.resample_poly"""
     var fid = function_id(String("signal.resample_poly"))
     var replayed = 0
@@ -23818,7 +23835,7 @@ def _function_478() raises -> Int:
     return replayed
 
 
-def _function_479() raises -> Int:
+def _function_480() raises -> Int:
     """signal.get_window"""
     var fid = function_id(String("signal.get_window"))
     var replayed = 0
@@ -23897,7 +23914,7 @@ def _function_479() raises -> Int:
     return replayed
 
 
-def _function_480() raises -> Int:
+def _function_481() raises -> Int:
     """signal.firwin"""
     var fid = function_id(String("signal.firwin"))
     var replayed = 0
@@ -23967,7 +23984,7 @@ def _function_480() raises -> Int:
     return replayed
 
 
-def _function_481() raises -> Int:
+def _function_482() raises -> Int:
     """signal.butter"""
     var fid = function_id(String("signal.butter"))
     var replayed = 0
@@ -24012,7 +24029,7 @@ def _function_481() raises -> Int:
     return replayed
 
 
-def _function_482() raises -> Int:
+def _function_483() raises -> Int:
     """signal.cheby1"""
     var fid = function_id(String("signal.cheby1"))
     var replayed = 0
@@ -24047,7 +24064,7 @@ def _function_482() raises -> Int:
     return replayed
 
 
-def _function_483() raises -> Int:
+def _function_484() raises -> Int:
     """signal.cheby2"""
     var fid = function_id(String("signal.cheby2"))
     var replayed = 0
@@ -24084,7 +24101,7 @@ def _function_483() raises -> Int:
     return replayed
 
 
-def _function_484() raises -> Int:
+def _function_485() raises -> Int:
     """signal.lfilter_zi"""
     var fid = function_id(String("signal.lfilter_zi"))
     var replayed = 0
@@ -24132,7 +24149,7 @@ def _function_484() raises -> Int:
     return replayed
 
 
-def _function_485() raises -> Int:
+def _function_486() raises -> Int:
     """signal.sosfilt_zi"""
     var fid = function_id(String("signal.sosfilt_zi"))
     var replayed = 0
@@ -24171,7 +24188,7 @@ def _function_485() raises -> Int:
     return replayed
 
 
-def _function_486() raises -> Int:
+def _function_487() raises -> Int:
     """signal.welch"""
     var fid = function_id(String("signal.welch"))
     var replayed = 0
@@ -24201,7 +24218,7 @@ def _function_486() raises -> Int:
     return replayed
 
 
-def _function_487() raises -> Int:
+def _function_488() raises -> Int:
     """signal.periodogram"""
     var fid = function_id(String("signal.periodogram"))
     var replayed = 0
@@ -24252,7 +24269,7 @@ def _function_487() raises -> Int:
     return replayed
 
 
-def _function_488() raises -> Int:
+def _function_489() raises -> Int:
     """signal.stft"""
     var fid = function_id(String("signal.stft"))
     var replayed = 0
@@ -24272,7 +24289,7 @@ def _function_488() raises -> Int:
     return replayed
 
 
-def _function_489() raises -> Int:
+def _function_490() raises -> Int:
     """signal.istft"""
     var fid = function_id(String("signal.istft"))
     var replayed = 0
@@ -24300,7 +24317,7 @@ def _function_489() raises -> Int:
     return replayed
 
 
-def _function_490() raises -> Int:
+def _function_491() raises -> Int:
     """signal.spectrogram"""
     var fid = function_id(String("signal.spectrogram"))
     var replayed = 0
@@ -24319,7 +24336,7 @@ def _function_490() raises -> Int:
     return replayed
 
 
-def _function_491() raises -> Int:
+def _function_492() raises -> Int:
     """signal.csd"""
     var fid = function_id(String("signal.csd"))
     var replayed = 0
@@ -24340,7 +24357,7 @@ def _function_491() raises -> Int:
     return replayed
 
 
-def _function_492() raises -> Int:
+def _function_493() raises -> Int:
     """signal.dwt"""
     var fid = function_id(String("signal.dwt"))
     var replayed = 0
@@ -24387,7 +24404,7 @@ def _function_492() raises -> Int:
     return replayed
 
 
-def _function_493() raises -> Int:
+def _function_494() raises -> Int:
     """signal.idwt"""
     var fid = function_id(String("signal.idwt"))
     var replayed = 0
@@ -24453,7 +24470,7 @@ def _function_493() raises -> Int:
     return replayed
 
 
-def _function_494() raises -> Int:
+def _function_495() raises -> Int:
     """signal.wavedec"""
     var fid = function_id(String("signal.wavedec"))
     var replayed = 0
@@ -24506,7 +24523,7 @@ def _function_494() raises -> Int:
     return replayed
 
 
-def _function_495() raises -> Int:
+def _function_496() raises -> Int:
     """signal.waverec"""
     var fid = function_id(String("signal.waverec"))
     var replayed = 0
@@ -24583,7 +24600,7 @@ def _function_495() raises -> Int:
     return replayed
 
 
-def _function_496() raises -> Int:
+def _function_497() raises -> Int:
     """signal.cwt"""
     var fid = function_id(String("signal.cwt"))
     var replayed = 0
@@ -24604,7 +24621,7 @@ def _function_496() raises -> Int:
     return replayed
 
 
-def _function_497() raises -> Int:
+def _function_498() raises -> Int:
     """signal.cusum"""
     var fid = function_id(String("signal.cusum"))
     var replayed = 0
@@ -24645,7 +24662,7 @@ def _function_497() raises -> Int:
     return replayed
 
 
-def _function_498() raises -> Int:
+def _function_499() raises -> Int:
     """signal.online_changepoint_detection"""
     var fid = function_id(String("signal.online_changepoint_detection"))
     var replayed = 0
@@ -24664,7 +24681,7 @@ def _function_498() raises -> Int:
     return replayed
 
 
-def _function_499() raises -> Int:
+def _function_500() raises -> Int:
     """signal.csd_array_multitaper"""
     var fid = function_id(String("signal.csd_array_multitaper"))
     var replayed = 0
@@ -24674,7 +24691,7 @@ def _function_499() raises -> Int:
     return replayed
 
 
-def _function_500() raises -> Int:
+def _function_501() raises -> Int:
     """signal.coherence_multitaper"""
     var fid = function_id(String("signal.coherence_multitaper"))
     var replayed = 0
@@ -24683,7 +24700,7 @@ def _function_500() raises -> Int:
     return replayed
 
 
-def _function_501() raises -> Int:
+def _function_502() raises -> Int:
     """signal.tfr_array_multitaper"""
     var fid = function_id(String("signal.tfr_array_multitaper"))
     var replayed = 0
@@ -24693,7 +24710,7 @@ def _function_501() raises -> Int:
     return replayed
 
 
-def _function_502() raises -> Int:
+def _function_503() raises -> Int:
     """signal.multitaper_jackknife"""
     var fid = function_id(String("signal.multitaper_jackknife"))
     var replayed = 0
@@ -24714,7 +24731,7 @@ def _function_502() raises -> Int:
     return replayed
 
 
-def _function_503() raises -> Int:
+def _function_504() raises -> Int:
     """signal.covariances"""
     var fid = function_id(String("signal.covariances"))
     var replayed = 0
@@ -24726,7 +24743,7 @@ def _function_503() raises -> Int:
     return replayed
 
 
-def _function_504() raises -> Int:
+def _function_505() raises -> Int:
     """signal.dpss"""
     var fid = function_id(String("signal.dpss"))
     var replayed = 0
@@ -24824,7 +24841,7 @@ def _function_504() raises -> Int:
     return replayed
 
 
-def _function_505() raises -> Int:
+def _function_506() raises -> Int:
     """signal.lombscargle"""
     var fid = function_id(String("signal.lombscargle"))
     var replayed = 0
@@ -24925,7 +24942,7 @@ def _function_505() raises -> Int:
     return replayed
 
 
-def _function_506() raises -> Int:
+def _function_507() raises -> Int:
     """signal.lombscargle_model"""
     var fid = function_id(String("signal.lombscargle_model"))
     var replayed = 0
@@ -24986,7 +25003,7 @@ def _function_506() raises -> Int:
     return replayed
 
 
-def _function_507() raises -> Int:
+def _function_508() raises -> Int:
     """signal.lombscargle_false_alarm_probability"""
     var fid = function_id(String("signal.lombscargle_false_alarm_probability"))
     var replayed = 0
@@ -25044,7 +25061,7 @@ def _function_507() raises -> Int:
     return replayed
 
 
-def _function_508() raises -> Int:
+def _function_509() raises -> Int:
     """signal.psd_array_multitaper"""
     var fid = function_id(String("signal.psd_array_multitaper"))
     var replayed = 0
@@ -25085,7 +25102,7 @@ def _function_508() raises -> Int:
     return replayed
 
 
-def _function_509() raises -> Int:
+def _function_510() raises -> Int:
     """signal.multitaper_ftest"""
     var fid = function_id(String("signal.multitaper_ftest"))
     var replayed = 0
@@ -25126,7 +25143,7 @@ def _function_509() raises -> Int:
     return replayed
 
 
-def _function_510() raises -> Int:
+def _function_511() raises -> Int:
     """mannwhitneyu"""
     var fid = function_id(String("mannwhitneyu"))
     var replayed = 0
@@ -25176,7 +25193,7 @@ def _function_510() raises -> Int:
     return replayed
 
 
-def _function_511() raises -> Int:
+def _function_512() raises -> Int:
     """ranksums"""
     var fid = function_id(String("ranksums"))
     var replayed = 0
@@ -25230,7 +25247,7 @@ def _function_511() raises -> Int:
     return replayed
 
 
-def _function_512() raises -> Int:
+def _function_513() raises -> Int:
     """wilcoxon"""
     var fid = function_id(String("wilcoxon"))
     var replayed = 0
@@ -25271,7 +25288,7 @@ def _function_512() raises -> Int:
     return replayed
 
 
-def _function_513() raises -> Int:
+def _function_514() raises -> Int:
     """ttest_ind"""
     var fid = function_id(String("ttest_ind"))
     var replayed = 0
@@ -25348,7 +25365,7 @@ def _function_513() raises -> Int:
     return replayed
 
 
-def _function_514() raises -> Int:
+def _function_515() raises -> Int:
     """ttest_rel"""
     var fid = function_id(String("ttest_rel"))
     var replayed = 0
@@ -25398,7 +25415,7 @@ def _function_514() raises -> Int:
     return replayed
 
 
-def _function_515() raises -> Int:
+def _function_516() raises -> Int:
     """ttest_1samp"""
     var fid = function_id(String("ttest_1samp"))
     var replayed = 0
@@ -25446,7 +25463,7 @@ def _function_515() raises -> Int:
     return replayed
 
 
-def _function_516() raises -> Int:
+def _function_517() raises -> Int:
     """false_discovery_control"""
     var fid = function_id(String("false_discovery_control"))
     var replayed = 0
@@ -25485,7 +25502,7 @@ def _function_516() raises -> Int:
     return replayed
 
 
-def _function_517() raises -> Int:
+def _function_518() raises -> Int:
     """multipletests"""
     var fid = function_id(String("multipletests"))
     var replayed = 0
@@ -25534,7 +25551,7 @@ def _function_517() raises -> Int:
     return replayed
 
 
-def _function_518() raises -> Int:
+def _function_519() raises -> Int:
     """ttest_confidence_interval"""
     var fid = function_id(String("ttest_confidence_interval"))
     var replayed = 0
@@ -25543,7 +25560,7 @@ def _function_518() raises -> Int:
     return replayed
 
 
-def _function_519() raises -> Int:
+def _function_520() raises -> Int:
     """logrank_test"""
     var fid = function_id(String("logrank_test"))
     var replayed = 0
@@ -25615,7 +25632,7 @@ def _function_519() raises -> Int:
     return replayed
 
 
-def _function_520() raises -> Int:
+def _function_521() raises -> Int:
     """multivariate_logrank_test"""
     var fid = function_id(String("multivariate_logrank_test"))
     var replayed = 0
@@ -25665,7 +25682,7 @@ def _function_520() raises -> Int:
     return replayed
 
 
-def _function_521() raises -> Int:
+def _function_522() raises -> Int:
     """concordance_index"""
     var fid = function_id(String("concordance_index"))
     var replayed = 0
@@ -25728,7 +25745,7 @@ def _function_521() raises -> Int:
     return replayed
 
 
-def _function_522() raises -> Int:
+def _function_523() raises -> Int:
     """concordance_index_censored"""
     var fid = function_id(String("concordance_index_censored"))
     var replayed = 0
@@ -25793,7 +25810,7 @@ def _function_522() raises -> Int:
     return replayed
 
 
-def _function_523() raises -> Int:
+def _function_524() raises -> Int:
     """concordance_index_ipcw"""
     var fid = function_id(String("concordance_index_ipcw"))
     var replayed = 0
@@ -25854,7 +25871,7 @@ def _function_523() raises -> Int:
     return replayed
 
 
-def _function_524() raises -> Int:
+def _function_525() raises -> Int:
     """cumulative_dynamic_auc"""
     var fid = function_id(String("cumulative_dynamic_auc"))
     var replayed = 0
@@ -25922,7 +25939,7 @@ def _function_524() raises -> Int:
     return replayed
 
 
-def _function_525() raises -> Int:
+def _function_526() raises -> Int:
     """brier_score"""
     var fid = function_id(String("brier_score"))
     var replayed = 0
@@ -25990,7 +26007,7 @@ def _function_525() raises -> Int:
     return replayed
 
 
-def _function_526() raises -> Int:
+def _function_527() raises -> Int:
     """integrated_brier_score"""
     var fid = function_id(String("integrated_brier_score"))
     var replayed = 0
@@ -26056,7 +26073,7 @@ def _function_526() raises -> Int:
     return replayed
 
 
-def _function_527() raises -> Int:
+def _function_528() raises -> Int:
     """kpss_test"""
     var fid = function_id(String("kpss_test"))
     var replayed = 0
@@ -26119,7 +26136,7 @@ def _function_527() raises -> Int:
     return replayed
 
 
-def _function_528() raises -> Int:
+def _function_529() raises -> Int:
     """select_d"""
     var fid = function_id(String("select_d"))
     var replayed = 0
@@ -26169,7 +26186,7 @@ def _function_528() raises -> Int:
     return replayed
 
 
-def _function_529() raises -> Int:
+def _function_530() raises -> Int:
     """verify_lanes"""
     var fid = function_id(String("verify_lanes"))
     var replayed = 0
@@ -26200,7 +26217,7 @@ def _function_529() raises -> Int:
     return replayed
 
 
-def _function_530() raises -> Int:
+def _function_531() raises -> Int:
     """verify_tamper_test"""
     var fid = function_id(String("verify_tamper_test"))
     var replayed = 0
@@ -26222,7 +26239,7 @@ def _function_530() raises -> Int:
     return replayed
 
 
-def _function_531() raises -> Int:
+def _function_532() raises -> Int:
     """verify_cross_check"""
     var fid = function_id(String("verify_cross_check"))
     var replayed = 0
@@ -26259,7 +26276,7 @@ def _function_531() raises -> Int:
     return replayed
 
 
-def _function_532() raises -> Int:
+def _function_533() raises -> Int:
     """verify_compare"""
     var fid = function_id(String("verify_compare"))
     var replayed = 0
@@ -26281,7 +26298,7 @@ def _function_532() raises -> Int:
     return replayed
 
 
-def _function_533() raises -> Int:
+def _function_534() raises -> Int:
     """verify_commitment"""
     var fid = function_id(String("verify_commitment"))
     var replayed = 0
@@ -26303,7 +26320,7 @@ def _function_533() raises -> Int:
     return replayed
 
 
-def _function_534() raises -> Int:
+def _function_535() raises -> Int:
     """verify_challenge"""
     var fid = function_id(String("verify_challenge"))
     var replayed = 0
@@ -26325,7 +26342,7 @@ def _function_534() raises -> Int:
     return replayed
 
 
-def _function_535() raises -> Int:
+def _function_536() raises -> Int:
     """verify_report"""
     var fid = function_id(String("verify_report"))
     var replayed = 0
@@ -26345,7 +26362,7 @@ def _function_535() raises -> Int:
     return replayed
 
 
-def _function_536() raises -> Int:
+def _function_537() raises -> Int:
     """verify_env"""
     var fid = function_id(String("verify_env"))
     var replayed = 0
@@ -26369,7 +26386,7 @@ def _function_536() raises -> Int:
     return replayed
 
 
-def _function_537() raises -> Int:
+def _function_538() raises -> Int:
     """verify_check_fixture"""
     var fid = function_id(String("verify_check_fixture"))
     var replayed = 0
@@ -26391,7 +26408,7 @@ def _function_537() raises -> Int:
     return replayed
 
 
-def _function_538() raises -> Int:
+def _function_539() raises -> Int:
     """verify_install_reference"""
     var fid = function_id(String("verify_install_reference"))
     var replayed = 0
@@ -26424,7 +26441,7 @@ def _function_538() raises -> Int:
     return replayed
 
 
-def _function_539() raises -> Int:
+def _function_540() raises -> Int:
     """verify_identity"""
     var fid = function_id(String("verify_identity"))
     var replayed = 0
@@ -26457,7 +26474,7 @@ def _function_539() raises -> Int:
     return replayed
 
 
-def _function_540() raises -> Int:
+def _function_541() raises -> Int:
     """verify_generation"""
     var fid = function_id(String("verify_generation"))
     var replayed = 0
@@ -26486,7 +26503,7 @@ def _function_540() raises -> Int:
     return replayed
 
 
-def _function_541() raises -> Int:
+def _function_542() raises -> Int:
     """verify_causal_lm"""
     var fid = function_id(String("verify_causal_lm"))
     var replayed = 0
@@ -26513,7 +26530,7 @@ def _function_541() raises -> Int:
     return replayed
 
 
-def _function_542() raises -> Int:
+def _function_543() raises -> Int:
     """verify_graph"""
     var fid = function_id(String("verify_graph"))
     var replayed = 0
@@ -26544,7 +26561,7 @@ def _function_542() raises -> Int:
     return replayed
 
 
-def _function_543() raises -> Int:
+def _function_544() raises -> Int:
     """verify_distributed_program"""
     var fid = function_id(String("verify_distributed_program"))
     var replayed = 0
@@ -26571,7 +26588,7 @@ def _function_543() raises -> Int:
     return replayed
 
 
-def _function_544() raises -> Int:
+def _function_545() raises -> Int:
     """verify_partitioned_program"""
     var fid = function_id(String("verify_partitioned_program"))
     var replayed = 0
@@ -26598,7 +26615,7 @@ def _function_544() raises -> Int:
     return replayed
 
 
-def _function_545() raises -> Int:
+def _function_546() raises -> Int:
     """conformance_export"""
     var fid = function_id(String("conformance_export"))
     var replayed = 0
@@ -26627,7 +26644,7 @@ def _function_545() raises -> Int:
     return replayed
 
 
-def _function_546() raises -> Int:
+def _function_547() raises -> Int:
     """conformance_validate"""
     var fid = function_id(String("conformance_validate"))
     var replayed = 0
@@ -26658,7 +26675,7 @@ def _function_546() raises -> Int:
     return replayed
 
 
-def _function_547() raises -> Int:
+def _function_548() raises -> Int:
     """conformance_diff"""
     var fid = function_id(String("conformance_diff"))
     var replayed = 0
@@ -27246,4 +27263,5 @@ def run_function_conformance() raises -> Int:
     replayed += _function_545()
     replayed += _function_546()
     replayed += _function_547()
+    replayed += _function_548()
     return replayed

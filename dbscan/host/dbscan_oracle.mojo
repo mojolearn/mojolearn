@@ -121,9 +121,10 @@ The earlier min_pts + 1 control missed all-noise fixtures: both thresholds
 returned the same labels. This native output corruption changes a measured
 label on every nonempty fit. Read back by `estimators_host_sabotage`.
 
-The restatement is a prediction until measured. The CPU identity gate
-(`tools/identity_break.py --diff <3 GPU columns> <cpu json> --lanes dbscan
---require-columns 4`) is the measurement.
+The restatement is a prediction until measured. The CPU column of the
+core verify (tools/ops/core_verify_column.sh, lanes core/schema/verify_lanes*.json;
+the old tools/identity_break.py lane `dbscan` is at 838ad63a2e) is the
+measurement.
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632

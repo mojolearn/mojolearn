@@ -2,7 +2,7 @@
  "_doc": [
   "THE RELEASE FAMILIES (AGENTS.md part 4, 'A release rebuilds and re-records only the families that changed', Andrew 2026-11-28).",
   "Every binding a release ships (bindings/development_groups.json, bindings/merged_groups.json members, the release rows of",
-  "tools/release_reuse.py) and every verify lane (tools/identity_columns.py lanes --scope all) belongs to exactly one family.",
+  "tools/release_reuse.py) and every verify lane (the old tools/identity_columns.py lanes --scope all; deleted, at 838ad63a2e) belongs to exactly one family.",
   "tools/release_families.py reads this file; `python3 tools/release_families.py check` refuses a binding or a lane with no family.",
   "A family is REUSED whole (the previous release's bytes and its recorded columns) only when every binding identity in it is",
   "unchanged (tools/release_reuse.py identity) AND no merged file it shares with a BUILD family is rebuilt; otherwise it BUILDS",
@@ -11,7 +11,7 @@
   "binding's family. The binding families follow the host owners of the 2026-11-07 split (docs/build/HOT_GROUPS.md section 6).",
   "LANES. `lanes` maps a lane to its family explicitly; `lane_rules` are fnmatch patterns tried in order for a lane `lanes` does not",
   "name. The lanes are WRITTEN BY CODE, never by reading names: `python3 tools/release_families.py derive --write` assigns each lane",
-  "THE SET of non-shared families of the bindings it loads (tools/lane_select.py lane_sources: the bindings and declared host routes",
+  "THE SET of non-shared families of the bindings it loads (the old tools/lane_select.py lane_sources, deleted: the bindings and declared host routes",
   "of the lane, and the bindings its calls reach, lane_called_bindings: the runtime owners no door names, which a lane runs through",
   "the shared host owner's import aliases): one family as a string, several as a sorted list. A lane records when ANY family of its set records. `shared` is",
   "the answer only for a lane whose loads are unknown (it loads no family binding, or one with no family): it records whenever any",

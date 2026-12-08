@@ -1190,9 +1190,8 @@ check-mamba3-block = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/
 check-mamba-tape-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba_tape_backward_check.mojo"
 check-moe-backward = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . sequence/checks/moe_backward_check.mojo"
 # host only, no GPU: the Mamba-1 host backward oracle against the device VJP (compiled for the host column, core/host_column.mojo) on the 16 corpus cases
-# DEVIATION 2712: the four Mamba lanes cold on a binding whose scratch buffers
-# hold NaN; every cell must equal the committed record (tools/mamba_poison_gate.sh)
-check-mamba-poison = "sh tools/mamba_poison_gate.sh"
+# (lane verify-in-core, 2026-12-08: check-mamba-poison, tools/mamba_poison_gate.sh, ran the old package and
+# tools/identity_break.py and is deleted with them; DEVIATION 2712's poison check is owed as a core verify column.)
 test-wheel-audit = "sh tools/test_wheel_audit.sh"
 # Narrow GPU runtime checks; take the shared Metal lease on macOS.
 # COMPILE ONLY, and the name says so. Builds the mamba backward's routing
@@ -1619,15 +1618,14 @@ huggingface_hub = "*"
 safetensors = "*"
 
 [feature.test.tasks]
-test-runtime-control = "python3 -m pytest -q tools/test_mac_slot.py tools/test_algorithm_scope.py tools/test_backend_control.py tools/test_gate_scope.py"
+test-runtime-control = "python3 -m pytest -q tools/test_mac_slot.py"
 test-model-diff = "python3 -m pytest -q bench/model/tests/test_diff.py"
 # (lane verify-in-core, 2026-12-08: test-identity-changed, test-algo, apple-pass and cpu-pass ran the old Python
 # harness (identity_iterate.py, verify_lanes.py), deleted; one column of the core verify is
 # `bash tools/ops/core_verify_column.sh --target host|metal OUT`)
 core-verify-column = "bash tools/ops/core_verify_column.sh"
-# The whole release verification, local, nothing rented: the CPU pass and the
-# Apple GPU pass AT ONCE, within the Mac's five slots (tools/release_check.py).
-release-check = "python3 tools/release_check.py"
+# (lane verify-in-core, 2026-12-08: release-check, tools/release_check.py's CPU and Apple passes of the old lanes through
+# verify_lanes.py and lane_select.py, is dropped; the release's columns are core-verify-column per target.)
 # `pixi run -e test test-python`: the shipped Python package's tests, python_capi/tests (the adapter over the C
 # library; lane old-python-release 2026-12-08: never the old package's bindings/mojolearn/tests), on every core, over
 # the library in build/capi (tools/ops/capi_build.sh) unless MOJOLEARN_LIB_DIR names another.

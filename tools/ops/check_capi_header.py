@@ -305,6 +305,10 @@ MANIFEST_TABLES = {"value_kinds": "MOJOLEARN_VALUE_", "value_flags": "MOJOLEARN_
 MANIFEST_SPELLINGS = {("value_kinds", "str"): "TEXT", ("value_kinds", "None"): "NONE",
                       ("value_kinds", "tuple"): "NUMBERS", ("value_kinds", "list"): "NUMBERS",
                       ("inputs", "sample_weight"): "WEIGHTS"}
+#: header words under a code table's prefix that are layout word counts, not codes of that table (lane forms-c's
+#: caller-owned device array: MOJOLEARN_DEVICE_ARRAY_WORDS, which `mojo_name`'s MOJOLEARN_DEVICE_ rule already mirrors
+#: to core/device_route.mojo DEVICE_ARRAY_WORDS)
+LAYOUT_WORDS_NOT_CODES = frozenset(("MOJOLEARN_DEVICE_ARRAY_WORDS",))
 MANIFEST_SCALARS = {"classes_labels": "MOJOLEARN_CLASSES_LABELS", "abi_version": "MOJOLEARN_CORE_ABI_VERSION",
                     "verify_all": "MOJOLEARN_VERIFY_ALL"}
 
@@ -347,7 +351,10 @@ def manifest_problems(root, defines):
     for table, prefix in sorted(MANIFEST_TABLES.items()):
         for name in sorted(defines):
             if (name.startswith(prefix) and name not in carried
-                    and not name.startswith("MOJOLEARN_OUTPUT_KIND_")):
+                    and not name.startswith("MOJOLEARN_OUTPUT_KIND_")
+                    # lane verify-in-core round 2 (lane forms-c's word): the caller-owned device array's layout word
+                    # count is no device code; mojo_name maps it to its capi/capi_abi.mojo constant
+                    and name not in LAYOUT_WORDS_NOT_CODES):
                 problems.append("%s: %s is not in %s \"%s\"" % (HEADER, name, MANIFEST, table))
     return problems
 

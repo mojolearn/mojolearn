@@ -148,11 +148,15 @@ func dtypeOf[T Number]() DType {
 	}
 }
 
-// Matrix is a dense row-major matrix: element (i, j) is Data[i*Cols+j]. A vector is a Matrix of one column.
+// Matrix is a dense row-major matrix: element (i, j) is Data[i*Cols+j]. A vector is a Matrix of one column made by
+// Vector: as a fit's y it is Python's 1-D y, while any other Matrix of one column is an (n, 1) matrix (a fit whose y
+// is a vector then ravels it with scikit-learn's DataConversionWarning, MOJOLEARN_LAYOUT_Y_MATRIX).
 type Matrix[T Number] struct {
 	Rows int
 	Cols int
 	Data []T
+	// vector: made by Vector (rank 1), else rank 2
+	vector bool
 }
 
 // NewMatrix returns a rows x cols Matrix of zeros.
@@ -160,9 +164,10 @@ func NewMatrix[T Number](rows, cols int) *Matrix[T] {
 	return &Matrix[T]{Rows: rows, Cols: cols, Data: make([]T, rows*cols)}
 }
 
-// Vector returns data as a Matrix of len(data) rows and one column, sharing data.
+// Vector returns data as a Matrix of len(data) rows and one column, sharing data: an array of rank 1 (Python's 1-D
+// y).
 func Vector[T Number](data []T) *Matrix[T] {
-	return &Matrix[T]{Rows: len(data), Cols: 1, Data: data}
+	return &Matrix[T]{Rows: len(data), Cols: 1, Data: data, vector: true}
 }
 
 // At returns element (i, j).
@@ -210,6 +215,20 @@ type arrayView struct {
 	pins    []unsafe.Pointer
 	// rank: an output's rank as the core presents it (mojolearn_member_output_form), 0 for any other view
 	rank int64
+	// matrix: a dense array of rank 2 (a Matrix not made by Vector, a Tensor of two extents): as a fit's y it carries
+	// MOJOLEARN_LAYOUT_Y_MATRIX (yFitWord)
+	matrix bool
+}
+
+// yFitWord is y's dtype word for a fit (mojolearn_member_fit, a fit's call_named): MOJOLEARN_LAYOUT_Y_MATRIX or-ed in
+// exactly when y is a dense matrix (rank 2, one column included), never for a vector (Vector, Labels, Times), so a fit
+// whose y is a vector raises scikit-learn's DataConversionWarning for an (n, 1) y as Python does (ABI 15,
+// MOJOLEARN_INPUT_Y_VECTOR). A described y (strided) says its rank itself.
+func yFitWord(yv arrayView) C.int64_t {
+	if yv.matrix && !yv.absent {
+		return C.int64_t(yv.dtype) | C.MOJOLEARN_LAYOUT_Y_MATRIX
+	}
+	return C.int64_t(yv.dtype)
 }
 
 // pinTo pins, for one call, the Go buffers a view's descriptor points at (a sparse matrix's; none for a dense view,
@@ -250,6 +269,13 @@ func (s *CSR) DType() DType { return Float64 }
 // Shape returns {Rows, Cols}, the logical shape.
 func (s *CSR) Shape() []int { return []int{s.Rows, s.Cols} }
 
+// countedSparse is a mojolearn_sparse with MOJOLEARN_SPARSE_COUNTED's three words after it (pointer, index and data
+// element counts): fifteen int64 words, contiguous (the twelve-word struct is 8-aligned and holds no padding).
+type countedSparse struct {
+	d      C.mojolearn_sparse
+	counts [3]C.int64_t
+}
+
 func (s *CSR) view() (arrayView, error) {
 	if s == nil {
 		return arrayView{absent: true}, nil
@@ -259,11 +285,15 @@ func (s *CSR) view() (arrayView, error) {
 		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a %d x %d CSR has %d row pointers, %d "+
 			"indices and %d values", s.Rows, s.Cols, len(s.Indptr), nnz, len(s.Data)))
 	}
-	d := &C.mojolearn_sparse{layout: C.MOJOLEARN_SPARSE_CSR, rows: C.int64_t(s.Rows), cols: C.int64_t(s.Cols),
-		nnz: C.int64_t(nnz), data_dtype: C.MOJOLEARN_DTYPE_F64, index_dtype: C.MOJOLEARN_DTYPE_I64,
-		pointer_dtype: C.MOJOLEARN_DTYPE_I64}
+	// ABI 15 (MOJOLEARN_SPARSE_COUNTED): the slices' lengths are known, so the descriptor is fifteen words, the three
+	// counts after the twelve, and the core refuses a short part in words before reading it
+	counted := &countedSparse{d: C.mojolearn_sparse{layout: C.MOJOLEARN_SPARSE_CSR, rows: C.int64_t(s.Rows),
+		cols: C.int64_t(s.Cols), nnz: C.int64_t(nnz), data_dtype: C.MOJOLEARN_DTYPE_F64,
+		index_dtype: C.MOJOLEARN_DTYPE_I64, pointer_dtype: C.MOJOLEARN_DTYPE_I64, flags: C.MOJOLEARN_SPARSE_COUNTED},
+		counts: [3]C.int64_t{C.int64_t(len(s.Indptr)), C.int64_t(nnz), C.int64_t(len(s.Data))}}
+	d := &counted.d
 	if s.Canonical {
-		d.flags = C.MOJOLEARN_SPARSE_CANONICAL
+		d.flags |= C.MOJOLEARN_SPARSE_CANONICAL
 	}
 	v := arrayView{rows: int64(s.Rows), cols: int64(s.Cols), dtype: C.MOJOLEARN_LAYOUT_SPARSE}
 	if len(s.Data) > 0 {
@@ -288,7 +318,7 @@ func (m *Matrix[T]) view() (arrayView, error) {
 		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a %d x %d Matrix holds %d elements",
 			m.Rows, m.Cols, len(m.Data)))
 	}
-	v := arrayView{rows: int64(m.Rows), cols: int64(m.Cols), dtype: int64(dtypeOf[T]())}
+	v := arrayView{rows: int64(m.Rows), cols: int64(m.Cols), dtype: int64(dtypeOf[T]()), matrix: !m.vector}
 	if len(m.Data) > 0 {
 		v.ptr = unsafe.Pointer(unsafe.SliceData(m.Data))
 	}
@@ -312,7 +342,8 @@ func (t *Tensor[T]) view() (arrayView, error) {
 		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a Tensor of extents %v holds %d elements",
 			t.Extents, len(t.Data)))
 	}
-	v := arrayView{dtype: int64(dtypeOf[T]()), extents: extents, tensor: true, rows: 1, cols: 1}
+	v := arrayView{dtype: int64(dtypeOf[T]()), extents: extents, tensor: true, rows: 1, cols: 1,
+		matrix: len(t.Extents) == 2}
 	if len(t.Extents) > 0 {
 		v.rows = int64(t.Extents[0])
 		v.cols = 1
@@ -1699,6 +1730,8 @@ type Model struct {
 	lock     *sync.Mutex // adapterLock; nil for a kind with MOJOLEARN_GIL_FREE (lockFor)
 	notices  bool
 	warnings []Warning
+	// noticed: the last fit call answered MOJOLEARN_NOTICED (doNoticed; read and cleared by readWarnings)
+	noticed bool
 
 	// opts are the options the model was made with (a SavedState makes the restored model from them)
 	opts []Option
@@ -1762,6 +1795,26 @@ func (m *Model) do(what string, f func() C.int64_t) error {
 		defer m.lock.Unlock()
 	}
 	return ccall(what, f)
+}
+
+// doNoticed is do for a call made with MOJOLEARN_CALL_NOTICES: its MOJOLEARN_NOTICED answer is success with warnings
+// to read (m.noticed set; readWarnings reads them), any other non-zero answer a refusal.
+func (m *Model) doNoticed(what string, f func() C.int64_t) error {
+	if m.lock != nil {
+		m.lock.Lock()
+		defer m.lock.Unlock()
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	rc := f()
+	if rc == C.MOJOLEARN_NOTICED {
+		m.noticed = true
+		return nil
+	}
+	if rc != 0 {
+		return lastError(what, int64(rc))
+	}
+	return nil
 }
 
 // newModel makes the core's state of estimator `name` from the options given (the core's defaults for the
@@ -1899,6 +1952,11 @@ func wrapState(name string, cname *C.char, family, state int64) *Model {
 	m.lock = lockFor(mask, known)
 	if known {
 		m.notices = mask&C.MOJOLEARN_CAN_NOTICES != 0
+		// ABI 15: the mask carries MOJOLEARN_CALL_NOTICES while the new state holds a construction's warnings (a
+		// CausalLM's NumericProfileSpeedWarning): read once, now (Warnings returns them until the first fit)
+		if mask&C.MOJOLEARN_CALL_NOTICES != 0 {
+			_ = m.readNotices(C.int64_t(state))
+		}
 	}
 	runtime.SetFinalizer(m, (*Model).finalize)
 	return m
@@ -1938,7 +1996,8 @@ func (m *Model) release() error {
 
 func (m *Model) finalize() { _ = m.release() }
 
-// Warnings returns the warnings the last fit left, in the order Python raises them.
+// Warnings returns the warnings the last fit left (before the first fit: the construction's or the load's), in the
+// order Python raises them.
 func (m *Model) Warnings() []Warning {
 	if m == nil {
 		return nil
@@ -1948,12 +2007,22 @@ func (m *Model) Warnings() []Warning {
 	return append([]Warning(nil), m.warnings...)
 }
 
-// readWarnings keeps the warnings of the fit just made (only a family whose fits may leave some is asked).
+// readWarnings keeps the warnings of the fit just made: asked of a family whose fits may leave some
+// (MOJOLEARN_CAN_NOTICES) and of any fit that answered MOJOLEARN_NOTICED (m.noticed: an (n, 1) y's
+// DataConversionWarning, ABI 15).
 func (m *Model) readWarnings(state C.int64_t) error {
 	m.warnings = nil
-	if !m.notices {
+	noticed := m.noticed
+	m.noticed = false
+	if !m.notices && !noticed {
 		return nil
 	}
+	return m.readNotices(state)
+}
+
+// readNotices appends the state's warnings (mojolearn_estimator_notice: a fit's, a construction's, a load's) to
+// m.warnings: one call for the count (none: that one call), two per warning.
+func (m *Model) readNotices(state C.int64_t) error {
 	family := C.int64_t(m.family)
 	var count C.int64_t
 	err := m.do("estimator_notice", func() C.int64_t {
@@ -1983,7 +2052,7 @@ func (m *Model) readWarnings(state C.int64_t) error {
 	return nil
 }
 
-// categoryName is a notice category's Python class word (MOJOLEARN_NOTICE_CATEGORY_*).
+// categoryName is a notice category's Python class word (MOJOLEARN_NOTICE_CATEGORY_*, capi/mojolearn_estimators.h).
 func categoryName(category C.int64_t) string {
 	switch category {
 	case C.MOJOLEARN_NOTICE_CATEGORY_USER:
@@ -1992,6 +2061,14 @@ func categoryName(category C.int64_t) string {
 		return "RuntimeWarning"
 	case C.MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC:
 		return "UndefinedMetricWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION:
+		return "DataConversionWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_DEPRECATION:
+		return "DeprecationWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_COMPLEX:
+		return "ComplexWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED:
+		return "NumericProfileSpeedWarning"
 	}
 	return "Warning"
 }
@@ -2090,10 +2167,13 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 		classes = C.MOJOLEARN_CLASSES_GIVEN
 	}
 	steps := xSteps(xv)
-	flags := steps
+	// ABI 15: a whole fit (and a partial step) asks for its warnings (MOJOLEARN_CALL_NOTICES): it answers
+	// MOJOLEARN_NOTICED when it left one (an (n, 1) y's DataConversionWarning, before the family's own)
+	flags := steps | C.MOJOLEARN_CALL_NOTICES
 	if md.op == opPartialFit {
 		flags |= C.MOJOLEARN_OP_PARTIAL_FIT
 	}
+	m.noticed = false
 	var out Array
 	var dv arrayView
 	if md.fitOutput != 0 {
@@ -2105,7 +2185,8 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 			return nil, err
 		}
 		if viaResult {
-			out, err = m.resultOutput(md.op, C.int64_t(md.fitOutput)|steps, xv, yv, wv, keys, values)
+			out, err = m.resultOutput(md.op, C.int64_t(md.fitOutput)|steps|C.MOJOLEARN_CALL_NOTICES, xv, yv, wv,
+				keys, values)
 			if err != nil {
 				return nil, err
 			}
@@ -2114,9 +2195,10 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 		}
 	}
 	state := C.int64_t(m.state.Load())
-	err = m.do("fit", func() C.int64_t {
+	yword := yFitWord(yv)
+	err = m.doNoticed("fit", func() C.int64_t {
 		return C.mojolearn_member_fit(C.int64_t(m.family), state, xv.ptr, C.int64_t(xv.rows), C.int64_t(xv.cols),
-			C.int64_t(xv.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols), C.int64_t(yv.dtype), wv.ptr,
+			C.int64_t(xv.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols), yword, wv.ptr,
 			C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), classes, flags, C.int64_t(md.fitOutput), dv.ptr,
 			C.int64_t(dv.rows), C.int64_t(dv.cols), C.int64_t(dv.dtype), p.n(), p.keysPtr(), p.kindsPtr(),
 			p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr())
@@ -2362,7 +2444,12 @@ func (m *Model) callNamed(op int64, xv, yv, wv arrayView, keys []string, values 
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	var result C.int64_t
-	err = m.do("call_named", func() C.int64_t {
+	// a fit's call (flags with MOJOLEARN_CALL_NOTICES) takes MOJOLEARN_NOTICED as success with warnings (doNoticed)
+	do := m.do
+	if flags&C.MOJOLEARN_CALL_NOTICES != 0 {
+		do = m.doNoticed
+	}
+	err = do("call_named", func() C.int64_t {
 		var dstsPtr *unsafe.Pointer
 		var ranksPtr, dtypesPtr *C.int64_t
 		var shapesPtr **C.int64_t
@@ -2439,7 +2526,9 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 			ext := v.extents
 			if len(ext) == 0 {
 				ext = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
-				if v.cols <= 1 {
+				// (lane forms-c: a *Table, eval_set's X, is rank 2 rows x cols whatever its width, its dtype word
+				// MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X")
+				if v.cols <= 1 && v.dtype != C.MOJOLEARN_X_TABLE {
 					ext = ext[:1]
 				}
 			}
@@ -2456,12 +2545,16 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 	}
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
-	flags := xSteps(xv)
+	// ABI 15: the fit asks for its warnings (MOJOLEARN_CALL_NOTICES; MOJOLEARN_NOTICED read by readWarnings) and marks
+	// a matrix y (yFitWord)
+	flags := xSteps(xv) | C.MOJOLEARN_CALL_NOTICES
 	if md.op == opPartialFit {
 		flags |= C.int64_t(opPartialFit)
 	}
+	yword := yFitWord(yv)
+	m.noticed = false
 	na := C.int64_t(len(aptrs))
-	err = m.do("call_named", func() C.int64_t {
+	err = m.doNoticed("call_named", func() C.int64_t {
 		var kPtr **C.char
 		var aPtr *unsafe.Pointer
 		var rPtr, dPtr *C.int64_t
@@ -2471,7 +2564,7 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 		}
 		return C.mojolearn_member_call_named(family, state, C.int64_t(md.op), xv.ptr, C.int64_t(xv.rows),
 			C.int64_t(xv.cols), C.int64_t(xv.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols),
-			C.int64_t(yv.dtype), wv.ptr, C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), p.n(), p.keysPtr(),
+			yword, wv.ptr, C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), p.n(), p.keysPtr(),
 			p.kindsPtr(), p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), na, kPtr,
 			aPtr, rPtr, sPtr, dPtr, 0, nil, nil, nil, nil, flags, nil, nil)
 	})
@@ -2700,8 +2793,10 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 	pinViews(&pin, xv, yv, wv)
 	flags := md.queryFlags() | xSteps(xv)
 	if op == opFit {
-		// a FIT method whose outputs are a RESULT (ABI 10): the flags' query field is its fit_output
-		flags = C.int64_t(md.fitOutput) | xSteps(xv)
+		// a FIT method whose outputs are a RESULT (ABI 10): the flags' query field is its fit_output; it asks for its
+		// warnings as every fit does (MOJOLEARN_CALL_NOTICES, ABI 15)
+		flags = C.int64_t(md.fitOutput) | xSteps(xv) | C.MOJOLEARN_CALL_NOTICES
+		m.noticed = false
 	}
 	var result C.int64_t
 	if err := m.callNamed(op, xv, yv, wv, keys, values, nil, 0, flags, nil, &result); err != nil {
@@ -3279,6 +3374,14 @@ func loadModelOn(estimator string, data []byte, device C.int64_t) (*Model, error
 	}
 	// a loaded model is fitted (the core keeps its labels and presents its outputs: nothing read here, ABI 14)
 	m.fitted = true
+	// ABI 15: the load's warnings (a .npy header's DeprecationWarning), read once after the load (one call when there
+	// are none); wrapState read them already when the mask said so
+	if len(m.warnings) == 0 {
+		if err := m.readNotices(state); err != nil {
+			_ = m.Close()
+			return nil, err
+		}
+	}
 	return m, nil
 }
 

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 548
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 78453080586769821LL
+#define MOJOLEARN_FUNCTION_COUNT 549
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1093449585099977346LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -6213,6 +6213,14 @@
 /* mode_policy_mask: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
  *   devices cpu, gpu, modes identical, fast
  *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_MODELS_SAFETENSORS_WIDEN_F16 "models.safetensors.widen_f16"
+/* models.safetensors.widen_f16: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  bits                 bits       F16/U16 [n]
+ *   value  device               device                 construct default null
+ *   output values               array  F32 
  */
 
 #define MOJOLEARN_FN_WOE_BINNING "woe_binning"

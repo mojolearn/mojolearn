@@ -10,9 +10,9 @@ its blocks from the board DATASETS (istella / taxi / higgs .npz, the corpora), s
 ALL (Andrew 2026-11-08): every recipe's inputs are generated on the box (docs/measurements/SMOKE_INPUTS.md lists them
 recipe by recipe):
 
-  verify fixture   the identity verification's own fixture `base` (tools/identity_break.py `fixture("base")`: the
-                   20,000 x 16 float32 draw of seed 0, its two labels, and `heldout("base")`, the seed-1 draw the
-                   lanes' infer column reads). A driver's prep takes its arrays from here (`prep_sources`) instead
+  verify fixture   the old identity verification's fixture `base` (the old tools/identity_break.py `fixture("base")`,
+                   deleted; at 838ad63a2e; its rule is kept here as `_draw`): the 20,000 x 16 float32 draw of seed 0,
+                   its two labels, and the seed-1 held-out draw. A driver's prep takes its arrays from here (`prep_sources`) instead
                    of the dataset. A recipe with no data file keeps the driver's own seeded inputs.
   synthetic        a recipe whose purpose is a dataset FILE loader (the trees family's speed_gbdt_arm loaders) or a
                    corpus reader: the same loader code opens a SYNTHETIC FILE in the full file's own schema (the same
@@ -27,7 +27,6 @@ The mode is the environment variable MODE_ENV, which bench_board sets for every 
 
 Numbers here are bench-side input preparation before every clock (tools, never the runtime).
 """
-import importlib.util
 import os
 import types
 
@@ -39,7 +38,7 @@ MODE_ENV = "MOJOLEARN_BOARD_INPUTS"
 #: prep flag for the recipes on the verify fixture
 DATASETS_MODE, SYNTHETIC_MODE, FIXTURES_MODE = "datasets", "synthetic", "verify-fixtures"
 MODES = (DATASETS_MODE, SYNTHETIC_MODE)
-#: the identity verification's fixture the smoke runs on (identity_break.FIXTURES[0])
+#: the fixture the smoke runs on (the old identity_break.FIXTURES[0]; see `_draw`)
 FIXTURE = "base"
 
 #: THE LOADER-SIDE SMOKE SIZE (the synthetic files' rows). Head rows: the neural fit lanes' `small` shape reads 4,096
@@ -68,37 +67,41 @@ def synthetic_on(env=None):
 
 
 # ---------------------------------------------------------------------------------------------- the fixture
-_IB = []
+#: fixture `base`: FIXTURE_ROWS x FIXTURE_COLS float32 standard normals of seed 0 (fit) and HELDOUT_SEED (held out),
+#: the rule of the old tools/identity_break.py `fixture("base")` / `labels_for` (deleted; at 838ad63a2e), written
+#: here so the smoke reads no deleted tool. Bench-side input preparation only.
+FIXTURE_ROWS, FIXTURE_COLS, HELDOUT_SEED = 20000, 16, 1
 
 
-def _identity_break():
-    """tools/identity_break.py, loaded once (stdlib + numpy at import; the lanes need the installed wheel only when
-    one runs, and none runs here)."""
-    if not _IB:
-        spec = importlib.util.spec_from_file_location("smoke_inputs_identity_break",
-                                                      os.path.join(HERE, "identity_break.py"))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        _IB.append(mod)
-    return _IB[0]
+def _draw(seed):
+    """(X, y_clf, y_reg) of fixture `base` at `seed`: y_clf the signed rule on columns 3 and 4 against its median,
+    y_reg the fixed-order (elementwise, no BLAS) linear target with weights of seed + 1."""
+    np = _np()
+    X = np.random.default_rng(seed).standard_normal((FIXTURE_ROWS, FIXTURE_COLS)).astype(np.float32)
+    s = X[:, 3] + 0.5 * X[:, 4]
+    y_clf = (s > np.median(s)).astype(np.int32)
+    w = np.random.default_rng(seed + 1).standard_normal(X.shape[1]).astype(np.float32)
+    y_reg = np.zeros(X.shape[0], dtype=np.float32)
+    for j in range(X.shape[1]):  # over the 16 columns: a fixed accumulation order, no BLAS
+        y_reg = (y_reg + X[:, j] * w[j]).astype(np.float32)
+    return X, y_clf, y_reg
 
 
 _BASE = {}
 
 
 def base():
-    """(X, y_clf, y_reg, Xh, yh_clf, yh_reg): fixture `base` and its held-out draw, exactly as the identity lanes
-    receive them (identity_break.fixture / heldout; the held-out labels by the same labels_for rule)."""
+    """(X, y_clf, y_reg, Xh, yh_clf, yh_reg): fixture `base` and its held-out draw (seed HELDOUT_SEED), the held-out
+    labels by the same rule."""
     if not _BASE:
-        ib = _identity_break()
-        X, yc, yr = ib.fixture(FIXTURE)
-        Xh, yhc, yhr = ib.fixture(FIXTURE, seed=ib.HELDOUT_SEED)
+        X, yc, yr = _draw(0)
+        Xh, yhc, yhr = _draw(HELDOUT_SEED)
         _BASE["v"] = (X, yc, yr, Xh, yhc, yhr)
     return _BASE["v"]
 
 
-#: the label each task reads. clf: labels_for's signed rule; reg: its fixed-order linear target; mc: three classes,
-#: the rule tools/identity_lanes/neighbors.py gives its multiclass lanes (y_clf + (X[:, 5] > 0)); cat: y_clf.
+#: the label each task reads. clf: `_draw`'s signed rule; reg: its fixed-order linear target; mc: three classes,
+#: the rule the old tools/identity_lanes/neighbors.py (deleted; at 838ad63a2e) gave its multiclass lanes (y_clf + (X[:, 5] > 0)); cat: y_clf.
 TASKS = ("clf", "reg", "mc", "cat")
 
 
@@ -142,7 +145,7 @@ def for_recipe(family, lane, dataset, rows=None, task="clf"):
         Xf, Xq = _codes(Xf, Xf), _codes(Xq, Xf)
     meta = dict(Xq=np.ascontiguousarray(Xq, dtype=np.float32), yq=yq, fixture=FIXTURE, task=task, rows=n,
                 recipe="%s/%s/%s" % (family, lane, dataset),
-                source="tools/identity_break.py fixture(%r) rows [0, %d) and heldout(%r) rows [0, %d)%s"
+                source="tools/smoke_inputs.py fixture(%r) rows [0, %d) and heldout(%r) rows [0, %d)%s"
                        % (FIXTURE, n, FIXTURE, n, ", quantile-coded to 8 codes" if task == "cat" else ""))
     return np.ascontiguousarray(Xf, dtype=np.float32), y, meta
 
@@ -190,7 +193,7 @@ class FixtureKnn(object):
         n_index = min(int(n_index or X.shape[0]), X.shape[0])
         n_queries = min(int(n_queries or Xh.shape[0]), Xh.shape[0])
         index, queries = np.ascontiguousarray(X[:n_index]), np.ascontiguousarray(Xh[:n_queries])
-        src = dict(fixture=FIXTURE, rule="tools/identity_break.py fixture/heldout")
+        src = dict(fixture=FIXTURE, rule="tools/smoke_inputs.py fixture/heldout")
         return {"dataset": dataset, "fixture": "verify-%s" % FIXTURE, "index": index, "queries": queries,
                 "d": int(X.shape[1]), "index_rows": [0, n_index], "query_rows": ["heldout", n_queries],
                 "sha256_block": _sha(np.concatenate([index, queries])), "sha256_index": _sha(index),
@@ -220,8 +223,8 @@ def prep_sources(inputs, harness, knn):
 
 
 def series(kind, n_series, n_obs):
-    """(n_series, n_obs) float32 series from fixture `base` the way the identity sequence lanes build theirs
-    (tools/identity_lanes/sequence.py): column j of the fit draw, then of the held-out draw, as series j (the draws
+    """(n_series, n_obs) float32 series from fixture `base` the way the old identity sequence lanes built theirs
+    (the old tools/identity_lanes/sequence.py, deleted; at 838ad63a2e): column j of the fit draw, then of the held-out draw, as series j (the draws
     are 20,000 rows, so n_obs <= 20,000). kind 'seasonal' (ts): a period-24 wave plus the column, positive level;
     'intermittent' (tsi): the column where it exceeds 0.8 plus 1, else 0 (sequence-croston's rule); 'garch' (tsr):
     the bounded shocks 1.4 z / (1 + |z|) (sequence-garch's rule)."""
@@ -241,7 +244,8 @@ def series(kind, n_series, n_obs):
 
 def zone_matrix(rows):
     """A nonnegative count-like matrix from fixture `base`: the positive part of the first `rows` fit rows, as the
-    identity ALS lane builds its implicit-feedback matrix (tools/identity_lanes/decomp.py x-decomp-als)."""
+    old identity ALS lane built its implicit-feedback matrix (the old tools/identity_lanes/decomp.py x-decomp-als,
+    deleted; at 838ad63a2e)."""
     np = _np()
     X = base()[0]
     return np.ascontiguousarray(np.maximum(X[:max(1, min(int(rows), X.shape[0]))], np.float32(0)), dtype=np.float32)

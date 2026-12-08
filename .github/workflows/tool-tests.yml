@@ -5,7 +5,7 @@ name: Tool tests
 # drove a 16 GB laptop to 15 of 16 GB swap; the run took over 50 minutes there and was stopped twice).
 #
 # The files are dealt into SHARDS runners by position in the sorted list; each runner runs its files across all of its
-# cores (run_tool_tests.sh takes the worker count from nproc and splits the heavy lane_select files by test id). The
+# cores (run_tool_tests.sh takes the worker count from nproc, one test file per worker). The
 # summary job fails the run when any shard failed. Tooling only: it gates nothing and reports nothing to a release.
 #
 # MANUAL ONLY (light-checks.yml refuses any other workflow with a push or schedule trigger):

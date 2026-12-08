@@ -77,18 +77,13 @@ check compares NUMBERS (CPU == AMD); never .so digests.
 ON EACH CLOUD MAC (a launchd daemon, tools/cloudmac.sh steward <mac> install):
   apple_steward.py work --steward <mac> [--once]
       works ITS OWN queue, one request at a time (one Metal job per Mac)
-  on do-amd (the systemd service): BUILD ONCE, RUN MANY. One builder thread
-      builds each distinct (commit, lanes) once, in its own worktree
-      (steward-do-amd-build), into the shared store $MOJOLEARN_STEWARD_ROOT/builds
-      (tools/steward_build.py: bindings keyed by their source-closure digest,
-      READY markers per commit and lane); identity requests whose builds are
-      done run up to MOJOLEARN_STEWARD_AMD_PARALLEL (6) at a time, one worktree
-      each (steward-do-amd, steward-do-amd-1 .. -5), oldest first, so a build
-      never holds a slot and requests at one commit share one build. A speed
-      job at the head of the FIFO waits for the slots and the builder and runs
-      alone. Every steward (the Macs too, one Metal job at a time) seeds its
-      worktree from the store before a check and publishes what it built
-      clean, so a commit is built once per box.
+  on do-amd (the systemd service): identity requests run up to
+      MOJOLEARN_STEWARD_AMD_PARALLEL (6) at a time, one worktree each
+      (steward-do-amd, steward-do-amd-1 .. -5), oldest first; each builds its
+      own column library. A speed job at the head of the FIFO waits for the
+      slots and runs alone. (The old bindings store, tools/steward_build.py
+      over the old lane check, is gone with the old Python verify; at
+      838ad63a2e.)
 
 SPEED DUPLICATES: a speed `submit` identical to one still queued or running
 on the chosen steward (lane, commit, builds, command, mode) is not queued
@@ -115,16 +110,19 @@ request with a different patch stays queued and runs as submitted. `status` show
 
 For each request the steward, in a private worktree at the commit
 ($HOME/mojolearn-wt/steward-<name>, from the clone at $MOJOLEARN_STEWARD_REPO,
-default ~/mojolearn), runs the one lane check:
+default ~/mojolearn), runs the core verify's column of its device (metal on a
+Mac, gfx942 on do-amd):
 
-  tools/algos_lane_check.sh <verify lanes> --sabotage <patch>
+  tools/ops/capi_build.sh --target <column>
+  tools/ops/core_verify_column.sh --target <column> <out>
 
-which derives and builds every binding the lanes run (Metal and the CPU host
-bindings), requires Metal == CPU (AGREE; NOTHING COMPARED or a missing host
-binding is a failure), applies the sabotage (a SOURCE edit), rebuilds and
-requires DISAGREE, reverses it with `git apply -R` (never git checkout),
-rebuilds and requires AGREE again. The verdict is PASS or FAIL naming the
-step. Queues and verdicts live outside the repository, in
+The core verify runs EVERY lane against the CPU column's references (the
+request's verify lanes are its label only); the column must pass, then the
+sabotage (a SOURCE edit) is applied, the library rebuilt and the column must
+FAIL, then it is reversed with `git apply -R` (never git checkout), rebuilt
+and must pass again. The verdict is PASS or FAIL naming the step. (The old
+lane check tools/algos_lane_check.sh is deleted with the old Python verify;
+at 838ad63a2e.) Queues and verdicts live outside the repository, in
 $MOJOLEARN_STEWARD_ROOT (default ~/mojolearn-evidence/apple-steward) on each
 Mac.
 """
@@ -185,9 +183,6 @@ ROOT = Path(os.environ.get("MOJOLEARN_STEWARD_ROOT",
 REPO = Path(os.environ.get("MOJOLEARN_STEWARD_REPO", Path.home() / "mojolearn"))
 TOOLS = Path(__file__).resolve().parent
 Q, WORK, DONE, PATCHES = ROOT / "queue", ROOT / "working", ROOT / "done", ROOT / "patches"
-#: BUILD ONCE, RUN MANY (tools/steward_build.py): built bindings keyed by
-#: their source-closure digest, and per-commit READY markers per lane.
-STORE = ROOT / "builds"
 #: DRAIN (a restart that never holds the queue): while this file exists the
 #: steward claims nothing new; once nothing of its own runs it writes DRAINED.
 #: `cloudmac.sh steward <mac> restart` and `do_amd_steward.sh update` touch
@@ -986,13 +981,6 @@ def _fetch(steward, commit, log):
              REPO, log, 600)
 
 
-def _store_helper(sub, wt, log, *extra, timeout=4 * 3600):
-    """tools/steward_build.py (THIS steward's copy) against worktree `wt`, in
-    the tree's pixi default environment; returns the exit status."""
-    return _run([_pixi(), "run", "-e", "default", "python", "-u", str(TOOLS / "steward_build.py"), sub,
-                 "--root", str(wt), "--store", str(STORE), *extra], wt, log, timeout)
-
-
 def process(req_path, steward, slot=0):
     req = json.loads(req_path.read_text())
     out = DONE / req["name"]
@@ -1025,43 +1013,47 @@ def process(req_path, steward, slot=0):
     if req.get("kind") == "speed":
         return speed(req, wt, out, log, verdict, finish)
     patch = Path(os.path.expanduser(req["sabotage"]))
-    cmd = ["sh", "tools/algos_lane_check.sh", ",".join(req["verify_lanes"]), "--sabotage", str(patch),
-           "--out", str(out / "check")]
-    if req.get("pass"):
-        cmd += ["--pass", str(req["pass"])]
-    # BUILD ONCE, RUN MANY: the bindings this tree's sources already built on
-    # this box (do-amd's prebuild, or an earlier request) are copied in, so the
-    # check finds them fresh; a lane check that knows the store also takes the
-    # restored stage's bindings from it and publishes what it builds clean.
+    # THE CORE VERIFY (2026-12-08): the old lane check tools/algos_lane_check.sh is deleted with the old Python
+    # verify (at 838ad63a2e). The core verify runs every lane of this device's column against the CPU column's
+    # references (tools/ops/core_verify_column.sh over the library tools/ops/capi_build.sh builds): clean must pass,
+    # sabotaged must fail, reversed must pass again.
+    target = "metal" if sys.platform == "darwin" else "gfx942"
     t0 = time.time()
-    seeded = _store_helper("seed", wt, log, timeout=1800)
-    verdict["store"] = {"seed_rc": seeded, "seed_s": round(time.time() - t0, 1),
-                        "seeded": _last_line(log, "SEEDED ")}
-    env = dict(os.environ, MOJOLEARN_LANE_CHECK_STORE=str(STORE))
-    t0 = time.time()
-    rc = _run(cmd, wt, log, 6 * 3600, env=env)
+
+    def column(step):
+        """(build rc, column rc) of this tree at `step`."""
+        b = _run(["bash", "tools/ops/capi_build.sh", "--target", target], wt, log, 6 * 3600)
+        if b:
+            return b, None
+        return 0, _run(["bash", "tools/ops/core_verify_column.sh", "--target", target, str(out / "check" / step)],
+                       wt, log, 6 * 3600)
+
+    b, c = column("clean")
+    if b or c:
+        verdict["check_wall_s"] = round(time.time() - t0, 1)
+        return finish("FAIL", f"clean: {'library build' if b else 'core verify column'} exited {b or c}")
+    if _run(["git", "apply", str(patch)], wt, log, 300):
+        return finish("FAIL", f"sabotage: git apply {patch} failed")
+    b, c = column("sabotaged")
+    rev = _run(["git", "apply", "-R", str(patch)], wt, log, 300)
+    if rev:
+        return finish("FAIL", f"sabotage: git apply -R {patch} failed (the worktree is left sabotaged)")
+    if b:
+        return finish("FAIL", f"sabotaged: library build exited {b}")
+    if not c:
+        return finish("FAIL", "sabotaged: the core verify column still passed (sabotage not seen)")
+    b, c = column("restored")
     verdict["check_wall_s"] = round(time.time() - t0, 1)
-    clean = not subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=wt,
-                               capture_output=True, text=True).stdout.strip()
-    if clean:     # an older lane check does not publish itself: what it built clean goes to the store
-        _store_helper("publish", wt, log, timeout=1800)
-    last = [line for line in log.read_text(errors="replace").splitlines() if line.startswith("RESULT:")]
-    verdict["check"] = last[-1] if last else "no RESULT line"
-    if rc == 0 and last and last[-1].startswith("RESULT: PASS"):
-        return finish("PASS")
-    return finish("FAIL", last[-1][len("RESULT: "):] if last else f"the lane check exited {rc}")
-
-
-def _last_line(log, prefix):
-    lines = [x for x in Path(log).read_text(errors="replace").splitlines() if x.startswith(prefix)]
-    return lines[-1][len(prefix):] if lines else None
+    if b or c:
+        return finish("FAIL", f"restored: {'library build' if b else 'core verify column'} exited {b or c}")
+    return finish("PASS")
 
 
 #: A process whose command line holds one of these is another Metal (or
 #: heavy CPU) job; a speed job never times beside one.
-FOREIGN = ("lm_segment", "algos_lane_check", "steward_build.py", "identity_break.py", "mac_slot.sh",
+FOREIGN = ("lm_segment", "core_verify_column.sh", "capi_build.sh", "mojolearn_capi verify", "mac_slot.sh",
            "apple_steward.py work",
-           "/mojo ", "mojo build", "mojo run", "verify_all", "bench_board")
+           "/mojo ", "mojo build", "mojo run", "bench_board")
 
 
 def _metal_busy():
@@ -1139,7 +1131,7 @@ def speed(req, wt, out, log, verdict, finish):
         with open(log, "a") as f:
             f.write(f"\n$ MOJOLEARN_GPU_ARCHS={benv.get('MOJOLEARN_GPU_ARCHS', '')} pixi run -e default sh {script}\n")
             f.flush()
-            # in the pixi default environment, as tools/algos_lane_check.sh builds
+            # in the pixi default environment
             rc, killed = _run_job([_pixi(), "run", "-e", "default", "sh", script], 3 * 3600, cwd=wt, env=benv,
                                   stdout=f, stderr=subprocess.STDOUT)
         timing["builds"].append({"script": script, "rc": rc, "wall_s": round(time.time() - t0, 3),
@@ -1182,47 +1174,6 @@ def _head_is_speed():
     return bool(heads) and _is_speed(heads[0].stem)
 
 
-def _build_state(commit, lanes):
-    """READY when every lane's bindings for this commit are in the store (or
-    the prebuild could not build them: NOBUILD, and the run builds and reports
-    itself), else None."""
-    c = STORE / "commits" / commit
-    if all((c / "lanes" / x).is_file() or (c / "nobuild" / x).is_file() for x in lanes):
-        return "READY"
-    return None
-
-
-def _build_worktree(steward):
-    return Path.home() / "mojolearn-wt" / f"steward-{steward}-build"
-
-
-def _prebuild(steward, commit, lanes):
-    """THE ONE BUILD for (commit, lanes) on this box, in its own worktree that
-    no sabotage ever touches; marks each lane READY or NOBUILD in the store.
-    Any failure here marks the lanes NOBUILD: their runs then build as before
-    and report the real error, so a broken prebuild never decides a verdict."""
-    cdir = STORE / "commits" / commit
-    cdir.mkdir(parents=True, exist_ok=True)
-    log = cdir / "steward-prebuild.log"
-    wt = _build_worktree(steward)
-    t0 = time.time()
-    try:
-        _fetch(steward, commit, log)
-        if wt.exists():
-            rc = _run(["git", "checkout", "-q", "--detach", "-f", commit], wt, log, 300)
-        else:
-            rc = _run(["git", "worktree", "add", "-q", "--detach", str(wt), commit], REPO, log, 900)
-        if not rc:
-            rc = _store_helper("build", wt, log, "--commit", commit, "--lanes", ",".join(sorted(lanes)))
-    except Exception as exc:          # noqa: BLE001 - recorded, the runs build themselves
-        rc = f"steward error {exc!r}"
-    for lane in lanes:
-        if not ((cdir / "lanes" / lane).is_file() or (cdir / "nobuild" / lane).is_file()):
-            (cdir / "nobuild").mkdir(exist_ok=True)
-            (cdir / "nobuild" / lane).write_text(f"the prebuild ended ({rc}) without building it; see {log}\n")
-    print(f"prebuild {commit[:10]} {','.join(sorted(lanes))}: done in {time.time() - t0:.0f}s (rc {rc})", flush=True)
-
-
 def _claim_one(p, steward):
     dst = WORK / f"{p.stem}.{steward}.json"
     try:
@@ -1233,22 +1184,15 @@ def _claim_one(p, steward):
 
 
 def _work_parallel(a):
-    """do-amd: BUILD ONCE, RUN MANY. One builder thread builds each distinct
-    (commit, lanes) once into the store (tools/steward_build.py); up to
-    AMD_PARALLEL identity slots run requests whose builds are done, oldest
-    first, so a build never holds a slot or the FIFO: a request whose build
-    is running waits while later requests with finished builds run. Requests
-    at one commit share one build. A speed job at the head of the queue waits
-    for every slot and the builder to finish and runs alone."""
+    """do-amd: up to AMD_PARALLEL identity slots run requests oldest first,
+    each in its own worktree building its own column library. A speed job at
+    the head of the queue waits for every slot to finish and runs alone."""
     import threading
     running = {}                         # slot -> thread
-    builder = {"t": None, "key": None}
 
     def reap():
         for n in [n for n, t in running.items() if not t.is_alive()]:
             del running[n]
-        if builder["t"] is not None and not builder["t"].is_alive():
-            builder["t"], builder["key"] = None, None
 
     def one(req, n):
         try:
@@ -1258,17 +1202,13 @@ def _work_parallel(a):
             if req.exists():
                 req.rename(Q / f"{req.name.split('.')[0]}.json")
 
-    last_prune = 0.0
     while True:
         reap()
-        if _draining(idle=not running and builder["t"] is None):
+        if _draining(idle=not running):
             time.sleep(5)
             continue
-        if time.time() - last_prune > 3600 and builder["t"] is None:
-            subprocess.run([sys.executable, str(TOOLS / "steward_build.py"), "prune", "--store", str(STORE)])
-            last_prune = time.time()
         if _head_is_speed():
-            if running or builder["t"] is not None:   # nothing new starts; the speed job waits for the box
+            if running:                  # nothing new starts; the speed job waits for the box
                 time.sleep(10)
                 continue
             req = _claim(a.steward)
@@ -1281,46 +1221,23 @@ def _work_parallel(a):
                     time.sleep(60)
             continue
         free = [n for n in range(max(1, AMD_PARALLEL)) if n not in running]
-        want = {}                        # commit -> lanes still to build, oldest request first
         started = False
         for p in sorted(Q.glob("[0-9]*.json")):
-            if _is_speed(p.stem):
+            if _is_speed(p.stem) or not free:
                 break                    # FIFO: nothing passes a speed job
-            try:
-                req = json.loads(p.read_text())
-            except (OSError, ValueError):
-                continue
-            lanes = req.get("verify_lanes") or []
-            if _build_state(req["commit"], lanes) == "READY":
-                if not free:
-                    continue
-                got = _claim_one(p, a.steward)
-                if got:
-                    n = free.pop(0)
-                    t = threading.Thread(target=one, args=(got, n), daemon=True)
-                    running[n] = t
-                    t.start()
-                    started = True
-                    print(f"{got.stem}: started in slot {n} ({len(running)} running; build shared from the store)",
-                          flush=True)
-                continue
-            key = builder["key"]
-            if key and key[0] == req["commit"] and set(lanes) <= key[1]:
-                continue                 # its build is running now
-            want.setdefault(req["commit"], set()).update(lanes)
-        if builder["t"] is None and want:
-            commit, lanes = next(iter(want.items()))
-            builder["key"] = (commit, set(lanes))
-            builder["t"] = threading.Thread(target=_prebuild, args=(a.steward, commit, sorted(lanes)), daemon=True)
-            builder["t"].start()
-            print(f"prebuild {commit[:10]} {','.join(sorted(lanes))}: started ({len(running)} slots running)",
-                  flush=True)
-            started = True
+            got = _claim_one(p, a.steward)
+            if got:
+                n = free.pop(0)
+                t = threading.Thread(target=one, args=(got, n), daemon=True)
+                running[n] = t
+                t.start()
+                started = True
+                print(f"{got.stem}: started in slot {n} ({len(running)} running)", flush=True)
         if started:
             continue
-        if a.once and not running and builder["t"] is None and not any(Q.glob("[0-9]*.json")):
+        if a.once and not running and not any(Q.glob("[0-9]*.json")):
             return
-        time.sleep(5 if (running or builder["t"] is not None) else 30)
+        time.sleep(5 if running else 30)
 
 
 def _recover_stranded(steward):
@@ -1354,15 +1271,11 @@ def work(a):
     _recover_stranded(a.steward)
     if a.steward in AMD_STEWARDS and AMD_PARALLEL > 1:
         return _work_parallel(a)
-    last_prune = 0.0
     speed_wait = 0.0      # until then a busy Mac works the identity requests behind a speed job
     while True:
         if _draining(idle=True):     # one request at a time: between requests nothing runs
             time.sleep(5)
             continue
-        if time.time() - last_prune > 3600:
-            subprocess.run([sys.executable, str(TOOLS / "steward_build.py"), "prune", "--store", str(STORE)])
-            last_prune = time.time()
         req = _claim(a.steward, skip_speed=time.time() < speed_wait)
         if req:
             try:
@@ -1393,14 +1306,15 @@ def main(argv=None):
     s.add_argument("--kind", choices=("identity", "speed"), default="identity",
                    help="identity (one Mac per generation + do-amd; one Apple PASS + do-amd PASS gates) "
                         "or speed (--target)")
-    s.add_argument("--verify-lanes", help="identity: comma separated identity lanes")
-    s.add_argument("--sabotage", help="identity: a SOURCE patch that must make the check DISAGREE")
+    s.add_argument("--verify-lanes", help="identity: comma separated lane names (the request's label; the core "
+                                          "verify runs every lane)")
+    s.add_argument("--sabotage", help="identity: a SOURCE patch that must make the core verify column FAIL")
     s.add_argument("--no-coalesce", action="store_true",
                    help="identity: queue beside this lane's queued request instead of merging into it; "
                         "speed: queue even when the same speed job is already queued or running there")
     s.add_argument("--pass", dest="pass_no", type=int, choices=(1, 2), default=2,
-                   help="identity: the lane check's --pass (default 2: the steward is a pass-2 step, so every "
-                        "fragment needs its .checks with a sabotage patch per driver)")
+                   help="identity: recorded on the request only (the old lane check's --pass; the core verify "
+                        "has no passes)")
     s.add_argument("--builds", help="speed: comma separated bindings/build_*.sh, run before the timing")
     s.add_argument("--cmd", help="speed: the timing command, run in the worktree at the commit (sh -c)")
     s.add_argument("--mode", choices=("identical", "fast"), help="speed: MOJOLEARN_NUMERIC_MODE for builds and cmd")

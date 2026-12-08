@@ -3,6 +3,7 @@ classdef GaussianNB < mojolearn.Model
 %
 %   m = mojolearn.GaussianNB(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     priors: Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data (list|None, default null).

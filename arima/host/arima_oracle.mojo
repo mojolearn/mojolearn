@@ -128,7 +128,8 @@ regressors moves through the exog arithmetic itself, in the fit and in the
 forecast, and a model without them does not see it.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on the three ARIMA lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
+lanes are at 838ad63a2e) on the three ARIMA lanes is the measurement.
 """
 from std.math import inf, isfinite, isinf, isnan
 from std.memory import bitcast

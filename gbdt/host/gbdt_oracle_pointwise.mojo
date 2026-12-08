@@ -25,7 +25,7 @@ prelude (`gbdt_oracle_ctr.mojo`), the grouped pointwise fit's noise
 magnitude and feature sample, and the ordered oracle's single-fold
 structure search.
 
-THE CONFIGURATION THIS COVERS, by name (tools/identity_break.py
+THE CONFIGURATION THIS COVERS, by name (the old tools/identity_break.py at 838ad63a2e,
 `gbdt-pointwise-l2-bayesian-eval`, `gbdt-pointwise-arms`,
 `gbdt-pointwise-rest`): SymmetricTree, `use_pointwise_searcher=True`, a
 one-output loss (Logloss, RMSE, CrossEntropy and the pointwise losses),
@@ -83,7 +83,7 @@ THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1`
 regularizer, so every leaf of every tree moves.
 
 The restatement is a prediction until measured. The four-column diff of
-tools/identity_break.py on those lanes is the measurement.
+the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 838ad63a2e) on those lanes is the measurement.
 """
 from gbdt.data.permutation import TRandom
 from gbdt.methods.random_score_bodies import score_model_length_mult

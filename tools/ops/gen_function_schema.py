@@ -3206,17 +3206,17 @@ def signature_problems(gen, functions):
             if commands is None:
                 commands = _cli_words()
             if commands is None:
-                problems.append("%s: python %r: no bindings/mojolearn/*.py to read the command from" % (
-                    f["_path"], f["python"]))
+                problems.append("%s: python %r: no CLI_COMMANDS in %s to read the command from" % (
+                    f["_path"], f["python"], CLI_TEMPLATE.relative_to(REPO)))
                 continue
             parsers, flags = commands
             for word in cli.group(1).split():
                 if word not in parsers:
-                    problems.append("%s: python %r: no add_parser(%r) in bindings/mojolearn" % (
-                        f["_path"], f["python"], word))
+                    problems.append("%s: python %r: no command %r in the shipped adapter's CLI_COMMANDS (%s)" % (
+                        f["_path"], f["python"], word, CLI_TEMPLATE.relative_to(REPO)))
             if cli.group(2) and cli.group(2).strip() not in flags:
-                problems.append("%s: python %r: no add_argument(%r) in bindings/mojolearn" % (
-                    f["_path"], f["python"], cli.group(2).strip()))
+                problems.append("%s: python %r: no flag %r in the shipped adapter's CLI_SELECTORS (%s)" % (
+                    f["_path"], f["python"], cli.group(2).strip(), CLI_TEMPLATE.relative_to(REPO)))
             continue
         found = PYTHON_FILE_RE.match(f["python"])
         if not found:
@@ -3345,17 +3345,31 @@ def signature_problems(gen, functions):
     return problems
 
 
+#: lane verify-in-core round 2: the SHIPPED adapter's command line, read from its template (the generated
+#: python_capi/mojolearn_capi/__main__.py is written from these): the old package's argparse (bindings/mojolearn/
+#: __main__.py, _verify*.py) is deleted with the old Python verify
+CLI_TEMPLATE = REPO / "tools" / "ops" / "adapter_templates" / "python_template.py"
+
+
 def _cli_words():
-    """genfix3: (subcommand words, flags) of the old package's command line: every `add_parser("<word>"` and every
-    first `add_argument("--<flag>"` of bindings/mojolearn/*.py (None: no such files)."""
-    files = sorted((REPO / "bindings" / "mojolearn").glob("*.py"))
-    if not files:
+    """(subcommand words, flags) of the shipped Python adapter's command line (`python -m mojolearn ...`): the words of
+    the template's CLI_COMMANDS (each command's words, "conformance export" both) and `verify`, and the flags of its
+    CLI_SELECTORS, CLI_PROFILE_SWITCHES and `--coverage`, read as literals from the template's source (never imported:
+    it imports the adapter plan); None when the template has none."""
+    if not CLI_TEMPLATE.exists():
         return None
-    parsers, flags = set(), set()
-    for path in files:
-        text = path.read_text()
-        parsers.update(re.findall(r"add_parser\(\s*['\"]([a-z][a-z0-9-]*)['\"]", text))
-        flags.update(re.findall(r"add_argument\(\s*['\"](--[a-z][a-z0-9-]*)['\"]", text))
+    tree = ast.parse(CLI_TEMPLATE.read_text())
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) \
+                and node.targets[0].id in ("CLI_COMMANDS", "CLI_SELECTORS", "CLI_PROFILE_SWITCHES"):
+            found[node.targets[0].id] = ast.literal_eval(node.value)
+    if "CLI_COMMANDS" not in found:
+        return None
+    parsers = {"verify"}
+    for command, _path in found["CLI_COMMANDS"]:
+        parsers.update(command.split())
+    flags = {"--coverage"} | {s[0] for s in found.get("CLI_SELECTORS", ())} | set(found.get("CLI_PROFILE_SWITCHES", ()))
     return parsers, flags
 
 

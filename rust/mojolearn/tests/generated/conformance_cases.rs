@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 78453080586769821;
+pub const SCHEMA_HASH: i64 = 1093449585099977346;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -9806,6 +9806,18 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: None,
         twice: true,
         cases: &[],
+    },
+    FunctionCase {
+        path: "models.safetensors.widen_f16",
+        skip: None,
+        unknown_keyword: "TypeError: widen_f16() got an unexpected keyword argument 'bogus'",
+        required_arrays: 1,
+        owes_case: false,
+        refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
+        twice: true,
+        cases: &[
+            FnCase { source: "bindings/causal_checkpoint_door.mojo:721-724 at 838ad63a2e (checkpoint_widen_f16: storage that is not two-byte float16 or uint16 is refused; a float32 array here)", values: &[], arrays: &[FnArray { key: "bits", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: widen_f16 requires little-endian float16 or uint16 bit storage") },
+        ],
     },
     FunctionCase {
         path: "woe_binning",

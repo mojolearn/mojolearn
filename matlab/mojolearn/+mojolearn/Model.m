@@ -478,6 +478,9 @@ classdef Model < handle
             [h, f] = mojolearn.internal.mojolearn_mex('model_load', mojolearn.Model.file_bytes(src), estimator, ...
                                                       device);
             m = mojolearn.Model.adopt(h, f, estimator, true, cell(2, 0));  % (its labels are the core's: ABI 14)
+            % ABI 15 (header: "an adapter reads them once after the load"): the load's warnings (a .npy header's
+            % invalid escape: DeprecationWarning), raised once, as Python raises them at load
+            m.warn_notices();
         end
 
         function t = model_format(src)
@@ -1306,6 +1309,10 @@ classdef Model < handle
             end
             if isa(X, 'datetime')
                 X = struct('ml_datetime_ns', mojolearn.Model.nanoseconds(X));
+            elseif isa(X, 'table') && isfield(mi, 'x_table')
+                % lane forms-c: THE TABLE X, for a method whose X may be a table (the plan's x_table); any other
+                % method's X refuses a table in the gateway's words
+                X = mojolearn.Model.table_in(X);
             end
             if ndims(X) == 4 && ~(isfield(c.inputs, 'x4') && bitand(inputs, c.inputs.x4))
                 % lane forms-b round 2 (MOJOLEARN_INPUT_X4): only a method of images takes an n x c x h x w X (the
@@ -1365,14 +1372,46 @@ classdef Model < handle
 
         function v = array_value(v)
             % One function array in the form the gateway reads (a string array as a cell of texts, a categorical as
-            % its texts, a datetime as int64 nanoseconds).
+            % its texts, a datetime as int64 nanoseconds; lane forms-c: a table as THE TABLE X, taken by the core as
+            % a fit's eval_set X and refused in words as any other array).
             if isa(v, 'categorical')
                 v = cellstr(v);
             elseif mojolearn.Model.is_string(v)
                 v = cellstr(v);
             elseif isa(v, 'datetime')
                 v = struct('ml_datetime_ns', mojolearn.Model.nanoseconds(v));
+            elseif isa(v, 'table')
+                v = mojolearn.Model.table_in(v);
             end
+        end
+
+        function t = table_in(T)
+            % lane forms-c: THE TABLE X (capi/mojolearn_core.h "A TABLE X"): a MATLAB table as the struct the gateway
+            % lays out as ONE mojolearn_table of column pieces (mojolearn_mex.c `ml_table_of`). Each variable goes as
+            % MATLAB holds it: numeric and logical variables (any width) as numbers, lent by pointer; a cell variable
+            % (cellstr) as text cells; a string variable as a cellstr with [] where it is <missing> (the gateway's
+            % NONE); a categorical variable as its codes (uint32, counting from 1, 0 for <undefined>: the
+            % gateway's MOJOLEARN_COLUMN_ONE_BASED) and its categories in code order. Nothing is encoded, sorted or
+            % parsed here: the core keys the categories (GradientBoosting's cat_features). LIFETIME: the struct holds
+            % the variables' arrays, so they stay alive until the gateway's call returns.
+            n = width(T);
+            vars = cell(1, n);
+            cats = cell(1, n);
+            for j = 1:n  % driver-loop: over the table's variables
+                v = T.(j);
+                if isa(v, 'categorical')
+                    cats{j} = categories(v);
+                    % MATLAB's own codes (double: <undefined> is NaN, which uint32 makes 0); one conversion by MATLAB
+                    v = uint32(double(v));
+                elseif mojolearn.Model.is_string(v)
+                    missing = ismissing(v);
+                    v(missing) = "";
+                    v = cellstr(v);
+                    v(missing) = {[]};
+                end
+                vars{j} = v;
+            end
+            t = struct('mojolearn_table', true, 'rows', height(T), 'vars', {vars}, 'categories', {cats});
         end
 
         function v = rich_array(v, dtypes)
@@ -1514,11 +1553,14 @@ classdef Model < handle
 
         function warn(texts, cats)
             % The core's warnings, raised as MATLAB warnings with their Python warning class
-            % (mojolearn:UserWarning, mojolearn:RuntimeWarning, mojolearn:UndefinedMetricWarning).
-            words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning'};
+            % (mojolearn:UserWarning, mojolearn:RuntimeWarning, mojolearn:UndefinedMetricWarning,
+            % mojolearn:DataConversionWarning, mojolearn:DeprecationWarning, mojolearn:ComplexWarning,
+            % mojolearn:NumericProfileSpeedWarning: capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 7).
+            words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', ...
+                     'DeprecationWarning', 'ComplexWarning', 'NumericProfileSpeedWarning'};
             for k = 1:numel(texts)
                 word = 'Warning';
-                if cats(k) >= 1 && cats(k) <= 3
+                if cats(k) >= 1 && cats(k) <= numel(words)
                     word = words{cats(k)};
                 end
                 warning(['mojolearn:' word], '%s', texts{k});
@@ -1959,6 +2001,8 @@ classdef Model < handle
                 X = unicode2native(char(X), 'UTF-8');
             elseif strcmp(r.x_dtype, 'I64') && ~isempty(X)
                 X = int64(X(:).');
+            elseif isa(X, 'table') && isfield(mi, 'x_table')
+                X = mojolearn.Model.table_in(X);  % (lane forms-c: a fit given eval_set keeps a table X)
             end
             held_owner = [];   % adapters4 (genfix4 G4-2): the model whose held arrays a "held_by" array passes
             owner_flag = [];   % per held_idx entry: true for the owner's array, false for this model's

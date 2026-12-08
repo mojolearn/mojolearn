@@ -34,7 +34,8 @@
 #                                                      --no-persist refuses unless MOJOLEARN_ALLOW_UNPERSISTED=1.
 #                                                      --env K=V (repeatable; K upper case, V plain characters) sets
 #                                                      an environment variable for the persisted job, e.g. the
-#                                                      lane scope tools/reference_refresh.sh passes (SCOPE=all).
+#                                                      lane scope the old tools/reference_refresh.sh passed
+#                                                      (SCOPE=all; deleted, at 838ad63a2e).
 #   tools/nvidia_central.sh stock                      READ-ONLY: is one of NVC_GPUS in stock on RunPod now (exit 0/3)
 #   tools/nvidia_central.sh queue                      every pod's queued/running jobs, last finished, slots, lease
 #   tools/nvidia_central.sh status [<id>]              no id: pods, lanes, queues; id: that job

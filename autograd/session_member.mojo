@@ -90,6 +90,7 @@ from autograd.autograd_program_control_run import control_state_view
 from autograd.program_control import control_prepare, control_run
 from autograd.program_control_grad import control_vjp_prepare, control_vjp_forward, control_vjp_finish, control_vjp_abort
 from autograd.program_optimize import program_optimize
+from autograd.program_device_execution import program_device_execute  # lane forms-c: a run on the caller's device arrays
 from autograd.program_tools import program_op_name
 from autograd.program_save import program_save_verified
 from autograd.program_training_checkpoint import program_training_save, program_training_load
@@ -1603,13 +1604,71 @@ def _json_f32(doc: JsonDoc, root: Int, key: String, name: String) raises -> Floa
 # ---------------------------------------------------------------- the Program's methods
 
 
+def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays, first: Int, count: Int,
+                        prepared: Bool) raises:
+    """Lane forms-c (ABI 15; capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE): a Program's run on device arrays the
+    CALLER owns (the old door's device route of ImportedProgram.run_torch, bindings/autograd_torch_program_pyapi_door.mojo
+    and bindings/autograd_device_provider_pyapi_unpack.mojo, over the same body autograd/program_device_execution.mojo
+    `program_device_execute`): the block holds the program's inputs, then one device array per program output (4-byte
+    words in C order: float32, or int32 for an integer output) that the core writes. Inputs are read device to device
+    into the program's input slots, outputs copied device to device into the caller's arrays; nothing crosses the
+    host. Borrowed for the call: the caller finished its writes to the inputs before it (the adapter synchronizes its
+    framework's stream) and the outputs are written when it returns (the core synchronizes its own queue). Every array
+    on this library's device (`SessionArrays.device_input` refuses any other in words); no optimize, dynamic shapes or
+    profile (the old device route took none). Once per call: driver loops over the program's inputs and outputs."""
+    if prepared:
+        raise Error("TypeError: a run on device arrays takes no optimize, dynamic shapes or profile; pass host arrays "
+                    + "for those")
+    var n_in = p.n_in
+    var n_out = len(p.out_shapes)
+    if count != n_in + n_out:
+        raise Error("ValueError: a run on device arrays takes the program's " + String(n_in) + " input arrays, then one "
+                    + "device array per output (" + String(n_out) + "), got " + String(count))
+    var srcs = List[CastIn](capacity=n_in)
+    var shapes = List[ShapeN](capacity=n_in)
+    for k in range(n_in):  # driver-loop: over the program's declared inputs (descriptors only)
+        if not arrays.device(first + k):
+            raise Error("ValueError: the inputs use different devices: input " + String(k) + " is a host array among "
+                        + "device arrays; give every input on the same device")
+        var made = arrays.device_input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS)
+        srcs.append(made[0])
+        shapes.append(made[1])
+    var counts = List[Int](capacity=n_out)
+    var addresses = List[Int](capacity=n_out)
+    var texts = List[String](capacity=n_out)
+    for k in range(n_out):  # driver-loop: over the program's declared outputs (descriptors only)
+        var what = "program output " + String(k)
+        if not arrays.device(first + n_in + k):
+            raise Error("ValueError: " + what + " must be a device array on the inputs' device (a run on device arrays "
+                        + "writes its outputs there)")
+        var made = arrays.device_input(first + n_in + k, what, False)
+        if made[0].itemsize != 4 or not made[0].is_c_order():
+            raise Error("TypeError: " + what + " must hold 4-byte elements (float32, or int32 for an integer output) "
+                        + "in C order")
+        counts.append(made[1].count())
+        addresses.append(made[0].addr)
+        texts.append(shape_text(made[1]))
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        # (unreached: `device_input` refuses every device array in the CPU library)
+        raise Error("TypeError: the CPU library reads host arrays only")
+    else:
+        program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, addresses, texts)
+
+
 def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, pid: Int, arrays: SessionArrays, first: Int,
     count: Int, dynamic: Bool, optimize: Bool, profile: Bool, variable_rank: Bool, mut sink: SessionSink,
 ) raises:
     """`ops_program_execute_py` (bindings/autograd_program_pyapi_door.mojo:372): the fixed-shape route
     (`_program_run_fixed`: the outputs written into the caller's dsts when it sized them, else RESULT fields
-    `output0` ...) or the prepared route (dynamic shapes, optimize, profile)."""
+    `output0` ...) or the prepared route (dynamic shapes, optimize, profile). Lane forms-c: a block of the caller's
+    device arrays is the DEVICE route (`_program_device_run`; two bit tests per call: the first array's word and the
+    last one's, which is a device output in every device run, so a host input among device arrays meets the device
+    route's words)."""
+    if count > 0 and (arrays.device(first) or arrays.device(first + count - 1)):
+        _program_device_run(s[].programs[s[]._program_index(pid)], sid, pid, arrays, first, count,
+                            dynamic or optimize or profile)
+        return
     if not profile and not optimize and not dynamic:
         var pi = s[]._program_index(pid)
         if s[].tape.is_recording():

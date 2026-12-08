@@ -205,6 +205,13 @@ def test_round2_split_ends():
     assert '{"members", "", false, 0, "offsets", 0, 2}' in text
 
 
+def test_x_table_reads_the_plan_key():
+    # lane forms-c: a method whose plan says x_table documents the Table X; an X of a stated element type does not
+    assert "X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE)" in header(
+        estimator([fit()]))
+    assert "X may be a mojolearn::Table" not in header(estimator([fit(x_dtype="I64")]))
+
+
 def test_round2_method_keys():
     m = fit(x_rank4=True, fit_keywords_of="estimator", exog_rows={"series_from": "y"})
     text = header(estimator([m]))

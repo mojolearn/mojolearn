@@ -827,11 +827,8 @@ def parse(argv):
     ap.add_argument("--pack-here", action="store_true", help=argparse.SUPPRESS)   # candidate-pack.yml's runner
     ap.add_argument("--no-apple", action="store_true", help="do not build the Apple wheel on GitHub's free standard "
                     "macOS runners (an A set builds it by default, beside the Linux legs: APPLE_STEPS)")
-    g = ap.add_mutually_exclusive_group()
-    g.add_argument("--census", dest="census", action="store_true", default=None, help="the verify smoke takes "
-                   "the frames census even when nothing it reads changed (tools/ops/verify_smoke_dispatch.py)")
-    g.add_argument("--no-census", dest="census", action="store_false", help="the verify smoke skips the frames "
-                   "census (default: it runs when bindings/mojolearn or the census's files changed)")
+    # (lane verify-in-core, 2026-12-08: --census / --no-census, the verify smoke's frames census, are gone with the
+    # census, tools/ops/python_frames_census.py, deleted with the old verify)
     return ap.parse_args(argv)
 
 
@@ -1042,8 +1039,7 @@ def main(argv=None, release=None):
         try:
             sys.path.insert(0, str(ROOT / "tools" / "ops"))
             import verify_smoke_dispatch
-            verify_smoke_dispatch.dispatch(final, a.ref or cand.get("tooling_ref") or "", a.commit,
-                                           census=getattr(a, "census", None))
+            verify_smoke_dispatch.dispatch(final, a.ref or cand.get("tooling_ref") or "", a.commit)
         except (Exception, SystemExit) as exc:
             print(f"VERIFY-SMOKE not started ({exc}); by hand: python3 tools/ops/verify_smoke_dispatch.py "
                   f"--wheel-dir {final} --ref <pushed branch holding verify-smoke.yml>")
@@ -1087,7 +1083,8 @@ def main(argv=None, release=None):
 def record_in_advance(a, release, release_reuse, work, src, state, version):
     """--record DEVICE: the release's own step(s) for that device (RECORD_STEPS) on this finished build's wheels, with
     --identity-on-wheels, under this build's state (its pinned commit, its reuse plan and family decision). What they
-    record is kept in the advance store (tools/release_content_key.py) under the content key of the wheels; the
+    record is kept in the release's advance store (Release.advance_store(); its old keeper tools/release_content_key.py
+    is deleted, at 838ad63a2e) under the content key of the wheels; the
     release recomputes the key on its own wheels and takes the record when it matches, wherever and whenever it was
     made. The build's freeze-only members (version, commit, metadata) are not in the key."""
     steps = list(RECORD_STEPS[a.record])

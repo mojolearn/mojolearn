@@ -8,13 +8,9 @@ runtime edits.
 import hashlib
 import io
 import json
-from contextlib import redirect_stdout
-from pathlib import Path
-import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
-import generated_wheel_members
 import merged_bindings
 import release_evidence as evidence
 import release_gate_reuse as reuse
@@ -24,14 +20,9 @@ SCHEMA = 'mojolearn.release.incremental-gate.v1'
 #: forest input-admission path (bindings/merged_groups.json; _mojolearn_native_tokenizer_host.so at 0.8.65).
 HOST = 'mojolearn/host/' + merged_bindings.member_file('host', '_mojolearn_tokenizer_host')
 # (VERIFIER, the wheel member mojolearn/_verify_distributed.py, is gone: the distributed verifier is a multi-GPU tool
-# since 2026-11-26, tools/multi_gpu/verify_distributed.py, qualified by its tree bytes and never a wheel member.)
-#: The two fixture members and their sources, from the one generated-member table.
-FIXTURE_FILES = {member: generated_wheel_members.source_path(member)
-                 for member in ('mojolearn/_identity_break.py', 'mojolearn/_identity_lane_neighbors.py')}
-FIXTURE_ARMS = {
-    'coverage-precise-x_neighbors-p2m_transpose_i': 'knn-clf/base',
-    'coverage-precise-x_neighbors-p2m_const_cols': 'x-neighbors-nearest-centroid/base',
-}
+# since 2026-11-26, the old tools/multi_gpu/verify_distributed.py, deleted at 838ad63a2e; never a wheel member.)
+# (FIXTURE_FILES / FIXTURE_ARMS, the old verify's two wheel fixture members and their sabotage arms, are gone with
+# the old Python verify; verifier_update refuses.)
 
 
 def require(ok, message):
@@ -132,47 +123,14 @@ def retained_host_groups(before, after):
 
 
 def verifier_update(reference):
-    """Admit only the two exercised fixture repairs; never native changes."""
-    import coverage_sabotage
+    """Refused: the verifier fixture repack admitted two repairs of the old Python verify's wheel fixtures
+    (mojolearn/_identity_break.py, mojolearn/_identity_lane_neighbors.py) by re-running their sabotage proofs with
+    tools/coverage_sabotage.py; those members and that checker are deleted with the old Python verify (at
+    838ad63a2e), so no such update can be qualified. Fails closed."""
     update = reuse.read(reference)
     require(update.get('schema') == 'mojolearn.release.verifier-fixture-update.v1',
             'unknown verifier update')
-    require(set(update['files']) == set(FIXTURE_FILES)
-            and set(update['proofs']) == set(FIXTURE_ARMS), 'verifier update coverage differs')
-    qualified = {}
-    for name, source in FIXTURE_FILES.items():
-        reuse.checked_ref(update['files'][name])
-        qualified[name] = update['files'][name]['sha256']
-    for arm, cell in FIXTURE_ARMS.items():
-        proof = update['proofs'][arm]
-        snapshot = reuse.read(proof['source'])
-        require(all(snapshot[source] == qualified[name] for name, source in FIXTURE_FILES.items()),
-                'fault proof used different verifier bytes')
-        # The original checker reads ordinary files. Materialize its inputs
-        # through the evidence resolver so the same proof works in the private
-        # publication bundle without rewriting historical paths or records.
-        with tempfile.TemporaryDirectory(prefix='release-fixture-proof-') as directory:
-            paths = []
-            for key in ('clean', 'sabotaged', 'restored', 'review'):
-                path = Path(directory) / (key + '.json')
-                path.write_bytes(evidence.read_bytes(reuse.checked_ref(proof[key])))
-                paths.append(path)
-            # This validator also runs inside JSON-producing publication CLIs.
-            # The checker is a human-facing CLI; retain its diagnostic text on
-            # failure without corrupting the caller's machine-readable stdout.
-            diagnostic = io.StringIO()
-            with redirect_stdout(diagnostic):
-                failures = coverage_sabotage.check(coverage_sabotage.arms()[arm], *paths,
-                                                   batch_bindings=proof['batch_bindings'])
-        require(not failures, 'verifier fault proof failed: ' + diagnostic.getvalue())
-        previous, clean = reuse.read(proof['previous_clean']), reuse.read(proof['clean'])
-        require(previous['cells'][cell]['hashes'] == clean['cells'][cell]['hashes'],
-                'fixture repair changed reference outputs')
-    apple = reuse.read(update['apple'])
-    require(apple.get('complete') is True and set(apple['cells']) == set(FIXTURE_ARMS.values())
-            and all(c['verdict'] == 'STABLE' and not c.get('oracle_errors')
-                    for c in apple['cells'].values()), 'changed Apple fixtures did not pass')
-    return qualified
+    require(False, 'verifier fixture updates belonged to the old Python verify (deleted); none can be qualified')
 
 
 def fixture_repack(document, identity):
@@ -244,6 +202,7 @@ def validate(document, identity):
                     and r['completed'] == r['expected'] and r['failed'] == r['skipped'] == 0
                     for r in producer['coverage']), 'new verifier coverage incomplete')
     require(capture['status'] == 'NUMERICS_AND_PLACEMENT_PASS'
+            and boundary.get('verifier_sha256') is not None
             and capture['source'].get('tool_sha256', {}).get('verify_distributed.py') == boundary['verifier_sha256'],
             'new verifier bytes were not qualified')
     qualified = {name: r['after_sha256'] for name, r in retained.items()}

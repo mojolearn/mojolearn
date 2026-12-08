@@ -3,6 +3,7 @@ classdef Mamba3Block < mojolearn.Model
 %
 %   m = mojolearn.Mamba3Block(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     weights: The weights (block_norm.weight, in_proj.weight, dt_bias, B_norm.weight, C_norm.weight, B_bias, C_bias, D, out_proj.weight), float32; d_model (a multiple of 32) is read from block_norm.weight (dict, required).
