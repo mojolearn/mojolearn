@@ -1855,6 +1855,274 @@ done:
     return lean_io_result_mk_ok(answer);
 }
 
+/* ---- THE RICH CALL (lane lean4b; the neural surface's typed admissions, C54 / C55 / C59) ------------------------ */
+
+/* the output kinds of a rich call, as the generated wrappers number them (lean_template.py RICH_KIND_CODES): the word
+ * of an output is kind | (conditional << 4) | (text form << 5), text form 1 utf8 / json, 2 bool */
+enum { RK_DATA = 0, RK_TENSOR, RK_TENSORS, RK_STATE, RK_INT, RK_SCALAR, RK_SELF, RK_NONE };
+
+/* a RESULT field the core answers as bytes, in its text form: utf8 / json a Lean String (its trailing NULs left out),
+ * bool the same bytes as a bool NDArray. Takes ownership of v. */
+static lean_object *ml_text_form(lean_object *v, int form) {
+    if (form == 0 || v == NULL || lean_is_scalar(v)) return v;
+    if (lean_obj_tag(v) == V_ARRAY) {
+        lean_object *nd = lean_ctor_get(v, 0);
+        ml_nd a;
+        if (ml_nd_read(nd, &a, "output") != NULL || a.sparse || a.esize != 1) return v;
+        if (form == 2) {
+            if (lean_is_exclusive(v) && lean_is_exclusive(nd)) lean_ctor_set_uint8(nd, 2 * sizeof(void *), 12);
+            return v;
+        }
+        size_t n = (size_t)a.nbytes;
+        while (n > 0 && ((const char *)a.data)[n - 1] == '\0') n--;
+        lean_object *s = lean_mk_string_from_bytes((const char *)a.data, n);
+        lean_dec(v);
+        return ml_v_obj(V_TEXT, s);
+    }
+    if (lean_obj_tag(v) == V_TEXTS && form == 1) {
+        lean_object *a = lean_ctor_get(v, 0);
+        lean_object *s = lean_mk_string("");
+        for (size_t j = 0; j < lean_array_size(a); j++) {
+            lean_object *t = lean_array_get_core(a, j);
+            lean_inc(t);
+            s = lean_string_append(s, t);
+            lean_dec(t);
+        }
+        lean_dec(v);
+        return ml_v_obj(V_TEXT, s);
+    }
+    return v;
+}
+
+/* ONE RICH CALL of a generated slot: X (xform 0: as any method's; 1: bytes as given, a u8 NDArray; 2: int64 ids as
+ * given; 3 / 4: RAGGED, the items `xitems` (u8 / int64) laid out back to back as X, their lengths as y: the one
+ * packing copy), y, sample_weight, the keywords by name, the ARRAY BLOCK (key, NDArray) in the declared order (the
+ * generated wrapper puts the model's kept arrays where a "held" array is declared), and the outputs `outs` (name, kind
+ * word): a dst of one int64 for a tensor / int, of two (family, handle) for a state, a RESULT field for data /
+ * tensors, `*value` for a scalar. One output answers itself; several a Value.fields; none the model ("self") or
+ * none. */
+LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_lean_obj_arg method, b_lean_obj_arg xo,
+                                           b_lean_obj_arg yo, b_lean_obj_arg wo, uint8_t xform, b_lean_obj_arg xitems,
+                                           b_lean_obj_arg kw, b_lean_obj_arg block, b_lean_obj_arg outs,
+                                           lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    const char *mname = lean_string_cstr(method);
+    ml_scratch sc = {0};
+    ml_block blk;
+    ml_input x = {0}, y = {0}, w = {0};
+    ml_pack pk;
+    ml_slot s;
+    const char *why = NULL;
+    lean_object *answer = NULL;
+    int64_t result = 0, steps = 0;
+    int entered = 0;
+    memset(&blk, 0, sizeof blk);
+    if ((y.given = ml_opt_nd(yo, &y.a, "y")) < 0 || (w.given = ml_opt_nd(wo, &w.a, "sample_weight")) < 0) {
+        why = t_err;
+        goto done;
+    }
+    ml_input_set(&y);
+    ml_input_set(&w);
+    if (xform == 0) {
+        if ((x.given = ml_opt_nd(xo, &x.a, "X")) < 0) {
+            why = t_err;
+            goto done;
+        }
+        ml_input_set(&x);
+        steps = (x.given && !x.a.sparse && x.a.rank == 3) ? x.a.ext[1] : 0;
+    } else if (xform == 1 || xform == 2) {
+        int64_t want = xform == 1 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
+        if ((x.given = ml_opt_nd(xo, &x.a, "X")) < 0) {
+            why = t_err;
+            goto done;
+        }
+        if (x.given) {
+            if (x.a.sparse || x.a.dtype != want) {
+                why = ml_fail("%s: X is %s here (NDArray.ofBytes / ofUTF8 for bytes, an i64 NDArray for ids)", mname,
+                              xform == 1 ? "bytes (a u8 NDArray)" : "token ids (an i64 NDArray)");
+                goto done;
+            }
+            x.ptr = x.a.data;
+            x.rows = 1;
+            x.cols = x.a.count;
+            x.dtype = want;
+        }
+    } else {
+        /* ragged: the items back to back (their one packing copy), their lengths (int64, n x 1) as y */
+        int64_t want = xform == 3 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64, esize = xform == 3 ? 1 : 8;
+        size_t n = lean_array_size(xitems);
+        int64_t total = 0;
+        for (size_t j = 0; j < n; j++) {
+            ml_nd a;
+            if ((why = ml_nd_read(lean_array_get_core(xitems, j), &a, "X")) != NULL) goto done;
+            if (a.sparse || a.dtype != want) {
+                why = ml_fail("%s: each item of X is %s", mname, xform == 3 ? "a u8 NDArray" : "an i64 NDArray");
+                goto done;
+            }
+            total += a.count;
+        }
+        char *buf = (char *)ml_salloc(&sc, (size_t)(total * esize));
+        int64_t *lens = (int64_t *)ml_salloc(&sc, (n ? n : 1) * sizeof(int64_t));
+        if (buf == NULL || lens == NULL) {
+            why = ml_fail("out of memory");
+            goto done;
+        }
+        int64_t off = 0;
+        for (size_t j = 0; j < n; j++) {
+            ml_nd a;
+            (void)ml_nd_read(lean_array_get_core(xitems, j), &a, "X");
+            memcpy(buf + off * esize, a.data, (size_t)(a.count * esize));
+            off += a.count;
+            lens[j] = a.count;
+        }
+        x.given = 1;
+        x.ptr = buf;
+        x.rows = 1;
+        x.cols = total;
+        x.dtype = want;
+        y.given = 1;
+        y.ptr = lens;
+        y.rows = (int64_t)n;
+        y.cols = 1;
+        y.dtype = MOJOLEARN_DTYPE_I64;
+    }
+    if ((why = ml_pack_values(&pk, kw, 0, NULL, NULL, NULL, &sc)) != NULL) goto done;
+    if ((why = ml_block_pairs(&blk, &sc, block)) != NULL) goto done;
+    ml_block_seal(&blk);
+    if ((why = ml_slot_of(slot, e->cls, mname, &s)) != NULL) goto done;
+    if (xform == 0 && (why = ml_inputs_sparse(&x, &y, &w, s.inputs)) != NULL) goto done;
+    size_t no = lean_array_size(outs);
+    int64_t *words = (int64_t *)ml_salloc(&sc, (no ? no : 1) * 2 * sizeof(int64_t));
+    void **dsts = (void **)ml_salloc(&sc, (no ? no : 1) * sizeof(void *));
+    int64_t *dranks = (int64_t *)ml_salloc(&sc, (no ? no : 1) * sizeof(int64_t));
+    int64_t *ddtypes = (int64_t *)ml_salloc(&sc, (no ? no : 1) * sizeof(int64_t));
+    const int64_t **dshapes = (const int64_t **)ml_salloc(&sc, (no ? no : 1) * sizeof(int64_t *));
+    if (!words || !dsts || !dranks || !ddtypes || !dshapes) {
+        why = ml_fail("out of memory");
+        goto done;
+    }
+    static const int64_t two[1] = {2};
+    int any_dst = 0, want = s.op == MOJOLEARN_OP_FIT;
+    for (size_t k = 0; k < no; k++) {
+        size_t word = lean_unbox(lean_ctor_get(lean_array_get_core(outs, k), 1));
+        int kind = (int)(word & 15);
+        ddtypes[k] = MOJOLEARN_DTYPE_I64;
+        if (kind == RK_TENSOR || kind == RK_INT || kind == RK_STATE) {
+            dsts[k] = words + 2 * k;
+            dranks[k] = kind == RK_STATE ? 1 : 0;
+            dshapes[k] = kind == RK_STATE ? two : NULL;
+            any_dst = 1;
+        }
+        if (kind == RK_DATA || kind == RK_TENSORS) want = 1;
+    }
+    int64_t flags = (s.op == MOJOLEARN_OP_FIT ? s.fit_output : (s.query >= 0 ? s.query + 1 : 0)) |
+                    MOJOLEARN_X_STEPS(steps) | MOJOLEARN_CALL_NOTICES;
+    double value = NAN;
+    int64_t na = (int64_t)blk.n;
+    ml_enter(e);
+    entered = 1;
+    int64_t rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.given ? x.dtype : 0, y.ptr,
+                                      y.rows, y.cols, y.given ? y.dtype : 0, w.ptr, w.rows, w.given ? w.dtype : 0, pk.n,
+                                      pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples, pk.handles, na,
+                                      na ? blk.keys : NULL, na ? blk.ptrs : NULL, na ? blk.ranks : NULL,
+                                      na ? blk.shapes : NULL, na ? blk.dtypes : NULL, any_dst ? (int64_t)no : 0,
+                                      any_dst ? dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
+                                      any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL);
+    if (rc != 0 && rc != MOJOLEARN_NOTICED) {
+        why = ml_core_text("mojolearn_member_call_named", rc);
+        goto done;
+    }
+    if (rc == MOJOLEARN_NOTICED) ml_state_notices(e);
+    if (result != 0) ml_result_notices(result);
+    lean_object *fields = ml_empty_array();
+    size_t visible = 0;
+    int self = 0;
+    for (size_t k = 0; k < no; k++) {
+        lean_object *p = lean_array_get_core(outs, k);
+        const char *name = lean_string_cstr(lean_ctor_get(p, 0));
+        size_t word = lean_unbox(lean_ctor_get(p, 1));
+        int kind = (int)(word & 15), when = (int)((word >> 4) & 1), text = (int)((word >> 5) & 3);
+        lean_object *v = NULL;
+        if (kind == RK_SELF) self = 1;
+        if (kind == RK_SELF || kind == RK_NONE) continue;
+        visible++;
+        switch (kind) {
+            case RK_TENSOR:
+                v = (when && words[2 * k] == 0) ? NULL : ml_v_tensor(est, words[2 * k]);
+                break;
+            case RK_INT: v = ml_v_int(words[2 * k]); break;
+            case RK_STATE:
+                if (words[2 * k + 1] == 0) {
+                    v = when ? NULL : ml_v_none();
+                } else if ((v = ml_est_wrap(words[2 * k], words[2 * k + 1], NULL, 0)) == NULL) {
+                    lean_dec(fields);
+                    why = t_err;
+                    goto done;
+                } else {
+                    v = ml_v_obj(V_ESTIMATOR, v);
+                }
+                break;
+            case RK_SCALAR: v = ml_v_float(value); break;
+            case RK_TENSORS:
+            case RK_DATA:
+                if (result == 0 || !ml_result_has(result, name)) {
+                    v = when ? NULL : ml_v_none();
+                    break;
+                }
+                if ((v = ml_result_field(result, name)) == NULL) {
+                    lean_dec(fields);
+                    why = t_err;
+                    goto done;
+                }
+                if (kind == RK_TENSORS) {
+                    /* the ids, as the session's tensors */
+                    lean_object *list = ml_empty_array();
+                    if (lean_obj_tag(v) == V_INT) {
+                        list = lean_array_push(list, ml_v_tensor(est, (int64_t)lean_ctor_get_uint64(v, 0)));
+                    } else if (lean_obj_tag(v) == V_ARRAY) {
+                        ml_nd a;
+                        if (ml_nd_read(lean_ctor_get(v, 0), &a, name) == NULL && !a.sparse && a.esize == 8) {
+                            for (int64_t j = 0; j < a.count; j++) {
+                                list = lean_array_push(list, ml_v_tensor(est, ((const int64_t *)a.data)[j]));
+                            }
+                        }
+                    }
+                    lean_dec(v);
+                    v = ml_v_obj(V_LIST, list);
+                } else {
+                    v = ml_text_form(v, text);
+                }
+                break;
+            default: v = ml_v_none();
+        }
+        if (v == NULL) continue;   /* a conditional output the call did not give */
+        fields = lean_array_push(fields, ml_pair(lean_mk_string(name), v));
+    }
+    if (lean_array_size(fields) == 0) {
+        lean_dec(fields);
+        if (self) lean_inc(est);
+        answer = self ? ml_v_obj(V_ESTIMATOR, (lean_object *)est) : ml_v_none();
+    } else if (lean_array_size(fields) == 1 && visible == 1) {
+        answer = lean_ctor_get(lean_array_get_core(fields, 0), 1);
+        lean_inc(answer);
+        lean_dec(fields);
+    } else {
+        answer = ml_v_obj(V_FIELDS, fields);
+    }
+done:
+    if (result != 0) (void)ml_result_free(result);
+    if (entered) ml_leave(e);
+    ml_block_free(&blk);
+    ml_sfree(&sc);
+    if (why != NULL) {
+        if (answer) lean_dec(answer);
+        return ml_io_error_text(why);
+    }
+    return lean_io_result_mk_ok(answer);
+}
+
 /* An attribute: `result_attr` 1 for a RESULT attribute of the manifest (mojolearn_estimator_result), else read in the
  * form the core presents (mojolearn_estimator_attribute_form: an array, a scalar, texts, a bool, a list, none, states,
  * an optional list). */
@@ -2803,6 +3071,209 @@ done:
     ml_sfree(&sc);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(answer);
+}
+
+/* ---- THE STRUCTURE ENCODER (lane lean4b; offer.DIGEST_STRUCTURE, core/runtime_digest_value.mojo's grammar) ------
+ * One walk of a Lean Value, writing its structure text and collecting the arrays inside it (passed as they are, item k
+ * of the call's array list): N none; T / F a bool; i<decimal>; an int; f<16 hex> a float's binary64 bits; s<hex>; a
+ * text's UTF-8 bytes; b<hex>; one byte string (Value.bytes of one item; several: a list of them); l<n>; a list /
+ * tuple (Value.list, .tuple, .numbers, .integers, .texts); d<n>; a map (Value.map; a result's Value.fields by name);
+ * r<hex class>;<n>; a record (Value.record: every (field, value) pair); a<k>; an array; o<hex>; any other value (the
+ * core refuses it in Python's words). Reads the value's structure only, never computes on an element. */
+
+typedef struct ml_text {
+    char *p;
+    size_t n, cap;
+} ml_text;
+
+static int ml_put(ml_text *t, const char *s, size_t len) {
+    if (t->n + len + 1 > t->cap) {
+        size_t cap = t->cap ? 2 * t->cap : 256;
+        while (cap < t->n + len + 1) cap *= 2;
+        char *q = (char *)realloc(t->p, cap);
+        if (q == NULL) return 0;
+        t->p = q;
+        t->cap = cap;
+    }
+    memcpy(t->p + t->n, s, len);
+    t->n += len;
+    t->p[t->n] = '\0';
+    return 1;
+}
+
+static int ml_putf(ml_text *t, const char *fmt, ...) {
+    char buf[64];
+    va_list ap;
+    va_start(ap, fmt);
+    int k = vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    return k >= 0 && ml_put(t, buf, (size_t)k);
+}
+
+static int ml_puthex(ml_text *t, char mark, const void *bytes, size_t len) {
+    static const char hex[] = "0123456789abcdef";
+    if (!ml_put(t, &mark, 1)) return 0;
+    const unsigned char *b = (const unsigned char *)bytes;
+    for (size_t i = 0; i < len; i++) {
+        char two[2] = {hex[b[i] >> 4], hex[b[i] & 15]};
+        if (!ml_put(t, two, 2)) return 0;
+    }
+    return ml_put(t, ";", 1);
+}
+
+static int ml_put_text(ml_text *t, b_lean_obj_arg s) { return ml_puthex(t, 's', lean_string_cstr(s), lean_string_size(s) - 1); }
+
+static int ml_put_float(ml_text *t, double d) {
+    uint64_t bits;
+    memcpy(&bits, &d, sizeof bits);
+    return ml_putf(t, "f%016llx", (unsigned long long)bits);
+}
+
+/* the walk; `items` receives the arrays inside (an Array NDArray, owned) */
+static int ml_digest_walk(ml_text *t, lean_object **items, b_lean_obj_arg v) {
+    unsigned tag = lean_obj_tag(v);
+    switch (tag) {
+        case V_NONE: return ml_put(t, "N", 1);
+        case V_BOOL: return ml_put(t, lean_ctor_get_uint8(v, 0) ? "T" : "F", 1);
+        case V_INT: return ml_putf(t, "i%lld;", (long long)(int64_t)lean_ctor_get_uint64(v, 0));
+        case V_FLOAT: return ml_put_float(t, lean_ctor_get_float(v, 0));
+        case V_TEXT: return ml_put_text(t, lean_ctor_get(v, 0));
+        case V_NUMBERS: {
+            lean_object *f = lean_ctor_get(v, 0);
+            size_t n = lean_sarray_size(f);
+            if (!ml_putf(t, "l%zu;", n)) return 0;
+            for (size_t i = 0; i < n; i++) {
+                if (!ml_put_float(t, lean_float_array_cptr(f)[i])) return 0;
+            }
+            return 1;
+        }
+        case V_INTEGERS: {
+            lean_object *a = lean_ctor_get(v, 0);
+            if (!ml_putf(t, "l%zu;", lean_array_size(a))) return 0;
+            for (size_t i = 0; i < lean_array_size(a); i++) {
+                if (!ml_putf(t, "i%lld;", (long long)(int64_t)lean_unbox_uint64(lean_array_get_core(a, i)))) return 0;
+            }
+            return 1;
+        }
+        case V_TEXTS: {
+            lean_object *a = lean_ctor_get(v, 0);
+            if (!ml_putf(t, "l%zu;", lean_array_size(a))) return 0;
+            for (size_t i = 0; i < lean_array_size(a); i++) {
+                if (!ml_put_text(t, lean_array_get_core(a, i))) return 0;
+            }
+            return 1;
+        }
+        case V_BYTES: {
+            lean_object *a = lean_ctor_get(v, 0);
+            size_t n = lean_array_size(a);
+            if (n != 1 && !ml_putf(t, "l%zu;", n)) return 0;
+            for (size_t i = 0; i < n; i++) {
+                lean_object *b = lean_array_get_core(a, i);
+                if (!ml_puthex(t, 'b', lean_sarray_cptr(b), lean_sarray_size(b))) return 0;
+            }
+            return 1;
+        }
+        case V_ARRAY: {
+            lean_object *nd = lean_ctor_get(v, 0);
+            if (!ml_putf(t, "a%zu;", lean_array_size(*items))) return 0;
+            lean_inc(nd);
+            *items = lean_array_push(*items, nd);
+            return 1;
+        }
+        case V_LIST:
+        case V_TUPLE: {
+            lean_object *a = lean_ctor_get(v, 0);
+            if (!ml_putf(t, "l%zu;", lean_array_size(a))) return 0;
+            for (size_t i = 0; i < lean_array_size(a); i++) {
+                if (!ml_digest_walk(t, items, lean_array_get_core(a, i))) return 0;
+            }
+            return 1;
+        }
+        case V_MAP: {
+            lean_object *a = lean_ctor_get(v, 0);
+            if (!ml_putf(t, "d%zu;", lean_array_size(a))) return 0;
+            for (size_t i = 0; i < lean_array_size(a); i++) {
+                lean_object *p = lean_array_get_core(a, i);
+                if (!ml_digest_walk(t, items, lean_ctor_get(p, 0)) || !ml_digest_walk(t, items, lean_ctor_get(p, 1))) {
+                    return 0;
+                }
+            }
+            return 1;
+        }
+        case V_FIELDS:
+        case V_RECORD: {
+            lean_object *fs = lean_ctor_get(v, tag == V_RECORD ? 1 : 0);
+            if (tag == V_RECORD) {
+                lean_object *cls = lean_ctor_get(v, 0);
+                if (!ml_puthex(t, 'r', lean_string_cstr(cls), lean_string_size(cls) - 1)) return 0;
+                if (!ml_putf(t, "%zu;", lean_array_size(fs))) return 0;
+            } else if (!ml_putf(t, "d%zu;", lean_array_size(fs))) {
+                return 0;
+            }
+            for (size_t i = 0; i < lean_array_size(fs); i++) {
+                lean_object *p = lean_array_get_core(fs, i);
+                if (!ml_put_text(t, lean_ctor_get(p, 0)) || !ml_digest_walk(t, items, lean_ctor_get(p, 1))) return 0;
+            }
+            return 1;
+        }
+        case V_TREE: return ml_digest_walk(t, items, lean_ctor_get(v, 0));
+        default: {
+            const char *what = tag == V_ESTIMATOR || tag == V_ESTIMATORS ? "Estimator" : tag == V_TENSOR ? "Tensor"
+                                                                                                         : "Value";
+            return ml_puthex(t, 'o', what, strlen(what));
+        }
+    }
+}
+
+/* A FUNCTION WHOSE C-ONLY ARRAYS / PARAM THE ADAPTER FILLS FROM ONE VALUE (offer.filled_from; the digest of any
+ * value): a numeric array (float32 / float64 / int32 / int64) goes whole as `source`; any other value as its structure
+ * text (`param_key`) and the arrays inside it (the list `array_key`). Then the one function call. */
+LEAN_EXPORT lean_obj_res ml_lean_function_filled(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg source,
+                                                 b_lean_obj_arg array_key, b_lean_obj_arg param_key, b_lean_obj_arg value,
+                                                 b_lean_obj_arg values, lean_obj_arg world) {
+    lean_object *arrays = ml_empty_array(), *vals = NULL;
+    if (lean_obj_tag(value) == V_ARRAY) {
+        ml_nd a;
+        if (ml_nd_read(lean_ctor_get(value, 0), &a, lean_string_cstr(source)) == NULL && !a.sparse &&
+            (a.dtype == MOJOLEARN_DTYPE_F32 || a.dtype == MOJOLEARN_DTYPE_F64 || a.dtype == MOJOLEARN_DTYPE_I32 ||
+             a.dtype == MOJOLEARN_DTYPE_I64)) {
+            lean_object *nd = lean_ctor_get(value, 0);
+            lean_inc(nd);
+            lean_inc(source);
+            arrays = lean_array_push(arrays, ml_pair(source, ml_v_obj(1, nd)));   /* Option.some */
+            lean_obj_res r = ml_lean_function(slot, path, arrays, values, world);
+            lean_dec(arrays);
+            return r;
+        }
+    }
+    ml_text t = {0};
+    lean_object *items = ml_empty_array();
+    if (!ml_digest_walk(&t, &items, value)) {
+        free(t.p);
+        lean_dec(items);
+        lean_dec(arrays);
+        return ml_io_error_text(ml_fail("out of memory"));
+    }
+    for (size_t i = 0; i < lean_array_size(items); i++) {
+        lean_object *nd = lean_array_get_core(items, i);
+        lean_inc(nd);
+        lean_inc(array_key);
+        arrays = lean_array_push(arrays, ml_pair(array_key, ml_v_obj(1, nd)));
+    }
+    lean_dec(items);
+    vals = lean_alloc_array(0, lean_array_size(values) + 1);
+    for (size_t j = 0; j < lean_array_size(values); j++) {
+        lean_object *p = lean_array_get_core(values, j);
+        lean_inc(p);
+        vals = lean_array_push(vals, p);
+    }
+    lean_inc(param_key);
+    vals = lean_array_push(vals, ml_pair(param_key, ml_v_obj(V_TEXT, lean_mk_string_from_bytes(t.p ? t.p : "", t.n))));
+    free(t.p);
+    lean_obj_res r = ml_lean_function(slot, path, arrays, vals, world);
+    lean_dec(arrays);
+    lean_dec(vals);
+    return r;
 }
 
 /* THE CORE VERIFY: the report (coverage 0; flags 0 or MOJOLEARN_VERIFY_FLAG_TAMPER) or the coverage listing, as the
