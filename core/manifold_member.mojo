@@ -115,7 +115,7 @@ NATURE here: the store's bookkeeping and the two block copies (memcpy); the
 layout and the transform are the entry's own parallel work.
 """
 from std.sys.info import size_of
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, unsafe_memset_zero
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
@@ -1341,12 +1341,10 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
     var tail = UMAP_TAIL_LEGACY if cfg.legacy_rates() else UMAP_TAIL_RATES
     if not cfg.default_extras():
         tail = UMAP_TAIL_EXTRAS
-    # The door hands the entry a zero-filled output (`family_array`): the
-    # same one zero-filled allocation here, copied over the caller's buffer.
+    # The door hands the entry a zero-filled output (`family_array`): the caller's buffer zeroed in place
+    # (care-classical 2026-12-08: was a zero-filled count-word allocation copied over it, per transform call).
     if count > 0 and (call[].flags & MANIFOLD_DST_ZEROED) == 0:
-        var zeros = List[Float32](length=count, fill=Float32(0.0))
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=zeros.unsafe_ptr(), count=count)
-        _ = zeros^
+        unsafe_memset_zero(_F32P(unsafe_from_address=call[].dst.data), count)
     var columns = umap_transform_call(call[].route.entry.call, slot[].rows_addr, Int(slot[].embedding.unsafe_ptr()),
         q_word, call[].dst.data, slot[].n, nq, d, cfg, tail)
     umap_check_transform_output(columns == nc, call[].dst.data, count)
