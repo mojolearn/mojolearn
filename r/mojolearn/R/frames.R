@@ -11,6 +11,33 @@
 # solve the right-hand sides): their columns are never matched by name.
 .ml_positional_methods <- c("inverse_transform", "solve")
 
+# THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "r"): a data frame with a
+# character or factor column goes to the core as ONE table, column by column (src/mojolearn_glue.c `ml_table`):
+# double columns by pointer, factors by their integer codes (from 1, NA missing: MOJOLEARN_COLUMN_ONE_BASED) and their
+# levels, character columns laid out once by the glue as text cells (NA_character_ the missing category). Here only
+# R's idiom: integer and logical columns become doubles (R's NA stays NaN, as `.check_x` reads them for a matrix), and
+# the class "mojolearn_table" marks it for the glue. Nothing is encoded, sorted or matched: the core keys the
+# categories (gradient boosting's cat_features) and refuses a text column for any other estimator in its words. The
+# data frame is an argument of the .Call: alive until the core call returns; a fitted model keeps its own categories.
+.ml_table_kinds <- c("a factor", "character")
+
+.ml_table <- function(X, arg = "X") {
+  kinds <- vapply(X, .ml_column_kind, character(1))
+  bad <- nzchar(kinds) & !(kinds %in% .ml_table_kinds)
+  if (any(bad)) {
+    stop(sprintf("%s: a table's columns are numeric, logical, character or factors; %s", arg,
+                 paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; ")), call. = FALSE)
+  }
+  num <- vapply(X, function(col) (is.integer(col) && !is.factor(col)) || is.logical(col), logical(1))
+  if (any(num)) X[num] <- lapply(X[num], as.double)
+  class(X) <- unique(c("mojolearn_table", class(X)))
+  X
+}
+
+# The row names an output of a table X carries: the data frame's own, none for automatic ones (as.matrix's rule,
+# so a table's outputs are named as a numeric data frame's are)
+.ml_table_rows <- function(X) if (.row_names_info(X) > 0L) row.names(X) else NULL
+
 # (lane adapters2, ABI 14 row 32: the match of a later call's columns BY NAME, its reorder and its refusal naming the
 # missing and unseen columns are the core's: X's names travel as the reserved keyword "feature_names_by_name",
 # R/model.R `.ml_apply`; the R copy `.ml_by_name` is gone)
@@ -47,9 +74,11 @@
 .ml_classed <- function(expr) tryCatch(expr, error = function(e) stop(.ml_condition(conditionMessage(e), e)))
 
 # A WARNING of the core (a fit's notices, a RESULT's: mojolearn_estimator_notice / mojolearn_result_notice) raised with
-# its Python class as its first condition class (category 1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning:
-# MOJOLEARN_NOTICE_CATEGORY_*), then "mojolearn_warning"; the text is the core's.
-.ml_warning_classes <- c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning")
+# its Python class as its first condition class (category 1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning,
+# 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7 NumericProfileSpeedWarning:
+# MOJOLEARN_NOTICE_CATEGORY_* of capi/mojolearn_estimators.h), then "mojolearn_warning"; the text is the core's.
+.ml_warning_classes <- c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
+                         "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning")
 
 .ml_warn <- function(text, category = NA_integer_) {
   cls <- if (isTRUE(category >= 1L && category <= length(.ml_warning_classes))) .ml_warning_classes[[category]]

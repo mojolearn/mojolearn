@@ -112,11 +112,11 @@ test_that("a data.table is read as its columns, by name, whatever its own `[` do
   rev_dt <- data.table::setcolorder(data.table::copy(dt), c("b", "a"))
   expect_identical(predict(m_dt, rev_dt), predict(m_df, df))
   expect_error(predict(m_dt, data.table::data.table(a = 1, b = 2, z = 3)), "not seen at fit: 'z'", fixed = TRUE)
-  # a logical column, and a factor column refused naming it
+  # a logical column; a factor column makes it a table, which an estimator of numbers refuses in the core's words
   dt$flag <- c(TRUE, FALSE, TRUE, FALSE, TRUE, FALSE)
   expect_identical(fit(standard_scaler(with_mean = FALSE, with_std = FALSE), dt)$feature_names, c("a", "b", "flag"))
   dt$colour <- factor(c("red", "blue", "red", "blue", "red", "blue"))
-  expect_error(fit(standard_scaler(), dt), "column 'colour' is a factor", fixed = TRUE)
+  expect_error(fit(standard_scaler(), dt), "holds text, Python cells or categories", fixed = TRUE)
 })
 
 test_that("a bit64::integer64 column is refused naming it, never read as its bits", {
@@ -154,25 +154,58 @@ test_that("a one-column data frame is one feature", {
   expect_equal(unname(predict(m, df)), 2 * df$a + 1, tolerance = 1e-4)
 })
 
-test_that("non-numeric predictor columns are refused naming each one; a factor is never read as its codes", {
+test_that("columns of no table kind are refused naming each one; factor and text columns make a table", {
   df <- frame_x()
   df$colour <- factor(c("red", "blue", "red", "blue", "red", "blue"))
   df$label <- c("u", "v", "u", "v", "u", "v")
   df$day <- as.Date("2026-01-01") + 0:5
+  df$when <- as.POSIXct("2026-01-01", tz = "UTC") + 0:5
   err <- tryCatch(fit(linear_regression(), df, frame_y(df)), error = conditionMessage)
-  expect_match(err, "column 'colour' is a factor", fixed = TRUE)
-  expect_match(err, "column 'label' is character", fixed = TRUE)
   expect_match(err, "column 'day' is a Date", fixed = TRUE)
-  expect_match(err, "Encode them as numbers first", fixed = TRUE)
-  expect_match(err, "one_hot_encoder()", fixed = TRUE)
-  # the same refusal at predict, for newdata
+  expect_match(err, "column 'when' is a date-time", fixed = TRUE)
+  expect_match(err, "every column must be numeric, logical, character or a factor", fixed = TRUE)
+  expect_false(grepl("colour", err, fixed = TRUE) || grepl("label", err, fixed = TRUE))
+  # lane forms-c (THE TABLE X): factor and character columns go to the core as a table; an estimator that reads
+  # numbers only refuses it in the core's words (only gradient boosting's cat_features read text), at fit and predict
+  df$day <- NULL
+  df$when <- NULL
+  expect_error(fit(linear_regression(), df, frame_y(df)), "holds text, Python cells or categories", fixed = TRUE)
   m <- fit(linear_regression(), frame_x(), frame_y(frame_x()))
   bad <- frame_x()
   bad$b <- factor(bad$b)
-  expect_error(predict(m, bad), "newdata: every column must be numeric or logical; column 'b' is a factor",
-               fixed = TRUE)
-  expect_error(fit(standard_scaler(), data.frame(t = as.POSIXct("2026-01-01", tz = "UTC") + 1:3)),
-               "column 't' is a date-time", fixed = TRUE)
+  expect_error(predict(m, bad), "holds text, Python cells or categories", fixed = TRUE)
+})
+
+test_that("a table X: integer and logical columns as doubles, factors and text kept, marked for the glue", {
+  df <- data.frame(n = 1:3, flag = c(TRUE, NA, FALSE), city = c("Oslo", NA, "Kraków"),
+                   colour = factor(c("red", NA, "blue")), x = c(0.5, 1.5, 2.5), stringsAsFactors = FALSE)
+  t <- mojolearn:::.check_x(df)
+  expect_s3_class(t, "mojolearn_table")
+  expect_s3_class(t, "data.frame")
+  expect_identical(t$n, c(1, 2, 3))
+  expect_identical(t$flag, c(1, NA, 0))
+  expect_identical(t$city, df$city)
+  expect_identical(t$colour, df$colour)          # its codes (from 1, NA) and levels, as R holds them
+  expect_identical(t$x, df$x)
+  expect_identical(colnames(t), names(df))
+  # a numeric data frame keeps the matrix path
+  expect_true(is.matrix(mojolearn:::.check_x(data.frame(a = 1:2, b = c(0.5, 1)))))
+  # an output of a table carries the frame's own row names only (as.matrix's rule)
+  expect_null(mojolearn:::.ml_table_rows(t))
+  named <- df
+  rownames(named) <- c("r1", "r2", "r3")
+  expect_identical(mojolearn:::.ml_table_rows(mojolearn:::.check_x(named)), c("r1", "r2", "r3"))
+  # a data frame as an array argument (a fit's eval_set X): the table form, rank 2
+  a <- mojolearn:::.ml_function_array(df)
+  expect_identical(a[[4L]], "table")
+  expect_identical(a[[2L]], c(3L, 5L))
+  expect_s3_class(a[[1L]], "mojolearn_table")
+})
+
+test_that("warning classes name every notice category of the core (1 .. 7)", {
+  expect_identical(mojolearn:::.ml_warning_classes,
+                   c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
+                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning"))
 })
 
 test_that("logical columns are read as 0 / 1", {
