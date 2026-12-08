@@ -112,14 +112,22 @@ What `fast` accepts that `identical` refuses:
   device arrays, residual dropout, and MLP inference sessions.
 - **A seed of `None`** for the Lanczos eigensolver, which then draws a seed from the clock.
 - **`PCA(svd_solver="full")`** on data with more columns than rows.
+- **Coordinate descent over several GPUs** (`fit_coordinate_descent` with more than one device).
+- **The `haversine` metric** for nearest neighbors on two-column latitude and longitude data, in radians.
+- **Minkowski distances with a subnormal `p`**, computed in float64 on NVIDIA and AMD GPUs.
+- **A NaN statistic in `bootstrap`**: a Pearson correlation of a constant column, or a BCa interval whose
+  bias or acceleration is undefined, returns NaN as SciPy does.
+- **The `amsgrad` option of Adam and AdamW** for parameters held on the host.
+- **`weight=` of `cross_entropy`** on the GPU.
+- **`initial_point` in `fit`** of `WeibullAFTFitter`, `LogNormalAFTFitter`, `LogLogisticAFTFitter` and
+  `ExponentialAFTFitter`.
+- **Matrix products in float64** on NVIDIA and AMD GPUs.
 
 What stays refused in `fast`, each with an error that says so:
 
-- the `amsgrad` option of Adam and AdamW, `weight=` of `cross_entropy`, mixed-precision training and the
-  distributed optimizer;
+- mixed-precision training and the distributed optimizer;
 - `Sequential` layers in a dtype other than float32;
-- the `haversine` metric and Minkowski distances with a subnormal `p`;
-- matrix products in float64.
+- matrix products in float64 on Apple GPUs, which have no float64 arithmetic.
 
 An unknown mode name raises `ValueError("numeric_mode must be fast, identical or None")`.
 The verifier checks which kernels were loaded and requires identical arithmetic.
