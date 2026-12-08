@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE RELEASE'S ONE VERIFICATION, ADMITTED FROM THE CORE VERIFY'S COLUMNS (lane verify-in-core, 2026-12-08; Andrew:
+"MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old Python-only code
+is not used", "Identity and bits", "The CPU column is required").
+
+    python3 tools/ops/core_verify_admit.py --version V --report cpu=PATH --report cuda=PATH ... --out admit.json
+
+Each PATH is the core verify's evidence document of one column (format mojolearn.core-verify-evidence.v1: what
+`python -m mojolearn verify --json-out PATH`, or tools/ops/core_verify_column.sh's core-verify.json, writes: provenance,
+one cell per lane with its outcome, digest, reference and wall time ns). Columns: cpu, metal, cuda (sm_89), ptx
+(sm_80), hip (gfx942). The tool runs nothing; the core produced every digest and verdict. It ADMITS when:
+
+  - the CPU column is given (it is recorded first; every GPU column is checked against it)
+  - every document is the core's evidence format, of an `identical` library, of version V, of one schema, untampered
+  - every lane that ran on two or more columns has ONE digest across them (a lane NOT_ON_COLUMN on a column did not
+    run there; a lane REFUSED on a column could not run: a failure to fix, named)
+
+Exit 0 admitted; 1 a lane disagrees across columns or was refused; 2 usage or an unreadable / wrong document. The
+lanes whose digest differs from the recorded reference on every column alike are listed (`moved`): this version's
+bits changed on purpose, recorded with `tools/ops/gen_verify_table.py --record <cpu> --new-version`; that is never a
+reason to admit a column that disagrees with another. admit.json holds the columns (path, sha256, provenance, counts,
+verdict, summed lane time), every disagreeing lane with its digest per column, the refusals, the moved lanes, the
+verdict and the exit code.
+
+Serial by nature: a handful of JSON documents read once (no independent units worth a pool).
+"""
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
+ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
+COLUMNS = ("cpu", "metal", "cuda", "ptx", "hip")
+RAN = {"MATCHED", "DIFFERS", "OWED", "UNSTABLE"}
+
+
+class Refused(Exception):
+    """A document that cannot be admitted at all (exit 2), in words."""
+
+
+def read_column(column, path, version):
+    """(document, sha256) of one column's evidence document, or SystemExit(2) in words."""
+    try:
+        raw = Path(path).read_bytes()
+        doc = json.loads(raw)
+    except (OSError, ValueError) as e:
+        raise Refused("core_verify_admit: %s=%s is unreadable: %s" % (column, path, e))
+    if not isinstance(doc, dict) or doc.get("format") != EVIDENCE_FORMAT:
+        raise Refused("core_verify_admit: %s=%s is not the core verify's evidence document (%s)" % (
+            column, path, EVIDENCE_FORMAT))
+    prov = doc.get("provenance") or {}
+    if prov.get("numeric_mode") != "identical":
+        raise Refused("core_verify_admit: %s=%s is of a %r library: the verification admits identical columns only"
+                         % (column, path, prov.get("numeric_mode")))
+    if str(prov.get("version")) != version:
+        raise Refused("core_verify_admit: %s=%s is of version %s, not %s" % (column, path, prov.get("version"),
+                                                                                 version))
+    if (doc.get("selection") or {}).get("tamper"):
+        raise Refused("core_verify_admit: %s=%s is a tampered run" % (column, path))
+    if column == "cpu" and prov.get("device_code") != 1:
+        raise Refused("core_verify_admit: cpu=%s is not of the CPU column (device_code %r)" % (
+            path, prov.get("device_code")))
+    if column != "cpu" and prov.get("device_code") == 1:
+        raise Refused("core_verify_admit: %s=%s is of the CPU column" % (column, path))
+    return doc, hashlib.sha256(raw).hexdigest()
+
+
+def admit(version, reports):
+    """The admission document of `reports` ({column: path})."""
+    docs = {c: read_column(c, p, version) for c, p in reports.items()}
+    schemas = {str((d.get("provenance") or {}).get("schema_hash")) for d, _s in docs.values()}
+    if len(schemas) != 1:
+        raise Refused("core_verify_admit: the columns are of different schemas %s: one source, one build" %
+                         sorted(schemas))
+    lanes = {}       # (kind, lane) -> {column: digest}
+    refused = []     # [{lane, kind, column, text}]
+    moved = {}       # (kind, lane) -> columns whose outcome is DIFFERS
+    columns = {}
+    for column, (doc, sha) in docs.items():
+        cells = doc.get("cells") or []
+        columns[column] = {"path": str(reports[column]), "sha256": sha, "provenance": doc.get("provenance"),
+                           "counts": doc.get("counts"), "verdict": doc.get("verdict"),
+                           "lanes": len(cells), "ms": round(sum(int(c.get("ns") or 0) for c in cells) / 1e6, 3)}
+        for c in cells:
+            key = (int(c.get("kind", 0)), str(c.get("lane")))
+            outcome = str(c.get("outcome", "")).upper()
+            if outcome == "REFUSED":
+                refused.append({"lane": key[1], "kind": key[0], "column": column, "text": c.get("text", "")})
+            elif outcome in RAN and c.get("digest"):
+                lanes.setdefault(key, {})[column] = c["digest"]
+                if outcome == "DIFFERS":
+                    moved.setdefault(key, []).append(column)
+    disagree = []
+    for key, by_column in sorted(lanes.items()):
+        if len(set(by_column.values())) > 1:
+            disagree.append({"lane": key[1], "kind": key[0], "digests": by_column})
+    moved_alike = [{"lane": k[1], "kind": k[0], "columns": cols} for k, cols in sorted(moved.items())
+                   if len(set(lanes.get(k, {}).values())) == 1]
+    code = 1 if (disagree or refused) else 0
+    return {"format": ADMIT_FORMAT, "version": version, "schema_hash": schemas.pop(), "columns": columns,
+            "lanes": len(lanes), "disagree": disagree, "refused": refused, "moved": moved_alike,
+            "verdict": "ADMITTED" if code == 0 else "NOT ADMITTED", "exit": code}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    ap.add_argument("--version", required=True, help="the release's version (every column's provenance)")
+    ap.add_argument("--report", action="append", default=[], metavar="COLUMN=PATH",
+                    help="one column's evidence document; columns: " + ", ".join(COLUMNS))
+    ap.add_argument("--out", required=True, help="the admission document (JSON)")
+    args = ap.parse_args(argv)
+    reports = {}
+    for item in args.report:
+        column, sep, path = item.partition("=")
+        if not sep or column not in COLUMNS or not path:
+            ap.error("--report takes COLUMN=PATH with COLUMN one of %s, not %r" % (", ".join(COLUMNS), item))
+        if column in reports:
+            ap.error("column %s given twice" % column)
+        reports[column] = path
+    if "cpu" not in reports:
+        ap.error("the CPU column is required (--report cpu=PATH): every GPU column is checked against it")
+    try:
+        doc = admit(args.version, reports)
+    except Refused as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    Path(args.out).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    for column, c in sorted(doc["columns"].items()):
+        print("core_verify_admit: column %-5s lanes %5d verdict %-12s %10.3f ms  %s" % (
+            column, c["lanes"], c["verdict"], c["ms"], c["sha256"][:16]))
+    for d in doc["disagree"][:40]:
+        print("DISAGREE %s %s" % (d["lane"], " ".join("%s=%s" % (k, v[:16]) for k, v in sorted(d["digests"].items()))))
+    for r in doc["refused"][:40]:
+        print("REFUSED %s on %s: %s" % (r["lane"], r["column"], str(r["text"])[:160]))
+    print("core_verify_admit: %d lanes, %d disagree, %d refused, %d moved alike on every column; %s" % (
+        doc["lanes"], len(doc["disagree"]), len(doc["refused"]), len(doc["moved"]), doc["verdict"]))
+    return doc["exit"]
+
+
+if __name__ == "__main__":
+    sys.exit(main())
