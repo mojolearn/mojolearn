@@ -2696,6 +2696,8 @@ def _contain(value, container, item_types=(), rows=False, keys=None):
     if hasattr(value, "tolist") and getattr(value, "ndim", 1) == 0:
         value = [value]
     if rows:
+        if getattr(value, "ndim", 2) == 1 and hasattr(value, "reshape"):
+            value = value.reshape(-1, 2)  # a flat output of pairs (split_descriptor's fold_sizes: n_train, n_test)
         return [one(row) for row in value]
     if hasattr(value, "ravel") and not isinstance(value, (list, tuple)):
         value = value.ravel()
