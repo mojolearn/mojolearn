@@ -645,7 +645,9 @@ def nn_out_finish(call: _CallP, var o: NnOut, var name: String, rows: Int, cols:
     """A RESULT field of an output the caller gave no dst for (rank 2 rows x cols; cols 0: a vector)."""
     if o.given or call[].result_sink == 0:
         return
-    var field = ResultArray(name^, MEMBER_F32, 2 if cols > 0 else 1, rows, cols, o.held^)
+    var held = List[UInt8]()
+    swap(held, o.held)  # swap, not a field move: the aggregate stays whole (AGENTS.md part 6)
+    var field = ResultArray(name^, MEMBER_F32, 2 if cols > 0 else 1, rows, cols, held^)
     _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
 
 

@@ -2511,9 +2511,9 @@ def session_member_graph_adopt(reader: Int, source: String) raises -> Int:
     try:
         var g = graph_blocks_of(reader, source)
         made.opset = g.opset
-        made.graph_texts = g.texts^
-        made.buffers = g.buffers^
-        made.buffer_sizes = g.sizes^
+        swap(made.graph_texts, g.texts)  # swap, not a field move: the aggregate stays whole (AGENTS.md part 6)
+        swap(made.buffers, g.buffers)
+        swap(made.buffer_sizes, g.sizes)
     except error:
         try:
             onnx_close(reader)

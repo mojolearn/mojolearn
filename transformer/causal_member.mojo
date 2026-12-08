@@ -470,10 +470,10 @@ struct LmCall(Movable):
         return p[].kind != SCHEMA_VALUE_NONE
 
     def text(self, i: Int, what: String) raises -> String:
-        var v = self.at(i)
-        if v.kind != SCHEMA_VALUE_TEXT:
+        var p = self.borrow(i)  # read in place: one copy of the text, not of the whole value and then a field move
+        if p[].kind != SCHEMA_VALUE_TEXT:
             raise Error("TypeError: model metadata requires an exact string (" + what + ")")
-        return v.text^
+        return p[].text.copy()
 
     def text_or_none(self, i: Int, what: String) raises -> String:
         """A TEXT value, or "" for None (or a final the schema did not deliver)."""

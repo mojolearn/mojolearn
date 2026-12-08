@@ -1685,7 +1685,8 @@ def _allocate_state(blk: _SlotPtr, call: _CallPtr) raises:
     elif b < 1 or cap < 1:
         raise Error("neural block: batch_size and max_tokens must be positive")
     var st = _new_state(blk, b, cap)
-    _made(blk, st.kind, _mint(st^))
+    var st_kind = st.kind  # read before the move: the arguments are evaluated after it
+    _made(blk, st_kind, _mint(st^))
 
 
 def _to(blk: _SlotPtr, call: _CallPtr) raises:

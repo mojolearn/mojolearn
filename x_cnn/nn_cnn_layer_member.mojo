@@ -516,7 +516,11 @@ def nn_cnn_finish(call: _CallP, var out: NnOut) raises:
     """The output's RESULT field, when it had no dst."""
     if not out.to_result:
         return
-    var field = nn_cnn_field(out.name^, MEMBER_F32, out.shape, out.data^)
+    var name = String("")
+    var data = List[UInt8]()
+    swap(name, out.name)  # swap, not a field move: the aggregate stays whole (AGENTS.md part 6)
+    swap(data, out.data)
+    var field = nn_cnn_field(name^, MEMBER_F32, out.shape, data^)
     _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
 
 
@@ -1133,7 +1137,11 @@ def _conv_load_prepare(conv: NnCnnConv, given: NnNamed, call: _CallP, prefix: St
         scratch.set_weights(w.address, w.shape, b_addr, b_count, True)
     else:
         scratch.set_weights(w.address, w.shape, 0, 0, False)
-    return NnConvLoad(scratch.weight^, scratch.bias_^)
+    var weight = List[Float32]()
+    var bias = List[Float32]()
+    swap(weight, scratch.weight)  # swap, not a field move: the aggregate stays whole (AGENTS.md part 6)
+    swap(bias, scratch.bias_)
+    return NnConvLoad(weight^, bias^)
 
 
 struct NnBnLoad(Movable):
@@ -1201,8 +1209,8 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
             wanted.append("bias")
         _check_names(given, wanted, "Conv")
         var load = _conv_load_prepare(slot[].conv, given, call, String(""))
-        slot[].conv.weight = load.weight^
-        slot[].conv.bias_ = load.bias^
+        swap(slot[].conv.weight, load.weight)  # swap, not a field move: the aggregate stays whole (AGENTS.md part 6)
+        swap(slot[].conv.bias_, load.bias)
         slot[].conv.weights_changed()
         return
     if kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
@@ -1256,14 +1264,14 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
     if b.has_ds:
         var c3 = _conv_load_prepare(b.ds_conv, given, call, String("downsample.0."))
         var n3 = _bn_load_prepare(b.ds_bn, given, call, String("downsample.1."))
-        b.ds_conv.weight = c3.weight^
-        b.ds_conv.bias_ = c3.bias^
+        swap(b.ds_conv.weight, c3.weight)
+        swap(b.ds_conv.bias_, c3.bias)
         _bn_load_commit(b.ds_bn, n3^)
-    b.conv1.weight = c1.weight^
-    b.conv1.bias_ = c1.bias^
+    swap(b.conv1.weight, c1.weight)
+    swap(b.conv1.bias_, c1.bias)
     _bn_load_commit(b.bn1, n1^)
-    b.conv2.weight = c2.weight^
-    b.conv2.bias_ = c2.bias^
+    swap(b.conv2.weight, c2.weight)
+    swap(b.conv2.bias_, c2.bias)
     _bn_load_commit(b.bn2, n2^)
     b.weights_changed()
 

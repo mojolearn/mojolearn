@@ -1312,7 +1312,9 @@ def seq_py_items(v: SchemaValue) raises -> List[Float64]:
     """Python's tuple(v)'s numbers (module note: a str's characters are not numbers here: refused by the caller's
     float() of each, as Python's)."""
     var items = _items(v)
-    return items.values^
+    var values = List[Float64]()
+    swap(values, items.values)  # swap, not a field move: the aggregate stays whole (AGENTS.md part 6)
+    return values^
 
 
 def sequential_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
