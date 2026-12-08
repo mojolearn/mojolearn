@@ -579,8 +579,6 @@ RUNTIME_CARRIED_KEYS = {
 C_WORD_REASONS = {
     "LAYOUT_Y_MATRIX": {
         "matlab": "MATLAB has no rank-1 array: an n x 1 y is MATLAB's vector, so no y is ever a column-vector matrix",
-        "mojo": "the Mojo API's Member fits in process through member_host_fit, which does not ravel a matrix y as "
-                "the C fit does (member_state_fit); WIRING: a core fit step the Member can call",
     },
     "SPARSE_COUNTED": {
         "cpp": "mojolearn::SparseMatrix is a view of raw pointers and nnz: the arrays' lengths are the caller's "
