@@ -345,12 +345,16 @@ def dropout2d_run(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     _need(p, 7, "dropout2d")
     if p[0] <= 0 or p[1] <= 0 or p[2] <= 0:
         raise Error("x_cnn dropout2d: positive N, C and H*W required")
-    var prm = List[Int32]()
-    for k in range(7):  # small-loop(the seven dropout parameter words)
+    # lane seeds round 2: nine words (the call count's two counter words last); seven given = call 0
+    var given = 9 if len(p) >= 9 else 7
+    var prm = List[Int32](capacity=9)
+    for k in range(given):  # small-loop(the nine dropout parameter words)
         var v = p[k]
         if v < 0:
             raise Error("x_cnn dropout2d: negative parameter")
         prm.append(Int32(Int64(v) - Int64(4294967296)) if v > 2147483647 else Int32(v))
+    while len(prm) < 9:  # small-loop(the call words a seven-word caller leaves out)
+        prm.append(Int32(0))
     if len(f) < 1:
         raise Error("x_cnn dropout2d: the drop probability is required")
     var h: List[Float32] = [Float32(f[0])]

@@ -181,12 +181,17 @@ def pool_run_dropout_threshold(p: Float64) -> Int:
 
 
 def pool_run_dropout_words(p: Float64, seed: UInt64, calls: Int, n: Int, c: Int, hw: Int) -> List[Int]:
-    """The mask words of one call: the threshold of `p` and the seed of
-    (random_state's low 64 bits, the call count)."""
+    """The mask words of one call: [N, C, HW, key_lo, key_hi, thresh_hi, thresh_lo, call_lo, call_hi]. The Philox
+    key is random_state's 64 bits (the layer), the counter (n*C + c, call_lo, call_hi, 0) the channel and the call:
+    no two (layer seed, call, channel) share a draw. Lane seeds round 2: the call count was folded into the key's
+    high word ((seed >> 31) * 1000003 + calls, 31 bits), so seed s at call c + 1000003 and seed s + 2^31 at call c
+    drew the same mask. Bits change on every column together."""
     var threshold = pool_run_dropout_threshold(p)
-    var seed_lo = Int(seed & UInt64(2147483647))
-    var seed_hi = Int(((seed >> 31) * UInt64(1000003) + UInt64(calls)) & UInt64(2147483647))
-    return [n, c, hw, seed_lo, seed_hi, threshold >> 16, threshold & 0xFFFF]
+    var key_lo = Int(seed & UInt64(0xFFFFFFFF))
+    var key_hi = Int((seed >> 32) & UInt64(0xFFFFFFFF))
+    var call_lo = calls & 0xFFFFFFFF
+    var call_hi = (calls >> 32) & 0xFFFFFFFF
+    return [n, c, hw, key_lo, key_hi, threshold >> 16, threshold & 0xFFFF, call_lo, call_hi]
 
 
 # ---------------------------------------------------------------- adaptive pool words
