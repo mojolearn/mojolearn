@@ -21,6 +21,52 @@ from core.member_schema_text import schema_repr_text
 comptime MiU8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _ZSTREAM_WORDS = 14  # the z_stream of the public zlib.h LP64 ABI: 112 bytes, aligned to 8
 
+#: the array kinds a read writes (the MEMBER dtype codes of core/fn_entry_kit.mojo: FN_F32 0, FN_F64 1, FN_I64 3)
+comptime MI_OUT_F32 = 0
+comptime MI_OUT_F64 = 1
+comptime MI_OUT_I64 = 3
+
+
+struct MiVolume(Movable):
+    """What one read answers besides its voxels: a MedicalImage's fields (bindings/mojolearn/adapters/medimage.py
+    `MedicalImage`) as the RESULT carries them. `shape` the array's shape; `slice_axis` -1 for Python's None; `order`
+    empty for Python's None (a 2-D file); `header` a NIfTI file's header and extension bytes (its vox_offset bytes:
+    the bytes write_nifti starts from), empty for DICOM; `files` the DICOM files in array order (the slices
+    write_dicom copies), empty for NIfTI; `dtype_name` the numpy name of the array's dtype as Python returned it;
+    `out_dtype` the RESULT field's dtype (MI_OUT_*)."""
+    var format: String
+    var shape: List[Int]
+    var affine: List[Float64]
+    var spacing: List[Float64]
+    var orientation: List[String]
+    var slice_axis: Int
+    var header: List[UInt8]
+    var files: List[String]
+    var order: List[Int]
+    var voxel_shape: List[Int]
+    var dtype_name: String
+    var out_dtype: Int
+
+    def __init__(out self, var format: String):
+        self.format = format^
+        self.shape = List[Int]()
+        self.affine = List[Float64](length=16, fill=0.0)
+        self.spacing = List[Float64]()
+        self.orientation = List[String]()
+        self.slice_axis = -1
+        self.header = List[UInt8]()
+        self.files = List[String]()
+        self.order = List[Int]()
+        self.voxel_shape = List[Int]()
+        self.dtype_name = String("float32")
+        self.out_dtype = MI_OUT_F32
+
+    def count(self) -> Int:
+        var n = 1
+        for k in range(len(self.shape)):  # small-loop(the array's axes: at most 4)
+            n *= self.shape[k]
+        return n
+
 
 def mi_file_bytes(path: String, missing_text: String) raises -> List[UInt8]:
     """The whole file at `path`; `missing_text` when no file is there (the reader's own words)."""
