@@ -104,6 +104,29 @@ from autograd.nn_optim import (
 # lane p090n-optim (2026-12-01): nadam .. adadelta, the five schedules after reduce_on_plateau, and compile's training
 # words (accumulation_steps, max_grad_norm, clip_grad_value)
 from autograd.nn_optim import NN_SCHED_LAST, NnTrainLane, nn_opt2_kind, nn_opt2_step, nn_train_admit
+# lane mixed-precision (2026-12-07): compile(autocast=, grad_scaler=): the AMP instance of the fit loop
+from autograd.amp import (
+    AmpRules, amp_cast, amp_cell_read, amp_word_int, amp_scale_loss, amp_unscale, amp_step, amp_update,
+)
+from autograd.amp import amp_step_lamb, amp_step2, amp_adafactor_prepare, amp_adafactor_update  # lane mixed-precision2
+from autograd.amp import amp_prepare64_admit  # audit-amp: the float64-scalar refusal at admission
+from autograd.nn_optim import NN_OPT_NADAM, NN_OPT_RADAM
+from autograd.amp_words import AmpConfig, AMP_STATE_WORDS, nn_amp_admit_build, nn_amp_admit_fit
+from autograd.amp_words import AMP_PART_SCALER, AMP_PART_TAKEN  # amp-fix: the training state's step-count form
+# lane mixed-precision2: the half-precision Linear inside autocast (16-bit operands on the matrix unit)
+from autograd.amp_half import (
+    AmpHalfPlan, amp_half_open, amp_half_close, amp_half_refresh, amp_half_takes, amp_half_fuses, amp_half_linear,
+    AMP_HALF_KERNELS,
+)
+# amp-fix: the AMP part of a device training session (the fifth session word), grad_scaler with param_groups
+from autograd.amp_half import AmpSessionRef, amp_session_cell
+from autograd.amp import amp_cell_open_groups, amp_cell_fill, amp_cell_words, amp_step_groups
+from autograd.amp_ops import AMP_CELL_TAKEN
+from autograd.nn_optim import NN_OPT_LAMB
+from autograd.amp_ops import (
+    AMP_OFF, AMP_CELL_SCALE, AMP_CELL_TRACKER, AMP_CELL_PW1, AMP_CELL_PW2, AMP_CELL_WORDS,
+    AMP_CELL_MU,
+)
 # lane stream-fits (2026-11-25): Sequential.fit(source=), the streamed instance of the fit loop
 from std.math import nan
 from autograd.batch_source import (
@@ -837,6 +860,9 @@ struct FitConfig(Copyable, Movable):
     # lane nf-leftovers-2: the address of the call's graph words (autograd/model_descriptor.mojo MODEL_GRAPH_MARK),
     # 0 without graph=; set once a fit by model_fit_native, read once a fit where the block runtime is made
     var graph: Int
+    # lane mixed-precision: compile's autocast and GradScaler options (autograd/amp.mojo NN_AMP_MARK; off when
+    # absent), read once a fit where the loop's instance is chosen (_dispatch_fit_state)
+    var amp: AmpConfig
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -873,6 +899,7 @@ struct FitConfig(Copyable, Movable):
         self.masked = False
         self.token_ignore = False
         self.graph = 0
+        self.amp = AmpConfig()
 
 
 struct FitValidation(Copyable, Movable):
@@ -1189,6 +1216,36 @@ trait _ForwardTopology(Movable & Deinitable):
     def half_range_count(self, j: Int) -> Int:
         ...
 
+    # lane mixed-precision (2026-12-07): the AMP training plan (_AmpTrainTopology, AMP True; HALF True too, so the
+    # half plan's cast and rounding points are its own). Every AMP-only statement sits under `comptime if T.AMP`, so
+    # the float32 and the fp16-inference instantiations gain no branch, read or launch.
+    comptime AMP: Bool
+
+    def set_stop(mut self, stop: Int):
+        """The layers the forward runs (the fit's token cross-entropy stops before its lm_head)."""
+        ...
+
+    def amp_kind(self) -> Int:
+        """autocast's dtype (autograd/amp_ops.mojo AMP_FLOAT16 / AMP_BFLOAT16; AMP only)."""
+        ...
+
+    def amp_compute(self, i: Int) -> Bool:
+        """Layer i runs its product in the autocast dtype (its weight and bias are cast; AMP only)."""
+        ...
+
+    def amp_cell(self) -> Int:
+        """The address of the fit's scaler cell (0: no scaler; AMP only)."""
+        ...
+
+    def amp_setup(mut self, kind: Int, cell: Int, plan: Int):
+        """Set once a fit by the AMP instance of the loop (lane mixed-precision2: `plan` the address of the fit's
+        AmpHalfPlan, autograd/amp_half.mojo, 0 when no Linear runs on the half kernels)."""
+        ...
+
+    def amp_plan(self) -> Int:
+        """lane mixed-precision2: the address of the fit's AmpHalfPlan (0: none; AMP only)."""
+        ...
+
 
 struct _ModelForwardTopology(Movable, _ForwardTopology):
     """Fusion eligibility for one operation's immutable parsed description.
@@ -1243,6 +1300,28 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
         return 0
 
     def half_range_count(self, j: Int) -> Int:
+        return 0
+
+    # lane mixed-precision: the trait's AMP accessors; set_stop is the field store the fit made before (inlined)
+    comptime AMP: Bool = False
+
+    @always_inline
+    def set_stop(mut self, stop: Int):
+        self.stop = stop
+
+    def amp_kind(self) -> Int:
+        return 0
+
+    def amp_compute(self, i: Int) -> Bool:
+        return False
+
+    def amp_cell(self) -> Int:
+        return 0
+
+    def amp_setup(mut self, kind: Int, cell: Int, plan: Int):
+        pass
+
+    def amp_plan(self) -> Int:
         return 0
 
     def blocks(self) -> Int:
@@ -1427,6 +1506,169 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
     def set_blocks(mut self, address: Int):
         pass
 
+    # lane mixed-precision: inference's plan is not the training plan
+    comptime AMP: Bool = False
+
+    def set_stop(mut self, stop: Int):
+        self.stop = stop
+
+    def amp_kind(self) -> Int:
+        return 0
+
+    def amp_compute(self, i: Int) -> Bool:
+        return False
+
+    def amp_cell(self) -> Int:
+        return 0
+
+    def amp_setup(mut self, kind: Int, cell: Int, plan: Int):
+        pass
+
+    def amp_plan(self) -> Int:
+        return 0
+
+
+# ---------------------------------------------------------------- mixed-precision training (lane mixed-precision)
+# The autocast plan of a training forward (autograd/amp.mojo module note): the fp16-inference classes above, with
+# the one difference the lane's brief sets: only a layer with a half-precision product kernel (Linear) computes in
+# the autocast dtype; the other _HC_COMPUTE layers (the convolutions, prelu) and every layer the inference plan
+# refuses run in float32 (autocast's treatment of an op it does not cast to lower precision: its half inputs read as
+# float32, its output float32). Nothing is refused. Built once a fit from the description (no data).
+struct _AmpTrainTopology(Movable, _ForwardTopology):
+    comptime HALF: Bool = True
+    comptime AMP: Bool = True
+    var stop: Int
+    var rt: Int
+    var kind: Int
+    var cell: Int
+    var cast_in: List[Bool]
+    var round_out: List[Bool]
+    var compute: List[Bool]
+    var final: Bool
+    #: lane mixed-precision2: the fit's AmpHalfPlan (autograd/amp_half.mojo), 0 when no Linear runs on the half kernels
+    var plan: Int
+
+    def __init__(out self, spec: ModelSpec):
+        var n = spec.n_layers()
+        self.stop = n
+        self.rt = 0
+        self.kind = 0
+        self.cell = 0
+        self.plan = 0
+        self.cast_in = List[Bool](length=n, fill=False)
+        self.round_out = List[Bool](length=n, fill=False)
+        self.compute = List[Bool](length=n, fill=False)
+        self.final = False
+        var half = List[Bool](length=n, fill=False)
+        var h = False
+        for i in range(n):  # driver-loop: over layers (the autocast plan, description only)
+            var k = spec.kinds[i]
+            var c = _half_class(k)
+            if c == _HC_COMPUTE and k != LAYER_LINEAR:
+                c = _HC_FLOAT32
+            if c == _HC_REFUSED:
+                c = _HC_FLOAT32
+            var dt = h
+            if c == _HC_COMPUTE:
+                self.cast_in[i] = not h
+                self.round_out[i] = True
+                self.compute[i] = True
+                dt = True
+            elif c == _HC_FLOAT32:
+                dt = False
+            elif c == _HC_ROUND:
+                self.round_out[i] = h
+            elif c == _HC_BRANCH:
+                dt = False if spec.arg0[i] == -1 else half[spec.arg0[i]]
+            elif c == _HC_CONCAT:
+                dt = True
+                for j in range(SPEC2_ARGS):  # small-loop(SPEC2_ARGS: six layer arguments): metadata, no data
+                    var v = spec.xargs[SPEC2_ARGS * i + j]
+                    if v == CONCAT_UNUSED:
+                        continue
+                    if v == -1 or not half[v]:
+                        dt = False
+            elif c == _HC_BINARY:
+                var other = False if spec.arg0[i] == -1 else half[spec.arg0[i]]
+                dt = h and other
+                self.round_out[i] = dt
+            half[i] = dt
+            h = dt
+        self.final = h
+
+    def amp_setup(mut self, kind: Int, cell: Int, plan: Int):
+        """autocast's dtype and the scaler's cell. With autocast off (a scaler alone, torch's GradScaler over a
+        float32 model) the plan casts nothing. Lane mixed-precision2: a half Linear of `plan` (amp_half_takes)
+        casts its own input and rounds its own output (and its fused ReLU's) inside its node, so the cast nodes of
+        those layers are dropped here."""
+        self.kind = kind
+        self.cell = cell
+        self.plan = plan
+        if kind == AMP_OFF:
+            for i in range(len(self.cast_in)):  # driver-loop: over layers (once a fit)
+                self.cast_in[i] = False
+                self.round_out[i] = False
+                self.compute[i] = False
+            self.final = False
+            self.plan = 0
+            return
+        if plan != 0:
+            for i in range(len(self.cast_in)):  # driver-loop: over layers (once a fit)
+                if amp_half_takes(plan, i):
+                    self.cast_in[i] = False
+                    self.round_out[i] = False
+                    if amp_half_fuses(plan, i):
+                        self.round_out[i + 1] = False
+
+    def amp_plan(self) -> Int:
+        return self.plan
+
+    def activation(self, i: Int) -> Int:
+        # no activation is fused into a Linear: the Linear's rounding point comes before it
+        return 0
+
+    def layer_stop(self) -> Int:
+        return self.stop
+
+    def set_stop(mut self, stop: Int):
+        self.stop = stop
+
+    def half_check(self) raises:
+        pass
+
+    def half_cast(self, i: Int) -> Bool:
+        return self.cast_in[i]
+
+    def half_round(self, i: Int) -> Bool:
+        return self.round_out[i]
+
+    def half_final(self) -> Bool:
+        return self.final
+
+    def half_ranges(self) -> Int:
+        return 0
+
+    def half_range_offset(self, j: Int) -> Int:
+        return 0
+
+    def half_range_count(self, j: Int) -> Int:
+        return 0
+
+    def blocks(self) -> Int:
+        return self.rt
+
+    def set_blocks(mut self, address: Int):
+        self.rt = address
+
+    def amp_kind(self) -> Int:
+        return self.kind
+
+    def amp_compute(self, i: Int) -> Bool:
+        return self.compute[i]
+
+    def amp_cell(self) -> Int:
+        return self.cell
+
 
 def _half_round_into[E: Exec](mut ex: E, src: FP, dst: FP, n: Int) raises:
     """dst[0..n) = src rounded to binary16 (OP_AGM_ROUND_HALF; dst may be src): one launch, parallel over the
@@ -1475,6 +1717,100 @@ def _half_round_inplace[E: Exec](mut tape: Tape, mut ex: E, h: Tensor) raises:
     _half_round_into(ex, p, p, tape.rows(h) * tape.cols(h))
 
 
+def _amp_linear_params[E: Exec, T: _ForwardTopology](
+    mut tape: Tape, mut ex: E, topology: T, i: Int, mut w: Tensor, mut bias: Optional[Tensor],
+) raises:
+    """lane mixed-precision (reached only under `comptime if T.AMP`): a half Linear's weight and bias read as
+    autocast casts, made once a forward (cast nodes: their gradients are rounded to the dtype, then accumulated
+    into the float32 master gradient). Norms and every float32 layer keep their float32 parameters."""
+    if not topology.amp_compute(i):
+        return
+    var kind = topology.amp_kind()
+    w = amp_cast(tape, ex, w, kind)
+    if bias:
+        var b = bias.value()
+        bias = Optional[Tensor](amp_cast(tape, ex, b, kind))
+
+
+def _amp_read_by_other(spec: ModelSpec, j: Int, nxt: Int) -> Bool:
+    """lane mixed-precision2: whether a layer other than `nxt` (the layer that reads layer j's output as its input)
+    reads layer j's output: a residual, branch or multiply source, a concat part, a block's or an attention's
+    memory. Description only, once a fit."""
+    for q in range(j + 1, spec.n_layers()):  # driver-loop: over layers (the half plan, once a fit)
+        if q == nxt:
+            continue
+        var kq = spec.kinds[q]
+        if (kq == LAYER_RESIDUAL or kq == LAYER_BRANCH or kq == LAYER_MULTIPLY) and spec.arg0[q] == j:
+            return True
+        if spec.version == SPEC2_VERSION:
+            if kq == LAYER_CONCAT:
+                for s in range(SPEC2_ARGS):  # small-loop(SPEC2_ARGS: six layer arguments): metadata, no data
+                    if spec.xargs[SPEC2_ARGS * q + s] == j:
+                        return True
+            if is_block(kq) and block_reads(kq, spec.xargs, q, j):
+                return True
+            if nn_attention_is(kq) and nn_attention_source(kq, spec.xargs, q) == j:
+                return True
+    return False
+
+
+def _amp_cells(spec: ModelSpec, i: Int, output: Bool) -> Int:
+    """Values of layer i's input (or output) per sample: the per-sample shape's count (version 2), else the width."""
+    if spec.version != SPEC2_VERSION:
+        return spec.arg0[i] if output else spec.in_width[i]
+    var s = spec.out_shape[i] if output else spec.in_shape[i]
+    var c = 1
+    for d in range(s.ndim):  # small-loop(ndim: the sample rank, at most 7): shape metadata, no data
+        c *= s.d[d]
+    return c
+
+
+def _amp_half_open_plan[E: Exec](mut plan: AmpHalfPlan, mut ex: E, spec: ModelSpec, stop: Int, kind: Int,
+                                 rows: Int, session: Int = 0) raises:
+    """lane mixed-precision2: the fit's half plan from the description (autograd/amp_half.mojo THE PLAN), once a
+    fit, for batches of at most `rows` rows. Every Linear before `stop` runs on the half kernels; it fuses the ReLU
+    after it when nothing else reads its own output; its output is a 16-bit image when the layer after it (after the
+    fused ReLU) is a half Linear and nothing else reads that output (the model's last output never is). A no-op
+    without the half kernels (amp_half_open). amp-fix: `session` (a device training session's AmpSession, 0 for
+    every fit) keeps the buffers between steps."""
+    comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
+        if kind == AMP_OFF:
+            return
+        var n = spec.n_layers()
+        var use = List[Bool](length=n, fill=False)
+        var relu = List[Bool](length=n, fill=False)
+        var out_half = List[Bool](length=n, fill=False)
+        var in_half = List[Bool](length=n, fill=False)
+        var poff = List[Int](length=n, fill=0)
+        var fi = List[Int](length=n, fill=0)
+        var fo = List[Int](length=n, fill=0)
+        for i in range(min(n, stop)):  # driver-loop: over layers (the half plan, once a fit)
+            if spec.kinds[i] == LAYER_LINEAR:
+                use[i] = True
+                poff[i] = spec.param_off[i]
+                fi[i] = spec.in_width[i]
+                fo[i] = spec.arg0[i]
+        var out_cells = 0
+        var half_cells = 0
+        var in_cells = 0
+        for i in range(min(n, stop)):  # driver-loop: over layers (the half plan, once a fit)
+            if not use[i]:
+                continue
+            var last = i
+            if i + 1 < stop and spec.kinds[i + 1] == LAYER_RELU and not _amp_read_by_other(spec, i, i + 1):
+                relu[i] = True
+                last = i + 1
+            var nxt = last + 1
+            if nxt < stop and use[nxt] and not _amp_read_by_other(spec, last, nxt):
+                out_half[i] = True
+                in_half[nxt] = True
+                half_cells = max(half_cells, rows * _amp_cells(spec, i, True))
+            out_cells = max(out_cells, rows * _amp_cells(spec, i, True))
+            in_cells = max(in_cells, rows * _amp_cells(spec, i, False))
+        amp_half_open(plan, ex, kind, use^, relu^, out_half^, in_half^, poff^, fi^, fo^, out_cells, half_cells,
+                      in_cells, session)
+
+
 def _model_forward_prepared[E: Exec, T: _ForwardTopology](
     mut tape: Tape, mut ex: E, spec: ModelSpec, P: FP, Gr: FP, x: Tensor, train: Bool,
     seed: UInt64, step: Int, topology: T, lengths: Optional[FP] = None,
@@ -1489,7 +1825,11 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
         comptime if T.HALF:
             # fp16-infer-1: a float16-compute layer's float32 input is read as a binary16 copy
             if topology.half_cast(i):
-                h = _half_cast_copy(tape, ex, h)
+                comptime if T.AMP:
+                    # lane mixed-precision: the training cast is a tape node (its gradient is rounded)
+                    h = amp_cast(tape, ex, h, topology.amp_kind())
+                else:
+                    h = _half_cast_copy(tape, ex, h)
         if k == LAYER_LINEAR:
             var fi = spec.in_width[i]
             var fo = spec.arg0[i]
@@ -1498,13 +1838,25 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
             var bias: Optional[Tensor] = None
             if spec.arg1[i] == 1:
                 bias = Optional[Tensor](_param(tape, ex, P, Gr, off + fi * fo, 1, fo, train))
-            var act = topology.activation(i)
-            h = tape.linear(ex, h, w, bias, act)
-            if act != 0:
-                # the activation layer i + 1 rode in this node; layer i's
-                # own (pre-activation) output is referenced by no layer
-                outs.append(h)
-                i += 1
+            var amp_done = False
+            comptime if T.AMP:
+                if amp_half_takes(topology.amp_plan(), i):
+                    # lane mixed-precision2: the half-precision product with 16-bit operands (autograd/amp_half.mojo)
+                    h = amp_half_linear(tape, ex, topology.amp_plan(), i, h, w, bias)
+                    amp_done = True
+                    if amp_half_fuses(topology.amp_plan(), i):
+                        outs.append(h)  # the ReLU layer i + 1 rode in the node
+                        i += 1
+                else:
+                    _amp_linear_params(tape, ex, topology, i, w, bias)
+            if not amp_done:
+                var act = topology.activation(i)
+                h = tape.linear(ex, h, w, bias, act)
+                if act != 0:
+                    # the activation layer i + 1 rode in this node; layer i's
+                    # own (pre-activation) output is referenced by no layer
+                    outs.append(h)
+                    i += 1
         elif k == LAYER_RELU:
             h = tape.relu(ex, h)
         elif k == LAYER_SIGMOID:
@@ -1534,7 +1886,10 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
         comptime if T.HALF:
             # fp16-infer-1: the layer's one rounding point (the half plan fuses no activation, so i is layer i)
             if topology.half_round(i):
-                _half_round_inplace(tape, ex, h)
+                comptime if T.AMP:
+                    h = amp_cast(tape, ex, h, topology.amp_kind())  # lane mixed-precision: a cast node
+                else:
+                    _half_round_inplace(tape, ex, h)
         outs.append(h)
         i += 1
     return h
@@ -1562,7 +1917,11 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
         comptime if T.HALF:
             # fp16-infer-1: a float16-compute layer's float32 input is read as a binary16 copy
             if topology.half_cast(i):
-                h = _half_cast_copy(tape, ex, h)
+                comptime if T.AMP:
+                    # lane mixed-precision: the training cast is a tape node (its gradient is rounded)
+                    h = amp_cast(tape, ex, h, topology.amp_kind())
+                else:
+                    h = _half_cast_copy(tape, ex, h)
         if k == LAYER_LINEAR:
             var fi = spec.in_width[i]
             var fo = spec.arg0[i]
@@ -1571,12 +1930,25 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             var bias: Optional[Tensor] = None
             if spec.arg1[i] == 1:
                 bias = Optional[Tensor](_param(tape, ex, P, Gr, off + fi * fo, 1, fo, train))
-            var act = topology.activation(i)
-            h = tape.linear(ex, h, w, bias, act)
-            h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
-            if act != 0:
-                outs.append(h)
-                i += 1
+            var amp_done = False
+            comptime if T.AMP:
+                if amp_half_takes(topology.amp_plan(), i):
+                    # lane mixed-precision2: the half-precision product with 16-bit operands (autograd/amp_half.mojo)
+                    h = amp_half_linear(tape, ex, topology.amp_plan(), i, h, w, bias)
+                    h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
+                    amp_done = True
+                    if amp_half_fuses(topology.amp_plan(), i):
+                        outs.append(h)  # the ReLU layer i + 1 rode in the node
+                        i += 1
+                else:
+                    _amp_linear_params(tape, ex, topology, i, w, bias)
+            if not amp_done:
+                var act = topology.activation(i)
+                h = tape.linear(ex, h, w, bias, act)
+                h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
+                if act != 0:
+                    outs.append(h)
+                    i += 1
         elif k == LAYER_RELU:
             h = tape.relu(ex, h)
         elif k == LAYER_SIGMOID:
@@ -1697,7 +2069,10 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
         comptime if T.HALF:
             # fp16-infer-1: the layer's one rounding point (the half plan fuses no activation, so i is layer i)
             if topology.half_round(i):
-                _half_round_inplace(tape, ex, h)
+                comptime if T.AMP:
+                    h = amp_cast(tape, ex, h, topology.amp_kind())  # lane mixed-precision: a cast node
+                else:
+                    _half_round_inplace(tape, ex, h)
         outs.append(h)
         i += 1
     # the (B, outputs) result is read densely by the loss and the prediction copy
@@ -1991,8 +2366,8 @@ def model_epoch_lr(cfg: FitConfig, base: Float32, epoch: Int) raises -> Float32:
 # starts from it, so 2 + 2 epochs give the words of 4 epochs (the epoch
 # index keys the shuffle (mlp_epoch_key) and the schedule, the step counter
 # keys the optimizer's bias correction and the dropout masks).
-comptime FIT_STATE_WORDS = 16 + SOURCE_PART_WORDS
-comptime FS_VALID = 0      # 1 once a fit has written the state
+comptime FIT_STATE_WORDS = 16 + SOURCE_PART_WORDS + AMP_STATE_WORDS
+comptime FS_VALID = 0     # 1 once a fit has written the state
 comptime FS_EPOCH = 1      # epochs completed: the next epoch's index
 comptime FS_STEP = 2       # optimizer steps completed
 comptime FS_STALL = 3      # early stopping: epochs without improvement
@@ -2013,6 +2388,11 @@ comptime FS_PL_COOL = 15   # cooldown epochs left
 # the consumed position and the source's binding words, SOURCE_PART_WORDS words), so save_checkpoint and a resume
 # in a fresh process continue on the same next batch; all 0 after a fit on arrays
 comptime FS_SOURCE = 16
+# lane mixed-precision (2026-12-07): the GradScaler's state of a fit compiled with grad_scaler=True (autograd/amp.mojo
+# AMP_STATE_WORDS: [1 once written, the scale (float32 bits), the growth tracker, the skipped optimizer steps]), so a
+# resume, a train_step after a fit and a saved checkpoint continue the scale; all 0 for every other fit. With the
+# scaler, FS_PW1 / FS_PW2 hold the products of the TAKEN optimizer steps (a skipped step advances neither).
+comptime FS_AMP = FS_SOURCE + SOURCE_PART_WORDS
 # THE ARRAY POSITION (lane dist-train, 2026-12-07). An ARRAY fit has no batch source, so its source part's present
 # word (FS_SOURCE) stays 0 and `source_part_load` reads "no source" without looking further; three of the part's
 # other words, all 0 after every fit before this lane (old checkpoints carry 0), hold the array fit's data position
@@ -2048,7 +2428,13 @@ comptime SESSION_P = 0
 comptime SESSION_M = 1
 comptime SESSION_V = 2
 comptime SESSION_W = 3
-comptime SESSION_WORDS = 4
+# amp-fix (2026-12-08): the fifth word, the address of the session's AmpSession (autograd/amp_half.mojo: the scaler's
+# cell and the half plan's buffers kept between steps, read back when the session settles), 0 for none (a request
+# made without the store, the native step suite's). Only the AMP instance of the loop reads it.
+comptime SESSION_A = 4
+comptime SESSION_WORDS = 5
+# the device buffers a session holds in the store (SESSION_P .. SESSION_W); the AmpSession is the store's host record
+comptime SESSION_BUFFERS = 4
 
 comptime IP64 = UnsafePointer[Int64, MutUntrackedOrigin]
 
@@ -2179,7 +2565,8 @@ def model_step_state[E: Exec](
     word for word (the same step counter, dropout keys and per-step rates); no epoch ends. Every other part trains
     one batch (B = N).
 
-    `session` (lane p090n-resident): 0, or the address of SESSION_WORDS addresses (SESSION_P .. SESSION_W) where the
+    `session` (lane p090n-resident): 0, or the address of SESSION_WORDS words (SESSION_P .. SESSION_W, and since
+    amp-fix SESSION_A, the session's AmpSession: the scaler's cell and the half plan kept between steps) where the
     model's training session holds its parameters and optimizer buffers (sequence/model_train_session_device.mojo;
     on the host column the model's own arrays). They are then the call's training state, read and written in place:
     Pio, Mio, Vio and Wio are neither uploaded nor downloaded (they are stale while the session holds the state; the
@@ -2208,6 +2595,41 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
     """Select the minibatch update once for this array, streamed or stepped fit (lane p090n-step: `stepped` and
     its three words, the step's part and its loss and gradient addresses, 0 for every fit; lane p090n-resident:
     `session`, model_step_state's, 0 for every fit)."""
+    # lane mixed-precision: compile(autocast=, grad_scaler=) runs the AMP instance of the loop (one test a call, none
+    # a batch). amp-fix (2026-12-08, THE IDENTICAL-BUILD RULE, autograd/amp_words.mojo nn_amp_admit_build): every
+    # build compiles the AMP instance; an identical build refuses autocast here (its words) and trains the scaler
+    # alone, whose kernels are all identical ones (the fast-only float64 prepare refuses on its GPU below)
+    if cfg_in.amp.on():
+        nn_amp_admit_build(cfg_in.amp.kind)
+        nn_amp_admit_fit(cfg_in.amp, cfg_in.opt.kind, cfg_in.groups.on(), cfg_in.opt.kind == NN_OPT_ADAFACTOR,
+                         cfg_in.opt.kind == NN_OPT_LAMB, nn_opt2_kind(cfg_in.opt.kind))
+        if cfg_in.amp.scaler:
+            # audit-amp: an Apple GPU (and an identical build's GPU) refuses the float64 step scalars here, before
+            # the setup (was at the first optimizer step, after the uploads and the first forward and backward)
+            amp_prepare64_admit[E](cfg_in.opt.kind == NN_OPT_NADAM or cfg_in.opt.kind == NN_OPT_RADAM
+                                   or cfg_in.opt.kind == NN_OPT_ADAFACTOR)
+        # lane mixed-precision2: autocast with param_groups (the grouped instances) and the scaler or autocast
+        # with adafactor (the adafactor instances), as the float32 dispatch below selects them (amp-fix: the scaler
+        # with param_groups too)
+        if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
+            if cfg_in.groups.on():
+                return _model_fit_state[E, True, streamed, True, stepped, False, _AmpTrainTopology](
+                    ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+                    codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+                    part, step_loss, step_grads, session)
+            return _model_fit_state[E, False, streamed, True, stepped, False, _AmpTrainTopology](
+                ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+                codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+                part, step_loss, step_grads, session)
+        if cfg_in.groups.on():
+            return _model_fit_state[E, True, streamed, False, stepped, False, _AmpTrainTopology](
+                ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+                codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+                part, step_loss, step_grads, session)
+        return _model_fit_state[E, False, streamed, False, stepped, False, _AmpTrainTopology](
+            ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+            codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+            part, step_loss, step_grads, session)
     if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
         if cfg_in.groups.on():
             return _model_fit_state[E, True, streamed, True, stepped](
@@ -2237,6 +2659,10 @@ def _dispatch_planned_fit_state[E: Exec](
 ) raises -> Int:
     """Lane dist-train: the PLANNED instance of an array fit (THE FIT PLAN), selected once a fit like the others:
     the same four optimizer instances (Adafactor or not, grouped or not), `planned` True."""
+    if cfg_in.amp.on():
+        # lane mixed-precision2: the planned instances have no AMP form (their shard waves run the float32 topology)
+        raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
+                    + "compile without them or fit without the plan")
     if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
         if cfg_in.groups.on():
             return _model_fit_state[E, True, False, True, False, True](
@@ -2406,7 +2832,8 @@ def _fit_shard_rows[E: Exec](
 
 
 def _fit_shard_waves[E: Exec](
-    mut ex: E, mut reps: List[_FitReplica], inc: List[FP], mut tape: Tape, topology: _ModelForwardTopology,
+    mut ex: E, mut reps: List[_FitReplica], inc: List[FP], mut failed: List[String], mut tape: Tape,
+    topology: _ModelForwardTopology,
     spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, Gs0: FP, Sv: FP, ranges: List[Int], xb: FP, yb: FP, lens0: FP,
     off: Int, B: Int, D: Int, TW: Int, SW: Int, np_: Int, step: Int, L: Int, token: Bool, ctc: Bool,
     ctc_dims: Tuple[Int, Int], curve_word: FP, epoch_gather: Bool, expand: Bool, has_lens: Bool,
@@ -2439,15 +2866,18 @@ def _fit_shard_waves[E: Exec](
     var ctc_t = ctc_dims[0]
     var ctc_c = ctc_dims[1]
     var base = 0
+    # audit-dist (2026-12-07): `failed` holds one word a rank, made once a fit by the caller (was a List built every
+    # wave of every batch); each wave clears the words of its ranks (an empty String allocates nothing)
+    var fails = rebind[MutPointer[String, MutUntrackedOrigin]](failed.unsafe_ptr())
     while base < shards:  # driver-loop: over the fixed logical shard waves
         var active = min(devices, shards - base)
-        var failed = List[String](length=active, fill=String())
-        var fails = rebind[MutPointer[String, MutUntrackedOrigin]](failed.unsafe_ptr())
+        for rank in range(active):  # driver-loop: over the wave's ranks (clear their failure words)
+            fails[rank] = String()
 
         def task(rank: Int) {imm exp, imm tp, imm top, imm sp, imm cp, imm rp, imm fails, imm base, imm shards,
                              imm B, imm D, imm TW, imm SW, imm np_, imm step, imm L, imm token, imm ctc,
                              imm ctc_t, imm ctc_c, imm off, imm P, imm Gs0, imm xb, imm yb, imm lens0, imm has_lens,
-                             imm epoch_gather, imm expand}:
+                             imm epoch_gather, imm expand, imm devices}:
             try:
                 var dims = (ctc_t, ctc_c)
                 var s = base + rank
@@ -2458,10 +2888,14 @@ def _fit_shard_waves[E: Exec](
                     var blens = Optional[FP]()
                     if has_lens:
                         blens = Optional[FP](lens0 + lo)
-                    _fit_batch_backward[E, False](tp[], exp[], sp[], cp[], P, Gs0, xb + lo * D, yb + lo * TW,
+                    _fit_batch_backward[E, False, _ModelForwardTopology](tp[], exp[], sp[], cp[], P, Gs0, xb + lo * D, yb + lo * TW,
                                                   hi - lo, D, TW, blens, key, top[], token, ctc, dims,
                                                   Gs0 + np_, Gs0 + np_)
-                    exp[].sync()
+                    # audit-dist: the drain orders the previous wave's fold (it scales the landing buffers in place)
+                    # before this wave's peer copies overwrite them; with one device there are none, and rank 0's
+                    # own queue orders its shards and folds: no drain a shard (was L drains a batch)
+                    if devices > 1:
+                        exp[].sync()
                 else:
                     var r = rp + (rank - 1)
                     var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=r[].exec)
@@ -2469,7 +2903,7 @@ def _fit_shard_waves[E: Exec](
                     var blens = Optional[FP]()
                     if has_lens:
                         blens = Optional[FP](r[].Lp + off + lo)
-                    _fit_batch_backward[E, False](r[].tape, rex[], sp[], cp[], r[].P, r[].Gs, rows[0], rows[1],
+                    _fit_batch_backward[E, False, _ModelForwardTopology](r[].tape, rex[], sp[], cp[], r[].P, r[].Gs, rows[0], rows[1],
                                                   hi - lo, D, TW, blens, key, r[].topology, token, ctc, dims,
                                                   r[].Gs + np_, r[].Gs + np_)
                     rex[].sync()
@@ -2563,10 +2997,69 @@ def _fit_period_checkpoint[E: Exec](
     fit_checkpoint_call(pp[].hook)
 
 
+def _fit_opt_skip(St: IP64, resume: Bool, counted: Int) -> Int:
+    """amp-fix (2026-12-08): the optimizer steps a scaled fit SKIPPED before this call: `counted` (the optimizer steps
+    the position counts, rate_first - 1) less the TRUE step count the state carries (autograd/amp_words.mojo
+    AMP_PART_TAKEN), or the skipped count an older state carries (flags without AMP_PART_TAKEN; 0 for every state
+    whose fits never skipped a step). 0 for a fit that does not resume. Clamped to [0, counted] (a resume with another
+    accumulation_steps counts its position anew). Once a call, host words."""
+    if not resume:
+        return 0
+    var w3 = Int(St[FS_AMP + 3])
+    var skip = counted - w3 if (Int(St[FS_AMP]) & AMP_PART_TAKEN) != 0 else w3
+    return max(0, min(skip, counted))
+
+
+def _fit_taken_store(St: IP64, taken: Int, skip: Int):
+    """amp-fix: a fit without the scaler carries the optimizer's TRUE step count forward (`taken`) when steps were
+    skipped before it (skip > 0), else clears the form (the fourth word 0: no step skipped; every state whose fits
+    never skipped keeps its words 0, as before). The scaler's own words (AMP_PART_SCALER, the scale, the tracker) are
+    the caller's. Host words, once a call (and once a periodic checkpoint)."""
+    if skip > 0:
+        St[FS_AMP] = St[FS_AMP] | Int64(AMP_PART_TAKEN)
+        St[FS_AMP + 3] = Int64(taken)
+    else:
+        St[FS_AMP] = St[FS_AMP] & Int64(AMP_PART_SCALER)
+        St[FS_AMP + 3] = 0
+
+
+def model_amp_state_write(St: IP64, cw: List[Float32]):
+    """lane mixed-precision: the scaler's state and the taken steps' products from the cell's words `cw` into the
+    training state, at a scaled fit's end (amp-fix: also the store's settle of a device training session, which keeps
+    the cell on the device between steps, sequence/model_train_session_device.mojo): the products, the scale, the
+    tracker and the optimizer's TRUE step count (the cell's taken count, AMP_PART_TAKEN). One body."""
+    St[FS_PW1] = _f32_word(cw[AMP_CELL_PW1])
+    St[FS_PW2] = _f32_word(cw[AMP_CELL_PW2])
+    St[FS_MU] = _f32_word(cw[AMP_CELL_MU])  # lane mixed-precision2: NAdam's product of the taken steps
+    St[FS_AMP] = Int64(AMP_PART_SCALER | AMP_PART_TAKEN)
+    St[FS_AMP + 1] = _f32_word(cw[AMP_CELL_SCALE])
+    St[FS_AMP + 2] = Int64(amp_word_int(cw, AMP_CELL_TRACKER))
+    St[FS_AMP + 3] = Int64(amp_word_int(cw, AMP_CELL_TAKEN))
+
+
 @always_inline
-def _fit_batch_backward[E: Exec, keep_loss: Bool](
+def _amp_scaled_step[E: Exec](
+    mut ex: E, cfg: FitConfig, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, s3: FP, n: Int, cell: FP, lamb: NnLamb,
+    opt2: Bool, part: Int,
+) raises:
+    """lane mixed-precision2 (the AMP instance's scaled fits only): GradScaler.step for the fit's one parameter group
+    (RAdam / Adadelta when `opt2`, LAMB, every op_opt kind including NAdam), skipped on the device when a gradient was
+    not finite, then GradScaler.update (not after apply_gradients, as the first lane's step). Adafactor's per-tensor
+    steps are the loop's (amp_adafactor_update)."""
+    if opt2:
+        amp_step2(ex, cfg.opt, lr, P, Gr, s1, s2, n, cell)
+    elif cfg.opt.kind == NN_OPT_LAMB:
+        amp_step_lamb(ex, cfg.opt, lr, P, Gr, s1, s2, n, cell, lamb)
+    else:
+        amp_step(ex, cfg.opt, lr, P, Gr, s1, s2, s3, n, cell)
+    if part != STEP_PART_APPLY:
+        amp_update(ex, cell, cfg.amp)
+
+
+@always_inline
+def _fit_batch_backward[E: Exec, keep_loss: Bool, T: _ForwardTopology](
     mut tape: Tape, mut ex: E, spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, xb: FP, yb: FP, B: Int, D: Int,
-    TW: Int, blens: Optional[FP], step: Int, topology: _ModelForwardTopology, token: Bool, ctc: Bool,
+    TW: Int, blens: Optional[FP], step: Int, topology: T, token: Bool, ctc: Bool,
     ctc_dims: Tuple[Int, Int], curve_word: FP, loss_word: FP, rt: Int = 0, rules_scratch: Int = 0,
 ) raises:
     """One training batch's forward, loss and backward into Gr, the body of `_model_fit_state`'s batch loop (moved
@@ -2592,6 +3085,18 @@ def _fit_batch_backward[E: Exec, keep_loss: Bool](
     comptime if keep_loss:
         # lane p090n-step: the batch's loss as the loss op wrote it (train_step and loss_and_grads return it)
         _copy(ex, loss_word, tape.value(loss), 1)
+    comptime if T.AMP:
+        # lane mixed-precision (the AMP instance only; T is _ModelForwardTopology, AMP False, for every other fit):
+        # GradScaler.scale(loss) when the scaler is on, then the backward with the cast nodes' rule. The loss and
+        # its curve word stay unscaled (the product is a new node; `loss` is unchanged).
+        var root = loss
+        if topology.amp_cell() != 0:
+            root = amp_scale_loss(tape, ex, loss, FP(unsafe_from_address=topology.amp_cell()))
+        tape.backward_scalar_with_rules(ex, root, AmpRules(ModelRules(rules_scratch)))
+        if not word_done:
+            var scaled_word = tape.scale(ex, loss, model_curve_factor(cfg, B))
+            _copy(ex, curve_word, tape.value(scaled_word), 1)
+        return
     if spec.version == SPEC2_VERSION:
         # the rank-N lanes' custom tags (conv2d, pools) beside NeuralRules; lane neural-blocks:
         # ModelRules is RankNRules plus the import family (the block activations, the attention
@@ -2605,8 +3110,10 @@ def _fit_batch_backward[E: Exec, keep_loss: Bool](
         _copy(ex, curve_word, tape.value(weighted), 1)
 
 
-def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = False, stepped: Bool = False,
-                     planned: Bool = False](
+def _model_fit_state[
+    E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = False, stepped: Bool = False, planned: Bool = False,
+    T: _ForwardTopology = _ModelForwardTopology,
+](
     mut ex: E, spec: ModelSpec, cfg_in: FitConfig, X: CastIn, Y: CastIn, N: Int, Pio: FP, curve: FP,
     Mio: FP, Vio: FP, St: IP64, curve_prev: FP, resume: Bool,
     validation: Optional[FitValidation], codes_dev: Int, lengths: Optional[FP],
@@ -2681,6 +3188,15 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     views take storage the executor does not own as a non-owning view,
     autograd/block_step_ops.mojo _view, so nothing is copied). The fits
     pay one Bool test a call for it (`on_session`).
+
+    `T` (lane mixed-precision): the forward's topology. _ModelForwardTopology
+    for every fit, step and session compiled without autocast or
+    grad_scaler: every `comptime if T.AMP` below is absent from that
+    instance, which compiles the loop as it was. _AmpTrainTopology is the
+    AMP instance (autograd/amp.mojo), chosen once a call by
+    _dispatch_fit_state: the autocast casts in the forward, the loss scale
+    before the backward, the unscale after it, the gated step and the scale
+    update, all on the executor with nothing read back inside the loop.
 
     `planned` (lane dist-train, 2026-12-07): the instance of a fit with a FitPlan (`plan`, autograd/model_fit_plan.mojo
     THE FIT PLAN) or one resumed inside an epoch (THE ARRAY POSITION), an array fit only. Every
@@ -3043,12 +3559,23 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                             + ", inside a group of accumulation_steps=" + String(lane.accum)
                             + " batches; resume from a pass's start")
             rate_first = lane.first_step(at[0], at[1])
+    # amp-fix (2026-12-08): the optimizer steps a scaled fit skipped before this call (0 unless a state written by a
+    # scaled fit that skipped steps is resumed; one read of two state words a call). Every optimizer's step count t is
+    # the TRUE count, the counted step less these (`t_opt - opt_skip`, `step - opt_skip` below: Adagrad's lr_decay,
+    # NAdam's mu, RAdam's rectification, Adafactor's t, the groups' products), so a resume without the scaler steps
+    # at the t torch's optimizer state holds; the schedules and the dropout keys keep the counted step (torch's
+    # scheduler counts its calls). `opt_counted` follows the last optimizer step's counted t, for the state's true
+    # count at the end (a fit without the scaler carries it forward, _fit_taken_store).
+    var opt_skip = _fit_opt_skip(St, resume, rate_first - 1)
+    var opt_counted = rate_first - 1
+    var best_counted = opt_counted
     # nn-blocks-pgseq begin: the parameter groups, resolved once a fit (nothing without groups): each group's
     # running products from the step count, LAMB's per-run tables, adagrad's starting sums per group
     pgseq_admit_fit(cfg.groups, cfg.sched)
     # Adafactor uses the step count directly and has no beta products to replay on resume.
-    # (lane p090n-optim: rate_first - 1 is `step` unless accumulation_steps > 1, then the optimizer steps taken)
-    var pg_state = PgSeqState(cfg.groups, 0 if adafactor else rate_first - 1)
+    # (lane p090n-optim: rate_first - 1 is `step` unless accumulation_steps > 1, then the optimizer steps taken;
+    # amp-fix: less the skipped ones, the products of the taken steps)
+    var pg_state = PgSeqState(cfg.groups, 0 if adafactor else rate_first - 1 - opt_skip)
     var pg_lamb = PgSeqLamb(ex, cfg.groups)
     var pg_rates = List[Float32](length=cfg.groups.groups(), fill=Float32(0))
     comptime if grouped:  # the loop's instance (model_fit_state)
@@ -3181,9 +3708,78 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         # call can use a different validation set without stale comparisons.
         monitor.restart()
     var tape = Tape()
-    var topology = _ModelForwardTopology(spec)
+    var topology = T(spec)
     if token:
-        topology.stop = spec.n_layers() - 1
+        topology.set_stop(spec.n_layers() - 1)
+    # lane mixed-precision: the AMP instance's setup, once a call (absent from every other instance): the refusals,
+    # the scaler's cell from the training state (a resumed fit or a step continues the scale), the plan's dtype
+    var amp_scaled = False
+    var amp_cell = dummy_ptr()
+    var amp_best = dummy_ptr()
+    var amp_cell_n = AMP_CELL_WORDS  # amp-fix: and a block a parameter group (grad_scaler with param_groups)
+    var amp_half = AmpHalfPlan()  # lane mixed-precision2 (empty lists, no allocation; opened by the AMP instance only)
+    # audit-amp: the weight images trail P (set at the start and by every optimizer step; read and cleared before a
+    # forward; a constant in every instance but the AMP one)
+    var amp_stale = True
+    # amp-fix: the device training session's AmpSession (SESSION_A; 0 for every fit and a call without a session)
+    var amp_session = 0
+    comptime if T.AMP:
+        # (the refusals ran in _dispatch_fit_state, which chose this instance)
+        if on_session:
+            amp_session = sess[SESSION_A]
+        if cfg.amp.scaler:
+            comptime if grouped:
+                amp_cell_n = amp_cell_words(cfg.groups.groups())
+            var live = False
+            if amp_session != 0:
+                # amp-fix: the session's resident cell, filled once (its first scaled step) and kept: no upload, no
+                # read back, no allocation a step after the first (the settle reads it back)
+                amp_cell = amp_session_cell(ex, amp_session, amp_cell_n)
+                live = AmpSessionRef(unsafe_from_address=amp_session)[].live
+            if not live:
+                var scale = cfg.amp.init_scale
+                var tracker = 0
+                if resume and (Int(St[FS_AMP]) & AMP_PART_SCALER) != 0:
+                    scale = _word_f32(St[FS_AMP + 1])
+                    tracker = Int(St[FS_AMP + 2])
+                # the optimizer steps taken before this call: those counted (rate_first - 1) less the skipped ones
+                # (amp-fix: opt_skip, from either form of the state); FS_PW1 / FS_PW2 already hold the products of
+                # the taken ones (a scaled fit wrote them); each group's from the true count (pg_state)
+                comptime if grouped:
+                    if amp_session != 0:
+                        amp_cell_fill(ex, amp_cell, scale, tracker, opt_skip, rate_first - 1 - opt_skip, st.pw1,
+                                      st.pw2, st.mu_prod, pg_state.pw1, pg_state.pw2)
+                    else:
+                        amp_cell = amp_cell_open_groups(ex, scale, tracker, opt_skip, rate_first - 1 - opt_skip,
+                                                        st.pw1, st.pw2, st.mu_prod, pg_state.pw1, pg_state.pw2)
+                else:
+                    if amp_session != 0:
+                        amp_cell_fill(ex, amp_cell, scale, tracker, opt_skip, rate_first - 1 - opt_skip, st.pw1,
+                                      st.pw2, st.mu_prod, List[Float32](), List[Float32]())
+                    else:
+                        amp_cell = amp_cell_open_groups(ex, scale, tracker, opt_skip, rate_first - 1 - opt_skip,
+                                                        st.pw1, st.pw2, st.mu_prod, List[Float32](), List[Float32]())
+                if amp_session != 0:
+                    AmpSessionRef(unsafe_from_address=amp_session)[].live = True
+            amp_scaled = True
+            if restore:
+                amp_best = ex.alloc(amp_cell_n)
+                _copy(ex, amp_best, amp_cell, amp_cell_n)
+        # lane mixed-precision2: the half plan (a GPU of a fast build: the Linears on the half kernels with 16-bit
+        # operands). audit-amp (2026-12-07): its weight images are made lazily, before the first forward that reads
+        # them after the call's start or an optimizer step (`amp_stale` below): a call that runs no forward
+        # (apply_gradients) narrows nothing, and the step of the call's last batch is not narrowed when no forward
+        # follows it (train_step: one narrow a call, was two). Exactly once per step whose weights are read; never
+        # stale, because every write of P inside the call (the steps) sets the flag and no forward runs before the
+        # test.
+        _amp_half_open_plan(amp_half, ex, spec, topology.layer_stop(), cfg.amp.kind, bs, amp_session)
+        if amp_session != 0:
+            # amp-fix: the session's images are current when no optimizer step ran since their last narrow (a step
+            # after evaluate or loss_and_grads narrows nothing; one Bool a call). Not fresh while this call runs (a
+            # call that raises after a step leaves them marked stale); its end records the truth
+            amp_stale = not AmpSessionRef(unsafe_from_address=amp_session)[].fresh
+            AmpSessionRef(unsafe_from_address=amp_session)[].fresh = False
+        topology.amp_setup(cfg.amp.kind, Int(amp_cell) if amp_scaled else 0, amp_half.address())
     # p090n-blocks: the block kinds' and tied heads' runtime, only for a description that has them (one scan of
     # the layer codes a fit; a model without them makes no entry and passes 0 everywhere, as before)
     var blocks = BlockKindRuntime()
@@ -3218,6 +3814,8 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     # (THE FIT PLAN); nothing for the other instances
     var reps = List[_FitReplica]()
     var inc = List[FP]()  # rank 0's landing buffer of each replica's shard gradient (n_params + the curve word)
+    var shard_fails = List[String]()  # one failure word a rank, made once a fit (audit-dist)
+    var moved = True  # audit-dist: the batch stepped the optimizer (accumulation_steps > 1: only a group's last)
     var Gs0 = dummy_ptr()  # rank 0's shard gradient (n_params + the curve word)
     var part_dev = dummy_ptr()  # the resumed epoch's partial curve sum, one word
     var since_ck = 0
@@ -3246,12 +3844,18 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             if cfg.masked:
                 raise Error("ValueError: Sequential.fit(devices=): the labels hold ignore_index, so a shard's loss "
                             + "is a mean over its valid rows, not its rows; fit without devices")
+            # audit-dist (2026-12-07): token_cross_entropy compiled with ignore_index is a mean over the tokens that
+            # are not ignored (autograd/lm_head_ignore.mojo), so a shard's weight is not its rows / B either
+            if cfg.token_ignore:
+                raise Error("ValueError: Sequential.fit(devices=): token_cross_entropy with ignore_index is a mean "
+                            + "over a shard's valid tokens, not its rows; fit without devices")
             Gs0 = ex.alloc(np_ + 1)
             var pp = UnsafePointer[FitPlan, MutUntrackedOrigin](unsafe_from_address=plan)
             _fit_replicas_place(ex, reps, pp[].replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, epoch_gather,
                                 expand, has_lens, token)
             for r in range(len(reps)):  # driver-loop: over the plan's replica devices (placement, once a fit)
                 inc.append(ex.alloc(np_ + 1))
+            shard_fails = List[String](length=1 + len(reps), fill=String())
             ex.sync()
     # lane stream-fits: the streamed instance's batches trained in this call, the iteration's first and end batch,
     # its rows, and the upload words staged since the loop's last wait (autograd/batch_source.mojo THE WAIT)
@@ -3389,6 +3993,12 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             var blens = Optional[FP]()
             if has_lens:
                 blens = Optional[FP](Lp + loff)
+            comptime if T.AMP:
+                # audit-amp: the half Linears' weight images from P before this batch's forward, when a step (or the
+                # call's start) left them behind; apply_gradients runs no forward
+                if amp_stale and not no_batch:
+                    amp_half_refresh(amp_half, ex, P)
+                    amp_stale = False
             # the batch's forward, loss and backward: one body for the fit and the stepped call (lane p090n-step
             # moved it into _fit_batch_backward unchanged, an always-inline function)
             comptime if stepped:
@@ -3407,11 +4017,16 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     _copy(ex, dstep, tape.value(ex_loss), 1)
                     break
                 else:
-                    _fit_batch_backward[E, True](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
-                                                 token, ctc, ctc_dims, dloss + jb, dstep + jb, rt, rules_scratch)
+                    _fit_batch_backward[E, True, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
+                                                    topology, token, ctc, ctc_dims, dloss + jb, dstep + jb, rt,
+                                                    rules_scratch)
                     if has_blocks:
                         # p090n-blocks: a tied table's gradient += its head's, before it is returned or read
                         blocks.fold_ties(ex, Gr)
+                    comptime if T.AMP:
+                        # lane mixed-precision: GradScaler.unscale_ (loss_and_grads returns the unscaled gradient)
+                        if amp_scaled:
+                            amp_unscale(ex, Gr, np_, amp_cell)
                     if part == STEP_PART_GRADS:
                         break  # loss_and_grads: no optimizer step, the step counter stays
             else:
@@ -3419,21 +4034,28 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     if plan_shards > 0:
                         # lane dist-train: the batch as logical shards over the plan's devices (THE DEVICE-COUNT
                         # RULE): Gr receives their fixed fold, dloss + jb their curve words, Sv shard 0's statistics
-                        _fit_shard_waves[E](ex, reps, inc, tape, topology, spec, cfg, P, Gr, Gs0, Sv, ranges, xb, yb,
+                        _fit_shard_waves[E](ex, reps, inc, shard_fails, tape, topology, spec, cfg, P, Gr, Gs0, Sv,
+                                            ranges, xb, yb,
                                             Lp + loff, off, B, D, TW, SW, np_, step, plan_shards, token, ctc,
                                             ctc_dims, dloss + jb, epoch_gather, expand, has_lens)
                     else:
-                        _fit_batch_backward[E, False](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
-                                                      topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
-                                                      rules_scratch)
+                        _fit_batch_backward[E, False, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
+                                                         topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
+                                                         rules_scratch)
                         if has_blocks:
                             blocks.fold_ties(ex, Gr)
                 else:
-                    _fit_batch_backward[E, False](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step, topology,
-                                                  token, ctc, ctc_dims, dloss + jb, dloss + jb, rt, rules_scratch)
+                    _fit_batch_backward[E, False, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
+                                                     topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
+                                                     rules_scratch)
                     if has_blocks:
                         # p090n-blocks: a tied table's gradient += its head's, before the optimizer reads it
                         blocks.fold_ties(ex, Gr)
+                comptime if T.AMP:
+                    # lane mixed-precision: GradScaler.unscale_, before the accumulation's mean and the clip (torch:
+                    # unscale before clip_grad_norm_), the flag kept until the group's step and update
+                    if amp_scaled:
+                        amp_unscale(ex, Gr, np_, amp_cell)
             step += 1
             var so = 0
             comptime if planned:
@@ -3445,19 +4067,32 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                     _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
                     so += ranges[2 * r + 1]
+            var amp_stepped = True  # lane mixed-precision2: an optimizer step ran this batch (the lane's may not)
             if lane.on:
                 # lane p090n-optim (autograd/nn_optim.mojo NnTrainLane): the batch joins its accumulation group and,
                 # when the group is complete, its mean gradient is clipped and stepped at the optimizer step t_opt
                 # (the batch counter unless accumulation_steps > 1). The same three updates as below; radam and
                 # adadelta step through nn_opt2_step. A fit with the lane off pays this one Bool test a batch.
+                amp_stepped = False
+                comptime if planned:
+                    moved = False
                 if lane.before_step(ex, Gr, np_, bi, n_batches):
+                    amp_stepped = True
+                    comptime if planned:
+                        moved = True
                     var t_opt = step if lane.accum == 1 else lane.step_of(epoch, bi)
+                    opt_counted = t_opt  # amp-fix (one store a step)
+                    var t_true = t_opt - opt_skip  # amp-fix: the optimizer's own count (0 skipped: t_opt)
                     var lr_t = step_lrs[t_opt - rate_first] if per_step else lr
                     comptime if grouped:
                         if per_step:
                             for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
                                 pg_rates[g] = pg_step_lrs[g][t_opt - rate_first]
                     comptime if adafactor:
+                        comptime if T.AMP:
+                            if amp_scaled:
+                                # lane mixed-precision2: GradScaler.step(Adafactor): the taken count, w and rho
+                                amp_adafactor_prepare(ex, amp_cell, lr_t, -0.8)
                         for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
                             var tensor = cfg.af_tensors[j]
                             var off = tensor[0]
@@ -3469,17 +4104,50 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                                 rate = pg_rates[group]
                                 eps = cfg.groups.cfgs[group].eps
                                 decay = cfg.groups.cfgs[group].wd
-                            adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], t_opt,
-                                             Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
-                                             af_update, af_scales, af_parts)
+                            var af_done = False
+                            comptime if T.AMP:
+                                if amp_scaled:
+                                    amp_adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1],
+                                                         tensor[2], Float64(rate), Float64(eps), 0.001, 1.0,
+                                                         Float64(decay), af_update, af_scales, af_parts, amp_cell)
+                                    af_done = True
+                            if not af_done:
+                                adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2],
+                                                 t_true, Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                                 af_update, af_scales, af_parts)
+                        comptime if T.AMP:
+                            if amp_scaled and part != STEP_PART_APPLY:
+                                amp_update(ex, amp_cell, cfg.amp)
                     elif grouped:
-                        pgseq_step(ex, cfg.groups, pg_state, t_opt, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                        var groups_done = False
+                        comptime if T.AMP:
+                            # amp-fix: GradScaler.step over the parameter groups (each group's block of the cell),
+                            # then GradScaler.update
+                            if amp_scaled:
+                                amp_step_groups(ex, cfg.groups, pg_rates, P, Gr, s1, s2, s3, amp_cell, lamb, pg_lamb)
+                                if part != STEP_PART_APPLY:
+                                    amp_update(ex, amp_cell, cfg.amp)
+                                groups_done = True
+                        if not groups_done:
+                            pgseq_step(ex, cfg.groups, pg_state, t_true, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
                     else:
-                        if lane.kind_on:
-                            nn_opt2_step(ex, cfg.opt, t_opt, lr_t, P, Gr, s1, s2, np_)
-                        else:
-                            nn_opt_step(ex, cfg.opt, st, t_opt, lr_t, P, Gr, s1, s2, s3, np_, lamb)
+                        var scaled_done = False
+                        comptime if T.AMP:
+                            # lane mixed-precision: GradScaler.step (skipped on the device when a gradient was not
+                            # finite) and GradScaler.update; lane mixed-precision2: every kind (radam and adadelta,
+                            # lamb, nadam too)
+                            if amp_scaled:
+                                _amp_scaled_step(ex, cfg, lr_t, P, Gr, s1, s2, s3, np_, amp_cell, lamb, lane.kind_on,
+                                                 part)
+                                scaled_done = True
+                        if not scaled_done:
+                            if lane.kind_on:
+                                nn_opt2_step(ex, cfg.opt, t_true, lr_t, P, Gr, s1, s2, np_)
+                            else:
+                                nn_opt_step(ex, cfg.opt, st, t_true, lr_t, P, Gr, s1, s2, s3, np_, lamb)
             else:
+                opt_counted = step  # amp-fix (one store a step)
+                var t_true = step - opt_skip  # amp-fix: the optimizer's own count (0 skipped: step)
                 var step_lr = step_lrs[step - step0 - 1] if per_step else lr
                 comptime if grouped:
                     # nn-blocks-pgseq: one step a run of one group's tensors, each at its group's rate
@@ -3487,6 +4155,10 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                         for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
                             pg_rates[g] = pg_step_lrs[g][step - step0 - 1]
                 comptime if adafactor:
+                    comptime if T.AMP:
+                        if amp_scaled:
+                            # lane mixed-precision2: GradScaler.step(Adafactor): the taken count, w and rho
+                            amp_adafactor_prepare(ex, amp_cell, step_lr, -0.8)
                     for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
                         var tensor = cfg.af_tensors[j]
                         var off = tensor[0]
@@ -3498,13 +4170,40 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                             rate = pg_rates[group]
                             eps = cfg.groups.cfgs[group].eps
                             decay = cfg.groups.cfgs[group].wd
-                        adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
-                                         Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
-                                         af_update, af_scales, af_parts)
+                        var af_done = False
+                        comptime if T.AMP:
+                            if amp_scaled:
+                                amp_adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2],
+                                                     Float64(rate), Float64(eps), 0.001, 1.0, Float64(decay),
+                                                     af_update, af_scales, af_parts, amp_cell)
+                                af_done = True
+                        if not af_done:
+                            adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], t_true,
+                                             Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                             af_update, af_scales, af_parts)
+                    comptime if T.AMP:
+                        if amp_scaled and part != STEP_PART_APPLY:
+                            amp_update(ex, amp_cell, cfg.amp)
                 elif grouped:
-                    pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
+                    var groups_done = False
+                    comptime if T.AMP:
+                        # amp-fix: GradScaler.step over the parameter groups, then GradScaler.update
+                        if amp_scaled:
+                            amp_step_groups(ex, cfg.groups, pg_rates, P, Gr, s1, s2, s3, amp_cell, lamb, pg_lamb)
+                            if part != STEP_PART_APPLY:
+                                amp_update(ex, amp_cell, cfg.amp)
+                            groups_done = True
+                    if not groups_done:
+                        pgseq_step(ex, cfg.groups, pg_state, t_true, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
                 else:
-                    nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
+                    var scaled_done = False
+                    comptime if T.AMP:
+                        # lane mixed-precision: GradScaler.step and GradScaler.update (as in the lane's branch)
+                        if amp_scaled:
+                            _amp_scaled_step(ex, cfg, step_lr, P, Gr, s1, s2, s3, np_, amp_cell, lamb, False, part)
+                            scaled_done = True
+                    if not scaled_done:
+                        nn_opt_step(ex, cfg.opt, st, t_true, step_lr, P, Gr, s1, s2, s3, np_, lamb)
             if has_blocks:
                 # p090n-blocks: the block weights moved in place: the step entries re-check them (both arms; a
                 # batch that only joined an accumulation group re-checks unchanged weights)
@@ -3513,12 +4212,25 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
+            comptime if T.AMP:
+                # lane mixed-precision2: the half Linears' weight images trail the stepped masters, renewed ONCE per
+                # optimizer step (a batch that only joined an accumulation group keeps the step's images; a skipped
+                # step narrows unchanged weights); audit-amp: lazily, by the next forward (the batch body and the
+                # validation pass), so a step no forward reads is not narrowed
+                if amp_stepped:
+                    amp_stale = True
             comptime if planned:
                 # lane dist-train: the stepped parameters to every other rank, device to device (one copy a rank a
-                # batch, queued after the step on rank 0's queue); then a periodic checkpoint inside the epoch
-                for r in range(len(reps)):  # driver-loop: over the plan's replica devices
-                    var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=reps[r].exec)
-                    fit_peer_copy(ex, P, rex[], reps[r].P, np_)
+                # batch, queued after the step on rank 0's queue); then a periodic checkpoint inside the epoch.
+                # audit-dist (2026-12-07): only after a batch that stepped (dist-train D5: a batch that only joined an
+                # accumulation group left the parameters as they were, and its copy was n_params words a replica and
+                # a drain of rank 0 for nothing). A replica's own running-statistics words (batch norm) then stay its
+                # own until the next step's copy; a training forward reads its batch's statistics, never those
+                # words, and the fit keeps logical shard 0's (Sv), so no gradient or parameter changes: bits unchanged.
+                if moved:
+                    for r in range(len(reps)):  # driver-loop: over the plan's replica devices
+                        var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=reps[r].exec)
+                        fit_peer_copy(ex, P, rex[], reps[r].P, np_)
                 if plan_every > 0:
                     since_ck += 1
                     if since_ck >= plan_every and bi + 1 < last_b:
@@ -3531,6 +4243,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                             total = epoch_tape.add(ex, total, epoch_tape.variable(ex, part_dev, 1, 1, False))
                         ex.sync()
                         ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), epoch_tape.value(total), 1)
+                        _fit_taken_store(St, opt_counted - opt_skip, opt_skip)  # amp-fix: the true step count
                         _fit_period_checkpoint(ex, plan, St, cfg, P, s1, s2, s3, three, np_, Pio, Mio, Vio, Wio,
                                                curve, curve_prev, dcurve, resume, start, e, epoch, bi + 1, word[0],
                                                step, st, monitor, validated, plateau, plateau_on, plan_shards)
@@ -3570,6 +4283,11 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             if nv > 0 and not watched:
                 _fill(ex, vcurve + e, 1, nan[DType.float32]())
         if nv > 0 and watched:
+            comptime if T.AMP:
+                # audit-amp: the validation forward reads the images of the epoch's last step
+                if amp_stale:
+                    amp_half_refresh(amp_half, ex, P)
+                    amp_stale = False
             var nb = (nv + bs - 1) // bs
             for vi in range(nb):  # driver-loop: over validation batches
                 var off = vi * bs
@@ -3617,9 +4335,13 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     if three:
                         _copy(ex, best_w, s3, np_)
                     best_step = step
+                    best_counted = opt_counted  # amp-fix
                     best_pw1 = st.pw1
                     best_pw2 = st.pw2
                     best_mu = st.mu_prod
+                    comptime if T.AMP:
+                        if amp_scaled:
+                            _copy(ex, amp_best, amp_cell, amp_cell_n)  # lane mixed-precision: the scaler too
                     comptime if streamed:
                         best_src_epoch = stream[].epoch  # this pass's source epoch (its end is the kept position)
             if monitor.stop():
@@ -3629,6 +4351,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             # curve word and monitoring are done (an epoch boundary: the next epoch, batch 0)
             if plan_every > 0 and since_ck >= plan_every:
                 since_ck = 0
+                _fit_taken_store(St, opt_counted - opt_skip, opt_skip)  # amp-fix: the true step count
                 _fit_period_checkpoint(ex, plan, St, cfg, P, s1, s2, s3, three, np_, Pio, Mio, Vio, Wio, curve,
                                        curve_prev, dcurve, resume, start, e + 1, epoch + 1, 0, Float32(0), step, st,
                                        monitor, validated, plateau, plateau_on, plan_shards)
@@ -3646,9 +4369,13 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
             if three:
                 _copy(ex, s3, best_w, np_)
             step = best_step
+            opt_counted = best_counted  # amp-fix
             st.pw1 = best_pw1
             st.pw2 = best_pw2
             st.mu_prod = best_mu
+            comptime if T.AMP:
+                if amp_scaled:
+                    _copy(ex, amp_cell, amp_best, amp_cell_n)  # lane mixed-precision
             n_iter = monitor.best_epoch
             comptime if streamed:
                 # the source at the best pass's end, so the state's position matches its parameters and counters
@@ -3708,6 +4435,32 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         out[1] = Int64(stream[].consumed)
     else:
         source_part_store(ProgramTrainingSource(), St + FS_SOURCE)
+    comptime if T.AMP:
+        # lane mixed-precision: the scaler's state and the taken steps' products, read once a call (after the
+        # call's last sync); an AMP fit without the scaler clears the scaler's words. amp-fix: the state's fourth
+        # word is the optimizer's TRUE step count (model_amp_state_write); a device training session keeps its cell
+        # on the device and the store's settle reads it back (no download, no free a step)
+        if amp_scaled:
+            if amp_session == 0:
+                var cw = List[Float32]()
+                amp_cell_read(ex, amp_cell, cw)
+                model_amp_state_write(St, cw)
+                ex.free(amp_cell)
+            if restore:
+                ex.free(amp_best)
+        else:
+            St[FS_AMP] = 0
+            St[FS_AMP + 1] = 0
+            St[FS_AMP + 2] = 0
+            _fit_taken_store(St, opt_counted - opt_skip, opt_skip)
+        amp_half_close(amp_half, ex)  # lane mixed-precision2 (after the call's last sync; a session's stay)
+        if amp_session != 0:
+            # amp-fix: the images are current for the next step when no optimizer step followed their last narrow
+            AmpSessionRef(unsafe_from_address=amp_session)[].fresh = not amp_stale
+    else:
+        # amp-fix: a fit without the scaler carries the optimizer's true step count forward (host words; all 0 for
+        # every state whose fits never skipped a step, as before)
+        _fit_taken_store(St, opt_counted - opt_skip, opt_skip)
     comptime if planned:
         # lane dist-train: an epoch boundary (FS_ARRAY_BATCH 0, written above), and the logical shards it was
         # trained with (THE ARRAY POSITION); the replicas' tapes and the call's buffers go with their executors

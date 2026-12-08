@@ -18,6 +18,7 @@ from autograd.program_output_copy import program_output_copy
 from autograd.program_tools import ProgramTrace
 from autograd.program_optimize import ProgramOptimization, program_optimize
 from autograd.program_runtime import replay_values, parameter_buffers, train_program_control, train_program_source
+from autograd.program_runtime import train_program_scaled  # lane mixed-precision2
 from autograd.program_runtime import train_program_extras, FitExtras  # scvi-2
 from autograd.batch_source import BatchSource, batch_source_saved
 
@@ -215,13 +216,14 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, var owners: List[ProgramInput], var target_owners: List[ProgramInput],
     kind: Int, delta: Float32, opt: Int, params: List[Int], count: Int, batch: Int, shuffle: Bool,
     seed_word: UInt64, curve: FP, condition_id: Int, otherwise_id: Int,
-    tol: Float32 = Float32(0.0), n_iter_no_change: Int = 0,
+    tol: Float32 = Float32(0.0), n_iter_no_change: Int = 0, scaler_address: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Train program `pid` over the converted inputs (and targets, unless
     kind is 0, loss='output'); the loss curve goes to `curve`. With
     `n_iter_no_change` > 0 training stops early by scikit-learn SGD's rule
     (`tol`). Returns the branch counts of a conditional program and the
-    epochs run."""
+    epochs run. Lane mixed-precision2: `scaler_address` (not 0) is an enabled
+    GradScaler's state: the loop's SCALED instance (train_program_scaled)."""
     var srcs = List[CastIn]()
     var shapes = List[ShapeN]()
     for k in range(len(owners)):  # driver-loop: over borrowed input descriptors
@@ -231,6 +233,12 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     if kind != 0:
         target = target_owners[0].src
     var s = ops_session[E, KIND](sid)
+    if scaler_address != 0:
+        var scaled = train_program_scaled(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch,
+                                          shuffle, seed_word, curve, scaler_address)
+        _ = owners^
+        _ = target_owners^
+        return scaled
     var branches = train_program_control(s[], pid, srcs, shapes, target, kind, delta,
                                         opt, params, count, batch, shuffle, seed_word, curve,
                                         condition_id, otherwise_id, tol, n_iter_no_change)

@@ -664,7 +664,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wire5-gen (leftovers3 W-LO13; manifest only): a method the C form ADDS that Python does not
                # offer (load_parameters, load_registry: the second call of a delivered construction): generated as a
                # private method, counted by the parity tool as a C-side addition
-               "c_only"}
+               "c_only",
+               # 2026-12-07 (lanes dist-optim / dist-train): a PUBLIC method that is new with the C library (the old
+               # Python class has none to compare: an optimizer's step_all_reduce / join); offered by every adapter
+               "c_new"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -2501,6 +2504,10 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # lane integ2 (nn2b2 W1 / W2; manifest only): the construction's held arrays (a held_arrays
                      # param) passed as this array; a nested Python list the adapter flattens
                      "held", "python_nested",
+                     # genfix4 (lane mixed-precision2 WIRING 2; manifest only): "held_by": <an estimator param of the
+                     # method>: the held arrays of THAT object (GradScaler.step(optimizer, grads): the named optimizer's
+                     # params), passed first as "held" passes self's
+                     "held_by",
                      # lane wire5-gen (leftovers3 W-LO14; manifest only): the dict_arrays param whose array entries
                      # this variadic array carries, each named by its key
                      "dict_of",
@@ -2584,7 +2591,16 @@ def check_arrays(e, m, w):
         for key in ("optional", "variadic"):
             if key in a and not isinstance(a[key], bool):
                 problem(wa, "%s is true / false" % key)
-        if a.get("variadic") and not a.get("held"):
+        if "held_by" in a:
+            # genfix4 (lane mixed-precision2 WIRING 2): the held arrays of another object, named by an estimator param
+            # of this method (torch's scaler.step(optimizer): the optimizer's own params); as narrow as "held": an
+            # inout variadic list, the method's first array, never with "held"
+            est = [q.get("name") for q in m.get("params", []) if isinstance(q, dict) and q.get("type") == "estimator"]
+            if (a["held_by"] not in est or a.get("held") or a.get("role") != "inout" or a.get("variadic") is not True
+                    or k != 0):
+                problem(wa, "held_by names an \"estimator\" param of the method whose held arrays this first, inout, "
+                            "variadic array is (not with \"held\")")
+        if a.get("variadic") and not a.get("held") and "held_by" not in a:
             # (genfix 2026-12-07: a "held" list is the adapter's leading block, the arrays it keeps from construction
             # (nn2b2 W1: an optimizer's params), not Python's *args: it is neither counted nor placed last)
             variadic += 1
@@ -5541,6 +5557,8 @@ def manifest_array(a):
             out[key] = a[key]
     if "extents" in a:
         out["extents"] = list(a["extents"])  # lane wire-gen2 (A10.1)
+    if "held_by" in a:
+        out["held_by"] = a["held_by"]  # genfix4 (mixed-precision2 WIRING 2): that param's object's held arrays
     for key in ("held", "python_nested"):
         if a.get(key):
             # lane integ2 (nn2b2 W1 / W2): the arrays the adapter keeps from the construction (its held_arrays param)
@@ -6648,7 +6666,11 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # core VerifyLane.peer / peer_method, core/core_verify.mojo `_run_with_peer`), the RESULT fields left
                # out of the digest (VerifyLane.skip_fields), the lane's own files written into its directory
                # ([{name, text}]: VerifyLane.file_names / file_texts; a tamper changes them)
-               "peer", "skip_fields", "files"}
+               "peer", "skip_fields", "files",
+               # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')):
+               # NOT_ON_COLUMN on the Apple GPU column, which has no float64 (core VerifyLane.needs_float64,
+               # core/core_verify.mojo `_needs_float64_here`); every other column runs it
+               "needs_float64"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -7116,6 +7138,11 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 extra["files"] = [dict(f) for f in files]
         if "gpu_only" in cv and cv["gpu_only"] is not True:
             problem(where, "gpu_only takes true (the lane runs on a GPU column only)")
+        if "needs_float64" in cv:
+            if cv["needs_float64"] is not True:
+                problem(where, "needs_float64 takes true (the lane computes in float64: not on the Apple GPU column)")
+            else:
+                extra["needs_float64"] = True
         if "shards" in cv:
             # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
             # and gives its directory as the construction's path (VerifyLane.shards)
@@ -7835,7 +7862,7 @@ def signature_problems(estimators, function_paths=None):
             if m.get("op") == "NAMES":
                 problems.extend(names_rule_problems(tree, cls, source, e, m, rel))
                 continue
-            if not m.get("params") or m.get("python_pending") or m.get("python_hidden"):
+            if not m.get("params") or m.get("python_pending") or m.get("python_hidden") or m.get("c_new"):
                 # (genfix round 4: a python_hidden METHOD is the adapter's own call, Python offers none: bind_params)
                 continue
             # (W2-GEN, audit-p3-n-mixbayes R2-F: the Python method is the method's python_name: MCMC.run; V1 validation:

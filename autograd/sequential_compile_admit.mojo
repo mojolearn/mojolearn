@@ -41,6 +41,13 @@ from autograd.nn_optim import (
     NN_SCHED_WARMUP_COSINE, nn_optim_admit, nn_train_admit, nn_positive_lr,
 )
 from autograd.nn_losses3_ops import NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT, nn_loss_admit
+# lane mixed-precision: compile(autocast=, grad_scaler=, ...)
+from autograd.amp_words import (
+    AmpConfig, NN_AMP_MARK, NN_AMP_WORDS, AMP_INIT_SCALE, AMP_GROWTH_FACTOR, AMP_BACKOFF_FACTOR, AMP_GROWTH_INTERVAL,
+    nn_amp_admit, nn_amp_admit_fit,
+)
+from autograd.amp_ops import AMP_OFF, AMP_FLOAT16, AMP_BFLOAT16
+from autograd.nn_optim import NN_OPT_LAMB
 
 # ---- the compile words (module note)
 comptime SEQ_C_LOSS = 0
@@ -159,6 +166,16 @@ comptime _X_MARGIN = _X + 18
 comptime _X_IGNORE_INDEX = _X + 19
 comptime _X_P = _X + 20
 comptime _COMPILE_PARAMS = _X + 21
+# lane mixed-precision (2026-12-07): compile's mixed-precision options, after every older parameter (autograd/amp.mojo):
+# autocast (None | 'float16' | 'bfloat16'), grad_scaler (bool), init_scale, growth_factor, backoff_factor,
+# growth_interval (torch.amp.GradScaler's). A schema without them (the six values absent) compiles as before.
+comptime _A_AUTOCAST = _COMPILE_PARAMS + 0
+comptime _A_GRAD_SCALER = _COMPILE_PARAMS + 1
+comptime _A_INIT_SCALE = _COMPILE_PARAMS + 2
+comptime _A_GROWTH_FACTOR = _COMPILE_PARAMS + 3
+comptime _A_BACKOFF_FACTOR = _COMPILE_PARAMS + 4
+comptime _A_GROWTH_INTERVAL = _COMPILE_PARAMS + 5
+comptime _AMP_PARAMS = 6
 
 
 def _text(v: SchemaValue) -> String:
@@ -299,11 +316,64 @@ def _clip_norm(v: SchemaValue, lamb: Bool) raises -> Float64:
     return seq_py_float(v)
 
 
+def _amp_words(o: List[SchemaValue], opt: Int) raises -> List[Float64]:
+    """compile's mixed-precision options (lane mixed-precision; autograd/amp.mojo): their refusals and the
+    NN_AMP_WORDS words [NN_AMP_MARK, dtype, scaler, init_scale, growth_factor, backoff_factor, growth_interval], or
+    nothing when autocast is None and grad_scaler is False."""
+    ref ac = o[_A_AUTOCAST]
+    var kind = AMP_OFF
+    if ac.kind != SCHEMA_VALUE_NONE:
+        if ac.kind != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: autocast must be None, 'float16' or 'bfloat16'")
+        if ac.text == "float16":
+            kind = AMP_FLOAT16
+        elif ac.text == "bfloat16":
+            kind = AMP_BFLOAT16
+        else:
+            raise Error("ValueError: autocast must be None, 'float16' or 'bfloat16'")
+    var scaler = seq_py_truthy(o[_A_GRAD_SCALER])
+    if kind == AMP_OFF and not scaler:
+        return List[Float64]()
+    ref gi = o[_A_GROWTH_INTERVAL]
+    if not seq_py_is_int(gi):
+        raise Error("TypeError: growth_interval must be an integer")
+    var init_scale = seq_py_float(o[_A_INIT_SCALE])
+    var growth = seq_py_float(o[_A_GROWTH_FACTOR])
+    var backoff = seq_py_float(o[_A_BACKOFF_FACTOR])
+    var interval = seq_py_float(gi)
+    nn_amp_admit(kind, scaler, init_scale, growth, backoff, interval)
+    var cfg = AmpConfig()
+    cfg.kind = kind
+    cfg.scaler = scaler
+    nn_amp_admit_fit(cfg, opt, False, opt == NN_OPT_ADAFACTOR, opt == NN_OPT_LAMB, opt == NN_OPT_RADAM
+                     or opt == NN_OPT_ADADELTA)
+    var w: List[Float64] = [Float64(NN_AMP_MARK), Float64(kind), 1.0 if scaler else 0.0]
+    if scaler:
+        w.append(init_scale)
+        w.append(growth)
+        w.append(backoff)
+        w.append(interval)
+    else:
+        w.append(AMP_INIT_SCALE)
+        w.append(AMP_GROWTH_FACTOR)
+        w.append(AMP_BACKOFF_FACTOR)
+        w.append(Float64(AMP_GROWTH_INTERVAL))
+    return w^
+
+
+def seq_compile_amp_at(words: List[Float64]) -> Int:
+    """The position of the mixed-precision words in compile's stored words (SEQ_COMPILE_WORDS, before any group
+    words), or -1 (lane mixed-precision)."""
+    if len(words) >= SEQ_COMPILE_WORDS + NN_AMP_WORDS and words[SEQ_COMPILE_WORDS] == Float64(NN_AMP_MARK):
+        return SEQ_COMPILE_WORDS
+    return -1
+
+
 def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     """compile's checks and words (module note) from its 68 parameters' final values in the signature's order."""
-    if len(o) != _COMPILE_PARAMS:
-        raise Error("RuntimeError: mojolearn core: Sequential.compile reads " + String(_COMPILE_PARAMS)
-            + " parameters, got " + String(len(o)))
+    if len(o) != _COMPILE_PARAMS and len(o) != _COMPILE_PARAMS + _AMP_PARAMS:
+        raise Error("RuntimeError: mojolearn core: Sequential.compile reads " + String(_COMPILE_PARAMS) + " or "
+            + String(_COMPILE_PARAMS + _AMP_PARAMS) + " parameters, got " + String(len(o)))
     var loss_name = _text(o[_O_LOSS])
     var optimizer = _text(o[_O_OPTIMIZER])
     var schedule = _text(o[_O_SCHEDULE])
@@ -542,6 +612,16 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     w[SEQ_C_REDUCTION] = Float64(reduction)
     w[SEQ_C_TOL] = seq_py_float(o[_O_TOL])
     w[SEQ_C_NO_CHANGE] = Float64(seq_py_int(o[_O_NO_CHANGE]))
+    # lane mixed-precision: autocast and the GradScaler, admitted here and at the fit (autograd/amp.mojo), stored after
+    # the compile words behind NN_AMP_MARK (before any group words) only when one is on
+    if len(o) == _COMPILE_PARAMS + _AMP_PARAMS:
+        var amp = _amp_words(o, opt)
+        if len(amp) > 0:
+            # audit-amp: lane mixed-precision2 trains autocast with param_groups (the loop's grouped AMP instances).
+            # Removed (amp-fix, 2026-12-08): the refusal of grad_scaler with param_groups that stood here; the scaler
+            # steps the groups now (autograd/amp.mojo amp_step_groups).
+            for k in range(len(amp)):  # small-loop(7: the mixed-precision words)
+                w.append(amp[k])
     # param_groups and no_decay (the door :1509-1519): the optimizers and schedules that never take groups refuse
     # them first, in the door's words; then the groups are admitted and stored after the compile words (lane nn2b2:
     # bindings/nn_pgseq_compile_pack.mojo `pgseq_compile_groups` in core, `seq_compile_groups_encode`)
@@ -749,9 +829,11 @@ def seq_compile_groups_decode(words: List[Float64], mut layers: List[List[Int]],
     names = List[List[String]]()
     no_decay = List[String]()
     pg_words = List[Float64]()
-    if len(words) <= SEQ_COMPILE_WORDS or words[SEQ_COMPILE_WORDS] != SEQ_PG_MARK:
+    # lane mixed-precision: the mixed-precision words, when present, come first (compile refuses them with groups)
+    var base = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(words) >= 0 else 0)
+    if len(words) <= base or words[base] != SEQ_PG_MARK:
         return
-    var at = SEQ_COMPILE_WORDS + 1
+    var at = base + 1
     var U = Int(words[at])
     at += 1
     for g in range(U):  # driver-loop: over parameter groups (compile, once)

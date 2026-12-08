@@ -6,7 +6,8 @@
  *
  *   EVERY LANE (mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0)): one report row per lane, in lane order, its name equal to
  *     mojolearn_verify_name's; NO LANE DIFFERS and NO LANE IS REFUSED; an OWED lane reports its digest (64 hex digits) and
- *     no reference; a MATCHED lane's digest equals its reference; NOT_ON_COLUMN only for a GPU-only lane on the CPU.
+ *     no reference; a MATCHED lane's digest equals its reference; NOT_ON_COLUMN only for a GPU-only lane on the CPU
+ *     and a float64 lane on the Apple GPU column (no float64 there).
  *     Each row is printed in the form tools/ops/gen_verify_table.py --record reads:
  *       capi_smoke: verify column device <d> vendor <v> mode <m> schema <hash>
  *       capi_smoke: verify lane <name> kind <k> outcome <word> digest <hex|-> expected <hex|->
@@ -180,8 +181,11 @@ static void verify_every_lane(void) {
                   expected);
         if (outcome == MOJOLEARN_VERIFY_OUTCOME_OWED)
             CHECK(expected[0] == '\0', "verify lane %s OWED with a reference %s", lane, expected);
+        /* genfix5: a GPU-only lane is NOT_ON_COLUMN on the CPU column; a float64 lane (VerifyLane.float64, Sequential
+         * converted by to(dtype='float64')) on the Apple GPU column, which has no float64 */
         if (outcome == MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN)
-            CHECK(column_device == MOJOLEARN_DEVICE_CPU, "verify lane %s NOT_ON_COLUMN on a GPU column", lane);
+            CHECK(column_device == MOJOLEARN_DEVICE_CPU || column_vendor == MOJOLEARN_VENDOR_METAL,
+                  "verify lane %s NOT_ON_COLUMN on a CUDA / HIP column", lane);
     }
     printf("capi_smoke: verify %lld lanes: %lld matched, %lld differ, %lld owed, %lld refused, %lld not on this column\n",
            (long long)r.n, (long long)tally[0], (long long)tally[1], (long long)tally[2], (long long)tally[3],

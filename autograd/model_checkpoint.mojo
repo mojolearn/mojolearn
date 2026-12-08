@@ -62,6 +62,9 @@ from autograd.program import program_from_words, program_words, PROGRAM_PARAM_WE
 from autograd.ops_api import OpsSession, ops_session
 from core.cast_in import CAST_KIND_FLOAT, CastIn
 from autograd.arg_words import cast_in_words, fptr_word, fval_word
+# lane audit-wide: the wide record's word conversions across the host's workers
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.checkpoint import (
     CKPT_REFUSE_SHAPE, CKPT_SECTION_PROGRAM, CKPT_SECTION_SEQUENTIAL, CKPT_SECTION_SESSION, Checkpoint,
     read_checkpoint_unchecked,
@@ -80,7 +83,13 @@ comptime BP = UnsafePointer[UInt8, MutUntrackedOrigin]
 # Version 4 (lane stream-fits, 2026-11-25): the state words grew a batch source part (FIT_STATE_WORDS, autograd/
 # model.mojo FS_SOURCE: a streamed fit's consumed position and the source's binding words), and centered RMSprop's
 # third optimizer state buffer follows the loss curve in the floats. Version 3 files are refused by name.
-comptime SEQ_RECORD_VERSION = 4
+# Version 5 (lane mixed-precision, 2026-12-07): the state words grew the GradScaler part (FIT_STATE_WORDS, autograd/
+# model.mojo FS_AMP: scale, growth tracker, skipped steps), and the floats may carry compile's mixed-precision words
+# (autograd/amp_words.mojo NN_AMP_MARK) after the loss words. Version 4 files are refused by name (no users yet, no
+# upgrade path). amp-fix (2026-12-08), still version 5: the part's first word is a flags word (AMP_PART_SCALER,
+# AMP_PART_TAKEN) and, with AMP_PART_TAKEN, its fourth word is the optimizer's TRUE step count; a version 5 file
+# written before (flags 0 or 1, the fourth word the skipped steps) loads and resumes at the same true count.
+comptime SEQ_RECORD_VERSION = 5
 # Session record version 2 (lane fable-finalize, 2026-11-25): a fourth per-parameter integer says whether the
 # optimizer keeps a third state buffer for the parameter (centered RMSprop's gradient average), and those buffers
 # follow the per-parameter scalars in the extension's floats, in parameter order. Version 1 refused such an
@@ -93,6 +102,13 @@ comptime SEQ_OPT_FLOATS = 8    # lr, f1, f2, eps, weight_decay, f7, gamma, huber
 # + [epochs run, class count]
 comptime SEQ_SAVE_INTS = 1 + SEQ_OPT_INTS + SEQ_MODEL_INTS + 2
 comptime SEQ_FIT_FLOATS = 9    # model_fit's fp head: lr, f1, f2, eps, wd, f7, tol, gamma, huber delta
+# lane seq-dtypes (2026-12-07): a float64 / float16 model's record, the last part of the extension ints:
+#   [SEQ_WIDE_MARK, dtype (1 float64, 6 float16: the member's codes), value count n, has the optimizer's buffers (0/1),
+#    curve count e, then the n parameters' bits, (with the buffers) the n first and n second buffer words, then the e
+#    curve values' float64 bits]; each value's bits zero-extended to 64. The float32 payload beside it holds the
+#   parameters rounded to float32 (one IEEE conversion), so the file stays a valid float32 checkpoint as well.
+comptime SEQ_WIDE_MARK = 0x57494445  # "WIDE"
+comptime SEQ_WIDE_HEAD = 5
 
 
 # ---------------------------------------------------------------- layout
@@ -188,6 +204,7 @@ struct _SeqRecord(Movable):
     var opt_f64: List[Float64]    # the SEQ_OPT_FLOATS option floats as passed
     var layer_f64: List[Float64]  # each layer's float argument as passed
     var groups: List[Float64]     # nn-blocks-pgseq: the parameter groups' words (empty: none)
+    var wide_at: Int              # lane seq-dtypes: index of the wide record's mark in ext_ints (0: none)
 
     def __init__(out self):
         self.is_export = False
@@ -209,6 +226,7 @@ struct _SeqRecord(Movable):
         self.opt_f64 = List[Float64]()
         self.layer_f64 = List[Float64]()
         self.groups = List[Float64]()
+        self.wide_at = 0
 
 
 def _damaged(path: String) -> Error:
@@ -267,13 +285,19 @@ def _seq_record(ck: Checkpoint, path: String) raises -> _SeqRecord:
     r.class_at = at
     # nn-blocks-pgseq: after the class words, optionally [PGSEQ_RECORD_MARK, count, the group words' float64 bits]
     var end = at + r.k
+    # lane seq-dtypes: then, optionally, the wide record [SEQ_WIDE_MARK, ...] of a float64 / float16 model (its words
+    # are checked by model_checkpoint_wide_read); every other tail is damaged, as before
+    var tail = end
     if r.k >= 0 and len(xi) > end + 1 and xi[end] == Int64(PGSEQ_RECORD_MARK):
         var count = Int(xi[end + 1])
-        if count < 0 or len(xi) != end + 2 + count:
+        if count < 0 or len(xi) < end + 2 + count:
             raise _damaged(path)
         for j in range(count):  # driver-loop: over the saved group words
             r.groups.append(bitcast[DType.float64](xi[end + 2 + j]))
-    elif len(xi) != end:
+        tail = end + 2 + count
+    if r.k >= 0 and len(xi) > tail and xi[tail] == Int64(SEQ_WIDE_MARK):
+        r.wide_at = tail
+    elif len(xi) != tail:
         raise _damaged(path)
     if r.n_run < 0 or r.k < 0 or r.class_size < 0 or r.class_size > 8:
         raise _damaged(path)
@@ -517,6 +541,8 @@ struct SeqCheckpointInfo(Movable):
     var floats: List[Float64]
     var layer_args: List[Int]
     var sample: List[Int]
+    #: lane seq-dtypes: index of a float64 / float16 model's record in the extension ints (0: a float32 model)
+    var wide_at: Int
 
     def __init__(out self):
         self.is_export = False
@@ -526,6 +552,7 @@ struct SeqCheckpointInfo(Movable):
         self.floats = List[Float64]()
         self.layer_args = List[Int]()
         self.sample = List[Int]()
+        self.wide_at = 0
 
 
 def model_checkpoint_info(file: String) raises -> SeqCheckpointInfo:
@@ -585,6 +612,140 @@ def model_checkpoint_info_of(ck: Checkpoint, file: String) raises -> SeqCheckpoi
     # nn-blocks-pgseq: then the parameter groups' words, when the model has groups
     for k in range(len(r.groups)):  # driver-loop: over the saved group words
         out.floats.append(r.groups[k])
+    out.wide_at = r.wide_at
+    return out^
+
+
+struct SeqWideRecord(Movable):
+    """A float64 / float16 model's record (SEQ_WIDE_MARK): its dtype, its buffers' bytes in that dtype (the optimizer's
+    empty in an export) and its loss curve."""
+    var dtype: Int
+    var params: List[UInt8]
+    var moment: List[UInt8]
+    var variance: List[UInt8]
+    var curve: List[Float64]
+    # lane audit-wide: the third optimizer buffer (centered RMSprop's), empty when the record has none
+    var third: List[UInt8]
+
+    def __init__(out self):
+        self.dtype = 0
+        self.params = List[UInt8]()
+        self.moment = List[UInt8]()
+        self.variance = List[UInt8]()
+        self.curve = List[Float64]()
+        self.third = List[UInt8]()
+
+
+def _wide_item(dtype: Int) -> Int:
+    return 8 if dtype == 1 else 2
+
+
+def _wide_words_into(mut xi: List[Int64], src: List[UInt8], item: Int):
+    """src's values (item bytes each, little-endian) as zero-extended 64-bit words appended to xi, split across the
+    host's workers (lane audit-wide: one serial append a value before)."""
+    var n = len(src) // item
+    var at = len(xi)
+    xi.resize(at + n, Int64(0))
+    var dst = Int(xi.unsafe_ptr()) + 8 * at
+    var sp = Int(src.unsafe_ptr())
+    var tasks = host_predict_task_count_work(max(1, n), max(1, n * item))
+    var chunk = host_predict_chunk(max(1, n), tasks)
+    def task(worker: Int) {imm dst, imm sp, imm item, imm n, imm chunk}:
+        var d = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var s = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sp)
+        for i in range(worker * chunk, min((worker + 1) * chunk, n)):
+            var w = UInt64(0)
+            for b in range(item):  # small-loop(2 or 8: the value's bytes)
+                w = w | (UInt64(s[i * item + b]) << UInt64(8 * b))
+            d[i] = w
+    host_parallelize(task, tasks)
+    _ = src.unsafe_ptr()
+    _ = xi.unsafe_ptr()
+
+
+def model_checkpoint_wide_append(
+    mut ck: Checkpoint, dtype: Int, params: List[UInt8], moment: List[UInt8], variance: List[UInt8],
+    curve: List[Float64], export: Bool, third: List[UInt8],
+) raises:
+    """Append a float64 / float16 model's record to a Sequential checkpoint built by model_checkpoint_build (from the
+    parameters rounded to float32). Once per save. lane audit-wide: the buffers word is 2 when the record also holds
+    the third optimizer buffer (centered RMSprop's, `third`: n words after the second buffer); 1 and 0 as before."""
+    if dtype != 1 and dtype != 6:
+        raise Error("model_save_checkpoint: a wide record's dtype is float64 (1) or float16 (6), got " + String(dtype))
+    var item = _wide_item(dtype)
+    var n = len(params) // item
+    if n != ck.n_total():
+        raise Error("model_save_checkpoint: the wide parameters hold " + String(n) + " values, the layout "
+                    + String(ck.n_total()))
+    var keeps = not export and len(moment) == len(params) and len(variance) == len(params)
+    var keeps3 = keeps and len(third) == len(params)
+    ck.ext_ints.append(Int64(SEQ_WIDE_MARK))
+    ck.ext_ints.append(Int64(dtype))
+    ck.ext_ints.append(Int64(n))
+    ck.ext_ints.append(Int64(2) if keeps3 else (Int64(1) if keeps else Int64(0)))
+    var e = 0 if export else len(curve)
+    ck.ext_ints.append(Int64(e))
+    _wide_words_into(ck.ext_ints, params, item)
+    if keeps:
+        _wide_words_into(ck.ext_ints, moment, item)
+        _wide_words_into(ck.ext_ints, variance, item)
+    if keeps3:
+        _wide_words_into(ck.ext_ints, third, item)
+    for i in range(e):  # driver-loop: over the curve's epochs
+        ck.ext_ints.append(bitcast[DType.int64](curve[i]))
+
+
+def _wide_bytes_of(xi: List[Int64], at: Int, n: Int, item: Int) -> List[UInt8]:
+    """n words of xi from `at` as their low item bytes each, split across the host's workers (lane audit-wide: one
+    serial value at a time before)."""
+    var out = List[UInt8](length=n * item, fill=0)
+    var dst = Int(out.unsafe_ptr())
+    var src = Int(xi.unsafe_ptr()) + 8 * at
+    var tasks = host_predict_task_count_work(max(1, n), max(1, n * item))
+    var chunk = host_predict_chunk(max(1, n), tasks)
+    def task(worker: Int) {imm dst, imm src, imm item, imm n, imm chunk}:
+        var d = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
+        var s = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
+        for i in range(worker * chunk, min((worker + 1) * chunk, n)):
+            var w = s[i]
+            for b in range(item):  # small-loop(2 or 8: the value's bytes)
+                d[i * item + b] = UInt8((w >> UInt64(8 * b)) & UInt64(0xFF))
+    host_parallelize(task, tasks)
+    _ = xi.unsafe_ptr()
+    return out^
+
+
+def model_checkpoint_wide_read(ck: Checkpoint, at: Int, path: String) raises -> SeqWideRecord:
+    """The wide record at ext_ints[at] (SeqCheckpointInfo.wide_at), every count checked against the record's length
+    and the layout before it is used."""
+    ref xi = ck.ext_ints
+    if at <= 0 or len(xi) < at + SEQ_WIDE_HEAD or xi[at] != Int64(SEQ_WIDE_MARK):
+        raise _damaged(path)
+    var out = SeqWideRecord()
+    out.dtype = Int(xi[at + 1])
+    var n = Int(xi[at + 2])
+    var buffers = Int(xi[at + 3])  # 0 none, 1 the two moments, 2 and the third buffer (lane audit-wide)
+    var keeps = buffers != 0
+    var e = Int(xi[at + 4])
+    if (out.dtype != 1 and out.dtype != 6) or n != ck.n_total() or e < 0 or buffers < 0 or buffers > 2:
+        raise _damaged(path)
+    var words = n * (1 + 2 * (1 if keeps else 0) + (1 if buffers == 2 else 0)) + e
+    if len(xi) != at + SEQ_WIDE_HEAD + words:
+        raise _damaged(path)
+    var item = _wide_item(out.dtype)
+    var p = at + SEQ_WIDE_HEAD
+    out.params = _wide_bytes_of(xi, p, n, item)
+    p += n
+    if keeps:
+        out.moment = _wide_bytes_of(xi, p, n, item)
+        p += n
+        out.variance = _wide_bytes_of(xi, p, n, item)
+        p += n
+    if buffers == 2:
+        out.third = _wide_bytes_of(xi, p, n, item)
+        p += n
+    for i in range(e):  # driver-loop: over the curve's epochs
+        out.curve.append(bitcast[DType.float64](xi[p + i]))
     return out^
 
 

@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "61188136920747874",
+  schema_hash = "207592430055696316",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -1350,6 +1350,14 @@ function_conformance <- list(
            arrays = list("coords" = matrix(c(0, 0, 0x1.0000000000000p+0, 0), nrow = 2L, ncol = 2L, byrow = TRUE), "clusters" = c(5L, 5L)),
            expect = list(list(name = "occ", values = c(0x1.0000000000000p+0), tolerance = 0), list(name = "interval", values = c(0x1.0000000000000p+0, 0x1.0000000000000p+1), tolerance = 0)),
            refusal = NULL))),
+    list(path = "adapters.h5ad.read_h5ad", skip = NULL, unknown_keyword = "TypeError: read_h5ad() got an unexpected keyword argument 'bogus'", refusal = list(param = "path", value = NULL, text = "TypeError: expected str, bytes or os.PathLike object, not NoneType"),
+         required_arrays = 0L, owes_case = FALSE, twice = FALSE,
+         cases = list(
+      list(source = "a missing file: h5py's FileNotFoundError (core/hdf5_file.mojo h5_open)", skip = NULL,
+           values = list("path" = "mojolearn_conformance_no_such_file.h5ad"),
+           arrays = list(),
+           expect = list(),
+           refusal = "FileNotFoundError: [Errno 2] Unable to open file (unable to open file: name = 'mojolearn_conformance_no_such_file.h5ad', errno = 2, error message = 'No such file or directory')"))),
     list(path = "host_model", skip = NULL, unknown_keyword = "TypeError: host_model() got an unexpected keyword argument 'bogus'", refusal = list(param = "path", value = 1L, text = "TypeError: mojolearn: host_model path must be a str"),
          required_arrays = 0L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -2197,7 +2205,12 @@ function_conformance <- list(
            values = list("source" = "mojolearn_conformance_no_such_image.nii"),
            arrays = list(),
            expect = list(),
-           refusal = "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_image.nii'"))),
+           refusal = "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_image.nii'"),
+      list(source = "a missing MINC file: nibabel.load's FileNotFoundError (its existence checked before its type)", skip = NULL,
+           values = list("source" = "mojolearn_conformance_no_such_volume.mnc"),
+           arrays = list(),
+           expect = list(),
+           refusal = "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_volume.mnc'"))),
     list(path = "adapters.medimage.read_mask", skip = NULL, unknown_keyword = "TypeError: read_mask() got an unexpected keyword argument 'bogus'", refusal = list(param = "source", value = NULL, text = "TypeError: expected str, bytes or os.PathLike object, not NoneType"),
          required_arrays = 0L, owes_case = FALSE, twice = FALSE,
          cases = list(

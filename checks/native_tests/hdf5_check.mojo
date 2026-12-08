@@ -26,8 +26,8 @@ from checks.native_tests.testsuite_cases import require as _require
 from medimg.formats_io import mi_write_file, mi_deflate
 from medimg.formats_load import mi_open_volume
 from core.fn_entry_kit import FN_I32, FN_I64, FN_F64, FN_F32, FN_U8, FN_TEXT
-from core.hdf5_file import H5File, H5_UNDEF, h5_open
-from core.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h5_links, h5_root
+from core.hdf5_file import H5File, H5_UNDEF, h5_open, h5_lookup3
+from core.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h5_links, h5_root, H5I_FIXED_ARRAY
 from core.hdf5_data import H5Data, h5_read_data, h5_numbers_into, h5_text_bytes, h5_attr_data, h5_f64_values, h5_texts
 from core.h5ad_read import H5adRead, h5ad_element
 from core.result_store import ResultArray
@@ -282,9 +282,16 @@ def _attr(name: String, dtype: List[UInt8], space: List[UInt8], data: List[UInt8
     return _bytes(w^)
 
 
+def _seal(mut w: _W, start: Int, count: Int):
+    """The metadata checksum (lookup3, core/hdf5_file.mojo h5_lookup3) of bytes [start, start + count), written into
+    the four bytes at start + count (already appended as zeros). The reader verifies every one (audit-dist)."""
+    var s = Int(h5_lookup3(Int(w.b.unsafe_ptr()) + start, count))
+    w.put(start + count, s, 4)
+
+
 def _ohdr(mut w: _W, kinds: List[Int], bodies: List[List[UInt8]]) -> Int:
-    """An object header version 2 ("OHDR", flags 2: chunk 0's size in 4 bytes; 4-byte message headers), its
-    checksum word left 0 (not verified); its address."""
+    """An object header version 2 ("OHDR", flags 2: chunk 0's size in 4 bytes; 4-byte message headers), sealed with
+    its checksum; its address."""
     var at = w.at()
     var size = 0
     for k in range(len(bodies)):  # small-loop(the messages)
@@ -299,6 +306,7 @@ def _ohdr(mut w: _W, kinds: List[Int], bodies: List[List[UInt8]]) -> Int:
         w.u8(0)
         w.raw(bodies[k])
     w.le(0, 4)
+    _seal(w, at, w.at() - 4 - at)
     return at
 
 
@@ -326,7 +334,8 @@ def _oh1(mut w: _W, kinds: List[Int], bodies: List[List[UInt8]]) -> Int:
 
 
 def _superblock2(mut w: _W) -> Int:
-    """A version 2 superblock (sizes 8 / 8, base 0, no extension); the byte of its root address word."""
+    """A version 2 superblock (sizes 8 / 8, base 0, no extension); the byte of its root address word. The caller
+    writes the root's address there, then seals it: `_seal(w, 0, 44)`."""
     w.u8(0x89)
     w.text("HDF")
     w.u8(0x0D)
@@ -687,6 +696,7 @@ def test_superblock2_vlen_attrs() raises:
     var root_kinds: List[Int] = [0x06]
     var root = _ohdr(w, root_kinds, _one(_link("names", names_at)))
     w.put(root_word, root, 8)
+    _seal(w, 0, 44)
     var path = _base("sb2.h5")
     mi_write_file(path, w.b)
     var f = h5_open(path)
@@ -837,6 +847,7 @@ def test_minc2_volume() raises:
     var a3: List[Int] = [minc]
     var root = _group2(w, n3, a3)
     w.put(root_word, root, 8)
+    _seal(w, 0, 44)
     var path = _base("minc2.mnc")
     mi_write_file(path, w.b)
     _minc_check(path)
@@ -1069,6 +1080,7 @@ def test_h5ad_read() raises:
     rb.append(_fixed_attr("encoding-type", "anndata"))
     var root = _ohdr(w, rk, rb)
     w.put(root_word, root, 8)
+    _seal(w, 0, 44)
     var path = _base("adata.h5ad")
     mi_write_file(path, w.b)
     var f = h5_open(path)
@@ -1171,6 +1183,381 @@ def test_refusals_by_name() raises:
         refused = text.startswith("NotImplementedError") and text.find("fletcher32") >= 0
     _require(refused, "the fletcher32 filter is refused by its name")
     _drop(p2)
+
+
+# ---- audit-dist (2026-12-07): the metadata checksum, and the three structures the lane's fixtures did not hold (a
+# paged fixed array, dense links, a two-level version 2 B-tree), each built field by field from the specification
+# (III.A.2 version 2 B-trees, III.G fractal heap, VII fixed array), plus the cycle and corruption refusals.
+
+
+def test_lookup3_known_answers() raises:
+    """h5_lookup3 is lookup3.c's hashlittle: Bob Jenkins' own test vectors (driver5)."""
+    var w = _W()
+    w.text("Four score and seven years ago")
+    var at = Int(w.b.unsafe_ptr())
+    _require(Int(h5_lookup3(at, 0)) == 0xDEADBEEF, "hashlittle(\"\", 0, 0) is 0xdeadbeef")
+    _require(Int(h5_lookup3(at, 30)) == 0x17770551, "hashlittle(\"Four score ...\", 30, 0) is 0x17770551, got "
+        + String(Int(h5_lookup3(at, 30))))
+    _require(Int(h5_lookup3(at, 30, -1, UInt32(1))) == 0xCD628161, "hashlittle(\"Four score ...\", 30, 1) is 0xcd628161")
+    _ = w.b.unsafe_ptr()
+
+
+def _scalar_i32(mut w: _W, value: Int) -> Int:
+    """A scalar int32 dataset (compact), version 2 object header; its address."""
+    var v = _W()
+    v.le(value, 4)
+    var kinds: List[Int] = [0x01, 0x03, 0x08]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space(List[Int]()))
+    bodies.append(_t_int(4, True))
+    bodies.append(_compact(v.b))
+    return _ohdr(w, kinds, bodies)
+
+
+def _raises_with(path: String, part: String, words: String) raises -> Bool:
+    """True when reading `part` of the file at `path` (its links, then the dataset) raises an error holding `words`."""
+    try:
+        var f = h5_open(path)
+        var o = h5_object(f, h5_path(f, part))
+        _ = h5_read_data(f, o, part)
+    except error:
+        return String(error).find(words) >= 0
+    return False
+
+
+def test_fixed_array_paged() raises:
+    """A chunked int32 dataset of 5 elements in chunks of 1 (layout version 4, fixed array index "FAHD" / "FADB"
+    with page bits 1: 2-entry pages, 3 pages, the bitmap 0b101 most significant bit first: page 1 never written, so
+    chunks 2 and 3 hold the fill value 9); chunk k holds 100 + k. The pages follow the data block (prefix, bitmap,
+    checksum), each page its entries then its checksum (the last page one entry)."""
+    var w = _W()
+    var root_word = _superblock2(w)
+    var chunk_at = List[Int]()
+    for k in range(5):  # small-loop(the chunks)
+        if k == 2 or k == 3:
+            chunk_at.append(-1)
+            continue
+        chunk_at.append(w.at())
+        w.le(100 + k, 4)
+    w.pad8()
+    var fahd = w.at()
+    w.text("FAHD")
+    w.u8(0)  # version
+    w.u8(0)  # client: unfiltered chunks
+    w.u8(8)  # entry size: one address
+    w.u8(1)  # page bits
+    w.le(5, 8)  # max entries
+    var block_word = w.at()
+    w.le(0, 8)  # data block address (below)
+    w.le(0, 4)  # checksum
+    var fadb = w.at()
+    w.text("FADB")
+    w.u8(0)
+    w.u8(0)
+    w.le(fahd, 8)
+    w.u8(0xA0)  # pages 0 and 2 written
+    w.le(0, 4)
+    _seal(w, fadb, 6 + 8 + 1)
+    for page in range(3):  # small-loop(the pages)
+        var page_at = w.at()
+        var entries = 2 if page < 2 else 1
+        for e in range(entries):  # small-loop(a page's entries)
+            var k = 2 * page + e
+            if chunk_at[k] < 0:
+                w.undef()
+            else:
+                w.le(chunk_at[k], 8)
+        w.le(0, 4)
+        if page != 1:
+            _seal(w, page_at, 8 * entries)
+    w.put(block_word, fadb, 8)
+    _seal(w, fahd, 8 + 8 + 8)
+    var layout = _W()
+    layout.u8(4)  # version 4
+    layout.u8(2)  # chunked
+    layout.u8(0)  # flags
+    layout.u8(2)  # dimensionality: the chunk's axis and the element size
+    layout.u8(4)  # dimension words of 4 bytes
+    layout.le(1, 4)
+    layout.le(4, 4)
+    layout.u8(3)  # fixed array index
+    layout.u8(1)  # page bits
+    layout.le(fahd, 8)
+    var fill = _W()
+    fill.u8(2)
+    fill.u8(2)
+    fill.u8(0)
+    fill.u8(1)
+    fill.le(4, 4)
+    fill.le(9, 4)
+    var kinds: List[Int] = [0x01, 0x03, 0x05, 0x08]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space(_d1(5)))
+    bodies.append(_t_int(4, True))
+    bodies.append(fill.b.copy())
+    bodies.append(layout.b.copy())
+    var x = _ohdr(w, kinds, bodies)
+    var names: List[String] = [String("x")]
+    var addrs: List[Int] = [x]
+    var root = _group2(w, names, addrs)
+    w.put(root_word, root, 8)
+    _seal(w, 0, 44)
+    var path = _base("farray.h5")
+    mi_write_file(path, w.b)
+    var f = h5_open(path)
+    var o = h5_object(f, h5_path(f, "x"))
+    _require(o.index == H5I_FIXED_ARRAY and len(o.chunk) == 1 and o.chunk[0] == 1, "a fixed array index of chunks of 1")
+    var d = h5_read_data(f, o, "x")
+    var got = List[Int32](length=5, fill=0)
+    h5_numbers_into(f, d, o.type_index, 4, 0, Int(got.unsafe_ptr()), FN_I32)
+    var want: List[Int] = [100, 101, 9, 9, 104]
+    for k in range(5):  # small-loop(the elements)
+        _require(got[k] == Int32(want[k]), "fixed array element " + String(k) + " is " + String(want[k]) + ", got "
+            + String(got[k]))
+    _drop(path)
+    # a changed entry count: the fixed array header's checksum no longer matches
+    w.b[fahd + 8] = 4
+    var bad = _base("farray-bad.h5")
+    mi_write_file(bad, w.b)
+    _require(_raises_with(bad, "x", "metadata checksum does not match"), "a changed fixed array header is refused")
+    _drop(bad)
+
+
+def _heap_id_record(mut w: _W, offset: Int, length: Int):
+    """A link name index record (type 5): the name's hash (not read), then the 5-byte managed heap ID (version 0,
+    managed; offset in 2 bytes, length in 2 bytes: the heap below has max heap size 2**16, max direct block 512)."""
+    w.le(0, 4)
+    w.u8(0)
+    w.le(offset, 2)
+    w.le(length, 2)
+
+
+def _dense_group(mut w: _W, names: List[String], addrs: List[Int], two_levels: Bool) -> Int:
+    """A new-style group whose links are dense (link info message 0x02): a fractal heap ("FRHP": heap IDs of 5
+    bytes, direct blocks checksummed (flags bit 1), table width 4, starting and maximum direct block 512 bytes,
+    maximum heap size 2**16, the root a direct block) holding each link message in its root direct block ("FHDB":
+    signature, version, heap header address, block offset, checksum summed as zeros, then the objects), and the link
+    name index ("BTHD" type 5, records of 9 bytes): one leaf (node size 512) or, `two_levels`, a root internal node
+    holding record 2 over two leaves holding records 0, 1 and 3, 4 (node size 37: 3 records a leaf, 1 an internal
+    node, child pointers of an address and a 1-byte count). Its object header's address."""
+    var n = len(names)
+    w.pad8()
+    var frhp = w.at()
+    w.text("FRHP")
+    w.u8(0)
+    w.le(5, 2)  # heap ID length
+    w.le(0, 2)  # I/O filters' encoded length
+    w.u8(2)  # flags: direct blocks checksummed
+    w.le(256, 4)  # maximum managed object size
+    w.le(0, 8)  # next huge object ID
+    w.undef()  # huge objects' B-tree
+    w.le(0, 8)  # free space in managed blocks
+    w.undef()  # free-space manager
+    w.le(512, 8)  # managed space
+    w.le(512, 8)  # allocated managed space
+    w.le(0, 8)  # direct block allocation iterator
+    w.le(n, 8)  # managed objects
+    w.le(0, 8)  # huge objects' size
+    w.le(0, 8)  # huge objects
+    w.le(0, 8)  # tiny objects' size
+    w.le(0, 8)  # tiny objects
+    w.le(4, 2)  # table width
+    w.le(512, 8)  # starting block size
+    w.le(512, 8)  # maximum direct block size
+    w.le(16, 2)  # maximum heap size (bits)
+    w.le(1, 2)  # starting rows of the root indirect block
+    var root_word = w.at()
+    w.le(0, 8)  # the root block (below)
+    w.le(0, 2)  # current rows: the root is a direct block
+    w.le(0, 4)  # checksum
+    var dblock = w.at()
+    w.text("FHDB")
+    w.u8(0)
+    w.le(frhp, 8)
+    w.le(0, 2)  # block offset
+    w.le(0, 4)  # checksum (summed as zeros)
+    var offs = List[Int]()
+    var lens = List[Int]()
+    for k in range(n):  # small-loop(the links)
+        var body = _link(names[k], addrs[k])
+        offs.append(w.at() - dblock)
+        lens.append(len(body))
+        w.raw(body)
+    w.zeros(dblock + 512 - w.at())
+    var dsum = Int(h5_lookup3(Int(w.b.unsafe_ptr()) + dblock, 512, 15))
+    w.put(dblock + 15, dsum, 4)
+    w.put(root_word, dblock, 8)
+    _seal(w, frhp, 22 + 12 * 8 + 3 * 8)
+    var root_node = 0
+    var node_size = 512
+    var depth = 0
+    var root_records = n
+    if not two_levels:
+        root_node = w.at()
+        w.text("BTLF")
+        w.u8(0)
+        w.u8(5)
+        for k in range(n):  # small-loop(the records)
+            _heap_id_record(w, offs[k], lens[k])
+        w.le(0, 4)
+        _seal(w, root_node, 6 + 9 * n)
+    else:
+        node_size = 37
+        depth = 1
+        root_records = 1
+        var leaves = List[Int]()
+        for half in range(2):  # small-loop(the two leaves: records 0, 1 and 3, 4)
+            var leaf = w.at()
+            w.text("BTLF")
+            w.u8(0)
+            w.u8(5)
+            for j in range(2):  # small-loop(a leaf's records)
+                var k = 3 * half + j
+                _heap_id_record(w, offs[k], lens[k])
+            w.le(0, 4)
+            _seal(w, leaf, 6 + 9 * 2)
+            leaves.append(leaf)
+        root_node = w.at()
+        w.text("BTIN")
+        w.u8(0)
+        w.u8(5)
+        _heap_id_record(w, offs[2], lens[2])
+        for c in range(2):  # small-loop(the children: address, then their record count in 1 byte)
+            w.le(leaves[c], 8)
+            w.u8(2)
+        w.le(0, 4)
+        _seal(w, root_node, 6 + 9 + 2 * 9)
+    var bthd = w.at()
+    w.text("BTHD")
+    w.u8(0)
+    w.u8(5)
+    w.le(node_size, 4)
+    w.le(9, 2)  # record size
+    w.le(depth, 2)
+    w.u8(100)
+    w.u8(40)
+    w.le(root_node, 8)
+    w.le(root_records, 2)
+    w.le(n, 8)  # total records
+    w.le(0, 4)
+    _seal(w, bthd, 18 + 8 + 8)
+    var info = _W()
+    info.u8(0)  # version
+    info.u8(0)  # flags: no creation order
+    info.le(frhp, 8)
+    info.le(bthd, 8)
+    var kinds: List[Int] = [0x02]
+    return _ohdr(w, kinds, _one(info.b))
+
+
+def _dense_check(two_levels: Bool) raises:
+    var w = _W()
+    var root_word = _superblock2(w)
+    # five scalar datasets, linked in a heap order that is not their name order
+    var names: List[String] = [String("c"), String("a"), String("e"), String("b"), String("d")]
+    var values: List[Int] = [3, 1, 5, 2, 4]
+    var addrs = List[Int]()
+    for k in range(5):  # small-loop(the members)
+        addrs.append(_scalar_i32(w, values[k]))
+    var root = _dense_group(w, names, addrs, two_levels)
+    w.put(root_word, root, 8)
+    _seal(w, 0, 44)
+    var path = _base("dense.h5")
+    mi_write_file(path, w.b)
+    var f = h5_open(path)
+    var links = h5_links(f, h5_root(f))
+    var sorted_names: List[String] = [String("a"), String("b"), String("c"), String("d"), String("e")]
+    var sorted_at: List[Int] = [addrs[1], addrs[3], addrs[0], addrs[4], addrs[2]]
+    _require(len(links) == 5, "five dense links, got " + String(len(links)))
+    for k in range(5):  # small-loop(the links in name order)
+        _require(links[k].name == sorted_names[k] and links[k].addr == sorted_at[k], "dense link " + String(k)
+            + " is '" + sorted_names[k] + "'")
+    var o = h5_object(f, h5_path(f, "d"))
+    var d = h5_read_data(f, o, "d")
+    var v = h5_f64_values(f, d, o.type_index)
+    _require(len(v) == 1 and v[0] == 4.0, "the dataset 'd' through the dense links")
+    _drop(path)
+    # a changed link name byte inside the direct block: its checksum no longer matches
+    var dblock_name = -1
+    for k in range(len(w.b) - 3):  # small-loop(the file's bytes: find the direct block's signature)
+        if w.b[k] == 70 and w.b[k + 1] == 72 and w.b[k + 2] == 68 and w.b[k + 3] == 66:
+            dblock_name = k + 19 + 3  # the first link message's name byte (header 19 bytes, link prefix 3)
+            break
+    w.b[dblock_name] = 122
+    var bad = _base("dense-bad.h5")
+    mi_write_file(bad, w.b)
+    _require(_raises_with(bad, "d", "metadata checksum does not match"), "a changed direct block is refused")
+    _drop(bad)
+
+
+def test_dense_links() raises:
+    """Dense links: a fractal heap root direct block and a one-leaf link name index."""
+    _dense_check(False)
+
+
+def test_btree2_two_levels() raises:
+    """Dense links through a version 2 B-tree of depth 1 (a root internal node over two leaves)."""
+    _dense_check(True)
+
+
+def test_group_btree_cycle() raises:
+    """A symbol-table group whose B-tree node names itself as its child: refused, never walked forever."""
+    var w = _W()
+    var entry = _superblock0(w)
+    w.pad8()
+    var heap = w.at()
+    w.text("HEAP")
+    w.u8(0)
+    w.le(0, 3)
+    w.le(8, 8)
+    w.undef()
+    w.le(heap + 32, 8)
+    w.zeros(8)
+    var tree = w.at()
+    w.text("TREE")
+    w.u8(0)  # group nodes
+    w.u8(1)  # level 1
+    w.le(1, 2)
+    w.undef()
+    w.undef()
+    w.le(0, 8)
+    w.le(tree, 8)  # its own child
+    w.le(0, 8)
+    var body = _W()
+    body.le(tree, 8)
+    body.le(heap, 8)
+    var kinds: List[Int] = [0x11]
+    var root = _oh1(w, kinds, _one(body.b))
+    w.put(entry + 8, root, 8)
+    var path = _base("cycle.h5")
+    mi_write_file(path, w.b)
+    var f = h5_open(path)
+    var refused = False
+    try:
+        _ = h5_links(f, h5_root(f))
+    except error:
+        refused = String(error).find("reached twice") >= 0
+    _require(refused, "a group B-tree node that is its own child is refused")
+    _drop(path)
+
+
+def test_superblock2_checksum() raises:
+    """A version 2 superblock whose end-of-file word changed after it was sealed: its checksum is refused."""
+    var w = _W()
+    var root_word = _superblock2(w)
+    var root = _scalar_i32(w, 7)
+    w.put(root_word, root, 8)
+    _seal(w, 0, 44)
+    w.b[28] = 1  # the end-of-file address word
+    var path = _base("sb2-bad.h5")
+    mi_write_file(path, w.b)
+    var refused = False
+    try:
+        _ = h5_open(path)
+    except error:
+        refused = String(error).find("the superblock's metadata checksum does not match") >= 0
+    _require(refused, "a changed superblock is refused by its checksum")
+    _drop(path)
 
 
 def main() raises:

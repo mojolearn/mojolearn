@@ -35,6 +35,7 @@ output; a contiguous or compact dataset is not copied at all (a view of the file
 the host's workers. No state."""
 from std.memory import bitcast, unsafe_memcpy
 from std.builtin.sort import sort
+from std.collections import Dict
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_archive_write import ArchiveLibraries, archive_zlib
@@ -91,7 +92,9 @@ def h5_attr_data(f: H5File, a: H5Attr) raises -> H5Data:
     var count = a.space.count()
     var item = f.types[a.type_index].size
     var d = H5Data(a.type_index, a.space.dims.copy(), count, item)
-    f.need(a.data_at, count * item, "attribute '" + a.name + "'s value")
+    # audit-dist: count * item checked (the product wrapped past need's test)
+    f.need(a.data_at, f.mul(count, item, "attribute '" + a.name + "'s value", a.data_at),
+           "attribute '" + a.name + "'s value")
     d.at = a.data_at
     return d^
 
@@ -106,7 +109,7 @@ def h5_read_data(f: H5File, o: H5Object, name: String) raises -> H5Data:
     var count = o.space.count()
     var item = f.types[o.type_index].size
     var d = H5Data(o.type_index, o.space.dims.copy(), count, item)
-    var nbytes = count * item
+    var nbytes = f.mul(count, item, "dataset '" + name + "'", o.addr)  # audit-dist: was an unchecked product
     if count == 0:
         return d^
     if o.layout == H5D_COMPACT:
@@ -230,9 +233,15 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
     if len(o.chunk) != rank:
         raise f.bad("a chunked layout of " + String(len(o.chunk)) + " axes for a dataspace of " + String(rank),
                     o.layout_at)
+    var chunk_bytes = item
     for d in range(rank):  # small-loop(the chunk's axes)
         if o.chunk[d] < 1:
             raise f.bad("a chunk dimension below 1", o.layout_at)
+        chunk_bytes = f.mul(chunk_bytes, o.chunk[d], "a chunk", o.layout_at)
+    # audit-dist: HDF5's own bound on a chunk (H5O_LAYOUT_... 2**32 - 1 bytes); zlib's 32-bit counts and the two scratch
+    # chunks a worker holds rely on it (a chunk of unchecked dims wrapped the product and the scratch size)
+    if chunk_bytes > 0xFFFFFFFF:
+        raise f.bad("a chunk of " + String(chunk_bytes) + " bytes (HDF5 chunks hold under 4 GiB)", o.layout_at)
     var plan = _Chunks(rank, item, o.space.dims.copy(), o.chunk.copy())
     for k in range(len(o.filter_ids)):  # small-loop(the pipeline's filters)
         var fid = o.filter_ids[k]
@@ -261,8 +270,11 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
     var total = 1
     for d in range(rank):  # small-loop(the chunk grid's axes)
         total *= grid[d]
+    # audit-dist: every chunk the index names stands inside the grid once (an index naming one chunk twice left
+    # another cell unwritten in an unfilled output); one sort of the named cells, once per dataset
+    var covered = _grid_once(f, plan, grid, o.layout_at)
     var out = List[UInt8]()
-    if plan.count() < total:
+    if covered < total:
         out = _filled(f, o, count, item)
     else:
         out = List[UInt8](unsafe_uninit_length=max(count * item, 1))  # unfilled: every byte is a chunk's
@@ -282,21 +294,65 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
     return out^
 
 
+def _grid_once(f: H5File, plan: _Chunks, grid: List[Int], at: Int) raises -> Int:
+    """audit-dist (2026-12-07): every named chunk's offsets on the chunk grid (non-negative multiples of the chunk
+    dims; a chunk wholly past the dataset's edge, left by a shrinking resize, is skipped as `_place` skips it) and no
+    cell named twice; returns the cells inside the dataset the index covers (the caller fills the output first when
+    they are fewer than the grid's). One sort of the named cells, once per dataset."""
+    var n = plan.count()
+    var rank = plan.rank
+    var cells = List[Int](capacity=max(n, 1))
+    for k in range(n):  # driver-loop: over the named chunks (once per dataset)
+        var lin = 0
+        var inside = True
+        for d in range(rank):  # small-loop(the chunk's axes)
+            var o = plan.origin[k * rank + d]
+            if o < 0 or o % plan.chunk[d] != 0:
+                raise f.bad("a chunk at offset " + String(o) + " on axis " + String(d) + " (chunks of "
+                    + String(plan.chunk[d]) + ")", at)
+            if o >= plan.dims[d]:
+                inside = False
+            lin = lin * grid[d] + o // plan.chunk[d]
+        if inside:
+            cells.append(lin)
+    var m = len(cells)
+
+    def ascending(a: Int, b: Int) {imm m} -> Bool:
+        _ = m
+        return a < b
+
+    sort(Span(unsafe_ptr=cells.unsafe_ptr(), length=m), ascending)
+    for k in range(1, m):  # driver-loop: over the sorted cells (adjacent duplicates)
+        if cells[k] == cells[k - 1]:
+            raise f.bad("a chunk index that names one chunk twice", at)
+    return m
+
+
 def _btree1_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
     """Every chunk of the version 1 B-tree of chunks (node type 1) at the layout's address."""
     if o.data_at == H5_UNDEF:
         return
     var rank = plan.rank
     var key = 8 + 8 * (rank + 1)
+    # audit-dist: a child one level below its parent, no node met twice (a node pointing back up looped forever)
+    var seen = Dict[Int, Bool]()
     var stack: List[Int] = [o.data_at]
+    var levels: List[Int] = [-1]
     var origin = List[Int](length=rank, fill=0)
     while len(stack) > 0:  # driver-loop: over the chunk B-tree's nodes
         var node = stack.pop()
+        var want = levels.pop()
+        if node in seen:
+            raise f.bad("a chunk B-tree node reached twice (a cycle)", node)
+        seen[node] = True
         f.need(node, 8 + 2 * f.so, "a chunk B-tree node")
         f.expect(node, "TREE", "a chunk B-tree node")
         if f.u8(node + 4) != 1:
             raise f.bad("a chunk B-tree node of another tree type", node)
         var level = f.u8(node + 5)
+        if want >= 0 and level != want:
+            raise f.bad("a chunk B-tree node at level " + String(level) + " under a node of level "
+                + String(want + 1), node)
         var used = f.le(node + 6, 2)
         var entries = node + 8 + 2 * f.so
         f.need(entries, used * (key + f.so) + key, "a chunk B-tree node's entries")
@@ -305,6 +361,7 @@ def _btree1_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
             var child = f.address(k_at + key)
             if level > 0:
                 stack.append(child)
+                levels.append(level - 1)
                 continue
             for d in range(rank):  # small-loop(the chunk's offsets)
                 origin[d] = f.le(k_at + 8 + 8 * d, 8)
@@ -325,7 +382,10 @@ def _implicit_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
     var real = plan.grid(plan.dims)
     var total = 1
     for d in range(rank):  # small-loop(the grid's axes)
-        total *= grid[d]
+        total = f.mul(total, grid[d], "an implicit chunk index", o.layout_at)
+    # audit-dist: the implicit index's chunks are all allocated, back to back: they must lie in the file (a maximum
+    # dimension from the file sized a loop of 2**40 chunks and addresses past the end)
+    f.need(o.data_at, f.mul(total, plan.chunk_bytes, "an implicit chunk index", o.layout_at), "the implicit chunks")
     var origin = List[Int](length=rank, fill=0)
     for linear in range(total):  # driver-loop: over the chunk grid (addresses only; the bytes are read in parallel)
         var rest = linear
@@ -348,6 +408,10 @@ def _fixed_array_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
         return
     f.need(header, 8 + f.sl + f.so, "a fixed array header")
     f.expect(header, "FAHD", "a fixed array header")
+    if f.u8(header + 4) != 0:
+        raise f.refuse("fixed array version " + String(f.u8(header + 4)), "a fixed array header", header + 4)
+    # audit-dist: the header's checksum (signature .. data block address; the sum after it)
+    f.verify_sum(header, 8 + f.sl + f.so, "a fixed array header")
     var client = f.u8(header + 5)
     var entry = f.u8(header + 6)
     var page_bits = f.u8(header + 7)
@@ -355,6 +419,18 @@ def _fixed_array_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
     var block = f.address(header + 8 + f.sl)
     if block == H5_UNDEF:
         return
+    # audit-dist: the entry's form (client 0: an address; client 1: an address, a chunk size of 1 .. 8 bytes and a
+    # 4-byte filter mask) and the page size checked before they size a read
+    if client == 0:
+        if entry != f.so:
+            raise f.bad("a fixed array of " + String(entry) + "-byte chunk addresses", header + 6)
+    elif client == 1:
+        if entry < f.so + 5 or entry > f.so + 12:
+            raise f.bad("a fixed array of " + String(entry) + "-byte filtered chunk entries", header + 6)
+    else:
+        raise f.bad("a fixed array of client " + String(client), header + 5)
+    if page_bits > 32:
+        raise f.bad("a fixed array of 2**" + String(page_bits) + "-entry pages", header + 7)
     f.need(block, 6 + f.so, "a fixed array data block")
     f.expect(block, "FADB", "a fixed array data block")
     var per_page = 1 << page_bits
@@ -362,8 +438,6 @@ def _fixed_array_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
     var pages = (n + per_page - 1) // per_page
     var bitmap = block + 6 + f.so
     var elements = bitmap
-    if paged:
-        elements = bitmap + (pages + 7) // 8 + 4
     var rank = plan.rank
     var extents = List[Int]()
     for d in range(rank):  # small-loop(the dataspace's axes)
@@ -371,6 +445,20 @@ def _fixed_array_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
         extents.append(m if m >= 0 else plan.dims[d])
     var grid = plan.grid(extents)
     var real = plan.grid(plan.dims)
+    var cells = 1
+    for d in range(rank):  # small-loop(the grid's axes)
+        cells = f.mul(cells, grid[d], "a fixed array chunk index", o.layout_at)
+    # audit-dist: one entry per chunk of the grid over the maximum dimensions (libhdf5 sizes the array so): a larger
+    # count from the file sized a loop and reads past the block
+    if n > cells:
+        raise f.bad("a fixed array of " + String(n) + " entries for a grid of " + String(cells) + " chunks", header + 8)
+    if paged:
+        # the data block: prefix, the page bitmap, its checksum; the pages follow it, each its entries and a checksum
+        f.verify_sum(block, 6 + f.so + (pages + 7) // 8, "a fixed array data block")
+        elements = bitmap + (pages + 7) // 8 + 4
+    else:
+        f.verify_sum(block, 6 + f.so + n * entry, "a fixed array data block")
+    var checked_page = -1
     var origin = List[Int](length=rank, fill=0)
     var size_bytes = entry - f.so - 4
     for i in range(n):  # driver-loop: over the index's entries (addresses only; the bytes are read in parallel)
@@ -379,7 +467,12 @@ def _fixed_array_chunks(f: H5File, o: H5Object, mut plan: _Chunks) raises:
             var page = i // per_page
             if (f.u8(bitmap + page // 8) & (0x80 >> (page % 8))) == 0:
                 continue
-            at = elements + page * (per_page * entry + 4) + (i % per_page) * entry
+            var page_at = elements + page * (per_page * entry + 4)
+            at = page_at + (i % per_page) * entry
+            if page != checked_page:
+                # each written page's checksum once (its entries: a whole page, or the rest on the last)
+                f.verify_sum(page_at, min(per_page, n - page * per_page) * entry, "a fixed array data block page")
+                checked_page = page
         f.need(at, entry, "a fixed array entry")
         var address = f.address(at)
         if address == H5_UNDEF:
@@ -438,6 +531,10 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
         # no deflate in the pipeline: shuffle (or nothing) undone per chunk
         for k in range(begin, end):  # driver-loop: over this worker's chunks
             var at = _chunk_source(p, k)
+            if p.stored[k] < cb:
+                # audit-dist: shuffle keeps a chunk's size; fewer stored bytes were read past the chunk
+                raise Error("chunk " + String(k) + " holds " + String(p.stored[k]) + " bytes; a chunk is "
+                    + String(cb))
             var skip_all = p.edge_raw and p.partial(k)
             for j in range(nf - 1, -1, -1):  # small-loop(the pipeline's filters, undone in reverse order)
                 if skip_all or ((p.mask[k] >> j) & 1) == 1:
@@ -464,6 +561,7 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
     try:
         for k in range(begin, end):  # driver-loop: over this worker's chunks
             var at = _chunk_source(p, k)
+            var source = at
             var bytes = p.stored[k]
             var skip_all = p.edge_raw and p.partial(k)
             for j in range(nf - 1, -1, -1):  # small-loop(the pipeline's filters, undone in reverse order)
@@ -486,8 +584,17 @@ def _chunk_worker(p: _Chunks, begin: Int, end: Int) raises:
                             + String(cb))
                     bytes = produced
                 else:
-                    _unshuffle(at, target, bytes, p.filter_value[j])
+                    # audit-dist: the shuffle undone into a chunk-sized scratch: `bytes` (the stored size when the
+                    # deflate was skipped by the mask) may not pass it
+                    if bytes < cb:
+                        raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes; a chunk is "
+                            + String(cb))
+                    _unshuffle(at, target, cb, p.filter_value[j])
+                    bytes = cb
                 at = target
+            if at == source and bytes < cb:
+                # audit-dist: every filter skipped by the mask: the stored bytes are the chunk and must hold it
+                raise Error("chunk " + String(k) + " holds " + String(bytes) + " bytes; a chunk is " + String(cb))
             _place(p, k, at)
     finally:
         _ = library.get_function[Int32]("inflateEnd")(zp)
@@ -501,7 +608,9 @@ def _chunk_source(p: _Chunks, k: Int) raises -> Int:
     hold a whole chunk)."""
     var src = p.address[k]
     var size = p.stored[k]
-    if src < 0 or src + size > p.file_len:
+    # audit-dist: `size > len - src` (was `src + size > len`, which a huge stored size wrapped); a filtered chunk's
+    # stored size feeds zlib's 32-bit count
+    if src < 0 or size < 0 or src > p.file_len or size > p.file_len - src or size > 0xFFFFFFFF:
         raise Error("chunk " + String(k) + " at byte " + String(src) + " (" + String(size)
             + " bytes) runs past the end of the file")
     if len(p.filter_ids) == 0 and size < p.chunk_bytes:

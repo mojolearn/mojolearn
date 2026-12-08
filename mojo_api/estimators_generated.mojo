@@ -423,10 +423,14 @@ One public call is one member operation (serial by nature; the member's RUN is p
    Sequential.pixel_shuffle: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.pixel_unshuffle: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.compile: a method without X: Mojo's method forms take X (List[Float32])
-   Sequential.fit: the keywords batch_size, shuffle, source, steps, y_ndim have no Mojo form here
+   Sequential.fit: the keywords batch_size, shuffle, source, steps, y_ndim, devices, logical_shards, checkpoint_every, checkpoint_path have no Mojo form here
    Sequential.predict: its keywords dtype are not offered (the core's defaults hold)
    Sequential.predict_proba: its keywords dtype are not offered (the core's defaults hold)
    Sequential.add: a method without X: Mojo's method forms take X (List[Float32])
+   Sequential.params_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   Sequential.loss_curve_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   Sequential.optimizer_m_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   Sequential.optimizer_v_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    ParallelQueries.query: its keywords method, n_neighbors, radius have no Mojo form here (the core's defaults hold)
    ReferenceShardedNeighbors.kneighbors: its keywords n_neighbors have no Mojo form here (the core's defaults hold)
    PLSRegression.predict: its keywords copy are not offered (the core's defaults hold)
@@ -735,6 +739,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LAMB: save / load: the model file does not serve this class
    Adamax: save / load: the model file does not serve this class
    NAdam: save / load: the model file does not serve this class
+   GradScaler: save / load: the model file does not serve this class
    ParamGroup: save / load: the model file does not serve this class
    StepLR: save / load: the model file does not serve this class
    ExponentialLR: save / load: the model file does not serve this class
@@ -915,7 +920,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 61188136920747874
+comptime MOJO_API_SCHEMA_HASH = 207592430055696316
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -29259,6 +29264,57 @@ struct SGD(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: total_norm (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -29629,6 +29685,57 @@ struct Adam(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: total_norm (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -29995,6 +30102,57 @@ struct AdamW(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: total_norm (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -30231,6 +30389,57 @@ struct RMSprop(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -30421,6 +30630,57 @@ struct Adagrad(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -30605,6 +30865,57 @@ struct Lion(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -30779,6 +31090,57 @@ struct Adafactor(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 17, keys, values, arrays_, flags_, words_)
+
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
 
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
@@ -30985,6 +31347,57 @@ struct LAMB(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -31170,6 +31583,57 @@ struct Adamax(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
+
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
 
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
@@ -31357,6 +31821,57 @@ struct NAdam(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -31383,6 +31898,249 @@ struct NAdam(Movable):
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted NAdam of the same parameters."""
+        return Self(wrapped=self.member.clone())
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    def training_digest(self) raises -> String:
+        """The training digest (64 lowercase hex digits over the training records)."""
+        return self.member.training_digest()
+
+    def numeric_mode_used(self) -> String:
+        """Python's numeric_mode_used(): "identical" or "fast"."""
+        return member_used_mode_name(self.member.used()[2])
+
+    def vendor_used(self) raises -> String:
+        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
+        return member_used_vendor_name(self.member.used()[1])
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct GradScaler(Movable):
+    """Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale"""
+
+    var member: Member
+
+    def __init__(out self, device: Optional[String] = None, init_scale: Float64 = 65536.0, growth_factor: Float64 = 2.0, backoff_factor: Float64 = 0.5, growth_interval: Int = 2000, enabled: Bool = True, numeric_mode: Optional[String] = None) raises:
+        """Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        keys.append(String("init_scale"))
+        values.append(named_float(init_scale))
+        keys.append(String("growth_factor"))
+        values.append(named_float(growth_factor))
+        keys.append(String("backoff_factor"))
+        values.append(named_float(backoff_factor))
+        keys.append(String("growth_interval"))
+        values.append(named_int(growth_interval))
+        keys.append(String("enabled"))
+        values.append(named_bool(enabled))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("GradScaler"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named GradScaler (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def scale(mut self, outputs: List[MemberMatrix]) raises -> NamedOutputs:
+        """`scale` (the Python method scale): a typed core admission. Outputs: scaled (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(outputs)):  # driver-loop: over the caller's arrays
+            arrays_.append(outputs[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 40, keys, values, arrays_, flags_, words_)
+
+    def unscale_(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`unscale_` (the Python method unscale_): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 41, keys, values, arrays_, flags_, words_)
+
+    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step` (the Python method step): a typed core admission. Outputs: total_norm (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
+            arrays_.append(params[k_])
+        for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 42, keys, values, arrays_, flags_, words_)
+
+    def update(mut self) raises -> NamedOutputs:
+        """`update` (the Python method update): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 43, keys, values, arrays_, flags_, words_)
+
+    def get_scale(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`get_scale` (the Python method get_scale): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def get_growth_factor(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`get_growth_factor` (the Python method get_growth_factor): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def get_backoff_factor(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`get_backoff_factor` (the Python method get_backoff_factor): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def get_growth_interval(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`get_growth_interval` (the Python method get_growth_interval): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def is_enabled(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`is_enabled` (the Python method is_enabled): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def set_growth_factor(mut self, *, new_factor: Optional[Float64] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`set_growth_factor` (the Python method set_growth_factor): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if new_factor:
+            keys.append(String("new_factor"))
+            values.append(named_float(new_factor.value()))
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
+
+    def set_backoff_factor(mut self, *, new_factor: Optional[Float64] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`set_backoff_factor` (the Python method set_backoff_factor): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if new_factor:
+            keys.append(String("new_factor"))
+            values.append(named_float(new_factor.value()))
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
+
+    def set_growth_interval(mut self, *, new_interval: Optional[Int] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`set_growth_interval` (the Python method set_growth_interval): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if new_interval:
+            keys.append(String("new_interval"))
+            values.append(named_int(new_interval.value()))
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
+
+    def state_dict(mut self) raises -> NamedOutputs:
+        """`state_dict` (the Python method state_dict): a typed core admission. Outputs: state (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
+
+    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+        """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 5, keys, values, arrays_, array_keys_, flags_, words_)
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted GradScaler of the same parameters."""
         return Self(wrapped=self.member.clone())
 
     def digest(self) raises -> String:
@@ -32870,22 +33628,6 @@ struct Sequential(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 121, keys, values, arrays_, flags_, words_)
 
-    def params_(self) raises -> List[Float32]:
-        """All trained parameters as one flat vector, layers in order (shape [p], F32)."""
-        return self.member.attribute_f32(String("params_"))
-
-    def loss_curve_(self) raises -> List[Float32]:
-        """Mean training loss of every epoch (shape [k], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
-
-    def optimizer_m_(self) raises -> List[Float32]:
-        """The optimizer's first-moment state, laid out as params_ (shape [p], F32)."""
-        return self.member.attribute_f32(String("optimizer_m_"))
-
-    def optimizer_v_(self) raises -> List[Float32]:
-        """The optimizer's second-moment state, laid out as params_ (shape [p], F32)."""
-        return self.member.attribute_f32(String("optimizer_v_"))
-
     def optimizer_w_(self) raises -> List[Float32]:
         """The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None) (shape [p], F32)."""
         return self.member.attribute_f32(String("optimizer_w_"))
@@ -32921,6 +33663,10 @@ struct Sequential(Movable):
     def validation_loss_curve_(self) raises -> List[Float32]:
         """Every validation loss of the last validated fit (shape [k], F32)."""
         return self.member.attribute_f32(String("validation_loss_curve_"))
+
+    def grad_scaler_state_(self) raises -> List[Float64]:
+        """With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker (shape [5], F64)."""
+        return self.member.attribute_f64(String("grad_scaler_state_"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -38068,7 +38814,7 @@ struct DistributedProgram(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 2201, keys, values, arrays_, flags_, words_)
 
     def state(mut self, mut words_: List[Int64]) raises -> NamedOutputs:
-        """`state` (the Python method state): a typed core admission. Outputs: parameters_ (data), first_moments_ (data), second_moments_ (data), epoch (int), step (int), seed (int), logical_shards (int); output k's word (a tensor id, an int) is words_[k]."""
+        """`state` (the Python method state): a typed core admission. Outputs: parameters_ (data), first_moments_ (data), second_moments_ (data), epoch (int), step (int), seed (int), logical_shards (int), batch (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -38080,7 +38826,38 @@ struct DistributedProgram(Movable):
         flags_.append(True)
         flags_.append(True)
         flags_.append(True)
+        flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2202, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, shards: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: none."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if shards:
+            keys.append(String("shards"))
+            values.append(named_int(shards.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2207, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self, mut words_: List[Int64]) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2208, keys, values, arrays_, flags_, words_)
 
     def residency(mut self, mut words_: List[Int64]) raises -> NamedOutputs:
         """`residency` (the Python method residency): a typed core admission. Outputs: devices (data), optimizer_elements_per_rank (data), optimizer_ranges (data), n_params (int), parameter_residency (data), optimizer_residency (data), logical_shards (int), transport (data); output k's word (a tensor id, an int) is words_[k]."""

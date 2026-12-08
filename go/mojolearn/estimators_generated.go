@@ -512,7 +512,7 @@ package mojolearn
 // built from others.
 const abiVersion = 14
 
-const schemaHash int64 = 61188136920747874
+const schemaHash int64 = 207592430055696316
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -42342,6 +42342,102 @@ func SGDParamDeviceSessionNone() CallOption {
 	return Keyword("session", None())
 }
 
+var sGDStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SGDStepAllReduceMaxNorm, SGDStepAllReduceWorldSize; it returns total_norm (data).
+func (e *SGD) StepAllReduce(replicaGrads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	r, err := e.base().callAdmit(sGDStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("total_norm"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// SGDStepAllReduceMaxNorm sets max_norm: Clip the averaged gradient's total norm to this (as step). Default: None.
+func SGDStepAllReduceMaxNorm(v float64) CallOption {
+	return Keyword("max_norm", Float(v))
+}
+
+// SGDStepAllReduceMaxNormNone sets max_norm to None.
+func SGDStepAllReduceMaxNormNone() CallOption {
+	return Keyword("max_norm", None())
+}
+
+// SGDStepAllReduceWorldSize sets world_size: The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join(). Default: None.
+func SGDStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// SGDStepAllReduceWorldSizeNone sets world_size to None.
+func SGDStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var sGDJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SGDJoinAddress, SGDJoinRanks, SGDJoinWorldSize, SGDJoinName, SGDJoinConnectTimeout, SGDJoinTimeout; it returns the object.
+func (e *SGD) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*SGD, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(sGDJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{SGDJoinAddress(address), SGDJoinRanks(ranks), SGDJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// SGDJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func SGDJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// SGDJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds (its logical shards). Required.
+func SGDJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// SGDJoinWorldSize sets world_size: Replicas in the whole run: the Coordinator's logical_shards. Required.
+func SGDJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// SGDJoinName sets name: This worker's name (distinct in the group); None: the host name. Default: None.
+func SGDJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// SGDJoinNameNone sets name to None.
+func SGDJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// SGDJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func SGDJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// SGDJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func SGDJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var sGDLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *SGD) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(sGDLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *SGD) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -42422,7 +42518,7 @@ func (e *SGD) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var sGDInfo = &estimatorInfo{name: "SGD", fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetLrScheduleMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod, sGDParamDeviceMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var sGDInfo = &estimatorInfo{name: "SGD", fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetLrScheduleMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod, sGDParamDeviceMethod, sGDStepAllReduceMethod, sGDJoinMethod, sGDLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // Adam is Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
 //
@@ -42835,6 +42931,102 @@ func AdamParamDeviceSessionNone() CallOption {
 	return Keyword("session", None())
 }
 
+var adamStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamStepAllReduceMaxNorm, AdamStepAllReduceWorldSize; it returns total_norm (data).
+func (e *Adam) StepAllReduce(replicaGrads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	r, err := e.base().callAdmit(adamStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("total_norm"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// AdamStepAllReduceMaxNorm sets max_norm: Clip the averaged gradient's total norm to this (as step). Default: None.
+func AdamStepAllReduceMaxNorm(v float64) CallOption {
+	return Keyword("max_norm", Float(v))
+}
+
+// AdamStepAllReduceMaxNormNone sets max_norm to None.
+func AdamStepAllReduceMaxNormNone() CallOption {
+	return Keyword("max_norm", None())
+}
+
+// AdamStepAllReduceWorldSize sets world_size: The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join(). Default: None.
+func AdamStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdamStepAllReduceWorldSizeNone sets world_size to None.
+func AdamStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var adamJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamJoinAddress, AdamJoinRanks, AdamJoinWorldSize, AdamJoinName, AdamJoinConnectTimeout, AdamJoinTimeout; it returns the object.
+func (e *Adam) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*Adam, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(adamJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{AdamJoinAddress(address), AdamJoinRanks(ranks), AdamJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// AdamJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func AdamJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// AdamJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds (its logical shards). Required.
+func AdamJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// AdamJoinWorldSize sets world_size: Replicas in the whole run: the Coordinator's logical_shards. Required.
+func AdamJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdamJoinName sets name: This worker's name (distinct in the group); None: the host name. Default: None.
+func AdamJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// AdamJoinNameNone sets name to None.
+func AdamJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// AdamJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func AdamJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// AdamJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func AdamJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var adamLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *Adam) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adamLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *Adam) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -42910,7 +43102,7 @@ func (e *Adam) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var adamInfo = &estimatorInfo{name: "Adam", fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetLrScheduleMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod, adamParamDeviceMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var adamInfo = &estimatorInfo{name: "Adam", fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetLrScheduleMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod, adamParamDeviceMethod, adamStepAllReduceMethod, adamJoinMethod, adamLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // AdamW is AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
 //
@@ -43323,6 +43515,102 @@ func AdamWParamDeviceSessionNone() CallOption {
 	return Keyword("session", None())
 }
 
+var adamWStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamWStepAllReduceMaxNorm, AdamWStepAllReduceWorldSize; it returns total_norm (data).
+func (e *AdamW) StepAllReduce(replicaGrads []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	r, err := e.base().callAdmit(adamWStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("total_norm"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// AdamWStepAllReduceMaxNorm sets max_norm: Clip the averaged gradient's total norm to this (as step). Default: None.
+func AdamWStepAllReduceMaxNorm(v float64) CallOption {
+	return Keyword("max_norm", Float(v))
+}
+
+// AdamWStepAllReduceMaxNormNone sets max_norm to None.
+func AdamWStepAllReduceMaxNormNone() CallOption {
+	return Keyword("max_norm", None())
+}
+
+// AdamWStepAllReduceWorldSize sets world_size: The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join(). Default: None.
+func AdamWStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdamWStepAllReduceWorldSizeNone sets world_size to None.
+func AdamWStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var adamWJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamWJoinAddress, AdamWJoinRanks, AdamWJoinWorldSize, AdamWJoinName, AdamWJoinConnectTimeout, AdamWJoinTimeout; it returns the object.
+func (e *AdamW) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*AdamW, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(adamWJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{AdamWJoinAddress(address), AdamWJoinRanks(ranks), AdamWJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// AdamWJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func AdamWJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// AdamWJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds (its logical shards). Required.
+func AdamWJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// AdamWJoinWorldSize sets world_size: Replicas in the whole run: the Coordinator's logical_shards. Required.
+func AdamWJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdamWJoinName sets name: This worker's name (distinct in the group); None: the host name. Default: None.
+func AdamWJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// AdamWJoinNameNone sets name to None.
+func AdamWJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// AdamWJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func AdamWJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// AdamWJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func AdamWJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var adamWLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *AdamW) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adamWLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *AdamW) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -43398,7 +43686,7 @@ func (e *AdamW) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var adamWInfo = &estimatorInfo{name: "AdamW", fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetLrScheduleMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod, adamWParamDeviceMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var adamWInfo = &estimatorInfo{name: "AdamW", fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetLrScheduleMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod, adamWParamDeviceMethod, adamWStepAllReduceMethod, adamWJoinMethod, adamWLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // RMSprop is RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
 //
@@ -43604,6 +43892,93 @@ func RMSpropSetStateWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var rMSpropStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: RMSpropStepAllReduceMaxNorm, RMSpropStepAllReduceWorldSize; it returns the object.
+func (e *RMSprop) StepAllReduce(replicaGrads []Array, opts ...CallOption) (*RMSprop, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	if _, err := e.base().callAdmit(rMSpropStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// RMSpropStepAllReduceMaxNorm sets max_norm (None: give a Value, such as Int, Float, Str, Dict or None): Unused by this optimizer (its step takes no clip); None. Default: None.
+func RMSpropStepAllReduceMaxNorm(v Value) CallOption {
+	return Keyword("max_norm", v)
+}
+
+// RMSpropStepAllReduceWorldSize sets world_size: The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Default: None.
+func RMSpropStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// RMSpropStepAllReduceWorldSizeNone sets world_size to None.
+func RMSpropStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var rMSpropJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: RMSpropJoinAddress, RMSpropJoinRanks, RMSpropJoinWorldSize, RMSpropJoinName, RMSpropJoinConnectTimeout, RMSpropJoinTimeout; it returns the object.
+func (e *RMSprop) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*RMSprop, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(rMSpropJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{RMSpropJoinAddress(address), RMSpropJoinRanks(ranks), RMSpropJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// RMSpropJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func RMSpropJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// RMSpropJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds. Required.
+func RMSpropJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// RMSpropJoinWorldSize sets world_size: Replicas in the whole run. Required.
+func RMSpropJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// RMSpropJoinName sets name: This worker's name; None: the host name. Default: None.
+func RMSpropJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// RMSpropJoinNameNone sets name to None.
+func RMSpropJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// RMSpropJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func RMSpropJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// RMSpropJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func RMSpropJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var rMSpropLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *RMSprop) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(rMSpropLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *RMSprop) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -43629,7 +44004,7 @@ func (e *RMSprop) NTotal() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_total")
 }
 
-var rMSpropInfo = &estimatorInfo{name: "RMSprop", fit: nil, methods: []*methodInfo{rMSpropBindParamsMethod, rMSpropStepMethod, rMSpropStateDictMethod, rMSpropLoadStateDictMethod, rMSpropSetLrMethod, rMSpropSetLrScheduleMethod, rMSpropSetTMethod, rMSpropSetStateMethod}, attributes: []string{"t", "lr", "resident_", "square_avg", "state", "lr_schedule", "n_total"}}
+var rMSpropInfo = &estimatorInfo{name: "RMSprop", fit: nil, methods: []*methodInfo{rMSpropBindParamsMethod, rMSpropStepMethod, rMSpropStateDictMethod, rMSpropLoadStateDictMethod, rMSpropSetLrMethod, rMSpropSetLrScheduleMethod, rMSpropSetTMethod, rMSpropSetStateMethod, rMSpropStepAllReduceMethod, rMSpropJoinMethod, rMSpropLeaveMethod}, attributes: []string{"t", "lr", "resident_", "square_avg", "state", "lr_schedule", "n_total"}}
 
 // Adagrad is Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
 //
@@ -43830,6 +44205,93 @@ func AdagradSetStateWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var adagradStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdagradStepAllReduceMaxNorm, AdagradStepAllReduceWorldSize; it returns the object.
+func (e *Adagrad) StepAllReduce(replicaGrads []Array, opts ...CallOption) (*Adagrad, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	if _, err := e.base().callAdmit(adagradStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// AdagradStepAllReduceMaxNorm sets max_norm (None: give a Value, such as Int, Float, Str, Dict or None): Unused by this optimizer (its step takes no clip); None. Default: None.
+func AdagradStepAllReduceMaxNorm(v Value) CallOption {
+	return Keyword("max_norm", v)
+}
+
+// AdagradStepAllReduceWorldSize sets world_size: The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Default: None.
+func AdagradStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdagradStepAllReduceWorldSizeNone sets world_size to None.
+func AdagradStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var adagradJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdagradJoinAddress, AdagradJoinRanks, AdagradJoinWorldSize, AdagradJoinName, AdagradJoinConnectTimeout, AdagradJoinTimeout; it returns the object.
+func (e *Adagrad) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*Adagrad, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(adagradJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{AdagradJoinAddress(address), AdagradJoinRanks(ranks), AdagradJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// AdagradJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func AdagradJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// AdagradJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds. Required.
+func AdagradJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// AdagradJoinWorldSize sets world_size: Replicas in the whole run. Required.
+func AdagradJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdagradJoinName sets name: This worker's name; None: the host name. Default: None.
+func AdagradJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// AdagradJoinNameNone sets name to None.
+func AdagradJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// AdagradJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func AdagradJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// AdagradJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func AdagradJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var adagradLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *Adagrad) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adagradLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *Adagrad) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -43850,7 +44312,7 @@ func (e *Adagrad) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var adagradInfo = &estimatorInfo{name: "Adagrad", fit: nil, methods: []*methodInfo{adagradBindParamsMethod, adagradStepMethod, adagradStateDictMethod, adagradLoadStateDictMethod, adagradSetLrMethod, adagradSetLrScheduleMethod, adagradSetTMethod, adagradSetStateMethod}, attributes: []string{"t", "lr", "resident_", "sum", "state", "lr_schedule"}}
+var adagradInfo = &estimatorInfo{name: "Adagrad", fit: nil, methods: []*methodInfo{adagradBindParamsMethod, adagradStepMethod, adagradStateDictMethod, adagradLoadStateDictMethod, adagradSetLrMethod, adagradSetLrScheduleMethod, adagradSetTMethod, adagradSetStateMethod, adagradStepAllReduceMethod, adagradJoinMethod, adagradLeaveMethod}, attributes: []string{"t", "lr", "resident_", "sum", "state", "lr_schedule"}}
 
 // Lion is Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
 //
@@ -44041,6 +44503,93 @@ func LionSetStateWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var lionStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: LionStepAllReduceMaxNorm, LionStepAllReduceWorldSize; it returns the object.
+func (e *Lion) StepAllReduce(replicaGrads []Array, opts ...CallOption) (*Lion, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	if _, err := e.base().callAdmit(lionStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// LionStepAllReduceMaxNorm sets max_norm (None: give a Value, such as Int, Float, Str, Dict or None): Unused by this optimizer (its step takes no clip); None. Default: None.
+func LionStepAllReduceMaxNorm(v Value) CallOption {
+	return Keyword("max_norm", v)
+}
+
+// LionStepAllReduceWorldSize sets world_size: The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Default: None.
+func LionStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// LionStepAllReduceWorldSizeNone sets world_size to None.
+func LionStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var lionJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: LionJoinAddress, LionJoinRanks, LionJoinWorldSize, LionJoinName, LionJoinConnectTimeout, LionJoinTimeout; it returns the object.
+func (e *Lion) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*Lion, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(lionJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{LionJoinAddress(address), LionJoinRanks(ranks), LionJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// LionJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func LionJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// LionJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds. Required.
+func LionJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// LionJoinWorldSize sets world_size: Replicas in the whole run. Required.
+func LionJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// LionJoinName sets name: This worker's name; None: the host name. Default: None.
+func LionJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// LionJoinNameNone sets name to None.
+func LionJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// LionJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func LionJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// LionJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func LionJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var lionLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *Lion) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(lionLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *Lion) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -44061,7 +44610,7 @@ func (e *Lion) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var lionInfo = &estimatorInfo{name: "Lion", fit: nil, methods: []*methodInfo{lionBindParamsMethod, lionStepMethod, lionStateDictMethod, lionLoadStateDictMethod, lionSetLrMethod, lionSetLrScheduleMethod, lionSetTMethod, lionSetStateMethod}, attributes: []string{"t", "lr", "resident_", "exp_avg", "state", "lr_schedule"}}
+var lionInfo = &estimatorInfo{name: "Lion", fit: nil, methods: []*methodInfo{lionBindParamsMethod, lionStepMethod, lionStateDictMethod, lionLoadStateDictMethod, lionSetLrMethod, lionSetLrScheduleMethod, lionSetTMethod, lionSetStateMethod, lionStepAllReduceMethod, lionJoinMethod, lionLeaveMethod}, attributes: []string{"t", "lr", "resident_", "exp_avg", "state", "lr_schedule"}}
 
 // Adafactor is Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
 //
@@ -44246,6 +44795,93 @@ func (e *Adafactor) stateItems(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
+var adafactorStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdafactorStepAllReduceMaxNorm, AdafactorStepAllReduceWorldSize; it returns the object.
+func (e *Adafactor) StepAllReduce(replicaGrads []Array, opts ...CallOption) (*Adafactor, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	if _, err := e.base().callAdmit(adafactorStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// AdafactorStepAllReduceMaxNorm sets max_norm (None: give a Value, such as Int, Float, Str, Dict or None): Unused by this optimizer (its step takes no clip); None. Default: None.
+func AdafactorStepAllReduceMaxNorm(v Value) CallOption {
+	return Keyword("max_norm", v)
+}
+
+// AdafactorStepAllReduceWorldSize sets world_size: The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Default: None.
+func AdafactorStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdafactorStepAllReduceWorldSizeNone sets world_size to None.
+func AdafactorStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var adafactorJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdafactorJoinAddress, AdafactorJoinRanks, AdafactorJoinWorldSize, AdafactorJoinName, AdafactorJoinConnectTimeout, AdafactorJoinTimeout; it returns the object.
+func (e *Adafactor) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*Adafactor, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(adafactorJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{AdafactorJoinAddress(address), AdafactorJoinRanks(ranks), AdafactorJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// AdafactorJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func AdafactorJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// AdafactorJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds. Required.
+func AdafactorJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// AdafactorJoinWorldSize sets world_size: Replicas in the whole run. Required.
+func AdafactorJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdafactorJoinName sets name: This worker's name; None: the host name. Default: None.
+func AdafactorJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// AdafactorJoinNameNone sets name to None.
+func AdafactorJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// AdafactorJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func AdafactorJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// AdafactorJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func AdafactorJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var adafactorLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *Adafactor) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adafactorLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *Adafactor) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -44261,7 +44897,7 @@ func (e *Adafactor) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var adafactorInfo = &estimatorInfo{name: "Adafactor", fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorStateDictMethod, adafactorStateItemsMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
+var adafactorInfo = &estimatorInfo{name: "Adafactor", fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
 
 // LAMB is LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
 //
@@ -44501,6 +45137,93 @@ func LAMBSetStateWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var lAMBStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: LAMBStepAllReduceMaxNorm, LAMBStepAllReduceWorldSize; it returns the object.
+func (e *LAMB) StepAllReduce(replicaGrads []Array, opts ...CallOption) (*LAMB, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	if _, err := e.base().callAdmit(lAMBStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// LAMBStepAllReduceMaxNorm sets max_norm (None: give a Value, such as Int, Float, Str, Dict or None): Unused (LAMB clips with its own max_grad_norm); None. Default: None.
+func LAMBStepAllReduceMaxNorm(v Value) CallOption {
+	return Keyword("max_norm", v)
+}
+
+// LAMBStepAllReduceWorldSize sets world_size: The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Default: None.
+func LAMBStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// LAMBStepAllReduceWorldSizeNone sets world_size to None.
+func LAMBStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var lAMBJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: LAMBJoinAddress, LAMBJoinRanks, LAMBJoinWorldSize, LAMBJoinName, LAMBJoinConnectTimeout, LAMBJoinTimeout; it returns the object.
+func (e *LAMB) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*LAMB, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(lAMBJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{LAMBJoinAddress(address), LAMBJoinRanks(ranks), LAMBJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// LAMBJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func LAMBJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// LAMBJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds. Required.
+func LAMBJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// LAMBJoinWorldSize sets world_size: Replicas in the whole run. Required.
+func LAMBJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// LAMBJoinName sets name: This worker's name; None: the host name. Default: None.
+func LAMBJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// LAMBJoinNameNone sets name to None.
+func LAMBJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// LAMBJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func LAMBJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// LAMBJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func LAMBJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var lAMBLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *LAMB) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(lAMBLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *LAMB) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -44521,7 +45244,7 @@ func (e *LAMB) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var lAMBInfo = &estimatorInfo{name: "LAMB", fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBSetLrMethod, lAMBSetLrScheduleMethod, lAMBSetTMethod, lAMBSetFlagsMethod, lAMBSetStateMethod}, attributes: []string{"t", "lr", "resident_", "flags", "state", "lr_schedule"}}
+var lAMBInfo = &estimatorInfo{name: "LAMB", fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBSetLrMethod, lAMBSetLrScheduleMethod, lAMBSetTMethod, lAMBSetFlagsMethod, lAMBSetStateMethod, lAMBStepAllReduceMethod, lAMBJoinMethod, lAMBLeaveMethod}, attributes: []string{"t", "lr", "resident_", "flags", "state", "lr_schedule"}}
 
 // Adamax is Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
 //
@@ -44717,6 +45440,93 @@ func AdamaxSetStateWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var adamaxStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamaxStepAllReduceMaxNorm, AdamaxStepAllReduceWorldSize; it returns the object.
+func (e *Adamax) StepAllReduce(replicaGrads []Array, opts ...CallOption) (*Adamax, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	if _, err := e.base().callAdmit(adamaxStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// AdamaxStepAllReduceMaxNorm sets max_norm (None: give a Value, such as Int, Float, Str, Dict or None): Unused by this optimizer (its step takes no clip); None. Default: None.
+func AdamaxStepAllReduceMaxNorm(v Value) CallOption {
+	return Keyword("max_norm", v)
+}
+
+// AdamaxStepAllReduceWorldSize sets world_size: The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Default: None.
+func AdamaxStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdamaxStepAllReduceWorldSizeNone sets world_size to None.
+func AdamaxStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var adamaxJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: AdamaxJoinAddress, AdamaxJoinRanks, AdamaxJoinWorldSize, AdamaxJoinName, AdamaxJoinConnectTimeout, AdamaxJoinTimeout; it returns the object.
+func (e *Adamax) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*Adamax, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(adamaxJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{AdamaxJoinAddress(address), AdamaxJoinRanks(ranks), AdamaxJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// AdamaxJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func AdamaxJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// AdamaxJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds. Required.
+func AdamaxJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// AdamaxJoinWorldSize sets world_size: Replicas in the whole run. Required.
+func AdamaxJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// AdamaxJoinName sets name: This worker's name; None: the host name. Default: None.
+func AdamaxJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// AdamaxJoinNameNone sets name to None.
+func AdamaxJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// AdamaxJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func AdamaxJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// AdamaxJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func AdamaxJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var adamaxLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *Adamax) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adamaxLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *Adamax) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -44732,7 +45542,7 @@ func (e *Adamax) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var adamaxInfo = &estimatorInfo{name: "Adamax", fit: nil, methods: []*methodInfo{adamaxBindParamsMethod, adamaxStepMethod, adamaxStateDictMethod, adamaxLoadStateDictMethod, adamaxSetLrMethod, adamaxSetLrScheduleMethod, adamaxSetTMethod, adamaxSetStateMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
+var adamaxInfo = &estimatorInfo{name: "Adamax", fit: nil, methods: []*methodInfo{adamaxBindParamsMethod, adamaxStepMethod, adamaxStateDictMethod, adamaxLoadStateDictMethod, adamaxSetLrMethod, adamaxSetLrScheduleMethod, adamaxSetTMethod, adamaxSetStateMethod, adamaxStepAllReduceMethod, adamaxJoinMethod, adamaxLeaveMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
 
 // NAdam is NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
 //
@@ -44938,6 +45748,93 @@ func NAdamSetStateWhich(v int64) CallOption {
 	return Keyword("which", Int(v))
 }
 
+var nAdamStepAllReduceMethod = &methodInfo{name: "step_all_reduce", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
+
+// StepAllReduce runs the Python method step_all_reduce (a typed core admission: the values in Python's order, checked by the core). Its keyword options: NAdamStepAllReduceMaxNorm, NAdamStepAllReduceWorldSize; it returns the object.
+func (e *NAdam) StepAllReduce(replicaGrads []Array, opts ...CallOption) (*NAdam, error) {
+	arrs_, keys_ := append(append([]Array{}, e.base().heldArrays()...), replicaGrads...), []string(nil)
+	if _, err := e.base().callAdmit(nAdamStepAllReduceMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// NAdamStepAllReduceMaxNorm sets max_norm (None: give a Value, such as Int, Float, Str, Dict or None): Unused by this optimizer (its step takes no clip); None. Default: None.
+func NAdamStepAllReduceMaxNorm(v Value) CallOption {
+	return Keyword("max_norm", v)
+}
+
+// NAdamStepAllReduceWorldSize sets world_size: The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Default: None.
+func NAdamStepAllReduceWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// NAdamStepAllReduceWorldSizeNone sets world_size to None.
+func NAdamStepAllReduceWorldSizeNone() CallOption {
+	return Keyword("world_size", None())
+}
+
+var nAdamJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 32, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: NAdamJoinAddress, NAdamJoinRanks, NAdamJoinWorldSize, NAdamJoinName, NAdamJoinConnectTimeout, NAdamJoinTimeout; it returns the object.
+func (e *NAdam) Join(address string, ranks Value, worldSize int64, opts ...CallOption) (*NAdam, error) {
+	arrs_, keys_ := append([]Array{}, e.base().heldArrays()...), []string(nil)
+	if _, err := e.base().callAdmit(nAdamJoinMethod, arrs_, keys_, []admitOut{{kind: "self"}}, append([]CallOption{NAdamJoinAddress(address), NAdamJoinRanks(ranks), NAdamJoinWorldSize(worldSize)}, opts...)); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// NAdamJoinAddress sets address: The Coordinator's 'host:port'. Required.
+func NAdamJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// NAdamJoinRanks sets ranks (list|int: give a Value, such as Int, Float, Str, Dict or None): The global replica ranks this process holds. Required.
+func NAdamJoinRanks(v Value) CallOption {
+	return Keyword("ranks", v)
+}
+
+// NAdamJoinWorldSize sets world_size: Replicas in the whole run. Required.
+func NAdamJoinWorldSize(v int64) CallOption {
+	return Keyword("world_size", Int(v))
+}
+
+// NAdamJoinName sets name: This worker's name; None: the host name. Default: None.
+func NAdamJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// NAdamJoinNameNone sets name to None.
+func NAdamJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// NAdamJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func NAdamJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// NAdamJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func NAdamJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var nAdamLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (data).
+func (e *NAdam) Leave(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(nAdamLeaveMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("rounds"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 // T returns the fitted attribute t: Number of steps taken.
 func (e *NAdam) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t")
@@ -44953,7 +45850,359 @@ func (e *NAdam) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var nAdamInfo = &estimatorInfo{name: "NAdam", fit: nil, methods: []*methodInfo{nAdamBindParamsMethod, nAdamStepMethod, nAdamStateDictMethod, nAdamLoadStateDictMethod, nAdamSetLrMethod, nAdamSetLrScheduleMethod, nAdamSetTMethod, nAdamSetStateMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
+var nAdamInfo = &estimatorInfo{name: "NAdam", fit: nil, methods: []*methodInfo{nAdamBindParamsMethod, nAdamStepMethod, nAdamStateDictMethod, nAdamLoadStateDictMethod, nAdamSetLrMethod, nAdamSetLrScheduleMethod, nAdamSetTMethod, nAdamSetStateMethod, nAdamStepAllReduceMethod, nAdamJoinMethod, nAdamLeaveMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
+
+// GradScaler is Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
+//
+// Make it with NewGradScaler; its options are the GradScaler* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
+type GradScaler struct{ *Model }
+
+func (e *GradScaler) base() *Model {
+	if e == nil {
+		return nil
+	}
+	return e.Model
+}
+
+// NewGradScaler makes a GradScaler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewGradScaler(opts ...Option) (*GradScaler, error) {
+	m_, err_ := newModel("GradScaler", opts)
+	if err_ != nil {
+		return nil, err_
+	}
+	return &GradScaler{m_}, nil
+}
+
+// RestoreGradScaler makes a GradScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreGradScaler(s *SavedState) (*GradScaler, error) {
+	m, err := restoreModel("GradScaler", s)
+	if err != nil {
+		return nil, err
+	}
+	return &GradScaler{m}, nil
+}
+
+// (No LoadGradScaler: the model file does not serve GradScaler; its MarshalBinary and WriteFile are refused in the core's words.)
+
+// Clone returns scikit-learn's clone of the model: a new unfitted GradScaler of the same parameters, which the caller owns.
+func (e *GradScaler) Clone() (*GradScaler, error) {
+	m, err := e.base().clone()
+	if err != nil {
+		return nil, err
+	}
+	return &GradScaler{m}, nil
+}
+
+// GradScalerDevice sets device: Where the computation runs: None on this library's device. One of 'gpu', 'cpu'. Default: None.
+func GradScalerDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// GradScalerDeviceNone sets device to None.
+func GradScalerDeviceNone() Option {
+	return With("device", None())
+}
+
+// GradScalerInitScale sets init_scale: The first scale. Default: 65536.0.
+func GradScalerInitScale(v float64) Option {
+	return With("init_scale", Float(v))
+}
+
+// GradScalerGrowthFactor sets growth_factor: The scale's factor after growth_interval steps without inf or NaN; > 1. Default: 2.0.
+func GradScalerGrowthFactor(v float64) Option {
+	return With("growth_factor", Float(v))
+}
+
+// GradScalerBackoffFactor sets backoff_factor: The scale's factor after a step with inf or NaN; < 1. Default: 0.5.
+func GradScalerBackoffFactor(v float64) Option {
+	return With("backoff_factor", Float(v))
+}
+
+// GradScalerGrowthInterval sets growth_interval: Steps without inf or NaN before the scale grows. Default: 2000.
+func GradScalerGrowthInterval(v int64) Option {
+	return With("growth_interval", Int(v))
+}
+
+// GradScalerEnabled sets enabled: False: every method passes through (scale returns its input, step steps). Default: True.
+func GradScalerEnabled(v bool) Option {
+	return With("enabled", Bool(v))
+}
+
+// GradScalerNumericMode sets numeric_mode: Numeric mode. One of 'fast', 'identical'. Default: None.
+func GradScalerNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// GradScalerNumericModeNone sets numeric_mode to None.
+func GradScalerNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+var gradScalerScaleMethod = &methodInfo{name: "scale", op: opPredict, fitOutput: 0, query: 40, takesY: false, noX: true, result: false}
+
+// Scale runs the Python method scale (a typed core admission: the values in Python's order, checked by the core); it returns scaled (data).
+func (e *GradScaler) Scale(outputs []Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append([]Array{}, outputs...), []string(nil)
+	r, err := e.base().callAdmit(gradScalerScaleMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("scaled"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var gradScalerUnscaleMethod = &methodInfo{name: "unscale_", op: opPredict, fitOutput: 0, query: 41, takesY: false, noX: true, result: false}
+
+// Unscale runs the Python method unscale_ (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerUnscaleOptimizer.
+func (e *GradScaler) Unscale(grads []Array, optimizer Estimator, opts ...CallOption) error {
+	arrs_, keys_ := append([]Array{}, grads...), []string(nil)
+	_, err := e.base().callAdmit(gradScalerUnscaleMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{GradScalerUnscaleOptimizer(optimizer)}, opts...))
+	return err
+}
+
+// GradScalerUnscaleOptimizer sets optimizer: Required.
+func GradScalerUnscaleOptimizer(v Estimator) CallOption {
+	return Keyword("optimizer", Nested(v))
+}
+
+var gradScalerStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 42, takesY: false, noX: true, result: false}
+
+// Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerStepMaxNorm, GradScalerStepOptimizer; it returns total_norm (data).
+func (e *GradScaler) Step(params []Array, grads []Array, optimizer Estimator, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, params...), grads...), []string(nil)
+	r, err := e.base().callAdmit(gradScalerStepMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{GradScalerStepOptimizer(optimizer)}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("total_norm"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// GradScalerStepMaxNorm sets max_norm: Default: None.
+func GradScalerStepMaxNorm(v float64) CallOption {
+	return Keyword("max_norm", Float(v))
+}
+
+// GradScalerStepMaxNormNone sets max_norm to None.
+func GradScalerStepMaxNormNone() CallOption {
+	return Keyword("max_norm", None())
+}
+
+// GradScalerStepOptimizer sets optimizer: Required.
+func GradScalerStepOptimizer(v Estimator) CallOption {
+	return Keyword("optimizer", Nested(v))
+}
+
+var gradScalerUpdateMethod = &methodInfo{name: "update", op: opPredict, fitOutput: 0, query: 43, takesY: false, noX: true, result: false}
+
+// Update runs the Python method update (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerUpdateNewScale.
+func (e *GradScaler) Update(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(gradScalerUpdateMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
+// GradScalerUpdateNewScale sets new_scale: Default: None.
+func GradScalerUpdateNewScale(v float64) CallOption {
+	return Keyword("new_scale", Float(v))
+}
+
+// GradScalerUpdateNewScaleNone sets new_scale to None.
+func GradScalerUpdateNewScaleNone() CallOption {
+	return Keyword("new_scale", None())
+}
+
+var gradScalerGetScaleMethod = &methodInfo{name: "get_scale", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false}
+
+// GetScale runs the Python method get_scale (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerGetScaleWhich; it returns value (data).
+func (e *GradScaler) GetScale(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(gradScalerGetScaleMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// GradScalerGetScaleWhich sets which: Default: 0.
+func GradScalerGetScaleWhich(v int64) CallOption {
+	return Keyword("which", Int(v))
+}
+
+var gradScalerGetGrowthFactorMethod = &methodInfo{name: "get_growth_factor", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false}
+
+// GetGrowthFactor runs the Python method get_growth_factor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerGetGrowthFactorWhich; it returns value (data).
+func (e *GradScaler) GetGrowthFactor(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(gradScalerGetGrowthFactorMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// GradScalerGetGrowthFactorWhich sets which: Default: 1.
+func GradScalerGetGrowthFactorWhich(v int64) CallOption {
+	return Keyword("which", Int(v))
+}
+
+var gradScalerGetBackoffFactorMethod = &methodInfo{name: "get_backoff_factor", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false}
+
+// GetBackoffFactor runs the Python method get_backoff_factor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerGetBackoffFactorWhich; it returns value (data).
+func (e *GradScaler) GetBackoffFactor(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(gradScalerGetBackoffFactorMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// GradScalerGetBackoffFactorWhich sets which: Default: 2.
+func GradScalerGetBackoffFactorWhich(v int64) CallOption {
+	return Keyword("which", Int(v))
+}
+
+var gradScalerGetGrowthIntervalMethod = &methodInfo{name: "get_growth_interval", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false}
+
+// GetGrowthInterval runs the Python method get_growth_interval (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerGetGrowthIntervalWhich; it returns value (data).
+func (e *GradScaler) GetGrowthInterval(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(gradScalerGetGrowthIntervalMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// GradScalerGetGrowthIntervalWhich sets which: Default: 3.
+func GradScalerGetGrowthIntervalWhich(v int64) CallOption {
+	return Keyword("which", Int(v))
+}
+
+var gradScalerIsEnabledMethod = &methodInfo{name: "is_enabled", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false}
+
+// IsEnabled runs the Python method is_enabled (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerIsEnabledWhich; it returns value (data).
+func (e *GradScaler) IsEnabled(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(gradScalerIsEnabledMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// GradScalerIsEnabledWhich sets which: Default: 4.
+func GradScalerIsEnabledWhich(v int64) CallOption {
+	return Keyword("which", Int(v))
+}
+
+var gradScalerSetGrowthFactorMethod = &methodInfo{name: "set_growth_factor", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false}
+
+// SetGrowthFactor runs the Python method set_growth_factor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerSetGrowthFactorNewFactor, GradScalerSetGrowthFactorWhich.
+func (e *GradScaler) SetGrowthFactor(newFactor float64, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(gradScalerSetGrowthFactorMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{GradScalerSetGrowthFactorNewFactor(newFactor)}, opts...))
+	return err
+}
+
+// GradScalerSetGrowthFactorNewFactor sets new_factor: Required.
+func GradScalerSetGrowthFactorNewFactor(v float64) CallOption {
+	return Keyword("new_factor", Float(v))
+}
+
+// GradScalerSetGrowthFactorWhich sets which: Default: 1.
+func GradScalerSetGrowthFactorWhich(v int64) CallOption {
+	return Keyword("which", Int(v))
+}
+
+var gradScalerSetBackoffFactorMethod = &methodInfo{name: "set_backoff_factor", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false}
+
+// SetBackoffFactor runs the Python method set_backoff_factor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerSetBackoffFactorNewFactor, GradScalerSetBackoffFactorWhich.
+func (e *GradScaler) SetBackoffFactor(newFactor float64, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(gradScalerSetBackoffFactorMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{GradScalerSetBackoffFactorNewFactor(newFactor)}, opts...))
+	return err
+}
+
+// GradScalerSetBackoffFactorNewFactor sets new_factor: Required.
+func GradScalerSetBackoffFactorNewFactor(v float64) CallOption {
+	return Keyword("new_factor", Float(v))
+}
+
+// GradScalerSetBackoffFactorWhich sets which: Default: 2.
+func GradScalerSetBackoffFactorWhich(v int64) CallOption {
+	return Keyword("which", Int(v))
+}
+
+var gradScalerSetGrowthIntervalMethod = &methodInfo{name: "set_growth_interval", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false}
+
+// SetGrowthInterval runs the Python method set_growth_interval (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerSetGrowthIntervalNewInterval, GradScalerSetGrowthIntervalWhich.
+func (e *GradScaler) SetGrowthInterval(newInterval int64, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(gradScalerSetGrowthIntervalMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{GradScalerSetGrowthIntervalNewInterval(newInterval)}, opts...))
+	return err
+}
+
+// GradScalerSetGrowthIntervalNewInterval sets new_interval: Required.
+func GradScalerSetGrowthIntervalNewInterval(v int64) CallOption {
+	return Keyword("new_interval", Int(v))
+}
+
+// GradScalerSetGrowthIntervalWhich sets which: Default: 3.
+func GradScalerSetGrowthIntervalWhich(v int64) CallOption {
+	return Keyword("which", Int(v))
+}
+
+var gradScalerStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false}
+
+// StateDict runs the Python method state_dict (a typed core admission: the values in Python's order, checked by the core); it returns state (data).
+func (e *GradScaler) StateDict(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(gradScalerStateDictMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("state"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var gradScalerLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false}
+
+// LoadStateDict runs the Python method load_state_dict (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerLoadStateDictState.
+func (e *GradScaler) LoadStateDict(state Value, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(gradScalerLoadStateDictMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{GradScalerLoadStateDictState(state)}, opts...))
+	return err
+}
+
+// GradScalerLoadStateDictState sets state (dict: give a Value, such as Int, Float, Str, Dict or None): Required.
+func GradScalerLoadStateDictState(v Value) CallOption {
+	return Keyword("state", v)
+}
+
+var gradScalerInfo = &estimatorInfo{name: "GradScaler", fit: nil, methods: []*methodInfo{gradScalerScaleMethod, gradScalerUnscaleMethod, gradScalerStepMethod, gradScalerUpdateMethod, gradScalerGetScaleMethod, gradScalerGetGrowthFactorMethod, gradScalerGetBackoffFactorMethod, gradScalerGetGrowthIntervalMethod, gradScalerIsEnabledMethod, gradScalerSetGrowthFactorMethod, gradScalerSetBackoffFactorMethod, gradScalerSetGrowthIntervalMethod, gradScalerStateDictMethod, gradScalerLoadStateDictMethod}, attributes: []string{}}
 
 // ParamGroup is One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.
 //
@@ -46825,7 +48074,7 @@ func (e *Sequential) Layers(opts ...CallOption) (Outputs, error) {
 
 var sequentialFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: SequentialFitEpochs, SequentialFitBatchSize, SequentialFitShuffle, SequentialFitSeed, SequentialFitResume, SequentialFitRestoreBestWeights, SequentialFitSource, SequentialFitSteps, SequentialFitYNdim.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: SequentialFitEpochs, SequentialFitBatchSize, SequentialFitShuffle, SequentialFitSeed, SequentialFitResume, SequentialFitRestoreBestWeights, SequentialFitSource, SequentialFitSteps, SequentialFitYNdim, SequentialFitDevices, SequentialFitLogicalShards, SequentialFitCheckpointEvery, SequentialFitCheckpointPath.
 func (e *Sequential) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sequentialFitMethod, x, y, opts)
 	return err
@@ -46901,6 +48150,41 @@ func SequentialFitYNdimNone() CallOption {
 	return Keyword("y_ndim", None())
 }
 
+// SequentialFitDevices sets devices (int|list|None: give a Value, such as Int, Float, Str, Dict or None): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Default: None.
+func SequentialFitDevices(v Value) CallOption {
+	return Keyword("devices", v)
+}
+
+// SequentialFitLogicalShards sets logical_shards: Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values. Default: None.
+func SequentialFitLogicalShards(v int64) CallOption {
+	return Keyword("logical_shards", Int(v))
+}
+
+// SequentialFitLogicalShardsNone sets logical_shards to None.
+func SequentialFitLogicalShardsNone() CallOption {
+	return Keyword("logical_shards", None())
+}
+
+// SequentialFitCheckpointEvery sets checkpoint_every: Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch. Default: None.
+func SequentialFitCheckpointEvery(v int64) CallOption {
+	return Keyword("checkpoint_every", Int(v))
+}
+
+// SequentialFitCheckpointEveryNone sets checkpoint_every to None.
+func SequentialFitCheckpointEveryNone() CallOption {
+	return Keyword("checkpoint_every", None())
+}
+
+// SequentialFitCheckpointPath sets checkpoint_path: The checkpoint file each period replaces (with checkpoint_every). Default: None.
+func SequentialFitCheckpointPath(v string) CallOption {
+	return Keyword("checkpoint_path", Str(v))
+}
+
+// SequentialFitCheckpointPathNone sets checkpoint_path to None.
+func SequentialFitCheckpointPathNone() CallOption {
+	return Keyword("checkpoint_path", None())
+}
+
 var sequentialPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 // Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: SequentialPredictDtype.
@@ -46912,7 +48196,7 @@ func (e *Sequential) Predict(x Array, opts ...CallOption) (*Matrix[float32], err
 	return out.(*Matrix[float32]), nil
 }
 
-// SequentialPredictDtype sets dtype: 'float16' runs the forward with float16 weights and activations (the output stays float32). One of 'float32', 'float16', 'half'. Default: 'float32'.
+// SequentialPredictDtype sets dtype: 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype. One of 'float32', 'float16', 'half'. Default: 'float32'.
 func SequentialPredictDtype(v string) CallOption {
 	return Keyword("dtype", Str(v))
 }
@@ -46928,7 +48212,7 @@ func (e *Sequential) PredictProba(x Array, opts ...CallOption) (*Matrix[float32]
 	return out.(*Matrix[float32]), nil
 }
 
-// SequentialPredictProbaDtype sets dtype: 'float16' runs the forward with float16 weights and activations. One of 'float32', 'float16', 'half'. Default: 'float32'.
+// SequentialPredictProbaDtype sets dtype: 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype. One of 'float32', 'float16', 'half'. Default: 'float32'.
 func SequentialPredictProbaDtype(v string) CallOption {
 	return Keyword("dtype", Str(v))
 }
@@ -47179,7 +48463,7 @@ func SequentialToDeviceNone() CallOption {
 	return Keyword("device", None())
 }
 
-// SequentialToDtype sets dtype: float32 only. Default: None.
+// SequentialToDtype sets dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU column, which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype. Default: None.
 func SequentialToDtype(v string) CallOption {
 	return Keyword("dtype", Str(v))
 }
@@ -47312,24 +48596,24 @@ func SequentialSlidingWindowInferenceBufferDim(v int64) CallOption {
 	return Keyword("buffer_dim", Int(v))
 }
 
-// Params returns the fitted attribute params_: All trained parameters as one flat vector, layers in order.
-func (e *Sequential) Params() ([]float32, error) {
-	return attributeVector[float32](e.base(), "params_")
+// Params returns the fitted attribute params_: All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16). Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) Params() (Array, error) {
+	return e.base().Attribute("params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Mean training loss of every epoch.
-func (e *Sequential) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Mean training loss of every epoch (float64 for a float64 or float16 model). Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) LossCurve() (Array, error) {
+	return e.base().Attribute("loss_curve_")
 }
 
-// OptimizerM returns the fitted attribute optimizer_m_: The optimizer's first-moment state, laid out as params_.
-func (e *Sequential) OptimizerM() ([]float32, error) {
-	return attributeVector[float32](e.base(), "optimizer_m_")
+// OptimizerM returns the fitted attribute optimizer_m_: The optimizer's first-moment state, laid out as params_, in the model's dtype. Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) OptimizerM() (Array, error) {
+	return e.base().Attribute("optimizer_m_")
 }
 
-// OptimizerV returns the fitted attribute optimizer_v_: The optimizer's second-moment state, laid out as params_.
-func (e *Sequential) OptimizerV() ([]float32, error) {
-	return attributeVector[float32](e.base(), "optimizer_v_")
+// OptimizerV returns the fitted attribute optimizer_v_: The optimizer's second-moment state, laid out as params_, in the model's dtype. Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) OptimizerV() (Array, error) {
+	return e.base().Attribute("optimizer_v_")
 }
 
 // OptimizerW returns the fitted attribute optimizer_w_: The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).
@@ -47377,7 +48661,12 @@ func (e *Sequential) ValidationLossCurve() ([]float32, error) {
 	return attributeVector[float32](e.base(), "validation_loss_curve_")
 }
 
-var sequentialInfo = &estimatorInfo{name: "Sequential", fit: sequentialFitMethod, methods: []*methodInfo{sequentialResidualBlockMethod, sequentialParallelMethod, sequentialGatedMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialLayersMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialToMethod, sequentialSaveCheckpointMethod, sequentialExportMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_"}}
+// GradScalerState returns the fitted attribute grad_scaler_state_: With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker.
+func (e *Sequential) GradScalerState() ([]float64, error) {
+	return attributeVector[float64](e.base(), "grad_scaler_state_")
+}
+
+var sequentialInfo = &estimatorInfo{name: "Sequential", fit: sequentialFitMethod, methods: []*methodInfo{sequentialResidualBlockMethod, sequentialParallelMethod, sequentialGatedMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialLayersMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialToMethod, sequentialSaveCheckpointMethod, sequentialExportMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_"}}
 
 // Session is Device tensors and the native operations that combine them: every operation takes tensor ids and returns the id of a new tensor; nothing is copied back to the host until numpy, scalar or grad.
 //
@@ -55470,7 +56759,7 @@ func ProgramDecodeIteration(v bool) CallOption {
 
 var programFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 2009, takesY: false, noX: true, result: false}
 
-// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ProgramFitOptimizer, ProgramFitParameters, ProgramFitLoss, ProgramFitEpochs, ProgramFitBatchSize, ProgramFitShuffle, ProgramFitSeed, ProgramFitHuberDelta, ProgramFitTol, ProgramFitNIterNoChange, ProgramFitSource, ProgramFitSteps, ProgramFitSchedule, ProgramFitValidation, ProgramFitValidationProgram, ProgramFitCheckValEveryNEpoch, ProgramFitTargets; its outputs (self (self), loss_curve_ (data), n_iter_ (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ProgramFitOptimizer, ProgramFitParameters, ProgramFitLoss, ProgramFitEpochs, ProgramFitBatchSize, ProgramFitShuffle, ProgramFitSeed, ProgramFitHuberDelta, ProgramFitTol, ProgramFitNIterNoChange, ProgramFitSource, ProgramFitSteps, ProgramFitSchedule, ProgramFitValidation, ProgramFitValidationProgram, ProgramFitCheckValEveryNEpoch, ProgramFitTargets, ProgramFitCheckpointEvery, ProgramFitCheckpointPath, ProgramFitGradScaler; its outputs (self (self), loss_curve_ (data), n_iter_ (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
 func (e *Program) Fit(arrays []Array, optimizer int64, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
 	return e.base().callAdmit(programFitMethod, arrs_, keys_, []admitOut{{kind: "self"}, {kind: "data"}, {kind: "int"}}, append([]CallOption{ProgramFitOptimizer(optimizer)}, opts...))
@@ -55584,6 +56873,36 @@ func ProgramFitCheckValEveryNEpoch(v int64) CallOption {
 // ProgramFitTargets sets targets: Train this captured graph in one native call. Default: False.
 func ProgramFitTargets(v bool) CallOption {
 	return Keyword("targets", Bool(v))
+}
+
+// ProgramFitCheckpointEvery sets checkpoint_every: With source: write checkpoint_path (save_training's file, with the source's position) every this many batches; Session.load_training and fit(source=) continue at the next batch. Default: None.
+func ProgramFitCheckpointEvery(v int64) CallOption {
+	return Keyword("checkpoint_every", Int(v))
+}
+
+// ProgramFitCheckpointEveryNone sets checkpoint_every to None.
+func ProgramFitCheckpointEveryNone() CallOption {
+	return Keyword("checkpoint_every", None())
+}
+
+// ProgramFitCheckpointPath sets checkpoint_path: The training checkpoint each period replaces. Default: None.
+func ProgramFitCheckpointPath(v string) CallOption {
+	return Keyword("checkpoint_path", Str(v))
+}
+
+// ProgramFitCheckpointPathNone sets checkpoint_path to None.
+func ProgramFitCheckpointPathNone() CallOption {
+	return Keyword("checkpoint_path", None())
+}
+
+// ProgramFitGradScaler sets grad_scaler: A GradScaler: the loss scaled before each minibatch's backward, the gradients unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop). Default: None.
+func ProgramFitGradScaler(v Estimator) CallOption {
+	return Keyword("grad_scaler", Nested(v))
+}
+
+// ProgramFitGradScalerNone sets grad_scaler to None.
+func ProgramFitGradScalerNone() CallOption {
+	return Keyword("grad_scaler", None())
 }
 
 var programFitIfMethod = &methodInfo{name: "fit_if", op: opPredict, fitOutput: 0, query: 2010, takesY: false, noX: true, result: false}
@@ -56076,7 +57395,7 @@ func (e *DistributedProgram) Clone() (*DistributedProgram, error) {
 
 var distributedProgramFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 2200, takesY: false, noX: true, result: false}
 
-// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: DistributedProgramFitLoss, DistributedProgramFitEpochs, DistributedProgramFitBatchSize, DistributedProgramFitShuffle, DistributedProgramFitHuberDelta; it returns loss_curve (data).
+// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: DistributedProgramFitLoss, DistributedProgramFitEpochs, DistributedProgramFitBatchSize, DistributedProgramFitShuffle, DistributedProgramFitHuberDelta, DistributedProgramFitCheckpointEvery, DistributedProgramFitCheckpointPath; it returns loss_curve (data).
 func (e *DistributedProgram) Fit(targets Array, arrays []Array, opts ...CallOption) (Array, error) {
 	arrs_, keys_ := append([]Array{targets}, arrays...), []string(nil)
 	r, err := e.base().callAdmit(distributedProgramFitMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -56114,6 +57433,26 @@ func DistributedProgramFitHuberDelta(v float64) CallOption {
 	return Keyword("huber_delta", Float(v))
 }
 
+// DistributedProgramFitCheckpointEvery sets checkpoint_every: Save to checkpoint_path every this many optimizer steps, at a minibatch boundary; load_distributed and fit continue at the next minibatch. Default: None.
+func DistributedProgramFitCheckpointEvery(v int64) CallOption {
+	return Keyword("checkpoint_every", Int(v))
+}
+
+// DistributedProgramFitCheckpointEveryNone sets checkpoint_every to None.
+func DistributedProgramFitCheckpointEveryNone() CallOption {
+	return Keyword("checkpoint_every", None())
+}
+
+// DistributedProgramFitCheckpointPath sets checkpoint_path: The checkpoint file each period replaces. Default: None.
+func DistributedProgramFitCheckpointPath(v string) CallOption {
+	return Keyword("checkpoint_path", Str(v))
+}
+
+// DistributedProgramFitCheckpointPathNone sets checkpoint_path to None.
+func DistributedProgramFitCheckpointPathNone() CallOption {
+	return Keyword("checkpoint_path", None())
+}
+
 var distributedProgramRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput: 0, query: 2201, takesY: false, noX: true, result: false}
 
 // Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core); it returns output (data).
@@ -56131,10 +57470,61 @@ func (e *DistributedProgram) Run(arrays []Array, opts ...CallOption) (Array, err
 
 var distributedProgramStateMethod = &methodInfo{name: "state", op: opPredict, fitOutput: 0, query: 2202, takesY: false, noX: true, result: false}
 
-// State runs the Python method state (a typed core admission: the values in Python's order, checked by the core); its outputs (parameters_ (data), first_moments_ (data), second_moments_ (data), epoch (int), step (int), seed (int), logical_shards (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+// State runs the Python method state (a typed core admission: the values in Python's order, checked by the core); its outputs (parameters_ (data), first_moments_ (data), second_moments_ (data), epoch (int), step (int), seed (int), logical_shards (int), batch (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
 func (e *DistributedProgram) State(opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	return e.base().callAdmit(distributedProgramStateMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "int"}, {kind: "int"}, {kind: "int"}}, opts)
+	return e.base().callAdmit(distributedProgramStateMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "int"}, {kind: "int"}, {kind: "int"}, {kind: "int"}}, opts)
+}
+
+var distributedProgramJoinMethod = &methodInfo{name: "join", op: opPredict, fitOutput: 0, query: 2207, takesY: false, noX: true, result: false}
+
+// Join runs the Python method join (a typed core admission: the values in Python's order, checked by the core). Its keyword options: DistributedProgramJoinAddress, DistributedProgramJoinShards, DistributedProgramJoinName, DistributedProgramJoinConnectTimeout, DistributedProgramJoinTimeout.
+func (e *DistributedProgram) Join(address string, shards Value, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(distributedProgramJoinMethod, arrs_, keys_, []admitOut{}, append([]CallOption{DistributedProgramJoinAddress(address), DistributedProgramJoinShards(shards)}, opts...))
+	return err
+}
+
+// DistributedProgramJoinAddress sets address: The cross_vendor.Coordinator's 'host:port'. Required.
+func DistributedProgramJoinAddress(v string) CallOption {
+	return Keyword("address", Str(v))
+}
+
+// DistributedProgramJoinShards sets shards (list|int: give a Value, such as Int, Float, Str, Dict or None): The logical shards (0 .. logical_shards-1) this process trains; the group holds each once. Required.
+func DistributedProgramJoinShards(v Value) CallOption {
+	return Keyword("shards", v)
+}
+
+// DistributedProgramJoinName sets name: This worker's name; None: the host name. Default: None.
+func DistributedProgramJoinName(v string) CallOption {
+	return Keyword("name", Str(v))
+}
+
+// DistributedProgramJoinNameNone sets name to None.
+func DistributedProgramJoinNameNone() CallOption {
+	return Keyword("name", None())
+}
+
+// DistributedProgramJoinConnectTimeout sets connect_timeout: Seconds to keep retrying the connection. Default: 60.0.
+func DistributedProgramJoinConnectTimeout(v float64) CallOption {
+	return Keyword("connect_timeout", Float(v))
+}
+
+// DistributedProgramJoinTimeout sets timeout: Seconds one network wait may take. Default: 120.0.
+func DistributedProgramJoinTimeout(v float64) CallOption {
+	return Keyword("timeout", Float(v))
+}
+
+var distributedProgramLeaveMethod = &methodInfo{name: "leave", op: opPredict, fitOutput: 0, query: 2208, takesY: false, noX: true, result: false}
+
+// Leave runs the Python method leave (a typed core admission: the values in Python's order, checked by the core); it returns rounds (int).
+func (e *DistributedProgram) Leave(opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(distributedProgramLeaveMethod, arrs_, keys_, []admitOut{{kind: "int"}}, opts)
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
 }
 
 var distributedProgramResidencyMethod = &methodInfo{name: "residency", op: opPredict, fitOutput: 0, query: 2203, takesY: false, noX: true, result: false}
@@ -56145,7 +57535,7 @@ func (e *DistributedProgram) Residency(opts ...CallOption) (*AdmitResult, error)
 	return e.base().callAdmit(distributedProgramResidencyMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "data"}}, opts)
 }
 
-var distributedProgramInfo = &estimatorInfo{name: "DistributedProgram", fit: distributedProgramFitMethod, methods: []*methodInfo{distributedProgramFitMethod, distributedProgramRunMethod, distributedProgramStateMethod, distributedProgramResidencyMethod}, attributes: []string{}}
+var distributedProgramInfo = &estimatorInfo{name: "DistributedProgram", fit: distributedProgramFitMethod, methods: []*methodInfo{distributedProgramFitMethod, distributedProgramRunMethod, distributedProgramStateMethod, distributedProgramJoinMethod, distributedProgramLeaveMethod, distributedProgramResidencyMethod}, attributes: []string{}}
 
 // PartitionedProgram is A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
 //
@@ -86250,6 +87640,7 @@ var estimatorInfos = []*estimatorInfo{
 	lAMBInfo,
 	adamaxInfo,
 	nAdamInfo,
+	gradScalerInfo,
 	paramGroupInfo,
 	stepLRInfo,
 	exponentialLRInfo,
@@ -86890,6 +88281,8 @@ func estimatorWrapper(class string, m *Model) Estimator {
 		return &Adamax{m}
 	case "NAdam":
 		return &NAdam{m}
+	case "GradScaler":
+		return &GradScaler{m}
 	case "ParamGroup":
 		return &ParamGroup{m}
 	case "StepLR":

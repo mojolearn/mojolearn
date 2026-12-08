@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 61188136920747874,
+  "schema_hash": 207592430055696316,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -17250,6 +17250,59 @@
       "skip": "own_smoke"
     },
     {
+      "name": "GradScaler",
+      "fixture": "shared",
+      "verify": {
+        "estimator": "GradScaler",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "init_scale",
+            "kind": "float",
+            "value": 4.0
+          },
+          {
+            "param": "growth_interval",
+            "kind": "int",
+            "value": 1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "scale",
+            "arrays": [
+              {
+                "name": "outputs",
+                "dtype": "F32",
+                "shape": [
+                  2
+                ],
+                "values": [
+                  0.5,
+                  -1.0
+                ]
+              }
+            ]
+          },
+          {
+            "method": "state_dict",
+            "digest": true
+          }
+        ]
+      },
+      "skip": "spec",
+      "construct": []
+    },
+    {
       "name": "ParamGroup",
       "fixture": "shared",
       "verify_none": "A spec value with no method; its readers' lanes (SGD with groups, Session.param_group_optimizer, Sequential.compile) cover it.",
@@ -26456,6 +26509,1170 @@
       }
     },
     {
+      "name": "distributed.midepoch_resume",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  3,
+                  5
+                ]
+              }
+            ],
+            "as": "$w1"
+          },
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  1,
+                  5
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  2
+                ]
+              }
+            ],
+            "as": "$w2"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              },
+              {
+                "key": "weight",
+                "ref": "$w1"
+              },
+              {
+                "key": "bias",
+                "ref": "$b"
+              }
+            ],
+            "as": "$l"
+          },
+          {
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$l"
+              }
+            ],
+            "as": "$t"
+          },
+          {
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$t"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 17
+              }
+            ],
+            "as": "$dr"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$dr"
+              },
+              {
+                "key": "b",
+                "ref": "$w2"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adamw"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              },
+              {
+                "key": "weight_decay",
+                "kind": "float",
+                "number": 0.02
+              },
+              {
+                "key": "schedule",
+                "kind": "str",
+                "text": "step"
+              },
+              {
+                "key": "step_size",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "gamma",
+                "kind": "float",
+                "number": 0.5
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 91
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              },
+              {
+                "key": "checkpoint_every",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "checkpoint_path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-distributed-midepoch.ckpt"
+              }
+            ]
+          },
+          {
+            "method": "load_distributed",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/vc-distributed-midepoch.ckpt"
+              },
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              }
+            ],
+            "as": "$r"
+          },
+          {
+            "on": "$r",
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  2
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  3
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$r",
+            "method": "state",
+            "digest": true
+          }
+        ],
+        "same_as": "distributed.uninterrupted_replay"
+      }
+    },
+    {
+      "name": "distributed.sequential_shards",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          },
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "logical_shards",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          }
+        ],
+        "calls_first": true
+      }
+    },
+    {
+      "name": "distributed.sequential_period",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          },
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "logical_shards",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "checkpoint_every",
+            "kind": "int",
+            "value": 1
+          },
+          {
+            "param": "checkpoint_path",
+            "kind": "str",
+            "value": "{verify_dir}/vc-sequential-period.ckpt"
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          }
+        ],
+        "calls_first": true,
+        "same_as": "distributed.sequential_shards"
+      }
+    },
+    {
+      "name": "distributed.sequential_batch_norm",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          },
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "logical_shards",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 8
+              }
+            ]
+          },
+          {
+            "method": "batch_norm1d",
+            "values": [
+              {
+                "key": "num_features",
+                "kind": "int",
+                "integer": 8
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          }
+        ],
+        "calls_first": true
+      }
+    },
+    {
+      "name": "distributed.sequential_custom",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          },
+          {
+            "param": "devices",
+            "kind": "numbers",
+            "value": [
+              0
+            ]
+          },
+          {
+            "param": "logical_shards",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 16
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "adam"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          }
+        ],
+        "calls_first": true
+      }
+    },
+    {
+      "name": "distributed.session_custom",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  3,
+                  4
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  1
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$w"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adam"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "distribute",
+            "values": [
+              {
+                "key": "devices",
+                "kind": "numbers",
+                "tuple": [
+                  0
+                ]
+              },
+              {
+                "key": "logical_shards",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "on": "$d",
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "targets",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  1
+                ]
+              },
+              {
+                "key": "arrays",
+                "fill": "ramp",
+                "shape": [
+                  19,
+                  4
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 3
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "on": "$d",
+            "method": "state",
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "distributed.optimizer_host",
+      "verify": {
+        "estimator": "SGD",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "lr",
+            "kind": "float",
+            "value": 0.5
+          },
+          {
+            "param": "momentum",
+            "kind": "float",
+            "value": 0.5
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "bind_params",
+            "arrays": [
+              {
+                "key": "params",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              }
+            ]
+          },
+          {
+            "method": "step_all_reduce",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "params",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              },
+              {
+                "key": "replica_grads",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.25,
+                  0.5,
+                  -0.5,
+                  1.0,
+                  -0.25,
+                  0.125
+                ]
+              },
+              {
+                "key": "replica_grads",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  -0.125,
+                  0.75,
+                  0.5,
+                  -1.0,
+                  0.375,
+                  0.0625
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "world_size",
+                "kind": "int",
+                "integer": 2
+              }
+            ]
+          },
+          {
+            "method": "state_dict",
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "distributed.optimizer_resident",
+      "verify": {
+        "estimator": "SGD",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": true,
+        "construct": [
+          {
+            "param": "lr",
+            "kind": "float",
+            "value": 0.5
+          },
+          {
+            "param": "momentum",
+            "kind": "float",
+            "value": 0.5
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "bind_params",
+            "arrays": [
+              {
+                "key": "params",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              }
+            ]
+          },
+          {
+            "method": "params_to_device",
+            "arrays": [
+              {
+                "key": "params",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              }
+            ]
+          },
+          {
+            "method": "step_all_reduce",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "params",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              },
+              {
+                "key": "replica_grads",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.25,
+                  0.5,
+                  -0.5,
+                  1.0,
+                  -0.25,
+                  0.125
+                ]
+              },
+              {
+                "key": "replica_grads",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  -0.125,
+                  0.75,
+                  0.5,
+                  -1.0,
+                  0.375,
+                  0.0625
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "world_size",
+                "kind": "int",
+                "integer": 2
+              }
+            ]
+          },
+          {
+            "method": "params_to_host",
+            "arrays": [
+              {
+                "key": "params",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              }
+            ]
+          },
+          {
+            "method": "state_dict",
+            "digest": true
+          }
+        ],
+        "same_as": "distributed.optimizer_host"
+      }
+    },
+    {
       "name": "partitioned.tensor_analytic_sgd",
       "verify": {
         "estimator": "Session",
@@ -31590,6 +32807,397 @@
             "digest": true
           }
         ]
+      }
+    },
+    {
+      "name": "Sequential.float64",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          },
+          {
+            "method": "to",
+            "values": [
+              {
+                "key": "dtype",
+                "kind": "str",
+                "text": "float64"
+              }
+            ]
+          }
+        ],
+        "needs_float64": true,
+        "calls_first": true
+      }
+    },
+    {
+      "name": "Sequential.float16",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 4
+              }
+            ]
+          },
+          {
+            "method": "relu"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          },
+          {
+            "method": "to",
+            "values": [
+              {
+                "key": "dtype",
+                "kind": "str",
+                "text": "float16"
+              }
+            ]
+          }
+        ],
+        "calls_first": true
+      }
+    },
+    {
+      "name": "Sequential.float64.conv1d",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "reshape",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "integers",
+                "integers": [
+                  1,
+                  3
+                ]
+              }
+            ]
+          },
+          {
+            "method": "conv1d",
+            "values": [
+              {
+                "key": "out_channels",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "kernel_size",
+                "kind": "int",
+                "integer": 2
+              }
+            ]
+          },
+          {
+            "method": "flatten"
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          },
+          {
+            "method": "to",
+            "values": [
+              {
+                "key": "dtype",
+                "kind": "str",
+                "text": "float64"
+              }
+            ]
+          }
+        ],
+        "needs_float64": true,
+        "calls_first": true
+      }
+    },
+    {
+      "name": "Sequential.float16.gru",
+      "verify": {
+        "estimator": "Sequential",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [
+          {
+            "param": "epochs",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "batch_size",
+            "kind": "int",
+            "value": 12
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "call": null,
+        "calls": [
+          {
+            "method": "reshape",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "integers",
+                "integers": [
+                  3,
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "method": "gru",
+            "values": [
+              {
+                "key": "hidden_size",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "output",
+                "kind": "str",
+                "text": "final"
+              }
+            ]
+          },
+          {
+            "method": "linear",
+            "values": [
+              {
+                "key": "units",
+                "kind": "int",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "compile",
+            "values": [
+              {
+                "key": "loss",
+                "kind": "str",
+                "text": "mse"
+              },
+              {
+                "key": "optimizer",
+                "kind": "str",
+                "text": "sgd"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.01
+              }
+            ]
+          },
+          {
+            "method": "to",
+            "values": [
+              {
+                "key": "dtype",
+                "kind": "str",
+                "text": "float16"
+              }
+            ]
+          }
+        ],
+        "calls_first": true
       }
     }
   ]

@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -1713,7 +1713,7 @@
+             _sts[S, A](mb, t, buf)
+             _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, buf)))
+         else:
+-            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, _div[A](g, avg))))
++            _sts[S, A](a.p0, t, _add[A](p, _mul[A](lr, _div[A](g, avg))))  # SABOTAGE faults-seq-wide-rmsprop-ascent (lane seq-dtypes2, 2026-12-07): rmsprop climbs the gradient, both columns
+         return
+     if kind == 4:
+         var v = _rnd[S, A](_add[A](_lds[S, A](a.p3, t), _mul[A](g, g)))

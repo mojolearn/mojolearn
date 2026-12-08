@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -846,7 +846,7 @@
+                 acc = _fma[A](_lds[S, A](a.p0, (plane + iy) * Ws + ix),
+                               _lds[S, A](a.p1, _cw(wmode, s, d, Sg, Dg, KK, ky * KW + kx)), acc)
+     if a.i6 != 0:
+-        acc = _add[A](acc, _lds[S, A](a.p2, d))
++        acc = _sub[A](acc, _lds[S, A](a.p2, d))  # SABOTAGE faults-seq-wide-conv-bias (lane seq-dtypes2, 2026-12-07): the convolution body subtracts its bias, both columns (float64 / float16 conv1d, conv2d, conv_transpose)
+     if (a.i7 & 2) != 0:
+         _acc_into[S, A](a.p3, t, acc)
+     else:

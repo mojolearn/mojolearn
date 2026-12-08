@@ -1,0 +1,5508 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""SEQUENTIAL IN FLOAT64 AND FLOAT16 (lane seq-dtypes, 2026-12-07; fast-kernels-RESULT.md "Designs", row 21).
+
+WHAT. `model.to(dtype='float64')` (PyTorch's `model.double()`) and `model.to(dtype='float16')` (`model.half()`) make
+the model's parameters, activations, gradients and optimizer state that dtype; fit, predict and predict_proba then
+run in it and the checkpoint carries it. The float32 model is untouched: its executor, its hand-tuned kernels, its
+tape and its bits are the float32 path's own, and nothing here is reachable from it (the member tests the model's
+dtype once per public call, sequence/sequential_member.mojo `_wide_of`).
+
+ONE BODY PER LAYER, GENERIC OVER THE ELEMENT TYPE. Every operation below is one element body `wide_apply[S, A, OP]`
+over the storage type S and the compute (accumulation) type A:
+  float64 model: S = A = float64 (every product, sum and transcendental in binary64);
+  float16 model: S = float16, A = float32: PyTorch's opmath rule for a half tensor (each operation computes in
+    float32 and rounds its output to half; matmul accumulates in float32, cuBLAS's and the CPU's half GEMM rule;
+    layer_norm and softmax keep their statistics in float32; the optimizer's buffers are half, each foreach-free
+    step op rounded to half as `torch.optim` with foreach=False does).
+The GPU columns launch the body as one thread per element (`wide_kernel`); the CPU column runs the same body in a
+host_parallelize split (`wide_host`), so both columns compute the same words by construction.
+
+BITS (identical mode). Every product is pinned (checks/numerics.mojo identical_mul / identical_mul64), every fused
+step is an explicit `fma` (correctly rounded on every target), float32 compute words are flushed by `ftz` as the
+float32 path's are, and the transcendentals are the portable seams (float64: identical_exp64 / identical_log64 and the
+cephes tanh below; float32: identical_exp / log / sqrt / tanh / sigmoid). Every reduction is one thread's ascending
+fold, so the order never depends on the launch shape or the vendor. float64 sqrt and division are IEEE (correctly
+rounded on the host, NVIDIA's sqrt.rn / div.rn, AMD's lowered sequences: a doubt to confirm on the MI300X, RESULT).
+Apple GPUs have no float64: a float64 model is refused on the Apple column in PyTorch's MPS words, before any work.
+
+SCOPE (the layers PyTorch's dense stack is made of; every other layer kind is refused by name in `seq_wide_plan`,
+with the alternative): linear, relu, sigmoid, tanh, softmax (last axis), layer_norm (last axis), dropout, residual,
+flatten, reshape, identity, on samples of any rank (a layer acts on the last axis, as the float32 path's version-2
+description). Losses mse, l1, cross_entropy (mean or sum); optimizers sgd / momentum (nesterov), adam, adamw;
+schedules constant, step, exponential; n_iter_no_change / tol by the float32 path's EpochMonitor. Initialisation is
+the float32 path's own (OP_AGM_INIT_UNIFORM's Philox words, Glorot bound) widened or rounded once, PyTorch's
+`.double()` / `.half()` of a float32-initialised module; the epoch order is the float32 path's keyed permutation
+(sequence/mlp.mojo op_mlp_perm's Feistel rows), so a float64 fit visits the rows a float32 fit of the same seed visits.
+
+GPU PATH: GPU only and parallel. The caller's X and y are uploaded as their bytes and cast on the device; the label
+sort is the device one (sequence/label_cast_device.mojo); the epoch's permutation, the gathers, the forward, the loss,
+its blocked fold, the backward and the optimizer are device launches. Host loops run over the model's layers, the
+epochs and the batches only (driver loops); the host reads one word per epoch (the curve) and the trained buffers once.
+
+SERIAL BY NATURE: `W_TOTAL` (one thread adds the batch's at most bs / 64 block sums: the fold's last level) and the
+driver loops. Everything else is split across every element, row or column.
+
+NOT A SECOND COPY OF A TUNED KERNEL: the float32 path's GEMMs, fused tiles and tape are not touched and not called;
+these bodies are the generic dtype form, one per layer, the brief's rule for a non-float32 dtype.
+"""
+from std.math import fma, sqrt, tanh
+from std.memory import bitcast, unsafe_memcpy
+from std.sys.info import size_of
+from max.gpu import block_idx, block_dim, thread_idx
+from max.gpu.host import DeviceContext, DeviceBuffer
+from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
+from checks.numerics import (
+    ftz, identical_mul, identical_mul64, identical_div, identical_exp, identical_log, identical_sqrt, identical_tanh,
+    identical_sigmoid, identical_exp64, identical_log64, identical_pow64, identical_mul_add, identical_log1p,
+)
+from checks.mode_policy import ROW_VENDOR_MATH
+from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
+from core.soft_f64 import sf64_to_f32
+from core.philox import philox4x32_10
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.label_cast import host_unique_inverse_cast
+from sequence.label_cast_device import device_unique_inverse_cast
+from sequence.seq_context import sequence_ctx
+from sequence.ops import Args, FP
+from sequence.mlp import mlp_epoch_key, _mlp_perm_mix
+from autograd.model_ops import op_agm_init_uniform
+from autograd.model_execution import model_class_count
+from autograd.epoch_monitor import EpochMonitor
+from autograd.model import (
+    ModelSpec, SPEC2_VERSION, LAYER_LINEAR, LAYER_RELU, LAYER_SIGMOID, LAYER_TANH, LAYER_SOFTMAX, LAYER_LAYER_NORM,
+    LAYER_DROPOUT, LAYER_RESIDUAL, LAYER_RESHAPE, LAYER_FLATTEN,
+)
+from autograd.nn_activations import LAYER_IDENTITY
+# lane seq-dtypes2 (2026-12-07): the next layers (conv, pools, batch_norm, embedding, the activations, log_softmax,
+# the recurrent cells, multi-head attention and the containers), their descriptions' codes and tables
+from autograd.nn_activations import LAYER_LEAKY_RELU, LAYER_ELU
+from autograd.model import (
+    LAYER_CONV2D, LAYER_MAXPOOL2D, LAYER_AVGPOOL2D, LAYER_CONV1D, LAYER_MAXPOOL1D, LAYER_AVGPOOL1D,
+    LAYER_ADAPTIVE_AVGPOOL1D, LAYER_BRANCH, LAYER_CONCAT, CONCAT_UNUSED, SPEC2_ARGS, conv_groups,
+)
+from autograd.model_blocks import (
+    LAYER_SILU, LAYER_GELU, LAYER_SOFTPLUS, LAYER_MULTIPLY, LAYER_EMBEDDING, LAYER_RECURRENT, LAYER_BATCH_NORM,
+    LAYER_LOG_SOFTMAX, BLOCK_CELL_RNN, BLOCK_CELL_LSTM, BLOCK_CELL_GRU, BLOCK_INIT_S4D, bn_momentum, bn_state,
+    block_param_sizes, block_init_bounds,
+)
+from autograd.nn_conv_blocks import LAYER_CONV_TRANSPOSE1D, LAYER_CONV_TRANSPOSE2D, LAYER_ADAPTIVE_AVGPOOL2D
+from autograd.nn_attention import LAYER_NN_MHA, NN_MHA_BIAS, NN_MHA_CAUSAL, NN_MHA_KEY_PADDING, NN_MHA_SELF, nn_mha_kdim
+from autograd.nn_log_softmax import log_softmax_axis
+from autograd.import_ops import (
+    imp_unary_value, imp_unary_vjp_value, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTPLUS, IMP_SILU, IMP_LEAKY_RELU,
+    IMP_ELU,
+)
+from autograd.nn_optim import (
+    NN_SCHED_MULTI_STEP, nn_multi_step_count, nn_sched_per_step,
+)
+from core.normal_dist_helpers_run import erfc64
+from core.tails64 import log1p64, expm1_64
+# lane audit-wide (2026-12-07): the embedding's run-sorted scatter-add (the float32 tape's bodies, one body), the
+# schedules' binary64 cosine, the training session's store
+from std.math import floor
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from autograd.embedding_ops import (
+    op_emb_scan_begin, op_emb_scan_perm, op_emb_sort_pack, op_emb_sort_stage, op_emb_sort_begin, embedding_plan,
+    embedding_sort_length, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SORT,
+)
+from sequence.lr_table import cos_sin_pi
+from autograd.nn_optim import (
+    NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP, NN_SCHED_ONE_CYCLE, NN_SCHED_CYCLIC,
+    NN_SCHED_LINEAR, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_POLYNOMIAL, NN_SCHED_WARMUP_COSINE, nn_factor,
+    nn_cyclic_value,
+)
+
+comptime BP = MutPointer[UInt8, MutUntrackedOrigin]
+
+#: the member's dtype codes of a wide model (core/member_abi.mojo MEMBER_F64; sequence/sequential_member_args.mojo
+#: SEQ_DTYPE_F16), restated here so this module imports no member file
+comptime WIDE_F64 = 1
+comptime WIDE_F16 = 6
+
+#: the losses, optimizers and schedules a wide model trains with (their compile codes:
+#: autograd/sequential_compile_admit.mojo, sequence/ops.mojo OPT_*, autograd/model.mojo SCHED_*)
+comptime WIDE_LOSS_MSE = 0
+comptime WIDE_LOSS_CE = 1
+comptime WIDE_LOSS_L1 = 5
+comptime WIDE_OPT_SGD = 0
+comptime WIDE_OPT_ADAM = 1
+comptime WIDE_OPT_ADAMW = 2
+
+#: PyTorch's refusal of a float64 MPS tensor (torch/mps: `Tensor.to(torch.float64)` on an MPS device), the Apple
+#: column's refusal of a float64 model
+comptime WIDE_MPS_F64 = ("TypeError: Cannot convert a MPS Tensor to float64 dtype as the MPS framework doesn't "
+                         + "support float64. Please use float32 instead.")
+
+# ---------------------------------------------------------------- the operations (one element body each)
+comptime W_FILL = 1          # p0[t] (S) = f0
+comptime W_FILL_A = 2        # p0[t] (A) = f0
+comptime W_FILL32 = 3        # p0[t] (float32) = bits i0
+comptime W_CAST_IN = 4       # p1[t] (S) = the caller's element t of the raw span p0 (kind i0, size i1, cols i2,
+                             # origin i3, strides i4 i5)
+comptime W_INIT32 = 5        # op_agm_init_uniform into float32 p0: first i0, seed words i1..i4, bound bits i5
+comptime W_WIDEN32 = 6       # p1[t] (S) = float32 p0[t]
+comptime W_PERM = 7          # int32 p0[t] = the epoch's row at position t (n i0, half-bits i1, key words i2..i5)
+comptime W_IOTA = 8          # int32 p0[t] = t
+comptime W_GATHER = 9        # p2[t] (S) = p0[perm p1[i1 + t // i0] * i0 + t % i0]
+comptime W_GATHER_I32 = 10   # int32 p2[t] = p0[perm p1[i1 + t]]
+comptime W_COPY = 11         # p1[t] (S) = p0[t]
+comptime W_LINEAR_FWD = 12   # p3 (R, O) = p0 (R, K) @ p1 (K, O) + p2 (O; i2 has bias); i0 K, i1 O
+comptime W_LINEAR_DW = 13    # p2 (K, O) = p0^T (R, K) @ p1 (R, O); i0 R, i1 K, i2 O
+comptime W_COLSUM = 14       # p1[o] = sum_r p0[r, o]; i0 R, i1 O
+comptime W_LINEAR_DX = 15    # p2 (R, K) += p0 (R, O) @ p1^T (K, O); i0 K, i1 O
+comptime W_ACT_FWD = 16      # p1[t] = act i0 (p0[t])
+comptime W_ACT_BWD = 17      # p2[t] += act i0's VJP at its output p0[t] of the gradient p1[t]
+comptime W_SOFTMAX_FWD = 18  # rows of i0: p1 = softmax(p0)
+comptime W_SOFTMAX_BWD = 19  # rows of i0: p2 += p0 * (p1 - sum(p1 * p0))
+comptime W_LN_FWD = 20       # rows of i0: p3 = layer_norm(p0) * p1 + p2; A stats p4 (mean), p5 (rstd); f0 eps
+comptime W_LN_BWD = 21       # rows of i0: p5 += layer_norm's input VJP (x p0, gamma p1, dy p2, mean p3, rstd p4)
+comptime W_LN_DPARAM = 22    # column t of i1 over i0 rows: p4 = sum dy x_hat, p5 = sum dy (x p0, dy p1, p2 p3 stats)
+comptime W_DROP_FWD = 23     # p1[t] = keep ? p0[t] * f0 : 0 (mask id i0, seed i1 i2, threshold i3)
+comptime W_DROP_BWD = 24     # p1[t] += keep ? p0[t] * f0 : 0 (the same mask)
+comptime W_ADD = 25          # p2[t] = p0[t] + p1[t]
+comptime W_ADD_INTO = 26     # p1[t] += p0[t]
+comptime W_MSE = 27          # row t of i0: A p2[t] = sum d^2, p3 = d * f0, d = p0 - p1 (rounded to S)
+comptime W_L1 = 28           # row t of i0: A p2[t] = sum |d|, p3 = sgn(d) * f0
+comptime W_CE = 29           # row t of i0 logits p0, int32 class p1[t]: A p2[t] = -log_softmax[c], p3 = its VJP x f0
+comptime W_FOLD = 30         # A p1[t] = sum of A p0 over rows [t i1, min((t + 1) i1, i0))
+comptime W_TOTAL = 31        # one thread: loss = S(sum of i0 blocks p0 * f0); A p1[1] = loss; p1[0] += loss * f1
+comptime W_OPT = 32          # the optimizer step of element t (module note of `_opt_body`)
+comptime W_ARGMAX = 33       # int32 p1[t] = argmax of row t of p0 (i0 wide), first max wins
+comptime W_LABELS = 34       # bytes p2[t i0 ..] = classes p1[code p0[t] i0 ..]
+# lane seq-dtypes2: the next layers' bodies (module note of each in its `_*_body` below). Geometry words of the
+# convolutions and pools pack two 32-bit or four 16-bit fields in one integer (`_lo`, `_hi`, `_q`).
+comptime W_ACT2_FWD = 40     # p1[t] = activation i0 (gelu's approximate i1; f0 slope / alpha) of p0[t]
+comptime W_ACT2_BWD = 41     # p2[t] += its VJP at the layer's input p0[t] of the gradient p1[t]
+comptime W_SMAX_AX_FWD = 42  # (outer, inner) t: (log_)softmax along an axis of width i0, inner stride i1, i2 log
+comptime W_SMAX_AX_BWD = 43  # p2 += the VJP at the output p0 of the gradient p1 (the same words)
+comptime W_CONV_DIRECT = 44  # dst[b, d, p] = sum src[b, s, p S - P + k D] w(s, d, k) (+ bias): conv, conv_t's dx
+comptime W_CONV_ADJ = 45     # dst[b, d, q] = sum over (q + P - k D) / S of the same: conv's dx, conv_t
+comptime W_CONV_DW = 46      # dw[a, b_local, k] = sum A[n, a, p] B[n, b, p S - P + k D]: both kinds' weights
+comptime W_CHSUM = 47        # p1[c] = sum over (batch, rest) of p0 (Bn i2, C i0, rest i1): a channel's bias grad
+comptime W_POOL_FWD = 48     # max (first max, NaN wins), average (padding counted) or adaptive average windows
+comptime W_POOL_BWD = 49     # p2 += each window's share at the input element t
+comptime W_BN_STATS = 50     # channel t: batch mean and 1 / sqrt(var + eps) (train: running update), or running
+comptime W_BN_FWD = 51       # p3 = (x - mean) rstd gamma + beta
+comptime W_BN_DPARAM = 52    # channel t: dgamma, dbeta and the two sums the input VJP reads (A scratch p6)
+comptime W_BN_DX = 53        # p5 += gamma rstd (dy - mean(dy) - x_hat mean(dy x_hat))
+comptime W_CAST_IDS = 54     # int32 p1[t] = the caller's element t as an embedding id (num i6), flag p2 on a bad id
+comptime W_GATHER32 = 55     # int32 p2[t] = p0[perm p1[i1 + t // i0] i0 + t % i0]
+comptime W_EMB_FWD = 56      # p2[t] = table p1[id p0[t // i0] i0 + t % i0]
+comptime W_EMB_BWD = 57      # dtable p2[t] = sum of p1's rows at positions perm p4[run_begin p3[t // i0] .. [+1]) (i0 dim)
+comptime W_MM_NT = 58        # p3 (R, O) = p0 (R, K) @ p1^T (O, K) + p2 (i2 bias); i0 K, i1 O
+comptime W_MM_ACC = 59       # p2 (R, K) += p0 (R, O) @ p1 (O, K); i0 K, i1 O
+comptime W_RNN_STEP = 60     # (b, j) at time i1 from time i2 (-1: the zero state): one step of cell i3
+comptime W_RNN_BSTEP = 61    # (b, j): the step's VJP at time i1, the next walked time i2
+comptime W_RNN_LAST = 62     # p1[b, j] = p0[b, i1, j] (the final state's copy); i0 H | T << 32
+comptime W_ATT_PROBS = 63    # row (b, h, i): scores (q scale) . k, the masks, the softmax, the dropout
+comptime W_ATT_CTX = 64      # (b, i, h, d): sum_j probs_drop v
+comptime W_ATT_DP = 65       # (b, h, i, j): the dropped probabilities' gradient
+comptime W_ATT_DS = 66       # row (b, h, i): the softmax VJP in place
+comptime W_ATT_DQ = 67       # (b, i, h, d): dq = (ds k) scale
+comptime W_ATT_DKV = 68      # (b, j, h, d): dk = ds^T (q scale), dv = probs_drop^T dctx
+comptime W_CONCAT = 69       # out[t] = the source holding t's position on the joined axis (p0..p5, widths i0..i5)
+comptime W_SLICE_ADD = 70    # p1[t] += p0 at source t's position in the joined output (width i0, W i1, start i2)
+comptime W_MUL2 = 71         # p2[t] = p0[t] p1[t]
+comptime W_MUL_ACC = 72      # p2[t] += p0[t] p1[t] (a product's VJP)
+comptime W_OPT2 = 73         # the remaining optimizers' step of element t (module note of `_opt2_body`)
+comptime W_SQSUM = 74        # A p1[t] = sum of squares of p0 over [t i1, min((t + 1) i1, i0)) (clip_grad_norm)
+comptime W_SCALE = 75        # p0[t] = p0[t] * f0, or clamp to [-f1, f1] when i0 (clip_grad_value)
+comptime W_ACC_GRAD = 76     # p1[t] = p1[t] + p0[t] (accumulation), or p1[t] = p0[t] when i0
+comptime W_LOSS2 = 77        # row t of i0: the remaining losses (module note of `_loss2_body`)
+comptime W_LABEL_CODE = 78   # int32 p1[t] = the class (bytes p2, i6 of them) equal to label t (CastIn words), flag p3
+comptime W_CLIP_COEF = 79    # one thread: A p1[0] = min(1, f0 / (sqrt(sum of i0 blocks p0) + 1e-6)) (clip_grad_norm_)
+# lane audit-wide: the embedding backward's runs, by the float32 tape's own bodies (autograd/embedding_ops.mojo: the
+# scan's or the bitonic sort's launches, i7 which: 0 scan_begin, 1 scan_perm, 2 sort_pack, 3 sort_stage, 4 sort_begin;
+# p0 .. p2 and i0 .. i2 are its Args words)
+comptime W_EMB_RUN = 80
+
+comptime _TPB = 256
+comptime _FOLD_ROWS = 64
+comptime _DROP_STREAM: UInt32 = 0x44524F50  # "DROP": the dropout masks' Philox stream
+
+
+@fieldwise_init
+struct WArgs(ImplicitlyCopyable, Movable):
+    """An operation's slots: eight byte pointers, eight integers and eight float words (a word holds the bits of a
+    Scalar[A]: `wide_word`), 25 kernel arguments with the count (Metal binds at most 31)."""
+    var p0: BP
+    var p1: BP
+    var p2: BP
+    var p3: BP
+    var p4: BP
+    var p5: BP
+    var p6: BP
+    var p7: BP
+    var i0: Int
+    var i1: Int
+    var i2: Int
+    var i3: Int
+    var i4: Int
+    var i5: Int
+    var i6: Int
+    var i7: Int
+    var f0: Int64
+    var f1: Int64
+    var f2: Int64
+    var f3: Int64
+    var f4: Int64
+    var f5: Int64
+    var f6: Int64
+    var f7: Int64
+
+    def __init__(out self):
+        var d = BP(unsafe_from_address=64)  # a placeholder, never dereferenced
+        self.p0 = d
+        self.p1 = d
+        self.p2 = d
+        self.p3 = d
+        self.p4 = d
+        self.p5 = d
+        self.p6 = d
+        self.p7 = d
+        self.i0 = 0
+        self.i1 = 0
+        self.i2 = 0
+        self.i3 = 0
+        self.i4 = 0
+        self.i5 = 0
+        self.i6 = 0
+        self.i7 = 0
+        self.f0 = 0
+        self.f1 = 0
+        self.f2 = 0
+        self.f3 = 0
+        self.f4 = 0
+        self.f5 = 0
+        self.f6 = 0
+        self.f7 = 0
+
+
+@always_inline
+def _bp(addr: Int) -> BP:
+    return BP(unsafe_from_address=addr)
+
+
+def wide_word[A: DType](v: Float64) -> Int64:
+    """The float word of host scalar v in the compute type A (host side only: a float16 model's scalars become
+    float32, PyTorch's opmath conversion of a Python float)."""
+    comptime if A == DType.float64:
+        return bitcast[DType.int64](v)
+    else:
+        return Int64(Int(bitcast[DType.uint32](Float32(v))))
+
+
+@always_inline
+def _fw[A: DType](w: Int64) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](bitcast[DType.float64](w))
+    else:
+        return rebind[Scalar[A]](bitcast[DType.float32](UInt32(w & 0xFFFFFFFF)))
+
+
+# ---------------------------------------------------------------- the compute type's arithmetic (identical seams)
+
+
+@always_inline
+def _fz[A: DType](x: Scalar[A]) -> Scalar[A]:
+    """The float32 path's denormal policy on a float32 compute word; float64 words are kept as they are."""
+    comptime if A == DType.float32:
+        return rebind[Scalar[A]](ftz(rebind[Float32](x)))
+    else:
+        return x
+
+
+@always_inline
+def _add[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
+    return _fz[A](a + b)
+
+
+@always_inline
+def _sub[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
+    return _fz[A](a - b)
+
+
+@always_inline
+def _mul[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
+    """The pinned product (never fused into a neighbour)."""
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](identical_mul64(rebind[Float64](a), rebind[Float64](b)))
+    else:
+        return rebind[Scalar[A]](ftz(identical_mul(rebind[Float32](a), rebind[Float32](b))))
+
+
+@always_inline
+def _fma[A: DType](a: Scalar[A], b: Scalar[A], c: Scalar[A]) -> Scalar[A]:
+    """a b + c, one rounding (an explicit fma: correctly rounded on every target)."""
+    comptime if A == DType.float64:
+        return fma(a, b, c)
+    else:
+        return rebind[Scalar[A]](ftz(identical_mul_add(rebind[Float32](a), rebind[Float32](b), rebind[Float32](c))))
+
+
+@always_inline
+def _div[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return a / b
+    else:
+        return rebind[Scalar[A]](ftz(identical_div(rebind[Float32](a), rebind[Float32](b))))
+
+
+@always_inline
+def _exp[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](identical_exp64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](ftz(identical_exp(rebind[Float32](x))))
+
+
+@always_inline
+def _log[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](identical_log64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](ftz(identical_log(rebind[Float32](x))))
+
+
+@always_inline
+def _sqrt[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return sqrt(x)
+    else:
+        return rebind[Scalar[A]](ftz(identical_sqrt(rebind[Float32](x))))
+
+
+def tanh64(x: Float64) -> Float64:
+    """tanh in binary64, the same word on every column (cephes `tanh.c`): |x| < 0.625 the rational form
+    x + x z P(z) / Q(z), z = x^2; else 1 - 2 / (exp(2|x|) + 1) with the sign of x; +-1 past MAXLOG / 2. FAST is the
+    stdlib's tanh."""
+    comptime if ROW_VENDOR_MATH:
+        return tanh(x)
+    if x != x:
+        return x
+    var z = x if x >= 0.0 else -x
+    if z > 354.891356446692:
+        return 1.0 if x > 0.0 else -1.0
+    if z >= 0.625:
+        var s = identical_exp64(z + z)
+        var y = 1.0 - 2.0 / (s + 1.0)
+        return y if x > 0.0 else -y
+    if x == 0.0:
+        return x
+    var zz = identical_mul64(x, x)
+    var p = fma(fma(-9.64399179425052238628e-1, zz, -9.92877231001918586564e1), zz, -1.61468768441708447952e3)
+    var q = fma(fma(zz + 1.12811678491632931402e2, zz, 2.23548839060100448583e3), zz, 4.84406305325125486048e3)
+    return fma(x, identical_mul64(zz, p / q), x)
+
+
+@always_inline
+def _tanh[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](tanh64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](ftz(identical_tanh(rebind[Float32](x))))
+
+
+@always_inline
+def _sigmoid[A: DType](x: Scalar[A]) -> Scalar[A]:
+    """1 / (1 + exp(-x)) (PyTorch's sigmoid on a double; the float32 seam on a half model's opmath words)."""
+    comptime if A == DType.float64:
+        return Scalar[A](1) / (Scalar[A](1) + _exp[A](-x))
+    else:
+        return rebind[Scalar[A]](ftz(identical_sigmoid(rebind[Float32](x))))
+
+
+# ---------------------------------------------------------------- loads and stores
+
+
+@always_inline
+def _lds[S: DType, A: DType](p: BP, i: Int) -> Scalar[A]:
+    return p.bitcast[Scalar[S]]().unsafe_load(i).cast[A]()
+
+
+@always_inline
+def _sts[S: DType, A: DType](p: BP, i: Int, v: Scalar[A]):
+    p.bitcast[Scalar[S]]().unsafe_store(i, v.cast[S]())
+
+
+@always_inline
+def _lda[A: DType](p: BP, i: Int) -> Scalar[A]:
+    return p.bitcast[Scalar[A]]().unsafe_load(i)
+
+
+@always_inline
+def _sta[A: DType](p: BP, i: Int, v: Scalar[A]):
+    p.bitcast[Scalar[A]]().unsafe_store(i, v)
+
+
+@always_inline
+def _rnd[S: DType, A: DType](v: Scalar[A]) -> Scalar[A]:
+    """v rounded to the storage type and back: a stored intermediate tensor (the identity for float64)."""
+    return v.cast[S]().cast[A]()
+
+
+@always_inline
+def _acc_into[S: DType, A: DType](p: BP, i: Int, v: Scalar[A]):
+    """p[i] += v as autograd accumulates a second gradient into a tensor's: the contribution is a tensor of the
+    storage type first, then the sum is rounded once more."""
+    _sts[S, A](p, i, _add[A](_lds[S, A](p, i), _rnd[S, A](v)))
+
+
+@always_inline
+def _raw[A: DType](bits: UInt64, kind: Int, size: Int) -> Scalar[A]:
+    """The caller's element of (kind, size) as the compute type (the admission cast): floats by value (a float64
+    input of a float16 model narrowed through the soft binary64 rounding, no float64 instruction on any GPU),
+    integers by value, bool 0 / 1."""
+    if kind == CAST_KIND_FLOAT:
+        if size == 8:
+            comptime if A == DType.float64:
+                return rebind[Scalar[A]](bitcast[DType.float64](bits))
+            else:
+                return rebind[Scalar[A]](sf64_to_f32(bits))
+        if size == 4:
+            return bitcast[DType.float32](UInt32(bits & 0xFFFFFFFF)).cast[A]()
+        return bitcast[DType.float16](UInt16(bits & 0xFFFF)).cast[A]()
+    if kind == CAST_KIND_BFLOAT:
+        return bitcast[DType.float32](UInt32(bits & 0xFFFF) << 16).cast[A]()
+    if kind == CAST_KIND_BOOL:
+        return Scalar[A](1) if bits != 0 else Scalar[A](0)
+    if kind == CAST_KIND_SIGNED:
+        var sh = UInt64(64 - 8 * size)
+        var v = bitcast[DType.int64](bits << sh) >> Int64(Int(sh))
+        return v.cast[A]()
+    return bits.cast[A]()
+
+
+# ---------------------------------------------------------------- the element bodies
+
+
+@always_inline
+def _perm_body(t: Int, a: WArgs):
+    """sequence/mlp.mojo op_mlp_perm's Feistel rows, word for word (integers only), as int32."""
+    var n = UInt32(a.i0)
+    var h = UInt32(a.i1)
+    var mask = (UInt32(1) << h) - UInt32(1)
+    var k0 = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
+    var k1 = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
+    var x = UInt32(t)
+    while True:
+        var l = (x >> h) & mask
+        var r = x & mask
+        for rd in range(6):
+            var rk = _mlp_perm_mix(k0 + UInt32(rd) * UInt32(0x9E3779B9)) ^ k1
+            var f = _mlp_perm_mix(r + rk) & mask
+            var tmp = l ^ f
+            l = r
+            r = tmp
+        x = (l << h) | r
+        if x < n:
+            break
+    a.p0.bitcast[Int32]().unsafe_store(t, Int32(Int(x)))
+
+
+@always_inline
+def _keep(t: Int, a: WArgs) -> Bool:
+    """Dropout's keep decision of element t under mask i0 (one Philox word against the integer threshold i3:
+    P(keep) = 1 - i3 / 2^32 = 1 - p)."""
+    var key = SIMD[DType.uint32, 2](UInt32(a.i1 & 0xFFFFFFFF), UInt32(a.i2 & 0xFFFFFFFF))
+    var ctr = SIMD[DType.uint32, 4](UInt32(t & 0xFFFFFFFF), UInt32(a.i0 & 0xFFFFFFFF), _DROP_STREAM,
+                                    UInt32((a.i0 >> 32) & 0xFFFFFFFF))
+    var word = philox4x32_10(ctr, key)[0]
+    return Int(word) >= a.i3
+
+
+@always_inline
+def _act[A: DType](code: Int, x: Scalar[A]) -> Scalar[A]:
+    if code == LAYER_RELU:
+        # torch.relu (clamp_min(0)): a NaN stays NaN
+        if x != x:
+            return x
+        return x if x > Scalar[A](0) else Scalar[A](0)
+    if code == LAYER_SIGMOID:
+        return _sigmoid[A](x)
+    return _tanh[A](x)
+
+
+@always_inline
+def _act_vjp[A: DType](code: Int, y: Scalar[A], g: Scalar[A]) -> Scalar[A]:
+    """ATen's backward formulas at the output y: threshold_backward (y <= 0 ? 0 : g, so a NaN output passes g:
+    lane audit-wide, it read y > 0 before), sigmoid_backward g (1 - y) y, tanh_backward g (1 - y y)."""
+    if code == LAYER_RELU:
+        return Scalar[A](0) if y <= Scalar[A](0) else g
+    if code == LAYER_SIGMOID:
+        return _mul[A](_mul[A](g, _sub[A](Scalar[A](1), y)), y)
+    return _mul[A](g, _sub[A](Scalar[A](1), _mul[A](y, y)))
+
+
+@always_inline
+def _lerp[A: DType](s: Scalar[A], e: Scalar[A], w: Scalar[A]) -> Scalar[A]:
+    """torch.lerp: |w| < 0.5 ? s + w (e - s) : e - (e - s) (1 - w)."""
+    var d = _sub[A](e, s)
+    var aw = w if w >= Scalar[A](0) else -w
+    if aw < Scalar[A](0.5):
+        return _fma[A](w, d, s)
+    return _sub[A](e, _mul[A](d, _sub[A](Scalar[A](1), w)))
+
+
+@always_inline
+def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
+    """One parameter's step, torch.optim's single-tensor (foreach=False) formulas, each tensor op rounded to the
+    storage type. p0 params, p1 grads, p2 first buffer (momentum / exp_avg), p3 second (exp_avg_sq). i0 kind (0 sgd,
+    1 sgd with momentum, 2 adam, 3 adamw), i1 nesterov, i2 the momentum buffer's first step. f0 lr, f1 momentum or
+    beta1, f2 beta2, f3 eps, f4 weight_decay, f5 adam's step size lr / (1 - beta1^t), f6 sqrt(1 - beta2^t), f7 adamw's
+    1 - lr wd."""
+    var kind = a.i0
+    var p = _lds[S, A](a.p0, t)
+    var g = _lds[S, A](a.p1, t)
+    var wd = _fw[A](a.f4)
+    if kind <= 1:
+        if wd != Scalar[A](0):
+            g = _rnd[S, A](_fma[A](p, wd, g))  # d_p = d_p.add(param, alpha=wd)
+        if kind == 1:
+            var mom = _fw[A](a.f1)
+            var buf: Scalar[A]
+            if a.i2 != 0:
+                buf = g  # torch.clone(d_p).detach()
+            else:
+                # mul_(m).add_(d_p, alpha=1 - dampening) (lane seq-dtypes2: i3 1 when dampening, f5 1 - dampening)
+                var gd = g
+                if a.i3 != 0:
+                    gd = _mul[A](g, _fw[A](a.f5))
+                buf = _rnd[S, A](_add[A](_rnd[S, A](_mul[A](_lds[S, A](a.p2, t), mom)), gd))
+            _sts[S, A](a.p2, t, buf)
+            if a.i1 != 0:
+                g = _rnd[S, A](_fma[A](buf, mom, g))  # d_p.add(buf, alpha=momentum)
+            else:
+                g = buf
+        _sts[S, A](a.p0, t, _fma[A](g, -_fw[A](a.f0), p))  # param.add_(d_p, alpha=-lr)
+        return
+    if kind == 3:
+        p = _rnd[S, A](_mul[A](p, _fw[A](a.f7)))  # param.mul_(1 - lr * weight_decay)
+    elif wd != Scalar[A](0):
+        g = _rnd[S, A](_fma[A](p, wd, g))  # grad = grad.add(param, alpha=weight_decay)
+    var b1 = _fw[A](a.f1)
+    var b2 = _fw[A](a.f2)
+    var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](Scalar[A](1), b1)))  # exp_avg.lerp_(grad, 1 - beta1)
+    var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))  # exp_avg_sq.mul_(beta2)
+    v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](Scalar[A](1), b2), g), g)))  # .addcmul_(grad, grad, 1 - beta2)
+    _sts[S, A](a.p2, t, m)
+    _sts[S, A](a.p3, t, v)
+    var denom = _rnd[S, A](_div[A](_rnd[S, A](_sqrt[A](v)), _fw[A](a.f6)))  # exp_avg_sq.sqrt() / bc2_sqrt
+    denom = _rnd[S, A](_add[A](denom, _fw[A](a.f3)))  # .add_(eps)
+    _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, denom))))  # addcdiv_(m, denom, -step_size)
+
+
+# ---------------------------------------------------------------- lane seq-dtypes2: the next layers' bodies
+#
+# Every body is element t of one launch, the same on both columns (one thread per element on a GPU, the host split
+# on the CPU), every fold one thread's ascending loop, every product pinned, every fused step an explicit fma.
+
+
+@always_inline
+def _lo(v: Int) -> Int:
+    return v & 0xFFFFFFFF
+
+
+@always_inline
+def _hi(v: Int) -> Int:
+    return (v >> 32) & 0xFFFFFFFF
+
+
+@always_inline
+def _q(v: Int, k: Int) -> Int:
+    return (v >> (16 * k)) & 0xFFFF
+
+
+@always_inline
+def _i32(p: BP, i: Int) -> Int:
+    return Int(p.bitcast[Int32]().unsafe_load(i))
+
+
+@always_inline
+def _len_at(addr: Int, b: Int) -> Int:
+    """Row b's sequence length (the batch's int32 lengths at addr), or a very large length when there are none."""
+    if addr == 0:
+        return 1 << 40
+    return Int(_bp(addr).bitcast[Int32]().unsafe_load(b))
+
+
+comptime _SQRT1_2 = 0.70710678118654752440
+comptime _INV_SQRT_2PI = 0.39894228040143267794
+comptime _GELU_K = 0.79788456080286535588  # sqrt(2 / pi)
+comptime _GELU_C = 0.044715
+comptime _GELU_C3 = 0.134145               # 3 * 0.044715
+
+
+def _imp_kind(code: Int, approx: Int) -> Int:
+    """The import family's unary kind of an activation layer (the float32 seams a half model's opmath runs)."""
+    if code == LAYER_GELU:
+        return IMP_GELU_TANH if approx == 1 else IMP_GELU_ERF
+    if code == LAYER_SILU:
+        return IMP_SILU
+    if code == LAYER_SOFTPLUS:
+        return IMP_SOFTPLUS
+    if code == LAYER_LEAKY_RELU:
+        return IMP_LEAKY_RELU
+    return IMP_ELU
+
+
+def _act2_64(code: Int, approx: Int, x: Float64, f: Float64) -> Float64:
+    """PyTorch's double forms: gelu x Phi(x) (erf: 0.5 x erfc(-x / sqrt 2), the cancellation-free spelling of
+    0.5 x (1 + erf(x / sqrt 2)); tanh: 0.5 x (1 + tanh(sqrt(2 / pi) (x + 0.044715 x^3)))), silu x / (1 + e^-x),
+    softplus (beta 1, threshold 20) x past 20 else log1p(e^x), leaky_relu x or slope x, elu x or alpha expm1(x)."""
+    if code == LAYER_GELU:
+        if approx == 1:
+            var u = identical_mul64(_GELU_K, fma(identical_mul64(_GELU_C, identical_mul64(x, x)), x, x))
+            return identical_mul64(identical_mul64(0.5, x), 1.0 + tanh64(u))
+        return identical_mul64(identical_mul64(0.5, x), erfc64(-identical_mul64(x, _SQRT1_2)))
+    if code == LAYER_SILU:
+        return x / (1.0 + identical_exp64(-x))
+    if code == LAYER_SOFTPLUS:
+        if x > 20.0:
+            return x
+        return log1p64(identical_exp64(x))
+    if code == LAYER_LEAKY_RELU:
+        if x > 0.0:
+            return x
+        return identical_mul64(x, f)
+    if x > 0.0:
+        return x
+    return identical_mul64(f, expm1_64(x))
+
+
+def _act2_vjp64(code: Int, approx: Int, x: Float64, g: Float64, f: Float64) -> Float64:
+    """ATen's backward formulas of the forms above at the input x."""
+    if code == LAYER_GELU:
+        if approx == 1:
+            var x2 = identical_mul64(x, x)
+            var u = identical_mul64(_GELU_K, fma(identical_mul64(_GELU_C, x2), x, x))
+            var th = tanh64(u)
+            var left = identical_mul64(0.5, 1.0 + th)
+            var du = identical_mul64(_GELU_K, fma(_GELU_C3, x2, 1.0))
+            var right = identical_mul64(identical_mul64(identical_mul64(0.5, x), 1.0 - identical_mul64(th, th)), du)
+            return identical_mul64(g, left + right)
+        var cdf = identical_mul64(0.5, erfc64(-identical_mul64(x, _SQRT1_2)))
+        var pdf = identical_mul64(_INV_SQRT_2PI, identical_exp64(identical_mul64(-0.5, identical_mul64(x, x))))
+        return identical_mul64(g, fma(x, pdf, cdf))
+    if code == LAYER_SILU:
+        var s = 1.0 / (1.0 + identical_exp64(-x))
+        return identical_mul64(g, identical_mul64(s, fma(x, 1.0 - s, 1.0)))
+    if code == LAYER_SOFTPLUS:
+        if x > 20.0:
+            return g
+        var z = identical_exp64(x)
+        return identical_mul64(g, z / (z + 1.0))
+    if code == LAYER_LEAKY_RELU:
+        if x > 0.0:
+            return g
+        return identical_mul64(g, f)
+    if x > 0.0:
+        return g
+    return identical_mul64(g, identical_mul64(f, identical_exp64(x)))
+
+
+@always_inline
+def _act2[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](_act2_64(code, approx, rebind[Float64](x), rebind[Float64](f)))
+    else:
+        return rebind[Scalar[A]](imp_unary_value(_imp_kind(code, approx), rebind[Float32](x), rebind[Float32](f),
+                                                 Float32(0)))
+
+
+@always_inline
+def _act2_vjp[A: DType](code: Int, approx: Int, x: Scalar[A], g: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](_act2_vjp64(code, approx, rebind[Float64](x), rebind[Float64](g),
+                                             rebind[Float64](f)))
+    else:
+        return rebind[Scalar[A]](imp_unary_vjp_value(_imp_kind(code, approx), rebind[Float32](g), rebind[Float32](x),
+                                                     rebind[Float32](x), rebind[Float32](f), Float32(0)))
+
+
+@always_inline
+def _smax_ax_fwd[S: DType, A: DType](t: Int, a: WArgs):
+    """Softmax or log_softmax (i2) along an axis of width i0 and inner stride i1: ATen's x - max - log(sum exp)
+    and exp(x - max) / sum."""
+    var W = a.i0
+    var inner = a.i1
+    var o = t // inner
+    var base = o * W * inner + (t - o * inner)
+    var m = _lds[S, A](a.p0, base)
+    for j in range(1, W):
+        var v = _lds[S, A](a.p0, base + j * inner)
+        if v > m or v != v:
+            m = v
+    var s = Scalar[A](0)
+    for j in range(W):
+        s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p0, base + j * inner), m)))
+    if a.i2 != 0:
+        var ls = _log[A](s)
+        for j in range(W):
+            _sts[S, A](a.p1, base + j * inner, _sub[A](_sub[A](_lds[S, A](a.p0, base + j * inner), m), ls))
+    else:
+        for j in range(W):
+            _sts[S, A](a.p1, base + j * inner, _div[A](_exp[A](_sub[A](_lds[S, A](a.p0, base + j * inner), m)), s))
+
+
+@always_inline
+def _smax_ax_bwd[S: DType, A: DType](t: Int, a: WArgs):
+    """ATen's _log_softmax_backward_data g - exp(y) sum(g), _softmax_backward_data y (g - sum(g y))."""
+    var W = a.i0
+    var inner = a.i1
+    var o = t // inner
+    var base = o * W * inner + (t - o * inner)
+    var s = Scalar[A](0)
+    if a.i2 != 0:
+        for j in range(W):
+            s = _add[A](s, _lds[S, A](a.p1, base + j * inner))
+        for j in range(W):
+            var i = base + j * inner
+            _acc_into[S, A](a.p2, i, _sub[A](_lds[S, A](a.p1, i), _mul[A](_exp[A](_lds[S, A](a.p0, i)), s)))
+    else:
+        for j in range(W):
+            s = _fma[A](_lds[S, A](a.p1, base + j * inner), _lds[S, A](a.p0, base + j * inner), s)
+        for j in range(W):
+            var i = base + j * inner
+            _acc_into[S, A](a.p2, i, _mul[A](_lds[S, A](a.p0, i), _sub[A](_lds[S, A](a.p1, i), s)))
+
+
+@always_inline
+def _cw(wmode: Int, s: Int, d: Int, Sg: Int, Dg: Int, KK: Int, k: Int) -> Int:
+    """The weight word of (source channel s, destination channel d, tap k): mode 0 w[d][s mod Sg][k] (a
+    convolution's (out, in / groups, k) read from the input side), mode 1 w[s][d mod Dg][k] (its read from the
+    output side, and a transposed convolution's (in, out / groups, k))."""
+    if wmode == 0:
+        return (d * Sg + s % Sg) * KK + k
+    return (s * Dg + d % Dg) * KK + k
+
+
+@always_inline
+def _conv_body[S: DType, A: DType, ADJ: Bool](t: Int, a: WArgs):
+    """One destination word of a grouped 2-D cross-correlation (1-D: H = KH = SH = 1, PH = 0) in its direct form
+    (dst[b, d, y, x] = sum src[b, s, y SH - PH + ky DH, x SW - PW + kx DW] w) or its adjoint (dst[b, d, y, x] =
+    sum over the source positions whose window reads (y, x)). p0 src, p1 w, p2 bias, p3 dst; i0 Cs | Cd << 32,
+    i1 Hs | Ws << 32, i2 Hd | Wd << 32, i3 KH KW SH SW, i4 PH PW DH DW, i5 groups, i6 bias, i7 wmode | acc << 1.
+    The fold runs over (source channel, ky, kx) ascending; the bias is added last (a Linear's epilogue)."""
+    var Cs = _lo(a.i0)
+    var Cd = _hi(a.i0)
+    var Hs = _lo(a.i1)
+    var Ws = _hi(a.i1)
+    var Hd = _lo(a.i2)
+    var Wd = _hi(a.i2)
+    var KH = _q(a.i3, 0)
+    var KW = _q(a.i3, 1)
+    var SH = _q(a.i3, 2)
+    var SW = _q(a.i3, 3)
+    var PH = _q(a.i4, 0)
+    var PW = _q(a.i4, 1)
+    var DH = _q(a.i4, 2)
+    var DW = _q(a.i4, 3)
+    var G = a.i5
+    var Sg = Cs // G
+    var Dg = Cd // G
+    var wmode = a.i7 & 1
+    var xo = t % Wd
+    var r1 = t // Wd
+    var yo = r1 % Hd
+    var r2 = r1 // Hd
+    var d = r2 % Cd
+    var b = r2 // Cd
+    var g = d // Dg
+    var KK = KH * KW
+    var acc = Scalar[A](0)
+    for sl in range(Sg):
+        var s = g * Sg + sl
+        var plane = (b * Cs + s) * Hs
+        for ky in range(KH):
+            var iy: Int
+            comptime if ADJ:
+                var ny = yo + PH - ky * DH
+                if ny < 0 or ny % SH != 0:
+                    continue
+                iy = ny // SH
+            else:
+                iy = yo * SH - PH + ky * DH
+                if iy < 0:
+                    continue
+            if iy >= Hs:
+                continue
+            for kx in range(KW):
+                var ix: Int
+                comptime if ADJ:
+                    var nx = xo + PW - kx * DW
+                    if nx < 0 or nx % SW != 0:
+                        continue
+                    ix = nx // SW
+                else:
+                    ix = xo * SW - PW + kx * DW
+                    if ix < 0:
+                        continue
+                if ix >= Ws:
+                    continue
+                acc = _fma[A](_lds[S, A](a.p0, (plane + iy) * Ws + ix),
+                              _lds[S, A](a.p1, _cw(wmode, s, d, Sg, Dg, KK, ky * KW + kx)), acc)
+    if a.i6 != 0:
+        acc = _add[A](acc, _lds[S, A](a.p2, d))
+    if (a.i7 & 2) != 0:
+        _acc_into[S, A](a.p3, t, acc)
+    else:
+        _sts[S, A](a.p3, t, acc)
+
+
+@always_inline
+def _conv_dw_body[S: DType, A: DType](t: Int, a: WArgs):
+    """dw[a, b_l, ky, kx] = sum over (n, ay, ax) of A[n, a, ay, ax] B[n, b, ay SH - PH + ky DH, ax SW - PW + kx DW]
+    (A the strided, low-resolution side: a convolution's output gradient, a transposed convolution's input).
+    p0 A, p1 B, p2 dw; i0 CA | CB << 32, i1 AH | AW << 32, i2 BH | BW << 32, i3 kernel and stride, i4 padding and
+    dilation, i5 groups, i6 the batch rows."""
+    var CA = _lo(a.i0)
+    var CB = _hi(a.i0)
+    var AH = _lo(a.i1)
+    var AW = _hi(a.i1)
+    var BH = _lo(a.i2)
+    var BW = _hi(a.i2)
+    var KH = _q(a.i3, 0)
+    var KW = _q(a.i3, 1)
+    var SH = _q(a.i3, 2)
+    var SW = _q(a.i3, 3)
+    var PH = _q(a.i4, 0)
+    var PW = _q(a.i4, 1)
+    var DH = _q(a.i4, 2)
+    var DW = _q(a.i4, 3)
+    var G = a.i5
+    var CAg = CA // G
+    var CBg = CB // G
+    var KK = KH * KW
+    var k = t % KK
+    var r = t // KK
+    var bl = r % CBg
+    var ac = r // CBg
+    var bc = (ac // CAg) * CBg + bl
+    var ky = k // KW
+    var kx = k - ky * KW
+    var acc = Scalar[A](0)
+    for n in range(a.i6):
+        var pa = (n * CA + ac) * AH
+        var pb = (n * CB + bc) * BH
+        for ay in range(AH):
+            var by = ay * SH - PH + ky * DH
+            if by < 0 or by >= BH:
+                continue
+            for ax in range(AW):
+                var bx = ax * SW - PW + kx * DW
+                if bx < 0 or bx >= BW:
+                    continue
+                acc = _fma[A](_lds[S, A](a.p0, (pa + ay) * AW + ax), _lds[S, A](a.p1, (pb + by) * BW + bx), acc)
+    _sts[S, A](a.p2, t, acc)
+
+
+@always_inline
+def _chsum_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Channel t's sum over (batch row, rest): a convolution's bias gradient, batch_norm's dbeta."""
+    var C = a.i0
+    var R = a.i1
+    var acc = Scalar[A](0)
+    for n in range(a.i2):
+        var base = (n * C + t) * R
+        for r in range(R):
+            acc = _add[A](acc, _lds[S, A](a.p0, base + r))
+    _sts[S, A](a.p1, t, acc)
+
+
+@always_inline
+def _win(o: Int, In: Int, On: Int, K: Int, St: Int, P: Int, mode: Int) -> Tuple[Int, Int]:
+    """The input range [lo, hi) window o reads (padding positions included for the fixed windows; the adaptive
+    windows are PyTorch's floor(o In / On) .. ceil((o + 1) In / On))."""
+    if mode == 2:
+        return ((o * In) // On, ((o + 1) * In + On - 1) // On)
+    var lo = o * St - P
+    return (lo, lo + K)
+
+
+@always_inline
+def _pool_max_at[S: DType, A: DType](a: WArgs, plane: Int, H: Int, W: Int, y0: Int, y1: Int, x0: Int,
+                                     x1: Int) -> Tuple[Int, Scalar[A]]:
+    """The window's max and its flat position: ATen's max_pool rule `(val > maxval) || isnan(val)` in row-major order
+    (the first of equal maxima; a NaN wins, the last NaN's position; lane audit-wide: the first NaN's before)."""
+    var best = Scalar[A](0)
+    var at = -1
+    for y in range(max(y0, 0), min(y1, H)):
+        for x in range(max(x0, 0), min(x1, W)):
+            var v = _lds[S, A](a.p0, (plane + y) * W + x)
+            if at < 0 or v > best or v != v:
+                best = v
+                at = y * W + x
+    return (at, best)
+
+
+@always_inline
+def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Window t of a max (i5 0), average (1: the window's size divides, padding counted) or adaptive average (2)
+    pool. p0 x, p1 out; i1 H | W << 32, i2 OH | OW << 32, i3 KH KW SH SW, i4 PH PW. A training max pool (i6 1) also
+    keeps the window's argmax (its flat position in the plane, int32) at p2[t] for the backward (lane audit-wide: the
+    backward recomputed every window that reads an input element, KH KW loads a window, before)."""
+    var H = _lo(a.i1)
+    var W = _hi(a.i1)
+    var OH = _lo(a.i2)
+    var OW = _hi(a.i2)
+    var mode = a.i5
+    var ox = t % OW
+    var r = t // OW
+    var oy = r % OH
+    var plane = (r // OH) * H
+    var wy = _win(oy, H, OH, _q(a.i3, 0), _q(a.i3, 2), _q(a.i4, 0), mode)
+    var wx = _win(ox, W, OW, _q(a.i3, 1), _q(a.i3, 3), _q(a.i4, 1), mode)
+    if mode == 0:
+        var mx = _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])
+        _sts[S, A](a.p1, t, mx[1])
+        if a.i6 != 0:
+            a.p2.bitcast[Int32]().unsafe_store(t, Int32(mx[0]))
+        return
+    var s = Scalar[A](0)
+    for y in range(max(wy[0], 0), min(wy[1], H)):
+        for x in range(max(wx[0], 0), min(wx[1], W)):
+            s = _add[A](s, _lds[S, A](a.p0, (plane + y) * W + x))
+    var cnt = (wy[1] - wy[0]) * (wx[1] - wx[0])
+    _sts[S, A](a.p1, t, _div[A](s, Scalar[A](cnt)))
+
+
+@always_inline
+def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Input element t's gradient: the sum of the windows that read it (a max window only when t is its argmax, the
+    forward's kept word p3), each window's gradient times 1 (max) or 1 / its size. p0 x, p1 gout, p2 gin."""
+    var H = _lo(a.i1)
+    var W = _hi(a.i1)
+    var OH = _lo(a.i2)
+    var OW = _hi(a.i2)
+    var KH = _q(a.i3, 0)
+    var KW = _q(a.i3, 1)
+    var SH = _q(a.i3, 2)
+    var SW = _q(a.i3, 3)
+    var PH = _q(a.i4, 0)
+    var PW = _q(a.i4, 1)
+    var mode = a.i5
+    var ix = t % W
+    var r = t // W
+    var iy = r % H
+    var pl = r // H
+    var oplane = pl * OH
+    var acc = Scalar[A](0)
+    var oy0 = 0
+    var oy1 = OH
+    var ox0 = 0
+    var ox1 = OW
+    if mode != 2:
+        var ly = iy + PH - KH + 1
+        oy0 = 0 if ly <= 0 else (ly + SH - 1) // SH
+        oy1 = min(OH, (iy + PH) // SH + 1)
+        var lx = ix + PW - KW + 1
+        ox0 = 0 if lx <= 0 else (lx + SW - 1) // SW
+        ox1 = min(OW, (ix + PW) // SW + 1)
+    for oy in range(oy0, oy1):
+        var wy = _win(oy, H, OH, KH, SH, PH, mode)
+        if iy < wy[0] or iy >= wy[1]:
+            continue
+        for ox in range(ox0, ox1):
+            var wx = _win(ox, W, OW, KW, SW, PW, mode)
+            if ix < wx[0] or ix >= wx[1]:
+                continue
+            var g = _lds[S, A](a.p1, (oplane + oy) * OW + ox)
+            if mode == 0:
+                if _i32(a.p3, (oplane + oy) * OW + ox) == iy * W + ix:
+                    acc = _add[A](acc, g)
+            else:
+                acc = _add[A](acc, _div[A](g, Scalar[A]((wy[1] - wy[0]) * (wx[1] - wx[0]))))
+    _acc_into[S, A](a.p2, t, acc)
+
+
+@always_inline
+def _bn_stats_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Channel t of batch_norm over (Bn i2, C i0, R i1): in training the batch mean and biased variance (the
+    normalisation's), 1 / sqrt(var + eps), and PyTorch's running update r = (1 - m) r + m stat (the variance
+    unbiased, N / (N - 1)) in the model's dtype; otherwise the running statistics. p0 x, p1 mean (A), p2 rstd (A),
+    p3 running_mean, p4 running_var; f0 eps, f1 momentum; i3 train."""
+    var C = a.i0
+    var R = a.i1
+    var Bn = a.i2
+    var eps = _fw[A](a.f0)
+    if a.i3 == 0:
+        _sta[A](a.p1, t, _lds[S, A](a.p3, t))
+        _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](_lds[S, A](a.p4, t), eps))))
+        return
+    var N = Bn * R
+    var s = Scalar[A](0)
+    for n in range(Bn):
+        for r in range(R):
+            s = _add[A](s, _lds[S, A](a.p0, (n * C + t) * R + r))
+    var mean = _div[A](s, Scalar[A](N))
+    var q = Scalar[A](0)
+    for n in range(Bn):
+        for r in range(R):
+            var d = _sub[A](_lds[S, A](a.p0, (n * C + t) * R + r), mean)
+            q = _fma[A](d, d, q)
+    var var_b = _div[A](q, Scalar[A](N))
+    _sta[A](a.p1, t, mean)
+    _sta[A](a.p2, t, _div[A](Scalar[A](1), _sqrt[A](_add[A](var_b, eps))))
+    var m = _fw[A](a.f1)
+    var keep = _sub[A](Scalar[A](1), m)
+    var unbiased = _div[A](q, Scalar[A](N - 1))
+    _sts[S, A](a.p3, t, _fma[A](m, mean, _mul[A](keep, _lds[S, A](a.p3, t))))
+    _sts[S, A](a.p4, t, _fma[A](m, unbiased, _mul[A](keep, _lds[S, A](a.p4, t))))
+
+
+@always_inline
+def _bn_dparam_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Channel t: sum dy and sum dy x_hat (A, into the scratch p6 [sum dy C | sum dy x_hat C]) and the gradients
+    dbeta, dgamma (p5, p4). p0 x, p1 dy, p2 mean, p3 rstd; i0 C, i1 R, i2 Bn."""
+    var C = a.i0
+    var R = a.i1
+    var mean = _lda[A](a.p2, t)
+    var rstd = _lda[A](a.p3, t)
+    var sdy = Scalar[A](0)
+    var sdx = Scalar[A](0)
+    for n in range(a.i2):
+        for r in range(R):
+            var i = (n * C + t) * R + r
+            var dy = _lds[S, A](a.p1, i)
+            sdy = _add[A](sdy, dy)
+            sdx = _fma[A](dy, _mul[A](_sub[A](_lds[S, A](a.p0, i), mean), rstd), sdx)
+    _sta[A](a.p6, t, sdy)
+    _sta[A](a.p6, C + t, sdx)
+    _sts[S, A](a.p4, t, sdx)
+    _sts[S, A](a.p5, t, sdy)
+
+
+@always_inline
+def _bn_dx_body[S: DType, A: DType](t: Int, a: WArgs):
+    """dx = gamma rstd (dy - sum dy / N - x_hat sum(dy x_hat) / N) (ATen's batch_norm_backward in training).
+    p0 x, p1 gamma, p2 dy, p3 mean, p4 rstd, p5 gin, p6 the channel sums; i0 C, i1 R, i2 N."""
+    var C = a.i0
+    var c = (t // a.i1) % C
+    var mean = _lda[A](a.p3, c)
+    var rstd = _lda[A](a.p4, c)
+    var nn = Scalar[A](a.i2)
+    var xh = _mul[A](_sub[A](_lds[S, A](a.p0, t), mean), rstd)
+    var mdy = _div[A](_lda[A](a.p6, c), nn)
+    var mdx = _div[A](_lda[A](a.p6, C + c), nn)
+    var inner = _sub[A](_sub[A](_lds[S, A](a.p2, t), mdy), _mul[A](xh, mdx))
+    _acc_into[S, A](a.p5, t, _mul[A](_mul[A](_lds[S, A](a.p1, c), rstd), inner))
+
+
+@always_inline
+def _rnn_gates(cell: Int) -> Int:
+    if cell == BLOCK_CELL_LSTM:
+        return 4
+    if cell == BLOCK_CELL_GRU:
+        return 3
+    return 1
+
+
+@always_inline
+def _rnn_gt(cell: Int, H: Int) -> Int:
+    """The words a step keeps a (b, t) row: the activated gates, and for a GRU also its W_hn h + b_hn."""
+    if cell == BLOCK_CELL_GRU:
+        return 4 * H
+    return _rnn_gates(cell) * H
+
+
+@always_inline
+def _rnn_step_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Hidden unit j of batch row b at time s (i1) from the state at time sp (i2; -1 the zero state), PyTorch's
+    cells: rnn tanh(xg + W_hh h + b_hh); lstm i, f, g, o = sig, sig, tanh, sig of xg + hg, c = f c' + i g, h = o
+    tanh(c); gru r, z = sig(xr + hr), sig(xz + hz), n = tanh(xn + r (W_hn h + b_hn)), h = n + z (h' - n). A padded
+    step (s at or past the row's length) carries the state. p0 xg (B, T, G H), p1 w_hh (G H, H), p2 b_hh, p3 hs, p4
+    cs, p5 gt, p6 hp (the previous state a step); i0 H | T << 32, i3 cell, i5 the lengths address."""
+    var H = _lo(a.i0)
+    var T = _hi(a.i0)
+    var s = a.i1
+    var sp = a.i2
+    var cell = a.i3
+    var G = _rnn_gates(cell)
+    var GH = G * H
+    var GT = _rnn_gt(cell, H)
+    var b = t // H
+    var j = t - b * H
+    var row = b * T + s
+    var prow = b * T + sp
+    var hpj = Scalar[A](0)
+    var cpj = Scalar[A](0)
+    if sp >= 0:
+        hpj = _lds[S, A](a.p3, prow * H + j)
+        if cell == BLOCK_CELL_LSTM:
+            cpj = _lds[S, A](a.p4, prow * H + j)
+    _sts[S, A](a.p6, row * H + j, hpj)
+    if s >= _len_at(a.i5, b):
+        _sts[S, A](a.p3, row * H + j, hpj)
+        if cell == BLOCK_CELL_LSTM:
+            _sts[S, A](a.p4, row * H + j, cpj)
+        for g in range(GT // H):
+            _sts[S, A](a.p5, row * GT + g * H + j, Scalar[A](0))
+        return
+    var pre0 = Scalar[A](0)
+    var pre1 = Scalar[A](0)
+    var pre2 = Scalar[A](0)
+    var pre3 = Scalar[A](0)
+    var hgn = Scalar[A](0)
+    for g in range(G):
+        var o = g * H + j
+        var acc = Scalar[A](0)
+        if sp >= 0:
+            for k in range(H):
+                acc = _fma[A](_lds[S, A](a.p1, o * H + k), _lds[S, A](a.p3, prow * H + k), acc)
+        var hg = _rnd[S, A](_add[A](acc, _lds[S, A](a.p2, o)))
+        var xg = _lds[S, A](a.p0, row * GH + o)
+        var v = _add[A](xg, hg)
+        if cell == BLOCK_CELL_GRU and g == 2:
+            hgn = hg
+            v = xg
+        if g == 0:
+            pre0 = v
+        elif g == 1:
+            pre1 = v
+        elif g == 2:
+            pre2 = v
+        else:
+            pre3 = v
+    if cell == BLOCK_CELL_LSTM:
+        var ig = _sigmoid[A](pre0)
+        var fg = _sigmoid[A](pre1)
+        var gg = _tanh[A](pre2)
+        var og = _sigmoid[A](pre3)
+        var c = _fma[A](fg, cpj, _mul[A](ig, gg))
+        _sts[S, A](a.p5, row * GT + j, ig)
+        _sts[S, A](a.p5, row * GT + H + j, fg)
+        _sts[S, A](a.p5, row * GT + 2 * H + j, gg)
+        _sts[S, A](a.p5, row * GT + 3 * H + j, og)
+        _sts[S, A](a.p4, row * H + j, c)
+        _sts[S, A](a.p3, row * H + j, _mul[A](og, _tanh[A](_rnd[S, A](c))))
+    elif cell == BLOCK_CELL_GRU:
+        var rg = _sigmoid[A](pre0)
+        var zg = _sigmoid[A](pre1)
+        var ng = _tanh[A](_fma[A](rg, hgn, pre2))
+        _sts[S, A](a.p5, row * GT + j, rg)
+        _sts[S, A](a.p5, row * GT + H + j, zg)
+        _sts[S, A](a.p5, row * GT + 2 * H + j, ng)
+        _sts[S, A](a.p5, row * GT + 3 * H + j, hgn)
+        _sts[S, A](a.p3, row * H + j, _fma[A](zg, _sub[A](hpj, ng), ng))
+    else:
+        var h = _tanh[A](pre0)
+        _sts[S, A](a.p5, row * GT + j, h)
+        _sts[S, A](a.p3, row * H + j, h)
+
+
+@always_inline
+def _rnn_bstep_body[S: DType, A: DType](t: Int, a: WArgs):
+    """The step's VJP at (b, j), time s (i1), the next walked time sn (i2; -1: s was walked last), the previous
+    sp (i6): dh = the output's gradient + W_hh^T dhg(sn) (+ z(sn) dh(sn) for a GRU; a padded next step passes dh
+    and dc through); then the cell's gate gradients dxg (the input side) and dhg (the hidden side: a GRU's n gate
+    takes r dxn), dh and dc kept for the step before. p0 gy, p1 w_hh, p2 gt, p3 cs, p4 hp, p5 dxg, p6 dhg, p7 dht
+    (A); f0 dct's address (A); i0 H | T << 32, i3 cell, i4 the final step's time (-1: every step is an output),
+    i5 the lengths address."""
+    var H = _lo(a.i0)
+    var T = _hi(a.i0)
+    var s = a.i1
+    var sn = a.i2
+    var cell = a.i3
+    var G = _rnn_gates(cell)
+    var GH = G * H
+    var GT = _rnn_gt(cell, H)
+    var dct = _bp(Int(a.f0))
+    var b = t // H
+    var j = t - b * H
+    var row = b * T + s
+    var L = _len_at(a.i5, b)
+    var dh = Scalar[A](0)
+    if a.i4 < 0:
+        dh = _lds[S, A](a.p0, row * H + j)
+    elif s == a.i4:
+        dh = _lds[S, A](a.p0, b * H + j)
+    var dcin = Scalar[A](0)
+    if sn >= 0:
+        var rown = b * T + sn
+        if sn < L:
+            var acc = Scalar[A](0)
+            for o in range(GH):
+                acc = _fma[A](_lds[S, A](a.p6, rown * GH + o), _lds[S, A](a.p1, o * H + j), acc)
+            dh = _add[A](dh, acc)
+            if cell == BLOCK_CELL_GRU:
+                dh = _fma[A](_lda[A](a.p7, rown * H + j), _lds[S, A](a.p2, rown * GT + H + j), dh)
+            if cell == BLOCK_CELL_LSTM:
+                dcin = _mul[A](_lda[A](dct, rown * H + j), _lds[S, A](a.p2, rown * GT + H + j))
+        else:
+            dh = _add[A](dh, _lda[A](a.p7, rown * H + j))
+            if cell == BLOCK_CELL_LSTM:
+                dcin = _lda[A](dct, rown * H + j)
+    if s >= L:
+        _sta[A](a.p7, row * H + j, dh)
+        _sta[A](dct, row * H + j, dcin)
+        for g in range(G):
+            _sts[S, A](a.p5, row * GH + g * H + j, Scalar[A](0))
+            _sts[S, A](a.p6, row * GH + g * H + j, Scalar[A](0))
+        return
+    var one = Scalar[A](1)
+    if cell == BLOCK_CELL_LSTM:
+        var ig = _lds[S, A](a.p2, row * GT + j)
+        var fg = _lds[S, A](a.p2, row * GT + H + j)
+        var gg = _lds[S, A](a.p2, row * GT + 2 * H + j)
+        var og = _lds[S, A](a.p2, row * GT + 3 * H + j)
+        var tc = _tanh[A](_lds[S, A](a.p3, row * H + j))
+        var sp = a.i6
+        var cp = Scalar[A](0)
+        if sp >= 0 and sp < T:
+            cp = _lds[S, A](a.p3, (b * T + sp) * H + j)
+        var dc = _add[A](dcin, _mul[A](_mul[A](dh, og), _sub[A](one, _mul[A](tc, tc))))
+        _sta[A](dct, row * H + j, dc)
+        var di = _mul[A](_mul[A](dc, gg), _mul[A](ig, _sub[A](one, ig)))
+        var df = _mul[A](_mul[A](dc, cp), _mul[A](fg, _sub[A](one, fg)))
+        var dg = _mul[A](_mul[A](dc, ig), _sub[A](one, _mul[A](gg, gg)))
+        var do_ = _mul[A](_mul[A](dh, tc), _mul[A](og, _sub[A](one, og)))
+        _sts[S, A](a.p5, row * GH + j, di)
+        _sts[S, A](a.p5, row * GH + H + j, df)
+        _sts[S, A](a.p5, row * GH + 2 * H + j, dg)
+        _sts[S, A](a.p5, row * GH + 3 * H + j, do_)
+    elif cell == BLOCK_CELL_GRU:
+        var rg = _lds[S, A](a.p2, row * GT + j)
+        var zg = _lds[S, A](a.p2, row * GT + H + j)
+        var ng = _lds[S, A](a.p2, row * GT + 2 * H + j)
+        var hn = _lds[S, A](a.p2, row * GT + 3 * H + j)
+        var hp = _lds[S, A](a.p4, row * H + j)
+        var dn = _mul[A](dh, _sub[A](one, zg))
+        var dz = _mul[A](dh, _sub[A](hp, ng))
+        var dxn = _mul[A](dn, _sub[A](one, _mul[A](ng, ng)))
+        var dxr = _mul[A](_mul[A](dxn, hn), _mul[A](rg, _sub[A](one, rg)))
+        var dxz = _mul[A](dz, _mul[A](zg, _sub[A](one, zg)))
+        _sts[S, A](a.p5, row * GH + j, dxr)
+        _sts[S, A](a.p5, row * GH + H + j, dxz)
+        _sts[S, A](a.p5, row * GH + 2 * H + j, dxn)
+        _sts[S, A](a.p6, row * GH + j, dxr)
+        _sts[S, A](a.p6, row * GH + H + j, dxz)
+        _sts[S, A](a.p6, row * GH + 2 * H + j, _mul[A](dxn, rg))
+    else:
+        var h = _lds[S, A](a.p2, row * GT + j)
+        _sts[S, A](a.p5, row * GH + j, _mul[A](dh, _sub[A](one, _mul[A](h, h))))
+    _sta[A](a.p7, row * H + j, dh)
+
+
+@always_inline
+def _keep_at(e: Int, mask: Int, seed: Int64, thr: Int) -> Bool:
+    """A dropout keep decision (`_keep`'s Philox word) of element e under mask id `mask`."""
+    var key = SIMD[DType.uint32, 2](UInt32(Int(seed) & 0xFFFFFFFF), UInt32((Int(seed) >> 32) & 0xFFFFFFFF))
+    var ctr = SIMD[DType.uint32, 4](UInt32(e & 0xFFFFFFFF), UInt32(mask & 0xFFFFFFFF), _DROP_STREAM,
+                                    UInt32((mask >> 32) & 0xFFFFFFFF))
+    return Int(philox4x32_10(ctr, key)[0]) >= thr
+
+
+@always_inline
+def _att_probs_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Row (b, h, i) of PyTorch's MultiheadAttention weights: q scaled by 1 / sqrt(head_dim) (a tensor of the
+    storage type), the scores q . k (rounded to it), the causal (j > i) and key padding (j >= length) masks, the
+    softmax, then the dropout of the weights (p2 the weights, p3 the dropped weights; a row with every key masked is
+    NaN, as PyTorch's). p0 q buffer, p1 k / v buffer; i0 T | S << 32, i1 heads | head_dim << 32, i2 the q and k / v
+    row strides, i3 k and v column offsets, i4 flags, i5 lengths address, i6 mask id, i7 threshold; f0 scale, f1
+    the dropout scale (A words), f2 the seed."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var qs = _lo(a.i2)
+    var ks = _hi(a.i2)
+    var koff = _lo(a.i3)
+    var i = t % T
+    var bh = t // T
+    var h = bh % Hn
+    var b = bh // Hn
+    var scale = _fw[A](a.f0)
+    var jmax = Sk
+    if (a.i4 & NN_MHA_CAUSAL) != 0:
+        jmax = min(jmax, i + 1)
+    if (a.i4 & NN_MHA_KEY_PADDING) != 0:
+        jmax = min(jmax, _len_at(a.i5, b))
+    var base = t * Sk
+    var qrow = (b * T + i) * qs + h * hd
+    if jmax <= 0:
+        for j in range(Sk):
+            _sts[S, A](a.p2, base + j, Scalar[A](0) / Scalar[A](0))
+            _sts[S, A](a.p3, base + j, Scalar[A](0) / Scalar[A](0))
+        return
+    var m = Scalar[A](0)
+    for j in range(jmax):
+        var krow = (b * Sk + j) * ks + koff + h * hd
+        var acc = Scalar[A](0)
+        for d in range(hd):
+            acc = _fma[A](_rnd[S, A](_mul[A](_lds[S, A](a.p0, qrow + d), scale)), _lds[S, A](a.p1, krow + d), acc)
+        var sc = _rnd[S, A](acc)
+        _sts[S, A](a.p2, base + j, sc)
+        if j == 0 or sc > m or sc != sc:
+            m = sc
+    var s = Scalar[A](0)
+    for j in range(jmax):
+        s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p2, base + j), m)))
+    var drop = (a.i4 & 8) != 0
+    var dsc = _fw[A](a.f1)
+    for j in range(Sk):
+        var p = Scalar[A](0)
+        if j < jmax:
+            p = _div[A](_exp[A](_sub[A](_lds[S, A](a.p2, base + j), m)), s)
+        _sts[S, A](a.p2, base + j, p)
+        if drop:
+            var pd = Scalar[A](0)
+            if _keep_at(base + j, a.i6, a.f2, a.i7):
+                pd = _mul[A](_rnd[S, A](p), dsc)
+            _sts[S, A](a.p3, base + j, pd)
+
+
+@always_inline
+def _att_ctx_body[S: DType, A: DType](t: Int, a: WArgs):
+    """ctx[b, i, h hd + d] = sum_j probs_drop[b, h, i, j] v[b, j, h hd + d]. p0 the weights, p1 k / v, p2 ctx."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var ks = _hi(a.i2)
+    var voff = _hi(a.i3)
+    var E = Hn * hd
+    var c = t % E
+    var bi = t // E
+    var i = bi % T
+    var b = bi // T
+    var h = c // hd
+    var base = ((b * Hn + h) * T + i) * Sk
+    var acc = Scalar[A](0)
+    for j in range(Sk):
+        acc = _fma[A](_lds[S, A](a.p0, base + j), _lds[S, A](a.p1, (b * Sk + j) * ks + voff + c), acc)
+    _sts[S, A](a.p2, t, acc)
+
+
+@always_inline
+def _att_dp_body[S: DType, A: DType](t: Int, a: WArgs):
+    """(b, h, i, j): the weights' gradient dctx . v, through the dropout's mask and scale. p0 dctx, p1 k / v,
+    p2 out."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var ks = _hi(a.i2)
+    var voff = _hi(a.i3)
+    var E = Hn * hd
+    var j = t % Sk
+    var r = t // Sk
+    var i = r % T
+    var bh = r // T
+    var h = bh % Hn
+    var b = bh // Hn
+    var acc = Scalar[A](0)
+    var crow = (b * T + i) * E + h * hd
+    var vrow = (b * Sk + j) * ks + voff + h * hd
+    for d in range(hd):
+        acc = _fma[A](_lds[S, A](a.p0, crow + d), _lds[S, A](a.p1, vrow + d), acc)
+    var dp = _rnd[S, A](acc)
+    if (a.i4 & 8) != 0:
+        if _keep_at(t, a.i6, a.f2, a.i7):
+            dp = _mul[A](dp, _fw[A](a.f1))
+        else:
+            dp = Scalar[A](0)
+    _sts[S, A](a.p2, t, dp)
+
+
+@always_inline
+def _att_ds_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Row (b, h, i): the softmax's VJP p (dp - sum p dp), in place over dp (p2). p0 the weights."""
+    var Sk = _hi(a.i0)
+    var base = t * Sk
+    var s = Scalar[A](0)
+    for j in range(Sk):
+        s = _fma[A](_lds[S, A](a.p0, base + j), _lds[S, A](a.p2, base + j), s)
+    for j in range(Sk):
+        var p = _lds[S, A](a.p0, base + j)
+        _sts[S, A](a.p2, base + j, _mul[A](p, _sub[A](_lds[S, A](a.p2, base + j), s)))
+
+
+@always_inline
+def _att_dq_body[S: DType, A: DType](t: Int, a: WArgs):
+    """(b, i, h, d): dq = (sum_j ds k) scale into the q gradient (row stride qs, offset 0). p0 ds, p1 k / v,
+    p2 dq."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var qs = _lo(a.i2)
+    var ks = _hi(a.i2)
+    var koff = _lo(a.i3)
+    var E = Hn * hd
+    var c = t % E
+    var bi = t // E
+    var i = bi % T
+    var b = bi // T
+    var h = c // hd
+    var base = ((b * Hn + h) * T + i) * Sk
+    var acc = Scalar[A](0)
+    for j in range(Sk):
+        acc = _fma[A](_lds[S, A](a.p0, base + j), _lds[S, A](a.p1, (b * Sk + j) * ks + koff + c), acc)
+    _sts[S, A](a.p2, bi * qs + c, _mul[A](_rnd[S, A](acc), _fw[A](a.f0)))
+
+
+@always_inline
+def _att_dkv_body[S: DType, A: DType](t: Int, a: WArgs):
+    """(b, j, h, d): dk = sum_i ds (q scale), dv = sum_i probs_drop dctx, into the k / v gradient (the k / v
+    buffer's strides). p0 ds, p1 q, p2 the dropped weights, p3 dctx, p4 dkv."""
+    var T = _lo(a.i0)
+    var Sk = _hi(a.i0)
+    var Hn = _lo(a.i1)
+    var hd = _hi(a.i1)
+    var qs = _lo(a.i2)
+    var ks = _hi(a.i2)
+    var koff = _lo(a.i3)
+    var voff = _hi(a.i3)
+    var E = Hn * hd
+    var scale = _fw[A](a.f0)
+    var c = t % E
+    var bj = t // E
+    var j = bj % Sk
+    var b = bj // Sk
+    var h = c // hd
+    var dk = Scalar[A](0)
+    var dv = Scalar[A](0)
+    for i in range(T):
+        var w = ((b * Hn + h) * T + i) * Sk + j
+        dk = _fma[A](_lds[S, A](a.p0, w), _rnd[S, A](_mul[A](_lds[S, A](a.p1, (b * T + i) * qs + c), scale)), dk)
+        dv = _fma[A](_lds[S, A](a.p2, w), _lds[S, A](a.p3, (b * T + i) * E + c), dv)
+    _sts[S, A](a.p4, bj * ks + koff + c, dk)
+    _sts[S, A](a.p4, bj * ks + voff + c, dv)
+
+
+@always_inline
+def _concat_body[S: DType, A: DType](t: Int, a: WArgs):
+    """out[t] of sources p0..p5 joined on one axis: widths i0..i5 (0: unused), the joined width i6, the inner
+    stride i7."""
+    var Wt = a.i6
+    var inner = a.i7
+    var r = t // inner
+    var pos = r % Wt
+    var outer = r // Wt
+    var rest = t - r * inner
+    var start = 0
+    var w = a.i0
+    var src = a.p0
+    if pos >= a.i0:
+        start = a.i0
+        w = a.i1
+        src = a.p1
+        if pos >= start + a.i1:
+            start += a.i1
+            w = a.i2
+            src = a.p2
+            if pos >= start + a.i2:
+                start += a.i2
+                w = a.i3
+                src = a.p3
+                if pos >= start + a.i3:
+                    start += a.i3
+                    w = a.i4
+                    src = a.p4
+                    if pos >= start + a.i4:
+                        start += a.i4
+                        w = a.i5
+                        src = a.p5
+    a.p6.bitcast[Scalar[S]]().unsafe_store(t, src.bitcast[Scalar[S]]().unsafe_load((outer * w + pos - start) * inner
+                                                                                    + rest))
+
+
+#: the Sequential loss codes the wide model trains beyond mse, cross_entropy and l1 (autograd/model.mojo LOSS_*)
+comptime WIDE_LOSS_BCE_LOGITS = 2
+comptime WIDE_LOSS_HUBER = 3
+comptime WIDE_LOSS_SMOOTH_L1 = 6
+comptime WIDE_LOSS_NLL = 7
+comptime WIDE_LOSS_KL_DIV = 8
+comptime WIDE_LOSS_BCE = 12
+comptime WIDE_LOSS_POISSON = 13
+comptime WIDE_LOSS_SOFT_MARGIN = 14
+comptime WIDE_LOSS_MULTILABEL = 15
+comptime WIDE_LOSS_HINGE = 16
+
+
+@always_inline
+def _log1p[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime if A == DType.float64:
+        return rebind[Scalar[A]](log1p64(rebind[Float64](x)))
+    else:
+        return rebind[Scalar[A]](ftz(identical_log1p(rebind[Float32](x))))
+
+
+@always_inline
+def _abs[A: DType](x: Scalar[A]) -> Scalar[A]:
+    return x if x >= Scalar[A](0) else -x
+
+
+@always_inline
+def _sgn[A: DType](x: Scalar[A]) -> Scalar[A]:
+    if x > Scalar[A](0):
+        return Scalar[A](1)
+    if x < Scalar[A](0):
+        return Scalar[A](-1)
+    return Scalar[A](0)
+
+
+@always_inline
+def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k: Scalar[A]) -> Tuple[Scalar[A], Scalar[A]]:
+    """(the element's loss term, its derivative in p), PyTorch's definitions: huber (delta k), smooth_l1 (beta k),
+    bce_with_logits (pos_weight k; multilabel_soft_margin is its k = 1 body), kl_div (log_target False), bce on
+    probabilities (logs clamped at -100, the derivative's denominator at 1e-12), poisson_nll (variant 0 log_input,
+    1 not, 2 log_input and full, 3 full; eps 1e-8), soft_margin, hinge_embedding (margin k)."""
+    var one = Scalar[A](1)
+    var zero = Scalar[A](0)
+    var half = Scalar[A](0.5)
+    if kind == WIDE_LOSS_HUBER or kind == WIDE_LOSS_SMOOTH_L1:
+        var d = _sub[A](p, y)
+        var ad = _abs[A](d)
+        if kind == WIDE_LOSS_HUBER:
+            # ATen's huber_loss: |d| < delta takes the square (lane audit-wide: `<=` before; the two forms meet at
+            # |d| = delta in exact arithmetic, not always in its rounding); its backward is d up to |d| = delta
+            if ad < k:
+                return (_mul[A](half, _mul[A](d, d)), d)
+            return (_mul[A](k, _sub[A](ad, _mul[A](half, k))), _mul[A](k, _sgn[A](d)))
+        if k == zero:
+            return (ad, _sgn[A](d))
+        if ad < k:
+            return (_div[A](_mul[A](half, _mul[A](d, d)), k), _div[A](d, k))
+        return (_sub[A](ad, _mul[A](half, k)), _sgn[A](d))
+    if kind == WIDE_LOSS_BCE_LOGITS or kind == WIDE_LOSS_MULTILABEL:
+        var w = _fma[A](_sub[A](k, one), y, one)  # 1 + (pos_weight - 1) y
+        var mx = -p if p < zero else zero
+        var sp = _add[A](_log1p[A](_exp[A](-_abs[A](p))), mx)
+        var term = _fma[A](_sub[A](one, y), p, _mul[A](w, sp))
+        return (term, _sub[A](_mul[A](_sigmoid[A](p), w), _mul[A](k, y)))
+    if kind == WIDE_LOSS_KL_DIV:
+        var term = zero
+        if y > zero:
+            term = _mul[A](y, _sub[A](_log[A](y), p))
+        return (term, -y)
+    if kind == WIDE_LOSS_BCE:
+        var lp = _log[A](p)
+        var lq = _log[A](_sub[A](one, p))
+        var log_cap = Scalar[A](-100)
+        if lp < log_cap:
+            lp = log_cap
+        if lq < log_cap:
+            lq = log_cap
+        var term = -_fma[A](y, lp, _mul[A](_sub[A](one, y), lq))
+        var den = _mul[A](_sub[A](one, p), p)
+        var lo = Scalar[A](1.0e-12)
+        if den < lo:
+            den = lo
+        return (term, _div[A](_sub[A](p, y), den))
+    if kind == WIDE_LOSS_POISSON:
+        var term: Scalar[A]
+        var dp: Scalar[A]
+        if variant == 0 or variant == 2:
+            var e = _exp[A](p)
+            term = _sub[A](e, _mul[A](y, p))
+            dp = _sub[A](e, y)
+        else:
+            var pe = _add[A](p, Scalar[A](1.0e-8))
+            term = _sub[A](p, _mul[A](y, _log[A](pe)))
+            dp = _sub[A](one, _div[A](y, pe))
+        if (variant == 2 or variant == 3) and y > one:
+            var tau = Scalar[A](6.283185307179586)
+            var st = _sub[A](_mul[A](y, _log[A](y)), y)
+            term = _add[A](term, _add[A](st, _mul[A](half, _log[A](_mul[A](tau, y)))))
+        return (term, dp)
+    if kind == WIDE_LOSS_SOFT_MARGIN:
+        var z = -_mul[A](y, p)
+        return (_log1p[A](_exp[A](z)), -_mul[A](y, _sigmoid[A](z)))
+    # hinge_embedding: x where y != -1, plus max(0, margin - x) where y != 1
+    var term = zero
+    var dp = zero
+    if y != -one:
+        term = p
+        dp = one
+    if y != one:
+        var mm = _sub[A](k, p)
+        if mm > zero:
+            term = _add[A](term, mm)
+            dp = _sub[A](dp, one)
+    return (term, dp)
+
+
+@always_inline
+def _loss2_body[S: DType, A: DType](t: Int, a: WArgs):
+    """Row t's sum of loss terms (A p2[t]) and its gradient (p3 = the term's derivative times the norm f0). p0 the
+    output, p1 the targets (int32 class codes for nll, else dense of the storage type); i0 O, i1 the loss code,
+    i2 the poisson variant; f1 the loss scalar. nll: -x[c] (a NaN class word cannot occur: codes are labels)."""
+    var O = a.i0
+    var norm = _fw[A](a.f0)
+    var k = _fw[A](a.f1)
+    var acc = Scalar[A](0)
+    if a.i1 == WIDE_LOSS_NLL:
+        var c = _i32(a.p1, t)
+        for j in range(O):
+            var g = Scalar[A](0)
+            if j == c:
+                acc = -_lds[S, A](a.p0, t * O + j)
+                g = -norm
+            _sts[S, A](a.p3, t * O + j, g)
+        _sta[A](a.p2, t, acc)
+        return
+    for j in range(O):
+        var i = t * O + j
+        # i3: the targets are the class codes of a bce_with_logits classifier (one logit, the code 0 / 1 its target)
+        var y = Scalar[A](_i32(a.p1, t)) if a.i3 != 0 else _lds[S, A](a.p1, i)
+        var r = _loss2_term[A](a.i1, a.i2, _lds[S, A](a.p0, i), y, k)
+        acc = _add[A](acc, r[0])
+        _sts[S, A](a.p3, i, _mul[A](r[1], norm))
+    _sta[A](a.p2, t, acc)
+
+
+@always_inline
+def _opt2_body[S: DType, A: DType](t: Int, a: WArgs):
+    """One parameter's step of the remaining optimizers, torch.optim's single-tensor formulas, each tensor op rounded
+    to the storage type. p0 params, p1 grads, p2 / p3 / p4 the buffers; i0 kind (sequence/ops.mojo OPT_*: 3 rmsprop,
+    4 adagrad, 7 lion, 8 adamax, 9 nadam; 12 radam, 13 adadelta), i1 flags (rmsprop centered, nadam / radam
+    decoupled weight decay); f0 lr (nadam / radam: 1 - lr wd), f1 momentum or beta1 (adagrad lr_decay unused here),
+    f2 alpha / beta2 / rho, f3 eps, f4 weight_decay, f5 .. f7 the step's host scalars (the caller's notes).
+      rmsprop  p2 momentum buffer (centered: the gradient average, its momentum in p4), p3 square_avg
+      adagrad  p3 the sum of squares; f5 lr / (1 + (t - 1) lr_decay)
+      adamax   p2 exp_avg, p3 exp_inf; f5 lr / (1 - beta1^t)
+      nadam    p2, p3 the moments; f5 -lr (1 - mu_t) / (1 - prod mu), f6 -lr mu_t+1 / (1 - prod mu mu_t+1), f7 1 - beta2^t
+      radam    p2, p3 the moments; f5 its step size A, f6 1 when rectified (autograd/nn_optim.mojo nn_radam_scalars)
+      adadelta p2 acc_delta, p3 square_avg
+      lion     p2 exp_avg; f1 beta1, f2 beta2"""
+    var kind = a.i0
+    var one = Scalar[A](1)
+    var p = _lds[S, A](a.p0, t)
+    var g = _lds[S, A](a.p1, t)
+    var wd = _fw[A](a.f4)
+    var eps = _fw[A](a.f3)
+    var decoupled = (a.i1 & 1) != 0 and (kind == 9 or kind == 12)
+    if kind == 7:
+        var lr = _fw[A](a.f0)
+        if wd != Scalar[A](0):
+            p = _rnd[S, A](_mul[A](p, _sub[A](one, _mul[A](lr, wd))))
+        var m = _lds[S, A](a.p2, t)
+        var u = _sgn[A](_rnd[S, A](_lerp[A](m, g, _sub[A](one, _fw[A](a.f1)))))
+        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](lr, u)))
+        _sts[S, A](a.p2, t, _lerp[A](m, g, _sub[A](one, _fw[A](a.f2))))
+        return
+    if decoupled:
+        if wd != Scalar[A](0):
+            p = _rnd[S, A](_mul[A](p, _fw[A](a.f0)))
+    elif wd != Scalar[A](0):
+        g = _rnd[S, A](_fma[A](p, wd, g))
+    if kind == 3:
+        var alpha = _fw[A](a.f2)
+        var centered = (a.i1 & 1) != 0
+        var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), alpha))
+        v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, alpha), g), g)))
+        _sts[S, A](a.p3, t, v)
+        var avg: Scalar[A]
+        if centered:
+            var ga = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](one, alpha)))
+            _sts[S, A](a.p2, t, ga)
+            avg = _rnd[S, A](_sqrt[A](_rnd[S, A](_sub[A](v, _mul[A](ga, ga)))))
+        else:
+            avg = _rnd[S, A](_sqrt[A](v))
+        avg = _rnd[S, A](_add[A](avg, eps))
+        var mom = _fw[A](a.f1)
+        var lr = _fw[A](a.f0)
+        if mom > Scalar[A](0):
+            var mb = a.p4 if centered else a.p2
+            var buf = _rnd[S, A](_add[A](_rnd[S, A](_mul[A](_lds[S, A](mb, t), mom)), _div[A](g, avg)))
+            _sts[S, A](mb, t, buf)
+            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, buf)))
+        else:
+            _sts[S, A](a.p0, t, _add[A](p, _mul[A](-lr, _div[A](g, avg))))
+        return
+    if kind == 4:
+        var v = _rnd[S, A](_add[A](_lds[S, A](a.p3, t), _mul[A](g, g)))
+        _sts[S, A](a.p3, t, v)
+        var std = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](v)), eps))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](g, std))))
+        return
+    var b1 = _fw[A](a.f1)
+    var b2 = _fw[A](a.f2)
+    if kind == 13:
+        # adadelta: rho is f2
+        var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
+        v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, b2), g), g)))
+        _sts[S, A](a.p3, t, v)
+        var std = _rnd[S, A](_sqrt[A](_rnd[S, A](_add[A](v, eps))))
+        var acc = _lds[S, A](a.p2, t)
+        var delta = _rnd[S, A](_sqrt[A](_rnd[S, A](_add[A](acc, eps))))
+        delta = _rnd[S, A](_mul[A](_rnd[S, A](_div[A](delta, std)), g))
+        acc = _rnd[S, A](_mul[A](acc, b2))
+        acc = _rnd[S, A](_add[A](acc, _mul[A](_mul[A](_sub[A](one, b2), delta), delta)))
+        _sts[S, A](a.p2, t, acc)
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f0), delta)))
+        return
+    var m = _rnd[S, A](_lerp[A](_lds[S, A](a.p2, t), g, _sub[A](one, b1)))
+    _sts[S, A](a.p2, t, m)
+    if kind == 8:
+        var ei = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
+        var ag = _rnd[S, A](_add[A](_abs[A](g), eps))
+        if ag > ei or ag != ag:
+            ei = ag
+        _sts[S, A](a.p3, t, ei)
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](-_fw[A](a.f5), _div[A](m, ei))))
+        return
+    var v = _rnd[S, A](_mul[A](_lds[S, A](a.p3, t), b2))
+    v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](one, b2), g), g)))
+    _sts[S, A](a.p3, t, v)
+    if kind == 9:
+        var denom = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](_rnd[S, A](_div[A](v, _fw[A](a.f7))))), eps))
+        p = _rnd[S, A](_add[A](p, _mul[A](_fw[A](a.f5), _div[A](g, denom))))
+        _sts[S, A](a.p0, t, _add[A](p, _mul[A](_fw[A](a.f6), _div[A](m, denom))))
+        return
+    # radam
+    if a.f6 != 0:
+        var den = _rnd[S, A](_add[A](_rnd[S, A](_sqrt[A](v)), eps))
+        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), _div[A](m, den))))
+    else:
+        _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), m)))
+
+
+@always_inline
+def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
+    """Element t of operation OP (the W_* notes above), the one body of both columns."""
+    comptime if OP == W_FILL:
+        _sts[S, A](a.p0, t, _fw[A](a.f0))
+    elif OP == W_FILL_A:
+        _sta[A](a.p0, t, _fw[A](a.f0))
+    elif OP == W_FILL32:
+        a.p0.bitcast[Float32]().unsafe_store(t, bitcast[DType.float32](UInt32(a.i0 & 0xFFFFFFFF)))
+    elif OP == W_CAST_IN:
+        var r = t // a.i2
+        var c = t - r * a.i2
+        var off = a.i3 + r * a.i4 + c * a.i5
+        var bits = UInt64(0)
+        for b in range(a.i1):
+            bits = bits | (UInt64(a.p0.unsafe_load(off + b)) << UInt64(8 * b))
+        _sts[S, A](a.p1, t, _raw[A](bits, a.i0, a.i1))
+    elif OP == W_INIT32:
+        var g = Args()
+        g.p0 = FP(unsafe_from_address=Int(a.p0))
+        g.i2 = a.i0
+        g.i3 = a.i1
+        g.i4 = a.i2
+        g.i5 = a.i3
+        g.i6 = a.i4
+        g.f0 = bitcast[DType.float32](UInt32(a.i5 & 0xFFFFFFFF))
+        op_agm_init_uniform(t, g)
+    elif OP == W_WIDEN32:
+        a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Float32]().unsafe_load(t).cast[S]())
+    elif OP == W_PERM:
+        _perm_body(t, a)
+    elif OP == W_IOTA:
+        a.p0.bitcast[Int32]().unsafe_store(t, Int32(t))
+    elif OP == W_GATHER:
+        var cols = a.i0
+        var r = t // cols
+        var c = t - r * cols
+        var row = Int(a.p1.bitcast[Int32]().unsafe_load(a.i1 + r))
+        a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load(row * cols + c))
+    elif OP == W_GATHER_I32:
+        var row = Int(a.p1.bitcast[Int32]().unsafe_load(a.i1 + t))
+        a.p2.bitcast[Int32]().unsafe_store(t, a.p0.bitcast[Int32]().unsafe_load(row))
+    elif OP == W_COPY:
+        a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load(t))
+    elif OP == W_LINEAR_FWD:
+        var K = a.i0
+        var O = a.i1
+        var r = t // O
+        var o = t - r * O
+        var acc = Scalar[A](0)
+        for k in range(K):
+            acc = _fma[A](_lds[S, A](a.p0, r * K + k), _lds[S, A](a.p1, k * O + o), acc)
+        if a.i2 != 0:
+            acc = _add[A](acc, _lds[S, A](a.p2, o))
+        _sts[S, A](a.p3, t, acc)
+    elif OP == W_LINEAR_DW:
+        var R = a.i0
+        var O = a.i2
+        var k = t // O
+        var o = t - k * O
+        var K = a.i1
+        var acc = Scalar[A](0)
+        for r in range(R):
+            acc = _fma[A](_lds[S, A](a.p0, r * K + k), _lds[S, A](a.p1, r * O + o), acc)
+        _sts[S, A](a.p2, t, acc)
+    elif OP == W_COLSUM:
+        var R = a.i0
+        var O = a.i1
+        var acc = Scalar[A](0)
+        for r in range(R):
+            acc = _add[A](acc, _lds[S, A](a.p0, r * O + t))
+        _sts[S, A](a.p1, t, acc)
+    elif OP == W_LINEAR_DX:
+        var K = a.i0
+        var O = a.i1
+        var r = t // K
+        var k = t - r * K
+        var acc = Scalar[A](0)
+        for o in range(O):
+            acc = _fma[A](_lds[S, A](a.p0, r * O + o), _lds[S, A](a.p1, k * O + o), acc)
+        _acc_into[S, A](a.p2, t, acc)
+    elif OP == W_ACT_FWD:
+        _sts[S, A](a.p1, t, _act[A](a.i0, _lds[S, A](a.p0, t)))
+    elif OP == W_ACT_BWD:
+        _acc_into[S, A](a.p2, t, _act_vjp[A](a.i0, _lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))
+    elif OP == W_SOFTMAX_FWD:
+        var W = a.i0
+        var base = t * W
+        var m = _lds[S, A](a.p0, base)
+        for j in range(1, W):
+            var v = _lds[S, A](a.p0, base + j)
+            if v > m:
+                m = v
+        var s = Scalar[A](0)
+        for j in range(W):
+            s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p0, base + j), m)))
+        for j in range(W):
+            _sts[S, A](a.p1, base + j, _div[A](_exp[A](_sub[A](_lds[S, A](a.p0, base + j), m)), s))
+    elif OP == W_SOFTMAX_BWD:
+        var W = a.i0
+        var base = t * W
+        var s = Scalar[A](0)
+        for j in range(W):
+            s = _fma[A](_lds[S, A](a.p1, base + j), _lds[S, A](a.p0, base + j), s)
+        for j in range(W):
+            var y = _lds[S, A](a.p0, base + j)
+            _acc_into[S, A](a.p2, base + j, _mul[A](y, _sub[A](_lds[S, A](a.p1, base + j), s)))
+    elif OP == W_LN_FWD:
+        var W = a.i0
+        var base = t * W
+        var inv_w = _div[A](Scalar[A](1), Scalar[A](W))
+        var s = Scalar[A](0)
+        for j in range(W):
+            s = _add[A](s, _lds[S, A](a.p0, base + j))
+        var mean = _mul[A](s, inv_w)
+        var q = Scalar[A](0)
+        for j in range(W):
+            var d = _sub[A](_lds[S, A](a.p0, base + j), mean)
+            q = _fma[A](d, d, q)
+        var rstd = _div[A](Scalar[A](1), _sqrt[A](_add[A](_mul[A](q, inv_w), _fw[A](a.f0))))
+        _sta[A](a.p4, t, mean)
+        _sta[A](a.p5, t, rstd)
+        for j in range(W):
+            var xh = _mul[A](_sub[A](_lds[S, A](a.p0, base + j), mean), rstd)
+            _sts[S, A](a.p3, base + j, _fma[A](xh, _lds[S, A](a.p1, j), _lds[S, A](a.p2, j)))
+    elif OP == W_LN_BWD:
+        var W = a.i0
+        var base = t * W
+        var mean = _lda[A](a.p3, t)
+        var rstd = _lda[A](a.p4, t)
+        var s1 = Scalar[A](0)
+        var s2 = Scalar[A](0)
+        for j in range(W):
+            var g = _mul[A](_lds[S, A](a.p2, base + j), _lds[S, A](a.p1, j))
+            var xh = _mul[A](_sub[A](_lds[S, A](a.p0, base + j), mean), rstd)
+            s1 = _add[A](s1, g)
+            s2 = _fma[A](g, xh, s2)
+        var scale = _div[A](rstd, Scalar[A](W))
+        for j in range(W):
+            var g = _mul[A](_lds[S, A](a.p2, base + j), _lds[S, A](a.p1, j))
+            var xh = _mul[A](_sub[A](_lds[S, A](a.p0, base + j), mean), rstd)
+            var inner = _sub[A](_sub[A](_mul[A](Scalar[A](W), g), s1), _mul[A](xh, s2))
+            _acc_into[S, A](a.p5, base + j, _mul[A](scale, inner))
+    elif OP == W_LN_DPARAM:
+        var R = a.i0
+        var W = a.i1
+        var dg = Scalar[A](0)
+        var db = Scalar[A](0)
+        for r in range(R):
+            var dy = _lds[S, A](a.p1, r * W + t)
+            var xh = _mul[A](_sub[A](_lds[S, A](a.p0, r * W + t), _lda[A](a.p2, r)), _lda[A](a.p3, r))
+            dg = _fma[A](dy, xh, dg)
+            db = _add[A](db, dy)
+        _sts[S, A](a.p4, t, dg)
+        _sts[S, A](a.p5, t, db)
+    elif OP == W_DROP_FWD:
+        var v = Scalar[A](0)
+        if _keep(t, a):
+            v = _mul[A](_lds[S, A](a.p0, t), _fw[A](a.f0))
+        _sts[S, A](a.p1, t, v)
+    elif OP == W_DROP_BWD:
+        if _keep(t, a):
+            _acc_into[S, A](a.p1, t, _mul[A](_lds[S, A](a.p0, t), _fw[A](a.f0)))
+        else:
+            _acc_into[S, A](a.p1, t, Scalar[A](0))
+    elif OP == W_ADD:
+        _sts[S, A](a.p2, t, _add[A](_lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))
+    elif OP == W_ADD_INTO:
+        _acc_into[S, A](a.p1, t, _lds[S, A](a.p0, t))
+    elif OP == W_MSE or OP == W_L1:
+        var O = a.i0
+        var norm = _fw[A](a.f0)
+        var acc = Scalar[A](0)
+        for c in range(O):
+            var i = t * O + c
+            var d = _rnd[S, A](_sub[A](_lds[S, A](a.p0, i), _lds[S, A](a.p1, i)))  # self - target, a tensor
+            comptime if OP == W_MSE:
+                acc = _fma[A](d, d, acc)
+                _sts[S, A](a.p3, i, _mul[A](d, norm))  # mse_backward: norm (input - target), norm 2 / n or 2
+            else:
+                var sg = Scalar[A](1) if d > Scalar[A](0) else (Scalar[A](-1) if d < Scalar[A](0) else Scalar[A](0))
+                acc = _add[A](acc, d if d >= Scalar[A](0) else -d)
+                _sts[S, A](a.p3, i, _mul[A](sg, norm))  # abs backward sgn(d), mean backward 1 / n
+        _sta[A](a.p2, t, acc)
+    elif OP == W_CE:
+        # cross_entropy = nll_loss(log_softmax(x)): log_softmax's output a tensor of the storage type, nll's VJP
+        # -f0 at the label, log_softmax's VJP dlp - exp(lp) sum(dlp) (ATen's _log_softmax_backward_data)
+        var O = a.i0
+        var base = t * O
+        var c = Int(a.p1.bitcast[Int32]().unsafe_load(t))
+        var m = _lds[S, A](a.p0, base)
+        for j in range(1, O):
+            var v = _lds[S, A](a.p0, base + j)
+            if v > m:
+                m = v
+        var s = Scalar[A](0)
+        for j in range(O):
+            s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p0, base + j), m)))
+        var ls = _log[A](s)
+        var sd = _rnd[S, A](-_fw[A](a.f0))
+        var loss = Scalar[A](0)
+        for j in range(O):
+            var lp = _rnd[S, A](_sub[A](_sub[A](_lds[S, A](a.p0, base + j), m), ls))
+            var dlp = Scalar[A](0)
+            if j == c:
+                loss = -lp
+                dlp = sd
+            _sts[S, A](a.p3, base + j, _sub[A](dlp, _mul[A](_exp[A](lp), sd)))
+        _sta[A](a.p2, t, loss)
+    elif OP == W_FOLD:
+        var R = a.i0
+        var blk = a.i1
+        var acc = Scalar[A](0)
+        for r in range(t * blk, min(R, (t + 1) * blk)):
+            acc = _add[A](acc, _lda[A](a.p0, r))
+        _sta[A](a.p1, t, acc)
+    elif OP == W_TOTAL:
+        var tot = Scalar[A](0)
+        for b in range(a.i0):
+            tot = _add[A](tot, _lda[A](a.p0, b))
+        var loss = _rnd[S, A](_mul[A](tot, _fw[A](a.f0)))
+        _sta[A](a.p1, 1, loss)
+        _sta[A](a.p1, 0, _add[A](_lda[A](a.p1, 0), _mul[A](loss, _fw[A](a.f1))))
+    elif OP == W_OPT:
+        _opt_body[S, A](t, a)
+    elif OP == W_ARGMAX:
+        var O = a.i0
+        var base = t * O
+        var best = _lds[S, A](a.p0, base)
+        var at = 0
+        for j in range(1, O):
+            var v = _lds[S, A](a.p0, base + j)
+            if v > best:
+                best = v
+                at = j
+        if O == 1:
+            # lane seq-dtypes2: a bce_with_logits classifier's one logit: class 1 when it is positive
+            at = 1 if best > Scalar[A](0) else 0
+        a.p1.bitcast[Int32]().unsafe_store(t, Int32(at))
+    elif OP == W_LABELS:
+        var item = a.i0
+        var code = Int(a.p0.bitcast[Int32]().unsafe_load(t))
+        for b in range(item):
+            a.p2.unsafe_store(t * item + b, a.p1.unsafe_load(code * item + b))
+    # lane seq-dtypes2: the next layers, losses and optimizers
+    elif OP == W_ACT2_FWD:
+        _sts[S, A](a.p1, t, _act2[A](a.i0, a.i1, _lds[S, A](a.p0, t), _fw[A](a.f0)))
+    elif OP == W_ACT2_BWD:
+        _acc_into[S, A](a.p2, t, _act2_vjp[A](a.i0, a.i1, _lds[S, A](a.p0, t), _lds[S, A](a.p1, t), _fw[A](a.f0)))
+    elif OP == W_SMAX_AX_FWD:
+        _smax_ax_fwd[S, A](t, a)
+    elif OP == W_SMAX_AX_BWD:
+        _smax_ax_bwd[S, A](t, a)
+    elif OP == W_CONV_DIRECT:
+        _conv_body[S, A, False](t, a)
+    elif OP == W_CONV_ADJ:
+        _conv_body[S, A, True](t, a)
+    elif OP == W_CONV_DW:
+        _conv_dw_body[S, A](t, a)
+    elif OP == W_CHSUM:
+        _chsum_body[S, A](t, a)
+    elif OP == W_POOL_FWD:
+        _pool_fwd_body[S, A](t, a)
+    elif OP == W_POOL_BWD:
+        _pool_bwd_body[S, A](t, a)
+    elif OP == W_BN_STATS:
+        _bn_stats_body[S, A](t, a)
+    elif OP == W_BN_FWD:
+        var c = (t // a.i1) % a.i0
+        var xh = _mul[A](_sub[A](_lds[S, A](a.p0, t), _lda[A](a.p4, c)), _lda[A](a.p5, c))
+        _sts[S, A](a.p3, t, _fma[A](xh, _lds[S, A](a.p1, c), _lds[S, A](a.p2, c)))
+    elif OP == W_BN_DPARAM:
+        _bn_dparam_body[S, A](t, a)
+    elif OP == W_BN_DX:
+        _bn_dx_body[S, A](t, a)
+    elif OP == W_CAST_IDS:
+        # PyTorch's embedding ids (the float32 path's rule: a negative id counts from the end; a NaN, a fraction or
+        # an id outside the table flags the call, refused on the host before any row is read)
+        var r = t // a.i2
+        var c = t - r * a.i2
+        var off = a.i3 + r * a.i4 + c * a.i5
+        var bits = UInt64(0)
+        for b in range(a.i1):
+            bits = bits | (UInt64(a.p0.unsafe_load(off + b)) << UInt64(8 * b))
+        var v = _raw[A](bits, a.i0, a.i1)
+        var num = a.i6
+        var id = -1
+        if v == v and v > Scalar[A](-2147483648.0) and v < Scalar[A](2147483648.0):
+            var iv = Int(v)
+            if Scalar[A](iv) == v:
+                if iv < 0:
+                    iv += num
+                if iv >= 0 and iv < num:
+                    id = iv
+        if id < 0:
+            a.p2.bitcast[Int32]().unsafe_store(0, Int32(1))
+            id = 0
+        a.p1.bitcast[Int32]().unsafe_store(t, Int32(id))
+    elif OP == W_GATHER32:
+        var cols = a.i0
+        var r = t // cols
+        var c = t - r * cols
+        var row = _i32(a.p1, a.i1 + r)
+        a.p2.bitcast[Int32]().unsafe_store(t, Int32(_i32(a.p0, row * cols + c)))
+    elif OP == W_EMB_FWD:
+        var Dm = a.i0
+        var n = t // Dm
+        a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p1.bitcast[Scalar[S]]().unsafe_load(_i32(a.p0, n) * Dm + t - n * Dm))
+    elif OP == W_EMB_BWD:
+        # lane audit-wide: the run-sorted scatter-add (the row's positions in ascending order, from the runs below):
+        # O(ids) work a table word's run, where the scan over every id of the batch was O(vocab ids) a step; the same
+        # fold order (ascending position), so the same words
+        var Dm = a.i0
+        var row = t // Dm
+        var d = t - row * Dm
+        var acc = Scalar[A](0)
+        for r in range(_i32(a.p3, row), _i32(a.p3, row + 1)):
+            acc = _add[A](acc, _lds[S, A](a.p1, _i32(a.p4, r) * Dm + d))
+        _sts[S, A](a.p2, t, acc)
+    elif OP == W_EMB_RUN:
+        var g = Args()
+        g.p0 = FP(unsafe_from_address=Int(a.p0))
+        g.p1 = FP(unsafe_from_address=Int(a.p1))
+        g.p2 = FP(unsafe_from_address=Int(a.p2))
+        g.i0 = a.i0
+        g.i1 = a.i1
+        g.i2 = a.i2
+        if a.i7 == 0:
+            op_emb_scan_begin(t, g)
+        elif a.i7 == 1:
+            op_emb_scan_perm(t, g)
+        elif a.i7 == 2:
+            op_emb_sort_pack(t, g)
+        elif a.i7 == 3:
+            op_emb_sort_stage(t, g)
+        else:
+            op_emb_sort_begin(t, g)
+    elif OP == W_MM_NT:
+        var K = a.i0
+        var O = a.i1
+        var r = t // O
+        var o = t - r * O
+        var acc = Scalar[A](0)
+        for k in range(K):
+            acc = _fma[A](_lds[S, A](a.p0, r * K + k), _lds[S, A](a.p1, o * K + k), acc)
+        if a.i2 != 0:
+            acc = _add[A](acc, _lds[S, A](a.p2, o))
+        _sts[S, A](a.p3, t, acc)
+    elif OP == W_MM_ACC:
+        var K = a.i0
+        var O = a.i1
+        var r = t // K
+        var k = t - r * K
+        var acc = Scalar[A](0)
+        for o in range(O):
+            acc = _fma[A](_lds[S, A](a.p0, r * O + o), _lds[S, A](a.p1, o * K + k), acc)
+        _acc_into[S, A](a.p2, t, acc)
+    elif OP == W_RNN_STEP:
+        _rnn_step_body[S, A](t, a)
+    elif OP == W_RNN_BSTEP:
+        _rnn_bstep_body[S, A](t, a)
+    elif OP == W_RNN_LAST:
+        var H = _lo(a.i0)
+        var T = _hi(a.i0)
+        var b = t // H
+        a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load((b * T + a.i1) * H + t - b * H))
+    elif OP == W_ATT_PROBS:
+        _att_probs_body[S, A](t, a)
+    elif OP == W_ATT_CTX:
+        _att_ctx_body[S, A](t, a)
+    elif OP == W_ATT_DP:
+        _att_dp_body[S, A](t, a)
+    elif OP == W_ATT_DS:
+        _att_ds_body[S, A](t, a)
+    elif OP == W_ATT_DQ:
+        _att_dq_body[S, A](t, a)
+    elif OP == W_ATT_DKV:
+        _att_dkv_body[S, A](t, a)
+    elif OP == W_CONCAT:
+        _concat_body[S, A](t, a)
+    elif OP == W_SLICE_ADD:
+        var w = a.i0
+        var inner = a.i3
+        var r = t // inner
+        var pos = r % w
+        var outer = r // w
+        _acc_into[S, A](a.p1, t, _lds[S, A](a.p0, (outer * a.i1 + a.i2 + pos) * inner + t - r * inner))
+    elif OP == W_MUL2:
+        _sts[S, A](a.p2, t, _mul[A](_lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))
+    elif OP == W_MUL_ACC:
+        _acc_into[S, A](a.p2, t, _mul[A](_lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))
+    elif OP == W_OPT2:
+        _opt2_body[S, A](t, a)
+    elif OP == W_SQSUM:
+        var acc = Scalar[A](0)
+        for r in range(t * a.i1, min(a.i0, (t + 1) * a.i1)):
+            var v = _lds[S, A](a.p0, r)
+            acc = _fma[A](v, v, acc)
+        _sta[A](a.p1, t, acc)
+    elif OP == W_SCALE:
+        var v = _lds[S, A](a.p0, t)
+        if a.i0 != 0:
+            var c = _fw[A](a.f1)
+            if v > c:
+                v = c
+            elif v < -c:
+                v = -c
+            _sts[S, A](a.p0, t, v)
+        elif a.i1 != 0:
+            _sts[S, A](a.p0, t, _mul[A](v, _lda[A](a.p1, 0)))
+        else:
+            _sts[S, A](a.p0, t, _mul[A](v, _fw[A](a.f0)))
+    elif OP == W_CLIP_COEF:
+        var tot = Scalar[A](0)
+        for b in range(a.i0):
+            tot = _add[A](tot, _lda[A](a.p0, b))
+        var coef = _div[A](_fw[A](a.f0), _add[A](_sqrt[A](tot), Scalar[A](1.0e-6)))
+        if coef > Scalar[A](1):
+            coef = Scalar[A](1)
+        _sta[A](a.p1, 0, coef)
+    elif OP == W_LABEL_CODE:
+        var off = a.i3 + t * a.i4
+        var item = a.i1
+        var code = -1
+        for c in range(a.i6):
+            var same = True
+            for b in range(item):
+                if a.p0.unsafe_load(off + b) != a.p2.unsafe_load(c * item + b):
+                    same = False
+                    break
+            if same:
+                code = c
+                break
+        if code < 0:
+            a.p3.bitcast[Int32]().unsafe_store(0, Int32(1))
+            code = 0
+        a.p1.bitcast[Int32]().unsafe_store(t, Int32(code))
+    elif OP == W_ACC_GRAD:
+        if a.i0 != 0:
+            a.p1.bitcast[Scalar[S]]().unsafe_store(t, a.p0.bitcast[Scalar[S]]().unsafe_load(t))
+        else:
+            _sts[S, A](a.p1, t, _add[A](_lds[S, A](a.p1, t), _lds[S, A](a.p0, t)))
+    elif OP == W_LOSS2:
+        _loss2_body[S, A](t, a)
+
+
+def wide_kernel[S: DType, A: DType, OP: Int](
+    p0: BP, p1: BP, p2: BP, p3: BP, p4: BP, p5: BP, p6: BP, p7: BP,
+    i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64, i6: Int64, i7: Int64,
+    f0: Int64, f1: Int64, f2: Int64, f3: Int64, f4: Int64, f5: Int64, f6: Int64, f7: Int64,
+    n: Int64,
+):
+    """One thread per element of operation OP (the GPU columns)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(n):
+        var a = WArgs(p0, p1, p2, p3, p4, p5, p6, p7, Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6),
+                      Int(i7), f0, f1, f2, f3, f4, f5, f6, f7)
+        wide_apply[S, A, OP](t, a)
+
+
+def wide_host[S: DType, A: DType, OP: Int](a: WArgs, n: Int, work: Int):
+    """Operation OP on the CPU column: contiguous element ranges across the host's workers (`work`: the call's
+    scalar operations, the grain rule's measure), the same body per element."""
+    var tasks = host_predict_task_count_work(max(1, n), max(1, work))
+    var chunk = host_predict_chunk(max(1, n), tasks)
+    def task(worker: Int) {imm a, imm n, imm chunk}:
+        for t in range(worker * chunk, min((worker + 1) * chunk, n)):
+            wide_apply[S, A, OP](t, a)
+    host_parallelize(task, tasks)
+
+
+# ---------------------------------------------------------------- the run: one arena, launches, copies
+
+
+struct WideRun[DEV: Bool](Movable):
+    """One call's storage (one arena: a device buffer on a GPU column, host words on the CPU column) and its
+    launches, on the image's one sequence context (sequence/seq_context.mojo).
+
+    lane wide-left (2026-12-08): a step / predict call of a model with a training session (`sess`, its arena
+    address) BORROWS the session's scratch arena (`_ws_lend`: sized once, grown only when a larger call arrives,
+    freed with the session) instead of allocating one a call (cudaMalloc + free, or a zero-filled host list); the
+    run gives it back when it goes (`__del__`, after its launches finish). A session whose scratch is out (another
+    call of the same model) or a store at its byte cap: the run allocates its own, as before."""
+    var ctx: Optional[DeviceContext]
+    var dev: Optional[DeviceBuffer[DType.uint8]]
+    var host: List[Float64]
+    var base: Int
+    var lent: Int  # the session arena whose scratch this run borrowed (0: the run's own storage)
+
+    def __init__(out self, nbytes: Int, sess: Int = 0) raises:
+        self.host = List[Float64]()
+        self.ctx = None
+        self.dev = None
+        self.base = 0
+        self.lent = 0
+        var size = max(nbytes, 64)
+        comptime if DEV:
+            var c = sequence_ctx()
+            if sess != 0 and _ws_lend(sess, size, self.dev, self.host):
+                self.lent = sess
+                self.base = Int(self.dev.value().unsafe_ptr())
+            else:
+                var b = c.enqueue_create_buffer[DType.uint8](size)
+                self.base = Int(b.unsafe_ptr())
+                self.dev = Optional[DeviceBuffer[DType.uint8]](b^)
+            self.ctx = Optional[DeviceContext](c^)
+        else:
+            if sess != 0 and _ws_lend(sess, size, self.dev, self.host):
+                self.lent = sess
+            else:
+                self.host = List[Float64](length=(size + 7) // 8, fill=0.0)
+            self.base = Int(self.host.unsafe_ptr())
+
+    def __del__(deinit self):
+        # a borrowed scratch goes back to its session once this run's launches are done (the next call reuses it)
+        if self.lent != 0:
+            try:
+                comptime if DEV:
+                    self.ctx.value().synchronize()
+                _ws_return(self.lent, self.dev, self.host)
+            except:
+                pass
+
+    def at(self, off: Int) -> Int:
+        return self.base + off
+
+    def launch[S: DType, A: DType, OP: Int](mut self, a: WArgs, n: Int, work: Int = 0) raises:
+        """Operation OP over elements 0 .. n - 1 (`work`: the call's scalar operations, 0 for n)."""
+        if n <= 0:
+            return
+        comptime if DEV:
+            self.ctx.value().enqueue_function[wide_kernel[S, A, OP]](
+                a.p0, a.p1, a.p2, a.p3, a.p4, a.p5, a.p6, a.p7,
+                Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4), Int64(a.i5), Int64(a.i6),
+                Int64(a.i7), a.f0, a.f1, a.f2, a.f3, a.f4, a.f5, a.f6, a.f7, Int64(n),
+                grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB,
+            )
+        else:
+            wide_host[S, A, OP](a, n, work if work > 0 else n)
+
+    def put(mut self, off: Int, src: Int, nbytes: Int) raises:
+        """Host bytes at `src` into the arena at `off` (queued on a GPU column)."""
+        if nbytes <= 0:
+            return
+        comptime if DEV:
+            var view = self.dev.value().create_sub_buffer[DType.uint8](off, nbytes)
+            self.ctx.value().enqueue_copy(dst_buf=view, src_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=src))
+            _ = view^
+        else:
+            unsafe_memcpy(dest=_bp(self.base + off), src=_bp(src), count=nbytes)
+
+    def get(mut self, dst: Int, off: Int, nbytes: Int) raises:
+        """The arena's bytes at `off` into host memory at `dst`, waited for."""
+        if nbytes <= 0:
+            return
+        comptime if DEV:
+            var view = self.dev.value().create_sub_buffer[DType.uint8](off, nbytes)
+            self.ctx.value().enqueue_copy(dst_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=dst), src_buf=view)
+            self.ctx.value().synchronize()
+            _ = view^
+        else:
+            unsafe_memcpy(dest=_bp(dst), src=_bp(self.base + off), count=nbytes)
+
+
+@always_inline
+def _take(mut size: Int, nbytes: Int) -> Int:
+    """The next 64-byte-aligned range of `nbytes` in the arena being laid out."""
+    var at = (size + 63) // 64 * 64
+    size = at + max(nbytes, 0)
+    return at
+
+
+# ---------------------------------------------------------------- the training session (lane audit-wide)
+#
+# Before this lane every wide train_step / train_steps / loss_and_grads / apply_gradients uploaded params_ and the
+# three optimizer buffers and downloaded them again (4 n words each way and four waits a call). As the float32 model
+# does (sequence/model_train_session_device.mojo), a wide model's steps now keep them in a SESSION between calls: one
+# arena of four ranges [params | moment | variance | third], each 64-byte aligned (`wide_session_span`), owned by this
+# store, keyed by the member slot's address and a token. The first step uploads the slot's arrays once (or leaves the
+# ranges for the step to initialise); every later step reads and writes the arena in place, its launches addressing
+# it directly (an arena offset relative to the call's own run: `_step`), and uploads only its batch and downloads only
+# its loss words. The member slot's arrays are stale while the session is held; every other member operation settles
+# first (one download of the four ranges into the slot's arrays, then the session ends), and a freed model's session
+# is dropped. The store keeps at most _WS_SLOTS sessions and _WS_KEEP_BYTES bytes (memory reasoning: a few models
+# trained at once; not any model or data shape); past that a step runs as before (no session). A session is pinned
+# from its lookup until its step has run. Module state: this one SharedSlot (named per numeric tier, as the float32
+# store), no other module variable.
+
+comptime _WS_SLOTS = 16
+comptime _WS_KEEP_BYTES = 1 << 32
+comptime _WS_DEV = TARGET_COLUMN != COLUMN_CPU
+
+
+struct WideSessionStore(Defaultable, Movable):
+    var owners: List[Int]
+    var tokens: List[Int]
+    var sizes: List[Int]
+    var pins: List[Int]
+    var dev: List[DeviceBuffer[DType.uint8]]
+    var host: List[List[Float64]]
+    # lane wide-left: each session's scratch arena for its step / predict calls (WideRun borrows it by swap)
+    var sdev: List[Optional[DeviceBuffer[DType.uint8]]]
+    var shost: List[List[Float64]]
+    var ssize: List[Int]   # the scratch's bytes (0: none yet); counted in `bytes`
+    var slent: List[Bool]  # out with a running call
+    var bytes: Int
+    var next: Int
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.owners = List[Int]()
+        self.tokens = List[Int]()
+        self.sizes = List[Int]()
+        self.pins = List[Int]()
+        self.dev = List[DeviceBuffer[DType.uint8]]()
+        self.host = List[List[Float64]]()
+        self.sdev = List[Optional[DeviceBuffer[DType.uint8]]]()
+        self.shost = List[List[Float64]]()
+        self.ssize = List[Int]()
+        self.slent = List[Bool]()
+        self.bytes = 0
+        self.next = 0
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _WS_NAME = (
+    "MojolearnSequentialWideSessionIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialWideSessionFastV2"
+)  # V2 (lane wide-left): the store's fields grew (the scratch arenas)
+comptime _WSTORE = SharedSlot[WideSessionStore, _WS_NAME]
+comptime _WSP = MutPointer[WideSessionStore, MutUntrackedOrigin]
+
+
+def wide_session_span(n: Int, dtype: Int) -> Int:
+    """The bytes of one of a session's four ranges (n words of the model dtype, 64-byte aligned)."""
+    return (n * wide_item(dtype) + 63) // 64 * 64
+
+
+def _ws_store() raises -> _WSP:
+    return _WSP(unsafe_from_address=Int(_WSTORE.get_or_create_ptr()))
+
+
+def _ws_lock(s: _WSP):
+    shared_slot_lock(rebind[MutPointer[Int64, MutUntrackedOrigin]](s[].lock.unsafe_ptr()))
+
+
+def _ws_unlock(s: _WSP):
+    shared_slot_unlock(rebind[MutPointer[Int64, MutUntrackedOrigin]](s[].lock.unsafe_ptr()))
+
+
+def _ws_find(s: _WSP, owner: Int) -> Int:
+    for i in range(len(s[].owners)):  # driver-loop: over kept sessions (at most _WS_SLOTS), owner lookup
+        if s[].owners[i] == owner:
+            return i
+    return -1
+
+
+def _ws_base(s: _WSP, i: Int) -> Int:
+    comptime if _WS_DEV:
+        return Int(s[].dev[i].unsafe_ptr())
+    else:
+        return Int(s[].host[i].unsafe_ptr())
+
+
+def _ws_free(s: _WSP, i: Int) raises:
+    """Free session i (unpinned), after every queued launch that may still read it."""
+    comptime if _WS_DEV:
+        sequence_ctx().synchronize()
+        _ = s[].dev.pop(i)
+    else:
+        _ = s[].host.pop(i)
+    # the scratch goes with its session (an unpinned session's scratch is home: no call holds it)
+    _ = s[].sdev.pop(i)
+    _ = s[].shost.pop(i)
+    s[].bytes -= s[].ssize[i]
+    _ = s[].ssize.pop(i)
+    _ = s[].slent.pop(i)
+    s[].bytes -= s[].sizes[i]
+    _ = s[].owners.pop(i)
+    _ = s[].tokens.pop(i)
+    _ = s[].sizes.pop(i)
+    _ = s[].pins.pop(i)
+
+
+def _ws_copy(s: _WSP, i: Int, off: Int, host: Int, nbytes: Int, up: Bool) raises:
+    """nbytes between host memory and session i's arena at `off` (up: into the arena, queued; else out, waited)."""
+    if host == 0 or nbytes <= 0:
+        return
+    comptime if _WS_DEV:
+        var ctx = sequence_ctx()
+        var view = s[].dev[i].create_sub_buffer[DType.uint8](off, nbytes)
+        if up:
+            ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=host))
+        else:
+            ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=host), src_buf=view)
+            ctx.synchronize()
+        _ = view^
+    else:
+        var base = _ws_base(s, i)
+        if up:
+            unsafe_memcpy(dest=_bp(base + off), src=_bp(host), count=nbytes)
+        else:
+            unsafe_memcpy(dest=_bp(host), src=_bp(base + off), count=nbytes)
+
+
+def seq_wide_session_find(owner: Int, token: Int) raises -> Int:
+    """The arena address of the owner's session with this token, PINNED (seq_wide_session_unpin after the step), or 0
+    when the store holds none: the caller's token then names a session that is gone (`seq_wide_session_lost`)."""
+    var s = _ws_store()
+    _ws_lock(s)
+    var i = _ws_find(s, owner)
+    var at = 0
+    if i >= 0 and s[].tokens[i] == token:
+        s[].pins[i] += 1
+        at = _ws_base(s, i)
+    _ws_unlock(s)
+    return at
+
+
+def seq_wide_session_lost() -> Error:
+    return Error("RuntimeError: Sequential: the model's training session was lost; the steps since its parameters "
+                 + "were last read cannot be recovered")
+
+
+def seq_wide_session_open(owner: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int, w: Int) raises -> Tuple[Int, Int]:
+    """Open the owner's session (PINNED): the four ranges of n words, each given host array (address; 0: none, the
+    step initialises that range) uploaded once. Returns (token, arena address), or (0, 0) when the store is full (the
+    step then runs on the slot's arrays, as before). A stale session of the owner (no live token names it) goes."""
+    var span = wide_session_span(n, dtype)
+    var size = 4 * span
+    var s = _ws_store()
+    _ws_lock(s)
+    try:
+        var old = _ws_find(s, owner)
+        if old >= 0:
+            if s[].pins[old] > 0:
+                raise Error("RuntimeError: Sequential: the model's training session is in use by another call")
+            _ws_free(s, old)
+        if len(s[].owners) >= _WS_SLOTS or s[].bytes + size > _WS_KEEP_BYTES:
+            _ws_unlock(s)
+            return (0, 0)
+        comptime if _WS_DEV:
+            s[].dev.append(sequence_ctx().enqueue_create_buffer[DType.uint8](size))
+        else:
+            s[].host.append(List[Float64](length=size // 8, fill=0.0))
+        s[].next += 1
+        var token = s[].next
+        s[].owners.append(owner)
+        s[].tokens.append(token)
+        s[].sizes.append(size)
+        s[].pins.append(1)
+        s[].sdev.append(Optional[DeviceBuffer[DType.uint8]](None))
+        s[].shost.append(List[Float64]())
+        s[].ssize.append(0)
+        s[].slent.append(False)
+        s[].bytes += size
+        var i = len(s[].owners) - 1
+        var item_bytes = n * wide_item(dtype)
+        _ws_copy(s, i, 0, p, item_bytes, True)
+        _ws_copy(s, i, span, m, item_bytes, True)
+        _ws_copy(s, i, 2 * span, v, item_bytes, True)
+        _ws_copy(s, i, 3 * span, w, item_bytes, True)
+        comptime if _WS_DEV:
+            # the host arrays may go right after this call (a caller's zeros): the uploads are done first (once a
+            # session)
+            sequence_ctx().synchronize()
+        var at = _ws_base(s, i)
+        _ws_unlock(s)
+        return (token, at)
+    except error:
+        _ws_unlock(s)
+        raise error^
+
+
+def seq_wide_session_unpin(owner: Int):
+    """Drop the pin of seq_wide_session_find / _open. Non-raising."""
+    try:
+        var s = _ws_store()
+        _ws_lock(s)
+        var i = _ws_find(s, owner)
+        if i >= 0 and s[].pins[i] > 0:
+            s[].pins[i] -= 1
+        _ws_unlock(s)
+    except:
+        pass
+
+
+def _ws_at(s: _WSP, sess: Int) -> Int:
+    """The index of the session whose arena is at `sess` (-1: none)."""
+    for i in range(len(s[].owners)):  # driver-loop: over kept sessions (at most _WS_SLOTS), arena lookup
+        if _ws_base(s, i) == sess:
+            return i
+    return -1
+
+
+def _ws_lend(
+    sess: Int, nbytes: Int, mut dev: Optional[DeviceBuffer[DType.uint8]], mut host: List[Float64],
+) raises -> Bool:
+    """Lend the scratch arena of the session at `sess` (pinned by the caller) to a run, by swap into `dev` (GPU
+    column) or `host` (CPU column), grown to `nbytes` when it is smaller (the old one freed: it is home, so no
+    launch reads it). False (the run allocates its own, as before) when the session is gone, its scratch is out
+    with another call of the model, or growing it would pass the store's byte cap."""
+    var s = _ws_store()
+    _ws_lock(s)
+    try:
+        var i = _ws_at(s, sess)
+        if i < 0 or s[].slent[i]:
+            _ws_unlock(s)
+            return False
+        if s[].ssize[i] < nbytes:
+            var grow = nbytes - s[].ssize[i]
+            if s[].bytes + grow > _WS_KEEP_BYTES:
+                _ws_unlock(s)
+                return False
+            comptime if _WS_DEV:
+                s[].sdev[i] = Optional[DeviceBuffer[DType.uint8]](
+                    sequence_ctx().enqueue_create_buffer[DType.uint8](nbytes))
+            else:
+                s[].shost[i] = List[Float64](length=(nbytes + 7) // 8, fill=0.0)
+            s[].bytes += grow
+            s[].ssize[i] = nbytes
+        comptime if _WS_DEV:
+            swap(dev, s[].sdev[i])
+        else:
+            swap(host, s[].shost[i])
+        s[].slent[i] = True
+        _ws_unlock(s)
+        return True
+    except error:
+        _ws_unlock(s)
+        raise error^
+
+
+def _ws_return(sess: Int, mut dev: Optional[DeviceBuffer[DType.uint8]], mut host: List[Float64]) raises:
+    """A run's borrowed scratch back to the session at `sess` (its launches finished); dropped with the run when
+    the session is gone."""
+    var s = _ws_store()
+    _ws_lock(s)
+    var i = _ws_at(s, sess)
+    if i >= 0 and s[].slent[i]:
+        comptime if _WS_DEV:
+            swap(dev, s[].sdev[i])
+        else:
+            swap(host, s[].shost[i])
+        s[].slent[i] = False
+    _ws_unlock(s)
+
+
+def seq_wide_session_settle(owner: Int, token: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int, w: Int) raises:
+    """End the owner's session: its four ranges into the host arrays p, m, v, w (n words each; an address 0 is
+    skipped: a drop), then it is freed. Raises when the token names a session the store no longer holds."""
+    var s = _ws_store()
+    _ws_lock(s)
+    try:
+        var i = _ws_find(s, owner)
+        if i < 0 or s[].tokens[i] != token:
+            raise seq_wide_session_lost()
+        if s[].pins[i] > 0:
+            raise Error("RuntimeError: Sequential: the model's training session is in use by another call")
+        var span = wide_session_span(n, dtype)
+        var item_bytes = n * wide_item(dtype)
+        _ws_copy(s, i, 0, p, item_bytes, False)
+        _ws_copy(s, i, span, m, item_bytes, False)
+        _ws_copy(s, i, 2 * span, v, item_bytes, False)
+        _ws_copy(s, i, 3 * span, w, item_bytes, False)
+        _ws_free(s, i)
+        _ws_unlock(s)
+    except error:
+        _ws_unlock(s)
+        raise error^
+
+
+def seq_wide_session_drop(owner: Int):
+    """Free the owner's session without reading it (a freed model). Non-raising."""
+    try:
+        var s = _ws_store()
+        _ws_lock(s)
+        var i = _ws_find(s, owner)
+        if i >= 0 and s[].pins[i] == 0:
+            try:
+                _ws_free(s, i)
+            except:
+                pass
+        _ws_unlock(s)
+    except:
+        pass
+
+
+# ---------------------------------------------------------------- the plan (model structure, once per call)
+
+
+struct WidePlan(Copyable, Movable):
+    """The layers a wide model runs, from the parsed description (autograd/model.mojo ModelSpec): per layer its code,
+    per-sample input and output value counts, last-axis widths, parameter offset, bias flag, float argument (the
+    user's float64 value: eps, p) and residual source; D inputs, O outputs and NP parameters a sample."""
+    var n: Int
+    var kinds: List[Int]
+    var in_count: List[Int]
+    var out_count: List[Int]
+    var in_w: List[Int]
+    var out_w: List[Int]
+    var off: List[Int]
+    var bias: List[Int]
+    var farg: List[Float64]
+    var src: List[Int]
+    var D: Int
+    var O: Int
+    var NP: Int
+    # lane seq-dtypes2: the description itself (the next layers read their six integer arguments and per-sample
+    # shapes from it), whether the model's first layer is an embedding reading the input's ids, and the parameter
+    # words the optimizer never updates (batch_norm's running statistics, a bias-free attention's held biases:
+    # autograd/model_blocks.mojo bn_state) as (first, count) pairs
+    var spec: ModelSpec
+    var ids: Bool
+    var state: List[Int]
+    var num_ids: Int
+    # lane audit-wide: per layer batch_norm's momentum as the user's binary64 (`_dec64` of the description's float32
+    # word), once per plan (0 for every other layer)
+    var mom: List[Float64]
+
+    def __init__(out self):
+        self.mom = List[Float64]()
+        self.n = 0
+        self.kinds = List[Int]()
+        self.in_count = List[Int]()
+        self.out_count = List[Int]()
+        self.in_w = List[Int]()
+        self.out_w = List[Int]()
+        self.off = List[Int]()
+        self.bias = List[Int]()
+        self.farg = List[Float64]()
+        self.src = List[Int]()
+        self.spec = ModelSpec()
+        self.ids = False
+        self.state = List[Int]()
+        self.num_ids = 0
+        self.D = 0
+        self.O = 0
+        self.NP = 0
+
+
+def wide_dtype_name(dtype: Int) -> String:
+    return String("float64") if dtype == WIDE_F64 else String("float16")
+
+
+def _wide_layer_name(k: Int) -> String:
+    if k == LAYER_LINEAR:
+        return "linear"
+    if k == LAYER_RELU:
+        return "relu"
+    if k == LAYER_SIGMOID:
+        return "sigmoid"
+    if k == LAYER_TANH:
+        return "tanh"
+    if k == LAYER_SOFTMAX:
+        return "softmax"
+    if k == LAYER_LAYER_NORM:
+        return "layer_norm"
+    if k == LAYER_DROPOUT:
+        return "dropout"
+    if k == LAYER_RESIDUAL:
+        return "residual"
+    # lane seq-dtypes2: the public names of the description's other codes (bindings/sequential_description_pack.mojo)
+    if k == LAYER_RESHAPE:
+        return "reshape"
+    if k == LAYER_PERMUTE_CODE:
+        return "permute"
+    if k == LAYER_FLATTEN:
+        return "flatten"
+    if k == LAYER_CONV2D:
+        return "conv2d"
+    if k == LAYER_MAXPOOL2D:
+        return "max_pool2d"
+    if k == LAYER_AVGPOOL2D:
+        return "avg_pool2d"
+    if k == LAYER_CONV1D:
+        return "conv1d"
+    if k == LAYER_MAXPOOL1D:
+        return "max_pool1d"
+    if k == LAYER_AVGPOOL1D:
+        return "avg_pool1d"
+    if k == LAYER_ADAPTIVE_AVGPOOL1D:
+        return "adaptive_avg_pool1d"
+    if k == LAYER_BRANCH:
+        return "branch"
+    if k == LAYER_CONCAT:
+        return "concat"
+    if k == LAYER_SILU:
+        return "silu"
+    if k == LAYER_GELU:
+        return "gelu"
+    if k == LAYER_SOFTPLUS:
+        return "softplus"
+    if k == LAYER_MULTIPLY:
+        return "multiply"
+    if k == LAYER_EMBEDDING:
+        return "embedding"
+    if k == LAYER_RECURRENT:
+        return "recurrent (rnn / lstm / gru)"
+    if k == LAYER_BATCH_NORM:
+        return "batch_norm"
+    if k == LAYER_LOG_SOFTMAX:
+        return "log_softmax"
+    if k == LAYER_IDENTITY:
+        return "identity"
+    if k == LAYER_LEAKY_RELU:
+        return "leaky_relu"
+    if k == LAYER_ELU:
+        return "elu"
+    if k == LAYER_CONV_TRANSPOSE1D:
+        return "conv_transpose1d"
+    if k == LAYER_CONV_TRANSPOSE2D:
+        return "conv_transpose2d"
+    if k == LAYER_ADAPTIVE_AVGPOOL2D:
+        return "adaptive_avg_pool2d"
+    if k == LAYER_NN_MHA:
+        return "multihead_attention"
+    # the kinds a wide model refuses, by their public names (bindings/sequential_description_pack.mojo)
+    var names: List[String] = [
+        "rms_norm", "rotary", "multiply", "narrow", "embedding", "attention", "recurrent", "selective_scan",
+        "ssd_scan", "trapezoid_scan", "lm_head", "batch_norm", "identity", "leaky_relu", "elu", "prelu", "mish",
+        "hardswish", "hardsigmoid", "group_norm", "instance_norm", "conv_transpose1d", "conv_transpose2d",
+        "adaptive_avg_pool2d", "adaptive_max_pool2d", "adaptive_max_pool1d", "global_max_pool", "constant_pad",
+        "reflection_pad", "replication_pad", "upsample", "pixel_shuffle", "multihead_attention", "", "", "", "",
+        "positional_encoding", "conv3d", "max_pool3d", "avg_pool3d", "adaptive_avg_pool3d", "log_softmax",
+        "projected_lstm", "conv_transpose3d", "upsample3d", "flip", "afno2d", "relu6", "hardtanh", "selu", "celu",
+        "softsign", "tanhshrink", "logsigmoid", "hardshrink", "softshrink", "threshold", "softmin", "glu",
+        "mamba1_block", "mamba2_block", "mamba3_block", "transformer_block", "moe", "gcn_conv", "sage_conv",
+        "gat_conv", "gin_conv", "spectral_conv1d",
+    ]
+    if k >= 35 and k - 35 < len(names) and names[k - 35].byte_length() > 0:
+        return names[k - 35]
+    return "code " + String(k)
+
+
+comptime LAYER_PERMUTE_CODE = 10  # autograd/model.mojo LAYER_PERMUTE (named here for the refusal's words)
+
+#: the layer kinds a wide model runs, in the refusal's words
+comptime _WIDE_KINDS = ("linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, batch_norm, dropout, "
+    + "residual, branch, concat, multiply, flatten, reshape, identity, gelu, silu, softplus, leaky_relu, elu, "
+    + "embedding (the first layer), conv1d, conv2d, conv_transpose1d, conv_transpose2d, max_pool1d, max_pool2d, "
+    + "avg_pool1d, avg_pool2d, adaptive_avg_pool1d, adaptive_avg_pool2d, rnn / lstm / gru and "
+    + "multihead_attention (the transformer encoder layer's parts)")
+
+
+def _wide_kind(k: Int) -> Bool:
+    return (k == LAYER_LINEAR or k == LAYER_RELU or k == LAYER_SIGMOID or k == LAYER_TANH or k == LAYER_SOFTMAX
+            or k == LAYER_LAYER_NORM or k == LAYER_DROPOUT or k == LAYER_RESIDUAL or k == LAYER_RESHAPE
+            or k == LAYER_FLATTEN or k == LAYER_IDENTITY or k == LAYER_CONV2D or k == LAYER_MAXPOOL2D
+            or k == LAYER_AVGPOOL2D or k == LAYER_CONV1D or k == LAYER_MAXPOOL1D or k == LAYER_AVGPOOL1D
+            or k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_BRANCH or k == LAYER_CONCAT or k == LAYER_SILU
+            or k == LAYER_GELU or k == LAYER_SOFTPLUS or k == LAYER_MULTIPLY or k == LAYER_EMBEDDING
+            or k == LAYER_RECURRENT or k == LAYER_BATCH_NORM or k == LAYER_LOG_SOFTMAX or k == LAYER_LEAKY_RELU
+            or k == LAYER_ELU or k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D
+            or k == LAYER_ADAPTIVE_AVGPOOL2D or k == LAYER_NN_MHA)
+
+
+def _xa(spec: ModelSpec, i: Int, k: Int) -> Int:
+    """Layer i's k-th integer argument (a version-2 description's six)."""
+    return spec.xargs[SPEC2_ARGS * i + k]
+
+
+def _dec64(m: Float32) -> Float64:
+    """The binary64 the user wrote for a word the description keeps in float32 (batch_norm's momentum: its a1 holds
+    the float32's bits, autograd/model_blocks.mojo bn_momentum): the shortest decimal of at most 9 significant digits
+    that rounds to m, as the nearest binary64 (PyTorch keeps the Python float: 0.1, not 0.100000001490116). lane
+    audit-wide: a float64 model's running statistics used the float32 word widened. A word outside (1e-22, 1) is
+    widened as it is. Host integer and binary64 arithmetic (powers of ten exact to 10^22, one correctly rounded
+    division), no libm: the same word on every column. Once per plan and batch_norm layer."""
+    var v = Float64(m)
+    if not (v > 1.0e-22 and v < 1.0):
+        return v
+    var p = 1.0
+    while v * p < 1.0:  # small-loop(the decimal exponent of a word in (1e-22, 1): at most 22)
+        p *= 10.0
+    var q = p
+    for _ in range(9):  # small-loop(significant digits, at most 9)
+        if q > 1.0e22:
+            break
+        var c = Float64(Int(v * q + 0.5)) / q
+        if Float32(c) == m:
+            return c
+        q *= 10.0
+    return v
+
+
+def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> WidePlan:
+    """The plan of a parsed description for a model of `dtype`, refusing by name a layer with no wide form (before
+    anything is read or uploaded). `scal`: the description's one float per layer as the user passed it."""
+    var plan = WidePlan()
+    var n = spec.n_layers()
+    plan.n = n
+    var v2 = spec.version == SPEC2_VERSION
+    var dn = wide_dtype_name(dtype)
+    for i in range(n):  # driver-loop: over layers (description only)
+        var k = spec.kinds[i]
+        if not _wide_kind(k):
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " ("
+                + _wide_layer_name(k) + ") has no " + dn + " form; a " + dn + " model is made of " + _WIDE_KINDS
+                + " layers (call .to(dtype='float32') to run this model in float32)")
+        # lane seq-dtypes2: the arguments a wide layer refuses (each in the reference's terms)
+        if k == LAYER_EMBEDDING and i != 0:
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (embedding) reads "
+                + "integer ids; a " + dn + " model takes them as its input, so the embedding must be the first "
+                + "layer (call .to(dtype='float32') for an embedding of an earlier output)")
+        if i > 0 and spec.kinds[0] == LAYER_EMBEDDING and _reads_input(spec, i):
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " ("
+                + _wide_layer_name(k) + ") reads the model input, which is the embedding's integer ids")
+        plan.kinds.append(k)
+        plan.in_w.append(spec.in_width[i])
+        plan.out_w.append(spec.out_width[i])
+        if v2:
+            plan.in_count.append(spec.in_shape[i].count())
+            plan.out_count.append(spec.out_shape[i].count())
+        else:
+            plan.in_count.append(spec.in_width[i])
+            plan.out_count.append(spec.out_width[i])
+        plan.off.append(spec.param_off[i])
+        plan.bias.append(spec.arg1[i] if k == LAYER_LINEAR else 0)
+        plan.farg.append(scal[i] if i < len(scal) else Float64(spec.farg[i]))
+        plan.src.append(spec.arg0[i] if k == LAYER_RESIDUAL else -2)
+        plan.mom.append(_dec64(bn_momentum(spec.xargs, i)) if k == LAYER_BATCH_NORM else 0.0)
+    plan.D = spec.n_inputs
+    plan.O = spec.out_features()
+    plan.NP = spec.n_params
+    if plan.NP == 0:
+        raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(dtype) + "'): add at least one linear or "
+            + "layer_norm layer (the model has no parameters)")
+    # lane seq-dtypes2: the words the optimizer never updates, and the embedding's table size
+    for i in range(n):  # driver-loop: over layers (description only)
+        var k = spec.kinds[i]
+        if v2 and spec.param_off[i] >= 0 and (k == LAYER_BATCH_NORM or k == LAYER_NN_MHA):
+            var st = bn_state(k, spec.xargs, i)
+            if st[1] > 0:
+                plan.state.append(spec.param_off[i] + st[0])
+                plan.state.append(st[1])
+    plan.ids = n > 0 and spec.kinds[0] == LAYER_EMBEDDING
+    if plan.ids:
+        plan.num_ids = _xa(spec, 0, 0)
+    plan.spec = spec.copy()
+    return plan^
+
+
+def _reads_input(spec: ModelSpec, i: Int) -> Bool:
+    """Whether layer i reads the model input besides through its predecessor (a residual, branch, multiply or
+    attention source of -1, a concat part of -1)."""
+    var k = spec.kinds[i]
+    if k == LAYER_RESIDUAL or k == LAYER_BRANCH or k == LAYER_MULTIPLY:
+        return spec.arg0[i] == -1
+    if k == LAYER_NN_MHA:
+        return _xa(spec, i, 2) == -1
+    if k == LAYER_CONCAT:
+        for q in range(SPEC2_ARGS):  # small-loop(six source words)
+            if _xa(spec, i, q) == -1:
+                return True
+    return False
+
+
+struct _Lay(Movable):
+    """A call's arena layout: per layer its output's and its gradient's byte offsets (-1: the model input, or no
+    gradient), whether the output is its input's storage (shape layers, an inactive dropout), the layer_norm
+    statistics; the gradient region (zeroed before each backward)."""
+    var act: List[Int]
+    var grad: List[Int]
+    var alias: List[Bool]
+    var mean: List[Int]
+    var rstd: List[Int]
+    var grad_lo: Int
+    var grad_hi: Int
+
+    # lane seq-dtypes2: per layer its forward scratch (fx[fx_at[i] ..]) and its backward scratch (bx[bx_at[i] ..],
+    # inside the zeroed gradient region): the recurrent steps' words, the attention's projections and weights, the
+    # batch_norm channel sums (the module note of `_layout`)
+    var fx: List[Int]
+    var fx_at: List[Int]
+    var bx: List[Int]
+    var bx_at: List[Int]
+
+    def __init__(out self):
+        self.act = List[Int]()
+        self.grad = List[Int]()
+        self.alias = List[Bool]()
+        self.mean = List[Int]()
+        self.rstd = List[Int]()
+        self.grad_lo = 0
+        self.grad_hi = 0
+        self.fx = List[Int]()
+        self.fx_at = List[Int]()
+        self.bx = List[Int]()
+        self.bx_at = List[Int]()
+
+    def f(self, i: Int, k: Int) -> Int:
+        return self.fx[self.fx_at[i] + k]
+
+    def b(self, i: Int, k: Int) -> Int:
+        return self.bx[self.bx_at[i] + k]
+
+
+@fieldwise_init
+struct _Mha(ImplicitlyCopyable, Movable):
+    """A multihead_attention layer's sizes: T queries, S keys, E embed_dim, kd the source's features, Hn heads,
+    src the key / value source (NN_MHA_SELF, -1 the input, or a layer), flags."""
+    var T: Int
+    var S: Int
+    var E: Int
+    var kd: Int
+    var Hn: Int
+    var src: Int
+    var flags: Int
+
+
+def _mha(spec: ModelSpec, i: Int) -> _Mha:
+    var T = spec.in_shape[i].d[0]
+    var E = spec.in_shape[i].d[1]
+    var src = _xa(spec, i, 2)
+    var S = T
+    if src == -1:
+        S = spec.sample.d[0]
+    elif src >= 0:
+        S = spec.out_shape[src].d[0]
+    return _Mha(T, S, E, nn_mha_kdim(spec.xargs, i), _xa(spec, i, 0), src, _xa(spec, i, 1))
+
+
+@fieldwise_init
+struct _Rnn(ImplicitlyCopyable, Movable):
+    """A recurrent layer's sizes: T steps, F features, H hidden, its public cell (BLOCK_CELL_*), reverse, final."""
+    var T: Int
+    var F: Int
+    var H: Int
+    var cell: Int
+    var reverse: Bool
+    var final: Bool
+
+
+def _rnn(spec: ModelSpec, i: Int) -> _Rnn:
+    return _Rnn(spec.in_shape[i].d[0], spec.in_shape[i].d[1], _xa(spec, i, 0), _xa(spec, i, 1),
+                _xa(spec, i, 2) == 1, _xa(spec, i, 3) == 1)
+
+
+def _rest(spec: ModelSpec, i: Int) -> Int:
+    """The per-sample values of layer i's input past its first (channel) axis."""
+    return spec.in_shape[i].count() // spec.in_shape[i].d[0]
+
+
+def _src_of(plan: WidePlan, i: Int) -> Int:
+    """The earlier output a branch or multiply layer reads (-1 the input)."""
+    return plan.spec.arg0[i]
+
+
+def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool, es: Int, ea: Int):
+    """Lay out the activations (and in training the gradients and the layer_norm statistics) of `rows` samples.
+    lane seq-dtypes2: a branch is its source's output and gradient; per layer the scratch of the next layers:
+      batch_norm      mean, rstd (C A words each; `mean` / `rstd`); backward: the channel sums (2 C A)
+      recurrent       forward: xg (B T G H), cs (B T H), gt (B T GT), hp (B T H), hs (B T H; the output itself
+                      unless `final`); backward: dxg, dhg (a GRU's; else dxg), dht, dct (B T H A each)
+      attention       forward: the q (self: q | k | v) projection, the k / v projection (cross), the weights, the
+                      dropped weights (else the weights), ctx; backward: dctx, the weights' gradient, dq (self: the
+                      q | k | v gradient), dkv (cross)"""
+    ref spec = plan.spec
+    for i in range(plan.n):  # driver-loop: over layers
+        var k = plan.kinds[i]
+        var in_act = lay.act[i - 1] if i > 0 else -1
+        var shape_only = (k == LAYER_FLATTEN or k == LAYER_RESHAPE or k == LAYER_IDENTITY
+                          or (k == LAYER_DROPOUT and (not train or not (plan.farg[i] > 0.0))))
+        lay.alias.append(shape_only or k == LAYER_BRANCH)
+        lay.fx_at.append(len(lay.fx))
+        if k == LAYER_BRANCH:
+            var s = _src_of(plan, i)
+            lay.act.append(lay.act[s] if s >= 0 else -1)
+        elif k == LAYER_RECURRENT:
+            var r = _rnn(spec, i)
+            var G = _rnn_gates(r.cell)
+            var n = rows * r.T
+            lay.fx.append(_take(size, n * G * r.H * es))                  # xg
+            lay.fx.append(_take(size, n * r.H * es))                      # cs
+            lay.fx.append(_take(size, n * _rnn_gt(r.cell, r.H) * es))     # gt
+            lay.fx.append(_take(size, n * r.H * es))                      # hp
+            if r.final:
+                lay.fx.append(_take(size, n * r.H * es))                  # hs
+                lay.act.append(_take(size, rows * plan.out_count[i] * es))
+            else:
+                var hs = _take(size, n * r.H * es)
+                lay.fx.append(hs)
+                lay.act.append(hs)
+        elif k == LAYER_NN_MHA:
+            var m = _mha(spec, i)
+            var self_attn = m.src == NN_MHA_SELF
+            var q = _take(size, rows * m.T * (3 * m.E if self_attn else m.E) * es)
+            lay.fx.append(q)
+            lay.fx.append(q if self_attn else _take(size, rows * m.S * 2 * m.E * es))
+            var w = _take(size, rows * m.Hn * m.T * m.S * es)
+            lay.fx.append(w)
+            lay.fx.append(_take(size, rows * m.Hn * m.T * m.S * es) if train and plan.farg[i] > 0.0 else w)
+            lay.fx.append(_take(size, rows * m.T * m.E * es))
+            lay.act.append(_take(size, rows * plan.out_count[i] * es))
+        else:
+            lay.act.append(in_act if shape_only else _take(size, rows * plan.out_count[i] * es))
+            if train and (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D):
+                # lane audit-wide: the windows' argmax words (int32) the backward reads
+                lay.fx.append(_take(size, rows * plan.out_count[i] * 4))
+            elif train and k == LAYER_EMBEDDING:
+                # lane audit-wide: the backward's runs (autograd/embedding_ops.mojo): run_begin (V + 1), perm and the
+                # sort's keys (the padded power of two of the batch's ids: the larger plan's words)
+                var ids = embedding_sort_length(rows * plan.in_count[i])
+                lay.fx.append(_take(size, (_xa(spec, i, 0) + 1) * 4))
+                lay.fx.append(_take(size, ids * 4))
+                lay.fx.append(_take(size, ids * 4))
+        if k == LAYER_LAYER_NORM:
+            var r = rows * plan.in_count[i] // plan.in_w[i]
+            lay.mean.append(_take(size, r * ea))
+            lay.rstd.append(_take(size, r * ea))
+        elif k == LAYER_BATCH_NORM:
+            var c = spec.in_shape[i].d[0]
+            lay.mean.append(_take(size, c * ea))
+            lay.rstd.append(_take(size, c * ea))
+        else:
+            lay.mean.append(-1)
+            lay.rstd.append(-1)
+    lay.grad_lo = _take(size, 0)
+    for i in range(plan.n):  # driver-loop: over layers
+        var k = plan.kinds[i]
+        lay.bx_at.append(len(lay.bx))
+        if not train:
+            lay.grad.append(-1)
+        elif k == LAYER_BRANCH:
+            var s = _src_of(plan, i)
+            lay.grad.append(lay.grad[s] if s >= 0 else -1)
+        elif lay.alias[i]:
+            lay.grad.append(lay.grad[i - 1] if i > 0 else -1)
+        else:
+            lay.grad.append(_take(size, rows * plan.out_count[i] * es))
+        if not train:
+            continue
+        if k == LAYER_BATCH_NORM:
+            lay.bx.append(_take(size, 2 * spec.in_shape[i].d[0] * ea))
+        elif k == LAYER_RECURRENT:
+            var r = _rnn(spec, i)
+            var n = rows * r.T
+            var GH = _rnn_gates(r.cell) * r.H
+            var dxg = _take(size, n * GH * es)
+            lay.bx.append(dxg)
+            lay.bx.append(_take(size, n * GH * es) if r.cell == BLOCK_CELL_GRU else dxg)
+            lay.bx.append(_take(size, n * r.H * ea))
+            lay.bx.append(_take(size, n * r.H * ea))
+        elif k == LAYER_NN_MHA:
+            var m = _mha(spec, i)
+            var self_attn = m.src == NN_MHA_SELF
+            lay.bx.append(_take(size, rows * m.T * m.E * es))
+            lay.bx.append(_take(size, rows * m.Hn * m.T * m.S * es))
+            var dq = _take(size, rows * m.T * (3 * m.E if self_attn else m.E) * es)
+            lay.bx.append(dq)
+            lay.bx.append(dq if self_attn else _take(size, rows * m.S * 2 * m.E * es))
+    lay.grad_hi = _take(size, 0)
+
+
+# ---------------------------------------------------------------- forward and backward (driver loops over layers)
+
+
+def _addr[DEV: Bool](rt: WideRun[DEV], off: Int, x_addr: Int) -> Int:
+    return x_addr if off == -1 else rt.at(off)
+
+
+def _forward[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, seed: UInt64, step: Int,
+    train: Bool = True, lens: Int = 0,
+) raises:
+    """The forward of B samples at x_addr; layer i's output at lay.act[i]. lane seq-dtypes2: `train` (batch_norm's
+    batch statistics, the attention's dropout) and `lens` (the batch rows' int32 lengths on the column, 0: none)."""
+    comptime ES = size_of[Scalar[S]]()
+    for i in range(plan.n):  # driver-loop: over layers
+        if lay.alias[i]:
+            continue
+        var k = plan.kinds[i]
+        if k > LAYER_RESIDUAL and k != LAYER_RESHAPE and k != LAYER_FLATTEN:
+            # lane seq-dtypes2: the next layers (one Int compare a layer for the first lane's kinds)
+            _forward2[S, A, DEV](rt, plan, lay, B, x_addr, o_p, seed, step, train, lens, i)
+            continue
+        var a = WArgs()
+        a.p0 = _bp(_addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr))
+        var out = rt.at(lay.act[i])
+        var cnt = B * plan.out_count[i]
+        if k == LAYER_LINEAR:
+            var K = plan.in_w[i]
+            var O = plan.out_w[i]
+            var R = B * plan.in_count[i] // K
+            var w = rt.at(o_p) + plan.off[i] * ES
+            a.p1 = _bp(w)
+            a.p2 = _bp(w + K * O * ES if plan.bias[i] == 1 else w)
+            a.p3 = _bp(out)
+            a.i0 = K
+            a.i1 = O
+            a.i2 = plan.bias[i]
+            rt.launch[S, A, W_LINEAR_FWD](a, R * O, R * O * K)
+        elif k == LAYER_RELU or k == LAYER_SIGMOID or k == LAYER_TANH:
+            a.p1 = _bp(out)
+            a.i0 = k
+            rt.launch[S, A, W_ACT_FWD](a, cnt)
+        elif k == LAYER_SOFTMAX:
+            var W = plan.in_w[i]
+            a.p1 = _bp(out)
+            a.i0 = W
+            rt.launch[S, A, W_SOFTMAX_FWD](a, cnt // W, 3 * cnt)
+        elif k == LAYER_LAYER_NORM:
+            var W = plan.in_w[i]
+            var g = rt.at(o_p) + plan.off[i] * ES
+            a.p1 = _bp(g)
+            a.p2 = _bp(g + W * ES)
+            a.p3 = _bp(out)
+            a.p4 = _bp(rt.at(lay.mean[i]))
+            a.p5 = _bp(rt.at(lay.rstd[i]))
+            a.i0 = W
+            a.f0 = wide_word[A](plan.farg[i])
+            rt.launch[S, A, W_LN_FWD](a, cnt // W, 3 * cnt)
+        elif k == LAYER_DROPOUT:
+            _drop_args[A](a, plan, i, seed, step)
+            a.p1 = _bp(out)
+            rt.launch[S, A, W_DROP_FWD](a, cnt)
+        elif k == LAYER_RESIDUAL:
+            var s = plan.src[i]
+            a.p1 = _bp(_addr(rt, lay.act[s] if s >= 0 else -1, x_addr))
+            a.p2 = _bp(out)
+            rt.launch[S, A, W_ADD](a, cnt)
+
+
+def _drop_args[A: DType](mut a: WArgs, plan: WidePlan, i: Int, seed: UInt64, step: Int):
+    """Dropout layer i's mask words at optimizer step `step` (one mask per (seed, step, layer), as the float32
+    path's) and its scale 1 / (1 - p)."""
+    var p = plan.farg[i]
+    a.i0 = step * plan.n + i
+    a.i1 = Int(seed & UInt64(0xFFFFFFFF))
+    a.i2 = Int((seed >> 32) & UInt64(0xFFFFFFFF))
+    var thr = p * 4294967296.0
+    a.i3 = Int(thr) if thr < 4294967295.0 else 4294967295
+    a.f0 = wide_word[A](1.0 / (1.0 - p))
+
+
+def _backward[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, o_g: Int, seed: UInt64,
+    step: Int, lens: Int = 0,
+) raises:
+    """The backward of the batch: each layer's parameter gradients into o_g (assigned), its input's gradient added
+    into the input's (autograd's accumulation), last layer first. The model input takes no gradient."""
+    comptime ES = size_of[Scalar[S]]()
+    for j in range(plan.n):  # driver-loop: over layers, last first
+        var i = plan.n - 1 - j
+        if lay.alias[i]:
+            continue
+        var k = plan.kinds[i]
+        if k > LAYER_RESIDUAL and k != LAYER_RESHAPE and k != LAYER_FLATTEN:
+            # lane seq-dtypes2: the next layers (one Int compare a layer for the first lane's kinds)
+            _backward2[S, A, DEV](rt, plan, lay, B, x_addr, o_p, o_g, seed, step, lens, i)
+            continue
+        var gi = rt.at(lay.grad[i])
+        var gin = lay.grad[i - 1] if i > 0 else -1
+        var xin = _addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr)
+        var cnt = B * plan.out_count[i]
+        var a = WArgs()
+        if k == LAYER_LINEAR:
+            var K = plan.in_w[i]
+            var O = plan.out_w[i]
+            var R = B * plan.in_count[i] // K
+            var g = rt.at(o_g) + plan.off[i] * ES
+            a.p0 = _bp(xin)
+            a.p1 = _bp(gi)
+            a.p2 = _bp(g)
+            a.i0 = R
+            a.i1 = K
+            a.i2 = O
+            rt.launch[S, A, W_LINEAR_DW](a, K * O, K * O * R)
+            if plan.bias[i] == 1:
+                var b = WArgs()
+                b.p0 = _bp(gi)
+                b.p1 = _bp(g + K * O * ES)
+                b.i0 = R
+                b.i1 = O
+                rt.launch[S, A, W_COLSUM](b, O, O * R)
+            if gin >= 0:
+                var d = WArgs()
+                d.p0 = _bp(gi)
+                d.p1 = _bp(rt.at(o_p) + plan.off[i] * ES)
+                d.p2 = _bp(rt.at(gin))
+                d.i0 = K
+                d.i1 = O
+                rt.launch[S, A, W_LINEAR_DX](d, R * K, R * K * O)
+        elif k == LAYER_RELU or k == LAYER_SIGMOID or k == LAYER_TANH:
+            if gin >= 0:
+                a.p0 = _bp(rt.at(lay.act[i]))
+                a.p1 = _bp(gi)
+                a.p2 = _bp(rt.at(gin))
+                a.i0 = k
+                rt.launch[S, A, W_ACT_BWD](a, cnt)
+        elif k == LAYER_SOFTMAX:
+            if gin >= 0:
+                var W = plan.in_w[i]
+                a.p0 = _bp(rt.at(lay.act[i]))
+                a.p1 = _bp(gi)
+                a.p2 = _bp(rt.at(gin))
+                a.i0 = W
+                rt.launch[S, A, W_SOFTMAX_BWD](a, cnt // W, 3 * cnt)
+        elif k == LAYER_LAYER_NORM:
+            var W = plan.in_w[i]
+            var R = cnt // W
+            var g = rt.at(o_g) + plan.off[i] * ES
+            a.p0 = _bp(xin)
+            a.p1 = _bp(gi)
+            a.p2 = _bp(rt.at(lay.mean[i]))
+            a.p3 = _bp(rt.at(lay.rstd[i]))
+            a.p4 = _bp(g)
+            a.p5 = _bp(g + W * ES)
+            a.i0 = R
+            a.i1 = W
+            rt.launch[S, A, W_LN_DPARAM](a, W, W * R)
+            if gin >= 0:
+                var d = WArgs()
+                d.p0 = _bp(xin)
+                d.p1 = _bp(rt.at(o_p) + plan.off[i] * ES)
+                d.p2 = _bp(gi)
+                d.p3 = _bp(rt.at(lay.mean[i]))
+                d.p4 = _bp(rt.at(lay.rstd[i]))
+                d.p5 = _bp(rt.at(gin))
+                d.i0 = W
+                rt.launch[S, A, W_LN_BWD](d, R, 4 * cnt)
+        elif k == LAYER_DROPOUT:
+            if gin >= 0:
+                _drop_args[A](a, plan, i, seed, step)
+                a.p0 = _bp(gi)
+                a.p1 = _bp(rt.at(gin))
+                rt.launch[S, A, W_DROP_BWD](a, cnt)
+        elif k == LAYER_RESIDUAL:
+            if gin >= 0:
+                a.p0 = _bp(gi)
+                a.p1 = _bp(rt.at(gin))
+                rt.launch[S, A, W_ADD_INTO](a, cnt)
+            var s = plan.src[i]
+            var sg = lay.grad[s] if s >= 0 else -1
+            if sg >= 0:
+                var b = WArgs()
+                b.p0 = _bp(gi)
+                b.p1 = _bp(rt.at(sg))
+                rt.launch[S, A, W_ADD_INTO](b, cnt)
+
+
+# ---------------------------------------------------------------- lane seq-dtypes2: the next layers' drivers
+
+
+@fieldwise_init
+struct _Conv(ImplicitlyCopyable, Movable):
+    """A convolution's (or transposed convolution's) geometry: input (C, H, W), output (O, OH, OW), kernel, stride,
+    padding and dilation per axis (a 1-D layer has H = OH = KH = SH = DH = 1, PH = 0), groups, bias, transposed."""
+    var C: Int
+    var H: Int
+    var W: Int
+    var O: Int
+    var OH: Int
+    var OW: Int
+    var KH: Int
+    var KW: Int
+    var SH: Int
+    var SW: Int
+    var PH: Int
+    var PW: Int
+    var DH: Int
+    var DW: Int
+    var G: Int
+    var bias: Bool
+    var tr: Bool
+
+    def kk(self) -> Int:
+        return self.KH * self.KW
+
+    def kern(self) -> Int:
+        return self.KH | (self.KW << 16) | (self.SH << 32) | (self.SW << 48)
+
+    def pads(self) -> Int:
+        return self.PH | (self.PW << 16) | (self.DH << 32) | (self.DW << 48)
+
+    def weights(self) -> Int:
+        """The weight's words: (O, C / G, k) or, transposed, (C, O / G, k)."""
+        if self.tr:
+            return self.C * (self.O // self.G) * self.kk()
+        return self.O * (self.C // self.G) * self.kk()
+
+
+def _conv(spec: ModelSpec, i: Int) -> _Conv:
+    var k = spec.kinds[i]
+    var si = spec.in_shape[i]
+    var so = spec.out_shape[i]
+    var two = si.ndim == 3
+    var H = si.d[1] if two else 1
+    var W = si.d[2] if two else si.d[1]
+    var OH = so.d[1] if two else 1
+    var OW = so.d[2] if two else so.d[1]
+    var ks = _xa(spec, i, 1)
+    var st = _xa(spec, i, 2)
+    var pd = _xa(spec, i, 3)
+    var tr = k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D
+    var G: Int
+    var bias: Bool
+    var dl = 1
+    if tr:
+        G = _xa(spec, i, 5) // 2
+        bias = _xa(spec, i, 5) % 2 == 1
+        dl = Int(spec.farg[i])
+    else:
+        G = conv_groups(spec, i)
+        bias = _xa(spec, i, 4) == 1
+    return _Conv(si.d[0], H, W, so.d[0], OH, OW, ks if two else 1, ks, st if two else 1, st, pd if two else 0, pd,
+                 dl if two else 1, dl, G, bias, tr)
+
+
+def _conv_args(mut a: WArgs, c: _Conv, Cs: Int, Hs: Int, Ws: Int, Cd: Int, Hd: Int, Wd: Int, wmode: Int, acc: Bool):
+    a.i0 = Cs | (Cd << 32)
+    a.i1 = Hs | (Ws << 32)
+    a.i2 = Hd | (Wd << 32)
+    a.i3 = c.kern()
+    a.i4 = c.pads()
+    a.i5 = c.G
+    a.i7 = wmode | (2 if acc else 0)
+
+
+@fieldwise_init
+struct _Pool(ImplicitlyCopyable, Movable):
+    var H: Int
+    var W: Int
+    var OH: Int
+    var OW: Int
+    var KH: Int
+    var KW: Int
+    var SH: Int
+    var SW: Int
+    var PH: Int
+    var PW: Int
+    var mode: Int
+
+
+def _pool(spec: ModelSpec, i: Int) -> _Pool:
+    var k = spec.kinds[i]
+    var si = spec.in_shape[i]
+    var so = spec.out_shape[i]
+    var two = si.ndim == 3
+    var H = si.d[1] if two else 1
+    var W = si.d[2] if two else si.d[1]
+    var OH = so.d[1] if two else 1
+    var OW = so.d[2] if two else so.d[1]
+    if k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D:
+        return _Pool(H, W, OH, OW, 1, 1, 1, 1, 0, 0, 2)
+    var mode = 0 if (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D) else 1
+    var ks = _xa(spec, i, 0)
+    var st = _xa(spec, i, 1)
+    var pd = 0 if two else _xa(spec, i, 2)
+    return _Pool(H, W, OH, OW, ks if two else 1, ks, st if two else 1, st, 0, pd, mode)
+
+
+def _pool_args(mut a: WArgs, p: _Pool):
+    a.i1 = p.H | (p.W << 32)
+    a.i2 = p.OH | (p.OW << 32)
+    a.i3 = p.KH | (p.KW << 16) | (p.SH << 32) | (p.SW << 48)
+    a.i4 = p.PH | (p.PW << 16)
+    a.i5 = p.mode
+
+
+def _att_args[A: DType](mut a: WArgs, m: _Mha, qs: Int, ks: Int, koff: Int, voff: Int, drop: Bool, mask: Int,
+                        p: Float64, seed: UInt64, lens: Int):
+    var hd = m.E // m.Hn
+    a.i0 = m.T | (m.S << 32)
+    a.i1 = m.Hn | (hd << 32)
+    a.i2 = qs | (ks << 32)
+    a.i3 = koff | (voff << 32)
+    a.i4 = (m.flags & (NN_MHA_CAUSAL | NN_MHA_KEY_PADDING)) | (8 if drop else 0)
+    a.i5 = lens
+    a.i6 = mask
+    var thr = p * 4294967296.0
+    a.i7 = Int(thr) if thr < 4294967295.0 else 4294967295
+    a.f0 = wide_word[A](sqrt(1.0 / Float64(hd)))
+    a.f1 = wide_word[A](1.0 / (1.0 - p) if drop else 1.0)
+    a.f2 = Int64(Int(seed))
+
+
+def _rnn_walk(r: _Rnn, idx: Int) -> Int:
+    """The time of the idx-th step walked (reverse walks from the last time down); -1 outside."""
+    if idx < 0 or idx >= r.T:
+        return -1
+    return r.T - 1 - idx if r.reverse else idx
+
+
+def _forward2[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, seed: UInt64, step: Int,
+    train: Bool, lens: Int, i: Int,
+) raises:
+    """Layer i's forward, one of the next layers (module note of each body)."""
+    comptime ES = size_of[Scalar[S]]()
+    ref spec = plan.spec
+    var k = plan.kinds[i]
+    var xin = _addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr)
+    var out = rt.at(lay.act[i])
+    var cnt = B * plan.out_count[i]
+    var par = rt.at(o_p) + plan.off[i] * ES
+    var a = WArgs()
+    a.p0 = _bp(xin)
+    if (k == LAYER_CONV1D or k == LAYER_CONV2D or k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D):
+        var c = _conv(spec, i)
+        a.p1 = _bp(par)
+        a.p2 = _bp(par + c.weights() * ES)
+        a.p3 = _bp(out)
+        a.i6 = 1 if c.bias else 0
+        if c.tr:
+            _conv_args(a, c, c.C, c.H, c.W, c.O, c.OH, c.OW, 1, False)
+            rt.launch[S, A, W_CONV_ADJ](a, cnt, cnt * (c.C // c.G) * c.kk())
+        else:
+            _conv_args(a, c, c.C, c.H, c.W, c.O, c.OH, c.OW, 0, False)
+            rt.launch[S, A, W_CONV_DIRECT](a, cnt, cnt * (c.C // c.G) * c.kk())
+    elif (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D or k == LAYER_AVGPOOL1D or k == LAYER_AVGPOOL2D
+          or k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D):
+        var p = _pool(spec, i)
+        a.p1 = _bp(out)
+        _pool_args(a, p)
+        if train and p.mode == 0:
+            a.p2 = _bp(rt.at(lay.f(i, 0)))  # lane audit-wide: the argmax words the backward reads
+            a.i6 = 1
+        rt.launch[S, A, W_POOL_FWD](a, cnt, cnt * max(1, (p.H // p.OH + 1) * (p.W // p.OW + 1)))
+    elif k == LAYER_BATCH_NORM:
+        var C = spec.in_shape[i].d[0]
+        var R = _rest(spec, i)
+        if train and B * R <= 1:
+            raise Error("ValueError: Expected more than 1 value per channel when training, got input size ["
+                + String(B) + ", " + String(C) + "]")
+        var st = WArgs()
+        st.p0 = _bp(xin)
+        st.p1 = _bp(rt.at(lay.mean[i]))
+        st.p2 = _bp(rt.at(lay.rstd[i]))
+        st.p3 = _bp(par + 2 * C * ES)
+        st.p4 = _bp(par + 3 * C * ES)
+        st.i0 = C
+        st.i1 = R
+        st.i2 = B
+        st.i3 = 1 if train else 0
+        st.f0 = wide_word[A](plan.farg[i])
+        st.f1 = wide_word[A](plan.mom[i])  # lane audit-wide: the user's binary64 momentum, not its float32 word
+        rt.launch[S, A, W_BN_STATS](st, C, B * R * C)
+        a.p1 = _bp(par)
+        a.p2 = _bp(par + C * ES)
+        a.p3 = _bp(out)
+        a.p4 = _bp(rt.at(lay.mean[i]))
+        a.p5 = _bp(rt.at(lay.rstd[i]))
+        a.i0 = C
+        a.i1 = R
+        rt.launch[S, A, W_BN_FWD](a, cnt)
+    elif k == LAYER_EMBEDDING:
+        a.p1 = _bp(par)
+        a.p2 = _bp(out)
+        a.i0 = _xa(spec, i, 1)
+        rt.launch[S, A, W_EMB_FWD](a, cnt)
+    elif k == LAYER_GELU or k == LAYER_SILU or k == LAYER_SOFTPLUS or k == LAYER_LEAKY_RELU or k == LAYER_ELU:
+        a.p1 = _bp(out)
+        a.i0 = k
+        a.i1 = _xa(spec, i, 0) if k == LAYER_GELU else 0
+        a.f0 = wide_word[A](plan.farg[i])
+        rt.launch[S, A, W_ACT2_FWD](a, cnt, 8 * cnt)
+    elif k == LAYER_LOG_SOFTMAX:
+        var sh = spec.in_shape[i]
+        var ax = log_softmax_axis(_xa(spec, i, 0), sh)
+        var inner = 1
+        for q in range(ax + 1, sh.ndim):  # small-loop(the sample rank, at most 8): shape metadata
+            inner *= sh.d[q]
+        a.p1 = _bp(out)
+        a.i0 = sh.d[ax]
+        a.i1 = inner
+        a.i2 = 1
+        rt.launch[S, A, W_SMAX_AX_FWD](a, cnt // sh.d[ax], 3 * cnt)
+    elif k == LAYER_RECURRENT:
+        var r = _rnn(spec, i)
+        var cell = r.cell
+        var GH = _rnn_gates(cell) * r.H
+        var w_hh = par + GH * r.F * ES
+        var b_ih = w_hh + GH * r.H * ES
+        var mm = WArgs()
+        mm.p0 = _bp(xin)
+        mm.p1 = _bp(par)
+        mm.p2 = _bp(b_ih)
+        mm.p3 = _bp(rt.at(lay.f(i, 0)))
+        mm.i0 = r.F
+        mm.i1 = GH
+        mm.i2 = 1
+        rt.launch[S, A, W_MM_NT](mm, B * r.T * GH, B * r.T * GH * r.F)
+        var sa = WArgs()
+        sa.p0 = _bp(rt.at(lay.f(i, 0)))
+        sa.p1 = _bp(w_hh)
+        sa.p2 = _bp(b_ih + GH * ES)
+        sa.p3 = _bp(rt.at(lay.f(i, 4)))
+        sa.p4 = _bp(rt.at(lay.f(i, 1)))
+        sa.p5 = _bp(rt.at(lay.f(i, 2)))
+        sa.p6 = _bp(rt.at(lay.f(i, 3)))
+        sa.i0 = r.H | (r.T << 32)
+        sa.i3 = cell
+        sa.i5 = lens
+        for idx in range(r.T):  # driver-loop: over time steps (each step reads the previous one's state)
+            sa.i1 = _rnn_walk(r, idx)
+            sa.i2 = _rnn_walk(r, idx - 1)
+            rt.launch[S, A, W_RNN_STEP](sa, B * r.H, B * r.H * GH)
+        if r.final:
+            var la = WArgs()
+            la.p0 = _bp(rt.at(lay.f(i, 4)))
+            la.p1 = _bp(out)
+            la.i0 = r.H | (r.T << 32)
+            la.i1 = _rnn_walk(r, r.T - 1)
+            rt.launch[S, A, W_RNN_LAST](la, B * r.H)
+    elif k == LAYER_NN_MHA:
+        var m = _mha(spec, i)
+        var self_attn = m.src == NN_MHA_SELF
+        var bias = 1 if (m.flags & NN_MHA_BIAS) != 0 else 0
+        var w_out = par + m.E * (m.E + 2 * m.kd) * ES
+        var b_in = w_out + m.E * m.E * ES
+        var b_out = b_in + 3 * m.E * ES
+        var q = rt.at(lay.f(i, 0))
+        var kv = rt.at(lay.f(i, 1))
+        var qs = 3 * m.E if self_attn else m.E
+        var ks = 3 * m.E if self_attn else 2 * m.E
+        var koff = m.E if self_attn else 0
+        var voff = 2 * m.E if self_attn else m.E
+        var pa = WArgs()
+        pa.p0 = _bp(xin)
+        pa.p1 = _bp(par)
+        pa.p2 = _bp(b_in)
+        pa.p3 = _bp(q)
+        pa.i0 = m.E
+        pa.i1 = qs
+        pa.i2 = bias
+        rt.launch[S, A, W_LINEAR_FWD](pa, B * m.T * qs, B * m.T * qs * m.E)
+        if not self_attn:
+            var mem = x_addr if m.src == -1 else rt.at(lay.act[m.src])
+            var pk = WArgs()
+            pk.p0 = _bp(mem)
+            pk.p1 = _bp(par + m.E * m.E * ES)
+            pk.p2 = _bp(b_in + m.E * ES)
+            pk.p3 = _bp(kv)
+            pk.i0 = m.kd
+            pk.i1 = 2 * m.E
+            pk.i2 = bias
+            rt.launch[S, A, W_LINEAR_FWD](pk, B * m.S * 2 * m.E, B * m.S * 2 * m.E * m.kd)
+        var drop = train and plan.farg[i] > 0.0
+        var at = WArgs()
+        _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed, lens)
+        at.p0 = _bp(q)
+        at.p1 = _bp(kv)
+        at.p2 = _bp(rt.at(lay.f(i, 2)))
+        at.p3 = _bp(rt.at(lay.f(i, 3)))
+        rt.launch[S, A, W_ATT_PROBS](at, B * m.Hn * m.T, 4 * B * m.T * m.S * m.E)
+        var ca = at
+        ca.p0 = _bp(rt.at(lay.f(i, 3)))
+        ca.p1 = _bp(kv)
+        ca.p2 = _bp(rt.at(lay.f(i, 4)))
+        rt.launch[S, A, W_ATT_CTX](ca, B * m.T * m.E, B * m.T * m.E * m.S)
+        var oa = WArgs()
+        oa.p0 = _bp(rt.at(lay.f(i, 4)))
+        oa.p1 = _bp(w_out)
+        oa.p2 = _bp(b_out)
+        oa.p3 = _bp(out)
+        oa.i0 = m.E
+        oa.i1 = m.E
+        oa.i2 = bias
+        rt.launch[S, A, W_LINEAR_FWD](oa, cnt, cnt * m.E)
+    elif k == LAYER_CONCAT:
+        var so = spec.out_shape[i]
+        var ax = Int(plan.farg[i])
+        var inner = 1
+        for q in range(ax + 1, so.ndim):  # small-loop(the sample rank): shape metadata
+            inner *= so.d[q]
+        var ca = WArgs()
+        var at = 0
+        for q in range(SPEC2_ARGS):  # small-loop(six source words): the parts' addresses and widths
+            var v = _xa(spec, i, q)
+            if v == CONCAT_UNUSED:
+                continue
+            var sh = spec.sample if v == -1 else spec.out_shape[v]
+            var addr = _bp(_addr(rt, lay.act[v] if v >= 0 else -1, x_addr))
+            var w = sh.d[ax]
+            if at == 0:
+                ca.p0 = addr
+                ca.i0 = w
+            elif at == 1:
+                ca.p1 = addr
+                ca.i1 = w
+            elif at == 2:
+                ca.p2 = addr
+                ca.i2 = w
+            elif at == 3:
+                ca.p3 = addr
+                ca.i3 = w
+            elif at == 4:
+                ca.p4 = addr
+                ca.i4 = w
+            else:
+                ca.p5 = addr
+                ca.i5 = w
+            at += 1
+        ca.p6 = _bp(out)
+        ca.i6 = so.d[ax]
+        ca.i7 = inner
+        rt.launch[S, A, W_CONCAT](ca, cnt)
+    elif k == LAYER_MULTIPLY:
+        var s = _src_of(plan, i)
+        a.p1 = _bp(_addr(rt, lay.act[s] if s >= 0 else -1, x_addr))
+        a.p2 = _bp(out)
+        rt.launch[S, A, W_MUL2](a, cnt)
+    else:
+        raise Error("model: the wide forward has no layer code " + String(k))
+
+
+def _backward2[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, o_g: Int, seed: UInt64,
+    step: Int, lens: Int, i: Int,
+) raises:
+    """Layer i's backward, one of the next layers: its parameters' gradients assigned into o_g, its inputs'
+    gradients added into theirs (the model input takes none)."""
+    comptime ES = size_of[Scalar[S]]()
+    ref spec = plan.spec
+    var k = plan.kinds[i]
+    var gi = rt.at(lay.grad[i])
+    var gin = lay.grad[i - 1] if i > 0 else -1
+    var xin = _addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr)
+    var cnt = B * plan.out_count[i]
+    var par = rt.at(o_p) + plan.off[i] * ES
+    var gpar = rt.at(o_g) + plan.off[i] * ES
+    var a = WArgs()
+    if (k == LAYER_CONV1D or k == LAYER_CONV2D or k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D):
+        var c = _conv(spec, i)
+        var dw = WArgs()
+        dw.p2 = _bp(gpar)
+        dw.i3 = c.kern()
+        dw.i4 = c.pads()
+        dw.i5 = c.G
+        dw.i6 = B
+        if c.tr:
+            dw.p0 = _bp(xin)
+            dw.p1 = _bp(gi)
+            dw.i0 = c.C | (c.O << 32)
+            dw.i1 = c.H | (c.W << 32)
+            dw.i2 = c.OH | (c.OW << 32)
+        else:
+            dw.p0 = _bp(gi)
+            dw.p1 = _bp(xin)
+            dw.i0 = c.O | (c.C << 32)
+            dw.i1 = c.OH | (c.OW << 32)
+            dw.i2 = c.H | (c.W << 32)
+        var nw = c.weights()
+        rt.launch[S, A, W_CONV_DW](dw, nw, nw * B * (c.H * c.W if c.tr else c.OH * c.OW))
+        if c.bias:
+            var db = WArgs()
+            db.p0 = _bp(gi)
+            db.p1 = _bp(gpar + nw * ES)
+            db.i0 = c.O
+            db.i1 = c.OH * c.OW
+            db.i2 = B
+            rt.launch[S, A, W_CHSUM](db, c.O, cnt)
+        if gin >= 0:
+            a.p0 = _bp(gi)
+            a.p1 = _bp(par)
+            a.p3 = _bp(rt.at(gin))
+            var n_in = B * c.C * c.H * c.W
+            if c.tr:
+                _conv_args(a, c, c.O, c.OH, c.OW, c.C, c.H, c.W, 0, True)
+                rt.launch[S, A, W_CONV_DIRECT](a, n_in, n_in * (c.O // c.G) * c.kk())
+            else:
+                _conv_args(a, c, c.O, c.OH, c.OW, c.C, c.H, c.W, 1, True)
+                rt.launch[S, A, W_CONV_ADJ](a, n_in, n_in * (c.O // c.G) * c.kk())
+    elif (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D or k == LAYER_AVGPOOL1D or k == LAYER_AVGPOOL2D
+          or k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D):
+        if gin >= 0:
+            var p = _pool(spec, i)
+            a.p0 = _bp(xin)
+            a.p1 = _bp(gi)
+            a.p2 = _bp(rt.at(gin))
+            if p.mode == 0:
+                a.p3 = _bp(rt.at(lay.f(i, 0)))  # the forward's argmax words
+            _pool_args(a, p)
+            var n_in = B * plan.in_count[i]
+            rt.launch[S, A, W_POOL_BWD](a, n_in, n_in * 4 * p.KH * p.KW)
+    elif k == LAYER_BATCH_NORM:
+        var C = spec.in_shape[i].d[0]
+        var R = _rest(spec, i)
+        var sums = rt.at(lay.b(i, 0))
+        a.p0 = _bp(xin)
+        a.p1 = _bp(gi)
+        a.p2 = _bp(rt.at(lay.mean[i]))
+        a.p3 = _bp(rt.at(lay.rstd[i]))
+        a.p4 = _bp(gpar)
+        a.p5 = _bp(gpar + C * ES)
+        a.p6 = _bp(sums)
+        a.i0 = C
+        a.i1 = R
+        a.i2 = B
+        rt.launch[S, A, W_BN_DPARAM](a, C, 2 * cnt)
+        if gin >= 0:
+            var d = WArgs()
+            d.p0 = _bp(xin)
+            d.p1 = _bp(par)
+            d.p2 = _bp(gi)
+            d.p3 = _bp(rt.at(lay.mean[i]))
+            d.p4 = _bp(rt.at(lay.rstd[i]))
+            d.p5 = _bp(rt.at(gin))
+            d.p6 = _bp(sums)
+            d.i0 = C
+            d.i1 = R
+            d.i2 = B * R
+            rt.launch[S, A, W_BN_DX](d, cnt)
+    elif k == LAYER_EMBEDDING:
+        # lane audit-wide: the float32 tape's run-sorted scatter-add (autograd/embedding_ops.mojo
+        # embedding_runs_into's launches, its plan rule), then one fold a table word over its own run
+        var V = _xa(spec, i, 0)
+        var n = B * plan.in_count[i]
+        var begin = rt.at(lay.f(i, 0))
+        var perm = rt.at(lay.f(i, 1))
+        var keys = rt.at(lay.f(i, 2))
+        var ra = WArgs()
+        ra.p0 = _bp(xin)
+        ra.p1 = _bp(begin)
+        ra.i0 = n
+        ra.i1 = -1  # no padding_idx (the description's embedding has none)
+        if embedding_plan(AG_EMB_PLAN_AUTO, V, n) == AG_EMB_PLAN_SORT:
+            var padded = embedding_sort_length(n)
+            var pk = WArgs()
+            pk.p0 = _bp(xin)
+            pk.p1 = _bp(keys)
+            pk.p2 = _bp(perm)
+            pk.i0 = n
+            pk.i1 = -1
+            pk.i2 = V
+            pk.i7 = 2
+            rt.launch[S, A, W_EMB_RUN](pk, padded)
+            var kk = 2
+            while kk <= padded:  # driver-loop: over sort network merge sizes (log2 of the batch's ids)
+                var jj = kk // 2
+                while jj > 0:  # driver-loop: over sort network stages
+                    var sa = WArgs()
+                    sa.p0 = _bp(keys)
+                    sa.p1 = _bp(perm)
+                    sa.i0 = kk
+                    sa.i1 = jj
+                    sa.i7 = 3
+                    rt.launch[S, A, W_EMB_RUN](sa, padded // 2)
+                    jj //= 2
+                kk *= 2
+            var sb = WArgs()
+            sb.p0 = _bp(keys)
+            sb.p1 = _bp(begin)
+            sb.i0 = padded
+            sb.i7 = 4
+            rt.launch[S, A, W_EMB_RUN](sb, V + 1, (V + 1) * 32)
+        else:
+            ra.i7 = 0
+            rt.launch[S, A, W_EMB_RUN](ra, V + 1, (V + 1) * n)
+            var pm = ra
+            pm.p2 = _bp(perm)
+            pm.i7 = 1
+            rt.launch[S, A, W_EMB_RUN](pm, V, V * n)
+        a.p1 = _bp(gi)
+        a.p2 = _bp(gpar)
+        a.p3 = _bp(begin)
+        a.p4 = _bp(perm)
+        a.i0 = _xa(spec, i, 1)
+        var nt = V * a.i0
+        rt.launch[S, A, W_EMB_BWD](a, nt, nt + n * a.i0)
+    elif k == LAYER_GELU or k == LAYER_SILU or k == LAYER_SOFTPLUS or k == LAYER_LEAKY_RELU or k == LAYER_ELU:
+        if gin >= 0:
+            a.p0 = _bp(xin)
+            a.p1 = _bp(gi)
+            a.p2 = _bp(rt.at(gin))
+            a.i0 = k
+            a.i1 = _xa(spec, i, 0) if k == LAYER_GELU else 0
+            a.f0 = wide_word[A](plan.farg[i])
+            rt.launch[S, A, W_ACT2_BWD](a, cnt, 8 * cnt)
+    elif k == LAYER_LOG_SOFTMAX:
+        if gin >= 0:
+            var sh = spec.in_shape[i]
+            var ax = log_softmax_axis(_xa(spec, i, 0), sh)
+            var inner = 1
+            for q in range(ax + 1, sh.ndim):  # small-loop(the sample rank, at most 8): shape metadata
+                inner *= sh.d[q]
+            a.p0 = _bp(rt.at(lay.act[i]))
+            a.p1 = _bp(gi)
+            a.p2 = _bp(rt.at(gin))
+            a.i0 = sh.d[ax]
+            a.i1 = inner
+            a.i2 = 1
+            rt.launch[S, A, W_SMAX_AX_BWD](a, cnt // sh.d[ax], 3 * cnt)
+    elif k == LAYER_RECURRENT:
+        var r = _rnn(spec, i)
+        var cell = r.cell
+        var GH = _rnn_gates(cell) * r.H
+        var w_hh = par + GH * r.F * ES
+        var g_hh = gpar + GH * r.F * ES
+        var g_bih = g_hh + GH * r.H * ES
+        var dxg = rt.at(lay.b(i, 0))
+        var dhg = rt.at(lay.b(i, 1))
+        var ba = WArgs()
+        ba.p0 = _bp(gi)
+        ba.p1 = _bp(w_hh)
+        ba.p2 = _bp(rt.at(lay.f(i, 2)))
+        ba.p3 = _bp(rt.at(lay.f(i, 1)))
+        ba.p4 = _bp(rt.at(lay.f(i, 3)))
+        ba.p5 = _bp(dxg)
+        ba.p6 = _bp(dhg)
+        ba.p7 = _bp(rt.at(lay.b(i, 2)))
+        ba.f0 = Int64(rt.at(lay.b(i, 3)))
+        ba.i0 = r.H | (r.T << 32)
+        ba.i3 = cell
+        ba.i4 = _rnn_walk(r, r.T - 1) if r.final else -1
+        ba.i5 = lens
+        for j in range(r.T):  # driver-loop: over time steps, the last walked first
+            var idx = r.T - 1 - j
+            ba.i1 = _rnn_walk(r, idx)
+            ba.i2 = _rnn_walk(r, idx + 1)
+            ba.i6 = _rnn_walk(r, idx - 1)
+            rt.launch[S, A, W_RNN_BSTEP](ba, B * r.H, B * r.H * GH)
+        var R = B * r.T
+        var wa = WArgs()
+        wa.p0 = _bp(dxg)
+        wa.p1 = _bp(xin)
+        wa.p2 = _bp(gpar)
+        wa.i0 = R
+        wa.i1 = GH
+        wa.i2 = r.F
+        rt.launch[S, A, W_LINEAR_DW](wa, GH * r.F, GH * r.F * R)
+        var wb = WArgs()
+        wb.p0 = _bp(dxg)
+        wb.p1 = _bp(g_bih)
+        wb.i0 = R
+        wb.i1 = GH
+        rt.launch[S, A, W_COLSUM](wb, GH, GH * R)
+        var wh = WArgs()
+        wh.p0 = _bp(dhg)
+        wh.p1 = _bp(rt.at(lay.f(i, 3)))
+        wh.p2 = _bp(g_hh)
+        wh.i0 = R
+        wh.i1 = GH
+        wh.i2 = r.H
+        rt.launch[S, A, W_LINEAR_DW](wh, GH * r.H, GH * r.H * R)
+        var hb = WArgs()
+        hb.p0 = _bp(dhg)
+        hb.p1 = _bp(g_bih + GH * ES)
+        hb.i0 = R
+        hb.i1 = GH
+        rt.launch[S, A, W_COLSUM](hb, GH, GH * R)
+        if gin >= 0:
+            var da = WArgs()
+            da.p0 = _bp(dxg)
+            da.p1 = _bp(par)
+            da.p2 = _bp(rt.at(gin))
+            da.i0 = r.F
+            da.i1 = GH
+            rt.launch[S, A, W_MM_ACC](da, R * r.F, R * r.F * GH)
+    elif k == LAYER_NN_MHA:
+        _mha_backward[S, A, DEV](rt, plan, lay, B, x_addr, o_p, o_g, seed, step, lens, i, gi, gin, xin, par, gpar)
+    elif k == LAYER_CONCAT:
+        var so = spec.out_shape[i]
+        var ax = Int(plan.farg[i])
+        var inner = 1
+        for q in range(ax + 1, so.ndim):  # small-loop(the sample rank): shape metadata
+            inner *= so.d[q]
+        var start = 0
+        for q in range(SPEC2_ARGS):  # driver-loop: over the concat's parts
+            var v = _xa(spec, i, q)
+            if v == CONCAT_UNUSED:
+                continue
+            var sh = spec.sample if v == -1 else spec.out_shape[v]
+            var w = sh.d[ax]
+            var gv = lay.grad[v] if v >= 0 else -1
+            if gv >= 0:
+                var sa = WArgs()
+                sa.p0 = _bp(gi)
+                sa.p1 = _bp(rt.at(gv))
+                sa.i0 = w
+                sa.i1 = so.d[ax]
+                sa.i2 = start
+                sa.i3 = inner
+                rt.launch[S, A, W_SLICE_ADD](sa, B * sh.count())
+            start += w
+    elif k == LAYER_MULTIPLY:
+        var s = _src_of(plan, i)
+        var other = _addr(rt, lay.act[s] if s >= 0 else -1, x_addr)
+        if gin >= 0:
+            a.p0 = _bp(gi)
+            a.p1 = _bp(other)
+            a.p2 = _bp(rt.at(gin))
+            rt.launch[S, A, W_MUL_ACC](a, cnt)
+        var gs = lay.grad[s] if s >= 0 else -1
+        if gs >= 0:
+            var b = WArgs()
+            b.p0 = _bp(gi)
+            b.p1 = _bp(xin)
+            b.p2 = _bp(rt.at(gs))
+            rt.launch[S, A, W_MUL_ACC](b, cnt)
+    else:
+        raise Error("model: the wide backward has no layer code " + String(k))
+
+
+def _mha_backward[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, o_g: Int, seed: UInt64,
+    step: Int, lens: Int, i: Int, gi: Int, gin: Int, xin: Int, par: Int, gpar: Int,
+) raises:
+    """multihead_attention's backward (module note of `_layout`): the output projection's dW, db and dctx; the
+    weights' gradient through the dropout, the softmax VJP, dq and dk / dv; the input projections' dW, db and the
+    input's (and a cross source's) gradient."""
+    comptime ES = size_of[Scalar[S]]()
+    ref spec = plan.spec
+    var m = _mha(spec, i)
+    var self_attn = m.src == NN_MHA_SELF
+    var bias = (m.flags & NN_MHA_BIAS) != 0
+    var E = m.E
+    var w_out = par + E * (E + 2 * m.kd) * ES
+    var g_out = gpar + E * (E + 2 * m.kd) * ES
+    var g_bin = g_out + E * E * ES
+    var g_bout = g_bin + 3 * E * ES
+    var qs = 3 * E if self_attn else E
+    var ks = 3 * E if self_attn else 2 * E
+    var koff = E if self_attn else 0
+    var voff = 2 * E if self_attn else E
+    var RT = B * m.T
+    var RS = B * m.S
+    var ctx = rt.at(lay.f(i, 4))
+    var dctx = rt.at(lay.b(i, 0))
+    var dw = rt.at(lay.b(i, 1))
+    var dq = rt.at(lay.b(i, 2))
+    var dkv = rt.at(lay.b(i, 3))
+    var wo = WArgs()
+    wo.p0 = _bp(ctx)
+    wo.p1 = _bp(gi)
+    wo.p2 = _bp(g_out)
+    wo.i0 = RT
+    wo.i1 = E
+    wo.i2 = E
+    rt.launch[S, A, W_LINEAR_DW](wo, E * E, E * E * RT)
+    if bias:
+        var bo = WArgs()
+        bo.p0 = _bp(gi)
+        bo.p1 = _bp(g_bout)
+        bo.i0 = RT
+        bo.i1 = E
+        rt.launch[S, A, W_COLSUM](bo, E, E * RT)
+    var dc = WArgs()
+    dc.p0 = _bp(gi)
+    dc.p1 = _bp(w_out)
+    dc.p2 = _bp(dctx)
+    dc.i0 = E
+    dc.i1 = E
+    rt.launch[S, A, W_LINEAR_DX](dc, RT * E, RT * E * E)
+    var drop = plan.farg[i] > 0.0
+    var at = WArgs()
+    _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed, lens)
+    var dp = at
+    dp.p0 = _bp(dctx)
+    dp.p1 = _bp(rt.at(lay.f(i, 1)))
+    dp.p2 = _bp(dw)
+    var nw = B * m.Hn * m.T * m.S
+    rt.launch[S, A, W_ATT_DP](dp, nw, nw * (E // m.Hn))
+    var ds = at
+    ds.p0 = _bp(rt.at(lay.f(i, 2)))
+    ds.p2 = _bp(dw)
+    rt.launch[S, A, W_ATT_DS](ds, B * m.Hn * m.T, 2 * nw)
+    var dqa = at
+    dqa.p0 = _bp(dw)
+    dqa.p1 = _bp(rt.at(lay.f(i, 1)))
+    dqa.p2 = _bp(dq)
+    rt.launch[S, A, W_ATT_DQ](dqa, RT * E, RT * E * m.S)
+    var dka = at
+    dka.p0 = _bp(dw)
+    dka.p1 = _bp(rt.at(lay.f(i, 0)))
+    dka.p2 = _bp(rt.at(lay.f(i, 3)))
+    dka.p3 = _bp(dctx)
+    dka.p4 = _bp(dkv)
+    rt.launch[S, A, W_ATT_DKV](dka, RS * E, 2 * RS * E * m.T)
+    # the input projections
+    var wi = WArgs()
+    wi.p0 = _bp(xin)
+    wi.p1 = _bp(dq)
+    wi.p2 = _bp(gpar)
+    wi.i0 = RT
+    wi.i1 = E
+    wi.i2 = qs
+    rt.launch[S, A, W_LINEAR_DW](wi, E * qs, E * qs * RT)
+    if bias:
+        var bi = WArgs()
+        bi.p0 = _bp(dq)
+        bi.p1 = _bp(g_bin)
+        bi.i0 = RT
+        bi.i1 = qs
+        rt.launch[S, A, W_COLSUM](bi, qs, qs * RT)
+    if gin >= 0:
+        var dx = WArgs()
+        dx.p0 = _bp(dq)
+        dx.p1 = _bp(par)
+        dx.p2 = _bp(rt.at(gin))
+        dx.i0 = E
+        dx.i1 = qs
+        rt.launch[S, A, W_LINEAR_DX](dx, RT * E, RT * E * qs)
+    if not self_attn:
+        var mem = x_addr if m.src == -1 else rt.at(lay.act[m.src])
+        var wk = WArgs()
+        wk.p0 = _bp(mem)
+        wk.p1 = _bp(dkv)
+        wk.p2 = _bp(gpar + E * E * ES)
+        wk.i0 = RS
+        wk.i1 = m.kd
+        wk.i2 = 2 * E
+        rt.launch[S, A, W_LINEAR_DW](wk, m.kd * 2 * E, m.kd * 2 * E * RS)
+        if bias:
+            var bk = WArgs()
+            bk.p0 = _bp(dkv)
+            bk.p1 = _bp(g_bin + E * ES)
+            bk.i0 = RS
+            bk.i1 = 2 * E
+            rt.launch[S, A, W_COLSUM](bk, 2 * E, 2 * E * RS)
+        var gm = lay.grad[m.src] if m.src >= 0 else -1
+        if gm >= 0:
+            var dm = WArgs()
+            dm.p0 = _bp(dkv)
+            dm.p1 = _bp(par + E * E * ES)
+            dm.p2 = _bp(rt.at(gm))
+            dm.i0 = m.kd
+            dm.i1 = 2 * E
+            rt.launch[S, A, W_LINEAR_DX](dm, RS * m.kd, RS * m.kd * 2 * E)
+
+
+# ---------------------------------------------------------------- fit
+
+
+struct WideConfig(Copyable, Movable):
+    """A wide fit's options (the member's compile words and fit options, admitted by `seq_wide_admit`)."""
+    var loss: Int
+    var reduction_sum: Bool
+    var opt: Int
+    var lr: Float64
+    var f1: Float64
+    var f2: Float64
+    var eps: Float64
+    var wd: Float64
+    var sched: Int
+    var step_size: Int
+    var gamma: Float64
+    var batch: Int
+    var epochs: Int
+    var shuffle: Bool
+    var seed: UInt64
+    var patience: Int
+    var tol: Float64
+    # lane seq-dtypes2: the fit options the first lane refused (module note of `_fit`)
+    var loss_k: Float64            # the loss scalar: huber delta, smooth_l1 beta, pos_weight, margin, poisson variant
+    var batchmean: Bool            # kl_div's reduction='batchmean'
+    var flags: Int                 # compile's optimizer flags (nesterov / centered / decoupled)
+    var f7: Float64                # dampening (sgd), momentum (rmsprop), momentum_decay (nadam)
+    var sched_args: List[Float64]  # the schedule's eight argument words
+    var clip_norm: Float64         # clip_grad_norm_'s max_norm (0: none)
+    var clip_value: Float64        # clip_grad_value_'s bound (0: none)
+    var accum: Int                 # accumulation_steps (1: none)
+    var start_epoch: Int           # resume: the next epoch's index
+    var start_step: Int            # resume: the optimizer steps taken
+    var mu_prod: Float64           # resume: nadam's running product of mu
+    var restore_best: Bool
+    var given_params: Bool         # resume or load_state_dict's weights: the fit starts from the caller's params
+    var given_moments: Bool        # resume: and from its optimizer buffers
+    var codes: Bool                # the targets are class codes (cross_entropy, nll, a bce_with_logits classifier)
+    #: param_groups: per run (first word, words, lr, flags, f1, f2, eps, weight_decay, f7) of the parameter vector
+    #: (empty: one group, the compile words)
+    var runs: List[Float64]
+
+    def __init__(out self):
+        self.loss = WIDE_LOSS_MSE
+        self.reduction_sum = False
+        self.opt = WIDE_OPT_ADAM
+        self.lr = 0.001
+        self.f1 = 0.9
+        self.f2 = 0.999
+        self.eps = 1e-8
+        self.wd = 0.0
+        self.sched = 0
+        self.step_size = 1
+        self.gamma = 1.0
+        self.batch = 32
+        self.epochs = 1
+        self.shuffle = True
+        self.seed = 0
+        self.patience = 0
+        self.tol = 0.0
+        self.loss_k = 1.0
+        self.batchmean = False
+        self.flags = 0
+        self.f7 = 0.0
+        self.sched_args = List[Float64](length=8, fill=0.0)
+        self.clip_norm = 0.0
+        self.clip_value = 0.0
+        self.accum = 1
+        self.start_epoch = 0
+        self.start_step = 0
+        self.mu_prod = 1.0
+        self.restore_best = False
+        self.given_params = False
+        self.given_moments = False
+        self.codes = False
+        self.runs = List[Float64]()
+
+
+def _base_epoch_lr(cfg: WideConfig, base: Float64, epoch: Int) raises -> Float64:
+    """autograd/model.mojo epoch_lr's schedules in float64 (constant, step: lr gamma^(epoch // step), exponential:
+    lr gamma^epoch). The epoch's rate from a base rate (compile's lr, or a parameter group's: one schedule scales every group, as a
+    torch scheduler scales each group's initial rate). lane seq-dtypes2: multi_step (lr gamma^k, k the milestones
+    passed). lane audit-wide: cosine, cosine_warm_restarts, linear, constant_factor and polynomial in binary64 too
+    (PyTorch computes a rate as a Python float; they were the float32 path's float32 words widened, so a float64
+    model's rate was rounded to float32): the same closed forms and epoch rules as autograd/nn_optim.mojo
+    nn_epoch_lr / nn_factor, the cosine by sequence/lr_table.mojo's portable binary64 series. Host scalars, once an
+    epoch and run."""
+    if cfg.sched == 0:
+        return base
+    if cfg.sched <= 2:
+        var k = epoch // cfg.step_size if cfg.sched == 1 else epoch
+        if k == 0:
+            return base
+        return base * identical_pow64(cfg.gamma, Float64(k))
+    if cfg.sched == NN_SCHED_MULTI_STEP:
+        var km = nn_multi_step_count(cfg.sched_args, epoch)
+        if km == 0:
+            return base
+        return base * identical_pow64(cfg.gamma, Float64(km))
+    if nn_sched_per_step(cfg.sched):
+        return base
+    ref args = cfg.sched_args
+    if cfg.sched == NN_SCHED_COSINE:
+        # torch CosineAnnealingLR's closed form at every epoch (period 2 T_max: past T_max it rises again)
+        var period = Int(args[0])
+        var done = epoch % (2 * period)
+        if done > period:
+            done = 2 * period - done
+        return _cosine64(base, args[1], done, period)
+    if cfg.sched == NN_SCHED_WARM_RESTARTS:
+        var period = Int(args[0])
+        var mult = Int(args[2])
+        var cur = epoch
+        while cur >= period:  # driver-loop: over the restarts before this epoch (logarithmic for T_mult > 1)
+            cur -= period
+            period *= mult
+        return _cosine64(base, args[1], cur, period)
+    if cfg.sched == NN_SCHED_LINEAR or cfg.sched == NN_SCHED_CONSTANT_FACTOR or cfg.sched == NN_SCHED_POLYNOMIAL:
+        return identical_mul64(base, nn_factor(cfg.sched, args, epoch))
+    return base
+
+
+def _cos_pi64(p_in: Float64) -> Float64:
+    """cos(pi p) for any p: reduced exactly into [0, 1] (cos is even and 2-periodic), then sequence/lr_table.mojo
+    cos_sin_pi's binary64 series (host arithmetic, every product pinned: the same word on every column)."""
+    var p = p_in if p_in >= 0.0 else -p_in
+    p = p - 2.0 * floor(p * 0.5)
+    if p > 1.0:
+        p = 2.0 - p
+    return cos_sin_pi(p)[0]
+
+
+def _cosine64(lr: Float64, eta_min: Float64, done: Int, period: Int) -> Float64:
+    """eta_min + (lr - eta_min)(1 + cos(pi done / period)) / 2 (done 0: lr itself), torch's closed form in binary64."""
+    if done <= 0:
+        return lr
+    return eta_min + identical_mul64(lr - eta_min, 1.0 + _cos_pi64(Float64(done) / Float64(period))) / 2.0
+
+
+def _step_rate64(sched: Int, lr: Float64, args: List[Float64], t: Int) -> Float64:
+    """The binary64 rate of one-based optimizer step t of a per-step schedule (lane audit-wide; the float32 path's
+    table is autograd/nn_optim.mojo nn_step_lrs, the float32 word of the same values):
+      linear_warmup  lr t / w over the warmup, then lr + (0 - lr) (t - w) / (total - w), 0 from total on
+      warmup_cosine  the same warmup, then eta + (lr - eta)(1 + cos(pi (t - w) / (total - w))) / 2, eta from total on
+      cyclic         nn_cyclic_value (already binary64), unrounded
+      one_cycle      torch OneCycleLR's phases at its step t - 1: (end, start rate, end rate), linear
+                     (end - start) pct + start or cosine end + (start - end) / 2 (cos(pi pct) + 1)."""
+    if sched == NN_SCHED_CYCLIC:
+        var base = lr if args[0] == -1.0 else args[0]
+        return nn_cyclic_value(base, args, t - 1)
+    if sched == NN_SCHED_ONE_CYCLE:
+        var total = Int(args[0])
+        var linear = args[4] != 0.0
+        var three = args[5] != 0.0
+        var init = lr / args[2]
+        var low = init / args[3]
+        var e1 = identical_mul64(args[1], Float64(total)) - 1.0
+        var e2 = identical_mul64(identical_mul64(2.0, args[1]), Float64(total)) - 2.0
+        # the phase of torch's step s: the first whose end is >= s, the last one past every end
+        var s = Float64(t - 1)
+        var start = 0.0
+        var end = e1
+        var pa = init
+        var pb = lr
+        if s > e1:
+            start = e1
+            if three and s <= e2:
+                end = e2
+                pa = lr
+                pb = init
+            else:
+                if three:
+                    start = e2
+                    pa = init
+                else:
+                    pa = lr
+                end = Float64(total - 1)
+                pb = low
+        if end == start:
+            return pb
+        var pct = (s - start) / (end - start)
+        if linear:
+            return identical_mul64(pb - pa, pct) + pa
+        return pb + identical_mul64((pa - pb) / 2.0, _cos_pi64(pct) + 1.0)
+    var w = Int(args[0])
+    var total = Int(args[1])
+    var lo = args[2] if sched == NN_SCHED_WARMUP_COSINE else 0.0
+    if t <= w:
+        return identical_mul64(lr, Float64(t)) / Float64(w)
+    if total < 0:
+        return lr
+    if t >= total:
+        return lo
+    var k = Float64(t - w)
+    var span = Float64(total - w)
+    if sched == NN_SCHED_LINEAR_WARMUP:
+        return lr + identical_mul64(lo - lr, k) / span
+    return lo + identical_mul64(lr - lo, 1.0 + _cos_pi64(k / span)) / 2.0
+
+
+def _step_lrs64(sched: Int, lr: Float64, args: List[Float64], first: Int, count: Int) raises -> List[Float64]:
+    """The binary64 rates of one-based optimizer steps first .. first + count - 1 of a per-step schedule, filled once
+    a fit or call (nn_step_lrs' refusal of one_cycle past total_steps), split across the host's workers."""
+    if sched == NN_SCHED_ONE_CYCLE:
+        var total = Int(args[0])
+        if first + count - 1 > total:
+            raise Error("ValueError: model fit: one_cycle's total_steps is " + String(total)
+                        + " and this fit runs optimizer steps " + String(first) + " to " + String(first + count - 1))
+    var n = max(count, 1)
+    var rates = List[Float64](length=n, fill=lr)
+    var dst = Int(rates.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, 64 * n)
+    var chunk = host_predict_chunk(n, tasks)
+    def task(worker: Int) {imm dst, imm sched, imm lr, imm args, imm first, imm count, imm chunk}:
+        for k in range(worker * chunk, min((worker + 1) * chunk, count)):
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[k] = _step_rate64(sched, lr, args,
+                                                                                               first + k)
+    host_parallelize(task, tasks)
+    _ = rates.unsafe_ptr()
+    return rates^
+
+
+def _cast_args(mut a: WArgs, c: CastIn, raw_addr: Int):
+    """W_CAST_IN's words for the caller's array c whose span starts at raw_addr."""
+    a.p0 = _bp(raw_addr)
+    a.i0 = c.kind
+    a.i1 = c.itemsize
+    a.i2 = c.cols
+    a.i3 = c.origin()
+    a.i4 = c.s0
+    a.i5 = c.s1
+
+
+struct WideData(Movable):
+    """A wide fit's arrays (lane seq-dtypes2): X and y (labels: class codes made on the column, the sorted classes
+    into classes_addr), the rows' sequence lengths (int32 host words; empty: none) and validation_data (its X, y and
+    lengths)."""
+    var X: CastIn
+    var Y: CastIn
+    var labels: Bool
+    var classes_addr: Int
+    var lens: List[Int32]
+    var has_val: Bool
+    var VX: CastIn
+    var VY: CastIn
+    var vlens: List[Int32]
+
+    def __init__(out self, X: CastIn, Y: CastIn, labels: Bool, classes_addr: Int):
+        self.X = X
+        self.Y = Y
+        self.labels = labels
+        self.classes_addr = classes_addr
+        self.lens = List[Int32]()
+        self.has_val = False
+        self.VX = X
+        self.VY = Y
+        self.vlens = List[Int32]()
+
+
+struct WideState(Movable):
+    """A wide fit's buffers in and out (lane seq-dtypes2): params, the optimizer buffers (m, v and centered rmsprop's
+    third, in the model's dtype), this fit's curve words (and validation losses), the optimizer steps taken in all,
+    the epochs run, the best validation epoch (-1: none) and nadam's running product."""
+    var params: List[UInt8]
+    var moment: List[UInt8]
+    var variance: List[UInt8]
+    var third: List[UInt8]
+    var curve: List[Float64]
+    var val_curve: List[Float64]
+    var steps: Int
+    var epochs_run: Int
+    var best_epoch: Int
+    var mu_prod: Float64
+
+    def __init__(out self):
+        self.params = List[UInt8]()
+        self.moment = List[UInt8]()
+        self.variance = List[UInt8]()
+        self.third = List[UInt8]()
+        self.curve = List[Float64]()
+        self.val_curve = List[Float64]()
+        self.steps = 0
+        self.epochs_run = 0
+        self.best_epoch = -1
+        self.mu_prod = 1.0
+
+
+@fieldwise_init
+struct _Run(ImplicitlyCopyable, Movable):
+    """A run of parameter words one optimizer configuration steps: first word, words, base rate, flags, f1, f2, eps,
+    weight_decay, f7."""
+    var first: Int
+    var count: Int
+    var lr: Float64
+    var flags: Int
+    var f1: Float64
+    var f2: Float64
+    var eps: Float64
+    var wd: Float64
+    var f7: Float64
+
+
+def _runs(plan: WidePlan, cfg: WideConfig) -> List[_Run]:
+    """The optimizer's runs: compile's configuration over every parameter word, or param_groups' runs; either way cut
+    around the words the optimizer never updates (plan.state)."""
+    var src = List[_Run]()
+    if len(cfg.runs) == 0:
+        src.append(_Run(0, plan.NP, cfg.lr, cfg.flags, cfg.f1, cfg.f2, cfg.eps, cfg.wd, cfg.f7))
+    else:
+        var k = 0
+        while k + 9 <= len(cfg.runs):  # driver-loop: over the groups' runs (model structure)
+            ref r = cfg.runs
+            src.append(_Run(Int(r[k]), Int(r[k + 1]), r[k + 2], Int(r[k + 3]), r[k + 4], r[k + 5], r[k + 6],
+                            r[k + 7], r[k + 8]))
+            k += 9
+    var out = List[_Run]()
+    for j in range(len(src)):  # driver-loop: over runs (model structure)
+        var lo = src[j].first
+        var hi = lo + src[j].count
+        var s = 0
+        while s + 1 < len(plan.state) and lo < hi:  # driver-loop: over the held ranges (model structure)
+            var a0 = plan.state[s]
+            var a1 = a0 + plan.state[s + 1]
+            if a1 > lo and a0 < hi:
+                if a0 > lo:
+                    var piece = src[j]
+                    piece.first = lo
+                    piece.count = a0 - lo
+                    out.append(piece)
+                lo = max(lo, a1)
+            s += 2
+        if hi > lo:
+            var piece = src[j]
+            piece.first = lo
+            piece.count = hi - lo
+            out.append(piece)
+    return out^
+
+
+def _radam64(b1: Float64, b2: Float64, t: Int, lr: Float64) -> Tuple[Float64, Float64]:
+    """autograd/nn_optim.mojo nn_radam_scalars in float64 throughout (a float64 model's step size is not rounded to
+    float32): (A, 1 when rectified)."""
+    var T = Float64(t)
+    var p1 = identical_pow64(b1, T)
+    var p2 = identical_pow64(b2, T)
+    var bc1 = 1.0 - p1
+    var bc2 = 1.0 - p2
+    var rho_inf = 2.0 / (1.0 - b2) - 1.0
+    var rho_t = rho_inf - identical_mul64(identical_mul64(2.0, T), p2) / bc2
+    if rho_t > 5.0:
+        var num = identical_mul64(identical_mul64(rho_t - 4.0, rho_t - 2.0), rho_inf)
+        var den = identical_mul64(identical_mul64(rho_inf - 4.0, rho_inf - 2.0), rho_t)
+        var rect = sqrt(num / den)
+        return (identical_mul64(identical_mul64(lr, rect), sqrt(bc2)) / bc1, 1.0)
+    return (lr / bc1, 0.0)
+
+
+def _opt_launch[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], cfg: WideConfig, r: _Run, lr: Float64, t: Int, mut mu_prod: Float64, o_p: Int, gp: Int,
+    o_m: Int, o_v: Int, o_w: Int,
+) raises:
+    """One optimizer step (one-based step t at rate lr) over run r: W_OPT for sgd / adam / adamw (the first lane's
+    body), W_OPT2 for the others, the host scalars once a step and run."""
+    comptime ES = size_of[Scalar[S]]()
+    var off = r.first * ES
+    var a = WArgs()
+    a.p0 = _bp(rt.at(o_p) + off)
+    a.p1 = _bp(gp + off)
+    a.p2 = _bp(rt.at(o_m) + off)
+    a.p3 = _bp(rt.at(o_v) + off)
+    a.p4 = _bp(rt.at(o_w) + off)
+    a.f0 = wide_word[A](lr)
+    a.f1 = wide_word[A](r.f1)
+    a.f2 = wide_word[A](r.f2)
+    a.f3 = wide_word[A](r.eps)
+    a.f4 = wide_word[A](r.wd)
+    var kind = cfg.opt
+    if kind == WIDE_OPT_SGD or kind == WIDE_OPT_ADAM or kind == WIDE_OPT_ADAMW:
+        if kind == WIDE_OPT_SGD:
+            a.i0 = 1 if r.f1 != 0.0 else 0
+            a.i1 = r.flags & 1
+            a.i2 = 1 if t == 1 else 0
+            if r.f7 != 0.0:
+                a.i3 = 1
+                a.f5 = wide_word[A](1.0 - r.f7)
+        else:
+            a.i0 = 2 if kind == WIDE_OPT_ADAM else 3
+            var bc1 = 1.0 - identical_pow64(r.f1, Float64(t))
+            var bc2 = 1.0 - identical_pow64(r.f2, Float64(t))
+            a.f5 = wide_word[A](lr / bc1)
+            a.f6 = wide_word[A](sqrt(bc2))
+            a.f7 = wide_word[A](1.0 - lr * r.wd)
+        rt.launch[S, A, W_OPT](a, r.count)
+        return
+    a.i0 = kind
+    a.i1 = r.flags
+    if kind == 3:
+        a.f1 = wide_word[A](r.f7)  # rmsprop: momentum (compile's f7), alpha f2
+    elif kind == 4:
+        a.f5 = wide_word[A](lr / (1.0 + Float64(t - 1) * r.f1))
+    elif kind == 8:
+        a.f5 = wide_word[A](lr / (1.0 - identical_pow64(r.f1, Float64(t))))
+    elif kind == 9:
+        var md = r.f7
+        var mu = identical_mul64(r.f1, 1.0 - 0.5 * identical_pow64(0.96, Float64(t) * md))
+        var mu_next = identical_mul64(r.f1, 1.0 - 0.5 * identical_pow64(0.96, Float64(t + 1) * md))
+        mu_prod = identical_mul64(mu_prod, mu)
+        a.f0 = wide_word[A](1.0 - lr * r.wd)
+        a.f5 = wide_word[A](-lr * (1.0 - mu) / (1.0 - mu_prod))
+        a.f6 = wide_word[A](-lr * mu_next / (1.0 - identical_mul64(mu_prod, mu_next)))
+        a.f7 = wide_word[A](1.0 - identical_pow64(r.f2, Float64(t)))
+    elif kind == 12:
+        var sc = _radam64(r.f1, r.f2, t, lr)
+        a.f0 = wide_word[A](1.0 - lr * r.wd)
+        a.f5 = wide_word[A](sc[0])
+        a.f6 = wide_word[A](sc[1])
+    rt.launch[S, A, W_OPT2](a, r.count)
+
+
+def _loss_launch[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], cfg: WideConfig, B: Int, O: Int, out: Int, y: Int, rows: Int, grad: Int,
+) raises -> Tuple[Float64, Float64]:
+    """The batch's loss rows (A words at rows) and its gradient into grad; returns (the loss's scale over the rows'
+    sums, the batch's curve factor: its rows for a mean, 1 for a sum)."""
+    var la = WArgs()
+    la.p0 = _bp(out)
+    la.p1 = _bp(y)
+    la.p2 = _bp(rows)
+    la.p3 = _bp(grad)
+    la.i0 = O
+    var per_row = cfg.loss == WIDE_LOSS_CE or cfg.loss == WIDE_LOSS_NLL or cfg.batchmean
+    var total = Float64(B) if per_row else Float64(B * O)
+    var lscale = 1.0 if cfg.reduction_sum else 1.0 / total
+    if cfg.loss == WIDE_LOSS_MULTILABEL and cfg.reduction_sum:
+        lscale = 1.0 / Float64(O)  # MultiLabelSoftMarginLoss sums each sample's mean over the classes
+    if cfg.loss == WIDE_LOSS_MSE:
+        la.f0 = wide_word[A](2.0 if cfg.reduction_sum else 2.0 / total)
+        rt.launch[S, A, W_MSE](la, B, B * O)
+    elif cfg.loss == WIDE_LOSS_L1:
+        la.f0 = wide_word[A](lscale)
+        rt.launch[S, A, W_L1](la, B, B * O)
+    elif cfg.loss == WIDE_LOSS_CE:
+        la.f0 = wide_word[A](lscale)
+        rt.launch[S, A, W_CE](la, B, 3 * B * O)
+    else:
+        la.f0 = wide_word[A](lscale)
+        la.f1 = wide_word[A](1.0 if cfg.loss == WIDE_LOSS_MULTILABEL else cfg.loss_k)
+        la.i1 = cfg.loss
+        la.i2 = Int(cfg.loss_k) if cfg.loss == WIDE_LOSS_POISSON else 0
+        la.i3 = 1 if cfg.loss == WIDE_LOSS_BCE_LOGITS and cfg.codes else 0
+        rt.launch[S, A, W_LOSS2](la, B, 8 * B * O)
+    return (lscale, 1.0 if cfg.reduction_sum else Float64(B))
+
+
+def _fold_total[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], B: Int, rows: Int, blocks: Int, acc: Int, lscale: Float64, factor: Float64,
+) raises:
+    var nbb = (B + _FOLD_ROWS - 1) // _FOLD_ROWS
+    var fo = WArgs()
+    fo.p0 = _bp(rows)
+    fo.p1 = _bp(blocks)
+    fo.i0 = B
+    fo.i1 = _FOLD_ROWS
+    rt.launch[S, A, W_FOLD](fo, nbb, B)
+    var ta = WArgs()
+    ta.p0 = _bp(blocks)
+    ta.p1 = _bp(acc)
+    ta.i0 = nbb
+    ta.f0 = wide_word[A](lscale)
+    ta.f1 = wide_word[A](factor)
+    rt.launch[S, A, W_TOTAL](ta, 1)
+
+
+def _read_word[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], off: Int) raises -> Float64:
+    """One A word of the arena, read to the host (one read an epoch: the curve's)."""
+    var word = List[Float64](length=1, fill=0.0)
+    comptime EA = size_of[Scalar[A]]()
+    rt.get(Int(word.unsafe_ptr()), off, EA)
+    var v: Float64
+    comptime if A == DType.float64:
+        v = word[0]
+    else:
+        v = Float64(bitcast[DType.float32](UInt32(Int(bitcast[DType.uint64](word[0])) & 0xFFFFFFFF)))
+    _ = word.unsafe_ptr()
+    return v
+
+
+def _read_flag[DEV: Bool](mut rt: WideRun[DEV], off: Int) raises -> Bool:
+    var word = List[Int32](length=1, fill=0)
+    rt.get(Int(word.unsafe_ptr()), off, 4)
+    var v = word[0] != 0
+    _ = word.unsafe_ptr()
+    return v
+
+
+def _cast_x[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, X: CastIn, o_raw: Int, o_x: Int, o_flag: Int,
+) raises:
+    """The caller's X into the arena: its bytes as they are, cast on the column (to the model's dtype; an embedding
+    model's ids to int32, a bad id refused here, before any row is read: PyTorch's IndexError)."""
+    var xs = X.start()
+    comptime if DEV:
+        rt.put(o_raw, X.start(), X.nbytes())
+        xs = rt.at(o_raw)
+    var ca = WArgs()
+    _cast_args(ca, X, xs)
+    ca.p1 = _bp(rt.at(o_x))
+    if plan.ids:
+        var z = WArgs()
+        z.p0 = _bp(rt.at(o_flag))
+        z.i0 = 0
+        rt.launch[S, A, W_FILL32](z, 1)
+        ca.p2 = _bp(rt.at(o_flag))
+        ca.i6 = plan.num_ids
+        rt.launch[S, A, W_CAST_IDS](ca, X.rows * X.cols)
+        if _read_flag[DEV](rt, o_flag):
+            raise Error("IndexError: index out of range in self (an embedding id is not an integer in [-"
+                + String(plan.num_ids) + ", " + String(plan.num_ids) + "))")
+    else:
+        rt.launch[S, A, W_CAST_IN](ca, X.rows * X.cols)
+
+
+def _fit[S: DType, A: DType](
+    plan: WidePlan, cfg: WideConfig, data: WideData, mut st: WideState,
+) raises -> Int:
+    """The fit (module note; lane seq-dtypes2 adds the module note's options below); returns the class count (0 for
+    dense targets).
+
+    OPTIONS (lane seq-dtypes2), PyTorch's training loop's own semantics:
+      resume / load_state_dict: the fit starts from st.params (and, resuming, its buffers, epoch and step: the
+        shuffle and the schedule continue at the next epoch, the bias corrections at the next step);
+      validation_data: after every epoch the validation loss (the eval forward: batch_norm's running statistics, no
+        dropout), the val curve, n_iter_no_change monitoring it; restore_best_weights keeps the best epoch's
+        parameters on the column and puts them back at the end;
+      lengths: the rows' sequence lengths, gathered per batch (the recurrent cells' packed steps, the attention's
+        key padding);
+      accumulation_steps k: the batches of a group sum their gradients and the group's last batch steps with their
+        mean; clip_grad_norm_ (max_norm over every gradient word: sum of squares in blocks, one coefficient
+        min(1, max_norm / (norm + 1e-6)) on the column, every word scaled) and clip_grad_value_, after it;
+      param_groups: one optimizer configuration a run of parameter words (cfg.runs);
+      the losses and optimizers of `_loss2_body` / `_opt2_body`; the schedules of `_base_epoch_lr` and the
+        per-step ones (linear_warmup, one_cycle, cyclic, warmup_cosine: `_step_lrs64`, the binary64 values of the
+        float32 path's nn_step_lrs table)."""
+    comptime DEV = TARGET_COLUMN != COLUMN_CPU
+    comptime ES = size_of[Scalar[S]]()
+    comptime EA = size_of[Scalar[A]]()
+    var X = data.X
+    var Y = data.Y
+    var labels = data.labels
+    var N = X.rows
+    var D = plan.D
+    var O = plan.O
+    var NP = plan.NP
+    var XE = 4 if plan.ids else ES
+    var bs = min(cfg.batch, N)
+    var has_len = len(data.lens) > 0
+    var size = 0
+    var o_x = _take(size, N * D * XE)
+    var o_y = _take(size, N * 4 if labels else N * O * ES)
+    var o_xraw = -1
+    var o_yraw = -1
+    comptime if DEV:
+        o_xraw = _take(size, X.nbytes())
+        if not labels:
+            o_yraw = _take(size, Y.nbytes())
+    var o_flag = _take(size, 64)
+    var o_perm = _take(size, N * 4)
+    var o_p = _take(size, NP * ES)
+    var o_g = _take(size, NP * ES)
+    var o_m = _take(size, NP * ES)
+    var o_v = _take(size, NP * ES)
+    var o_w = _take(size, NP * ES)
+    var o_acc_g = _take(size, NP * ES if cfg.accum > 1 else 0)
+    var o_best = _take(size, NP * ES if cfg.restore_best else 0)
+    var nsq = (NP + 1023) // 1024
+    var o_sq = _take(size, nsq * EA)
+    var o_coef = _take(size, 4 * EA)
+    var o_p32 = _take(size, NP * 4)
+    var o_xb = _take(size, bs * D * XE)
+    var o_yb = _take(size, bs * 4 if labels else bs * O * ES)
+    var o_len = _take(size, N * 4 if has_len else 0)
+    var o_lb = _take(size, bs * 4 if has_len else 0)
+    var nb = (bs + _FOLD_ROWS - 1) // _FOLD_ROWS
+    var o_rows = _take(size, bs * EA)
+    var o_blocks = _take(size, nb * EA)
+    var o_acc = _take(size, 4 * EA)
+    var lay = _Lay()
+    _layout(lay, size, plan, bs, True, ES, EA)
+    # validation_data: its inputs, targets, lengths and one inference layout of its chunk
+    var NV = data.VX.rows if data.has_val else 0
+    var vchunk = min(max(NV, 1), _PREDICT_CHUNK)
+    var o_vx = _take(size, NV * D * XE)
+    var o_vy = _take(size, NV * 4 if labels else NV * O * ES)
+    var o_vxraw = -1
+    var o_vyraw = -1
+    comptime if DEV:
+        if data.has_val:
+            o_vxraw = _take(size, data.VX.nbytes())
+            o_vyraw = _take(size, data.VY.nbytes())
+    var o_cls = _take(size, NV * data.Y.itemsize if labels and data.has_val else 0)
+    var o_vlen = _take(size, NV * 4 if has_len and data.has_val else 0)
+    var o_vg = _take(size, vchunk * O * ES if data.has_val else 0)
+    var o_vrows = _take(size, vchunk * EA if data.has_val else 0)
+    var o_vblocks = _take(size, ((vchunk + _FOLD_ROWS - 1) // _FOLD_ROWS) * EA if data.has_val else 0)
+    var o_vacc = _take(size, 4 * EA)
+    var lay_v = _Lay()
+    if data.has_val:
+        _layout(lay_v, size, plan, vchunk, False, ES, EA)
+    var rt = WideRun[DEV](size)
+    _cast_x[S, A, DEV](rt, plan, X, o_xraw, o_x, o_flag)
+    var k = 0
+    if labels:
+        var kind = label_kind_of(Y.kind, Y.itemsize, "y")
+        comptime if DEV:
+            k = device_unique_inverse_cast(rt.ctx.value(), Y, kind, data.classes_addr, rt.at(o_y), True)
+        else:
+            k = host_unique_inverse_cast(Y, kind, data.classes_addr, rt.at(o_y))
+        k = model_class_count(k, O, 2 if cfg.loss == WIDE_LOSS_BCE_LOGITS else 1)
+    else:
+        var ys = Y.start()
+        comptime if DEV:
+            rt.put(o_yraw, Y.start(), Y.nbytes())
+            ys = rt.at(o_yraw)
+        var cy = WArgs()
+        _cast_args(cy, Y, ys)
+        cy.p1 = _bp(rt.at(o_y))
+        rt.launch[S, A, W_CAST_IN](cy, N * O)
+    if has_len:
+        rt.put(o_len, Int(data.lens.unsafe_ptr()), N * 4)
+    if data.has_val:
+        _cast_x[S, A, DEV](rt, plan, data.VX, o_vxraw, o_vx, o_flag)
+        var vys = data.VY.start()
+        comptime if DEV:
+            rt.put(o_vyraw, data.VY.start(), data.VY.nbytes())
+            vys = rt.at(o_vyraw)
+        var cv = WArgs()
+        _cast_args(cv, data.VY, vys)
+        if labels:
+            # the validation labels' codes among the fit's classes (the same dtype; an unseen label is refused)
+            rt.put(o_cls, data.classes_addr, k * Y.itemsize)
+            var zf = WArgs()
+            zf.p0 = _bp(rt.at(o_flag))
+            rt.launch[S, A, W_FILL32](zf, 1)
+            cv.p1 = _bp(rt.at(o_vy))
+            cv.p2 = _bp(rt.at(o_cls))
+            cv.p3 = _bp(rt.at(o_flag))
+            cv.i6 = k
+            rt.launch[S, A, W_LABEL_CODE](cv, NV, NV * k)
+            if _read_flag[DEV](rt, o_flag):
+                raise Error("ValueError: validation_data's y has a label the training y does not have")
+        else:
+            cv.p1 = _bp(rt.at(o_vy))
+            rt.launch[S, A, W_CAST_IN](cv, NV * O)
+        if has_len:
+            rt.put(o_vlen, Int(data.vlens.unsafe_ptr()), NV * 4)
+    # the initial parameters: the caller's (resume, load_state_dict), else the float32 path's words
+    # (model_init_params) widened or rounded once
+    if cfg.given_params:
+        rt.put(o_p, Int(st.params.unsafe_ptr()), NP * ES)
+    else:
+        _init_params[S, A, DEV](rt, plan, cfg.seed, o_p32)
+        var wa = WArgs()
+        wa.p0 = _bp(rt.at(o_p32))
+        wa.p1 = _bp(rt.at(o_p))
+        rt.launch[S, A, W_WIDEN32](wa, NP)
+    var za = WArgs()
+    za.p0 = _bp(rt.at(o_g))
+    za.f0 = wide_word[A](0.0)
+    rt.launch[S, A, W_FILL](za, NP)
+    if cfg.given_moments:
+        rt.put(o_m, Int(st.moment.unsafe_ptr()), NP * ES)
+        rt.put(o_v, Int(st.variance.unsafe_ptr()), NP * ES)
+        if len(st.third) == NP * ES:
+            rt.put(o_w, Int(st.third.unsafe_ptr()), NP * ES)
+        else:
+            za.p0 = _bp(rt.at(o_w))
+            rt.launch[S, A, W_FILL](za, NP)
+    else:
+        za.p0 = _bp(rt.at(o_m))
+        rt.launch[S, A, W_FILL](za, NP)
+        za.p0 = _bp(rt.at(o_w))
+        rt.launch[S, A, W_FILL](za, NP)
+        var zv = WArgs()
+        zv.p0 = _bp(rt.at(o_v))
+        # adagrad's state_sum starts at initial_accumulator_value (compile's f2)
+        zv.f0 = wide_word[A](cfg.f2 if cfg.opt == 4 else 0.0)
+        rt.launch[S, A, W_FILL](zv, NP)
+    var runs = _runs(plan, cfg)
+    var nbatch = (N + bs - 1) // bs
+    var per_epoch = (nbatch + cfg.accum - 1) // cfg.accum
+    # the per-step schedules' rates, once a fit (one table a run's base rate; binary64, lane audit-wide)
+    var tables = List[List[Float64]]()
+    if nn_sched_per_step(cfg.sched):
+        for j in range(len(runs)):  # driver-loop: over runs (once a fit)
+            tables.append(_step_lrs64(cfg.sched, runs[j].lr, cfg.sched_args, cfg.start_step + 1,
+                                      cfg.epochs * per_epoch))
+    # the epoch's rate of each run, once an epoch (lane audit-wide: it was recomputed every batch and run)
+    var elrs = List[Float64](length=len(runs), fill=0.0)
+    var mus = List[Float64](length=len(runs), fill=cfg.mu_prod)
+    # the monitored loss's finite range is the accumulator's (lane wide-left): a float64 model's loss above float32's
+    # largest value is finite and monitored; float16 accumulates in float32 and keeps float32's range
+    var monitor = EpochMonitor(cfg.tol, cfg.patience)
+    comptime if A == DType.float64:
+        monitor = EpochMonitor.float64(cfg.tol, cfg.patience)
+    var step = cfg.start_step
+    var best = Float64(0)
+    var have_best = False
+    st.curve.clear()
+    st.val_curve.clear()
+    st.best_epoch = -1
+    var run_epochs = 0
+    for ep in range(cfg.epochs):  # driver-loop: over epochs
+        var e = cfg.start_epoch + ep
+        if len(tables) == 0:
+            for j in range(len(runs)):  # driver-loop: over the optimizer's runs (model structure), once an epoch
+                elrs[j] = _base_epoch_lr(cfg, runs[j].lr, e)
+        var pa = WArgs()
+        pa.p0 = _bp(rt.at(o_perm))
+        if cfg.shuffle:
+            var key = mlp_epoch_key(cfg.seed, e)
+            var bits = 1
+            while (1 << bits) < N:  # small-loop(at most 24: the row count's bits)
+                bits += 1
+            pa.i0 = N
+            pa.i1 = (bits + 1) // 2
+            pa.i2 = Int(key & UInt64(0xFFFF))
+            pa.i3 = Int((key >> 16) & UInt64(0xFFFF))
+            pa.i4 = Int((key >> 32) & UInt64(0xFFFF))
+            pa.i5 = Int((key >> 48) & UInt64(0xFFFF))
+            rt.launch[S, A, W_PERM](pa, N, 24 * N)
+        else:
+            rt.launch[S, A, W_IOTA](pa, N)
+        var fa = WArgs()
+        fa.p0 = _bp(rt.at(o_acc))
+        fa.f0 = wide_word[A](0.0)
+        rt.launch[S, A, W_FILL_A](fa, 2)
+        var pos = 0
+        var bi = 0
+        while pos < N:  # driver-loop: over the epoch's batches
+            var B = min(bs, N - pos)
+            var ga = WArgs()
+            ga.p0 = _bp(rt.at(o_x))
+            ga.p1 = _bp(rt.at(o_perm))
+            ga.p2 = _bp(rt.at(o_xb))
+            ga.i0 = D
+            ga.i1 = pos
+            if plan.ids:
+                rt.launch[S, A, W_GATHER32](ga, B * D)
+            else:
+                rt.launch[S, A, W_GATHER](ga, B * D)
+            var gy = WArgs()
+            gy.p0 = _bp(rt.at(o_y))
+            gy.p1 = _bp(rt.at(o_perm))
+            gy.p2 = _bp(rt.at(o_yb))
+            gy.i1 = pos
+            if labels:
+                rt.launch[S, A, W_GATHER_I32](gy, B)
+            else:
+                gy.i0 = O
+                rt.launch[S, A, W_GATHER](gy, B * O)
+            var lens = 0
+            if has_len:
+                var gl = WArgs()
+                gl.p0 = _bp(rt.at(o_len))
+                gl.p1 = _bp(rt.at(o_perm))
+                gl.p2 = _bp(rt.at(o_lb))
+                gl.i1 = pos
+                rt.launch[S, A, W_GATHER_I32](gl, B)
+                lens = rt.at(o_lb)
+            var xb = rt.at(o_xb)
+            _forward[S, A, DEV](rt, plan, lay, B, xb, o_p, cfg.seed, step, True, lens)
+            var zg = WArgs()
+            zg.p0 = _bp(rt.at(lay.grad_lo))
+            zg.f0 = wide_word[A](0.0)
+            rt.launch[S, A, W_FILL](zg, (lay.grad_hi - lay.grad_lo) // ES)
+            var last = plan.n - 1
+            var ls = _loss_launch[S, A, DEV](rt, cfg, B, O, rt.at(lay.act[last]), rt.at(o_yb), rt.at(o_rows),
+                                             rt.at(lay.grad[last]))
+            _fold_total[S, A, DEV](rt, B, rt.at(o_rows), rt.at(o_blocks), rt.at(o_acc), ls[0], ls[1])
+            _backward[S, A, DEV](rt, plan, lay, B, xb, o_p, o_g, cfg.seed, step, lens)
+            pos += B
+            # accumulation: the group's last batch (every k-th, and the epoch's last) steps with the group's mean
+            var gp = rt.at(o_g)
+            if cfg.accum > 1:
+                var in_group = bi % cfg.accum
+                var ac = WArgs()
+                ac.p0 = _bp(rt.at(o_g))
+                ac.p1 = _bp(rt.at(o_acc_g))
+                ac.i0 = 1 if in_group == 0 else 0
+                rt.launch[S, A, W_ACC_GRAD](ac, NP)
+                bi += 1
+                if in_group + 1 < cfg.accum and pos < N:
+                    continue
+                if in_group > 0:
+                    var sc = WArgs()
+                    sc.p0 = _bp(rt.at(o_acc_g))
+                    sc.f0 = wide_word[A](1.0 / Float64(in_group + 1))
+                    rt.launch[S, A, W_SCALE](sc, NP)
+                gp = rt.at(o_acc_g)
+            else:
+                bi += 1
+            if cfg.clip_norm > 0.0:
+                var sq = WArgs()
+                sq.p0 = _bp(gp)
+                sq.p1 = _bp(rt.at(o_sq))
+                sq.i0 = NP
+                sq.i1 = 1024
+                rt.launch[S, A, W_SQSUM](sq, nsq, NP)
+                var cc = WArgs()
+                cc.p0 = _bp(rt.at(o_sq))
+                cc.p1 = _bp(rt.at(o_coef))
+                cc.i0 = nsq
+                cc.f0 = wide_word[A](cfg.clip_norm)
+                rt.launch[S, A, W_CLIP_COEF](cc, 1)
+                var sc = WArgs()
+                sc.p0 = _bp(gp)
+                sc.p1 = _bp(rt.at(o_coef))
+                sc.i1 = 1
+                rt.launch[S, A, W_SCALE](sc, NP)
+            if cfg.clip_value > 0.0:
+                var cv = WArgs()
+                cv.p0 = _bp(gp)
+                cv.i0 = 1
+                cv.f1 = wide_word[A](cfg.clip_value)
+                rt.launch[S, A, W_SCALE](cv, NP)
+            step += 1
+            var local = step - cfg.start_step - 1
+            for j in range(len(runs)):  # driver-loop: over the optimizer's runs (model structure)
+                var lr = tables[j][local] if len(tables) > 0 else elrs[j]
+                var mu = mus[j]
+                _opt_launch[S, A, DEV](rt, cfg, runs[j], lr, step, mu, o_p, gp, o_m, o_v, o_w)
+                mus[j] = mu
+        # the epoch's curve word: one read an epoch (the float32 path's)
+        st.curve.append(_read_word[S, A, DEV](rt, o_acc) / Float64(N))
+        run_epochs += 1
+        var monitored = st.curve[len(st.curve) - 1]
+        if data.has_val:
+            var vl = _val_loss[S, A, DEV](rt, plan, cfg, lay_v, NV, vchunk, o_vx, o_vy, o_vlen if has_len else -1,
+                                          o_p, o_vg, o_vrows, o_vblocks, o_vacc, XE, labels)
+            st.val_curve.append(vl)
+            monitored = vl
+            if cfg.restore_best and (not have_best or vl < best):
+                best = vl
+                have_best = True
+                st.best_epoch = e
+                var cp = WArgs()
+                cp.p0 = _bp(rt.at(o_p))
+                cp.p1 = _bp(rt.at(o_best))
+                rt.launch[S, A, W_COPY](cp, NP)
+        if cfg.patience > 0:
+            _ = monitor.observe(monitored, e + 1)
+            if monitor.stop():
+                break
+    if cfg.restore_best and have_best:
+        var cb = WArgs()
+        cb.p0 = _bp(rt.at(o_best))
+        cb.p1 = _bp(rt.at(o_p))
+        rt.launch[S, A, W_COPY](cb, NP)
+    st.params = List[UInt8](length=NP * ES, fill=0)
+    st.moment = List[UInt8](length=NP * ES, fill=0)
+    st.variance = List[UInt8](length=NP * ES, fill=0)
+    st.third = List[UInt8](length=NP * ES, fill=0)
+    rt.get(Int(st.params.unsafe_ptr()), o_p, NP * ES)
+    rt.get(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
+    rt.get(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
+    rt.get(Int(st.third.unsafe_ptr()), o_w, NP * ES)
+    st.steps = step
+    st.epochs_run = run_epochs
+    st.mu_prod = mus[0] if len(mus) > 0 else cfg.mu_prod
+    _ = data.lens.unsafe_ptr()
+    _ = data.vlens.unsafe_ptr()
+    _ = rt^
+    return k
+
+
+def _init_params[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], plan: WidePlan, seed: UInt64, o_p32: Int) raises:
+    """The float32 path's initial words (autograd/model.mojo model_init_params) into the float32 scratch: Linear's
+    and the convolutions' Glorot bounds, layer_norm's constants, and every block layer's per-tensor bound or constant
+    (block_param_sizes / block_init_bounds; a negative bound -v fills v - 1)."""
+    ref spec = plan.spec
+    for i in range(plan.n):  # driver-loop: over layers
+        var kd = plan.kinds[i]
+        var off = plan.off[i]
+        if off < 0:
+            continue
+        if kd == LAYER_LINEAR:
+            var fi = plan.in_w[i]
+            var fo = plan.out_w[i]
+            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fi + fo)))))
+            _init_uniform32[S, A, DEV](rt, o_p32, off, fi * fo + (fo if plan.bias[i] == 1 else 0), seed, bound)
+        elif kd == LAYER_LAYER_NORM:
+            var w = plan.in_w[i]
+            _fill32[S, A, DEV](rt, o_p32, off, w, Float32(1))
+            _fill32[S, A, DEV](rt, o_p32, off + w, w, Float32(0))
+        elif kd == LAYER_CONV2D or kd == LAYER_CONV1D:
+            var c = _conv(spec, i)
+            var cg = c.C // c.G
+            var fan = (cg + c.O) * c.kk()
+            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
+            _init_uniform32[S, A, DEV](rt, o_p32, off, c.O * cg * c.kk() + (c.O if c.bias else 0), seed, bound)
+        else:
+            var sizes = block_param_sizes(kd, spec.xargs, i, spec.in_shape[i])
+            var bounds = block_init_bounds(kd, spec.xargs, i, spec.in_shape[i])
+            var o = off
+            for j in range(len(sizes)):  # small-loop(at most four parameter tensors of the layer)
+                if bounds[j] < Float32(0):
+                    _fill32[S, A, DEV](rt, o_p32, o, sizes[j], -bounds[j] - Float32(1))
+                else:
+                    _init_uniform32[S, A, DEV](rt, o_p32, o, sizes[j], seed, bounds[j])
+                o += sizes[j]
+
+
+def _init_uniform32[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], o_p32: Int, first: Int, n: Int, seed: UInt64, bound: Float32,
+) raises:
+    var a = WArgs()
+    a.p0 = _bp(rt.at(o_p32) + first * 4)
+    a.i0 = first
+    a.i1 = Int(seed & UInt64(0xFFFF))
+    a.i2 = Int((seed >> 16) & UInt64(0xFFFF))
+    a.i3 = Int((seed >> 32) & UInt64(0xFFFF))
+    a.i4 = Int((seed >> 48) & UInt64(0xFFFF))
+    a.i5 = Int(bitcast[DType.uint32](bound))
+    rt.launch[S, A, W_INIT32](a, n)
+
+
+def _fill32[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], o_p32: Int, first: Int, n: Int, v: Float32) raises:
+    var a = WArgs()
+    a.p0 = _bp(rt.at(o_p32) + first * 4)
+    a.i0 = Int(bitcast[DType.uint32](v))
+    rt.launch[S, A, W_FILL32](a, n)
+
+
+def _val_loss[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, cfg: WideConfig, lay: _Lay, NV: Int, chunk: Int, o_vx: Int, o_vy: Int,
+    o_vlen: Int, o_p: Int, o_vg: Int, o_vrows: Int, o_vblocks: Int, o_vacc: Int, XE: Int, labels: Bool,
+) raises -> Float64:
+    """The validation loss after an epoch: the eval forward over the validation rows in chunks, each chunk's loss
+    rows folded and weighted as the training curve's (its rows for a mean), one host read."""
+    comptime ES = size_of[Scalar[S]]()
+    var O = plan.O
+    var D = plan.D
+    var fa = WArgs()
+    fa.p0 = _bp(rt.at(o_vacc))
+    fa.f0 = wide_word[A](0.0)
+    rt.launch[S, A, W_FILL_A](fa, 2)
+    var pos = 0
+    while pos < NV:  # driver-loop: over the validation chunks
+        var B = min(chunk, NV - pos)
+        var xa = rt.at(o_vx) + pos * D * XE
+        var lens = rt.at(o_vlen) + pos * 4 if o_vlen >= 0 else 0
+        _forward[S, A, DEV](rt, plan, lay, B, xa, o_p, cfg.seed, 0, False, lens)
+        var out = _addr(rt, lay.act[plan.n - 1], xa)
+        var ya = rt.at(o_vy) + (pos * 4 if labels else pos * O * ES)
+        var ls = _loss_launch[S, A, DEV](rt, cfg, B, O, out, ya, rt.at(o_vrows), rt.at(o_vg))
+        _fold_total[S, A, DEV](rt, B, rt.at(o_vrows), rt.at(o_vblocks), rt.at(o_vacc), ls[0], ls[1])
+        pos += B
+    return _read_word[S, A, DEV](rt, o_vacc) / Float64(NV)
+
+
+def seq_wide_fit(dtype: Int, plan: WidePlan, cfg: WideConfig, data: WideData, mut st: WideState) raises -> Int:
+    """A wide model's fit on the library's column; returns the class count (0: dense targets). `st` carries the
+    starting buffers in (resume, load_state_dict) and the fitted ones out."""
+    if dtype == WIDE_F64:
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            raise Error(WIDE_MPS_F64)
+        else:
+            return _fit[DType.float64, DType.float64](plan, cfg, data, st)
+    return _fit[DType.float16, DType.float32](plan, cfg, data, st)
+
+
+# ---------------------------------------------------------------- lane seq-dtypes2: the training steps
+
+#: the parts of a wide step call (sequence/sequential_member.mojo's STEP_PART_* meanings, and forward)
+comptime WIDE_PART_STEP = 0     # train_step / train_steps: forward, loss, backward, clip, one optimizer step a batch
+comptime WIDE_PART_GRADS = 1    # loss_and_grads: forward, loss, backward; the gradient out, no step
+comptime WIDE_PART_APPLY = 2    # apply_gradients: the caller's gradient, one optimizer step
+comptime WIDE_PART_EVAL = 3     # evaluate: the eval forward and the loss
+comptime WIDE_PART_FORWARD = 4  # forward: the training-mode output (dropout at the held step), nothing written
+
+
+def _step[S: DType, A: DType](
+    plan: WidePlan, cfg: WideConfig, part: Int, X: CastIn, Y: CastIn, lens: List[Int32], nsteps: Int, batch: Int,
+    mut st: WideState, grads_in: Int, mut grads_out: List[UInt8], mut losses: List[Float64], out_addr: Int,
+    sess: Int = 0,
+) raises:
+    """One wide step call (the parts above) on the column. Targets: class indices (the float32 step's rule:
+    cross_entropy / nll in [0, outputs), bce_with_logits 0 or 1) or dense values. cfg.start_epoch is the held epoch
+    (the schedule's), cfg.start_step the optimizer steps taken (the bias corrections', the dropout masks').
+    lane audit-wide: `sess` is the model's training session's arena (module note of the session store; 0: none). With
+    a session the parameters and the optimizer buffers are its ranges, read and written in place (cfg.given_params /
+    given_moments then mean "already there": nothing is uploaded, and nothing but the losses and a requested gradient
+    is read back); without one the call uploads st's buffers and reads back what it changed, as before. The
+    optimizer buffers are set up only for the parts that step (train_step / train_steps / apply_gradients) and for a
+    session's first call."""
+    comptime DEV = TARGET_COLUMN != COLUMN_CPU
+    comptime ES = size_of[Scalar[S]]()
+    comptime EA = size_of[Scalar[A]]()
+    var D = plan.D
+    var O = plan.O
+    var NP = plan.NP
+    var XE = 4 if plan.ids else ES
+    var n = X.rows if part != WIDE_PART_APPLY else 0
+    var has_len = len(lens) > 0
+    var stepping = part == WIDE_PART_STEP or part == WIDE_PART_APPLY
+    var size = 0
+    var o_x = _take(size, n * D * XE)
+    var o_y = _take(size, n * 4 if cfg.codes else n * O * ES)
+    var o_xraw = -1
+    var o_yraw = -1
+    comptime if DEV:
+        if n > 0:
+            o_xraw = _take(size, X.nbytes())
+            if part != WIDE_PART_FORWARD:
+                o_yraw = _take(size, Y.nbytes())
+    var o_flag = _take(size, 64)
+    var o_len = _take(size, n * 4 if has_len else 0)
+    var held = NP * ES if sess == 0 else 0
+    var o_p = _take(size, held)
+    var o_g = _take(size, NP * ES)
+    var o_m = _take(size, held if stepping else 0)
+    var o_v = _take(size, held if stepping else 0)
+    var o_w = _take(size, held if stepping else 0)
+    var o_p32 = _take(size, NP * 4 if not cfg.given_params else 0)
+    var nsq = (NP + 1023) // 1024
+    var o_sq = _take(size, nsq * EA)
+    var o_coef = _take(size, 4 * EA)
+    var bmax = max(batch, 1)
+    var o_rows = _take(size, bmax * EA)
+    var o_blocks = _take(size, ((bmax + _FOLD_ROWS - 1) // _FOLD_ROWS) * EA)
+    var o_acc = _take(size, 4 * EA * max(nsteps, 1))
+    var o_eg = _take(size, bmax * O * ES if part == WIDE_PART_EVAL else 0)
+    var lay = _Lay()
+    _layout(lay, size, plan, bmax, part != WIDE_PART_EVAL, ES, EA)
+    # the scratch is the session's (sized once, grown for a larger call; lane wide-left), else this call's own
+    var rt = WideRun[DEV](size, sess)
+    if n > 0:
+        _cast_x[S, A, DEV](rt, plan, X, o_xraw, o_x, o_flag)
+        if has_len:
+            rt.put(o_len, Int(lens.unsafe_ptr()), n * 4)
+        if part != WIDE_PART_FORWARD:
+            var ys = Y.start()
+            comptime if DEV:
+                rt.put(o_yraw, Y.start(), Y.nbytes())
+                ys = rt.at(o_yraw)
+            var cy = WArgs()
+            _cast_args(cy, Y, ys)
+            cy.p1 = _bp(rt.at(o_y))
+            if cfg.codes:
+                var z = WArgs()
+                z.p0 = _bp(rt.at(o_flag))
+                rt.launch[S, A, W_FILL32](z, 1)
+                cy.p2 = _bp(rt.at(o_flag))
+                var classes = 2 if cfg.loss == WIDE_LOSS_BCE_LOGITS else O
+                cy.i6 = classes
+                rt.launch[S, A, W_CAST_IDS](cy, n)
+                if _read_flag[DEV](rt, o_flag):
+                    raise Error("ValueError: y must hold class indices in [0, " + String(classes) + ")")
+            else:
+                rt.launch[S, A, W_CAST_IN](cy, n * O)
+    if sess != 0:
+        # the session's ranges, addressed as offsets from this call's run (rt.at(o) is the absolute address)
+        var span = (NP * ES + 63) // 64 * 64
+        o_p = sess - rt.base
+        o_m = o_p + span
+        o_v = o_p + 2 * span
+        o_w = o_p + 3 * span
+    if not cfg.given_params:
+        _init_params[S, A, DEV](rt, plan, cfg.seed, o_p32)
+        var wa = WArgs()
+        wa.p0 = _bp(rt.at(o_p32))
+        wa.p1 = _bp(rt.at(o_p))
+        rt.launch[S, A, W_WIDEN32](wa, NP)
+    elif sess == 0:
+        rt.put(o_p, Int(st.params.unsafe_ptr()), NP * ES)
+    var za = WArgs()
+    za.p0 = _bp(rt.at(o_g))
+    za.f0 = wide_word[A](0.0)
+    rt.launch[S, A, W_FILL](za, NP)
+    if stepping or sess != 0:
+        if cfg.given_moments:
+            if sess == 0:
+                rt.put(o_m, Int(st.moment.unsafe_ptr()), NP * ES)
+                rt.put(o_v, Int(st.variance.unsafe_ptr()), NP * ES)
+                if len(st.third) == NP * ES:
+                    rt.put(o_w, Int(st.third.unsafe_ptr()), NP * ES)
+                else:
+                    za.p0 = _bp(rt.at(o_w))
+                    rt.launch[S, A, W_FILL](za, NP)
+        elif part != WIDE_PART_EVAL and part != WIDE_PART_FORWARD:
+            # a fresh optimizer state (the parts that step, and a session's first loss_and_grads); evaluate and forward
+            # never touch a session's buffers
+            za.p0 = _bp(rt.at(o_m))
+            rt.launch[S, A, W_FILL](za, NP)
+            za.p0 = _bp(rt.at(o_w))
+            rt.launch[S, A, W_FILL](za, NP)
+            var zv = WArgs()
+            zv.p0 = _bp(rt.at(o_v))
+            zv.f0 = wide_word[A](cfg.f2 if cfg.opt == 4 else 0.0)
+            rt.launch[S, A, W_FILL](zv, NP)
+    var runs = _runs(plan, cfg)
+    var mus = List[Float64](length=len(runs), fill=cfg.mu_prod)
+    var step = cfg.start_step
+    # the rates, once a call (binary64, lane audit-wide): a per-step schedule's table, else the held epoch's rate
+    var tables = List[List[Float64]]()
+    var elrs = List[Float64](length=len(runs), fill=0.0)
+    if stepping:
+        for j in range(len(runs)):  # driver-loop: over runs (once a call)
+            if nn_sched_per_step(cfg.sched):
+                tables.append(_step_lrs64(cfg.sched, runs[j].lr, cfg.sched_args, step + 1, max(nsteps, 1)))
+            else:
+                elrs[j] = _base_epoch_lr(cfg, runs[j].lr, cfg.start_epoch)
+    losses.clear()
+    var count = nsteps if part == WIDE_PART_STEP else 1
+    for s in range(count):  # driver-loop: over the call's batches (train_steps' steps)
+        var gp = rt.at(o_g)
+        if part == WIDE_PART_APPLY:
+            rt.put(o_g, grads_in, NP * ES)
+        else:
+            var B = batch
+            var x0 = rt.at(o_x) + s * B * D * XE
+            var ln = rt.at(o_len) + s * B * 4 if has_len else 0
+            var train = part != WIDE_PART_EVAL
+            _forward[S, A, DEV](rt, plan, lay, B, x0, o_p, cfg.seed, step, train, ln)
+            var last = plan.n - 1
+            var outp = _addr(rt, lay.act[last], x0)
+            if part == WIDE_PART_FORWARD:
+                if lay.act[last] < 0:
+                    raise Error("ValueError: forward: the model has no layer that computes")
+                rt.get(out_addr, lay.act[last], B * O * ES)
+                break
+            var ya = rt.at(o_y) + (s * B * 4 if cfg.codes else s * B * O * ES)
+            var gl = rt.at(lay.grad[last]) if train else rt.at(lay.grad_lo)
+            if train:
+                var zg = WArgs()
+                zg.p0 = _bp(rt.at(lay.grad_lo))
+                zg.f0 = wide_word[A](0.0)
+                rt.launch[S, A, W_FILL](zg, (lay.grad_hi - lay.grad_lo) // ES)
+            else:
+                gl = rt.at(o_eg)  # the eval loss's gradient words land in a scratch nobody reads
+            var fa = WArgs()
+            fa.p0 = _bp(rt.at(o_acc) + 4 * EA * s)
+            fa.f0 = wide_word[A](0.0)
+            rt.launch[S, A, W_FILL_A](fa, 2)
+            var ls = _loss_launch[S, A, DEV](rt, cfg, B, O, outp, ya, rt.at(o_rows), gl)
+            # the batch's loss: the reduction's value (the curve factor 1: the word is the loss itself)
+            _fold_total[S, A, DEV](rt, B, rt.at(o_rows), rt.at(o_blocks), rt.at(o_acc) + 4 * EA * s, ls[0], 1.0)
+            if part == WIDE_PART_EVAL:
+                continue
+            _backward[S, A, DEV](rt, plan, lay, B, x0, o_p, o_g, cfg.seed, step, ln)
+            if part == WIDE_PART_GRADS:
+                continue
+        if cfg.clip_norm > 0.0:
+            var sq = WArgs()
+            sq.p0 = _bp(gp)
+            sq.p1 = _bp(rt.at(o_sq))
+            sq.i0 = NP
+            sq.i1 = 1024
+            rt.launch[S, A, W_SQSUM](sq, nsq, NP)
+            var cc = WArgs()
+            cc.p0 = _bp(rt.at(o_sq))
+            cc.p1 = _bp(rt.at(o_coef))
+            cc.i0 = nsq
+            cc.f0 = wide_word[A](cfg.clip_norm)
+            rt.launch[S, A, W_CLIP_COEF](cc, 1)
+            var sc = WArgs()
+            sc.p0 = _bp(gp)
+            sc.p1 = _bp(rt.at(o_coef))
+            sc.i1 = 1
+            rt.launch[S, A, W_SCALE](sc, NP)
+        if cfg.clip_value > 0.0:
+            var cv = WArgs()
+            cv.p0 = _bp(gp)
+            cv.i0 = 1
+            cv.f1 = wide_word[A](cfg.clip_value)
+            rt.launch[S, A, W_SCALE](cv, NP)
+        step += 1
+        for j in range(len(runs)):  # driver-loop: over the optimizer's runs (model structure)
+            var lr = tables[j][step - cfg.start_step - 1] if len(tables) > 0 else elrs[j]
+            var mu = mus[j]
+            _opt_launch[S, A, DEV](rt, cfg, runs[j], lr, step, mu, o_p, gp, o_m, o_v, o_w)
+            mus[j] = mu
+    if part != WIDE_PART_APPLY and part != WIDE_PART_FORWARD:
+        # the call's loss words in one read (lane audit-wide: one read and one wait a batch before)
+        var words = List[Float64](length=(4 * EA * count + 7) // 8, fill=0.0)
+        rt.get(Int(words.unsafe_ptr()), o_acc, 4 * EA * count)
+        var wp = Int(words.unsafe_ptr())
+        for s in range(count):  # driver-loop: over the call's batches (one loss word each, host words)
+            comptime if A == DType.float64:
+                losses.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1])
+            else:
+                losses.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1]))
+        _ = words.unsafe_ptr()
+    if part == WIDE_PART_GRADS:
+        grads_out = List[UInt8](length=NP * ES, fill=0)
+        rt.get(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
+    if stepping:
+        if sess == 0:
+            st.params = List[UInt8](length=NP * ES, fill=0)
+            st.moment = List[UInt8](length=NP * ES, fill=0)
+            st.variance = List[UInt8](length=NP * ES, fill=0)
+            st.third = List[UInt8](length=NP * ES, fill=0)
+            rt.get(Int(st.params.unsafe_ptr()), o_p, NP * ES)
+            rt.get(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
+            rt.get(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
+            rt.get(Int(st.third.unsafe_ptr()), o_w, NP * ES)
+        st.steps = step
+        st.mu_prod = mus[0] if len(mus) > 0 else cfg.mu_prod
+    comptime if DEV:
+        if sess != 0 and rt.lent == 0:
+            # lane audit-wide: nothing read the session's last writes back (apply_gradients reads nothing): the
+            # call's launches finish before its own arena goes and before the session can be settled or freed (a
+            # run on the session's lent scratch waits in its __del__ before giving it back: one wait either way)
+            rt.ctx.value().synchronize()
+    _ = lens.unsafe_ptr()
+    _ = rt^
+
+
+def seq_wide_step(
+    dtype: Int, plan: WidePlan, cfg: WideConfig, part: Int, X: CastIn, Y: CastIn, lens: List[Int32], nsteps: Int,
+    batch: Int, mut st: WideState, grads_in: Int, mut grads_out: List[UInt8], mut losses: List[Float64],
+    out_addr: Int, sess: Int = 0,
+) raises:
+    """A wide model's step call (WIDE_PART_*) on the library's column; `sess` its training session's arena (0: none;
+    lane audit-wide, the module note of the session store)."""
+    if dtype == WIDE_F64:
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            raise Error(WIDE_MPS_F64)
+        else:
+            _step[DType.float64, DType.float64](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out,
+                                                losses, out_addr, sess)
+            return
+    _step[DType.float16, DType.float32](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out, losses,
+                                        out_addr, sess)
+
+
+# ---------------------------------------------------------------- predict
+
+#: predict's transforms: the raw outputs, the class probabilities (softmax over the outputs), the class labels
+comptime WIDE_OUT_RAW = 0
+comptime WIDE_OUT_PROBA = 1
+comptime WIDE_OUT_LABELS = 4
+comptime _PREDICT_CHUNK = 4096
+
+
+def _predict[S: DType, A: DType](
+    plan: WidePlan, params: List[UInt8], X: CastIn, transform: Int, classes: List[UInt8], class_item: Int,
+    dst_addr: Int, lens: List[Int32], sess: Int = 0,
+) raises:
+    """lane audit-wide: `sess` the model's training session's arena (0: none): its parameter range is read in place
+    (a held session's words are the model's; nothing is uploaded), else `params` is uploaded."""
+    comptime DEV = TARGET_COLUMN != COLUMN_CPU
+    comptime ES = size_of[Scalar[S]]()
+    comptime EA = size_of[Scalar[A]]()
+    var N = X.rows
+    var D = plan.D
+    var O = plan.O
+    var NP = plan.NP
+    var XE = 4 if plan.ids else ES
+    var chunk = min(N, _PREDICT_CHUNK)
+    var size = 0
+    var o_x = _take(size, N * D * XE)
+    var o_xraw = -1
+    comptime if DEV:
+        o_xraw = _take(size, X.nbytes())
+    var o_flag = _take(size, 64)
+    var o_len = _take(size, N * 4 if len(lens) > 0 else 0)
+    var o_p = _take(size, NP * ES if sess == 0 else 0)
+    var labels = transform == WIDE_OUT_LABELS
+    var o_out = _take(size, N * 4 if labels else N * O * ES)
+    var o_cls = _take(size, len(classes))
+    var o_lab = _take(size, N * class_item if labels else 0)
+    var lay = _Lay()
+    _layout(lay, size, plan, chunk, False, ES, EA)
+    # the scratch is the session's (sized once, grown for a larger call; lane wide-left), else this call's own
+    var rt = WideRun[DEV](size, sess)
+    _cast_x[S, A, DEV](rt, plan, X, o_xraw, o_x, o_flag)
+    if sess != 0:
+        o_p = sess - rt.base  # the session's parameter range, addressed from this call's run
+    else:
+        rt.put(o_p, Int(params.unsafe_ptr()), NP * ES)
+    if len(lens) > 0:
+        rt.put(o_len, Int(lens.unsafe_ptr()), N * 4)
+    if labels:
+        rt.put(o_cls, Int(classes.unsafe_ptr()), len(classes))
+    var last = plan.n - 1
+    var pos = 0
+    while pos < N:  # driver-loop: over row chunks
+        var B = min(chunk, N - pos)
+        var xa = rt.at(o_x) + pos * D * XE
+        _forward[S, A, DEV](rt, plan, lay, B, xa, o_p, 0, 0, False, rt.at(o_len) + pos * 4 if len(lens) > 0 else 0)
+        var a = WArgs()
+        a.p0 = _bp(_addr(rt, lay.act[last], xa))
+        if transform == WIDE_OUT_RAW:
+            a.p1 = _bp(rt.at(o_out) + pos * O * ES)
+            rt.launch[S, A, W_COPY](a, B * O)
+        elif transform == WIDE_OUT_PROBA:
+            a.p1 = _bp(rt.at(o_out) + pos * O * ES)
+            a.i0 = O
+            rt.launch[S, A, W_SOFTMAX_FWD](a, B, 3 * B * O)
+        else:
+            a.p1 = _bp(rt.at(o_out) + pos * 4)
+            a.i0 = O
+            rt.launch[S, A, W_ARGMAX](a, B, B * O)
+        pos += B
+    if labels:
+        var la = WArgs()
+        la.p0 = _bp(rt.at(o_out))
+        la.p1 = _bp(rt.at(o_cls))
+        la.p2 = _bp(rt.at(o_lab))
+        la.i0 = class_item
+        rt.launch[S, A, W_LABELS](la, N)
+        rt.get(dst_addr, o_lab, N * class_item)
+    else:
+        rt.get(dst_addr, o_out, N * O * ES)
+    _ = params.unsafe_ptr()
+    _ = classes.unsafe_ptr()
+    _ = lens.unsafe_ptr()
+    _ = rt^
+
+
+def seq_wide_predict(
+    dtype: Int, plan: WidePlan, params: List[UInt8], X: CastIn, transform: Int, classes: List[UInt8],
+    class_item: Int, dst_addr: Int, lens: List[Int32], sess: Int = 0,
+) raises:
+    """A wide model's predict (WIDE_OUT_*) of X into the caller's dst (the model's dtype, or the classes' for labels);
+    `lens` the rows' sequence lengths (empty: none); `sess` the model's session arena (0: none; lane audit-wide)."""
+    if dtype == WIDE_F64:
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            raise Error(WIDE_MPS_F64)
+        else:
+            _predict[DType.float64, DType.float64](plan, params, X, transform, classes, class_item, dst_addr, lens,
+                                                   sess)
+            return
+    _predict[DType.float16, DType.float32](plan, params, X, transform, classes, class_item, dst_addr, lens, sess)
+
+
+# ---------------------------------------------------------------- conversions between the model dtypes (to())
+
+
+def seq_wide_convert(src: Int, src_dtype: Int, dst: Int, dst_dtype: Int, n: Int):
+    """n values at src (float32, float64 or float16: the member's codes 0, WIDE_F64, WIDE_F16) into dst in
+    dst_dtype: PyTorch's Module.to(dtype) of the parameters (one IEEE conversion each, round to nearest even through
+    binary64, which is exact for every pair here except float64 -> float16, a single correctly rounded narrowing).
+    Host memory both (the member's state); contiguous ranges across the host's workers."""
+    var tasks = host_predict_task_count_work(max(1, n), max(1, n))
+    var chunk = host_predict_chunk(max(1, n), tasks)
+    def task(worker: Int) {imm src, imm src_dtype, imm dst, imm dst_dtype, imm n, imm chunk}:
+        for i in range(worker * chunk, min((worker + 1) * chunk, n)):
+            var v: Float64
+            if src_dtype == WIDE_F64:
+                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[i]
+            elif src_dtype == WIDE_F16:
+                v = Float64(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=src)[i])
+            else:
+                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[i])
+            if dst_dtype == WIDE_F64:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[i] = v
+            elif dst_dtype == WIDE_F16:
+                MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[i] = Float16(v)
+            else:
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[i] = Float32(v)
+    host_parallelize(task, tasks)
+
+
+def seq_wide_gather(dst: Int, src: Int, index: Int, off: Int, size: Int, item: Int):
+    """dst[j] = src[index[off + j]] for j < size (item bytes a word; `index` the float32 layout map's words, exact
+    integers below 2^24): one tensor of state_dict's PACK in the model's dtype, contiguous ranges across the host's
+    workers (lane audit-wide: a serial per-word copy before)."""
+    var tasks = host_predict_task_count_work(max(1, size), max(1, size))
+    var chunk = host_predict_chunk(max(1, size), tasks)
+    def task(worker: Int) {imm dst, imm src, imm index, imm off, imm size, imm item, imm chunk}:
+        var ix = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=index)
+        for j in range(worker * chunk, min((worker + 1) * chunk, size)):
+            unsafe_memcpy(dest=_bp(dst + item * j), src=_bp(src + item * Int(ix[off + j])), count=item)
+    host_parallelize(task, tasks)
+
+
+#: load_state_dict's source word kinds (`seq_wide_place`)
+comptime WIDE_SRC_F32 = 0
+comptime WIDE_SRC_F64 = 1
+comptime WIDE_SRC_F16 = 2
+comptime WIDE_SRC_BF16 = 3
+
+
+def seq_wide_place(dst: Int, dst_dtype: Int, src: Int, src_kind: Int, index: Int, off: Int, size: Int):
+    """dst[index[off + j]] = src[j] for j < size, each word converted once from its kind (WIDE_SRC_*: exact to
+    binary64) into the model's dtype (float64 as it is, float16 one rounding): one tensor of load_state_dict's
+    admission, contiguous ranges across the host's workers (lane audit-wide: a serial per-word loop before)."""
+    var tasks = host_predict_task_count_work(max(1, size), max(1, size))
+    var chunk = host_predict_chunk(max(1, size), tasks)
+    def task(worker: Int) {imm dst, imm dst_dtype, imm src, imm src_kind, imm index, imm off, imm size, imm chunk}:
+        var ix = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=index)
+        for j in range(worker * chunk, min((worker + 1) * chunk, size)):
+            var v: Float64
+            if src_kind == WIDE_SRC_F64:
+                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[j]
+            elif src_kind == WIDE_SRC_F32:
+                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[j])
+            else:
+                var bits = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)[j]
+                if src_kind == WIDE_SRC_F16:
+                    v = Float64(bitcast[DType.float16](bits))
+                else:
+                    v = Float64(bitcast[DType.float32](UInt32(bits) << 16))
+            var at = Int(ix[off + j])
+            if dst_dtype == WIDE_F64:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[at] = v
+            else:
+                MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[at] = Float16(v)
+    host_parallelize(task, tasks)
+
+
+def wide_item(dtype: Int) -> Int:
+    """The bytes of one value of a model dtype (the member's codes)."""
+    if dtype == WIDE_F64:
+        return 8
+    if dtype == WIDE_F16:
+        return 2
+    return 4

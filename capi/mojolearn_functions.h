@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 540
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 61188136920747874LL
+#define MOJOLEARN_FUNCTION_COUNT 541
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 207592430055696316LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1848,6 +1848,16 @@
  *   output interval             data   F32 
  */
 
+#define MOJOLEARN_FN_ADAPTERS_H5AD_READ_H5AD "adapters.h5ad.read_h5ad"
+/* adapters.h5ad.read_h5ad: Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  path                 ignored                construct default null
+ *   value  keys                 ignored                construct default null
+ *   output keys                 data   TEXT [...]
+ *   output kinds                data   TEXT [...]
+ *   output elements             data   as_item 
+ */
+
 #define MOJOLEARN_FN_HOST_MODEL "host_model"
 /* host_model: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
  *   devices cpu, modes identical, fast
@@ -2786,7 +2796,7 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_MEDIMAGE_READ_IMAGE "adapters.medimage.read_image"
-/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/* adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
  *   devices cpu, gpu, modes identical, fast
  *   value  source               ignored                construct default null
  *   value  slice_axis           number                 construct default 2

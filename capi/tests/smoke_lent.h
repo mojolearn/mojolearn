@@ -199,10 +199,10 @@ static void smoke_lent_mixed(void) {
     }
 
     /* SET_PARAMS: a new lent endog is borrowed; exog stays the old borrow.
-     * Lane sfix-meta: on an UNFITTED lent state. Since W2-CORE decision (r) (core/member_host_params.mojo
-     * `member_host_set_params`) a fitted state keeps its fit across set_params, as scikit-learn's does, by carrying
-     * its blocks into the new state; a member with no fitted-state import (MixedLM) is refused in words and left as
-     * it was. That refusal is checked on the fitted `ls`; the borrow is checked on a fresh lent state, then fitted */
+     * Lane design-choices decision 7 (wired by genfix4, its W2): a fitted state keeps its fit across set_params
+     * (core/member_host_params.mojo: the one wait mechanism of every member, core-params `_wait`): set_params of the
+     * FITTED `ls` succeeds, fe_params still answers the old fit, and get_params answers the waiting endog2 (used at
+     * the next fit). The borrow is then checked on a fresh lent state, fitted */
     double endog2[LT_N], exog2[LT_N * LT_P], groups2[LT_N];
     lt_data(LT_N, endog2, exog2, groups2, 1.0);
     const char *sk[1] = {"endog"};
@@ -210,12 +210,18 @@ static void smoke_lent_mixed(void) {
     double snum[1] = {0.0};
     int64_t sint[1] = {LT_N};
     const double *stup[1] = {endog2};
-    REFUSED(mojolearn_estimator_set_params(ls, 1, sk, skinds, snum, sint, NULL, stup, NULL),
-            "set_params of a fitted MixedLM");
-    CHECK(strstr(last_error(), "cannot carry its fit into the new parameters") != NULL,
-          "lent: set_params of a fitted MixedLM words: %s", last_error());
+    OK(mojolearn_estimator_set_params(ls, 1, sk, skinds, snum, sint, NULL, stup, NULL));
+    {
+        double fe_w[8];
+        if (lt_attr("MixedLM", ls, "fe_params", fe_w, 8) == LT_P)
+            CHECK(memcmp(fe_w, fe_l, (size_t)LT_P * sizeof(double)) == 0,
+                  "lent: set_params of a fitted MixedLM changed its fe_params (the fit is kept)");
+        else
+            CHECK(0, "lent: a fitted MixedLM lost fe_params after set_params");
+    }
     at = lt_param(ls, "endog", &kind, &cols, &count);
-    CHECK(at == (int64_t)(intptr_t)endog, "lent: a refused set_params changed endog to %lld", (long long)at);
+    CHECK(at == (int64_t)(intptr_t)endog2, "lent: set_params of a fitted MixedLM: endog answers %lld, not the waiting "
+          "endog2", (long long)at);
     int64_t uf = -1, us = 0;
     OK(lt_mixed(LT_N, endog, exog, groups, 1, &uf, &us));
     if (us != 0) {

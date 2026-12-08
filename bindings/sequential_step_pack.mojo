@@ -16,7 +16,9 @@ THE TRAINING SESSION (lane p090n-resident, 2026-12-01). On a device the paramete
 on the device between steps (sequence/model_train_session_device.mojo): a step uploads only its batch and downloads
 only its loss words, and writes no field. While the binding holds the session's record (`_SEQ_TRAIN_SESSION_SLOT`:
 the identity of the four arrays it stands for, its token, the parameter count), params_ and the optimizer buffers
-are stale; `_fit_state` never is (every step writes it). The truth flips to the session when a step opens it and
+are stale; `_fit_state` is not (every step writes it), except, for a model compiled with grad_scaler, its scaler
+words and its optimizer products (amp-fix: the session keeps the scaler's cell on the device; the settle writes them
+into `_fit_state`, whose address it now names). The truth flips to the session when a step opens it and
 back to the arrays at `sequential_session_settle`: every other Sequential operation (bindings/sequential_native_pack.mojo)
 and every read or assignment of those four fields (the class's properties) settles first, with one download.
 `train_steps` trains several stacked batches in one native call. On the host column the session is the model's own
@@ -159,6 +161,7 @@ def _session_end(mut mods: NativeModules, model: PythonObject, token: Int, count
     var moment = py_get(fields, nk[].k_optimizer_m_)
     var variance = py_get(fields, nk[].k_optimizer_v_)
     var third = py_get(fields, nk[].k_optimizer_w_)
+    var state = py_get(fields, nk[].k__fit_state)
     var settle = write
     if params is None or moment is None or variance is None or Int(py=params.size) != count or Int(
         py=moment.size
@@ -169,6 +172,10 @@ def _session_end(mut mods: NativeModules, model: PythonObject, token: Int, count
         addresses[2] = Int(py=sequential_address(params))
         addresses[4] = Int(py=sequential_address(moment))
         addresses[5] = Int(py=sequential_address(variance))
+        if state is not None and Int(py=state.size) == FIT_STATE_WORDS:
+            # amp-fix: the training state, where the store writes the scaler's words the session kept on the device
+            # (sequence/model_train_session_device.mojo `_amp_settle`; nothing for a model without the scaler)
+            addresses[6] = Int(py=sequential_address(state))
     var options: List[Int] = [model_identity_key(model), token, count, 1 if settle else 0, FIT_SESSION_MARK,
                               STEP_PART_SETTLE if settle else STEP_PART_DROP, FIT_STEP_MARK]
     if settle and third is not None:
@@ -185,6 +192,7 @@ def _session_end(mut mods: NativeModules, model: PythonObject, token: Int, count
     _ = moment
     _ = variance
     _ = third
+    _ = state
     if settle:
         sequential_resident_drop(mods, model)  # params_ was written in place: the predict's kept blocks go
 

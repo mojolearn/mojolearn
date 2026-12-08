@@ -1,0 +1,12 @@
+diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
+--- a/autograd/amp_ops.mojo
++++ b/autograd/amp_ops.mojo
+@@ -275,6 +275,6 @@
+     if family == AMP_PREP_GROUP:
+         if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
+             return
+         _amp_scalars(c, _word_int(c, AMP_CELL_TAKEN), a.i4, a.i0, a.i2 != 0, a.f0, a.f1, a.f2, a.f7,
+-                     a.i3 + AMP_GROUP_PW1, a.i3 + AMP_GROUP_F5)
++                     AMP_CELL_PW1, a.i3 + AMP_GROUP_F5)
+         return
+     var taken = _amp_take(c)

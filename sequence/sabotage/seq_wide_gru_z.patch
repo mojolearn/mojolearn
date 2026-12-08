@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -1187,7 +1187,7 @@
+         _sts[S, A](a.p5, row * GT + H + j, zg)
+         _sts[S, A](a.p5, row * GT + 2 * H + j, ng)
+         _sts[S, A](a.p5, row * GT + 3 * H + j, hgn)
+-        _sts[S, A](a.p3, row * H + j, _fma[A](zg, _sub[A](hpj, ng), ng))
++        _sts[S, A](a.p3, row * H + j, _fma[A](zg, _sub[A](ng, hpj), ng))  # SABOTAGE faults-seq-wide-gru-z (lane seq-dtypes2, 2026-12-07): the GRU's update gate pulls the wrong way, both columns
+     else:
+         var h = _tanh[A](pre0)
+         _sts[S, A](a.p5, row * GT + j, h)

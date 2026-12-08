@@ -1087,6 +1087,72 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_challenge_bu
 # verify_graph, verify_distributed_program, verify_partitioned_program. Caught by verify_commands_check test_oracle. C
 # smoke: capi/tests/smoke_verify.h (its lanes with an oracle would read REFUSED) once the generator writes the lanes
 checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.patch
+
+# ---- lane mixed-precision (2026-12-07): Sequential.compile(autocast=, grad_scaler=), fast builds only
+# faults-amp-bf16-tie-up: autograd/amp_ops.mojo:107 amp_bf16_round_bits rounds every tie up (drops ties-to-even; both
+# columns); autocast='bfloat16' casts and their gradients. Caught by amp_ops test_round_bf16 (1 + 2^-8 -> 1.0).
+# C smoke: capi/tests/smoke_mixed_precision.h checks properties only (does not catch it)
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_bf16_tie_up.patch
+# faults-amp-backoff-grows: autograd/amp_ops.mojo:298 op_amp_update multiplies by growth_factor on a non-finite step
+# (both columns); grad_scaler=True. Caught by amp_ops test_update (1024 -> 512). C smoke: smoke_mixed_precision.h's
+# float16 overflow case (grad_scaler_state_ scale 2^121 after five skipped steps) catches it in a fast library
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_backoff_grows.patch
+# ---- lane mixed-precision2 (2026-12-07): the half kernels, the scaler over every optimizer, nn.GradScaler
+# faults-amp-half-bf16-shift: autograd/amp_half.mojo:96 amp_half_bits stores bfloat16 one bit off (the 16-bit image every
+# half Linear reads on a fast GPU). Caught by amp_ops test_half_encodings (1.0 -> 0x3F80).
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_half_bf16_shift.patch
+# faults-amp-radam-prepare-swap: autograd/amp_ops.mojo:255 OP_AMP_PREPARE64 writes RAdam's rectified word as its step scale
+# (both columns); grad_scaler with radam. Caught by amp_ops test_prepare_lamb_radam_adafactor_nadam (A 0.01).
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_radam_prepare_swap.patch
+# faults-amp-scaler-no-scale: autograd/amp_scaler.mojo:108 GradScaler.scale copies its outputs unscaled (the standalone
+# scaler, host words). Caught by amp_ops test_grad_scaler_protocol ([0.5, -1] -> [2, -4]); the schema's conformance
+# case (core/schema/nn_optim.json GradScaler) too.
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_scaler_no_scale.patch
+# faults-amp-group-block-shared: autograd/amp_ops.mojo:279 OP_AMP_PREPARE's AMP_PREP_GROUP advances the cell's own
+# running products instead of its group's block (amp-fix, grad_scaler with param_groups; both columns). Caught by
+# amp_ops test_groups_prepare_and_step (group 0's products 0.9 / 0.999, the cell's stay 1).
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_group_block_shared.patch
+# faults-amp-unscale-skipped: autograd/amp_ops.mojo:180 OP_AMP_UNSCALE leaves every gradient word scaled (both columns);
+# grad_scaler=True, with or without autocast (amp-fix: the identical lane Sequential.grad_scaler, parity-WIRING.md
+# "## amp-fix"). Caught by amp_ops test_unscale ([4, 8, -2] / 4 -> [1, 2, -0.5]).
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_unscale_skipped.patch
+# ---- seq-dtypes (lane seq-dtypes, 2026-12-07): Sequential in float64 and float16 (sequence/seq_wide.mojo)
+# faults-seq-wide-bias-sub: sequence/seq_wide.mojo:1819 W_LINEAR_FWD subtracts the bias (both columns); Sequential
+# .to(dtype='float64'|'float16') then predict / fit. Caught by seq_wide_check test_seq_wide_predict_by_hand (5.875 for
+# 6.125). C smoke: capi/tests/smoke_seq_dtypes.h sdt_convert_case (the hand-derived float64 predict) catches it
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_bias_sub.patch
+# faults-seq-wide-sgd-ascent: sequence/seq_wide.mojo:580 the sgd step adds lr g (both columns); Sequential fit of a
+# float64 / float16 model with optimizer='sgd' or 'momentum'. Caught by seq_wide_check test_seq_wide_fit_descends.
+# C smoke: smoke_seq_dtypes.h (adam fits only) does not catch it
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_sgd_ascent.patch
+# ---- seq-dtypes2 (lane seq-dtypes2, 2026-12-07): the next layers, losses and optimizers of a float64 / float16 model;
+# every row is caught by seq_wide_check's hand-derived values (test_seq_wide_next_layers_by_hand: conv1d -13.75,
+# pools 35 / 28, batch_norm 4.5, embedding 5, attention 4, multiply 18), test_seq_wide_gru_by_hand or
+# test_seq_wide_rmsprop_huber_descends. C smoke: smoke_seq_dtypes.h (linear models only) catches none of them
+# faults-seq-wide-conv-bias: seq_wide.mojo:849 the convolution body subtracts its bias
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_conv_bias.patch
+# faults-seq-wide-pool-min: seq_wide.mojo:936 the max pool keeps the minimum
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_pool_min.patch
+# faults-seq-wide-bn-eps: seq_wide.mojo:1034 batch_norm's eval subtracts eps
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_bn_eps.patch
+# faults-seq-wide-gru-z: seq_wide.mojo:1190 the GRU's update gate pulls the wrong way
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_gru_z.patch
+# faults-seq-wide-att-denominator: seq_wide.mojo:1349 the attention weights do not sum to 1
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_att_denominator.patch
+# faults-seq-wide-rmsprop-ascent: seq_wide.mojo:1716 rmsprop climbs the gradient
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_rmsprop_ascent.patch
+# faults-seq-wide-emb-row: seq_wide.mojo:2073 the embedding reads the neighbouring row
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_emb_row.patch
+# faults-seq-wide-mul-add: seq_wide.mojo:2154 the multiply container adds
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_mul_add.patch
+# ---- audit-wide (lane audit-wide, 2026-12-07): the wide embedding backward's run-sorted scatter-add and the binary64
+# schedules (the line numbers of the rows above moved with the lane's edits; their patches carry the new hunks)
+# faults-seq-wide-emb-bwd-run: seq_wide.mojo:2082 the embedding backward skips each row's first position. Caught by
+# seq_wide_check test_seq_wide_embedding_grads_by_hand (the table's row 1 gradient 6 for 9)
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_emb_bwd_run.patch
+# faults-seq-wide-cosine64: seq_wide.mojo:4225 the binary64 cosine schedule runs backwards. Caught by seq_wide_check
+# test_seq_wide_schedules64 (epoch 2 of T_max 2: 1 for 0)
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_cosine64.patch
 # ---- dist-optim (lane dist-optim, 2026-12-07: the optimizer gradient all-reduce, training/optimizer_all_reduce.mojo)
 # dist-optim-skip-last-replica: training/optimizer_all_reduce.mojo:68 (device kernel) and :169 (host column) fold every
 # replica but the last; SGD.step_all_reduce and every optimizer's step_all_reduce. Caught by optimizer_all_reduce_check

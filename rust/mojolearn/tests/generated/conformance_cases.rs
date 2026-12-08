@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 61188136920747874;
+pub const SCHEMA_HASH: i64 = 207592430055696316;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -3982,6 +3982,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("LAMB", "own_smoke"),
     ("Adamax", "own_smoke"),
     ("NAdam", "own_smoke"),
+    ("GradScaler", "spec"),
     ("ParamGroup", "spec"),
     ("StepLR", "own_smoke"),
     ("ExponentialLR", "own_smoke"),
@@ -4052,7 +4053,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
 pub static REFUSED_BY_NAME: &[&str] = &[];
 
 /// The specifications (skip "spec": no fit): each constructs with its defaults.
-pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "GenerationStream", "ModelPlan", "BpeTokenizer", "GPT2Tokenizer", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "ParamGroup", "Session", "Program", "ImportedProgram", "GraphIR", "DistributedProgram", "PartitionedProgram", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
+pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "GenerationStream", "ModelPlan", "BpeTokenizer", "GPT2Tokenizer", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "GradScaler", "ParamGroup", "Session", "Program", "ImportedProgram", "GraphIR", "DistributedProgram", "PartitionedProgram", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
 
 pub static FUNCTION_CASES: &[FunctionCase] = &[
     FunctionCase {
@@ -5708,6 +5709,18 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         ],
     },
     FunctionCase {
+        path: "adapters.h5ad.read_h5ad",
+        skip: None,
+        unknown_keyword: "TypeError: read_h5ad() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: false,
+        refusal: Some(Refusal { param: "path", value: CaseValue::None, stage: "construct", text: "TypeError: expected str, bytes or os.PathLike object, not NoneType" }),
+        twice: false,
+        cases: &[
+            FnCase { source: "a missing file: h5py's FileNotFoundError (core/hdf5_file.mojo h5_open)", values: &[("path", CaseValue::Str("mojolearn_conformance_no_such_file.h5ad"))], arrays: &[], expect: &[], refusal: Some("FileNotFoundError: [Errno 2] Unable to open file (unable to open file: name = 'mojolearn_conformance_no_such_file.h5ad', errno = 2, error message = 'No such file or directory')") },
+        ],
+    },
+    FunctionCase {
         path: "host_model",
         skip: None,
         unknown_keyword: "TypeError: host_model() got an unexpected keyword argument 'bogus'",
@@ -6674,6 +6687,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         twice: false,
         cases: &[
             FnCase { source: "a missing NIfTI file: nibabel.load's FileNotFoundError (its existence checked before its type)", values: &[("source", CaseValue::Str("mojolearn_conformance_no_such_image.nii"))], arrays: &[], expect: &[], refusal: Some("FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_image.nii'") },
+            FnCase { source: "a missing MINC file: nibabel.load's FileNotFoundError (its existence checked before its type)", values: &[("source", CaseValue::Str("mojolearn_conformance_no_such_volume.mnc"))], arrays: &[], expect: &[], refusal: Some("FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_volume.mnc'") },
         ],
     },
     FunctionCase {

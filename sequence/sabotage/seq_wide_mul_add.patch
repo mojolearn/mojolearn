@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -2151,7 +2151,7 @@
+         var outer = r // w
+         _acc_into[S, A](a.p1, t, _lds[S, A](a.p0, (outer * a.i1 + a.i2 + pos) * inner + t - r * inner))
+     elif OP == W_MUL2:
+-        _sts[S, A](a.p2, t, _mul[A](_lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))
++        _sts[S, A](a.p2, t, _add[A](_lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))  # SABOTAGE faults-seq-wide-mul-add (lane seq-dtypes2, 2026-12-07): the multiply container adds, both columns
+     elif OP == W_MUL_ACC:
+         _acc_into[S, A](a.p2, t, _mul[A](_lds[S, A](a.p0, t), _lds[S, A](a.p1, t)))
+     elif OP == W_OPT2:

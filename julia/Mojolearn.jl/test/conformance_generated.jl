@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 61188136920747874
+const CONFORMANCE_SCHEMA_HASH = 207592430055696316
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -186,6 +186,7 @@ const SKIPPED = Pair{String,String}[
   "LAMB" => "own_smoke",
   "Adamax" => "own_smoke",
   "NAdam" => "own_smoke",
+  "GradScaler" => "spec",
   "ParamGroup" => "spec",
   "StepLR" => "own_smoke",
   "ExponentialLR" => "own_smoke",
@@ -2478,6 +2479,10 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "the definition (bindings/mojolearn/_neighbors_spatial_stats.py:324 docstring: p(i, j) / (p(i) p(j)) over the pairs within each threshold after the first): one cluster, one pair at distance 1 within the threshold 2: 1 / (1 * 1); the thresholds as given", values = Pair{Symbol,Any}[Symbol("interval") => (1.0, 2.0)], arrays = Pair{Symbol,Any}[Symbol("coords") => permutedims(reshape(Float32[0.0, 0.0, 1.0, 0.0], 2, 2)), Symbol("clusters") => Int32[5, 5]],
       expect = Any[(name = "occ", values = Float64[1.0], tolerance = 0.0), (name = "interval", values = Float64[1.0, 2.0], tolerance = 0.0)], refusal = nothing),]),
+  (path = "adapters.h5ad.read_h5ad", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: read_h5ad() got an unexpected keyword argument 'bogus'", refusal = (param = "path", value = nothing, stage = "construct", text = "TypeError: expected str, bytes or os.PathLike object, not NoneType"),
+   cases = Any[
+    (source = "a missing file: h5py's FileNotFoundError (core/hdf5_file.mojo h5_open)", values = Pair{Symbol,Any}[Symbol("path") => "mojolearn_conformance_no_such_file.h5ad"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "FileNotFoundError: [Errno 2] Unable to open file (unable to open file: name = 'mojolearn_conformance_no_such_file.h5ad', errno = 2, error message = 'No such file or directory')"),]),
   (path = "host_model", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: host_model() got an unexpected keyword argument 'bogus'", refusal = (param = "path", value = 1, stage = "", text = "TypeError: mojolearn: host_model path must be a str"),
    cases = Any[
     (source = "Python's open() (bindings/mojolearn/_host_common.py host_model reads the file): a path that does not exist", values = Pair{Symbol,Any}[Symbol("path") => "/nonexistent/mojolearn-misc-a-model.npz"], arrays = Pair{Symbol,Any}[],
@@ -2857,7 +2862,9 @@ const FUNCTION_CASES = Any[
   (path = "adapters.medimage.read_image", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: read_image() got an unexpected keyword argument 'bogus'", refusal = (param = "source", value = nothing, stage = "construct", text = "TypeError: expected str, bytes or os.PathLike object, not NoneType"),
    cases = Any[
     (source = "a missing NIfTI file: nibabel.load's FileNotFoundError (its existence checked before its type)", values = Pair{Symbol,Any}[Symbol("source") => "mojolearn_conformance_no_such_image.nii"], arrays = Pair{Symbol,Any}[],
-      expect = Any[], refusal = "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_image.nii'"),]),
+      expect = Any[], refusal = "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_image.nii'"),
+    (source = "a missing MINC file: nibabel.load's FileNotFoundError (its existence checked before its type)", values = Pair{Symbol,Any}[Symbol("source") => "mojolearn_conformance_no_such_volume.mnc"], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_volume.mnc'"),]),
   (path = "adapters.medimage.read_mask", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: read_mask() got an unexpected keyword argument 'bogus'", refusal = (param = "source", value = nothing, stage = "construct", text = "TypeError: expected str, bytes or os.PathLike object, not NoneType"),
    cases = Any[
     (source = "a missing DICOM file: pydicom's open (its words through Python's FileNotFoundError)", values = Pair{Symbol,Any}[Symbol("source") => "mojolearn_conformance_no_such_slice.dcm"], arrays = Pair{Symbol,Any}[],

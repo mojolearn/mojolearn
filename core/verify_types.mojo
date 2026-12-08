@@ -287,6 +287,10 @@ struct VerifyLane(Movable):
     # Written by the generator from a lane's "expect": {"values": [...], "atol": a} (WIRING W-VC2).
     var expect_values: List[Float64]
     var expect_atol: Float64
+    # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')): on the Apple
+    # GPU column, which has no float64, it is NOT_ON_COLUMN (the member refuses there in PyTorch's MPS words, the
+    # smoke's part seq_dtypes checks that refusal). Written by the generator from a lane's "needs_float64": true.
+    var needs_float64: Bool
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -334,6 +338,7 @@ struct VerifyLane(Movable):
         self.bump = 1
         self.expect_values = List[Float64]()
         self.expect_atol = 0.0
+        self.needs_float64 = False
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

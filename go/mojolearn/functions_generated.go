@@ -5172,6 +5172,30 @@ func CoOccurrenceDeviceNone() Option {
 	return With("device", None())
 }
 
+var fnAdaptersH5adReadH5ad = &function{path: "adapters.h5ad.read_h5ad", lists: true}
+
+// AdaptersH5adReadH5ad is adapters.h5ad.read_h5ad: Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+// Its options: AdaptersH5adReadH5adPath, AdaptersH5adReadH5adKeys.
+// It returns the function's outputs by name: keys (data), kinds (data), elements (data). A list output's items are Items(name).
+func AdaptersH5adReadH5ad(opts ...Option) (Outputs, error) {
+	return fnAdaptersH5adReadH5ad.call(nil, opts)
+}
+
+// AdaptersH5adReadH5adPath sets path: The .h5ad file. Required.
+func AdaptersH5adReadH5adPath(v string) Option {
+	return With("path", Str(v))
+}
+
+// AdaptersH5adReadH5adKeys sets keys: The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members. Default: None.
+func AdaptersH5adReadH5adKeys(v ...float64) Option {
+	return With("keys", Numbers(v...))
+}
+
+// AdaptersH5adReadH5adKeysNone sets keys to None.
+func AdaptersH5adReadH5adKeysNone() Option {
+	return With("keys", None())
+}
+
 var fnHostModel = &function{path: "host_model"}
 
 // HostModel is host_model: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
@@ -7956,14 +7980,14 @@ func McriskStressTestDeviceNone() Option {
 
 var fnAdaptersMedimageReadImage = &function{path: "adapters.medimage.read_image"}
 
-// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+// AdaptersMedimageReadImage is adapters.medimage.read_image: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 // Its options: AdaptersMedimageReadImageSource, AdaptersMedimageReadImageSliceAxis.
 // It returns the function's outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
 func AdaptersMedimageReadImage(opts ...Option) (Outputs, error) {
 	return fnAdaptersMedimageReadImage.call(nil, opts)
 }
 
-// AdaptersMedimageReadImageSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file. Required.
+// AdaptersMedimageReadImageSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file. Required.
 func AdaptersMedimageReadImageSource(v Value) Option {
 	return With("source", v)
 }

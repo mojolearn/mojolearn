@@ -3,7 +3,9 @@
 from the core, through the C interface, and kept in the repository with the commit they ran on). Ad hoc and run by
 hand: it is not part of `python -m mojolearn verify`, the release gate, merge_checks, the push hooks or CI, and
 changes none of them. What the record is and how to regenerate it: verification/records/custom_models/latest/README.md.
-Its form is tools/ops/xlang_identity.py's, whose box probe, library probe and compare it imports (one implementation).
+An evidence test (verification/EVIDENCE.md; front door `tools/ops/evidence.py run custom-models`): the stamp, the
+host and library probes and the one-copy record are tools/ops/evidence_record.py's, the compare
+tools/ops/xlang_identity.py's (one implementation each).
 
     python3 tools/ops/custom_model_evidence.py run --device cpu|metal|sm_80|sm_89|gfx942 --out <dir> [--peer <dir>]
         runs every case of tests/custom_models/cases.json against the column's core library (MOJOLEARN_LIB_DIR,
@@ -35,21 +37,18 @@ the core's device lock, their host work stays parallel. Each case takes seconds 
 """
 import argparse
 import concurrent.futures
-import datetime
 import json
 import os
-import platform
 import socket
-import subprocess
 import sys
 import time
-import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import xlang_identity as xl  # noqa: E402  the box probe, the library probe and the compare: one implementation
+import evidence_record as er  # noqa: E402  the stamp, the probes, the one-copy record: one implementation
+import xlang_identity as xl  # noqa: E402  the compare: one implementation
 
-ROOT = xl.ROOT
+ROOT = er.ROOT
 BASE = ROOT / "tests/custom_models"
 CASES = BASE / "cases.json"
 RUNNER = BASE / "run_cases.py"
@@ -85,7 +84,7 @@ def committed_files(spec):
     out = {}
     for f in sorted(files):
         p = ROOT / f
-        out[f] = xl.sha256_file(p) if p.is_file() else None
+        out[f] = er.sha256_file(p) if p.is_file() else None
     return out
 
 
@@ -94,7 +93,7 @@ def one_case(env, case, out, peer, timeout):
     t0 = time.time()
     log = out / "logs" / ("%s.log" % case["id"])
     argv = [sys.executable, RUNNER, CASES, out / "raw", case["id"]] + ([peer / "raw" / "models"] if peer else [])
-    rc = xl.run_cmd(argv, log, env, timeout=timeout)
+    rc = er.run_cmd(argv, log, env, timeout=timeout)
     raw = out / "raw"
     status_file = raw / ("%s.status" % case["id"])
     text = status_file.read_text(errors="replace").strip() if status_file.is_file() else None
@@ -123,21 +122,17 @@ def one_case(env, case, out, peer, timeout):
 
 
 def cmd_run(args):
-    if args.device not in xl.DEVICES:
-        print("custom_model_evidence: --device is one of %s" % (xl.DEVICES,))
+    if args.device not in er.DEVICES:
+        print("custom_model_evidence: --device is one of %s" % (er.DEVICES,))
         return 2
     out = Path(args.out).resolve()
     peer = Path(args.peer).resolve() if args.peer else None
     if peer is not None and not (peer / "raw" / "models").is_dir():
         print("custom_model_evidence: --peer %s has no raw/models/ directory (a run directory of this tool)" % peer)
         return 2
-    libdir = Path(os.environ.get("MOJOLEARN_LIB_DIR") or ROOT / "build/capi").resolve()
-    rtdir = Path(os.environ.get("MOJOLEARN_RUNTIME_LIB_DIR") or ROOT / ".pixi/envs/default/lib").resolve()
-    libname = xl.lib_name(args.device, MODE)
-    library = libdir / ("lib%s.%s" % (libname, xl.EXT))
+    libdir, rtdir, libname, library = er.column_library(args.device, MODE)
     if not library.is_file():
-        print("custom_model_evidence: %s is missing: tools/ops/capi_build.sh --target %s --mode %s builds it" % (
-            library, "host" if args.device == "cpu" else args.device, MODE))
+        print("custom_model_evidence: " + er.missing_library(library, args.device, MODE))
         return 2
     for d in (out / "logs", out / "raw" / "models"):
         d.mkdir(parents=True, exist_ok=True)
@@ -145,16 +140,13 @@ def cmd_run(args):
     path = str(ROOT / "python_capi") + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     env.update(MOJOLEARN_CAPI_DIR=str(ROOT / "capi"), MOJOLEARN_LIB_DIR=str(libdir),
                MOJOLEARN_RUNTIME_LIB_DIR=str(rtdir), MOJOLEARN_LIB_NAME=libname, PYTHONPATH=path)
-    if xl.run_cmd([sys.executable, "-c", "import numpy"], out / "logs" / "numpy.log", env) != 0:
+    if er.run_cmd([sys.executable, "-c", "import numpy"], out / "logs" / "numpy.log", env) != 0:
         print("custom_model_evidence: numpy is not importable by %s (the runner needs it)" % sys.executable)
         return 2
     spec = load_cases()
     cases = spec["cases"]
-    cores = xl.usable_cores()
-    workers = min(cores, len(cases))
-    if os.environ.get("MOJOLEARN_TEST_WORKERS"):
-        workers = max(1, min(workers, int(os.environ["MOJOLEARN_TEST_WORKERS"])))
-    started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    workers, cores = er.workers(len(cases))
+    started = er.now()
     print("custom_model_evidence: %s %s, %d case(s), %d worker(s) of %d core(s), library %s%s" % (
         args.device, MODE, len(cases), workers, cores, library.name, ", peer %s" % peer if peer else ""), flush=True)
     summaries, rows = {}, {}
@@ -173,22 +165,15 @@ def cmd_run(args):
             for row in rows[c["id"]]:
                 f.write(json.dumps(dict(row, host=host, device=args.device), sort_keys=True) + "\n")
     failed = [c["id"] for c in cases if summaries[c["id"]]["state"] == "run_failed"]
-    probe = types.SimpleNamespace(library=library, rtdir=rtdir)
     peer_box = {}
     if peer is not None and (peer / "box.json").is_file():
         pb = json.loads((peer / "box.json").read_text())
         peer_box = {k: pb.get(k) for k in ("host", "device", "commit", "gpu")}
     box = dict(
-        tool="%s run" % TOOL, argv=sys.argv, started=started,
-        finished=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        commit=xl.git("rev-parse", "HEAD"), dirty=bool(subprocess.run(
-            ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], capture_output=True,
-            text=True).stdout.strip()),
-        device=args.device, mode=MODE, langs=[ADAPTER], host=host, os=platform.platform(), cpu=xl.cpu_model(),
-        gpu=xl.gpu_model(args.device), cores=cores, workers=workers, library=xl.library_info(probe),
-        cases_sha256=xl.sha256_file(CASES), files=committed_files(spec),
+        er.stamp("%s run" % TOOL, args.device, MODE, library, rtdir, started),
+        langs=[ADAPTER], workers=workers, cases_sha256=er.sha256_file(CASES), files=committed_files(spec),
         peer=dict(peer_box, dir=str(peer)) if peer else None,
-        toolchains={ADAPTER: xl.first_line([sys.executable, "--version"])},
+        toolchains={ADAPTER: er.first_line([sys.executable, "--version"])},
         cases={cid: s for cid, s in summaries.items()},
         # one adapter, recorded as xlang_identity's compare reads a language's state (a failed case fails it)
         languages={ADAPTER: dict(state="run_failed" if failed else "ran", why=", ".join(failed), rc=1 if failed else 0,
@@ -239,7 +224,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("run", help="run every case on one column's core library; the core's digests and verdicts")
-    p.add_argument("--device", required=True, choices=xl.DEVICES)
+    p.add_argument("--device", required=True, choices=er.DEVICES)
     p.add_argument("--out", required=True)
     p.add_argument("--peer", default=None, help="another machine's run directory: verify its saved models here")
     p.add_argument("--timeout", type=int, default=1800, help="seconds a case may take (default 1800)")
