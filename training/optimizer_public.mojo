@@ -99,8 +99,9 @@ struct OptPool(Defaultable, Movable):
         self.x = List[DeviceBuffer[DType.float32]]()
 
 
-comptime _OPT_POOL_NAME = "MojolearnNeuralTrainingOptPoolIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingOptPoolFastV1"
-comptime OPT_POOL = SharedSlot[OptPool, _OPT_POOL_NAME]
+# V2 / version 2 (hand-numbers, 2026-12-08): OptPool gained `x`, which moved neither (core/shared_slot.mojo THE RULE).
+comptime _OPT_POOL_NAME = "MojolearnNeuralTrainingOptPoolIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingOptPoolFastV2"
+comptime OPT_POOL = SharedSlot[OptPool, _OPT_POOL_NAME, 2]
 
 
 def opt_pool_handle(h: Int, want: Int) raises -> Int:

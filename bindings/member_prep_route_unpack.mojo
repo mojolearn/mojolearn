@@ -83,7 +83,7 @@ def prep_member_resolve(family: Int, route: DeviceRoute) raises -> MemberRef:
     compiled into THIS image (core/prep_member.mojo `prep_member_v2`, core/select_member.mojo `select_member_v2`):
     the same source, the same programs, run over the route's x_prep transport entry (`route.second`), so the class
     runs where its old door (f2ed0dbf1e) ran on the x_prep image alone. Its state lives in the family's one store per
-    process (`MojolearnPrepMemberStoreV5` / `MojolearnSelectMemberStoreV2`, named SharedSlots), so either binary's
+    process (`MojolearnPrepMemberStoreV7` / `MojolearnSelectMemberStoreV3`, named SharedSlots), so either binary's
     entry serves a state the other minted. Every other refusal of the table (an ABI or key mismatch) raises as
     before, and any other family is the table's alone. Once per estimator (the callers keep the plan)."""
     try:

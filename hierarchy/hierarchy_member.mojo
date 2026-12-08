@@ -275,7 +275,9 @@ struct HierarchyMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[HierarchyMemberStore, "MojolearnHierarchyMemberStoreV2", 2]
+# V3 (hand-numbers, 2026-12-08): HierarchyMemberSlot gained `conn_fit`, which moved neither (core/shared_slot.mojo
+# THE RULE).
+comptime _STORE = SharedSlot[HierarchyMemberStore, "MojolearnHierarchyMemberStoreV3", 3]
 comptime _Slot = MutPointer[HierarchyMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]

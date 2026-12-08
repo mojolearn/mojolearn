@@ -39,7 +39,7 @@ from_nmtran, to_nmtran, the nm_* attributes and nmtran_spec_ are served (lane la
 NLME_BLOCK_NM_FIRST).
 
 SECOND BINARY: compiled into the C library only. Its state store is a process slot by name,
-`MojolearnNlmeMemberStoreV1` (a handle of another library's store is refused by the generation check of its own
+`MojolearnNlmeMemberStoreV3` (a handle of another library's store is refused by the generation check of its own
 store); the device column's DeviceContext is the family's one named slot (nlme/device_backend.mojo), shared safely
 with a Python image of the family in the same process, as every nlme GPU image shares it today. Nothing here
 publishes a member entry or a unit table (the unit tables are the Python images'; this library calls the columns'
@@ -207,7 +207,9 @@ struct NlmeMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[NlmeMemberStore, "MojolearnNlmeMemberStoreV1", 2]
+# V3 / version 3 (hand-numbers, 2026-12-08): NlmeMemberSlot gained the NONMEM words `nm_text` .. `nm_walk_words`,
+# which moved neither name nor version (core/shared_slot.mojo THE RULE; the name now carries the version).
+comptime _STORE = SharedSlot[NlmeMemberStore, "MojolearnNlmeMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[NlmeMemberSlot, MutUntrackedOrigin]
 
 

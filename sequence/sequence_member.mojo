@@ -334,8 +334,9 @@ struct SequenceMemberStore(Defaultable, Movable):
 # V3 (audit XC, wave 6): SequenceMemberSlot gained `loop`, `opt`, `stream`, `vcurve` this wave (THE RULE,
 # core/shared_slot.mojo). V4 (lane fam2-g): it gained `dirs`. V5 (lane cfix-g, 2026-12-06): `loop_ms`.
 # V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`, `seq_out`. V7 (lane SFIX-RESTORE,
-# 2026-12-06): `form`.
-comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV7", 7]
+# 2026-12-06): `form`. V8 (hand-numbers, 2026-12-08): lane lack-b2's `answer_seq` .. `answer_slots` (the query
+# answers), which moved neither.
+comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV8", 8]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

@@ -2713,6 +2713,7 @@ def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
 #: The entry table the function route row names (one operation).
 comptime NN1_GRADCHECK_ABI = "mojolearn.nn.gradcheck.v1"
 comptime NN1_GRADCHECK_OPERATION_COUNT = 1
+comptime NN1_GRADCHECK_OP_GRADCHECK = 0   # the one code (the word counts below are not codes)
 comptime NN1_GRADCHECK_ADDRESSES = 4
 comptime NN1_GRADCHECK_INTS = 8
 comptime NN1_GRADCHECK_FLOATS = 3
@@ -2767,7 +2768,7 @@ def nn1_gradcheck_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     try:
         if na != NN1_GRADCHECK_ADDRESSES or np != NN1_GRADCHECK_INTS or nf != NN1_GRADCHECK_FLOATS or not aa or not pp or not ff:
             raise Error("RuntimeError: gradcheck entry: the request layout differs")
-        if operation != 0:
+        if operation != NN1_GRADCHECK_OP_GRADCHECK:
             raise Error("RuntimeError: unknown gradcheck operation " + String(operation))
         var a = _IP(unsafe_from_address=aa)
         var q = _I64P(unsafe_from_address=pp)
@@ -2978,6 +2979,7 @@ def session_member_graph_info(handle: Int) raises -> Tuple[Int, String]:
 
 comptime NN1_SEAL_ABI = "mojolearn.nn.batch_source_seal.v1"
 comptime NN1_SEAL_OPERATION_COUNT = 1
+comptime NN1_SEAL_OP_SEAL = 0   # the one code
 
 
 def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
@@ -2987,7 +2989,7 @@ def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     try:
         if na != 1 or np != 1 or nf != 0 or not aa or not pp:
             raise Error("RuntimeError: seal entry: the request layout differs")
-        if operation != 0:
+        if operation != NN1_SEAL_OP_SEAL:
             raise Error("RuntimeError: unknown seal operation " + String(operation))
         var a = _IP(unsafe_from_address=aa)
         var q = _I64P(unsafe_from_address=pp)

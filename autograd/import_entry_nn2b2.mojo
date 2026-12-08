@@ -43,8 +43,10 @@ comptime NN2B2_IMPORT_ABI = "mojolearn.nn.import.v1"
 comptime NN2B2_IMPORT_OPERATION_COUNT = 2
 comptime NN2B2_IMPORT_ADDRESSES = 4
 comptime NN2B2_IMPORT_INTS = 4
-comptime _OP_IMPORT = 0
-comptime _OP_READ = 1
+# the table's codes carry the table's stem (`NN2B2_IMPORT_OP_*`): the word counts above are not codes (hand-numbers,
+# 2026-12-08: the count 2 was right; the codes were named so a reader of the table found them)
+comptime NN2B2_IMPORT_OP_IMPORT = 0
+comptime NN2B2_IMPORT_OP_READ = 1
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -112,11 +114,11 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         var q = _I64P(unsafe_from_address=pp)
         var path = fn_text(a[0], Int(q[0]))
         var made: Int
-        if operation == _OP_READ:
+        if operation == NN2B2_IMPORT_OP_READ:
             if path.byte_length() == 0:
                 raise Error("ValueError: path must be a non-empty path")
             made = _state_field("graph", SESSION_KIND_GRAPH, session_member_graph_new(path))
-        elif operation == _OP_IMPORT:
+        elif operation == NN2B2_IMPORT_OP_IMPORT:
             var reader = 0
             var label = String("")
             if Int(q[1]) != 0:

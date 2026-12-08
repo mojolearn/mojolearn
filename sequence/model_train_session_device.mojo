@@ -190,11 +190,15 @@ struct _TrainSessionStore(Defaultable, Movable):
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _STORE_NAME = (
-    "MojolearnSequentialTrainSessionIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnSequentialTrainSessionFastV1"
+# V2 / version 2 (hand-numbers, 2026-12-08): the store's layout grew since V1 (the session plans, the AMP sessions and
+# the busy words of lanes driver-gaps, amp-fix and audit-driver) and neither moved (core/shared_slot.mojo THE RULE).
+# The name constant is this file's own word (`_TRAIN_SESSION_STORE_NAME`): a reader of the slot names finds it here,
+# never another module's `_STORE_NAME`.
+comptime _TRAIN_SESSION_STORE_NAME = (
+    "MojolearnSequentialTrainSessionIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialTrainSessionFastV2"
 )
-comptime _STORE = SharedSlot[_TrainSessionStore, _STORE_NAME]
+comptime _STORE = SharedSlot[_TrainSessionStore, _TRAIN_SESSION_STORE_NAME, 2]
 
 
 def _store() raises -> UnsafePointer[_TrainSessionStore, MutAnyOrigin]:
