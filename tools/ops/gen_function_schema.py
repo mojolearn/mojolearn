@@ -3004,7 +3004,10 @@ def _c_arrays(gen, p, arrays, out):
         if arrays:
             for j, a in enumerate(arrays):
                 ctype = CASE_C_TYPES[a["dtype"]][0]
-                out.append("static const %s %s_A%d[] = {%s};" % (ctype, p, j, ", ".join(
+                # lane leftovers-a (smoke dcb495ca05, function_smoke case 596 clip_grad_norm_ SIGSEGV): an INPLACE
+                # array (the grads clip_grad_norm_ rescales) is written by the core, so no case array is `const`
+                # (a const one lives in read-only memory)
+                out.append("static %s %s_A%d[] = {%s};" % (ctype, p, j, ", ".join(
                     _c_number(gen, x, ctype) for x in _array_data(a)) or "0"))
             out += ["static const char *const %s_AKEYS[] = {%s};" % (p, ", ".join(cs(a["key"]) for a in arrays)),
                     "static const void *const %s_ARRAYS[] = {%s};" % (p, ", ".join(
