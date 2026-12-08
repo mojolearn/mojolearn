@@ -69,6 +69,10 @@ def _admit(state: Int, query: Int, arrays: List[Int], count: Int, n: Int) raises
     call.array_shapes = Int(shapes.unsafe_ptr())
     call.array_dtypes = Int(dtypes.unsafe_ptr())
     _ = _optim_member(MEMBER_OP_PREDICT, _call_address(call))
+    # lane native-fix (2026-12-08): the call named after the member reads it by address (its last named use was
+    # `_call_address(call)`, so its storage ended before the member read the state word: 'NotFittedError: this
+    # member state was released or never created' at de88929710, test_sgd_step_in_place / test_lion_step_in_place)
+    _ = call.state
     _ = finals^
     _ = ranks^
     _ = extent^
@@ -79,6 +83,7 @@ def _admit(state: Int, query: Int, arrays: List[Int], count: Int, n: Int) raises
 def _free(state: Int) raises:
     var call = MemberCall(DeviceRoute(DEVICE_CPU), state)
     _ = _optim_member(MEMBER_OP_FREE, _call_address(call))
+    _ = call.state  # lane native-fix: named after the member reads it by address
 
 
 def _run(kind: Int, var words: List[Float64]) raises -> List[Float32]:
