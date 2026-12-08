@@ -107,9 +107,10 @@ static void lackb3_radius(void) {
     int64_t family = -1, state = 0;
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RADIUSNEIGHBORSCLASSIFIER, 4, keys, kinds, numbers, integers, texts,
                                      NULL, &family, &state));
+    /* y as given (MOJOLEARN_CLASSES_GIVEN, Python's fit(X, y)); classes 0 means targets (rt-classical) */
     OK(mojolearn_member_fit(family, state, x, 4, 2, MOJOLEARN_DTYPE_F32, y, 4, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL,
-                            NULL, NULL));
+                            MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_GIVEN, 0, 0, NULL, 0, 0, MOJOLEARN_DTYPE_F32, 0,
+                            NULL, NULL, NULL, NULL, NULL, NULL));
     double p[2] = {0, 0}, flag = -1;
     int64_t r = -1, c = -1, t = -1;
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RADIUSNEIGHBORSCLASSIFIER, state, "effective_metric_params_", p,
