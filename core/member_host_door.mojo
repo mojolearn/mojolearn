@@ -3419,7 +3419,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
         if method.admit:
             record.admit_ops.append(method.op)
             record.admit_queries.append(q)
-        if len(method.arrays) > 0:
+        if len(method.arrays) > 0 or method.arrays_named:
+            # rt-cnn (C smoke cfcc7709c5 p3nn1b): a NAMED block with no declared arrays ("arrays": [], "named": true:
+            # Session.load_weights' mapping, a state_dict load) takes an array block too; it was refused "takes no array
+            # block" because only declared arrays registered the method
             record.array_ops.append(method.op)
             record.array_queries.append(q)
         if method.has_state_output():
