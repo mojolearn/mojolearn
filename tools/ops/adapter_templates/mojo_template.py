@@ -276,6 +276,13 @@ def keyword_offered(q):
     return mojo_type in ("Bool", "Int", "Float64", "String")
 
 
+#: MOJO'S OFFER RULES: the shared ones, but a rank-3 X stays out (adapters4, difference 6: the generated methods take X
+#: as a rows x cols List[Float32]; MemberMatrix.steps has no argument here yet, so a sequence X is reached through
+#: Member.call with a MemberMatrix of its steps)
+MOJO_RULES = dict(plan.OFFER_RULES, x_commas=(1,),
+                  x_word="the Mojo methods take a rows x cols list (a rank-3 X: Member.call with MemberMatrix.steps)")
+
+
 #: an optional scalar type's base and its named-value helper (adapters4, `fit_keyword_form`)
 OPTIONAL_BASES = {"Optional[Int]": ("Int", "named_int"), "Optional[Float64]": ("Float64", "named_float"),
                   "Optional[String]": ("String", "named_text")}
@@ -999,7 +1006,7 @@ def mojo_offered(plans):
     offered methods and the attributes it leaves out: (estimators, left). ABI 10 (lane A3-R): a method the shared offer
     leaves out that `Member.call_named` serves (`named_reason`: RESULT outputs, one number, no X, keywords) is offered as
     a `named_methods` entry; list, setting-shaped and handle-valued attributes have their accessors."""
-    estimators, left = plan.offered_plans(plans["estimators"])
+    estimators, left = plan.offered_plans(plans["estimators"], MOJO_RULES)
     offered_names = {e["name"] for e in estimators}
     still_left = []
     for est, method, reason in left:

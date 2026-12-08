@@ -98,8 +98,10 @@ def method_reason(m):
     if other:
         return "takes %s: the runtime has no form for it in this pass" % ", ".join(other)
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") != 1:
-        return "takes X of shape %s: the runtime passes a matrix only in this pass" % x["shape"]
+    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
+        # (adapters4, difference 6: a rank-3 X travels as rows x (t * f) with MOJOLEARN_X_STEPS(t) in every runtime
+        # with the steps word, OFFER_RULES "x_commas")
+        return "takes X of shape %s: the runtime passes a matrix or a rank-3 array" % x["shape"]
     return None
 
 
@@ -168,9 +170,10 @@ def estimator_reason(e):
         # made from a saved model's fields) and a named constructor ("<Class>.<method>": a static constructor of
         # <Class>, `constructor_of`) are offered without a fit
         return None
-    if any(m.get("call") == "admit" for m in e["methods"]) and not any(m["name"] == "fit" for m in e["methods"]):
+    if any(method_plan(m)["rich"] for m in e["methods"]) and not any(m["name"] == "fit" for m in e["methods"]):
         # lane wire-gen (C59): a family whose methods are typed core admissions (ops.Session, a block, a tokenizer)
-        # has no fit of its own
+        # has no fit of its own; adapters4 (difference 1): any method of the rich form (an admit one is), as
+        # OFFER_RULES "fitless" "rich" reads it
         return None
     # (the fit is found by its C name "fit"; its public name may differ: `public_name`, MCMC's run)
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
@@ -494,8 +497,10 @@ DEFAULT_LIST_WORDS = {"drop": -1, "passthrough": -2}
 OFFER_RULES = {
     "inputs": RUNTIME_INPUTS | KEYWORD_INPUTS,
     "input_word": "the runtime has no form for it in this pass",
-    "x_commas": (1,),
-    "x_word": "the runtime passes a matrix only in this pass",
+    # (adapters4, difference 6 closed: a rank-3 X (n x t x f, MOJOLEARN_X_STEPS) is passed by every runtime that has
+    # the steps word: Python, Julia, R, MATLAB, Go, C++, Rust; before, the shared reading passed a matrix only)
+    "x_commas": (1, 2),
+    "x_word": "the runtime passes a matrix or a rank-3 array",
     "check_is_function": True,
     "admit_kinds": True,
     # adapters4 (difference 1, closed): one rule for every language: a class with no fit is offered when it is

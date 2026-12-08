@@ -660,7 +660,9 @@ OFFER = [
     # W2-GEN (decision (m)): an X-less call and exog / lengths / classes as array keywords are offered now
     ("y only", manifest_method("fit", ["y:F32[n]"]), None),
     ("exog", manifest_method("predict", ["X:F32[n,d]", "exog:F32[n,e]?"]), None),
-    ("rank-3 X", manifest_method("predict", ["X:F32[n,t,f]"]), "shape [n,t,f]"),
+    # adapters4 (difference 6): a rank-3 X is passed (MOJOLEARN_X_STEPS); a rank-4 one is not
+    ("rank-3 X", manifest_method("predict", ["X:F32[n,t,f]"]), None),
+    ("rank-4 X", manifest_method("predict", ["X:F32[n,t,f,g]"]), "shape [n,t,f,g]"),
 ]
 
 

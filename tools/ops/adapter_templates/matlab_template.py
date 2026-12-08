@@ -96,12 +96,11 @@ MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: MATLAB'S OFFER RULES (plan.method_left_reason / estimator_left_reason; the differences from plan.OFFER_RULES are
 #: MATLAB's): Model.m calls every form through its generic apply (mojolearn_member_fit / _call / _call_named, RESULT
 #: outputs, methods without X, rank-3 X, keywords): only the C path's words, a scalar argument and an input no argument
-#: of the C library carries stay out. MATLAB judges an admit method by its inputs as any method (no output-kind rule)
-#: and offers an estimator's `check` as a method (no top-level-function rule). A class without a fit follows the one
-#: shared rule (adapters4, difference 1 closed: plan.OFFER_RULES "fitless" "rich"; before, MATLAB offered none)
-MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it",
-                    x_commas=(1, 2), x_word="the runtime passes a matrix or a rank-3 array", check_is_function=False,
-                    admit_kinds=False)
+#: of the C library carries stay out. Since adapters4 every other rule is the shared one: a class without a fit
+#: (difference 1: "fitless" "rich"; before, none), a rank-3 X (difference 6: the shared rule passes it too), an admit
+#: method judged by its output kinds and an estimator's `check` reached through the top-level mojolearn.check (difference
+#: 6: before, MATLAB judged admit methods by their inputs and offered `check` as a method beside the function)
+MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it")
 #: the value forms of the KEYWORD_INPUTS (the gateway reads a keyword by these words; a cell of texts is TEXTS)
 KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
