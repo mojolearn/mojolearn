@@ -1284,8 +1284,8 @@
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances under `metric`, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Original row ids of the neighbors (-1 in a padded slot)."}
          ],
-         "params": [
-           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet (the member's search takes it as its row_index view, core/neighbors_member.mojo NB_QUERY_IVF_SEARCH)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never scored."}
+         "arrays": [
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G07: origin/main's search(queries, filter=None) (python/mojolearn/_ivf_impl.py:235); one byte per indexed row (a bool array's bytes); the member refuses another dtype, rank or length in origin/main's words and order (core/neighbors_member.mojo `_ivf_search_flags`, bindings/neighbor_query_native_door.mojo:291-329 `_ivf_filter`) and widens it once per filtered search into the search's int32 keep mask (x_ann/ann_member_form.mojo `ivf_member_search`). Was refuse_unless_default (no C form), as ann.json's search before parity-main G05.", "doc": "One flag per indexed row; a row flagged False is never scored."}
          ]},
         {"name": "extend", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "lane M-NBR: the member form's extend (x_ann/ann_member_form.mojo `ivf_member_extend`), the C library's partial fit of the index: each new row joins its nearest list, the centres do not move"}
       ],
