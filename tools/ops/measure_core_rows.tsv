@@ -10,6 +10,12 @@
 # the paper decode races mamba3-decode, samba-decode and transformer-decode (a per-token step() loop) are deleted and
 # replaced by the one-call rows *-decode-n (one decode(x) call for all L tokens; tools/paper_compare.py CHANGED_ROWS).
 # race id	reasons	est candidate s	est 0.8.55 s	input ratio vs 0.8.55
+# 2026-12-08 (lane measure-lists): a representative of every family new since (family:<name>, the wide Sequential
+# for the per-step training cost through the C entry) and the LOOP rows (reason loop:<family>, one per family the C
+# refactor touched): each fits a model on the tiny tier (5,000 rows) and its infer cell times ONE public call on it
+# (predict, transform, kneighbors, one train_step, one optimizer step, one metric, one function, one reader call),
+# scored as the median of 20 calls (under 10 ms), so a per-call cost the refactor added shows directly. The LM decode
+# step has no loop row yet: see ~/mojolearn-evidence/briefs-20261208/measure-lists-RESULT.md.
 # 2026-12-01 (docs/TOMBSTONES.md SMALL_MLP_TRAINER): the paper race neural/mlp-train-step left the board with SmallMLPTrainer (Andrew's direction); its stored cells are history.
 classical/dbscan/istella/rows=full	paper	-	-	-
 classical/dbscan/taxi/rows=full	paper	-	-	-
@@ -99,3 +105,30 @@ algos/image-zoom-3d/synthetic/rows=full	family:image	-	-	-
 algos/unet2d-fit/synthetic/rows=full	family:unet-3d-layers	-	-	-
 algos/imported-xgboost-predict/taxi/rows=full	family:imported-trees	-	-	-
 algos/knn-graph/taxi/rows=full	family:knn-graph	-	-	-
+algos/signal-lfilter/synthetic/rows=full	family:signal	-	-	-
+algos/astro-haversine/synthetic/rows=full	family:astro	-	-	-
+algos/mcrisk-black-scholes/synthetic/rows=full	family:mcrisk	-	-	-
+algos/portfolio-min-variance/synthetic/rows=full	family:portfolio	-	-	-
+algos/covariance-ledoit-wolf/synthetic/rows=full	family:covariance	-	-	-
+algos/conformal-split-interval/synthetic/rows=full	family:conformal	-	-	-
+algos/pde-heat/synthetic/rows=full	family:pde	-	-	-
+algos/neuralops-gcn-conv/synthetic/rows=full	family:neuralops	-	-	-
+algos/medimg-compute-dice/synthetic/rows=full	family:medimg	-	-	-
+algos/causal-uplift-auc/synthetic/rows=full	family:causal	-	-	-
+algos/survival-ph-test/synthetic/rows=full	family:survival-diagnostics	-	-	-
+algos/reader-read-image/synthetic/rows=full	family:readers	-	-	-
+algos/seq-wide-fit/synthetic/rows=full	family:sequential-wide	-	-	-
+algos/loop-classical-logreg-predict/synthetic/rows=full	loop:classical-linear	-	-	-
+algos/loop-classical-pca-transform/synthetic/rows=full	loop:classical-decomposition	-	-	-
+algos/loop-neighbors-kneighbors/synthetic/rows=full	loop:neighbors	-	-	-
+algos/loop-trees-rf-predict/synthetic/rows=full	loop:trees-forest	-	-	-
+algos/loop-trees-gbdt-predict/synthetic/rows=full	loop:trees-gbdt	-	-	-
+algos/loop-prep-scaler-transform/synthetic/rows=full	loop:preprocessing	-	-	-
+algos/loop-metric-roc-auc/synthetic/rows=full	loop:metrics	-	-	-
+algos/loop-fn-lfilter/synthetic/rows=full	loop:functions	-	-	-
+algos/loop-fn-logistic-conf-int/synthetic/rows=full	loop:functions-c-library	-	-	-
+algos/loop-nn-predict/synthetic/rows=full	loop:neural-layers	-	-	-
+algos/loop-nn-train-step/synthetic/rows=full	loop:neural-train-step	-	-	-
+algos/loop-optim-adamw-step/synthetic/rows=full	loop:optimizers	-	-	-
+algos/loop-seq-lstm-predict/synthetic/rows=full	loop:sequence	-	-	-
+algos/loop-reader-read-image/synthetic/rows=full	loop:readers	-	-	-
