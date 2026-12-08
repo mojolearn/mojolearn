@@ -1130,6 +1130,17 @@ def _call_notices(entry: MemberStatePtr, x_given: Bool, names: List[String], mod
         entry[].record.clear_call_notices()
     if not x_given or (len(names) == 0 and len(entry[].record.feature_names) == 0):
         return False
+    # lane audit-late-a: a call that names its columns on a state that kept names (every named predict), an unfitted
+    # state, or a side under R's convention raises none: decided here from words already on the record, so the method
+    # name (a schema lookup and a String copy, `_feature_names_x` reads it again) is built only for a real warning
+    if len(names) > 0 and len(entry[].record.feature_names) > 0:
+        return False
+    if not entry[].record.fitted:
+        return False
+    if len(names) > 0 and mode != FEATURE_NAMES_EXACT:
+        return False
+    if len(names) == 0 and entry[].record.feature_names_mode != FEATURE_NAMES_EXACT:
+        return False
     var text = feature_names_call_notice(entry[].record.feature_names, entry[].record.feature_names_mode, len(names),
                                          mode, entry[].record.fitted, entry[].record.name,
                                          _method_name_of(entry, op, method_query))
