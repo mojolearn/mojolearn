@@ -37,11 +37,16 @@ end DType
 core reads and writes in place. `sparse` is a sparse matrix's parts (`NDArray.csr`, `.csc`, `.coo`): its stored values
 (none: every stored value is 1, a pattern matrix), its minor indices and its pointers (CSR / CSC offsets, COO row
 indices), with the layout (1 CSR, 2 CSC, 3 COO), the flags (1 indices count from 1, 2 canonical) and the two index
-types. The C file reads this layout: do not reorder the constructors or the fields. -/
+types. `table` is THE TABLE X (`Table.toNDArray`, lane forms-c): its columns, each a `column`: its values' buffer and
+dtype (numbers, or a categorical's codes), its texts (a text column's values, `none` missing; a categorical's
+categories), its kind (1 numbers, 2 texts, 5 codes: capi/mojolearn_core.h MOJOLEARN_COLUMN_*) and flags (1: codes
+counting from 1). The C file reads this layout: do not reorder the constructors or the fields. -/
 inductive Buffer where
   | bytes (b : ByteArray)
   | floats (f : FloatArray)
   | sparse (data : Option Buffer) (indices pointers : Buffer) (layout flags : UInt8) (indexType pointerType : DType)
+  | table (columns : Array Buffer)
+  | column (data : Buffer) (texts : Array (Option String)) (kind flags : UInt8) (dtype : DType)
   deriving Inhabited
 
 /-- A dense, row-major array: its storage, its extents (axis 0 first) and its element type. Float32, int32, int64 and
@@ -147,6 +152,41 @@ instance : ToString NDArray where
   toString a := s!"NDArray({a.dtype.name}, {a.shape})"
 
 end NDArray
+
+/-- One column of a `Table` (lane forms-c, THE TABLE X): numbers (a rank-1 `NDArray` of any dtype the core takes,
+lent by pointer); texts (`none` a missing value; laid out once by the C file as the core's text cells); or a
+categorical by its codes (a rank-1 integer `NDArray`: from 0 with a negative code missing, or, `oneBased`, from 1 with 0
+missing) and its categories in code order. -/
+inductive Column where
+  | numbers (values : NDArray)
+  | texts (values : Array (Option String))
+  | codes (codes : NDArray) (categories : Array String) (oneBased : Bool := false)
+  deriving Inhabited
+
+/-- THE TABLE X (capi/mojolearn_core.h "A TABLE X"): an X whose columns are not all numbers, its `columns` in feature
+order, each of `rows` values. Any method whose X may be a table takes it where it takes an `NDArray` X (`Coe`:
+`Table.toNDArray`). Nothing is encoded, sorted or parsed by the adapter: the core keys the categories, and only
+GradientBoosting (its `cat_features`) reads a text or categorical column; any other estimator refuses one in words.
+The columns' buffers are lent for the call (Lean keeps them alive while the table is referenced); the core copies what
+a fitted model keeps (its category map). -/
+structure Table where
+  rows : Nat
+  columns : Array Column
+  deriving Inhabited
+
+namespace Table
+
+/-- The table as an X `NDArray` (`Buffer.table`, shape #[rows, columns]): the columns' own buffers, no copy. -/
+def toNDArray (t : Table) : NDArray :=
+  ⟨.table (t.columns.map fun
+      | .numbers v => .column v.buffer #[] 1 0 v.dtype
+      | .texts xs => .column (.bytes ByteArray.empty) xs 2 0 .u8
+      | .codes c cats one => .column c.buffer (cats.map some) 5 (if one then 1 else 0) c.dtype),
+   #[t.rows, t.columns.size], .f64⟩
+
+end Table
+
+instance : Coe Table NDArray := ⟨Table.toNDArray⟩
 
 /-- A state of the core (an estimator, a specification, a splitter...): an opaque handle the core owns, freed exactly
 once when the Lean object is dropped. -/
@@ -434,6 +474,13 @@ opaque loadState (bytes : @& ByteArray) (expected : @& String) (modelFile : UInt
 /-- A method's core words by name: #[op, fit_output, inputs, output, output dtype, role, query]. -/
 @[extern "ml_lean_method_info"]
 opaque methodInfo (cls method : @& String) : IO (Array Int64)
+
+/-- Lane forms-c (for tests): the mojolearn_table a `Table` X is laid out as, read back without a core call:
+#[rows, cols, pieces], then per piece #[kind, feature, rows, flags, count, values' dtype code (-1 for text cells),
+values' extent (-1)], a text piece followed by its rows tags, its rows + 1 offsets and its text bytes, a codes piece by
+its categories' text piece. -/
+@[extern "ml_lean_table_words"]
+opaque tableWords (X : @& NDArray) : IO (Array Int64)
 
 @[extern "ml_lean_function"]
 opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))

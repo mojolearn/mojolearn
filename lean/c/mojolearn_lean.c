@@ -75,6 +75,7 @@
 #include <math.h>
 #include <pthread.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -160,9 +161,13 @@ static const char *ml_core_text(const char *what, int64_t rc) {
     return t_err;
 }
 
-static const char *const ML_CATEGORY[] = {"Warning", "UserWarning", "RuntimeWarning", "UndefinedMetricWarning"};
+/* capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 7 (lane forms-c: 4 .. 7 were printed "Warning") */
+static const char *const ML_CATEGORY[] = {"Warning", "UserWarning", "RuntimeWarning", "UndefinedMetricWarning",
+                                          "DataConversionWarning", "DeprecationWarning", "ComplexWarning",
+                                          "NumericProfileSpeedWarning"};
+#define ML_NCATEGORIES ((int64_t)(sizeof ML_CATEGORY / sizeof ML_CATEGORY[0]))
 
-static const char *ml_category(int64_t c) { return (c >= 0 && c <= 3) ? ML_CATEGORY[c] : "Warning"; }
+static const char *ml_category(int64_t c) { return (c >= 0 && c < ML_NCATEGORIES) ? ML_CATEGORY[c] : "Warning"; }
 
 /* ---- 5. the estimator object ------------------------------------------------------------------------------------ */
 
@@ -484,7 +489,19 @@ typedef struct ml_nd {
      * mojolearn_sparse), pointing INTO the Lean arrays of its parts; `data` is then NULL */
     int sparse;
     mojolearn_sparse sp;
+    /* ABI 15 (MOJOLEARN_SPARSE_COUNTED, lane forms-c): the parts' element counts (pointers, indices, data), right
+     * after the twelve words, so `&sp` is the fifteen-word descriptor */
+    int64_t sp_counts[3];
+    /* lane forms-c: a TABLE NDArray (Buffer.table, Runtime.lean `Table.toNDArray`): its columns (an Array Buffer of
+     * Buffer.column, borrowed); laid out as a mojolearn_table by `ml_table_build`; `data` NULL */
+    int table;
+    lean_object *columns;
 } ml_nd;
+_Static_assert(offsetof(ml_nd, sp_counts) == offsetof(ml_nd, sp) + sizeof(mojolearn_sparse),
+               "the counts follow the twelve words of the sparse descriptor");
+
+/* Buffer's constructor indices (Runtime.lean declares them in this order: bytes, floats, sparse, table, column) */
+enum { ML_BUFFER_BYTES = 0, ML_BUFFER_FLOATS, ML_BUFFER_SPARSE, ML_BUFFER_TABLE, ML_BUFFER_COLUMN };
 
 /* The scalar array of a dense Buffer (bytes / floats), or NULL for a sparse one */
 static lean_object *ml_buf_store(b_lean_obj_arg buf) { return lean_obj_tag(buf) <= 1 ? lean_ctor_get(buf, 0) : NULL; }
@@ -515,16 +532,28 @@ static const char *ml_sparse_read(b_lean_obj_arg buf, ml_nd *a, unsigned dtag, c
     a->sp.flags = (int64_t)flags;
     a->sp.data = NULL;
     a->sp.data_dtype = ML_DTYPE_CODE[dtag];
+    /* ABI 15 (MOJOLEARN_SPARSE_COUNTED): the parts' own lengths, which a Lean array carries; the core refuses a part
+     * shorter than the shape and nnz say, in words, before reading it */
+    a->sp.flags |= MOJOLEARN_SPARSE_COUNTED;
+    a->sp_counts[0] = (int64_t)(lean_sarray_size(ptr) * lean_sarray_elem_size(ptr)) / ML_DTYPE_SIZE[ptag];
+    a->sp_counts[1] = a->sp.nnz;
+    a->sp_counts[2] = 0;
     if (!lean_is_scalar(dopt)) {
         lean_object *dstore = ml_buf_store(lean_ctor_get(dopt, 0));
         if (dstore == NULL) return ml_fail("%s: a sparse NDArray's values are a dense buffer", what);
         a->sp.data = lean_sarray_cptr(dstore);
+        a->sp_counts[2] = (int64_t)(lean_sarray_size(dstore) * lean_sarray_elem_size(dstore)) / ML_DTYPE_SIZE[dtag];
     }
     return NULL;
 }
 
-/* Reads an NDArray (borrowed): its buffer is the Lean scalar array itself (no copy). NULL, or the refusal text. */
-static const char *ml_nd_read(b_lean_obj_arg nd, ml_nd *a, const char *what) {
+/* Reads an NDArray (borrowed): its buffer is the Lean scalar array itself (no copy). NULL, or the refusal text. A TABLE
+ * NDArray (lane forms-c) is refused here: only X and an array block's entry take one (`ml_nd_read_as`). */
+static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, int allow_table);
+
+static const char *ml_nd_read(b_lean_obj_arg nd, ml_nd *a, const char *what) { return ml_nd_read_as(nd, a, what, 0); }
+
+static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, int allow_table) {
     lean_object *buf = lean_ctor_get(nd, 0);
     lean_object *shape = lean_ctor_get(nd, 1);
     unsigned tag = lean_ctor_get_uint8(nd, 2 * sizeof(void *));
@@ -548,6 +577,15 @@ static const char *ml_nd_read(b_lean_obj_arg nd, ml_nd *a, const char *what) {
     }
     a->dtype = ML_DTYPE_CODE[tag];
     a->esize = ML_DTYPE_SIZE[tag];
+    if (store == NULL && lean_obj_tag(buf) == ML_BUFFER_TABLE) {
+        /* lane forms-c: THE TABLE X, shape #[rows, cols] (Table.toNDArray); laid out by `ml_table_build` */
+        if (!allow_table) return ml_fail("%s: a Table is taken as X (and as a fit's eval_set X) only", what);
+        if (rank != 2) return ml_fail("%s: a table NDArray has shape #[rows, cols]", what);
+        a->table = 1;
+        a->columns = lean_ctor_get(buf, 0);
+        return NULL;
+    }
+    if (store == NULL && lean_obj_tag(buf) != ML_BUFFER_SPARSE) return ml_fail("%s: a table column is not an NDArray", what);
     if (store == NULL) return ml_sparse_read(buf, a, tag, what);
     a->store = store;
     a->data = lean_sarray_cptr(store);
@@ -580,6 +618,12 @@ static int ml_opt_nd(b_lean_obj_arg o, ml_nd *a, const char *what) {
     return ml_nd_read(lean_ctor_get(o, 0), a, what) == NULL ? 1 : -1;
 }
 
+/* lane forms-c: X's `Option NDArray`, which may be a Table (THE TABLE X) */
+static int ml_opt_nd_x(b_lean_obj_arg o, ml_nd *a) {
+    if (lean_is_scalar(o)) return 0;
+    return ml_nd_read_as(lean_ctor_get(o, 0), a, "X", 1) == NULL ? 1 : -1;
+}
+
 /* The strided descriptor of a dense row-major NDArray: the core reads the Lean buffer in place. */
 static void ml_strided_of(const ml_nd *a, mojolearn_strided *s) {
     memset(s, 0, sizeof *s);
@@ -593,6 +637,132 @@ static void ml_strided_of(const ml_nd *a, mojolearn_strided *s) {
         w[14 + k] = step;
         step *= a->ext[k];
     }
+}
+
+/* ---- lane forms-c: THE TABLE X (capi/mojolearn_core.h "A TABLE X"; Runtime.lean `Table`, `Column`). A Table is the
+ * X NDArray of Buffer.table, its columns each a Buffer.column (data : Buffer) (texts : Array (Option String)) (kind
+ * flags : UInt8) (dtype : DType): two object fields, then three one-byte scalars in declaration order. Laid out ONCE
+ * per call into scratch (freed when the call returns; the Lean objects are borrowed for it): kind 1 a NUMBERS piece (the
+ * column's own buffer by pointer, a rank-1 strided descriptor in its dtype), kind 2 a CELLS piece (the texts laid out:
+ * a tag per row, TEXT or NONE, an int64 word per row, the UTF-8 bytes back to back, rows + 1 offsets), kind 5 a CODES
+ * piece (the codes' buffer by pointer, `flags` MOJOLEARN_COLUMN_ONE_BASED or 0, its categories one CELLS piece). Nothing
+ * is encoded, sorted, hashed or parsed here: the core keys the categories (GradientBoosting's cat_features) and refuses
+ * in words what it cannot read. Taken only for a Table: every other X costs one tag test (`ml_nd_read_as`). */
+
+/* the CELLS piece of `texts` (an Array (Option String), borrowed): NULL, or the refusal text */
+static const char *ml_cells_build(b_lean_obj_arg texts, int64_t feature, mojolearn_column *p, ml_scratch *sc) {
+    size_t n = lean_array_size(texts), total = 0;
+    for (size_t r = 0; r < n; r++) {  /* the texts' lengths (the one pass that sizes the buffer) */
+        lean_object *o = lean_array_get_core(texts, r);
+        if (!lean_is_scalar(o)) total += lean_string_size(lean_ctor_get(o, 0)) - 1;
+    }
+    uint8_t *tags = (uint8_t *)ml_salloc(sc, n ? n : 1);
+    int64_t *words = (int64_t *)ml_salloc(sc, (n ? n : 1) * sizeof(int64_t));
+    int64_t *offsets = (int64_t *)ml_salloc(sc, (n + 1) * sizeof(int64_t));
+    char *text = (char *)ml_salloc(sc, total ? total : 1);
+    if (tags == NULL || words == NULL || offsets == NULL || text == NULL) return ml_fail("out of memory");
+    size_t at = 0;
+    offsets[0] = 0;
+    for (size_t r = 0; r < n; r++) {  /* one cell: its tag and its UTF-8 bytes, copied once (words stay 0) */
+        lean_object *o = lean_array_get_core(texts, r);
+        tags[r] = MOJOLEARN_CELL_NONE;
+        if (!lean_is_scalar(o)) {
+            lean_object *s = lean_ctor_get(o, 0);
+            size_t len = lean_string_size(s) - 1;
+            if (len) memcpy(text + at, lean_string_cstr(s), len);
+            at += len;
+            tags[r] = MOJOLEARN_CELL_TEXT;
+        }
+        offsets[r + 1] = (int64_t)at;
+    }
+    memset(p, 0, sizeof *p);
+    p->kind = MOJOLEARN_COLUMN_CELLS;
+    p->feature = feature;
+    p->rows = (int64_t)n;
+    p->data = tags;
+    p->aux = words;
+    p->text = text;
+    p->offsets = offsets;
+    return NULL;
+}
+
+/* the rank-1 strided descriptor of a column's dense buffer of `rows` elements of DType tag `dtag` */
+static const char *ml_column_strided(b_lean_obj_arg data, unsigned dtag, int64_t rows, int64_t feature,
+                                     mojolearn_strided **out, ml_scratch *sc) {
+    lean_object *store = ml_buf_store(data);
+    if (store == NULL || dtag >= (unsigned)ML_NDTYPES || ML_DTYPE_CODE[dtag] == MOJOLEARN_DTYPE_TEXT) {
+        return ml_fail("X column %lld: a table column's values are a dense NDArray of numbers", (long long)feature);
+    }
+    size_t nb = lean_sarray_size(store) * lean_sarray_elem_size(store);
+    if ((int64_t)(nb / (size_t)ML_DTYPE_SIZE[dtag]) != rows) {
+        return ml_fail("X column %lld holds %lld values; the table has %lld rows", (long long)feature,
+                       (long long)(nb / (size_t)ML_DTYPE_SIZE[dtag]), (long long)rows);
+    }
+    mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
+    if (s == NULL) return ml_fail("out of memory");
+    s->data = lean_sarray_cptr(store);
+    s->dtype = ML_DTYPE_CODE[dtag];
+    s->rank = 1;
+    s->extent0 = rows;
+    s->stride0 = ML_DTYPE_SIZE[dtag];
+    *out = s;
+    return NULL;
+}
+
+/* THE TABLE X of a table NDArray `a` (`ml_nd_read_as`) into scratch: *out the mojolearn_table. NULL, or the refusal */
+static const char *ml_table_build(const ml_nd *a, ml_scratch *sc, mojolearn_table **out) {
+    size_t n = lean_array_size(a->columns);
+    int64_t rows = a->ext[0];
+    if ((int64_t)n != a->ext[1]) return ml_fail("X: a table NDArray of %zu columns has shape #[rows, %lld]", n,
+                                                (long long)a->ext[1]);
+    mojolearn_column *pieces = (mojolearn_column *)ml_salloc(sc, (n ? n : 1) * sizeof(mojolearn_column));
+    mojolearn_table *tb = (mojolearn_table *)ml_salloc(sc, sizeof *tb);
+    if (pieces == NULL || tb == NULL) return ml_fail("out of memory");
+    for (size_t j = 0; j < n; j++) {  /* driver-loop: over the table's columns */
+        lean_object *c = lean_array_get_core(a->columns, j);
+        if (lean_obj_tag(c) != ML_BUFFER_COLUMN) return ml_fail("X column %zu is not a table column", j);
+        lean_object *data = lean_ctor_get(c, 0), *texts = lean_ctor_get(c, 1);
+        size_t off = 2 * sizeof(void *);
+        unsigned kind = lean_ctor_get_uint8(c, off), flags = lean_ctor_get_uint8(c, off + 1);
+        unsigned dtag = lean_ctor_get_uint8(c, off + 2);
+        mojolearn_column *p = &pieces[j];
+        const char *why = NULL;
+        if (kind == MOJOLEARN_COLUMN_CELLS) {
+            if ((int64_t)lean_array_size(texts) != rows) {
+                return ml_fail("X column %zu holds %zu values; the table has %lld rows", j, lean_array_size(texts),
+                               (long long)rows);
+            }
+            if ((why = ml_cells_build(texts, (int64_t)j, p, sc)) != NULL) return why;
+            continue;
+        }
+        if (kind != MOJOLEARN_COLUMN_NUMBERS && kind != MOJOLEARN_COLUMN_CODES) {
+            return ml_fail("X column %zu: a table column of an unknown kind (%u)", j, kind);
+        }
+        mojolearn_strided *s = NULL;
+        if ((why = ml_column_strided(data, dtag, rows, (int64_t)j, &s, sc)) != NULL) return why;
+        memset(p, 0, sizeof *p);
+        p->feature = (int64_t)j;
+        p->rows = rows;
+        p->data = s;
+        if (kind == MOJOLEARN_COLUMN_CODES) {
+            mojolearn_column *cats = (mojolearn_column *)ml_salloc(sc, sizeof *cats);
+            if (cats == NULL) return ml_fail("out of memory");
+            if ((why = ml_cells_build(texts, (int64_t)j, cats, sc)) != NULL) return why;
+            p->kind = MOJOLEARN_COLUMN_CODES;
+            p->flags = (int64_t)flags;
+            p->aux = cats;
+            p->count = 1;
+        } else {
+            p->kind = MOJOLEARN_COLUMN_NUMBERS;
+        }
+    }
+    memset(tb, 0, sizeof *tb);
+    tb->rows = rows;
+    tb->cols = (int64_t)n;
+    tb->n_pieces = (int64_t)n;
+    tb->pieces = pieces;
+    *out = tb;
+    return NULL;
 }
 
 /* ---- the ARRAY BLOCK of one call (mojolearn_estimator_new_with_block / mojolearn_member_call_named /
@@ -647,7 +817,8 @@ static void ml_block_free(ml_block *b) {
 /* one entry: `key` (borrowed for the call), the NDArray `nd` (borrowed). NULL, or the refusal text. */
 static const char *ml_block_push(ml_block *b, ml_scratch *sc, const char *key, b_lean_obj_arg nd) {
     ml_nd a;
-    const char *why = ml_nd_read(nd, &a, key[0] ? key : "array");
+    /* (lane forms-c: a Table is taken here: a fit's eval_set X; the core refuses it as any other array in words) */
+    const char *why = ml_nd_read_as(nd, &a, key[0] ? key : "array", 1);
     if (why) return why;
     if (!ml_block_grow(b)) return ml_fail("out of memory");
     size_t i = b->n++;
@@ -655,10 +826,22 @@ static const char *ml_block_push(ml_block *b, ml_scratch *sc, const char *key, b
     b->objs[i] = (lean_object *)nd;
     if (key[0]) b->named = 1;
     memset(b->words + 8 * i, 0, 8 * sizeof(int64_t));
+    if (a.table) {
+        /* THE TABLE X in the block: MOJOLEARN_X_TABLE, rank 2, shape the table's rows and cols */
+        mojolearn_table *tb = NULL;
+        if ((why = ml_table_build(&a, sc, &tb)) != NULL) return why;
+        b->ptrs[i] = tb;
+        b->ranks[i] = 2;
+        b->words[8 * i] = a.ext[0];
+        b->words[8 * i + 1] = a.ext[1];
+        b->dtypes[i] = MOJOLEARN_X_TABLE;
+        return NULL;
+    }
     if (a.sparse) {
-        mojolearn_sparse *s = (mojolearn_sparse *)ml_salloc(sc, sizeof *s);
+        /* (the fifteen words: the descriptor and its counts, MOJOLEARN_SPARSE_COUNTED) */
+        void *s = ml_salloc(sc, sizeof a.sp + sizeof a.sp_counts);
         if (s == NULL) return ml_fail("out of memory");
-        *s = a.sp;
+        memcpy(s, &a.sp, sizeof a.sp + sizeof a.sp_counts);
         b->ptrs[i] = s;
         b->ranks[i] = 2;
         b->words[8 * i] = a.ext[0];
@@ -1858,6 +2041,12 @@ static void ml_input_set(ml_input *in) {
     in->rows = in->a.rank ? in->a.ext[0] : 1;
     in->cols = 1;
     for (int k = 1; k < in->a.rank; k++) in->cols *= in->a.ext[k];
+    if (in->a.table) {
+        /* lane forms-c: THE TABLE X (rows / cols its shape); `ml_input_table` lays it out into the call's scratch */
+        in->ptr = NULL;
+        in->dtype = MOJOLEARN_X_TABLE;
+        return;
+    }
     if (in->a.sparse) {
         /* a sparse X: its descriptor where the dense pointer goes (ABI 10); rows / cols the logical shape */
         in->ptr = &in->a.sp;
@@ -1874,6 +2063,17 @@ static void ml_input_set(ml_input *in) {
     ml_strided_of(&in->a, &in->s);
     in->ptr = &in->s;
     in->dtype = in->a.dtype | MOJOLEARN_LAYOUT_STRIDED;
+}
+
+/* lane forms-c: X given as a Table (`ml_opt_nd_x`): laid out once into the call's scratch (`ml_table_build`), passed
+ * where x goes with MOJOLEARN_X_TABLE. One test for every other X. NULL, or the refusal text. */
+static const char *ml_input_table(ml_input *in, ml_scratch *sc) {
+    if (!in->given || !in->a.table) return NULL;
+    mojolearn_table *tb = NULL;
+    const char *why = ml_table_build(&in->a, sc, &tb);
+    if (why) return why;
+    in->ptr = tb;
+    return NULL;
 }
 
 /* A sparse X given to a method whose X is dense only: the core makes it dense (ABI 14, MOJOLEARN_SPARSE_DENSIFY; the
@@ -1920,7 +2120,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     lean_object *answer = NULL;
     int64_t result = 0;
     int entered = 0;
-    if ((x.given = ml_opt_nd(xo, &x.a, "X")) < 0 || (y.given = ml_opt_nd(yo, &y.a, "y")) < 0 ||
+    if ((x.given = ml_opt_nd_x(xo, &x.a)) < 0 || (y.given = ml_opt_nd(yo, &y.a, "y")) < 0 ||
         (w.given = ml_opt_nd(wo, &w.a, "sample_weight")) < 0) {
         why = t_err;
         goto done;
@@ -1928,6 +2128,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     ml_input_set(&x);
     ml_input_set(&y);
     ml_input_set(&w);
+    if ((why = ml_input_table(&x, &sc)) != NULL) goto done;  /* lane forms-c: THE TABLE X */
     if ((why = ml_pack_values(&pk, kw, 0, NULL, NULL, NULL, &sc)) != NULL) goto done;
     if ((why = ml_slot_of(slot, e->cls, mname, &s)) != NULL) goto done;
     if ((why = ml_inputs_sparse(&x, &y, &w, s.inputs)) != NULL) goto done;
@@ -1959,14 +2160,18 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         }
         if (to_result) {
             /* a fit whose output only a RESULT holds (the header: call_named op FIT, the query field its fit_output) */
+            /* (lane forms-c: the whole fit asks for its warnings too, MOJOLEARN_CALL_NOTICES: a column y's
+               DataConversionWarning is answered through that channel) */
             rc = ml_member_call_named(e->family, e->state, MOJOLEARN_OP_FIT, x.ptr, x.rows, x.cols, x.dtype, y.ptr,
                                       y.rows, y.cols, y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds,
                                       pk.numbers, pk.integers, pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL,
-                                      NULL, NULL, 0, NULL, NULL, NULL, NULL, s.fit_output, NULL, &result);
-            if (rc != 0) {
+                                      NULL, NULL, 0, NULL, NULL, NULL, NULL, s.fit_output | MOJOLEARN_CALL_NOTICES,
+                                      NULL, &result);
+            if (rc != 0 && rc != MOJOLEARN_NOTICED) {
                 why = ml_core_text("mojolearn_member_call_named", rc);
                 goto done;
             }
+            if (rc == MOJOLEARN_NOTICED || (e->mask & MOJOLEARN_CAN_NOTICES)) ml_state_notices(e);
             answer = result ? ml_result_all(result, 1) : ml_v_none();
             if (answer == NULL) why = t_err;
         } else {
@@ -1986,7 +2191,10 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                     goto done;
                 }
             }
-            int64_t flags = partial ? (MOJOLEARN_OP_PARTIAL_FIT | MOJOLEARN_CALL_NOTICES) : 0;
+            /* ABI 15 (lane forms-c): a WHOLE fit asks for its warnings too (header MOJOLEARN_CALL_NOTICES: a column y
+               where the method's y is a vector raises its DataConversionWarning through that channel only); the
+               family's own fit notices are read after it as before */
+            int64_t flags = (partial ? MOJOLEARN_OP_PARTIAL_FIT : 0) | MOJOLEARN_CALL_NOTICES;
             rc = ml_member_fit(e->family, e->state, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols, y.dtype,
                                w.ptr, w.rows, w.dtype, classes, flags, partial ? 0 : s.fit_output, dst,
                                nd ? form[0] : 0, nd ? form[1] : 0, nd ? form[2] : 0, pk.n, pk.keys, pk.kinds,
@@ -2135,12 +2343,13 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
     ml_input_set(&y);
     ml_input_set(&w);
     if (xform == 0) {
-        if ((x.given = ml_opt_nd(xo, &x.a, "X")) < 0) {
+        if ((x.given = ml_opt_nd_x(xo, &x.a)) < 0) {
             why = t_err;
             goto done;
         }
         ml_input_set(&x);
-        steps = (x.given && !x.a.sparse && x.a.rank == 3) ? x.a.ext[1] : 0;
+        if ((why = ml_input_table(&x, &sc)) != NULL) goto done;  /* lane forms-c: THE TABLE X */
+        steps = (x.given && !x.a.sparse && !x.a.table && x.a.rank == 3) ? x.a.ext[1] : 0;
     } else if (xform == 1 || xform == 2) {
         int64_t want = xform == 1 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
         if ((x.given = ml_opt_nd(xo, &x.a, "X")) < 0) {
@@ -3076,9 +3285,53 @@ LEAN_EXPORT lean_obj_res ml_lean_load_state(b_lean_obj_arg bytes, b_lean_obj_arg
     const char *why = NULL;
     if (rc != 0) why = ml_core_text(model_file ? "mojolearn_model_load_as" : "mojolearn_state_load", rc);
     else if ((est = ml_est_wrap(family, state, NULL, 0)) == NULL) why = t_err;
+    /* ABI 15 (header: "an adapter reads them once after the load"): a model file's load warnings (a .npy header's
+     * invalid escape: DeprecationWarning), held by the state until its first call or fit, printed once now */
+    if (why == NULL && model_file) ml_state_notices(ml_est_of(est));
     pthread_mutex_unlock(&g_core_lock);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(est);
+}
+
+/* lane forms-c: one built table piece's words appended to `a` (Runtime.lean `tableWords` documents the layout) */
+static lean_object *ml_piece_words(lean_object *a, const mojolearn_column *p) {
+    int64_t dtype = -1, extent = -1;
+    if (p->kind == MOJOLEARN_COLUMN_NUMBERS || p->kind == MOJOLEARN_COLUMN_CODES) {
+        dtype = ((const mojolearn_strided *)p->data)->dtype;
+        extent = ((const mojolearn_strided *)p->data)->extent0;
+    }
+    int64_t head[7] = {p->kind, p->feature, p->rows, p->flags, p->count, dtype, extent};
+    for (int k = 0; k < 7; k++) a = lean_array_push(a, lean_box_uint64((uint64_t)head[k]));
+    if (p->kind == MOJOLEARN_COLUMN_CELLS) {
+        const uint8_t *tags = (const uint8_t *)p->data;
+        const unsigned char *text = (const unsigned char *)p->text;
+        for (int64_t r = 0; r < p->rows; r++) a = lean_array_push(a, lean_box_uint64((uint64_t)tags[r]));
+        for (int64_t r = 0; r <= p->rows; r++) a = lean_array_push(a, lean_box_uint64((uint64_t)p->offsets[r]));
+        for (int64_t i = 0; i < p->offsets[p->rows]; i++) a = lean_array_push(a, lean_box_uint64((uint64_t)text[i]));
+    }
+    if (p->kind == MOJOLEARN_COLUMN_CODES && p->count > 0) a = ml_piece_words(a, (const mojolearn_column *)p->aux);
+    return a;
+}
+
+/* lane forms-c (for tests): THE TABLE X a Table NDArray is laid out as, read back without a core call */
+LEAN_EXPORT lean_obj_res ml_lean_table_words(b_lean_obj_arg nd, lean_obj_arg world) {
+    (void)world;
+    ml_nd a;
+    ml_scratch sc = {0};
+    mojolearn_table *tb = NULL;
+    const char *why = ml_nd_read_as(nd, &a, "X", 1);
+    if (why == NULL && !a.table) why = ml_fail("tableWords: the NDArray is not a Table (Table.toNDArray)");
+    if (why == NULL) why = ml_table_build(&a, &sc, &tb);
+    if (why != NULL) {
+        ml_sfree(&sc);
+        return ml_io_error_text(why);
+    }
+    lean_object *out = ml_empty_array();
+    int64_t head[3] = {tb->rows, tb->cols, tb->n_pieces};
+    for (int k = 0; k < 3; k++) out = lean_array_push(out, lean_box_uint64((uint64_t)head[k]));
+    for (int64_t j = 0; j < tb->n_pieces; j++) out = ml_piece_words(out, &tb->pieces[j]);
+    ml_sfree(&sc);
+    return lean_io_result_mk_ok(out);
 }
 
 /* the core words of a method by name (for tests and tools): #[op, fit_output, inputs, output, dtype, role, query] */
@@ -3264,12 +3517,13 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
         }
         if (a.sparse) {
             /* a sparse matrix: its descriptor, MOJOLEARN_LAYOUT_SPARSE, rank 2 (the core admits CSR / CSC / COO) */
-            mojolearn_sparse *s = (mojolearn_sparse *)ml_salloc(&sc, sizeof *s);
+            /* (the fifteen words: the descriptor and its counts, MOJOLEARN_SPARSE_COUNTED) */
+            void *s = ml_salloc(&sc, sizeof a.sp + sizeof a.sp_counts);
             if (s == NULL) {
                 why = ml_fail("out of memory");
                 goto done;
             }
-            *s = a.sp;
+            memcpy(s, &a.sp, sizeof a.sp + sizeof a.sp_counts);
             aptrs[i] = s;
             aranks[i] = 2;
             adtypes[i] = MOJOLEARN_LAYOUT_SPARSE;
