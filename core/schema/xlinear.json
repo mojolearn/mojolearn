@@ -67,6 +67,7 @@
     },
     {
       "name": "TweedieRegressor", "kind": 2, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "sklearn_tags_when": [{"param": "power", "op": ">", "value": 0, "tags": {"target_tags.positive_only": true}}],
       "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "doc": "Generalized linear model with a Tweedie distribution.",
       "signature": ["*", "power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],

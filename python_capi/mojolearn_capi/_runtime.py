@@ -4477,7 +4477,21 @@ class _Estimator:
             tags.transformer_tags = TransformerTags(preserves_dtype=[])
         # lane old-python-core: the class's own tags, from the schema ("sklearn_tags": {"<section>.<tag>": value};
         # the old package's per-class __sklearn_tags__); read once per call of this protocol, never on a fit path
-        for key, value in getattr(type(self), "_SKLEARN_TAGS", {}).items():  # driver-loop: over the class's tags
+        given = dict(getattr(type(self), "_SKLEARN_TAGS", {}))
+        # lane old-python-core r2 F3: the tags that depend on a parameter's value ("sklearn_tags_when"; the old
+        # package's _sklearn_instance_target_tags: TweedieRegressor positive_only when power > 0, GradientBoosting
+        # multi_output for a multi-regression loss); a value that does not compare leaves the defaults
+        for cond in getattr(type(self), "_SKLEARN_TAGS_WHEN", ()):  # driver-loop: over the class's conditions
+            v = self.__dict__.get(cond["param"])
+            try:
+                op = cond["op"]
+                hit = (float(v) > cond["value"] if op == ">" else v in cond["value"] if op == "in"
+                       else v == cond["value"])
+            except (TypeError, ValueError):
+                hit = False
+            if hit:
+                given.update(cond["tags"])
+        for key, value in given.items():  # driver-loop: over the class's tags
             section, _, tag = key.rpartition(".")
             holder = getattr(tags, section, None) if section else tags
             if holder is not None:

@@ -425,6 +425,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # defaults, {"<section>.<tag>": value} (input_tags.allow_nan, requires_fit, ...); the old package's
                   # per-class __sklearn_tags__ (bindings/mojolearn/_mode.py and the classes overriding it)
                   "sklearn_tags",
+                  # lane old-python-core r2 F3 (manifest only): tags that depend on a parameter's value, [{"param":
+                  # <param>, "op": ">" | "in" | "==", "value": v, "tags": {"<section>.<tag>": value}}] (the old
+                  # package's _sklearn_instance_target_tags: TweedieRegressor, GradientBoosting)
+                  "sklearn_tags_when",
                   # lane wiring-rows (G14 W10): an unknown keyword kept, not refused (SchemaEstimator.unknown_kept)
                   "unknown_kept",
                   "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
@@ -5492,15 +5496,18 @@ def dispatch_lines(finishes, hooks):
     return out
 
 
-VERSION_FILE = REPO / "bindings" / "mojolearn" / "_version.py"
+# lane old-python-core (2026-12-08): the one version of the C library and every adapter is capi/VERSION (one line,
+# x.y.z); the old package's bindings/mojolearn/_version.py goes with that package (the release's freeze-version writes
+# capi/VERSION: lane old-python-release)
+VERSION_FILE = REPO / "capi" / "VERSION"
 
 
 def package_version():
-    """The package version, bindings/mojolearn/_version.py `__version__` (read, never imported; one place)."""
-    found = re.search(r'^__version__\s*=\s*"([^"]+)"', VERSION_FILE.read_text(), re.M) if VERSION_FILE.exists() else None
-    if not found:
-        raise SchemaError("bindings/mojolearn/_version.py has no __version__ = \"x.y.z\" line")
-    return found.group(1)
+    """The package version, capi/VERSION (one line x.y.z; read once)."""
+    text = VERSION_FILE.read_text().strip() if VERSION_FILE.exists() else ""
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+([.a-z0-9]*)", text):
+        raise SchemaError("capi/VERSION holds no x.y.z version line")
+    return text
 
 
 def mojo_text(estimators, digest):
@@ -5523,7 +5530,7 @@ def mojo_text(estimators, digest):
     out.append("# The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).")
     out.append("comptime SCHEMA_HASH = %d" % digest)
     # lane P3-F9 SHARED NEED 8: the package version (core/runtime_fn_entry.mojo's runtime_report "version")
-    out.append("# The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).")
+    out.append("# The package version (capi/VERSION; lane P3-F9).")
     out.append("comptime SCHEMA_PACKAGE_VERSION: StaticString = %s" % mojo_str(package_version()))
     out.append("# The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the")
     out.append("# files the JSON names.")
@@ -6509,6 +6516,24 @@ def manifest_estimators(estimators):
                 raise SchemaError("%s: sklearn_tags is {\"<section>.<tag>\" or \"<tag>\": a bool, a str or a list}"
                                   % e.get("name"))
             entry["sklearn_tags"] = dict(tags)  # lane old-python-core: read by the Python runtime's __sklearn_tags__
+        if "sklearn_tags_when" in e:
+            # lane old-python-core r2 F3: each condition names one of the class's params, an operator, a value (a list
+            # for "in", a number for ">") and the tags it sets, in sklearn_tags' form
+            conds = e["sklearn_tags_when"]
+            names = {p.get("name") for p in e.get("params", []) if isinstance(p, dict)}
+            if not isinstance(conds, list) or not conds or not all(
+                    isinstance(c, dict) and set(c) == {"param", "op", "value", "tags"} and c["param"] in names
+                    and c["op"] in (">", "in", "==")
+                    and (c["op"] != "in" or isinstance(c["value"], list))
+                    and (c["op"] != ">" or (isinstance(c["value"], (int, float)) and not isinstance(c["value"], bool)))
+                    and isinstance(c["tags"], dict) and c["tags"] and all(
+                        isinstance(k, str) and k.count(".") <= 1 and isinstance(v, (bool, list, str))
+                        for k, v in c["tags"].items())
+                    for c in conds):
+                raise SchemaError("%s: sklearn_tags_when is [{\"param\": <param>, \"op\": \">\" | \"in\" | \"==\", "
+                                  "\"value\": v, \"tags\": {\"<section>.<tag>\": a bool, a str or a list}}]"
+                                  % e.get("name"))
+            entry["sklearn_tags_when"] = [dict(c) for c in conds]
         # W2-GEN: the public submodules (audit-a3-python SN1), the model file the core writes for this class
         # (audit-a3-rust SN6, audit-a3-python SN5: mojolearn_model_save serves it; its tag or null), the module-level
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)

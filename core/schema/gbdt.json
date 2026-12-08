@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "GradientBoosting",
+      "sklearn_tags_when": [{"param": "loss", "op": "in", "value": ["MultiRMSE"], "tags": {"target_tags.multi_output": true}}],
       "conformance_construct": {"n_estimators": 8},
       "kind": 1,
       "role": "regressor",

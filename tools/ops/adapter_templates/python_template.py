@@ -1968,6 +1968,9 @@ def class_lines(e):
     if e.get("sklearn_tags"):
         # lane old-python-core: the class's scikit-learn tags that differ from the defaults (runtime __sklearn_tags__)
         out.append("    _SKLEARN_TAGS = %s" % py_value(dict(sorted(e["sklearn_tags"].items()))))
+    if e.get("sklearn_tags_when"):
+        # lane old-python-core r2 F3: the tags that depend on a parameter's value (runtime __sklearn_tags__)
+        out.append("    _SKLEARN_TAGS_WHEN = %s" % py_value(tuple(dict(c) for c in e["sklearn_tags_when"])))
     lent =[p["name"] for p in params if p.get("lent")]
     if lent:
         # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
