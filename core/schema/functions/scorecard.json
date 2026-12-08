@@ -260,6 +260,7 @@
     },
     {
       "name": "ks_2samp",
+      "python_bunch": {"name": "KstestResult", "tuple": ["statistic", "pvalue"]},
       "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.",
       "signature": ["data1", "data2", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],

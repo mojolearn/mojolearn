@@ -1998,6 +1998,54 @@ def _dict_given(given, mapping):
     return out
 
 
+_BUNCH_CLASSES = {}
+
+
+def _bunch_class(name, fields):
+    """Lane wiring-core (G08 W3): the tuple-bunch class of `name` over `fields` (a namedtuple whose instances also
+    take other attributes), made once per name."""
+    cls = _BUNCH_CLASSES.get((name, fields))
+    if cls is None:
+        base = collections.namedtuple(name, fields)
+        cls = type(name, (base,), {"__slots__": ("__dict__",)})
+        _BUNCH_CLASSES[(name, fields)] = cls
+    return cls
+
+
+def _per_key(fn, data, var_names, path, others):
+    """Lane wiring-core (parity-main G05 W2): a dict of arrays is one call of `fn` per key, var_names choosing the keys
+    in their order (None: every key), answered as a dict; a name not in the dict refused in origin/main's words.
+    Selection only."""
+    names = list(data) if var_names is None else ([var_names] if isinstance(var_names, str) else list(var_names))
+    for k in names:
+        if k not in data:
+            raise ValueError("%s: var_names names %s, which is not in the data" % (path, k))
+    return {k: fn(data[k], **others) for k in names}
+
+
+def _chains(data):
+    """Lane wiring-core (G05 W2): a (chain, draw) array as (chain, draw, 1) and a (chain, draw, *shape) one as (chain,
+    draw, prod(shape)) (views), with the shape the answer takes back; any other value as given (shape None)."""
+    if _np is None or data is None or isinstance(data, dict):
+        return data, None
+    a = _np.asarray(data)
+    if a.ndim == 2:
+        return a.reshape(a.shape[0], a.shape[1], 1), ()
+    if a.ndim > 3:
+        return a.reshape(a.shape[0], a.shape[1], -1), tuple(a.shape[2:])
+    return data, None
+
+
+def _unchain(value, shape):
+    """The answer of `_chains`' data back in Python's shape: a float for a (chain, draw) array, `shape` for a
+    (chain, draw, *shape) one; as read otherwise. Layout only."""
+    if shape is None or value is None or not hasattr(value, "reshape"):
+        return value
+    if shape == ():
+        return value.reshape(-1)[0].item()
+    return value.reshape(shape)
+
+
 def _number_or(v, dflt):
     """Lane wiring-core (parity-main G01 W4): `v` when it is a real number (an int or a float, never a bool), else the
     default object (nothing sent: the core's NaN). Selection only."""
@@ -5482,6 +5530,18 @@ def _function_call(f, arrays, values, outs=()):
             s_dtypes = [s_dtypes[k] for k in keep]
             names = tuple(names[k] for k in keep)
             no = len(keep)
+    bunch = f.fn_forms.get("python_bunch")
+    if bunch:
+        # lane wiring-core (parity-main G08 W3, "python_bunch" {"name", "tuple"}): scipy's tuple-bunch result
+        # (KstestResult): a tuple of the named fields, every output also an attribute, `_asdict()`; layout only
+        values_by = {names[k]: (outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k])
+                     for k in range(no)}
+        cls = _bunch_class(bunch["name"], tuple(bunch["tuple"]))
+        obj = cls(*[values_by.get(n) for n in bunch["tuple"]])
+        for n, v in values_by.items():
+            if n not in bunch["tuple"]:
+                object.__setattr__(obj, n, v)
+        return obj
     zipped = f.fn_forms.get("python_zip")
     if zipped:
         # lane wiring-core (parity-main G19 W2 / G18 W3): Python's list of tuples of these outputs' items (one tuple per

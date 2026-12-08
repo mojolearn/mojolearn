@@ -110,7 +110,13 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  "undefined_returns",
                  # lane wiring-core (parity-main G02 W11; manifest only): Python's def takes **kwargs it ignores
                  # (sparse_encode); the template adds `**_ignored`, sent nowhere
-                 "python_kwargs_ignored"}
+                 "python_kwargs_ignored",
+                 # lane wiring-core (parity-main G05 W2; manifest only): {"array": <the data array>, "names": <the
+                 # names param>}: a dict of arrays is one call per key; a (chain, draw[, *shape]) array squeezed
+                 "python_dict_data",
+                 # lane wiring-core (parity-main G08 W3; manifest only): {"name": <class>, "tuple": [outputs]}: scipy's
+                 # tuple-bunch result (ks_2samp's KstestResult)
+                 "python_bunch"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -1888,7 +1894,7 @@ def manifest_function(gen, f):
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
-                "python_kwargs_ignored"):
+                "python_kwargs_ignored", "python_dict_data", "python_bunch"):
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if "." in f["name"]:

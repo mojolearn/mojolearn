@@ -91,7 +91,7 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 # by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
 FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "python_fields", "none_when_result",
                          "result_word", "optional", "given_param", "handle_family", "text", "python_nested")
-FUNCTION_FORMS = ("python_zip",)
+FUNCTION_FORMS = ("python_zip", "python_bunch")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
@@ -2702,11 +2702,24 @@ def function_lines(f, def_name=None):
         # default), and the caller's own object is the answer when the result is undefined (the NaN)
         values = [(n, "_number_or(%s, %s)" % (expr, dflt), dflt) if n == ur else (n, expr, dflt)
                   for n, expr, dflt in values]
+    dd = f.get("python_dict_data") if isinstance(f.get("python_dict_data"), dict) else None
+    if dd:
+        # lane wiring-core (parity-main G05 W2, "python_dict_data"): a dict of arrays is one call per key (its
+        # var_names selecting keys, in their order; a name not in it refused), answered as a dict; a (chain, draw)
+        # array a float and a (chain, draw, *shape) one its answer in that shape (`_chains` / `_unchain`: layout only)
+        arr, names = dd["array"], dd["names"]
+        others = [s.split("=")[0].lstrip("*") for s in args if s != "*" and not s.startswith("**")]
+        others = [n for n in others if n not in (arr, names)]
+        pre.append("    if isinstance(%s, dict):" % arr)
+        pre.append("        return _per_key(%s, %s, %s, %r, {%s})" % (
+            def_name or f["name"], arr, names, f["path"], ", ".join("%r: %s" % (n, n) for n in others)))
+        pre.append("    %s, _dshape = _chains(%s)" % (arr, arr))
     # lane parity-wiring (the manifest's "returns_param", parity-main G19 W1): the call, then the argument given as that
     # param (parallel_classical.fit_* return the fitted estimator, the same object; the core fitted its state in place)
     call_form = ("    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
                  if f.get("returns_param") else
                  ("    return _undefined_as(_function_call(%s, (%s%s), (%s%s)%s), " + ur + ")") if ur else
+                 "    return _unchain(_function_call(%s, (%s%s), (%s%s)%s), _dshape)" if dd else
                  "    return _function_call(%s, (%s%s), (%s%s)%s)")
     body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
@@ -2738,7 +2751,8 @@ def functions_py(plans):
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
             # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
-            "from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401", "",
+            "from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401",
+            "from ._runtime import _per_key, _chains, _unchain  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []

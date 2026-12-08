@@ -5,6 +5,7 @@
   "functions": [
     {
       "name": "rhat",
+      "python_dict_data": {"array": "data", "names": "var_names"},
       "python": "bindings/mojolearn/bayes.py",
       "doc": "The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).",
       "signature": ["data", "*", "var_names", "method", "device"],
@@ -26,6 +27,7 @@
     },
     {
       "name": "ess",
+      "python_dict_data": {"array": "data", "names": "var_names"},
       "python": "bindings/mojolearn/bayes.py",
       "doc": "The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).",
       "signature": ["data", "*", "var_names", "method", "relative", "prob", "device"],
@@ -50,6 +52,7 @@
     },
     {
       "name": "mcse",
+      "python_dict_data": {"array": "data", "names": "var_names"},
       "python": "bindings/mojolearn/bayes.py",
       "doc": "The Monte Carlo standard error of the mean or of the standard deviation of each parameter.",
       "signature": ["data", "*", "var_names", "method", "device"],
@@ -71,6 +74,7 @@
     },
     {
       "name": "summary",
+      "python_dict_data": {"array": "data", "names": "var_names"},
       "python": "bindings/mojolearn/bayes.py",
       "doc": "ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.",
       "signature": ["data", "*", "var_names", "device"],
