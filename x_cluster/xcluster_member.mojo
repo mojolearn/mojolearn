@@ -255,6 +255,7 @@ its next fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
+from std.atomic import Atomic, Ordering
 from core.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, VariantsQueryRequest, BisectFitRequest,
     BisectPredictRequest, MiniBatchFitRequest, MiniBatchPartialRequest, VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN,
@@ -757,11 +758,26 @@ def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
     var spare = handle
     shared_slot_lock(lock)
     if slot[].handle < 0:
-        slot[].handle = handle
+        _handle_publish(slot, handle)
         spare = -1
     shared_slot_unlock(lock)
     if spare >= 0:
         _driver(call).release(spare)
+
+
+@always_inline
+def _handle_publish(slot: _Slot, handle: Int):
+    """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a query that finds
+    it reads it with ACQUIRE, `_handle_seen`)."""
+    Atomic.store[ordering=Ordering.RELEASE](
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle))), Int64(handle))
+
+
+@always_inline
+def _handle_seen(slot: _Slot) -> Int:
+    """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per query into a local."""
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))))
 
 
 def _whole_x(call: _Call, kind: Int) raises:
@@ -1823,10 +1839,12 @@ def _centers_query(slot: _Slot, call: _Call, query: Int) raises:
             + " (no sample_weight)")
     var driver = _driver(call)
     var result = VariantsResultSlot()
-    if slot[].handle < 0 and (call[].route.flags & VARIANTS_CAP_RESIDENT) != 0:
+    var seen = _handle_seen(slot)
+    if seen < 0 and (call[].route.flags & VARIANTS_CAP_RESIDENT) != 0:
         _resident_keep(slot, call, driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features))
-    if slot[].handle >= 0:
-        var total = driver.resident_query(slot[].handle, query, call[].x.data, rows, k, slot[].features,
+        seen = _handle_seen(slot)
+    if seen >= 0:
+        var total = driver.resident_query(seen, query, call[].x.data, rows, k, slot[].features,
             destination, result)
         if query == _RES_SCORE:
             call[].value = -total

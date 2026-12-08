@@ -143,6 +143,7 @@ bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
+from std.atomic import Atomic, Ordering
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -480,11 +481,26 @@ def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
     var spare = handle
     shared_slot_lock(lock)
     if slot[].handle < 0:
-        slot[].handle = handle
+        _handle_publish(slot, handle)
         spare = -1
     shared_slot_unlock(lock)
     if spare >= 0:
         _query_driver(call).release(spare)
+
+
+@always_inline
+def _handle_publish(slot: _Slot, handle: Int):
+    """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a predict that finds
+    it reads it with ACQUIRE, `_handle_seen`)."""
+    Atomic.store[ordering=Ordering.RELEASE](
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle))), Int64(handle))
+
+
+@always_inline
+def _handle_seen(slot: _Slot) -> Int:
+    """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per predict into a local."""
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))))
 
 
 def _drop_rows_slot(slot: _Slot) raises:
@@ -1321,10 +1337,12 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
     else:
         embedding = List[Float32](length=queries * k, fill=0.0)
         embedding_address = Int(embedding.unsafe_ptr())
-    if slot[].handle < 0 and (call[].route.flags & SPECTRAL_CAP_RESIDENT) != 0:
+    var seen = _handle_seen(slot)
+    if seen < 0 and (call[].route.flags & SPECTRAL_CAP_RESIDENT) != 0:
         _resident_keep(slot, call, driver.prepare(SpectralPrepareRequest(training, slot[].state_view(), shape)))
-    if slot[].handle >= 0:
-        _ = driver.query_resident(SpectralResidentQueryRequest(slot[].handle, source, call[].dst.data,
+        seen = _handle_seen(slot)
+    if seen >= 0:
+        _ = driver.query_resident(SpectralResidentQueryRequest(seen, source, call[].dst.data,
             embedding_address, shape))
     else:
         if training < 0 or source < 0:
