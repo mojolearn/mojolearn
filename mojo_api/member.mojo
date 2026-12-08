@@ -642,9 +642,9 @@ struct Table(Movable):
             if kind == _TABLE_TEXT:
                 self._cells_piece(p, j, slot)
                 continue
-            var data = 0
-            var dtype = MEMBER_F32
-            var elem = 4
+            var data: Int = 0
+            var dtype: Int = MEMBER_F32
+            var elem: Int = 4
             if kind == _TABLE_F32:
                 data = Int(self.f32[slot].unsafe_ptr())
             elif kind == _TABLE_F64:
@@ -665,7 +665,7 @@ struct Table(Movable):
             self.desc[d + 2] = 1           # rank
             self.desc[d + 6] = Int64(rows)  # extent 0
             self.desc[d + 14] = Int64(elem)  # stride 0, in bytes
-            self.desc[p] = Int64(TABLE_COLUMN_CODES if kind == _TABLE_CODES else TABLE_COLUMN_NUMBERS)
+            self.desc[p] = Int64(TABLE_COLUMN_CODES) if kind == _TABLE_CODES else Int64(TABLE_COLUMN_NUMBERS)
             self.desc[p + 1] = Int64(j)
             self.desc[p + 2] = Int64(rows)
             self.desc[p + 4] = Int64(base + 8 * d)
