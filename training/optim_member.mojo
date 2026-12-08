@@ -2244,8 +2244,9 @@ def _param_device_torch(slot: _SlotPtr, call: _CallPtr) raises:
         if len(dims) == 0:
             dims.append(1)
         var given = v.handles(1)
-        var sess = session_address_of(given[0] if len(given) > 0 else 0,
-                                      optim_kind_name(slot[].kind) + ".param_device")
+        # care-neural: the refusal's name only on a refusal
+        var sess = session_address_of(given[0] if len(given) > 0 else 0, optim_kind_name(slot[].kind),
+                                      ".param_device")
         var s = session_at[DeviceExec](sess)
         var made = session_tensor_new[DeviceExec](s, dims)
         try:
