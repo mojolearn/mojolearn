@@ -51,6 +51,9 @@ RES=${MOJOLEARN_RESULTS_DIR:?capi_release_build_job.sh needs MOJOLEARN_RESULTS_D
 mkdir -p "$RES" && RES="$(cd "$RES" && pwd)"
 mkdir -p "$RES/logs" "$RES/time" "$RES/rc" "$RES/libs" "$RES/dist" "$BASE/ledger" "$BASE/wt"
 TAG=$(basename "$RES")
+# the release reads the libraries and the wheels back (tools/release_capi.py build-linux): pinned into the persisted
+# bundle whole (tools/box_persist.py: the bundle's allow-list otherwise drops binaries and wheels)
+printf '%s\n' 'libs/*' 'dist/*' 'audit.json' 'smoke/*.json' > "$RES/persist-keep.txt"
 say() { echo "[$(date -u +%H:%M:%S) capi-release-build] $*"; }
 CORES=$(alloc_cores)
 TOTAL_KB=$(alloc_mem_total_kb)
