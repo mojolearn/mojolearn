@@ -2570,6 +2570,17 @@ def _contain(value, container, item_types=(), rows=False, keys=None):
     return one(value)
 
 
+def _split_by(flat, lengths, minus=0):
+    """A flat output cut into a list of per-item arrays by its lengths output (each length less `minus`: CSI's edges
+    are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form). Views, no copy."""
+    out, at = [], 0
+    for n in (lengths.tolist() if hasattr(lengths, "tolist") else list(lengths)):
+        n = int(n) - int(minus or 0)
+        out.append(flat[at:at + n])
+        at += n
+    return out
+
+
 class _Contained:
     """A fitted attribute presented in the plan's container (`_contain`), over the attribute's own descriptor `inner`:
     the inner read (cached in the instance dict by it), then the container, cached in its place. Once per read."""
@@ -4529,11 +4540,13 @@ class _Function:
                  # adapters3 (wire6 W6-6): {output: the input whose float64 dtype it is allocated in} (matmul's product)
                  "follows",
                  # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
-                 "by_key")
+                 "by_key",
+                 # lane parity-wiring: the outputs' containers (plan.container_of)
+                 "containers")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), follows=None, by_key=()):
+                 states=None, ints_exact=(), follows=None, by_key=(), containers=None):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -4563,6 +4576,8 @@ class _Function:
         self.follows = dict(follows or {})
         self.by_key = frozenset(by_key)
         self.states = dict(states or {})
+        # lane parity-wiring (plan.container_of): {output: (container, item types, rows, split_by, split_minus)}
+        self.containers = dict(containers or {})
         self.result_type = None
         self.id = -1
         self.out_names = ()
@@ -4854,9 +4869,32 @@ def _function_call(f, arrays, values, outs=()):
                 outputs[k] = _wrap_state(int(pair[0]), int(pair[1]), cls, fitted=False)
             elif name in f.texts:
                 outputs[k] = _decode_text(outputs[k], f.texts[name])
+    names = f.out_names
+    if f.containers:
+        # lane parity-wiring (plan.container_of): an output presented as a tuple / list of scalars, or cut by its
+        # lengths output into a list of per-item arrays (that lengths output then left out: it is the layout)
+        by = {names[k]: k for k in range(no)}
+        cut = set()
+        for name, (container, types, rows, split_by, minus) in f.containers.items():
+            k = by.get(name)
+            if k is None or outputs[k] is None:
+                continue
+            if split_by is not None and split_by in by:
+                outputs[k] = _split_by(outputs[k], outputs[by[split_by]], minus)
+                cut.add(by[split_by])
+            else:
+                outputs[k] = _contain(outputs[k], container, types, rows)
+        if cut:
+            keep = [k for k in range(no) if k not in cut]
+            outputs = [outputs[k] for k in keep]
+            s_dtypes = [s_dtypes[k] for k in keep]
+            names = tuple(names[k] for k in keep)
+            no = len(keep)
     if f.result_class is not None:
-        return _make_record(f.result_class, {f.out_names[k]: outputs[k] for k in range(no)})
+        return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
     if f.result_type is not None:
+        if len(names) != len(f.out_names):
+            return collections.namedtuple(f.result_type.__name__, names, rename=True)(*outputs)
         return f.result_type(*outputs)
     if f.star is not None:
         # *arrays (scikit-learn's train_test_split / resample form): the per-item outputs item by item (train_0,

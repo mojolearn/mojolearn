@@ -2419,6 +2419,12 @@ def function_lines(f, def_name=None):
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
         extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
+    containers = {o["name"]: (o["container_form"]["container"], tuple(o["container_form"]["item_types"]),
+                              o["container_form"]["rows"], o["container_form"]["split_by"], o.get("split_minus", 0))
+                  for o in f["outputs"] if o.get("container_form")}
+    if containers:
+        # lane parity-wiring (plan.container_of): an output as a tuple / list, or cut by its lengths output
+        extra.append("containers=%s" % py_value(containers))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",

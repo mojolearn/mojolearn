@@ -1165,6 +1165,13 @@ def function_slot(f):
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
         kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
+    splits = [(o["name"], o["container_form"]["split_by"], int(o.get("split_minus", 0) or 0))
+              for o in f["outputs"] if o.get("container_form") and o["container_form"]["split_by"]]
+    if splits:
+        # lane parity-wiring (plan.container_of "split_by"): an output cut into a Vector of per-item arrays by its
+        # lengths output, which then leaves the result (runtime `_split_outputs`)
+        kws.append("splits = Tuple{String,String,Int}[%s]" % ", ".join(
+            "(%s, %s, %d)" % (jl_string(a), jl_string(b), m) for a, b, m in splits))
     return "_Function(%s, %s%s)" % (jl_string(f["path"]), types_literal(f["structured_params"]),
                                     "; " + ", ".join(kws) if kws else "")
 

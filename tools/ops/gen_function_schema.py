@@ -200,7 +200,13 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                "notices",
                # lane wire6 (fast-kernels2 W2): {"array": <an input array>, "int": <an int word>}: the ARRAY output is
                # float64 when that input is (FunctionOutputSpec.dtype_follows / dtype_word; linalg.matmul's product)
-               "dtype_follows"} | STATE_OUTPUT_KEYS
+               "dtype_follows",
+               # lane parity-wiring (wave 3; manifest only, plan.container_of): THE CONTAINER the output is presented
+               # in: "container" tuple / list / dict with "item_types" (Python types, cycled) and "container_rows";
+               # "split_by": the LENGTHS output (minus "split_minus" each) that cuts this flat output into a list of
+               # per-item arrays, that lengths output then left out of the public result (Andrew's list form:
+               # woe_binning splits / categories / category_bins, CSI edges; parity-large-b PW-1)
+               "container", "item_types", "container_rows", "split_by", "split_minus"} | STATE_OUTPUT_KEYS
 #: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
 #: 3 UndefinedMetricWarning)
 NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
@@ -501,6 +507,20 @@ def check_function(gen, f):
     outs = [o.get("name") for o in f["outputs"] if isinstance(o, dict)]
     for k, o in enumerate(f["outputs"]):
         check_output(gen, f, o, "%s output %s" % (where, o.get("name") if isinstance(o, dict) else k), req, outs)
+        # lane parity-wiring: the container forms (plan.container_of)
+        if isinstance(o, dict):
+            w = "%s output %s" % (where, o.get("name"))
+            if "container" in o and o["container"] not in ("tuple", "list", "dict"):
+                gen.problem(w, "container is tuple / list / dict")
+            if "item_types" in o and (not isinstance(o["item_types"], list) or not o["item_types"]
+                                      or not all(t in ("int", "float", "bool", "str") for t in o["item_types"])):
+                gen.problem(w, "item_types is a nonempty list of int / float / bool / str")
+            if "container_rows" in o and o["container_rows"] is not True:
+                gen.problem(w, "container_rows takes true")
+            if "split_by" in o and (o["split_by"] not in outs or o["split_by"] == o.get("name")):
+                gen.problem(w, "split_by names another output of the function (its lengths)")
+            if "split_minus" in o and (not gen._is_int(o["split_minus"]) or "split_by" not in o):
+                gen.problem(w, "split_minus is an int, with split_by")
     for what, items in (("array", names), ("output", outs)):
         twice = sorted({n for n in items if items.count(n) > 1})
         if twice:
@@ -1781,6 +1801,13 @@ def manifest_output(f, o):
         # lane wire-gen (D3): the new state's family and class (the adapter wraps the handle as that class's object)
         out["family"] = o["family"]
         out["kind_name"] = o["kind_name"]
+    # lane parity-wiring (plan.container_of): the container the output is presented in, and the lengths cutting it
+    for key in ("container", "item_types", "container_rows", "split_by", "split_minus"):
+        if key in o:
+            out[key] = list(o[key]) if isinstance(o[key], list) else o[key]
+    # an output whose lengths cut another (split_by) is that output's layout, not a public result of its own
+    if any(isinstance(x, dict) and x.get("split_by") == o["name"] for x in f["outputs"]):
+        out["split_lengths"] = True
     return out
 
 

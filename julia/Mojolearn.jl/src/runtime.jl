@@ -2846,13 +2846,38 @@ mutable struct _Function
     follows::Dict{String,String}
     # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements): a Dict of them
     by_key::Vector{String}
+    # lane parity-wiring (plan.container_of "split_by"): (output, its lengths output, minus) cut into per-item arrays
+    splits::Vector{Tuple{String,String,Int}}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
-          dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[]) =
+          dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[],
+          splits = Tuple{String,String,Int}[]) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows),
-              String[x for x in by_key])
+              String[x for x in by_key], Tuple{String,String,Int}[x for x in splits])
+
+# lane parity-wiring: a function's flat outputs cut by their lengths outputs into Vectors of per-item views (the
+# lengths outputs then left out of the result); layout only
+function _split_outputs(f::_Function, names::Vector{String}, outputs::Vector)
+    isempty(f.splits) && return names, outputs
+    cut = Set{String}()
+    for (name, by, minus) in f.splits
+        i = findfirst(==(name), names)
+        j = findfirst(==(by), names)
+        (i === nothing || j === nothing || outputs[i] === nothing) && continue
+        flat, at, parts = vec(outputs[i]), 0, Any[]
+        for n in vec(outputs[j])
+            len = Int(n) - minus
+            push!(parts, view(flat, at+1:at+len))
+            at += len
+        end
+        outputs[i] = parts
+        push!(cut, by)
+    end
+    keep = [k for k in eachindex(names) if !(names[k] in cut)]
+    return names[keep], outputs[keep]
+end
 
 # lane wire-gen (G2): a function's outputs finished as the manifest says: its text outputs decoded (`_text_value`), its
 # "state" outputs (two int64 words: family, handle) the models of their class, and its result class's "parts"
@@ -3162,7 +3187,9 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     end
     isempty(notes) || _emit_notices(notes)
     no == 1 && return outputs[1]
-    return NamedTuple{Tuple(Symbol.(f.out_names))}(Tuple(outputs))
+    shown, outs = _split_outputs(f, String[x for x in f.out_names], Any[x for x in outputs])
+    length(outs) == 1 && return outs[1]
+    return NamedTuple{Tuple(Symbol.(shown))}(Tuple(outs))
 end
 
 """
