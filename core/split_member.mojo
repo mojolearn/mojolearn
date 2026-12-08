@@ -125,6 +125,8 @@ from core.msel_split_spec_run import (
     MSEL_SPEC_REPEATED_STRATIFIED_KFOLD, MSEL_GIVEN_F64, MSEL_GIVEN_I32, MSEL_GIVEN_I64,
 )
 from x_prep.stats_tests_run import StResample
+# lane parity-large-c (G18): the precomputed folds (`_IterableCV`, kind MSEL_SPEC_LISTED) and their one reader
+from core.msel_split_spec_run import MSEL_SPEC_LISTED, msel_listed_sides_of_words
 
 # ---- the kinds beside the splitters' MSEL_SPEC_* codes (core/schema/split.json "kind" and NEW word 0)
 comptime SPLIT_KIND_GRID = 20
@@ -234,6 +236,8 @@ def split_kind_name(kind: Int) -> String:
         return "RepeatedKFold"
     if kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
         return "RepeatedStratifiedKFold"
+    if kind == MSEL_SPEC_LISTED:
+        return "_IterableCV"
     if kind == SPLIT_KIND_GRID:
         return "ParameterGrid"
     if kind == SPLIT_KIND_SAMPLER:
@@ -249,7 +253,8 @@ def split_kind_name(kind: Int) -> String:
 
 @always_inline
 def split_is_splitter(kind: Int) -> Bool:
-    return kind >= MSEL_SPEC_KFOLD and kind <= MSEL_SPEC_REPEATED_STRATIFIED_KFOLD
+    # (lane parity-large-c: `_IterableCV`, a list of index pairs as a splitter, is one too)
+    return (kind >= MSEL_SPEC_KFOLD and kind <= MSEL_SPEC_REPEATED_STRATIFIED_KFOLD) or kind == MSEL_SPEC_LISTED
 
 
 @always_inline
@@ -402,6 +407,16 @@ def split_spec_of_words(words: List[Float64], route: MselSplitRoute) raises -> M
         s.train = train^
     elif kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
         s.repeats = Int(words[SPLIT_W_REPEATS])
+    elif kind == MSEL_SPEC_LISTED:
+        # lane parity-large-c (G18): `_IterableCV`'s pairs, its `folds` words packed from word SPLIT_W_FOLDS as
+        # PredefinedSplit's test_fold (count, then the words), read by THE ONE READER (MODEL: the PREDEFINED branch)
+        var count = Int(words[SPLIT_W_FOLDS])
+        if count < 0 or SPLIT_WORDS + count > len(words):
+            raise Error("member ABI: an _IterableCV's folds words are short")
+        var listed = msel_listed_sides_of_words(Int(words.unsafe_ptr()) + 8 * SPLIT_WORDS, count)
+        _ = len(words)  # read through its address above
+        swap(s.listed_train, listed.train)
+        swap(s.listed_test, listed.test)
     s.seed = _seed_of_words(words, _seed_used(kind, words))
     s.route = route
     s.sabotage = _sabotage()
@@ -975,8 +990,10 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
     ref words = slot[].words
     var name = split_kind_name(kind)
     slot[].notices = List[Float64]()
+    # (`_IterableCV` reads no X: its stored pairs, origin/main bindings/msel_split_door.mojo:1091, :1154)
     var x_used = not (kind == MSEL_SPEC_STRATIFIED_KFOLD or kind == MSEL_SPEC_STRATIFIED_SHUFFLE
-                      or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD or kind == MSEL_SPEC_PREDEFINED)
+                      or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD or kind == MSEL_SPEC_PREDEFINED
+                      or kind == MSEL_SPEC_LISTED)
     var n = 0
     if x_used:
         if not call[].x.given():
@@ -1162,6 +1179,8 @@ def _n_splits(slot: _SlotPtr, call: _CallPtr) raises -> Int:
         return _comb_of_stored(words, m, name)
     if kind == MSEL_SPEC_PREDEFINED:
         return len(slot[].spec.wants)
+    if kind == MSEL_SPEC_LISTED:
+        return len(slot[].spec.listed_test)  # `len(self._pairs)` (msel_split_door.mojo:1190)
     if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
         var per = _repeated_folds(words)
         var repeats = Int(words[SPLIT_W_REPEATS])
