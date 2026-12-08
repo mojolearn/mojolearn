@@ -37,8 +37,8 @@ constants and are checked by `tools/ops/check_capi_header.py` (in `tools/ops/mer
 
 ## The libraries: one per column and mode (ABI 7)
 
-The GPU wheels ship one binary set per numeric tier (bindings/merged_build.sh: one compile per tier directory); the C
-library does the same, ONE mechanism:
+The C library ships one library per column and numeric tier (as the old package's per-tier binary sets did), ONE
+mechanism:
 
 | library | column | mode | built on |
 |---|---|---|---|
