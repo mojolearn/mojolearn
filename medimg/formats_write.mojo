@@ -16,7 +16,8 @@ THE TARGET (nibabel.save): the image's own class when the path's extension is on
     .par, .rec               refused: nibabel has no PAR/REC writer
     anything else            nibabel's "Cannot work out file type".
 THE SOURCE'S CLASS is read from the `header` bytes the read kept (mi_header_class): a NIfTI-1 (348, magic n+1 / ni1),
-  NIfTI-2 (540), Analyze (348 without a NIfTI magic), MGH (300: version 1 big-endian), PAR (the PAR text).
+  NIfTI-2 (540), Analyze (348 without a NIfTI magic), MGH (300: version 1 big-endian), PAR (the PAR text), MINC (the
+  five bytes "MINC1" / "MINC2" of medimg/formats_minc.mojo, lane hdf5).
 A NIFTI HEADER CONVERTED from another class (Nifti1Header.from_header): a fresh header (sizeof 348, pixdim 1, scl NaN,
   magic), an Analyze source's fields of the same name copied by value (data_type, db_name, extents, session_error,
   regular, pixdim, cal_max, cal_min, glmax, glmin, descrip, aux_file), a PAR source's descr and xyzt_units
@@ -55,6 +56,9 @@ comptime MI_HDR_NIFTI2 = 2
 comptime MI_HDR_ANALYZE = 3
 comptime MI_HDR_MGH = 4
 comptime MI_HDR_PARREC = 5
+#: lane hdf5: a MINC1 / MINC2 source (nibabel's MincHeader: a NIfTI header converted from it is a fresh one with the
+#: source's zooms, as Nifti1Header.from_header of a header that is not Analyze-like)
+comptime MI_HDR_MINC = 6
 
 comptime _NAN = 0x7FF8000000000000
 
@@ -75,6 +79,8 @@ def mi_header_class(h: List[UInt8]) -> Int:
         return MI_HDR_MGH
     if len(h) > 0 and Int(h[0]) == 35:  # "#": a PAR file's first line
         return MI_HDR_PARREC
+    if len(h) == 5 and mi_ascii(h, 0, 4) == "MINC":  # lane hdf5: medimg/formats_minc.mojo's "MINC1" / "MINC2"
+        return MI_HDR_MINC
     return MI_HDR_NONE
 
 

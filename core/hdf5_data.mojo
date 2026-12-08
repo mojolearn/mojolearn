@@ -649,6 +649,13 @@ def _element_f64(at: Int, size: Int, big: Bool, is_float: Bool, signed: Bool) ->
 
 
 @always_inline
+def h5_element_f64(at: Int, size: Int, big: Bool, is_float: Bool, signed: Bool) -> Float64:
+    """One numeric element at memory address `at` as a float64 (exact for integers below 2**53): the conversion every
+    reader of HDF5 or NetCDF numbers shares (medimg/formats_minc.mojo)."""
+    return _element_f64(at, size, big, is_float, signed)
+
+
+@always_inline
 def _element_i64(at: Int, size: Int, big: Bool, is_float: Bool, signed: Bool) -> Int64:
     if is_float:
         return Int64(_element_f64(at, size, big, True, signed))
