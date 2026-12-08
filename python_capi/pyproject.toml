@@ -60,18 +60,24 @@ Citation = "https://doi.org/10.5281/zenodo.23829035"
 numpy = ["numpy>=1.26.4"]
 test = ["numpy>=1.26.4", "pytest", "pytest-xdist"]
 
+# origin/main's console script: doctor / bug-report (moved by lane old-python-core into mojolearn_diagnostics.py, a
+# module BESIDE the package so it runs when the package cannot import); `python -m mojolearn ...` is the package's own
 [project.scripts]
-mojolearn = "mojolearn.__main__:main"
+mojolearn = "mojolearn_diagnostics:main"
 
 [tool.setuptools]
-packages = ["mojolearn"]
-package-dir = { "mojolearn" = "mojolearn_capi" }
+packages = ["mojolearn", "mojolearn.adapters"]
+package-dir = { "mojolearn" = "mojolearn_capi", "mojolearn.adapters" = "mojolearn_capi/adapters", "" = "." }
+py-modules = ["mojolearn_diagnostics"]
 
 [tool.setuptools.dynamic]
 version = { attr = "mojolearn._generated_constants.__version__" }
 
 [tool.setuptools.package-data]
-mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json"]
+# lib/: the core libraries, libmojolearn_select and columns.json (which library loads); models/: the MNIST ONNX model
+# and its notice, shipped as origin/main shipped them
+mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "models/mnist-12-opset13.onnx",
+             "models/MNIST-NOTICE.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

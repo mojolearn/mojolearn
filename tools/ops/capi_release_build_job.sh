@@ -142,6 +142,10 @@ for u in "${UNITS[@]}"; do
     esac
 done
 
+# the library choice, built once here into the results (each capi_build.sh also builds it into build/capi; the units
+# ran side by side, so the copy the wheels take is this one, made after all of them)
+cc -O2 -shared -fPIC -o "$RES/libs/libmojolearn_select.so" adapters/select/mojolearn_select.c -ldl \
+    > "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- libmojolearn_select: $(head -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
 PACK_RESULT="not run (CAPI_PACK=0)"
 if [ "$PACK" = 1 ]; then
     if [ "$FAILED" -gt 0 ] || [ "$NOTRUN" -gt 0 ]; then
@@ -157,7 +161,7 @@ if [ "$PACK" = 1 ]; then
                 # CAPI_VERIFY=full (the release: the CPU column of its one verification) verifies every lane and must
                 # pass; otherwise (a measurement build) --quick, its exit recorded, a stale reference never red
                 vflags=(); [ "${CAPI_VERIFY:-quick}" = full ] && vflags=(--full --verify-must-pass)
-                if python3 "$WT/tools/ops/capi_wheel.py" smoke --python "$ENV_DIR/bin/python3" --wheels "$RES/dist" --out "$RES/smoke" ${vflags[@]+"${vflags[@]}"} > "$RES/logs/smoke.log" 2>&1; then
+                if python3 "$WT/tools/ops/capi_wheel.py" smoke --python "$ENV_DIR/bin/python3" --wheels "$RES/dist" --out "$RES/smoke" --expect-auto mojolearn_core ${vflags[@]+"${vflags[@]}"} > "$RES/logs/smoke.log" 2>&1; then
                     PACK_RESULT="green: packed, audited, smoked (CPU column)"
                 else PACK_RESULT="red: smoke: $(tail -n 3 "$RES/logs/smoke.log" | tr '\n' ' ' | cut -c1-200)"; fi
             else PACK_RESULT="red: audit: $(grep -m 3 'capi_wheel audit:' "$RES/logs/audit.log" | tr '\n' ' ' | cut -c1-200)"; fi

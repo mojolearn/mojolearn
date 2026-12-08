@@ -160,5 +160,17 @@ done
 if printf '%s\n' "$libs" | grep -qi python; then
     echo "capi_build: $out links Python:"; printf '%s\n' "$libs" | grep -i python; status=1
 fi
+if [ $status = 0 ]; then
+    # THE LIBRARY CHOICE beside the core libraries (adapters/select/mojolearn_select.c, a few hundred lines of C, built
+    # in a second: serial by nature, no cores rented for it), and the columns file it reads, rewritten from every core
+    # library build/capi now holds (tools/ops/capi_wheel.py columns); a checkout's adapters then choose as an
+    # installed package does
+    sel_flags="-shared -fPIC"; [ "$ext" = dylib ] && sel_flags="-dynamiclib"
+    # shellcheck disable=SC2086
+    ${CC:-cc} -O2 $sel_flags -o "build/capi/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
+        || { echo "capi_build: adapters/select/mojolearn_select.c did not build"; status=1; }
+    # the columns file needs tomllib only for pack; `columns` reads nothing but the directory
+    python3 tools/ops/capi_wheel.py columns build/capi || { echo "capi_build: build/capi/columns.json not written"; status=1; }
+fi
 [ $status = 0 ] && echo "capi_build: PASS ($out)"
 exit $status

@@ -10,6 +10,7 @@
 #       CAPI_COLUMNS        comma list of core library names to verify (mojolearn_core_sm_89_identical, ...)
 #       CAPI_VERIFY         full (default: every lane, the release's one verification) or quick
 #       CAPI_REPO           owner/name (default mojolearn/mojolearn)
+#       CAPI_EXPECT_AUTO    the library the installed package must choose with no MOJOLEARN_LIB_NAME on this box
 #
 # Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 3 "result: green | red: ..."), downloads.txt, smoke/smoke.json and
 # smoke/verify-<column>.json (the core verify's report per column: per-lane digest and ns), box.txt (GPU, driver).
@@ -48,6 +49,8 @@ PY=$(command -v python3)
 [ -x "$TREE/.pixi/envs/default/bin/python3" ] && PY="$TREE/.pixi/envs/default/bin/python3"
 if [ "$fail" = 0 ]; then
     extra=(--verify-must-pass); [ "$VERIFY" = full ] && extra+=(--full)
+    # the library choice with no MOJOLEARN_LIB_NAME (adapters/select/mojolearn_select.c): this box's GPU library
+    [ -n "${CAPI_EXPECT_AUTO:-}" ] && extra+=(--expect-auto "$CAPI_EXPECT_AUTO")
     "$PY" "$TREE/tools/ops/capi_wheel.py" smoke --python "$PY" --wheels "$RES/dist" --out "$RES/smoke" "${cols[@]}" \
         "${extra[@]}" > "$RES/smoke.log" 2>&1 || fail=1
 fi

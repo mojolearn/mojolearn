@@ -22,6 +22,12 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         closure (the Mojo runtime libraries and, on Linux, the archive codecs the core opens by name), RUNPATH `$ORIGIN`
         (Linux, patchelf) or LC_RPATH `@loader_path` (macOS, install_name_tool + an ad-hoc re-sign), and
         mojolearn/lib/columns.json naming each library's column. Writes SHA256SUMS beside the wheels.
+        The package's wheel also carries the adapter's subpackages (adapters/), its data (models/: the MNIST ONNX model
+        and its notice, as origin/main shipped them), mojolearn_diagnostics.py beside the package with the console
+        script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select (adapters/select/mojolearn_select.c:
+        which library the adapter loads, from columns.json and a device probe).
+    capi_wheel.py columns DIR [--version V]
+        (re)writes DIR/columns.json from the core libraries DIR holds, one column per line (capi_build.sh runs it).
     capi_wheel.py audit WHEEL... [--version V] [--json PATH]
         RECORD (every file once, its sha256 and size), METADATA (project, version, Requires-Python), WHEEL (tag,
         Root-Is-Purelib), the adapter's version, columns.json against lib/, every core library's dependencies closed
@@ -65,6 +71,18 @@ README = ROOT / "README.md"
 LICENSES = (ROOT / "LICENSE", ROOT / "NOTICE")
 IMPORT = "mojolearn"
 LIBDIR = IMPORT + "/lib"
+# the diagnostics module (doctor / bug-report), a top-level module beside the package (it must run when the package
+# cannot import), and the console script that runs it: origin/main's `mojolearn = "mojolearn_diagnostics:main"`
+DIAGNOSTICS = ROOT / "python_capi" / "mojolearn_diagnostics.py"
+CONSOLE_SCRIPTS = "[console_scripts]\nmojolearn = mojolearn_diagnostics:main\n"
+# the package's data files shipped as origin/main shipped them (mojolearn/models/: the MNIST ONNX model and its
+# notice); every other non-Python file of the tree is refused by the audit
+PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt")
+# THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
+# libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
+SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"
+SELECT_LIB = "libmojolearn_select"
+COLUMNS_FILE = "columns.json"
 
 # the platform tags. Linux: the glibc of the build box's image (runpod/base ubuntu 22.04: glibc 2.35, the tag the old
 # split wheels measured with auditwheel); macOS: the minimum capi_build.sh links for (-platform_version macos 11.0).
@@ -104,7 +122,7 @@ MACOS_SYSTEM = ("/usr/lib/", "/System/")
 # what the old package shipped and the new wheels must never carry (audit): its compiled doors, their merged
 # indexes, the per-vendor binding trees, the identity tables, its diagnostics module and its .libs closure
 OLD_PACKAGE = re.compile(r"(^|/)(_mojolearn_[A-Za-z0-9_]*\.(so|dylib)|_mojolearn_merged\.json|identity_columns/|"
-                         r"verify_reference/|reference_cards/|\.libs/|\.dylibs/|mojolearn_diagnostics\.py|"
+                         r"verify_reference/|reference_cards/|\.libs/|\.dylibs/|"
                          r"gpu_plugin\.json|_backend\.py|_verify[A-Za-z0-9_]*\.py)|^mojolearn/(host|cuda|hip|identical)/")
 
 # PyPI's per-file limits: the values PyPI granted (packaging/pypi_limits.json, else the old tree's copy)
@@ -160,8 +178,56 @@ def adapter_version():
 
 
 def adapter_files():
-    """The adapter's own modules (the generated and the hand-written ones): every .py of python_capi/mojolearn_capi."""
-    return sorted(p for p in ADAPTER.glob("*.py") if p.is_file())
+    """The adapter's own modules (the generated and the hand-written ones, subpackages included: adapters/): every .py
+    under python_capi/mojolearn_capi."""
+    return sorted(p for p in ADAPTER.rglob("*.py") if p.is_file() and "__pycache__" not in p.parts)
+
+
+def package_files():
+    """{arcname: Path} of everything the package's wheel carries from the source tree: the adapter's modules, its data
+    files (PACKAGE_DATA) and the diagnostics module beside the package."""
+    files = {IMPORT + "/" + p.relative_to(ADAPTER).as_posix(): p for p in adapter_files()}
+    for rel in PACKAGE_DATA:
+        src = ADAPTER / rel
+        if not src.is_file():
+            raise SystemExit("capi_wheel: the package data file %s is missing" % src)
+        files[IMPORT + "/" + rel] = src
+    if not DIAGNOSTICS.is_file():
+        raise SystemExit("capi_wheel: %s is missing" % DIAGNOSTICS)
+    files[DIAGNOSTICS.name] = DIAGNOSTICS
+    return files
+
+
+def column_row(path, project=""):
+    """One core library's columns.json row (the selector, adapters/select/mojolearn_select.c, reads these fields)."""
+    m = LIB_RE.match(path.name)
+    target = m.group(1) or "host"
+    return {"library": path.name[3:].rsplit(".", 1)[0], "file": path.name, "project": project, "target": target,
+            "vendor": "cpu" if target == "host" else VENDOR_OF.get(target, "metal" if target == "metal" else "?"),
+            "numeric_mode": m.group(2) or "identical", "sha256": sha256_file(path)}
+
+
+def columns_text(version, platform, rows):
+    """columns.json: a JSON object whose columns are written ONE PER LINE (the C selector reads it line by line; keep
+    each row on one line)."""
+    rows = sorted(rows, key=lambda c: c["file"])
+    lines = ['{"schema": "mojolearn.capi-columns.v1", "version": %s, "platform": %s, "columns": ['
+             % (json.dumps(version), json.dumps(platform))]
+    for i, r in enumerate(rows):
+        lines.append(" " + json.dumps(r, sort_keys=True) + ("," if i + 1 < len(rows) else ""))
+    lines.append("]}")
+    return "\n".join(lines) + "\n"
+
+
+def write_columns(args):
+    """`columns DIR`: (re)write DIR/columns.json from the core libraries DIR holds (tools/ops/capi_build.sh runs it
+    after each build, so a checkout's build/capi is chosen from by the same rule as an installed package)."""
+    d = Path(args.dir).resolve()
+    platform = "macos" if sys.platform == "darwin" else "linux"
+    rows = [column_row(p) for p in sorted(d.iterdir()) if LIB_RE.match(p.name)]
+    (d / COLUMNS_FILE).write_text(columns_text(args.version or adapter_version(), platform, rows))
+    print("capi_wheel: %s lists %d libraries" % (d / COLUMNS_FILE, len(rows)))
+    return 0
 
 
 # ---------------------------------------------------------------- dependency readers (pure Python: run anywhere)
@@ -433,8 +499,16 @@ def pack(args):
         for project, role, targets in PROJECTS[platform]:
             files = {}
             if role in ("full", "core"):
-                for p in adapter_files():
-                    files[IMPORT + "/" + p.name] = p.read_bytes()
+                for arc, p in package_files().items():
+                    files[arc] = p.read_bytes()
+                # the library choice (adapters/select/mojolearn_select.c), built beside the core libraries
+                select = libs / (SELECT_LIB + EXT[platform])
+                if not select.is_file():
+                    raise SystemExit("capi_wheel: %s is missing (tools/ops/capi_build.sh builds it beside the core "
+                                     "library)" % select)
+                dst = stage / select.name
+                relocate(platform, select, dst, tools)
+                files[LIBDIR + "/" + select.name] = dst.read_bytes()
                 for name, src in sorted(base.items()):
                     dst = stage / name
                     relocate(platform, src, dst, tools)
@@ -448,21 +522,17 @@ def pack(args):
             for p in mine:
                 dst = stage / p.name
                 relocate(platform, p, dst, tools)
-                data = dst.read_bytes()
-                files[LIBDIR + "/" + p.name] = data
-                m = LIB_RE.match(p.name)
-                target = m.group(1) or "host"
-                columns.append({"library": p.name[3:].rsplit(".", 1)[0], "file": p.name, "project": project,
-                                "target": target, "vendor": "cpu" if target == "host" else VENDOR_OF[target],
-                                "numeric_mode": m.group(2) or "identical", "sha256": sha256_bytes(data)})
+                files[LIBDIR + "/" + p.name] = dst.read_bytes()
+                row = column_row(dst, project)   # the shipped (relocated) bytes' digest
+                row["file"] = p.name
+                columns.append(row)
             per_project[project] = (role, files)
         # columns.json: every core library of the platform, in the package's wheel (the vendor wheels' libraries are
-        # listed there too: the index is the platform's, installed with the package)
-        columns_doc = json.dumps({"schema": "mojolearn.capi-columns.v1", "version": version, "platform": platform,
-                                  "columns": sorted(columns, key=lambda c: c["file"])}, indent=1, sort_keys=True)
-        per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/columns.json"] = (columns_doc + "\n").encode()
+        # listed there too: the selector skips a listed library whose file is not installed)
+        per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + COLUMNS_FILE] = \
+            columns_text(version, platform, columns).encode()
         extras = {k: v for k, v in meta.get("optional-dependencies", {}).items()}
-        script = "[console_scripts]\nmojolearn = mojolearn.__main__:main\n"
+        script = CONSOLE_SCRIPTS
 
         def one(item):
             project, (role, files) = item
@@ -563,7 +633,8 @@ def audit_one(path, version):
     if sorted(requires) != sorted(want):
         problems.append("%s: Requires-Dist %s, expected %s" % (path.name, requires, want))
     # contents: the package and the libraries only; nothing of the old package
-    allowed_py = {IMPORT + "/" + p.name for p in adapter_files()}
+    # the package's own files: the adapter's modules (adapters/ included), its data files, the diagnostics module
+    allowed = set(package_files())
     payload = [n for n in names if not n.startswith(info_dir) and not n.endswith("/")]
     if role == "meta" and payload:
         problems.append("%s: the file-free mojolearn carries %s" % (path.name, ", ".join(payload[:5])))
@@ -571,19 +642,23 @@ def audit_one(path, version):
     for n in payload:
         if OLD_PACKAGE.search(n):
             problems.append("%s: %s belongs to the old Python package" % (path.name, n))
-        elif n.endswith(".py"):
-            if n not in allowed_py:
-                problems.append("%s: %s is not a module of the adapter (python_capi/mojolearn_capi)" % (path.name, n))
-            elif role not in ("full", "core"):
-                problems.append("%s: a vendor wheel carries the module %s" % (path.name, n))
         elif n.startswith(LIBDIR + "/"):
             libs[n[len(LIBDIR) + 1:]] = data[n]
-        else:
-            problems.append("%s: %s is outside mojolearn/ and mojolearn/lib/" % (path.name, n))
+        elif n not in allowed:
+            problems.append("%s: %s is not a file of the package (python_capi: the adapter's modules, %s, %s) nor a "
+                            "library" % (path.name, n, ", ".join(PACKAGE_DATA), DIAGNOSTICS.name))
+        elif role not in ("full", "core"):
+            problems.append("%s: a vendor wheel carries the package file %s" % (path.name, n))
     if role in ("full", "core"):
-        missing = allowed_py - set(payload)
+        missing = allowed - set(payload)
         if missing:
-            problems.append("%s: the adapter's %s missing" % (path.name, ", ".join(sorted(missing))))
+            problems.append("%s: the package's %s missing" % (path.name, ", ".join(sorted(missing))))
+        if (SELECT_LIB + EXT[platform]) not in libs:
+            problems.append("%s: no %s (the library choice, adapters/select/mojolearn_select.c)"
+                            % (path.name, SELECT_LIB + EXT[platform]))
+        entry = data.get(info_dir + "entry_points.txt", b"").decode()
+        if "mojolearn = mojolearn_diagnostics:main" not in entry:
+            problems.append("%s: no console script mojolearn = mojolearn_diagnostics:main" % path.name)
         consts = data.get(IMPORT + "/_generated_constants.py", b"").decode()
         found = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", consts, re.M)
         if not found or found.group(1) != wver:
@@ -693,7 +768,7 @@ def smoke_column(py, column, out, quick=True, verify=True):
     """One column of the installed package: import, then (verify) the core verify through `python -m mojolearn verify`.
     A `fast` column is imported only: `fast` is never compared against references (AGENTS.md part 4)."""
     env = clean_env()
-    if column != "mojolearn_core":
+    if column not in ("mojolearn_core", "auto"):
         env["MOJOLEARN_LIB_NAME"] = column
     cwd = out  # outside the checkout: the installed package, never python_capi/
     row = {"column": column}
@@ -733,6 +808,16 @@ def smoke(args):
         futures = [pool.submit(smoke_column, py, c, out, not args.full) for c in cpu]
         gpu_future = pool.submit(serial, gpu) if gpu else None
         rows = [f.result() for f in futures] + (gpu_future.result() if gpu_future else [])
+    # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c): with no MOJOLEARN_LIB_NAME the installed package loads
+    # the library the rule picks for this machine; --expect-auto names it (the GPU box: its identical GPU library; a
+    # CPU-only machine: mojolearn_core)
+    if args.expect_auto:
+        auto = smoke_column(py, "auto", out, verify=False)
+        got = (auto.get("imported") or {}).get("library")
+        if auto.get("import_rc") == 0 and got != args.expect_auto:
+            auto["import_rc"] = 98
+            auto["why"] = "the package chose %s with no MOJOLEARN_LIB_NAME, expected %s" % (got, args.expect_auto)
+        rows.append(auto)
     verified = set(columns)
     failed = [r for r in rows if r.get("import_rc") != 0
               or (r["column"] in verified and ((args.verify_must_pass and r.get("verify_rc") != 0)
@@ -817,6 +902,8 @@ def main(argv=None):
     s.add_argument("--import-column", action="append", default=[],
                    help="a core library to import only (a fast column: never compared against references)")
     s.add_argument("--python", default=sys.executable)
+    s.add_argument("--expect-auto", default="",
+                   help="the library the package must load with no MOJOLEARN_LIB_NAME on this machine")
     s.add_argument("--full", action="store_true", help="verify every lane (default --quick)")
     s.add_argument("--verify-must-pass", action="store_true",
                    help="a nonzero verify exit fails the smoke (the release); default: recorded only (a round)")
@@ -826,8 +913,12 @@ def main(argv=None):
     q.add_argument("--out", required=True)
     q.add_argument("--python", default=sys.executable)
     q.add_argument("--index-url", default="")
+    c = sub.add_parser("columns", help="(re)write DIR/columns.json from the core libraries DIR holds")
+    c.add_argument("dir")
+    c.add_argument("--version", default="")
     args = ap.parse_args(argv)
-    return {"pack": pack, "audit": audit, "smoke": smoke, "published": published}[args.cmd](args)
+    return {"pack": pack, "audit": audit, "smoke": smoke, "published": published,
+            "columns": write_columns}[args.cmd](args)
 
 
 if __name__ == "__main__":
