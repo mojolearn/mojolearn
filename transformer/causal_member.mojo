@@ -1028,10 +1028,19 @@ def _new(call: _CallPtr) raises:
             slot.pending_positions = v.int(3, "CausalLM maximum positions require a native scalar")
         var prof = v.at(4)
         slot.pending_profile_given = prof.kind != SCHEMA_VALUE_NONE
+        slot.pending_mask = -1
         if slot.pending_profile_given:
-            if prof.kind != SCHEMA_VALUE_TEXT:
+            if prof.kind == SCHEMA_VALUE_DICT:
+                # parity-main G13: origin/main's ParallelCausalLM.load took CausalLM's per-part dict
+                # (python/mojolearn/models/parallel_causal_lm.py:106-116); the one reader, as `_model_options`
+                var spec = np_spec_from_value(prof, String("numeric_profile"), NP_FAMILY_TRANSFORMER)
+                slot.pending_profile = spec.canonical.copy()
+                if spec.is_dict:
+                    slot.pending_mask = spec.mask
+            elif prof.kind != SCHEMA_VALUE_TEXT:
                 raise Error("TypeError: numeric_profile must be a profile name")
-            slot.pending_profile = prof.text
+            else:
+                slot.pending_profile = prof.text
         _ = causal_route_plan(_vendor_text(), slot.layer_devices)
         slot.kind = LM_CAUSAL_KIND_CAUSAL_LM  # every CausalLM method serves it (module note of lane P1c2's kind 9)
         slot.parallel = True
@@ -1044,7 +1053,8 @@ def _new(call: _CallPtr) raises:
                 raise Error("FileNotFoundError: config.json does not exist")
             var plan_text = _plan_text_of_config(_read_text(config_path))
             var m = causal_core_load(path, slot.pending_format, slot.pending_positions_given, slot.pending_positions,
-                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text)
+                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text,
+                                     slot.pending_mask)
             _parallel_place(m, slot.layer_devices)
             slot.config_text = plan_text
             slot.heap = _heap_model(m^)
