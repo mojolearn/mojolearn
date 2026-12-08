@@ -1331,7 +1331,20 @@ def method_lines(e, m):
     runtime = {"fit": "_fit", "named": "_named", "apply": "_apply", "named_self": "_named"}[form]
     # ABI 11 (W2 decision (m)): exog, lengths, classes as named values of their own name
     ins = keyword_inputs(m)
-    extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, n) for n in ins), "," if len(ins) == 1 else "")
+    er = m.get("exog_rows") if isinstance(m.get("exog_rows"), dict) else None
+
+    def in_expr(n):
+        # lane wiring-core (parity-main G02 W3, the manifest's "exog_rows"): exog laid out as the C form's
+        # (series * steps) x n_exog rows by origin/main's `_exog_array` rules, the series count read from y (a fit) or
+        # from the named fitted attribute's rows (a forecast); layout only
+        if n != "exog" or er is None:
+            return n
+        src = er["series_from"]
+        series = ("_series_of(%s)" % y_arg) if src == "y" else ("_series_of(self.%s)" % src)
+        # (the attribute is read only when exog is given: no read on a call without regressors)
+        return "(None if exog is None else _exog_rows(exog, %s))" % series
+
+    extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, in_expr(n)) for n in ins), "," if len(ins) == 1 else "")
              if ins else "")
     # (parity-wiring, parity-main G16 W3: the weight as Python names it, the manifest's "input_names" (VariogramModel.
     # fit(X, y, weights=None)): the literal `sample_weight` raised NameError on every such call)
@@ -2187,7 +2200,7 @@ def estimators_py(plans):
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
-            "                       _rank3, _answer_form, _kw_given)", "",
+            "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

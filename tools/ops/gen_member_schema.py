@@ -721,7 +721,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wiring-core (parity-main G01 W1): a FIT method that also takes the fit keywords of the nested
                # estimator given as this param (RFE.fit(**fit_params): SchemaMethod.fit_keywords_of); Python's def
                # takes **fit_params, the core reads them by that estimator's fit view
-               "fit_keywords_of"}
+               "fit_keywords_of",
+               # lane wiring-core (parity-main G02 W3; manifest only): the exog input laid out by origin/main's
+               # `_exog_array` rules into the C form's rows, the series count from "y" or a fitted attribute's rows
+               # ({"series_from": "y" | <attribute>})
+               "exog_rows"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -2860,6 +2864,14 @@ def check_wave1_method(e, m, w):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
+    if "exog_rows" in m:
+        er = m["exog_rows"]
+        ins = [s.split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
+        attrs = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
+        if (not isinstance(er, dict) or set(er) != {"series_from"} or "exog" not in ins
+                or not (er["series_from"] == "y" and "y" in ins or er["series_from"] in attrs)):
+            problem(w, "exog_rows is {\"series_from\": \"y\" (a method taking y) | <an attribute>}, on a method "
+                       "taking exog")
     if "fit_keywords_of" in m:
         fk = m["fit_keywords_of"]
         est_params = {p.get("name"): p for p in e.get("params", []) if isinstance(p, dict)}
@@ -5720,7 +5732,7 @@ def manifest_method(m):
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
                 # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
-                "python_rank3", "fit_keywords_of"):
+                "python_rank3", "fit_keywords_of", "exog_rows"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):

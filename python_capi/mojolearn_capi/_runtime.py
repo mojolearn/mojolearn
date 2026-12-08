@@ -1998,6 +1998,34 @@ def _dict_given(given, mapping):
     return out
 
 
+def _series_of(v):
+    """Lane wiring-core (parity-main G02 W3): the series count of a forecaster's y as given (a 1-D y one series) or of
+    a fitted per-series attribute (its rows). Shape only."""
+    if v is None:
+        return 1
+    shape = getattr(v, "shape", None)
+    if shape is None and _np is not None:
+        shape = _np.shape(v)
+    return 1 if shape is None or len(shape) < 2 else int(shape[0])
+
+
+def _exog_rows(exog, series):
+    """Lane wiring-core (parity-main G02 W3): exog laid out as the C form's (series * steps) x n_exog rows by
+    origin/main's `_exog_array` rules: (n_obs,) one series, one regressor; (n_obs, n_exog) one series; (batch, n_obs)
+    with batch the series count, one regressor; (batch, n_obs, n_exog). A view of C-order memory (numpy lays out any
+    other once, as the matrix rule does); anything else passed as given, for the core's words. Layout only."""
+    if exog is None or _np is None:
+        return exog
+    a = _np.asarray(exog)
+    if a.ndim == 1:
+        return a.reshape(-1, 1)
+    if a.ndim == 3:
+        return a.reshape(-1, a.shape[2])
+    if a.ndim == 2 and series > 1 and a.shape[0] == series:
+        return a.reshape(-1, 1)
+    return a
+
+
 def _kw_given(given, mapping):
     """Lane wiring-core (parity-main G01 W1, the manifest's "fit_keywords_of"): Python's **fit_params beside the
     method's own given keywords, each sent by its name with no type of its own (the core reads it by the nested
