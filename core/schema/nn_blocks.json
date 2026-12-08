@@ -553,8 +553,8 @@
       ],
       "methods": [],
       "attributes": [
-        {"name": "conv_window", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "doc": "The last four convolution inputs, oldest first."},
-        {"name": "h", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "doc": "SSM state."},
+        {"name": "conv_window", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+96", "doc": "The last four convolution inputs, oldest first."},
+        {"name": "h", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "shape_block": "FAMILY+97", "doc": "SSM state."},
         {"name": "profile_id", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 3, "as": "I64", "doc": "The state profile."},
         {"name": "absolute_position", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 4, "as": "I64", "doc": "Tokens consumed."}
       ]
@@ -578,10 +578,10 @@
       ],
       "methods": [],
       "attributes": [
-        {"name": "conv_window", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "doc": "(B, CD, 4)."},
-        {"name": "h", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "doc": "(B, H, 64, 128)."},
-        {"name": "buffer_xbc", "shape": "[n]", "dtype": "F32", "block": "FAMILY+2", "doc": "(B, 256, CD)."},
-        {"name": "buffer_dtraw", "shape": "[n]", "dtype": "F32", "block": "FAMILY+3", "doc": "(B, 256, H)."},
+        {"name": "conv_window", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+96", "doc": "(B, CD, 4)."},
+        {"name": "h", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "shape_block": "FAMILY+97", "doc": "(B, H, 64, 128)."},
+        {"name": "buffer_xbc", "shape": "[n]", "dtype": "F32", "block": "FAMILY+2", "shape_block": "FAMILY+98", "doc": "(B, 256, CD)."},
+        {"name": "buffer_dtraw", "shape": "[n]", "dtype": "F32", "block": "FAMILY+3", "shape_block": "FAMILY+99", "doc": "(B, 256, H)."},
         {"name": "buffered_tokens", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "Valid rows of the open chunk."}
       ]
     },
@@ -620,16 +620,16 @@
          "note": "Copies the four values into theta, h, pending_k, pending_v and marks them pending (bindings/mamba_public_native_door.mojo:403)."}
       ],
       "attributes": [
-        {"name": "theta", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "doc": "(B, H, 32)."},
-        {"name": "h", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "doc": "(B, H, 64, 128)."},
-        {"name": "buffer_qrot", "shape": "[n]", "dtype": "F32", "block": "FAMILY+2", "doc": "(B, 64, H, 128)."},
-        {"name": "buffer_krot", "shape": "[n]", "dtype": "F32", "block": "FAMILY+3", "doc": "(B, 64, H, 128)."},
-        {"name": "buffer_v", "shape": "[n]", "dtype": "F32", "block": "FAMILY+4", "doc": "(B, 64, H, 64)."},
-        {"name": "buffer_dt", "shape": "[n]", "dtype": "F32", "block": "FAMILY+5", "doc": "(B, 64, H)."},
-        {"name": "buffer_sig", "shape": "[n]", "dtype": "F32", "block": "FAMILY+6", "doc": "(B, 64, H)."},
-        {"name": "buffer_adt", "shape": "[n]", "dtype": "F32", "block": "FAMILY+7", "doc": "(B, 64, H)."},
-        {"name": "pending_k", "shape": "[n]", "dtype": "F32", "block": "FAMILY+8", "doc": "(B, H, 128)."},
-        {"name": "pending_v", "shape": "[n]", "dtype": "F32", "block": "FAMILY+9", "doc": "(B, H, 64)."},
+        {"name": "theta", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+96", "doc": "(B, H, 32)."},
+        {"name": "h", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "shape_block": "FAMILY+97", "doc": "(B, H, 64, 128)."},
+        {"name": "buffer_qrot", "shape": "[n]", "dtype": "F32", "block": "FAMILY+2", "shape_block": "FAMILY+98", "doc": "(B, 64, H, 128)."},
+        {"name": "buffer_krot", "shape": "[n]", "dtype": "F32", "block": "FAMILY+3", "shape_block": "FAMILY+99", "doc": "(B, 64, H, 128)."},
+        {"name": "buffer_v", "shape": "[n]", "dtype": "F32", "block": "FAMILY+4", "shape_block": "FAMILY+100", "doc": "(B, 64, H, 64)."},
+        {"name": "buffer_dt", "shape": "[n]", "dtype": "F32", "block": "FAMILY+5", "shape_block": "FAMILY+101", "doc": "(B, 64, H)."},
+        {"name": "buffer_sig", "shape": "[n]", "dtype": "F32", "block": "FAMILY+6", "shape_block": "FAMILY+102", "doc": "(B, 64, H)."},
+        {"name": "buffer_adt", "shape": "[n]", "dtype": "F32", "block": "FAMILY+7", "shape_block": "FAMILY+103", "doc": "(B, 64, H)."},
+        {"name": "pending_k", "shape": "[n]", "dtype": "F32", "block": "FAMILY+8", "shape_block": "FAMILY+104", "doc": "(B, H, 128)."},
+        {"name": "pending_v", "shape": "[n]", "dtype": "F32", "block": "FAMILY+9", "shape_block": "FAMILY+105", "doc": "(B, H, 64)."},
         {"name": "buffered_tokens", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "Valid buffer rows."},
         {"name": "pending", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 2, "as": "BOOL", "doc": "Whether set_input_states supplied the state."}
       ]
@@ -659,8 +659,8 @@
         {"name": "values", "op": "TRANSFORM", "query": 2, "inputs": [], "outputs": [{"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY+17", "doc": "As keys(), for the value cache."}]}
       ],
       "attributes": [
-        {"name": "k_cache", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "doc": "The key cache."},
-        {"name": "v_cache", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "doc": "The value cache."},
+        {"name": "k_cache", "shape": "[n]", "dtype": "F32", "block": "FAMILY", "shape_block": "FAMILY+96", "doc": "The key cache."},
+        {"name": "v_cache", "shape": "[n]", "dtype": "F32", "block": "FAMILY+1", "shape_block": "FAMILY+97", "doc": "The value cache."},
         {"name": "batch_size", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Number of sequences."},
         {"name": "cached_tokens", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 5, "as": "I64", "doc": "Positions the cache holds."},
         {"name": "max_tokens", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 6, "as": "I64", "doc": "Maximum total positions."},

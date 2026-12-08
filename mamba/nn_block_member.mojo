@@ -378,6 +378,9 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     # the Python door's `_mutable` buffers were updated by forward / step / sync_state / close. Empty: none lent
     var lent: List[Int]
     var lent_counts: List[Int]
+    # lane wiring-rows (parity-main G11 W7): a state record made from arrays: its first piece's leading extent as given
+    # (the matrix words' rows: B of a (B, ...) buffer), the batch its pieces are shaped by before a block reads them
+    var given_rows: Int
     var max_tokens: Int
     var cached: Int
     var buffered: Int
@@ -441,6 +444,7 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.pieces = List[List[Float32]]()
         self.lent = List[Int]()
         self.lent_counts = List[Int]()
+        self.given_rows = 0
         self.max_tokens = 0
         self.cached = 0
         self.buffered = 0
@@ -2436,6 +2440,8 @@ def _new_state_record(kind: Int, words: Int, count: Int) raises -> NNBlockSlot:
         first = 7
     var arrays = len(_piece_names(block))
     var tail = first + 3 * arrays
+    if first + 1 < count:
+        st.given_rows = Int(w[first + 1])  # (lane wiring-rows, G11 W7) the first piece's leading extent as given
     for i in range(arrays):  # small-loop(a state's pieces, once per construction)
         var k = first + 3 * i
         if k + 2 < count and w[k] == MEMBER_LENT_GIVEN:
@@ -2536,6 +2542,82 @@ def _new(call: _CallPtr) raises:
 # ---------------------------------------------------------------- export / import
 
 
+#: lane wiring-rows (parity-main G11 W7): the shape block of a state's piece k is FAMILY + NNB_BLOCK_STATE_SHAPE + k
+#: (core/member_schema_run.mojo `_shape_of_block`: float64 extents), the schema's "shape_block" of the attribute
+comptime NNB_BLOCK_STATE_SHAPE = 96
+
+
+def _product(values: List[Int]) -> Int:
+    var p = 1
+    for i in range(len(values)):  # small-loop(at most three extents)
+        p *= values[i]
+    return p
+
+
+def _state_piece_shape(slot: _SlotPtr, i: Int) -> List[Float64]:
+    """Lane wiring-rows (parity-main G11 W7): piece i's shape as origin/main's state objects held it
+    (bindings/mojolearn/_mamba_impl.py:135-189, _transformer_impl.py:195-262): (B, d_inner, 4) / (B, d_inner, 16) of
+    Mamba1; (B, CD, 4), (B, H, 64, 128), (B, 256, CD), (B, 256, H) of Mamba2; (B, H, 32), (B, H, 64, 128),
+    (B, 64, H, 128) x2, (B, 64, H, 64), (B, 64, H) x3, (B, H, 128), (B, H, 64) of Mamba3; (B, n_kv_heads, capacity,
+    head_dim) of a TransformerState. B is the state's batch (its first piece's leading extent as given before a block
+    read it); the one free extent is the elements over the rest. A piece the rule does not divide keeps its flat
+    [n]. Once per shape read, a few integer words."""
+    var n = slot[].piece_len(i)
+    var block = slot[].kind - NNB_STATE
+    var b = slot[].batch if slot[].batch > 0 else slot[].given_rows
+    var answer = List[Float64]()
+    if block == NNB_TRANSFORMER:
+        var capacity = slot[].window if slot[].window > 0 else slot[].max_tokens
+        if b > 0 and slot[].n_kv_heads > 0 and capacity > 0 and slot[].head_dim > 0 and (
+                b * slot[].n_kv_heads * capacity * slot[].head_dim == n):
+            answer = [Float64(b), Float64(slot[].n_kv_heads), Float64(capacity), Float64(slot[].head_dim)]
+            return answer^
+        answer = [Float64(n)]
+        return answer^
+    var lead = List[Int]()
+    var tail = List[Int]()
+    if block == NNB_MAMBA1:
+        if i == 0:
+            tail = [4]
+        else:
+            tail = [16]
+    elif block == NNB_MAMBA2:
+        if i == 0:
+            tail = [4]
+        elif i == 1:
+            tail = [64, 128]
+        else:
+            lead = [256]
+    elif block == NNB_MAMBA3:
+        if i == 0:
+            tail = [32]
+        elif i == 1:
+            tail = [64, 128]
+        elif i == 2 or i == 3:
+            lead = [64]
+            tail = [128]
+        elif i == 4:
+            lead = [64]
+            tail = [64]
+        elif i <= 7:
+            lead = [64]
+        elif i == 8:
+            tail = [128]
+        else:
+            tail = [64]
+    var fixed = b * _product(lead) * _product(tail)
+    if b <= 0 or fixed <= 0 or n % fixed != 0 or n == 0:
+        answer = [Float64(n)]
+        return answer^
+    answer.append(Float64(b))
+    for k in range(len(lead)):  # small-loop(at most one leading extent)
+        answer.append(Float64(lead[k]))
+    answer.append(Float64(n // fixed))
+    for k in range(len(tail)):  # small-loop(at most two trailing extents)
+        answer.append(Float64(tail[k]))
+    return answer^
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one block (module note); the slot owns the words until its next call or free."""
     var block = call[].block
@@ -2565,6 +2647,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif kind >= NNB_STATE:
         if k >= 0 and k < len(slot[].pieces):
             call[].dst = MemberMatrix(slot[].piece_ptr(k), 1, slot[].piece_len(k), MEMBER_F32)
+        elif k >= NNB_BLOCK_STATE_SHAPE and k < NNB_BLOCK_STATE_SHAPE + len(slot[].pieces):
+            # lane wiring-rows (parity-main G11 W7): the piece's shape, made at the read into the export words
+            slot[].scalars = _state_piece_shape(slot, k - NNB_BLOCK_STATE_SHAPE)
+            call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
         elif kind == NNB_STATE + NNB_TRANSFORMER and (k == NNB_BLOCK_KEYS or k == NNB_BLOCK_VALUES):
             _cache_view(slot, k - NNB_BLOCK_KEYS)
             var hd = slot[].head_dim

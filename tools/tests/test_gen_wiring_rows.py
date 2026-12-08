@@ -171,3 +171,19 @@ def test_g11_w3_n_samples_seen_follows_the_seen_kind():
     assert "comptime SCALER_BLOCK_SEEN_SHAPE = MEMBER_BLOCK_FAMILY + 7" in member
     run = (ROOT / "core" / "member_schema_run.mojo").read_text()
     assert "if n == 1 and words[0] < 0.0:" in run
+
+
+# ---- G11 W7: the Mamba / Transformer state arrays in their old shapes
+
+
+def test_g11_w7_state_arrays_carry_their_shape_blocks():
+    blocks = _schema("nn_blocks.json")
+    for name, count in (("Mamba1State", 2), ("Mamba2State", 4), ("Mamba3State", 10), ("TransformerState", 2)):
+        e = _estimator(blocks, name)
+        shaped = [a for a in e["attributes"] if a.get("shape_block")]
+        assert len(shaped) == count, name
+        for a in shaped:
+            k = 0 if a["block"] == "FAMILY" else int(a["block"].split("+")[1])
+            assert a["shape_block"] == "FAMILY+%d" % (96 + k)
+    member = (ROOT / "mamba" / "nn_block_member.mojo").read_text()
+    assert "comptime NNB_BLOCK_STATE_SHAPE = 96" in member and "def _state_piece_shape(" in member
