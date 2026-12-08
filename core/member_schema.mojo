@@ -1112,6 +1112,11 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             continue
         if p.forms[i].text.byte_length() > 0:
             return _refuse(validate, schema_format_at(p.forms[i].text, value, e, finals, at))
+        if value.cols > 0 and value.kind == SCHEMA_VALUE_ARRAY and p.forms[i].vector_text.byte_length() > 0:
+            # parity-large-c (G15 leftover): a vector-only array form refuses a 2-D array in the door's words, before
+            # anything is packed (origin/main providers/python/member_xneighbors_boundary_door.mojo:644, NearestCentroid
+            # priors). One compare for every other value
+            return _refuse(validate, schema_format_at(p.forms[i].vector_text, value, e, finals, at))
         if value.kind == SCHEMA_VALUE_DICT and e.family == MEMBER_FAMILY_XLINEAR and p.pack == SCHEMA_PACK_WORD:
             # parity-main G19: an XLinear classifier's dict class_weight packs NO words (its class-weight word stays
             # 0); the core's fit matches its keys to the fit's classes and lends the table as MEMBER_CW_GIVEN

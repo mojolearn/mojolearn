@@ -1042,6 +1042,10 @@ struct SchemaForm(Copyable, Movable):
     var word_const: List[Float64]
     var text: String
     var fit_flag: Int
+    # parity-large-c (G15 leftover): an ARRAY form that takes a vector only refuses a 2-D array (cols > 0) with this
+    # text before it packs anything ("" = any rank); NearestCentroid priors' 'mojolearn: priors must be 1-D, got
+    # {ndim}-D' (origin/main providers/python/member_xneighbors_boundary_door.mojo:644 `nc_check_priors_ndim`)
+    var vector_text: String
 
     def __init__(out self):
         self.accept = SCHEMA_ACCEPT_NONE
@@ -1055,6 +1059,7 @@ struct SchemaForm(Copyable, Movable):
         self.word_const = List[Float64]()
         self.text = String("")
         self.fit_flag = 0
+        self.vector_text = String("")
 
     def __init__(out self, accept: Int):
         self.accept = accept
@@ -1068,6 +1073,7 @@ struct SchemaForm(Copyable, Movable):
         self.word_const = List[Float64]()
         self.text = String("")
         self.fit_flag = 0
+        self.vector_text = String("")
 
 
 struct SchemaGate(Copyable, Movable):
@@ -1414,6 +1420,7 @@ struct SchemaAttribute(Copyable, Movable):
     # `aK.none_sentinel = <int>`
     var has_none_sentinel: Bool
     var none_sentinel: Int
+<<<<<<< HEAD
     # ---- lane parity-wiring (wave 3; parity-main G04 / G09 / G10 / G11 / G12 / G15 W rows): THE PRESENTED FORM the core
     # answers (core/member_present.mojo), SCHEMA_PRESENT_* bits: a one-element read a scalar; the target axis dropped
     # when the fit's y was a vector; an unmet when_word read as None (not AttributeError); an empty read as None
@@ -1423,6 +1430,11 @@ struct SchemaAttribute(Copyable, Movable):
     # `rank3_at` whose scalar v makes the MIDDLE extent 2**v (IVFPQIndex codebooks_ by pq_bits_)
     var rank3_at: Int
     var rank3_kind: Int
+    # lane parity-large-c (G18, the rank-4 CNN attributes): the export block whose float64 words are this attribute's
+    # FULL shape for this state (-1: the static rank's answer). Conv2d weight_ (out, in / groups, kh, kw), a pool's
+    # indices_ in the last forward's shape: core/member_schema_run.mojo `schema_attribute_shape` answers [rank, e0 ..]
+    # with up to eight extents (the C entry copies the ones its ABI holds). GEN: "shape_block" (WIRING)
+    var shape_block: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1459,6 +1471,7 @@ struct SchemaAttribute(Copyable, Movable):
         self.present_bits = 0
         self.rank3_at = -1
         self.rank3_kind = 0
+        self.shape_block = -1
 
 
 #: SchemaAttribute.present_bits (lane parity-wiring; tools/ops/gen_member_schema.py ATTRIBUTE_KEYS of the same names)

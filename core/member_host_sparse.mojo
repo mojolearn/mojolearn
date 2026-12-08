@@ -209,6 +209,14 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
     held.desc = sparse_desc_read(call.x.data, call.x.rows, call.x.cols, e.name)
     if rule == SCHEMA_SPARSE_DENSIFY:
         _densify(call, held, family)
+        if m.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR and (operation != MEMBER_OP_FIT or call.fit_output != 0):
+            # lane parity-large-c (G15): a densified X whose answer is still a NEW CSR (AdditiveChi2Sampler.transform
+            # of a sparse X: origin/main bindings/neighbors_semi_native_door.mojo:311-333 densified X, mapped it and
+            # answered the map's nonzeros as a csr_matrix): the member maps the dense copy and appends the RESULT's
+            # four fields (core/sparse_result.mojo); MEMBER_X_FROM_SPARSE tells it the X it reads came from a sparse
+            # one. One compare for every other densified call
+            call.flags |= MEMBER_X_FROM_SPARSE
+            held.csr_result = True
         return
     if rule == SCHEMA_SPARSE_KERNEL_OR_DENSIFY and not _hook_kernel(m.sparse_hook, words, call.x.rows, call.x.cols,
                                                                       call.route.flags, operation, call.weights.given()):
