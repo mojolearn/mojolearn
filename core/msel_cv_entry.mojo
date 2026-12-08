@@ -78,6 +78,7 @@ core/meta_admit_search.mojo `meta_search_fitted_words`; msel_fn_entry's helpers 
 """
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
+from core.seed_none import seed_of_none
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT,
@@ -953,12 +954,9 @@ def _seed(q: _IntP) raises -> UInt64:
         if fn_word_int(q, 19) < 0:
             raise Error("ValueError: random_state must be None or a non-negative native integer")
         return UInt64(fn_word_int(q, 19))
-    var raw = UInt64(0)
-    with open("/dev/urandom", "r") as source:
-        var bytes = source.read_bytes(8)
-        for i in range(len(bytes)):  # small-loop(eight random bytes, little-endian as int.from_bytes)
-            raw |= UInt64(bytes[i]) << UInt64(8 * i)
-    return raw
+    # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed; was its own
+    # /dev/urandom read, a file open per call and a short read taken silently)
+    return seed_of_none(String(""))
 
 
 # ---------------------------------------------------------------- 5 permutation_test_score

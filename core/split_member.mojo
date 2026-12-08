@@ -80,7 +80,7 @@ per row, built across the host's workers).
 from std.sys.info import size_of
 from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
-from std.ffi import external_call
+from core.seed_none import seed_of_none
 from std.os import getenv
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -265,18 +265,9 @@ def _known_kind(kind: Int) -> Bool:
 
 
 def _entropy_seed() raises -> UInt64:
-    """One 64-bit seed from eight bytes of OS entropy (`getentropy`, the source of the door's `os.urandom(8)`),
-    little-endian as `int.from_bytes(..., 'little')` decodes it (bindings/msel_split_door.mojo:430-432). The same
-    body as training/mlp_member.mojo `_entropy_seed` (private there; kept here so this family does not import the
-    MLP member)."""
-    var raw = List[UInt8](length=8, fill=0)
-    var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
-    if status != 0:
-        raise Error("RuntimeError: OS entropy must return eight bytes")
-    var seed = UInt64(0)
-    for i in range(8):  # small-loop(one seed word from native entropy)
-        seed |= UInt64(raw[i]) << UInt64(8 * i)
-    return seed
+    """random_state=None's seed: core/seed_none.mojo `seed_of_none`, the one meaning of a None seed (lane seeds: the
+    door's `os.urandom(8)`, little-endian; core/msel_fn_entry.mojo imports this name)."""
+    return seed_of_none(String(""))
 
 
 def _sabotage() -> Bool:

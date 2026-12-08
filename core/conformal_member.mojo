@@ -46,7 +46,7 @@ scans (split), one request on the column (its bodies split across the cores or r
 gathers split across the host cores (`_take_rows`). Nothing per row in a serial loop here: the loops below run over
 the folds, the levels, the three quantile models or a call's few values.
 """
-from std.ffi import external_call
+from core.seed_none import seed_of_none
 from std.memory import alloc, bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -670,14 +670,9 @@ def _seed(s: _StatePtr, who: String) raises -> UInt64:
         if s[].seed < 0:
             raise Error("ValueError: " + who + ": random_state must be None or a non-negative int")
         return UInt64(s[].seed)
-    var raw = List[UInt8](length=8, fill=0)
-    var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
-    if status != 0:
-        raise Error("RuntimeError: " + who + ": OS entropy must return eight bytes")
-    var seed = UInt64(0)
-    for i in range(8):  # small-loop(one seed word from eight entropy bytes)
-        seed |= UInt64(raw[i]) << UInt64(8 * i)
-    return seed & UInt64(0x7FFFFFFFFFFFFFFF)
+    # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
+    # door's packing and stays here
+    return seed_of_none(who) & UInt64(0x7FFFFFFFFFFFFFFF)
 
 
 # ---------------------------------------------------------------- the RESULT fields
