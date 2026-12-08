@@ -492,6 +492,10 @@ def parse_define(s, doc_lines, where):
         raise TemplateError("%s: #define %s has no value" % (where, name))
     if re.fullmatch(r"-?\d+(LL)?", value):
         return ("int", name, int(value[:-2] if value.endswith("LL") else value), doc_lines)
+    # ABI 14 (MOJOLEARN_NONE_NAN_BITS 0x7FF800004E4F4E45ULL): an unsigned 64-bit hex word with its suffix, as a u64
+    mh = re.fullmatch(r"0[xX]([0-9A-Fa-f]{1,16})(ULL|ull|UL|ul|U|u)?", value)
+    if mh:
+        return ("u64", name, int(mh.group(1), 16), doc_lines)
     if re.fullmatch(r'"[^"\\]*"', value):
         return ("str", name, value[1:-1], doc_lines)
     if re.fullmatch(r"[A-Z_][A-Z0-9_]*", value):
@@ -564,6 +568,8 @@ def sys_text(manifest):
         out += doc("\n".join(doc_lines)) if doc_lines else ["/// `#define %s` of the header." % name]
         if form == "int":
             out.append("pub const %s: i64 = %s;" % (name, rust_i64(value, name)))
+        elif form == "u64":
+            out.append("pub const %s: u64 = 0x%016X;" % (name, value))
         elif form == "str":
             out.append("pub const %s: &CStr = %s;" % (name, c_lit(value, name)))
         elif form == "alias":
