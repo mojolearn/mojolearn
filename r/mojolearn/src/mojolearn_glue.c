@@ -953,26 +953,12 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
              * `.ml_function_array` tags reached the double / integer branches below, so a complex or raw array was
              * refused and a date-time went as float64 seconds * 1e9): each converted ONCE into the core's dtype */
             R_xlen_t m = XLENGTH(data);
-            if (!strcmp(form, "c128") && TYPEOF(data) == CPLXSXP) {
-                adata[i] = (const void *)COMPLEX(data); /* R's Rcomplex is the (re, im) float64 pair: no copy */
+            if ((!strcmp(form, "c128") || !strcmp(form, "c64")) && TYPEOF(data) == CPLXSXP) {
+                /* R's Rcomplex is the (re, im) float64 pair: no copy. adapters3 (design-choices W3): a "c64" array goes
+                 * as R holds it too, C128; the core rounds C128 to C64 once (core/function_call.mojo `complex_cast`).
+                 * (Deleted: the adapter's float32 narrowing and its range check.) */
+                adata[i] = (const void *)COMPLEX(data);
                 adtypes[i] = MOJOLEARN_DTYPE_C128 | layout;
-            } else if (!strcmp(form, "c64") && TYPEOF(data) == CPLXSXP) {
-                float *pairs = (float *)ml_alloc(2 * (int64_t)(m > 0 ? m : 1), sizeof(float));
-                /* lane AUDIT-ADAPTERS2: the data pointer taken ONCE (COMPLEX() is a call into R per use: it was two
-                 * per element); a finite part beyond float32's range is refused, never made an infinity silently.
-                 * Rounding to float32's nearest is the narrowing the caller asked for with mojolearn_dtype = "C64". */
-                const Rcomplex *cx = COMPLEX(data);
-                for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing of the array's elements */
-                    double re = cx[k].r, im = cx[k].i;
-                    if ((isfinite(re) && fabs(re) > (double)FLT_MAX) || (isfinite(im) && fabs(im) > (double)FLT_MAX)) {
-                        Rf_error("mojolearn: %s: a complex64 array holds parts within float32's range (element %lld)",
-                                 akeys[i], (long long)k + 1);
-                    }
-                    pairs[2 * k] = (float)re;
-                    pairs[2 * k + 1] = (float)im;
-                }
-                adata[i] = pairs;
-                adtypes[i] = MOJOLEARN_DTYPE_C64 | layout;
             } else if ((!strcmp(form, "f32") || !strcmp(form, "f32io")) &&
                        (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
                 /* lane wire-gen (C54): an array whose dtypes take float32 and not float64: one narrowing */
@@ -1004,35 +990,18 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                 }
                 adata[i] = flags;
                 adtypes[i] = MOJOLEARN_DTYPE_BOOL | layout;
-            } else if (!strcmp(form, "i8") && TYPEOF(data) == INTSXP) {
-                int8_t *codes = (int8_t *)ml_alloc((int64_t)(m > 0 ? m : 1), 1);
-                const int *iv = INTEGER(data);  /* taken once (INTEGER() is a call into R per use) */
-                for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing, each value checked */
-                    int x = iv[k];
-                    if (x == NA_INTEGER || x < -128 || x > 127) {
-                        Rf_error("mojolearn: %s: an int8 array holds whole numbers -128 .. 127 (element %lld)", akeys[i],
-                                 (long long)k + 1);
-                    }
-                    codes[k] = (int8_t)x;
+            } else if ((!strcmp(form, "i8") || !strcmp(form, "u32")) &&
+                       (TYPEOF(data) == INTSXP || TYPEOF(data) == REALSXP)) {
+                /* adapters3 (design-choices W5): an int8 / uint32 array goes in the dtype R holds it in (int32, or
+                 * double), by pointer; the core converts it and checks its range ONCE (THE ONE dtype table) and refuses
+                 * a value out of range in its words. (Deleted: the adapter's per-element narrowing and range check.) */
+                if (TYPEOF(data) == INTSXP) {
+                    adata[i] = (const void *)INTEGER(data);
+                    adtypes[i] = MOJOLEARN_DTYPE_I32 | layout;
+                } else {
+                    adata[i] = (const void *)REAL(data);
+                    adtypes[i] = MOJOLEARN_DTYPE_F64 | layout;
                 }
-                adata[i] = codes;
-                adtypes[i] = MOJOLEARN_DTYPE_I8 | layout;
-            } else if (!strcmp(form, "u32") && (TYPEOF(data) == INTSXP || TYPEOF(data) == REALSXP)) {
-                uint32_t *words = (uint32_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(uint32_t));
-                /* the data pointer and its type taken once (INTEGER() / REAL() / TYPEOF are calls into R per use:
-                 * up to four per element before) */
-                const int *iv = TYPEOF(data) == INTSXP ? INTEGER(data) : NULL;
-                const double *rv = iv == NULL ? REAL(data) : NULL;
-                for (R_xlen_t k = 0; k < m; k++) {  /* one narrowing, each value checked */
-                    double x = iv != NULL ? (iv[k] == NA_INTEGER ? -1.0 : (double)iv[k]) : rv[k];
-                    if (!(x >= 0.0 && x <= 4294967295.0 && x == floor(x))) {
-                        Rf_error("mojolearn: %s: a uint32 array holds whole numbers 0 .. 4294967295 (element %lld)",
-                                 akeys[i], (long long)k + 1);
-                    }
-                    words[k] = (uint32_t)x;
-                }
-                adata[i] = words;
-                adtypes[i] = MOJOLEARN_DTYPE_U32 | layout;
             } else if (!strcmp(form, "datetime") && TYPEOF(data) == REALSXP) {
                 /* R's POSIXct SECONDS since 1970 (R/model.R hands them as R holds them, lane AUDIT-W2-GEN) into int64
                  * NANOSECONDS: whole seconds and the fraction apart, so the seconds stay exact (a double of nanoseconds

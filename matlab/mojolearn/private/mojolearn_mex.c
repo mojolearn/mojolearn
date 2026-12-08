@@ -572,10 +572,10 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
 static size_t ml_elem(int64_t dtype) {
     switch (dtype & 255) {
         case MOJOLEARN_DTYPE_F64: case MOJOLEARN_DTYPE_I64: case MOJOLEARN_DTYPE_C64: case MOJOLEARN_DTYPE_ESTIMATOR:
-        case MOJOLEARN_DTYPE_DATETIME_NS: return 8;
+        case MOJOLEARN_DTYPE_DATETIME_NS: case MOJOLEARN_DTYPE_U64: return 8;
         case MOJOLEARN_DTYPE_C128: return 16;
         case MOJOLEARN_DTYPE_U8: case MOJOLEARN_DTYPE_I8: case MOJOLEARN_DTYPE_TEXT: return 1;
-        case MOJOLEARN_DTYPE_F16: case MOJOLEARN_DTYPE_BF16: return 2;
+        case MOJOLEARN_DTYPE_F16: case MOJOLEARN_DTYPE_BF16: case MOJOLEARN_DTYPE_I16: case MOJOLEARN_DTYPE_U16: return 2;
         default: return 4;
     }
 }
@@ -2950,18 +2950,12 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
         case mxLOGICAL_CLASS: dt = MOJOLEARN_DTYPE_BOOL; break;
         case mxINT8_CLASS: dt = MOJOLEARN_DTYPE_I8; break;
         case mxUINT32_CLASS: dt = MOJOLEARN_DTYPE_U32; break;
-        case mxUINT64_CLASS: {
-            /* unsigned 64-bit words as int64 (the header's rule for unsigned 64-bit indices), each checked */
-            int64_t *w = (int64_t *)mxMalloc(sizeof(int64_t) * (numel ? numel : 1));
-            for (size_t i = 0; i < numel; i++) {  /* one narrowing, each value checked */
-                uint64_t u = ((const uint64_t *)data)[i];
-                if (u > (uint64_t)INT64_MAX) ml_fail("%s holds a value beyond int64", key);
-                w[i] = (int64_t)u;
-            }
-            data = w;
-            dt = MOJOLEARN_DTYPE_I64;
-            break;
-        }
+        /* adapters3 (design-choices W5): MATLAB's int16 / uint16 / uint64 as they are (ABI 14 dtypes), by pointer; the
+         * core converts them and checks their range ONCE (THE ONE dtype table). (Deleted: the widening of int16 /
+         * uint16 to float64 and the uint64 -> int64 narrowing with its per-element check.) */
+        case mxINT16_CLASS: dt = MOJOLEARN_DTYPE_I16; break;
+        case mxUINT16_CLASS: dt = MOJOLEARN_DTYPE_U16; break;
+        case mxUINT64_CLASS: dt = MOJOLEARN_DTYPE_U64; break;
         default: data = ml_as_double(a); dt = MOJOLEARN_DTYPE_F64; break;
     }
     if (datetime) dt = MOJOLEARN_DTYPE_DATETIME_NS;
