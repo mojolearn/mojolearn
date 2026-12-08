@@ -250,6 +250,15 @@ algos/loop-nn-predict/synthetic/rows=full	loop:neural-layers	-	-	-
 algos/loop-nn-train-step/synthetic/rows=full	loop:neural-train-step	-	-	-
 algos/loop-optim-adamw-step/synthetic/rows=full	loop:optimizers	-	-	-
 algos/loop-seq-lstm-predict/synthetic/rows=full	loop:sequence	-	-	-
+algos/loop-survival-aft-predict/synthetic/rows=full	loop:survival	-	-	-
+algos/loop-geostat-variogram-fit/synthetic/rows=full	loop:geostat-variogram	-	-	-
+algos/loop-geostat-kriging-points/synthetic/rows=full	loop:geostat-kriging	-	-	-
+algos/loop-hmm-predict/synthetic/rows=full	loop:hmm	-	-	-
+algos/loop-causal-effect/synthetic/rows=full	loop:causal	-	-	-
+algos/loop-copula-logpdf/synthetic/rows=full	loop:copula	-	-	-
+algos/loop-randstream-random/synthetic/rows=full	loop:randstreams	-	-	-
+algos/loop-lm-next-tokens/synthetic/rows=full	loop:lm-generate-step	-	-	-
+algos/loop-lm-train-step/synthetic/rows=full	loop:lm-train-step	-	-	-
 # mixed-precision training (Sequential.compile(autocast='bfloat16')): a fast-only feature, planned by the fast board
 # only (modes_only), so this row is in no identical list
 algos/seq-amp-fit/synthetic/rows=full	fastonly:autocast	-	-	-

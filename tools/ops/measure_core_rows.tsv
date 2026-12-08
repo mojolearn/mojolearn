@@ -14,8 +14,11 @@
 # for the per-step training cost through the C entry) and the LOOP rows (reason loop:<family>, one per family the C
 # refactor touched): each fits a model on the tiny tier (5,000 rows) and its infer cell times ONE public call on it
 # (predict, transform, kneighbors, one train_step, one optimizer step, one metric, one function, one reader call),
-# scored as the median of 20 calls (under 10 ms), so a per-call cost the refactor added shows directly. The LM decode
-# step has no loop row yet: see ~/mojolearn-evidence/briefs-20261208/measure-lists-RESULT.md.
+# scored as the median of 20 calls (under 10 ms), so a per-call cost the refactor added shows directly.
+# Round 2 (same day): the remaining families' representatives (survival competing risks / AFT / forest, geostat, HMM,
+# particle filter, causal learners, MCMC, copula, chem, Monte Carlo pricing, Kalman, change points, mixed models, QP,
+# quasi-random streams) and their LOOP rows (AFT predict, variogram fit, kriging points, HMM predict, causal effect,
+# copula logpdf, RandomStream.random, LanguageModel next_tokens = the LM generate step, LanguageModel train_step).
 # 2026-12-01 (docs/TOMBSTONES.md SMALL_MLP_TRAINER): the paper race neural/mlp-train-step left the board with SmallMLPTrainer (Andrew's direction); its stored cells are history.
 classical/dbscan/istella/rows=full	paper	-	-	-
 classical/dbscan/taxi/rows=full	paper	-	-	-
@@ -132,3 +135,28 @@ algos/loop-nn-train-step/synthetic/rows=full	loop:neural-train-step	-	-	-
 algos/loop-optim-adamw-step/synthetic/rows=full	loop:optimizers	-	-	-
 algos/loop-seq-lstm-predict/synthetic/rows=full	loop:sequence	-	-	-
 algos/loop-reader-read-image/synthetic/rows=full	loop:readers	-	-	-
+algos/survx-fine-gray/synthetic/rows=full	family:survival-competing-risks	-	-	-
+algos/survx-weibull-aft/synthetic/rows=full	family:survival-aft	-	-	-
+algos/survx-random-survival-forest/synthetic/rows=full	family:survival-forest	-	-	-
+algos/geostat-ordinary-kriging/synthetic/rows=full	family:geostat	-	-	-
+algos/hmm-gaussian-fit/synthetic/rows=full	family:hmm	-	-	-
+algos/seqmc-particle-filter/synthetic/rows=full	family:seqmc	-	-	-
+algos/causal-dr-learner/synthetic/rows=full	family:causal-learners	-	-	-
+algos/bayes-mcmc-nuts/synthetic/rows=full	family:bayes-mcmc	-	-	-
+algos/copula-gaussian-rvs/synthetic/rows=full	family:copula	-	-	-
+algos/chem-morgan-fingerprint/synthetic/rows=full	family:chem	-	-	-
+algos/mcrisk-mc-european/synthetic/rows=full	family:mcrisk-monte-carlo	-	-	-
+algos/statespace-kalman-filter/synthetic/rows=full	family:statespace	-	-	-
+algos/signal-pelt/synthetic/rows=full	family:changepoint	-	-	-
+algos/mixedmodels-mixedlm/synthetic/rows=full	family:mixedmodels	-	-	-
+algos/optimize-solve-qp/synthetic/rows=full	family:optimize	-	-	-
+algos/randstreams-sobol/synthetic/rows=full	family:randstreams	-	-	-
+algos/loop-survival-aft-predict/synthetic/rows=full	loop:survival	-	-	-
+algos/loop-geostat-variogram-fit/synthetic/rows=full	loop:geostat-variogram	-	-	-
+algos/loop-geostat-kriging-points/synthetic/rows=full	loop:geostat-kriging	-	-	-
+algos/loop-hmm-predict/synthetic/rows=full	loop:hmm	-	-	-
+algos/loop-causal-effect/synthetic/rows=full	loop:causal	-	-	-
+algos/loop-copula-logpdf/synthetic/rows=full	loop:copula	-	-	-
+algos/loop-randstream-random/synthetic/rows=full	loop:randstreams	-	-	-
+algos/loop-lm-next-tokens/synthetic/rows=full	loop:lm-generate-step	-	-	-
+algos/loop-lm-train-step/synthetic/rows=full	loop:lm-train-step	-	-	-
