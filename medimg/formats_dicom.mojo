@@ -326,7 +326,7 @@ def _rle_decode(f: DcmFile, frame: List[UInt8], rows: Int, cols: Int, bits: Int)
     for s in range(count):  # small-loop(the segments: one per byte of a pixel)
         var p = offsets[s]
         var stop = min(offsets[s + 1] if s + 1 < count else len(frame), len(frame))
-        var byte = item - 1 - s
+        var lane = item - 1 - s
         var written = 0
         while p < stop and written < plane:  # driver-loop: over one segment's runs
             var n = Int(frame[p])
@@ -335,7 +335,7 @@ def _rle_decode(f: DcmFile, frame: List[UInt8], rows: Int, cols: Int, bits: Int)
                 var copy = min(n + 1, stop - p)
                 for k in range(copy):  # small-loop(one literal run: at most 128 bytes)
                     if written < plane:
-                        out[written * item + byte] = frame[p + k]
+                        out[written * item + lane] = frame[p + k]
                         written += 1
                 p += n + 1
             elif n > 128:
@@ -345,7 +345,7 @@ def _rle_decode(f: DcmFile, frame: List[UInt8], rows: Int, cols: Int, bits: Int)
                 p += 1
                 for _k in range(257 - n):  # small-loop(one replicate run: at most 128 bytes)
                     if written < plane:
-                        out[written * item + byte] = value
+                        out[written * item + lane] = value
                         written += 1
         if written < plane:
             raise Error("ValueError: The amount of decoded RLE segment data doesn't match the expected amount ("
