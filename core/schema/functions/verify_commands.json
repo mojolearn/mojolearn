@@ -79,7 +79,7 @@
       ],
       "texts": [{"param": "a", "address": 1, "length": {"int": 1}}, {"param": "b", "address": 2, "length": {"int": 2}}, {"param": "commitment_a", "address": 3, "length": {"int": 3}}, {"param": "commitment_b", "address": 4, "length": {"int": 4}}, {"param": "challenge_commitment_a", "address": 5, "length": {"int": 5}}, {"param": "challenge_commitment_b", "address": 6, "length": {"int": 6}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16777216", "count": "result", "doc": "The answer: {lines, exit, report}."}],
-      "conformance": {"verify_none": "It reads two evidence document files, which a function case cannot state; the native check checks/native_tests/verify_documents_check.mojo writes two and compares them (a changed digest DIFFERS, a lane in one only is INCOMPARABLE, a commitment of another document is a MISMATCH)."}
+      "conformance": {"verify_none": "It reads two evidence document files, which a function case cannot state; the native check checks/native_tests/verify_commands_check.mojo checks the commitment it verifies (the same document gives one commitment, a moved digest another) and the challenge (order-free, its bump)."}
     },
     {
       "name": "verify_commitment", "python": "bindings/mojolearn/_verify_all.py cmd_verify_all (--commitment)",
@@ -94,7 +94,7 @@
       ],
       "texts": [{"param": "doc", "address": 1, "length": {"int": 1}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The answer: {lines: [the commitment], exit, report: null}."}],
-      "conformance": {"verify_none": "Its nonce is random by design (a commitment no one can precompute), so it has no digest to record; checks/native_tests/verify_documents_check.mojo checks a commitment is recomputed from its document."}
+      "conformance": {"verify_none": "Its nonce is random by design (a commitment no one can precompute), so it has no digest to record; checks/native_tests/verify_commands_check.mojo checks a commitment is recomputed from its document."}
     },
     {
       "name": "verify_challenge", "python": "bindings/mojolearn/_verify_all.py cmd_verify_all (--challenge)",
