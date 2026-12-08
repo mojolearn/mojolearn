@@ -28,7 +28,7 @@ own lowering (usermodel/lower.mojo `um_lower_file`, the body the door's `usermod
 bindings/usermodel_unpack.mojo:60-65) and its plan packed after the head (core/cluster_member_words.mojo
 `member_words_append_f32`); a lowering refusal is the lowering's own words. The record tuple (int_words,
 float_words, parameters) is program None with the three C-only params program_int_words / program_float_words /
-program_parameters (lane parity-large-b; the Python adapter's "python_tuple_to"), or a TREE value (core/
+program_parameters (lane parity-large-b; no adapter sends this form since PW-3 was withdrawn), or a TREE value (core/
 member_param_tree.mojo's C form of a nested value; lane parity-large-a), each lowered by `um_lower_record` as the
 door's tuple branch (bindings/usermodel_unpack.mojo:72-80). Any other value: the door's TypeError (:91-92).
 

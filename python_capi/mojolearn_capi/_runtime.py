@@ -2560,6 +2560,19 @@ class _Attribute:
 _ITEM_TYPES = {"int": int, "float": float, "bool": bool, "str": str}
 
 
+def _tree_lists(v):
+    """A nested value whose array nodes (anything with `tolist`, a NumPy array) are their Python lists, so the TREE
+    holds number nodes only (lane parity-wiring: a JSON-text or "tree_value" param has no array block). Layout only."""
+    if isinstance(v, dict):
+        return {k: _tree_lists(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        made = [_tree_lists(x) for x in v]
+        return tuple(made) if isinstance(v, tuple) else made
+    if hasattr(v, "tolist") and not isinstance(v, (str, bytes)):
+        return v.tolist()
+    return v
+
+
 def _contain(value, container, item_types=(), rows=False, keys=None):
     """THE CONTAINER the plan decided (tools/ops/adapter_templates/plan.py `container_of`; lane parity-wiring): the
     core's read as Python's tuple / list of scalars in `item_types` (cycled; empty: as read), one per row with `rows`,
@@ -2907,6 +2920,7 @@ class _Estimator:
     _DELIVERED = frozenset()
     #: parity-par W-PAR2: the parameters the core reads as JSON text (the manifest's "json_text")
     _JSON_TEXT_PARAMS = frozenset()
+    _TREE_PARAMS = frozenset()  # lane parity-wiring: the manifest's "tree_value" params (a nested value, one TREE)
     # the manifest's "model_file" (None: the manifest predates the key; the core decides) and "model_format" tag
     _MODEL_FILE = None
     _MODEL_FORMAT = None
@@ -2972,8 +2986,13 @@ class _Estimator:
             key = name.encode("utf-8")
             if name in (trees or {}):
                 _pack_tree(named, key, v, block)
-            elif (name in cls._GRID_PARAMS or name in cls._JSON_TEXT_PARAMS) and v is not None \
+            elif (name in cls._JSON_TEXT_PARAMS or name in cls._TREE_PARAMS) and v is not None \
                     and isinstance(v, (dict, list, tuple)):
+                # lane parity-wiring (parity-main G06 W-G06-2; parity-large-a W-c): a JSON-text param's or a
+                # "tree_value" param's nested value as ONE TREE whose array nodes are their lists of numbers
+                # (categories=other.categories_; UserModel(program=(int_words, float_words, parameters)))
+                _pack_tree(named, key, _tree_lists(v))
+            elif name in cls._GRID_PARAMS and v is not None and isinstance(v, (dict, list, tuple)):
                 _pack_tree(named, key, v)
             else:
                 _pack_held(named, key, v, cls._VALUE_TYPES.get(name, ""), held, name)

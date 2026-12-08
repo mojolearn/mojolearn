@@ -570,13 +570,13 @@ PARAM_KEYS = {
     # lane wire5-gen (leftovers3 W-LO12; a function param, manifest only): a list whose items are all ints is sent as
     # INTEGERS, one with a float item as NUMBERS (learning_curve's train_sizes: [1] one row, [1.0] every row)
     "ints_exact",
-    # lane parity-wiring (wave 3; manifest only): Python's tuple value of this param is the listed C-only params' values
-    # item by item, the param then None (UserModel's program record, parity-large-b PW-3); a param whose Python value
-    # may be a CALLABLE of this package, sent as its name when its __name__ is one of the param's spellings
+    # lane parity-wiring (wave 3; manifest only): a param whose nested Python value (a tuple / list / dict) travels as
+    # ONE TREE value of number lists (UserModel / UserObjective program record, parity-large-a W-c; the core's hook
+    # reads it, bayes/bayes_schema.mojo); a param whose Python value may be a CALLABLE of this package, sent as its name when its __name__ is one of the param's spellings
     # (SelectKBest(f_classif), make_scorer(accuracy_score): parity-main G10 W4, G14 W2); a param whose Python value may
     # be a class or numpy dtype, sent as the TEXT of its __name__ (contingency_matrix dtype, PhenoGraph partition_type:
     # G01 W2, G03 W3)
-    "python_tuple_to", "callable_by_name", "type_as_name",
+    "tree_value", "callable_by_name", "type_as_name",
     # lane parity-wiring (G14 W11): an enum's text that is no spelling packs this int code (the member refuses it in its
     # words, after the checks Python ran first: FineGray / CauseSpecificCox ties after the subjects)
     "unknown_code",
@@ -5409,10 +5409,7 @@ def manifest_param(p, keyword_only):
         entry["python_pending"] = True
     if p.get("python_hidden"):
         entry["python_hidden"] = True  # genfix round 3: the adapter sends the default; Python shows no such argument
-    if isinstance(p.get("python_tuple_to"), list):
-        # lane parity-wiring (parity-large-b PW-3): Python's tuple value is these C-only params' values, item by item
-        entry["python_tuple_to"] = list(p["python_tuple_to"])
-    for key in ("callable_by_name", "type_as_name"):
+    for key in ("callable_by_name", "type_as_name", "tree_value"):
         if p.get(key) is True:
             entry[key] = True  # lane parity-wiring: a function / a class given, sent as the text of its name
     if "c_added" in p:
@@ -6845,7 +6842,10 @@ VERIFY_FILLS = ("nn3_ramp",)
 VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note",
                      # genfix3 (core-verify-commands W-VC2): true on the ONE call whose first float32 word the tamper
                      # moves (core VerifyCall.tamper; core/core_verify.mojo `_calls_digest`)
-                     "tamper"}
+                     "tamper",
+                     # lane parity-wiring (lane coverage W2): the call's extra products kept by name
+                     # (tools/ops/gen_verify_table.py `calls_lines` keep_picks)
+                     "also"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -6903,6 +6903,7 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
     methods = served(t)
     seen, digests, tampers = set(), 0, 0
     as_index = {}
+    also_names = set()  # lane parity-wiring: the "$name"s an "also" picks (coverage W2)
     ran_on = []  # the class each call ran on (None: not known here)
     for k, c in enumerate(calls):
         w = "%s calls[%d]" % (where, k)
@@ -6923,7 +6924,11 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             maker = by_method.get(calls[made_by].get("method")) if made_by is not None else None
             state_out = next((o for o in (maker.get("outputs") or []) if isinstance(o, dict)
                               and o.get("kind") == "state"), None) if maker is not None else None
-            if state_out is None:
+            if made_by is None and c["on"] in also_names:
+                # lane parity-wiring (coverage W2 ask): an "also" product of an earlier call (a made state or a RESULT
+                # field picked by gen_verify_table.py's keep_picks): its maker is no method output, nothing to check
+                pass
+            elif state_out is None:
                 problem(w, "on %r names no earlier call (its \"as\") whose method makes a state" % c["on"])
             else:
                 # lane wire5-gen (leftovers3 W-LO10): the call runs on the class the maker's state output names
@@ -6946,6 +6951,18 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             if not (isinstance(c["as"], str) and c["as"].startswith("$")):
                 problem(w, "as is \"$name\"")
             seen.add(c["as"])
+        if "also" in c:
+            # lane parity-wiring (lane coverage's W2 ask): {"$name": "made:<k>" | "field:<name>"}, the products
+            # gen_verify_table.py keeps beside the call (a state for a later "on", a value for a later "ref")
+            al = c["also"]
+            if not isinstance(al, dict) or not all(
+                    isinstance(nm, str) and nm.startswith("$") and isinstance(pk, str)
+                    and re.match(r"^(made:\d+|field:.+)$", pk) for nm, pk in al.items()):
+                problem(w, "also is {\"$name\": \"made:<k>\" | \"field:<name>\"}")
+            else:
+                for nm in al:
+                    seen.add(nm)
+                    also_names.add(nm)
         if c.get("digest"):
             digests += 1
         if "tamper" in c:

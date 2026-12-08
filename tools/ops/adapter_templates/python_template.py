@@ -1773,6 +1773,11 @@ def class_lines(e):
     if json_params:
         # parity-par W-PAR2 (lane parity): the parameters the core reads as JSON text, encoded once per construction
         out.append("    _JSON_TEXT_PARAMS = frozenset(%r)" % (json_params,))
+    tree_params = [p["name"] for p in params if p.get("tree_value")]
+    if tree_params:
+        # lane parity-wiring (parity-large-a W-c; the manifest's "tree_value"): a nested value sent as ONE TREE of
+        # number lists (UserModel / UserObjective program=(int_words, float_words, parameters))
+        out.append("    _TREE_PARAMS = frozenset(%r)" % (tree_params,))
     grids =[p["name"] for p in params if p.get("reading") == "param_grid"]
     if grids:
         out.append("    _GRID_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in grids))
@@ -1855,15 +1860,6 @@ def class_lines(e):
             # the constructor fits on the data (WaveletPacket(data, ...)), in the same C call
             x_arg = construct
     block = " + ".join(block_parts) if block_parts else "None"
-    for p in params:
-        # lane parity-wiring (parity-large-b PW-3; the manifest's "python_tuple_to"): Python's tuple value of this param
-        # is the C-only params' values item by item (UserModel(program=(int_words, float_words, parameters))), the
-        # param itself then None; layout only, the core lowers the record
-        targets = p.get("python_tuple_to") or []
-        if targets:
-            out.append("        if isinstance(%s, tuple) and len(%s) == %d:" % (p["name"], p["name"], len(targets)))
-            out.append("            %s = %s" % (", ".join(targets), p["name"]))
-            out.append("            %s = None" % p["name"])
     out.append("        self._construct((%s%s), %s, arrays=%s, x=%s, trees=%s)" % (
         ", ".join(p["name"] for p in params), "," if len(params) == 1 else "", "kwargs" if kwargs else "None",
         block, x_arg, trees))
