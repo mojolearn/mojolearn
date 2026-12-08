@@ -132,7 +132,6 @@ from core.archive_member_entry import (
 # lane core-state (rows 15, 19, 21): the state blob, the clone of every state made by name, the class-checked load
 from core.archive_member_entry import archive_model_save
 from core.member_host_door import member_host_clone
-from core.member_host_door import member_host_new_named  # lane parity-large-c (G17): `meta_fitted_meta_clone`
 from core.member_host_params import member_host_class
 from core.member_schema_table import SCHEMA_HASH
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -471,7 +470,13 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
     imports the walk (the bodies mojolearn_model_save / _load run). The made-by-name construction is freed; the
     loaded state is minted and its handle returned: the CALLER OWNS it (free it with mojolearn_member_free). Once
     per read; one save and one load of the fitted state, nothing else."""
-    var made = member_host_new_named(index, keys, values)
+    # lane rt3 (smoke a81d6963ca p3search :478, best_estimator_ over a BaggingRegressor base: "NotImplementedError:
+    # ... BaggingRegressor is a meta-estimator: it is made with its nested estimators' state handles"): this was
+    # `member_host_new_named`, which refuses every META class by design; the META construction by name (the reader's
+    # construct stage, the kind's admission over the nested handles in `values`, `member_host_new_admitted`) is
+    # core/member_host_params.mojo `member_host_named_state`, whose admitted plan the `meta_admit_release` calls
+    # below release
+    var made = member_host_named_state(index, keys, values)
     var handle = 0
     try:
         if len(labels) > 0:
