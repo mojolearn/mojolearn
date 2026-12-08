@@ -7040,6 +7040,19 @@ def _item(value, k):
     return items[k] if k < len(items) else None
 
 
+def _pair_item(value, k, name, where):
+    """Item k of a Python (lower, upper) pair argument whose two items are C arrays (a "python_pair": the portfolio
+    functions' weight_bounds); None when not given. The core receives the two items, never the pair, so the pair's
+    form is this adapter's to check: anything but a tuple or list of two items is refused at item 0 (once per call),
+    in the old door's words (old-python-core r2 F13; bindings/portfolio_door.mojo:257-259). Selection, never
+    computing."""
+    if value is None:
+        return None
+    if k == 0 and (type(value) not in (tuple, list) or len(value) != 2):
+        raise TypeError("%s: %s must be a (lower, upper) pair, got %s" % (where, name, type(value).__name__))
+    return value[k]
+
+
 def _field(value, name):
     """A named field of a method's answer: a dict's key, a record's / named tuple's attribute."""
     if isinstance(value, dict):
