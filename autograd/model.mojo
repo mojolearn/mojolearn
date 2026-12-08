@@ -64,7 +64,7 @@ from autograd.nn_graph_kinds import ngk_has_graph_layer  # nf-leftovers-2
 from autograd.nn_block_kinds import (
     BlockKindRuntime, nbk_runtime_wanted, nbk_runtime_setup, is_nn_block_kind, nbk_init, nbk_check_tie, lm_head_tie,
     nbk_graph_input,  # nf-leftovers-2
-    LAYER_TRANSFORMER_BLOCK, LAYER_MAMBA1_BLOCK, LAYER_MAMBA2_BLOCK, LAYER_MAMBA3_BLOCK,  # lane driver-gaps
+    nbk_kernels_place,  # audit-driver
     nbk_check_fit,  # audit-t2misc: a transformer_block with options is refused before the fit's first forward
 )
 # nn-conv begin
@@ -2807,33 +2807,14 @@ struct FitReplicaSet(Movable):
                 and self.rank0 == rank0 and self.kinds == spec.kinds)
 
 
-def _planned_layers_admit(spec: ModelSpec) raises:
-    """Lane driver-gaps (2026-12-08): the layer kinds a planned call cannot run as concurrent logical shards, refused
-    by name with the exact reason, once a call. Every other kind trains with devices=: a tied lm_head and the graph
-    layers through each rank's own block-kind runtime (`_fit_set_place`; their kernels run on the executor they are
-    given, autograd/nn_graph_kinds.mojo OP_NGK_STEP and autograd/model_blocks.mojo, so a rank's executor is its
-    context). The fused block kinds' step runs also take their executor's context (autograd/block_step_ops.mojo,
-    `ex.ctx`), but their hand-tuned kernels keep process-wide state that two ranks' threads would write at once;
-    those kernels are not changed here, so the kinds stay refused:
-    - transformer_block: the fused attention's forward scan is ONE record a process
-      (transformer/impl/llama/fused_attention.mojo:2453 `_ATTN_FWD_SCAN_LAST`, written by every fused forward at
-      :2470 and taken by the caller after it, transformer/impl/llama/modeling_llama.mojo:4598 and :4637), and its
-      per-context scratch lists (:2163 `_ATTN_SCAN_CACHE`, :8263 `_ATTN_SCRATCH`) grow without a lock;
-    - mamba1_block, mamba2_block, mamba3_block: the projections' retained GEMM workspace is a process-wide list
-      (mamba/impl/modules/idn_gemm_ws.mojo:77 `_MAMBA_GEMM_WS`) appended on a context's first use and replaced on
-      growth without a lock (`_mamba_ws_gemm`, read by mamba/impl/modules/mamba2.mojo, mamba3.mojo and
-      mamba/impl/modeling/modeling_mamba.mojo)."""
-    for i in range(len(spec.kinds)):  # driver-loop: over layers (admission, once a call)
-        var k = spec.kinds[i]
-        if k == LAYER_TRANSFORMER_BLOCK:
-            raise Error("ValueError: devices= trains a transformer_block on one device: its fused attention keeps "
-                        + "one forward-scan record a process (transformer/impl/llama/fused_attention.mojo:2453), "
-                        + "which two devices' shards would write at once; fit or step without devices")
-        if k == LAYER_MAMBA1_BLOCK or k == LAYER_MAMBA2_BLOCK or k == LAYER_MAMBA3_BLOCK:
-            raise Error("ValueError: devices= trains a mamba block on one device: its projections share one "
-                        + "process-wide GEMM workspace list grown without a lock "
-                        + "(mamba/impl/modules/idn_gemm_ws.mojo:77), which two devices' shards would grow at once; "
-                        + "fit or step without devices")
+# Removed (audit-driver, 2026-12-08; a refusal, not an experiment): `_planned_layers_admit`, the refusal of the fused block kinds
+# (transformer_block, mamba1/2/3_block) with devices=, is gone with its reason. Their tuned kernels' process-wide
+# state is now one entry a device context, placed for every rank before its shards run (`_fit_set_place` ->
+# autograd/nn_block_kinds.mojo `nbk_kernels_place` -> autograd/block_step_ops.mojo `block_kernels_place`): the
+# fused attention's forward-scan record (was ONE a process), scan cache and scratch, and the Mamba projections' GEMM
+# workspace (both appended without a lock before); core/ctx_key.mojo CONCURRENT CONTEXTS. No kernel body changed.
+# Every layer kind now trains with devices= (a tied lm_head and the graph layers through each rank's own block-kind
+# runtime, as lane driver-gaps made them).
 
 
 def fit_replica_set_release[E: Exec](mut ex: E, mut set: FitReplicaSet) raises:
@@ -2874,15 +2855,19 @@ def _fit_set_place[E: Exec](
 ) raises:
     """Lane driver-gaps: place `set` for this call (module of THE FIT PLAN): the replicas (`_fit_replicas_place`),
     rank 0's shard gradient and one landing buffer a replica, one failure word a rank, and the shape it holds.
-    `has_blocks` (a tied lm_head or a graph layer: `_planned_layers_admit`): each replica's own block-kind runtime
+    `has_blocks` (a fused block kind, a tied lm_head or a graph layer): each replica's own block-kind runtime
     on its own executor (its tied head's gradient buffer, the call's graph `graph` handed to it), set up after the
-    replica list stands, so the addresses its topology and rules read never move."""
+    replica list stands, so the addresses its topology and rules read never move; and (audit-driver) every rank's
+    entries in the fused block kernels' per-context stores, placed here once (`nbk_kernels_place`), so the ranks'
+    threads only read those stores while their shards run."""
     _fit_replicas_place(ex, set.reps, replicas, spec, P, dX, dY, dLen, N, D, SW, TW, bs, np_, epoch_gather, expand,
                         has_lens, token, from_rank0)
     if has_blocks:
+        nbk_kernels_place(ex, spec.kinds)  # audit-driver: rank 0's context (its shards run beside the replicas')
         var rp = rebind[_RepP](set.reps.unsafe_ptr())
         for r in range(len(set.reps)):  # driver-loop: over the plan's replica devices (their runtimes, once)
             var rex = UnsafePointer[E, MutUntrackedOrigin](unsafe_from_address=rp[r].exec)
+            nbk_kernels_place(rex[], spec.kinds)  # audit-driver: this rank's context
             nbk_runtime_setup(rp[r].blocks, rex[], spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, True)
             rp[r].rt = Int(MutPointer(to=rp[r].blocks))
             rp[r].topology.set_blocks(rp[r].rt)
@@ -4074,14 +4059,10 @@ def _model_fit_state[
             ex.sync()
             _ = len(carry)
         if plan_shards > 0:
-            # the layers whose kernels run on a process context of their own (the block kinds' and graph layers'
-            # entries) are not placed per device, and a masked loss's denominator is not its rows: refused, never
-            # folded wrongly (THE DEVICE-COUNT RULE folds a mean by rows)
-            # lane driver-gaps (2026-12-08): a tied lm_head and the graph layers train through each rank's own
-            # block-kind runtime; the fused block kinds stay refused by name (`_planned_layers_admit`: their tuned
-            # kernels' process-wide state, file and line in its words)
-            if has_blocks:
-                _planned_layers_admit(spec)
+            # a masked loss's denominator is not its rows: refused, never folded wrongly (THE DEVICE-COUNT RULE folds a
+            # mean by rows). lane driver-gaps (2026-12-08): a tied lm_head and the graph layers train through each
+            # rank's own block-kind runtime; audit-driver (2026-12-08): the fused block kinds too, their tuned
+            # kernels' per-context stores placed for every rank by `_fit_set_place` (the kinds' refusal is gone)
             if cfg.masked:
                 raise Error("ValueError: Sequential.fit(devices=): the labels hold ignore_index, so a shard's loss "
                             + "is a mean over its valid rows, not its rows; fit without devices")

@@ -56,14 +56,11 @@ comptime VERIFY_COMMANDS_OPERATION_COUNT = 19
 comptime VERIFY_COMMANDS_ADDRESSES = 7
 comptime VERIFY_COMMANDS_INTS = 13
 comptime VERIFY_COMMANDS_FLOATS = 0
-#: The operation list a later tool reads (code, public name, the float word's parameter).
-comptime VERIFY_COMMANDS_OPERATIONS_TEXT = (
-    "0 verify_lanes -\n1 verify_tamper_test -\n2 verify_cross_check -\n3 verify_compare -\n4 verify_commitment -\n"
-    + "5 verify_challenge -\n6 verify_report -\n7 verify_env -\n8 verify_check_fixture -\n"
-    + "9 verify_install_reference -\n10 verify_identity -\n11 verify_generation -\n12 verify_causal_lm -\n"
-    + "13 verify_graph -\n14 verify_distributed_program -\n15 verify_partitioned_program -\n16 conformance_export -\n"
-    + "17 conformance_validate -\n18 conformance_diff -"
-)
+#: The operation list (code, public name, the float word's parameter) in the machine-read form every function entry
+#: uses (`<STEM>_OPERATIONS = "code name param;..."`, one line; hand-numbers 2026-12-08: it was a multi-line
+#: `VERIFY_COMMANDS_OPERATIONS_TEXT` no reader parsed, so the table's codes were read from the word counts beside the
+#: count; no code changed, the count 19 was right).
+comptime VERIFY_COMMANDS_OPERATIONS = "0 verify_lanes -;1 verify_tamper_test -;2 verify_cross_check -;3 verify_compare -;4 verify_commitment -;5 verify_challenge -;6 verify_report -;7 verify_env -;8 verify_check_fixture -;9 verify_install_reference -;10 verify_identity -;11 verify_generation -;12 verify_causal_lm -;13 verify_graph -;14 verify_distributed_program -;15 verify_partitioned_program -;16 conformance_export -;17 conformance_validate -;18 conformance_diff -"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]

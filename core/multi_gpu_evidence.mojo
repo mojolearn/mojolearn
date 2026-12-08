@@ -28,7 +28,10 @@ THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, modu
     Coordinator on 127.0.0.1 (each worker the lane's own calls with a `join` before its fit and a `leave` after it,
     owning a contiguous block of the logical shards; the Coordinator and the workers are host tasks of this process,
     the loopback form of the core verify's peer lane, over the same sockets and protocol a second process would use):
-    every worker's state() must be the one-process lane's.
+    every worker's state() must be the one-process lane's. (audit-driver, 2026-12-08: the Coordinator's shards and
+    rounds are read from the lane; the part is SKIPPED in words on a GPU column, where two in-process workers' fits
+    would wait on each other under the device-work lock, and REFUSED in words inside a host split, on a host with
+    fewer than P + 1 cores, or with more workers than logical shards: `_processes_part`.)
   4 OPTIMIZER. (d) The optimizer lanes `_OPTIMIZER_LANES`: step_all_reduce on device-resident parameters
     (params_to_device) must give the host-parameter step's digest. The optimizer's device count is its plan's
     (MOJOLEARN_OPTIMIZER_DEVICE_COUNT, read once a process): the tool runs this part once per device count and the
@@ -64,7 +67,9 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
 )
 from core.member_state_table import member_state_find
-from core.host_parallel import host_parallelize
+from core.host_parallel import host_parallelize, host_in_region
+from core.device_work_lock import device_work_entry  # audit-driver: the joined part's GPU-column gate
+from std.sys.info import num_logical_cores  # audit-driver: the joined part's P + 1 tasks
 from core.native_json_value import (
     JsonDoc, json_add_object, json_add_array, json_add_string, json_add_int, json_add_bool, json_put, json_push,
 )
@@ -80,17 +85,14 @@ comptime MGPU_MAX_DEVICES = 64
 comptime MGPU_MAX_PROCESSES = 8
 comptime _WORDS = "mojolearn multi-GPU evidence: "
 
-#: THE JOINED FORM's lane and its Coordinator: core/schema/verify_lanes.json "distributed.uninterrupted_replay" (four
-#: logical shards; 19 rows in minibatches of 7 = 3 a epoch, 5 epochs: 15 Coordinator rounds). A change of that lane's
-#: rows, batch, epochs or logical_shards changes these two words with it (the Coordinator refuses a round count that
-#: differs: the run fails in words, never passes).
+#: THE JOINED FORM's lane: core/schema/verify_lanes.json "distributed.uninterrupted_replay". Its Coordinator's logical
+#: shards and round count are READ FROM THE LANE (`_joined_words`: logical_shards; epochs x minibatches of its fit),
+#: audit-driver 2026-12-08 (they were two constants, 4 and 15, kept in step with the lane by hand).
 comptime _JOINED_LANE = "distributed.uninterrupted_replay"
 #: genfix6 (lane driver-gaps W-DG7): the two-output program (loss sum, valid count; loss="output") joined the same way
-#: (CROSS_PROTOCOL_V2, autograd/distributed_join.mojo THE WHOLE-GROUP FOLD). Its lane keeps the same four logical
-#: shards, 19 rows, batches of 7 and 5 epochs, so the two words below hold for both lanes.
+#: (CROSS_PROTOCOL_V2, autograd/distributed_join.mojo THE WHOLE-GROUP FOLD); its shards and rounds are read from its
+#: own lane too.
 comptime _JOINED_TWO_OUTPUT_LANE = "distributed.session_two_output"
-comptime _JOINED_SHARDS = 4
-comptime _JOINED_STEPS = 15
 comptime _JOINED_TIMEOUT = 120.0
 comptime _JOINED_HOST = "127.0.0.1"
 
@@ -156,13 +158,39 @@ def _int_named(keys: List[String], values: List[SchemaValue], name: String) -> I
 
 
 def _logical_bound(lane: VerifyLane) -> Int:
-    """The lane's logical_shards (the device-count rule's bound: 1 <= D <= L), 0 when it names none."""
+    """The lane's logical_shards (the device-count rule's bound: 1 <= D <= L), or (audit-driver) a partitioned
+    program's stages (autograd/partition_runtime.mojo: physical devices <= logical stages; a device count past them
+    was REFUSED by the product's own rule, never a finding); 0 when it names neither."""
     var bound = _int_named(lane.fit_keys, lane.fit_values, String("logical_shards"))
     for c in range(len(lane.calls)):  # small-loop(the lane's calls)
         var l = _int_named(lane.calls[c].keys, lane.calls[c].values, String("logical_shards"))
         if l > 0:
             bound = l
+        var st = _int_named(lane.calls[c].keys, lane.calls[c].values, String("stages"))
+        if st > 0 and (bound <= 0 or st < bound):
+            bound = st
     return bound
+
+
+def _joined_words(lane: VerifyLane) raises -> Tuple[Int, Int]:
+    """audit-driver (2026-12-08): THE JOINED FORM's Coordinator words, read from the lane: (its logical shards, its
+    rounds = epochs x minibatches of its first fit on a program state, a minibatch min(rows, batch_size) rows).
+    Refused in words when the fit names no epochs, batch_size, rows or logical shards."""
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls)
+        if lane.calls[c].method == "fit" and lane.calls[c].on_call >= 0:
+            var epochs = _int_named(lane.calls[c].keys, lane.calls[c].values, String("epochs"))
+            var batch = _int_named(lane.calls[c].keys, lane.calls[c].values, String("batch_size"))
+            var rows = 0
+            for a in range(len(lane.calls[c].arrays)):  # small-loop(the fit's arrays: inputs and targets)
+                if lane.calls[c].arrays[a].key == "arrays" and len(lane.calls[c].arrays[a].shape) > 0:
+                    rows = Int(lane.calls[c].arrays[a].shape[0])
+            var shards = _logical_bound(lane)
+            if epochs < 1 or batch < 1 or rows < 1 or shards < 1:
+                raise Error("RuntimeError: " + _WORDS + lane.name + ": its fit names no epochs, batch_size, rows "
+                            + "or logical_shards, the joined form's Coordinator words")
+            var bs = min(rows, batch)
+            return (shards, epochs * ((rows + bs - 1) // bs))
+    raise Error("RuntimeError: " + _WORDS + lane.name + " has no fit on a program state to join")
 
 
 struct _Run(Copyable, Movable):
@@ -397,11 +425,48 @@ def _processes_part(mut doc: JsonDoc, cases: Int, processes: Int) raises -> Bool
 def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: String) raises -> Bool:
     """One joined lane of part 2 (module note); True when the case did not fail."""
     var k = verify_lane_find(joined_lane)
+    # audit-driver (2026-12-08): the Coordinator's shards and rounds come from the lane (they were constants)
+    var joined_words = _joined_words(verify_lane(k))
+    var joined_shards = joined_words[0]
+    var joined_steps = joined_words[1]
     var node = json_add_object(doc)
     json_put(doc, node, String("part"), json_add_string(doc, String("processes")))
     json_put(doc, node, String("case"), json_add_string(doc, joined_lane))
     json_put(doc, node, String("processes"), json_add_int(doc, processes))
-    json_put(doc, node, String("logical_shards"), json_add_int(doc, _JOINED_SHARDS))
+    json_put(doc, node, String("logical_shards"), json_add_int(doc, joined_shards))
+    json_put(doc, node, String("rounds"), json_add_int(doc, joined_steps))
+    # audit-driver: the two runtime conditions of the loopback form, decided before anything runs, in words:
+    # - THE DEVICE-WORK LOCK (core/device_work_lock.mojo): on a GPU column every worker's fit is a public operation
+    #   holding its device's lock for the whole fit (the workers name device 0 and bind no plan), and a worker's fit
+    #   waits on the Coordinator's round, which waits on every other worker: two in-process workers would wait on each
+    #   other until the sockets time out. The joined form runs on the CPU column (no lock: a CPU route takes nothing);
+    #   on a GPU column the workers must be separate processes (each its own lock), which this in-process part is not.
+    # - P + 1 TASKS AT ONCE: the Coordinator's run and the P workers each block on a socket, so the host must run them
+    #   all at once (host_parallelize over P + 1 tasks); fewer cores would leave a worker queued behind a blocked task.
+    # - every worker owns at least one logical shard (the Coordinator refuses an empty shard list).
+    var gate = String("")
+    var skip = False
+    if device_work_entry() != 0:
+        skip = True
+        gate = String("the joined workers run in one process here, and on a GPU column each worker's fit holds the ")
+        gate += "device's work lock (core/device_work_lock.mojo) while it waits on the Coordinator's round: run this "
+        gate += "part on the CPU column (the same protocol and fold), or the workers as separate processes"
+    elif host_in_region():
+        gate = String("called inside a host split, whose tasks run one after another (core/host_parallel.mojo "
+                      + "NESTED REGIONS): the Coordinator's run would wait on workers that never start")
+    elif num_logical_cores() < processes + 1:
+        gate = String("the Coordinator and ") + String(processes) + " workers are " + String(processes + 1)
+        gate += " host tasks that block on sockets at once; this host runs " + String(num_logical_cores())
+        gate += " at once: ask processes <= " + String(num_logical_cores() - 1)
+    elif processes > joined_shards:
+        gate = String("processes=") + String(processes) + " workers for " + String(joined_shards)
+        gate += " logical shards: every worker owns at least one shard"
+    if gate.byte_length() > 0:
+        var verdict_words = String("SKIPPED") if skip else String("REFUSED")
+        json_put(doc, node, String("verdict"), json_add_string(doc, verdict_words))
+        json_put(doc, node, String("why"), json_add_string(doc, gate))
+        json_push(doc, cases, node)
+        return skip
     var alone = _variant(k, 1, 1)
     json_put(doc, node, String("one_process"), _run_node(doc, String("processes"), 1, alone))
     var verdict = String("MATCH")
@@ -415,8 +480,8 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
     var values = List[SchemaValue]()
     values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
     values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(processes), Int64(processes), String("")))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(_JOINED_SHARDS), Int64(_JOINED_SHARDS), String("")))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(_JOINED_STEPS), Int64(_JOINED_STEPS), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(joined_shards), Int64(joined_shards), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(joined_steps), Int64(joined_steps), String("")))
     values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(_JOINED_HOST)))
     values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
     values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
@@ -437,7 +502,7 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
         var errors_at = Int(errors.unsafe_ptr())
 
         def task(t: Int) {imm stop_at, imm digests_at, imm errors_at, imm server, imm coordinator, imm k,
-                          imm processes}:
+                          imm processes, imm joined_shards}:
             var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)
             var got = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=digests_at)
             if t == 0:
@@ -456,7 +521,7 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
                 port = _peer_port(server, stop_at)
                 var lane = verify_lane(k)
                 _ = _with_devices(lane, 1, 1)
-                _joined(lane, port, _owned_shards(t - 1, processes, _JOINED_SHARDS), t - 1)
+                _joined(lane, port, _owned_shards(t - 1, processes, joined_shards), t - 1)
                 got[t] = _lane_digest(lane, False, 0)
             except error:
                 said[t] = String(error)

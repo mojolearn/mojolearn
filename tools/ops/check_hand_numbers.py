@@ -119,6 +119,9 @@ TABLES: dict[str, dict] = {
                                "above": r"MEMBER_OP_NAMES"},
     # the function generator's literal restatement of PF_OPERATIONS (portfolio/words.mojo): MIRRORS
     "PORTFOLIO_NATIVE_OPERATION_COUNT": {"skip": "mirror of PF_OPERATIONS (MIRRORS)"},
+    # the verify-commands row's restatement of core/verify_commands_entry.mojo VERIFY_COMMANDS_OPERATION_COUNT (the row
+    # cannot import the entry: core/function_rows_verify_commands.mojo LATE-BOUND, a module cycle): MIRRORS
+    "_VERIFY_COMMANDS_OPERATION_COUNT": {"skip": "mirror of VERIFY_COMMANDS_OPERATION_COUNT (MIRRORS)"},
     "CAUSAL_SESSIONS_OPERATIONS": {"names": r"CAUSAL_SESSION_\w+"},
     "CAUSAL_BLOCK_OPERATIONS": {"skip": "alias of NEURAL_BLOCK_OPERATIONS"},
     "NEURAL_BLOCK_OPERATIONS": {"names": r"NEURAL_BLOCK_(?!OPERATIONS)\w+", "partial": True,
@@ -174,6 +177,8 @@ MIRRORS: list[list[tuple[str, str | None]]] = [
     [("RS_OPERATIONS", None), ("_RS_OPERATIONS", None), ("RESAMPLE_NATIVE_OPERATION_COUNT", None)],
     [("PARALLEL_SCHEDULE_OPERATIONS", None), ("BYTE_LM_SCHEDULE_OPERATION_COUNT", None)],
     [("PF_OPERATIONS", "portfolio/words.mojo"), ("PORTFOLIO_NATIVE_OPERATION_COUNT", "portfolio/words.mojo")],
+    [("VERIFY_COMMANDS_OPERATION_COUNT", "core/verify_commands_entry.mojo"),
+     ("_VERIFY_COMMANDS_OPERATION_COUNT", "core/function_rows_verify_commands.mojo")],
 ]
 # Two prefixes naming the same table's codes in two places: a suffix present in both must hold one
 # value in both.

@@ -1532,7 +1532,10 @@ def _dm_operation(slot: _Slot, call: _Call, operation: Int) raises:
     """Kind 2 (DiffusionMap), every operation but NEW / FREE / OUTPUTS / CAPABILITIES: spectral/diffmap_member.mojo
     over the slot's own fields (module note "Kind 2"). One compare chain per call."""
     if operation == MEMBER_OP_FIT:
-        if (call[].flags & MEMBER_X_COO) != 0 and (call[].x.dtype & DIFFMAP_SPARSE_LAYOUT_BIT) == 0:
+        # DIFFMAP_SPARSE_LAYOUT_BIT is a bit of X's dtype word, never of `call.flags`: the two tests are read on their
+        # own lines (hand-numbers, 2026-12-08)
+        var coo = (call[].flags & MEMBER_X_COO) != 0
+        if coo and (call[].x.dtype & DIFFMAP_SPARSE_LAYOUT_BIT) == 0:
             # the Python door's form: nothing kept. (The C library's sparse X comes as the same triples with the sparse
             # layout bit kept in X's dtype word, core/member_host_sparse.mojo, lane sparse: the C form below.)
             diffmap_fit_door(call, slot[].components, slot[].seed)

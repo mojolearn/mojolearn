@@ -62,6 +62,7 @@ from autograd.block_step_ops import (
     OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP, OPS_ATTN_STEP, BLOCK_PART_WEIGHTS, BLOCK_PART_STATE, BlockStepScratch,
     block_weight_sizes, block_offsets, block_guard, block_part_floats, block_int_words, step_train_tag,
     attn_step_train_run, mamba_step_train_run,
+    block_kernels_place,  # audit-driver
 )
 from transformer.block_options import BlockOptions, DEFAULT_MAX_POSITIONS
 from mamba.checks.mamba_fixture import MambaDims, D_STATE, D_CONV
@@ -708,6 +709,18 @@ def nbk_runtime_wanted(kinds: List[Int], xargs: List[Int], lm_head_code: Int) ->
         if kinds[i] == lm_head_code and lm_head_tie(xargs, i) >= 0:
             return True
     return False
+
+
+def nbk_kernels_place[E: Exec](mut ex: E, kinds: List[Int]) raises:
+    """audit-driver (2026-12-08): a rank of a multi-GPU fit or training step (autograd/model.mojo `_fit_set_place`,
+    once a placement): when the description has a fused block kind, the tuned block kernels' per-context stores get
+    `ex`'s entries now (autograd/block_step_ops.mojo `block_kernels_place`), so the ranks' threads, each on its own
+    context, only read those stores' lists while their shards run. Nothing on the host column (one executor)."""
+    comptime if E.IS_DEVICE:
+        for i in range(len(kinds)):  # driver-loop: over layers (placement, once)
+            if is_nn_block_kind(kinds[i]):
+                block_kernels_place(rebind[DeviceExec](ex).ctx)
+                return
 
 
 def nbk_runtime_setup[E: Exec](

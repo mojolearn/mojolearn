@@ -410,7 +410,9 @@ struct SelectMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SelectMemberStore, "MojolearnSelectMemberStoreV2", 2]
+# V3 (hand-numbers, 2026-12-08): SelectMemberSlot gained `answer_mask`, `answer_ids`, `answer_form` (lane lack-b2),
+# which moved neither (core/shared_slot.mojo THE RULE).
+comptime _STORE = SharedSlot[SelectMemberStore, "MojolearnSelectMemberStoreV3", 3]
 comptime _Slot = MutPointer[SelectMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

@@ -1,7 +1,7 @@
 diff --git a/autograd/model.mojo b/autograd/model.mojo
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
-@@ -10,6 +10,7 @@
+@@ -10,6 +10,7 @@ the tape's fixed blocked folds), so the bits are the same on Apple, NVIDIA
  and AMD. Host loops run over layers, batches and epochs only.
  """
  from std.memory import bitcast, unsafe_memcpy
@@ -9,7 +9,10 @@ diff --git a/autograd/model.mojo b/autograd/model.mojo
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -4285,6 +4286,9 @@
+@@ -4263,10 +4264,13 @@ def _model_fit_state[
+                                 ls.p0 = dstep + jb
+                                 ls.f0 = ftz(identical_div(Float32(1), Float32(B)))
+                                 ex.launch[OP_SCALE](ls, 1)
                      if not stepped_plan:
 +                        var loss_at = dstep + jb
 +                        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-resident): every batch's loss into word 0, GPU bindings only
@@ -20,3 +23,4 @@ diff --git a/autograd/model.mojo b/autograd/model.mojo
                                                          rules_scratch)
                      # (lane driver-gaps: the shard waves folded each shard's tied head already)
                      if has_blocks and not stepped_plan:
+                         # p090n-blocks: a tied table's gradient += its head's, before it is returned or read

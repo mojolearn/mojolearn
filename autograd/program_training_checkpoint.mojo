@@ -387,7 +387,10 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
     var float_at = 0
     var version = r.take(ck.ext_ints, what)
     if version != _PT_VERSION and version != _PT_VERSION_NO_ARRAY:
-        raise Error(what + ": unknown version")
+        # audit-driver (2026-12-08): the versions in words, as the distributed record's refusal names them
+        raise Error(what + ": unknown version " + String(version) + " (this Mojolearn reads training checkpoint "
+                    + "versions " + String(_PT_VERSION_NO_ARRAY) + " and " + String(_PT_VERSION)
+                    + "; load it with the Mojolearn that wrote it)")
     var count = r.take(ck.ext_ints, what)
     if count < 1 or ck.j_count() != count:
         raise Error(what + ": wrong parameter table length")

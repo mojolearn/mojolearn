@@ -3383,8 +3383,10 @@ def _conv_args(mut a: WArgs, c: _Conv, Cs: Int, Hs: Int, Ws: Int, Cd: Int, Hd: I
     a.i7 = wmode | (2 if acc else 0)
 
 
+# (hand-numbers, 2026-12-08: named `_PoolShape`, not `_Pool`, the process slot struct of x_decomp/resident.mojo; a
+# reader of slot layouts keys structs by name, and this pooling layer's shape is no slot.)
 @fieldwise_init
-struct _Pool(ImplicitlyCopyable, Movable):
+struct _PoolShape(ImplicitlyCopyable, Movable):
     var H: Int
     var W: Int
     var OH: Int
@@ -3398,7 +3400,7 @@ struct _Pool(ImplicitlyCopyable, Movable):
     var mode: Int
 
 
-def _pool(spec: ModelSpec, i: Int) -> _Pool:
+def _pool(spec: ModelSpec, i: Int) -> _PoolShape:
     var k = spec.kinds[i]
     var si = spec.in_shape[i]
     var so = spec.out_shape[i]
@@ -3408,15 +3410,15 @@ def _pool(spec: ModelSpec, i: Int) -> _Pool:
     var OH = so.d[1] if two else 1
     var OW = so.d[2] if two else so.d[1]
     if k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D:
-        return _Pool(H, W, OH, OW, 1, 1, 1, 1, 0, 0, 2)
+        return _PoolShape(H, W, OH, OW, 1, 1, 1, 1, 0, 0, 2)
     var mode = 0 if (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D) else 1
     var ks = _xa(spec, i, 0)
     var st = _xa(spec, i, 1)
     var pd = 0 if two else _xa(spec, i, 2)
-    return _Pool(H, W, OH, OW, ks if two else 1, ks, st if two else 1, st, 0, pd, mode)
+    return _PoolShape(H, W, OH, OW, ks if two else 1, ks, st if two else 1, st, 0, pd, mode)
 
 
-def _pool_args(mut a: WArgs, p: _Pool):
+def _pool_args(mut a: WArgs, p: _PoolShape):
     a.i1 = p.H | (p.W << 32)
     a.i2 = p.OH | (p.OW << 32)
     a.i3 = p.KH | (p.KW << 16) | (p.SH << 32) | (p.SW << 48)

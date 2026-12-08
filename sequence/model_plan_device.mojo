@@ -17,7 +17,8 @@ from sequence.exec_device import DeviceExec
 from sequence.x_sequence_impl import device_executors
 from sequence.label_cast_device import device_unique_inverse_cast
 from sequence.model_train_session_device import (
-    StepPlanPtr, step_plan_make, step_plan_free, model_train_session_plan, model_train_session_attach,
+    StepPlanPtr, step_plan_make, step_plan_free, model_train_session_plan_take, model_train_session_plan_release,
+    model_train_session_attach,
     model_train_session_resolve, model_train_session_unpin, TRAIN_SESSION_HANDLED,
 )
 
@@ -51,10 +52,12 @@ def _plan_step_session(op: Int, mut request: NativeModelRequest) raises -> Int:
     plan serves when it names the same devices and shards (nothing placed, no executor opened); otherwise a new plan
     (one executor a device) is made, attached to the session after it resolves, and the old one freed. The result
     word is the session dispatch's: 1 when the session holds the training state after the call."""
-    var address = model_train_session_plan(request.session_owner)
+    # audit-driver (2026-12-08): the session's plan is TAKEN under the store's lock (busy until this step is done), so
+    # no other call steps with it, settles, drops or replaces it meanwhile (before: its address was read, the lock
+    # let go, and a second thread, a plan of other devices or a stale-session free could free or share it in use)
+    var address = model_train_session_plan_take(request)
     var made = False
-    if address == 0 or not StepPlanPtr(unsafe_from_address=address)[].serves(request.plan_devices,
-                                                                              request.plan_shards):
+    if address == 0:
         address = step_plan_make(device_executors(request.plan_devices), request.plan_devices, request.plan_shards)
         made = True
     var hp = StepPlanPtr(unsafe_from_address=address)
@@ -63,32 +66,39 @@ def _plan_step_session(op: Int, mut request: NativeModelRequest) raises -> Int:
     try:
         held = model_train_session_resolve(ex0[], request)
     except error:
-        if made:
-            step_plan_free(address)
+        _plan_done(address, made, not made)
         raise error^
     if held == TRAIN_SESSION_HANDLED:
-        if made:
-            step_plan_free(address)
+        _plan_done(address, made, not made)
         return 0
-    var attached = False
+    var attached = not made  # a taken plan is the session's already
     var plan = FitPlan(request.plan_shards, 0, 0)
+    # audit-driver: the plan's replica addresses (made once with it) are lent to this step's FitPlan by a swap and
+    # given back on every path (was a List built every step)
+    swap(plan.replicas, hp[].replicas)
     try:
-        if held > 0:
+        if made and held > 0:
             attached = model_train_session_attach(request.session_owner, address)
-        for k in range(1, len(hp[].execs)):  # driver-loop: over the replica devices (their executors' addresses)
-            plan.replicas.append(Int(hp[].execs.unsafe_ptr() + k))
         if attached:
             plan.held = Int(UnsafePointer(to=hp[].set))
         request.plan = Int(UnsafePointer(to=plan))
         _ = model_request_execute(ex0[], op, request)
     except error:
+        swap(plan.replicas, hp[].replicas)
         model_train_session_unpin(held)
-        if made and not attached:
-            step_plan_free(address)
+        _plan_done(address, made, attached)
         raise error^
+    swap(plan.replicas, hp[].replicas)
     model_train_session_unpin(held)
-    _ = len(plan.replicas)
-    if made and not attached:
-        # no session kept the plan (a full store): its state was the call's own, freed by the step's end
-        step_plan_free(address)
+    _plan_done(address, made, attached)
     return 1 if held > 0 else 0
+
+
+def _plan_done(address: Int, made: Bool, attached: Bool) raises:
+    """audit-driver: the step is done with its plan. The session's (attached or taken) is released, kept placed for
+    the next step; a plan no session kept (a full store, another call's plan in the session) was the call's own and is
+    freed (its state freed by the step's end)."""
+    if attached:
+        model_train_session_plan_release(address)
+    elif made:
+        step_plan_free(address)

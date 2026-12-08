@@ -1180,10 +1180,8 @@ checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_ste
 # plan; Sequential.fit(source=, devices=). Caught by sequential_plan_check case 4 (the planned source fit against the
 # planned array fit on words whose folds round). Verify lane distributed.sequential_source would also move.
 checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_source_plan_ignored.patch
-# driver-gaps-kinds-admitted: autograd/model.mojo _planned_layers_admit lets a transformer_block through (its fused
-# attention's process-wide forward-scan record would be written by two ranks at once); Sequential.fit / train_step
-# (devices=) on a transformer_block. Caught by sequential_plan_check case 5.
-checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_kinds_admitted.patch
+# (driver-gaps-kinds-admitted removed by audit-driver, 2026-12-08, with the refusal it broke: the fused block kinds
+# train with devices=, their kernels' stores one entry a device context placed per rank.)
 # driver-gaps-array-position-lost: autograd/program_runtime.mojo a Program fit resumed from a checkpoint taken inside an
 # epoch restarts the epoch at batch 0 (THE ARRAY POSITION ignored); Program.fit(arrays, checkpoint_every=) then
 # Session.load_training and fit. Caught by program_periodic_check case 1.
