@@ -181,12 +181,16 @@ def h5_int_at(data: List[UInt8], at: Int, size: Int, big: Bool, signed: Bool) ->
 
 
 struct H5Space(Copyable, Movable):
+    """A dataspace: `kind` (H5S_*; -1 none), `dims`, and `maxdims` (the maximum dimensions when the message holds
+    them, an unlimited one as -1; else equal to `dims`)."""
     var kind: Int
     var dims: List[Int]
+    var maxdims: List[Int]
 
     def __init__(out self):
         self.kind = -1
         self.dims = List[Int]()
+        self.maxdims = List[Int]()
 
     def count(self) -> Int:
         if self.kind == H5S_NULL:
@@ -213,9 +217,21 @@ def h5_parse_space(f: H5File, at: Int, where: String) raises -> H5Space:
             raise f.bad("a dataspace of an unknown type", at)
     else:
         raise f.refuse("dataspace message version " + String(version), where, at)
+    var flags = f.u8(at + 2)
     f.need(p, rank * f.sl, "a dataspace's dimensions")
     for k in range(rank):  # small-loop(the dataspace's axes)
         s.dims.append(f.length(p + k * f.sl))
+    p += rank * f.sl
+    if (flags & 1) != 0:
+        f.need(p, rank * f.sl, "a dataspace's maximum dimensions")
+        for k in range(rank):  # small-loop(the dataspace's axes)
+            var undefined = True
+            for b in range(f.sl):  # small-loop(one length's bytes)
+                if f.data[p + k * f.sl + b] != 255:
+                    undefined = False
+            s.maxdims.append(-1 if undefined else f.le(p + k * f.sl, f.sl))
+    else:
+        s.maxdims = s.dims.copy()
     return s^
 
 
