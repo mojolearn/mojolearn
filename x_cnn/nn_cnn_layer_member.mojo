@@ -1482,11 +1482,48 @@ def _array_view(slot: _SlotP, index: Int) raises -> MemberMatrix:
 #: leftovers3 (nn-cnn2): Conv2d / Conv1d's n_features_in_, read BY NAME only (outside the walk): Python sets it at the
 #: layer's first forward / fit, so before it the attribute does not exist (AttributeError), never -1
 comptime NN_CNN_B_N_FEATURES_IN = 40
+#: lane parity-large-c (G18, Andrew 2026-12-08: restore origin/main's normalized config attributes): Conv2d / Conv1d
+#: and the four pools' kernel_size, stride, dilation and padding as the PAIRS the old doors set at construction
+#: (origin/main bindings/xcnn_conv_native_door.mojo:191-203 `_size_pair`: an int n is (n, n), a 1-D layer's (1, n);
+#: padding (pads top, left) unless given as text; bindings/xcnn_pool_native_door.mojo:457-484 `_pool_pair`: a 1-D
+#: pool's (1, n), its padding (0, n)), read BY NAME only (outside the save walk). The core normalized them once at
+#: construction (x_cnn/nn_cnn_admit.mojo); each read answers two float64 words of the state, no other work.
+comptime NN_CNN_B_KERNEL_SIZE = 41
+comptime NN_CNN_B_STRIDE = 42
+comptime NN_CNN_B_DILATION = 43
+comptime NN_CNN_B_PADDING = 44
+
+
+def _config_pair(slot: _SlotP, which: Int) raises -> MemberMatrix:
+    """Config pair `which` (0 kernel_size, 1 stride, 2 dilation, 3 padding) of a convolution or a pool as a 1 x 2
+    float64 view of `slot[].scalars` (refreshed here; kept for the view's life, as an export of SCALARS keeps it). Once
+    per attribute read."""
+    var kind = slot[].kind
+    var names: List[String] = ["kernel_size", "stride", "dilation", "padding"]
+    if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
+        if which == 3:
+            ref c = slot[].conv
+            slot[].scalars = [Float64(c.pads[0]), Float64(c.pads[2])]  # (top, left): the old door's tuple
+            return MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+        slot[].scalars = _scalars(slot)
+        var at = 2 if which == 0 else (4 if which == 1 else 10)  # kh kw | sh sw | dh dw (module note)
+        return MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + at * 8, 1, 2, MEMBER_F64)
+    if kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
+        slot[].scalars = _scalars(slot)
+        var at = 0 if which == 0 else (2 if which == 1 else (6 if which == 2 else 4))  # kh kw | sh sw | dh dw | ph pw
+        return MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + at * 8, 1, 2, MEMBER_F64)
+    raise Error("AttributeError: '" + nn_cnn_class_name(kind) + "' object has no attribute '" + names[which] + "'")
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     var count = _block_count(slot)
+    if (block >= MEMBER_BLOCK_FAMILY + NN_CNN_B_KERNEL_SIZE and block <= MEMBER_BLOCK_FAMILY + NN_CNN_B_PADDING
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+        call[].dst = _config_pair(slot, block - MEMBER_BLOCK_FAMILY - NN_CNN_B_KERNEL_SIZE)
+        call[].block = block
+        call[].out_cols = count
+        return
     if block == MEMBER_BLOCK_FAMILY + NN_CNN_B_N_FEATURES_IN and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         var kind = slot[].kind
         if (kind != NN_CNN_CONV2D and kind != NN_CNN_CONV1D) or slot[].conv.n_features_in < 0:
