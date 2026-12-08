@@ -109,8 +109,8 @@
         {"name": "propensity_", "block": "FAMILY", "shape": "[n]", "dtype": "F64", "doc": "Clipped propensity scores used."},
         {"name": "weights_", "block": "FAMILY+1", "shape": "[n]", "dtype": "F64", "doc": "Weight of each row (0 for trimmed rows)."},
         {"name": "kept_", "block": "FAMILY+2", "shape": "[n]", "dtype": "U8", "doc": "1 for rows kept by the trimming rule."},
-        {"name": "conf_int_", "block": "FAMILY+3", "shape": "[2]", "dtype": "F64", "doc": "Normal confidence interval at level 1 - alpha."},
-        {"name": "trim_bounds_", "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "doc": "The trimming band applied ((0, 1) without trimming)."}
+        {"name": "conf_int_", "container": "tuple", "item_types": ["float"], "block": "FAMILY+3", "shape": "[2]", "dtype": "F64", "doc": "Normal confidence interval at level 1 - alpha."},
+        {"name": "trim_bounds_", "container": "tuple", "item_types": ["float"], "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "doc": "The trimming band applied ((0, 1) without trimming)."}
       ]
     },
     {
@@ -207,7 +207,7 @@
         {"name": "mu1_", "block": "FAMILY+2", "shape": "[n]", "dtype": "F64", "doc": "Out-of-fold treated outcome predictions."},
         {"name": "pseudo_outcome_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F64", "doc": "The doubly robust pseudo-outcome of each row."},
         {"name": "folds_", "block": "FAMILY+4", "shape": "[n]", "dtype": "I64", "doc": "Fold of each row."},
-        {"name": "coef_", "block": "FAMILY+5", "shape": "[d]", "dtype": "F32", "doc": "Coefficients of the final CATE model (empty when fitted without X)."}
+        {"name": "coef_", "none_when_empty": true, "block": "FAMILY+5", "shape": "[d]", "dtype": "F32", "doc": "Coefficients of the final CATE model (empty when fitted without X)."}
       ]
     },
     {

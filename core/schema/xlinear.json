@@ -236,7 +236,7 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of path steps run."},
         {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The last maximum correlation of the path."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "active_", "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features, in the order the path took them."}
+        {"name": "active_", "container": "list", "item_types": ["int"], "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features, in the order the path took them."}
       ]
     },
     {
@@ -271,7 +271,7 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of path steps run."},
         {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The last maximum correlation of the path."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "active_", "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features, in the order the path took them."}
+        {"name": "active_", "container": "list", "item_types": ["int"], "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features, in the order the path took them."}
       ]
     },
     {
@@ -491,7 +491,7 @@
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "scores_", "block": "FAMILY+6", "shape": "[f,m]", "dtype": "F32", "doc": "The held-out accuracy of each fold and C (one table every class label shares)."},
-        {"name": "Cs_", "new_words": {"from": 7, "count_at": 6}, "shape": "[m]", "dtype": "F64", "doc": "The grid of C values searched."}
+        {"name": "Cs_", "container": "list", "item_types": ["float"], "new_words": {"from": 7, "count_at": 6}, "shape": "[m]", "dtype": "F64", "doc": "The grid of C values searched."}
       ]
     },
     {

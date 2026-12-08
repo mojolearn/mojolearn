@@ -140,7 +140,7 @@
         {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Level used by the last fit."},
         {"name": "n_samples_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects in the fit."},
         {"name": "label_", "block": "FAMILY+8", "text_block": true, "shape": "scalar", "dtype": "text", "note": "survival/survival_member.mojo SURV_KM_B_LABEL (UTF-8, NUL-ended; audit-p3-n-surv SN-TEXT): the `label` given to fit or the constructor, else 'KM_estimate'", "doc": "Name of the estimate."},
-        {"name": "ci_labels_", "block": "FAMILY+9", "text_block": true, "shape": "[c]", "dtype": "text", "note": "survival/survival_member.mojo SURV_KM_B_CI_LABELS (audit-p3-n-surv SN-TEXT): the two names given to fit; no value (0 x 0): None", "doc": "The ci_labels passed to fit."}
+        {"name": "ci_labels_", "container": "tuple", "block": "FAMILY+9", "text_block": true, "shape": "[c]", "dtype": "text", "note": "survival/survival_member.mojo SURV_KM_B_CI_LABELS (audit-p3-n-surv SN-TEXT): the two names given to fit; no value (0 x 0): None", "doc": "The ci_labels passed to fit."}
       ]
     },
     {

@@ -61,7 +61,7 @@
          "outputs": [{"name": "none", "kind": "none"}]}
       ],
       "attributes": [
-        {"name": "expected_value", "block": "FAMILY", "shape": "[k]", "dtype": "F32", "doc": "The base value the SHAP values add up from, one per output."},
+        {"name": "expected_value", "scalar_when_one": true, "block": "FAMILY", "shape": "[k]", "dtype": "F32", "doc": "The base value the SHAP values add up from, one per output."},
         {"name": "n_outputs_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of model outputs explained."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features."}
       ],
@@ -105,7 +105,7 @@
          "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F64", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float64."}]}
       ],
       "attributes": [
-        {"name": "expected_value", "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The mean model output over data, through link, one per output."},
+        {"name": "expected_value", "scalar_when_one": true, "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The mean model output over data, through link, one per output."},
         {"name": "n_outputs_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of model outputs explained."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features in data."}
       ],
@@ -144,7 +144,7 @@
          "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F64", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float64."}]}
       ],
       "attributes": [
-        {"name": "expected_value", "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The mean model output over data, one per output."},
+        {"name": "expected_value", "scalar_when_one": true, "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The mean model output over data, one per output."},
         {"name": "n_outputs_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of model outputs explained."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features in data."}
       ],

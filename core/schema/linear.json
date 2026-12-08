@@ -297,6 +297,7 @@
       "attributes": [
         {
           "name": "coef_",
+          "rank_by_y": true,
           "block": "COEF",
           "shape": "[t,d]",
           "dtype": "F32",
@@ -304,6 +305,7 @@
         },
         {
           "name": "intercept_",
+          "rank_by_y": true,
           "block": "SCALARS",
           "lead": 0,
           "shape": "[t]",

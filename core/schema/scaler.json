@@ -214,6 +214,7 @@
         },
         {
           "name": "var_",
+          "none_unless_word": {"at": 2, "in": [1]},
           "block": "FAMILY",
           "row": 1,
           "shape": "[d]",
@@ -222,6 +223,7 @@
         },
         {
           "name": "scale_",
+          "none_unless_word": {"at": 2, "in": [1]},
           "block": "FAMILY",
           "row": 2,
           "shape": "[d]",
@@ -453,7 +455,7 @@
           "doc": "Per-feature offset."
         },
         {"name": "clip_", "block": "FAMILY+3", "at": 1, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "The `clip` setting captured by the fit."},
-        {"name": "feature_range_", "block": "FAMILY+5", "shape": "[2]", "dtype": "F64", "doc": "`feature_range` as rounded to float32."},
+        {"name": "feature_range_", "container": "tuple", "item_types": ["float"], "block": "FAMILY+5", "shape": "[2]", "dtype": "F64", "doc": "`feature_range` as rounded to float32."},
         {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
     },

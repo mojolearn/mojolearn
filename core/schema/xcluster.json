@@ -1255,7 +1255,7 @@
         {"name": "embedding_", "block": "FAMILY+50", "shape": "[n,d]", "dtype": "F32", "doc": "The batch-corrected embedding."},
         {"name": "R_", "block": "FAMILY+51", "shape": "[n,k]", "dtype": "F32", "doc": "Soft cluster assignment of each cell (rows sum to one)."},
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Unit-norm cluster centroids of the last round."},
-        {"name": "objective_", "block": "FAMILY+52", "shape": "[m]", "dtype": "F64", "note": "a Python list of floats there; a float64 vector here", "doc": "Objective after the initialization and after each round."},
+        {"name": "objective_", "container": "list", "item_types": ["float"], "block": "FAMILY+52", "shape": "[m]", "dtype": "F64", "note": "a Python list of floats there; a float64 vector here", "doc": "Objective after the initialization and after each round."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of rounds run."},
         {"name": "converged_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "Whether the objective converged before max_iter_harmony rounds."},
         {"name": "n_clusters_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters used."},
@@ -1300,9 +1300,9 @@
       ],
       "attributes": [
         {"name": "codes_", "block": "FAMILY", "shape": "[m,d]", "dtype": "F32", "doc": "The trained codes."},
-        {"name": "cluster_labels_", "block": "FAMILY+53", "when_word": {"at": 14, "in": [1]}, "shape": "[n]", "dtype": "I32", "positions": true, "doc": "Index of each training row's nearest code."},
-        {"name": "labels_", "block": "FAMILY+1", "when_word": {"at": 14, "in": [1]}, "shape": "[n]", "dtype": "I32", "doc": "The same as cluster_labels_."},
-        {"name": "distances_", "block": "FAMILY+54", "when_word": {"at": 14, "in": [1]}, "shape": "[n]", "dtype": "F32", "doc": "Distance of each training row to its code, by distf."},
+        {"name": "cluster_labels_", "block": "FAMILY+53", "none_unless_word": {"at": 14, "in": [1]}, "shape": "[n]", "dtype": "I32", "positions": true, "doc": "Index of each training row's nearest code."},
+        {"name": "labels_", "block": "FAMILY+1", "none_unless_word": {"at": 14, "in": [1]}, "shape": "[n]", "dtype": "I32", "doc": "The same as cluster_labels_."},
+        {"name": "distances_", "block": "FAMILY+54", "none_unless_word": {"at": 14, "in": [1]}, "shape": "[n]", "dtype": "F32", "doc": "Distance of each training row to its code, by distf."},
         {"name": "radius_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Start radius used."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]

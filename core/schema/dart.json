@@ -48,7 +48,7 @@
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
         {"name": "init_score_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Starting score."},
-        {"name": "tree_weights_", "block": "FAMILY+8", "shape": "[r]", "dtype": "F64", "doc": "Final weight of each tree after DART normalization."}
+        {"name": "tree_weights_", "container": "list", "item_types": ["float"], "block": "FAMILY+8", "shape": "[r]", "dtype": "F64", "doc": "Final weight of each tree after DART normalization."}
       ]
     },
     {
@@ -98,8 +98,8 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
         {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels seen in `fit`."},
-        {"name": "init_score_", "block": "SCALARS", "stride": [4, 1], "shape": "[k]", "dtype": "F64", "note": "lane M-TREES: the K starting scores of SCALARS [features, K, kind, classes, starts (K)] (gbdt/dart_member.mojo module note; bindings/trees_public_dart_door.mojo:186 sets `inits[0] if K == 1 else inits`): the C form is always the vector of K (one value for two classes), the Python door's float for K == 1 being its first element.", "doc": "Starting score per boosted output (one value for two classes)."},
-        {"name": "tree_weights_", "block": "FAMILY+8", "shape": "[r]", "dtype": "F64", "doc": "Final weight of each tree after DART normalization."}
+        {"name": "init_score_", "scalar_when_one": true, "block": "SCALARS", "stride": [4, 1], "shape": "[k]", "dtype": "F64", "note": "lane M-TREES: the K starting scores of SCALARS [features, K, kind, classes, starts (K)] (gbdt/dart_member.mojo module note; bindings/trees_public_dart_door.mojo:186 sets `inits[0] if K == 1 else inits`): the C form is always the vector of K (one value for two classes), the Python door's float for K == 1 being its first element.", "doc": "Starting score per boosted output (one value for two classes)."},
+        {"name": "tree_weights_", "container": "list", "item_types": ["float"], "block": "FAMILY+8", "shape": "[r]", "dtype": "F64", "doc": "Final weight of each tree after DART normalization."}
       ]
     }
   ],

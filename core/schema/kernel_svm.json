@@ -202,8 +202,8 @@
         {"name": "dual_coef_", "block": "FAMILY+2", "shape": "[c,s]", "dtype": "F32", "doc": "Dual coefficients, in scikit-learn's layout."},
         {"name": "intercept_", "block": "INTERCEPT", "row": 0, "shape": "[m]", "dtype": "F32", "doc": "Intercepts of the decision functions."},
         {"name": "coef_", "block": "COEF", "shape": "[m,d]", "dtype": "F32", "doc": "Primal weights, only for kernel='linear'."},
-        {"name": "n_support_", "block": "FAMILY+3", "row": 0, "shape": "[k]", "dtype": "I32", "doc": "Number of support vectors per class."},
-        {"name": "n_iter_", "block": "FAMILY+4", "row": 0, "shape": "[m]", "dtype": "I32", "doc": "Inner SMO iterations per class pair."},
+        {"name": "n_support_", "scalar_when_one": true, "block": "FAMILY+3", "row": 0, "shape": "[k]", "dtype": "I32", "doc": "Number of support vectors per class."},
+        {"name": "n_iter_", "scalar_when_one": true, "block": "FAMILY+4", "row": 0, "shape": "[m]", "dtype": "I32", "doc": "Inner SMO iterations per class pair."},
         {"name": "probA_", "block": "FAMILY+6", "stride": [0, 2], "shape": "[m]", "dtype": "F64", "doc": "Platt sigmoid slope per class pair, when probability=True."},
         {"name": "probB_", "block": "FAMILY+6", "stride": [1, 2], "shape": "[m]", "dtype": "F64", "doc": "Platt sigmoid offset per class pair, when probability=True."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}

@@ -151,7 +151,7 @@
         {"name": "log_marginal_likelihood_value_", "block": "SCALARS", "at": 7, "shape": "scalar", "dtype": "F64", "doc": "Log marginal likelihood of the fitted kernel."},
         {"name": "info_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "LAPACK's Cholesky code; 0 means L_ is a valid factor."},
         {"name": "nb_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The Cholesky panel width used."},
-        {"name": "optimizer_runs_", "block": "FAMILY+8", "shape": "[r,4]", "dtype": "F64", "doc": "One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run."},
+        {"name": "optimizer_runs_", "container": "tuple", "container_rows": true, "item_types": ["int", "int", "int", "float"], "block": "FAMILY+8", "shape": "[r,4]", "dtype": "F64", "doc": "One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},
         {"name": "clamped_", "block": "FAMILY+14", "row": 0, "shape": "[q]", "dtype": "I32", "note": "lane M-GP: the last predict_std call's clamp flags, kept by the member (`_query`); before one, Python's AttributeError", "doc": "Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero."},
         {"name": "n_clamped_", "block": "FAMILY+15", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "note": "lane M-GP: the count beside clamped_", "doc": "Set by predict(X, return_std=True): how many variances were clamped to zero."},
@@ -283,11 +283,11 @@
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels, in sorted order."},
+        {"name": "classes_", "container": "list", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels, in sorted order."},
         {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
         {"name": "X_train_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training inputs."},
         {"name": "log_marginal_likelihood_value_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "note": "lane M-GP: the member writes it at SCALARS word 6 (gaussian_process/gp_member.mojo `_gpc_lml_value`: the binary fit's value, else core/gp_native_fit_summary.mojo GPCFitSummary.likelihood over the one-vs-rest fits, the body the Python door publishes)", "doc": "The binary fit's log marginal likelihood, or the mean over the binary fits past two classes."},
-        {"name": "n_iter_", "block": "FAMILY+11", "column": 1, "as": "I64", "shape": "[m]", "dtype": "F64", "doc": "Newton iterations run: one per binary fit."},
+        {"name": "n_iter_", "scalar_when_one": true, "block": "FAMILY+11", "column": 1, "as": "I64", "shape": "[m]", "dtype": "F64", "doc": "Newton iterations run: one per binary fit."},
         {"name": "nb_", "block": "FAMILY+23", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "note": "leftovers2 (audit-lack W-B): an estimators_ item's nb_, as Python's _BinaryLaplace.nb_ (gaussian_process/gp_member.mojo _B_NB_ITEM: the item's fit's panel width); a GaussianProcessClassifier made by the caller refuses it in Python's AttributeError words", "doc": "The Cholesky panel width of a binary Laplace fit (an estimators_ item)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},
         {"name": "y_train_", "block": "FAMILY+16", "row": 0, "shape": "[n]", "dtype": "F32", "note": "lane M-GP: the binary model's 0 / 1 targets; past two classes Python has no such attribute and the member refuses it in Python's AttributeError words", "doc": "The binary model's training targets (0 / 1), two classes only."},

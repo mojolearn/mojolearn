@@ -570,6 +570,7 @@
         },
         {
           "name": "classes_",
+          "container": "list",
           "labels": true,
           "shape": "[c]",
           "dtype": "labels",
