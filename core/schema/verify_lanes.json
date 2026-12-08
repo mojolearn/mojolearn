@@ -378,6 +378,38 @@
        {"on": "$body", "method": "while_loop", "tamper": true, "values": [{"key": "condition", "ref": "$cond"}, {"key": "max_iterations", "kind": "int", "integer": 5}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "digest": true}
      ]},
 
+    {"lane": "graph.executed_control_vjp_while", "profile": "graph", "old_case": "executed_control_vjp (the while loop)",
+     "note": "vjp_while of the body x * w under the condition x < 8 from x = 1.5 with w = 2 (at most 5 iterations: 1.5, 3, 6, 12, three iterations), the seed 0.5 on the output, w a parameter: the answer's first field is the output 12 (the oracle; the old scalar-double oracle's loop), the RESULT's gradients d(0.5 x)/dx0 = 0.5 w^3 and d/dw = 0.5 * 3 x0 w^2 are digested with it. Tamper: the run's input x (doubled exactly each step, so its moved word stays visible).",
+     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "expect": {"values": [12.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
+       {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$m"},
+       {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$m"}], "as": "$body"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 8.0}], "as": "$eight"},
+       {"method": "less", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$eight"}], "as": "$lt"},
+       {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$lt"}], "as": "$cond"},
+       {"on": "$body", "method": "vjp_while", "tamper": true, "values": [{"key": "condition", "ref": "$cond"}, {"key": "max_iterations", "kind": "int", "integer": 5}, {"key": "parameters", "ref": "$w"}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [1.5]}, {"key": "seeds", "dtype": "F32", "shape": [1, 1], "data": [0.5]}], "digest": true}
+     ]},
+
+    {"lane": "graph.executed_control_vjp_if", "profile": "graph", "old_case": "executed_control_vjp (the conditional)",
+     "note": "vjp_if: the condition x > 0 selects the body x * w (w = 2) over the other branch x * x, at x = 1.5 with the seed 0.5 and w a parameter: the answer's first field is the output 3 (the oracle); the gradients 0.5 w and 0.5 x are digested with it. Tamper: the input x.",
+     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "expect": {"values": [3.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
+       {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$m"},
+       {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$m"}], "as": "$body"},
+       {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$x"}], "as": "$sq"},
+       {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$sq"}], "as": "$other"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$zero"},
+       {"method": "greater", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$zero"}], "as": "$gt"},
+       {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$gt"}], "as": "$cond"},
+       {"on": "$body", "method": "vjp_if", "tamper": true, "values": [{"key": "condition", "ref": "$cond"}, {"key": "otherwise", "ref": "$other"}, {"key": "parameters", "ref": "$w"}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [1.5]}, {"key": "seeds", "dtype": "F32", "shape": [1, 1], "data": [0.5]}], "digest": true}
+     ]},
+
     {"lane": "graph.duplicates_eager", "profile": "graph", "old_case": "exact_duplicate_elimination (the eager run)",
      "note": "relu(x) + relu(x) captured and run as captured: 2 relu(a) (the oracle). Tamper: the run's first input word (a positive one).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
