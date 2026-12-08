@@ -1171,7 +1171,7 @@ def build_parser():
     p.add_argument("--ours-cpu", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--host-digest", action="store_true",
                    help="same-bits check only: run `ours` alone on the host column "
-                        "(MOJOLEARN_VENDOR=cpu set before start) and print FSPEED-DIGEST "
+                        "(MOJOLEARN_LIB_NAME=mojolearn_core set before start) and print FSPEED-DIGEST "
                         "hash lines with no time. Our CPU is never raced or timed")
     p.add_argument("--mem", action="store_true",
                    help="print FSPEED-MEM: each arm's peak host memory per round (and the "
@@ -1216,7 +1216,20 @@ def save_scored_forests(directory, retained, live_names):
     """Export final scored models and the exact prediction bytes already scored."""
     from pathlib import Path
     import hashlib
-    from identical_forest_state_fixture import arrays_hash
+    import json as _json
+
+    def arrays_hash(arrays):
+        # The keyed sha256 of tools/identical_forest_state_fixture.py (deleted 2026-12-08 with the old package's
+        # forest state fixtures), kept here so this export needs no deleted helper.
+        digest = hashlib.sha256()
+        for key in sorted(arrays):
+            a = np.ascontiguousarray(arrays[key])
+            if a.dtype.hasobject:
+                raise ValueError("object state: " + key)
+            for part in (_json.dumps([key, a.dtype.str, list(a.shape)]).encode(), a.tobytes()):
+                digest.update(len(part).to_bytes(8, "little"))
+                digest.update(part)
+        return digest.hexdigest()
     # GAP (lane old-python-tools, 2026-12-08): this export reads the old package's forest export (an .npz with
     # offsets/colid/quesval/left_child/leaves/meta) and its private native config `_cfg`. The adapter's `save`
     # writes the core's model file and has no `_cfg`; refuse by name before writing anything.
