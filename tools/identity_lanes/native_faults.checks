@@ -1087,3 +1087,8 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_challenge_bu
 # verify_graph, verify_distributed_program, verify_partitioned_program. Caught by verify_commands_check test_oracle. C
 # smoke: capi/tests/smoke_verify.h (its lanes with an oracle would read REFUSED) once the generator writes the lanes
 checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.patch
+# ---- dist-optim (lane dist-optim, 2026-12-07: the optimizer gradient all-reduce, training/optimizer_all_reduce.mojo)
+# dist-optim-skip-last-replica: training/optimizer_all_reduce.mojo:68 (device kernel) and :169 (host column) fold every
+# replica but the last; SGD.step_all_reduce and every optimizer's step_all_reduce. Caught by optimizer_all_reduce_check
+# cases 0 (1.0 -> 1.125) and 2 (0.25 -> 0.0).
+checks/native_tests/optimizer_all_reduce_check.mojo	training/sabotage/dist_optim_skip_last_replica.patch
