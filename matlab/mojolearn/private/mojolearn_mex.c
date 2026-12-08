@@ -2310,7 +2310,7 @@ static void cmd_attribute(ML_ARGS) {
     int64_t want = ml_i64(prhs[5], "want");
     /* ABI 14 (lane adapters2, rows 7, 8, 9): the PRESENTED FORM is the core's (mojolearn_estimator_attribute_form: kind,
      * rank, extents, dtype in one call): NONE is [], a LIST a column cell of its items, an OPTIONAL one a column cell
-     * whose None items (the core's MOJOLEARN_NONE_NAN_BITS word) are [], every other kind read at the core's rank */
+     * whose None items (read as MOJOLEARN_DTYPE_NONE, by item) are [], every other kind read at the core's rank */
     int64_t form[6] = {0, 0, 0, 0, 0, 0};
     ML_CHECK("attribute_form", ml_estimator_attribute_form(est, state, attribute, form));
     int64_t kind = form[0], rank = form[1];
@@ -2319,7 +2319,8 @@ static void cmd_attribute(ML_ARGS) {
         plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
         return;
     }
-    if (kind == MOJOLEARN_PRESENT_LIST) {
+    if (kind == MOJOLEARN_PRESENT_LIST || kind == MOJOLEARN_PRESENT_OPTIONAL) {
+        /* (an OPTIONAL one by item too: an item the core reads as MOJOLEARN_DTYPE_NONE is [], ml_attribute_value) */
         int64_t items = -1;
         ML_CHECK("attribute_items", ml_estimator_attribute_items(est, state, attribute, &items));
         if (items < 0) items = 0;
@@ -2328,20 +2329,6 @@ static void cmd_attribute(ML_ARGS) {
             mxSetCell(plhs[0], (mwIndex)i, ml_attribute_value(est, state, attribute, i, rank > 2 ? 2 : rank,
                                                               extents, want));
         }
-        return;
-    }
-    if (kind == MOJOLEARN_PRESENT_OPTIONAL) {
-        mxArray *whole = ml_attribute_value(est, state, attribute, -1, 1, extents, MOJOLEARN_DTYPE_F64);
-        size_t n = mxGetNumberOfElements(whole);
-        const double *at = mxGetPr(whole);
-        plhs[0] = mxCreateCellMatrix((mwSize)n, 1);
-        for (size_t i = 0; i < n; i++) {  /* the core's None word to [], one test per item */
-            uint64_t bits;
-            memcpy(&bits, &at[i], sizeof bits);
-            mxSetCell(plhs[0], (mwIndex)i, bits == (uint64_t)MOJOLEARN_NONE_NAN_BITS ? mxCreateDoubleMatrix(0, 0, mxREAL)
-                                                                                        : ml_scalar(at[i]));
-        }
-        mxDestroyArray(whole);
         return;
     }
     plhs[0] = ml_attribute_value(est, state, attribute, -1, rank, extents, want);

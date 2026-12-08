@@ -119,6 +119,8 @@ from core.member_schema_types import (
 from core.result_store import ResultArray, result_copy, RESULT_DTYPE_TEXT
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.device_route import DEVICE_INSTALL
+# ABI 14 (lane adapters2): the presented form of an attribute (NOT_IN_CORE rows 8, 9)
+from core.member_present import member_present_attribute, PRESENT_NONE
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
 
@@ -1249,17 +1251,23 @@ struct Member(Movable):
             out.append(values[k])
         return out^
 
-    def attribute_sentinel(self, name: String, sentinel: Int) raises -> List[Optional[Int]]:
-        """lack-b2 W9 (attribute "none_sentinel"): the int values read, each equal to `sentinel` None (Python's None);
-        an empty read is an empty list (Python's None)."""
-        var values = self.attribute_as_f64(name)
-        var out = List[Optional[Int]](capacity=len(values))
-        for k in range(len(values)):  # driver-loop: over the attribute's entries (one copy out)
-            var v = Int(values[k])
-            if v == sentinel:
+    def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
+        """ABI 14 (NOT_IN_CORE rows 8, 9; lane adapters2): an int attribute whose items may be Python's None, in the
+        core's PRESENTED FORM (core/member_present.mojo `member_present_attribute`): PRESENT_NONE an empty list
+        (Python's None); PRESENT_OPTIONAL read by item, an item the core reads as None (no values) None. No sentinel
+        here: the core decides which items are None."""
+        ref e = self._schema(name)[]
+        var form = member_present_attribute(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        if form[0] == PRESENT_NONE:
+            return List[Optional[Int]]()
+        var n = self.attribute_items(name)
+        var out = List[Optional[Int]](capacity=n if n > 0 else 0)
+        for k in range(n):  # driver-loop: over the attribute's items (one read each)
+            var one = self.attribute_item_f64(name, k)
+            if len(one) == 0:
                 out.append(Optional[Int](None))
             else:
-                out.append(Optional[Int](v))
+                out.append(Optional[Int](Int(one[0])))
         return out^
 
     def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,

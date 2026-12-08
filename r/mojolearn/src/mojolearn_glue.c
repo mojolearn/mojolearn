@@ -1895,7 +1895,7 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
  * (mojolearn_estimator_attribute_items / _item), each as above. */
 /* ABI 14 (lane adapters2, rows 7, 8): the attribute's PRESENTED FORM is the core's (mojolearn_estimator_attribute_form:
  * kind, rank, extents, dtype in one call; no schema rank, no state-shape ask, no manifest "list" in R): a LIST is an R
- * list of its items; an OPTIONAL one an R list whose None items (the core's MOJOLEARN_NONE_NAN_BITS word) are NULL; NONE
+ * list of its items; an OPTIONAL one an R list whose None items (read as MOJOLEARN_DTYPE_NONE, by item) are NULL; NONE
  * is NULL; every other kind is read as before at the core's rank and extents. */
 SEXP ml_attribute(SEXP state, SEXP name) {
     ml_handle *h = ml_live(state);
@@ -1905,7 +1905,8 @@ SEXP ml_attribute(SEXP state, SEXP name) {
     int64_t kind = form[0], rank = form[1];
     int64_t extents[3] = {form[2], form[3], form[4]};
     if (kind == MOJOLEARN_PRESENT_NONE) return R_NilValue;
-    if (kind == MOJOLEARN_PRESENT_LIST) {
+    if (kind == MOJOLEARN_PRESENT_LIST || kind == MOJOLEARN_PRESENT_OPTIONAL) {
+        /* (an OPTIONAL one by item too: an item the core reads as MOJOLEARN_DTYPE_NONE is NULL, ml_attribute_value) */
         int64_t items = -1;
         ML_CHECK("attribute_items", mojolearn_estimator_attribute_items(h->estimator, h->state, attribute, &items));
         if (items < 0 || items > INT_MAX) Rf_error("mojolearn: attribute %s has %lld items", attribute, (long long)items);
@@ -1914,20 +1915,6 @@ SEXP ml_attribute(SEXP state, SEXP name) {
             SET_VECTOR_ELT(out, (R_xlen_t)i, ml_attribute_value(h, attribute, i, rank > 2 ? 2 : rank, extents));
         }
         UNPROTECT(1);
-        return out;
-    }
-    if (kind == MOJOLEARN_PRESENT_OPTIONAL) {
-        SEXP whole = PROTECT(ml_attribute_value(h, attribute, -1, 1, extents));
-        if (TYPEOF(whole) != REALSXP) Rf_error("mojolearn: the optional attribute %s is not numbers", attribute);
-        R_xlen_t n = XLENGTH(whole);
-        SEXP out = PROTECT(Rf_allocVector(VECSXP, n));
-        const double *at = REAL(whole);
-        for (R_xlen_t i = 0; i < n; i++) {  /* the core's None word to R's NULL, one test per item */
-            uint64_t bits;
-            memcpy(&bits, &at[i], sizeof bits);
-            if (bits != (uint64_t)MOJOLEARN_NONE_NAN_BITS) SET_VECTOR_ELT(out, i, Rf_ScalarReal(at[i]));
-        }
-        UNPROTECT(2);
         return out;
     }
     return ml_attribute_value(h, attribute, -1, rank, extents);

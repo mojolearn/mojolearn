@@ -649,12 +649,11 @@ def attribute_text(a):
                 "        var keys: List[String] = [%s]" % keys,
                 "        return self.member.attribute_dict(String(%s), keys)" % json.dumps(a["name"])]
     if answer == "none_sentinel":
-        # lane adapt2 (lack-b2 W9): an int read whose sentinel entries are None
+        # lane adapt2 (lack-b2 W9): an int read whose entries may be None; ABI 14 (lane adapters2): which entries are
+        # None is the core's presented form (Member.attribute_optional), no sentinel written here
         return ["    def %s(self) raises -> List[Optional[Int]]:" % a["name"],
-                '        """%s: an entry equal to %s is None (Python\'s None); an empty list is None."""' % (
-                    doc, a["none_sentinel"]),
-                "        return self.member.attribute_sentinel(String(%s), %d)" % (json.dumps(a["name"]),
-                                                                                  int(a["none_sentinel"]))]
+                '        """%s: an entry may be None (Python\'s None); an empty list is None."""' % doc,
+                "        return self.member.attribute_optional(String(%s))" % json.dumps(a["name"])]
     if a.get("none"):
         # ABI 11 (audit-p3-n-rand N-1): always Python's None: no read
         return ["    def %s(self) -> Optional[List[Float64]]:" % a["name"],
