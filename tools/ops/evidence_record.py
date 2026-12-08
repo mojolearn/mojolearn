@@ -10,7 +10,7 @@ What lives here, once:
   tools/ops/capi_build.sh writes), `open_library` (the Mojo runtime libraries first, as python_capi does) and
   `library_info` (file, SHA-256, and asked of the library itself: version, interface (ABI) version, schema hash,
   column);
-- the host probes: `cpu_model`, `arch` and `column` (the CPU column carries its architecture), `gpu_probe` (GPU models, count and driver of the column's vendor), `usable_cores`,
+- the host probes: `cpu_model`, `arch` and `column` (the CPU column carries its architecture), `gpu_probe` (GPU models, count and driver of the column's vendor), `usable_cores`, `memory_mb`,
   `workers` (the parallel plan's worker count: cores, capped by MOJOLEARN_TEST_WORKERS);
 - the STAMP every record carries: `stamp` (commit, dirty flag, library version, interface version, date, host, OS,
   CPU, GPU models and count, driver, device column);
@@ -238,6 +238,15 @@ def usable_cores():
         return len(os.sched_getaffinity(0))
     except AttributeError:
         return os.cpu_count() or 1
+
+
+def memory_mb():
+    """The host's physical memory in MB (None when the platform does not say): the budget a parallel plan's memory
+    per unit is held against."""
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // (1 << 20)
+    except (AttributeError, ValueError, OSError):
+        return None
 
 
 def workers(units):
