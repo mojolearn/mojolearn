@@ -20,7 +20,10 @@ Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut 
 construction. Serial by nature.
 """
 from std.memory import bitcast
-from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+)
 from training.optim_schema import SCHEMA_NONE_NAN_BITS
 from core.member_schema_text import schema_word_put, schema_hook_refuse
 from training.optimizer_schedule_plan import optimizer_schedule_config_kind
@@ -29,24 +32,73 @@ from training.optimizer_schedule_plan import optimizer_schedule_config_kind
 comptime _MEMBER_CONSTANT = 3
 
 
-def _entry(v: SchemaValue, key: String) -> Int:
-    for j in range(len(v.keys)):  # small-loop(the config's keys: six)
-        if v.keys[j] == key:
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE / TREE_DICT (restated: that module imports the host door, which reaches
+#: the schema table this hook is a leaf of)
+comptime _VALUE_TREE = 16
+comptime _TREE_DICT = 22
+
+
+def _entry(keys: List[String], key: String) -> Int:
+    for j in range(len(keys)):  # small-loop(the config's keys: six)
+        if keys[j] == key:
             return j
     return -1
+
+
+def _tree_config(v: SchemaValue, mut keys: List[String], mut numbers: List[Float64], mut texts: List[String]) -> Bool:
+    """Lane wiring-rows (parity-main G08 W4: `from_config(s.config())`): the dict config() answers in Python (text and
+    None values beside numbers) reaches the core as ONE TREE (Python's `_pack_dict`, every adapter's nested dict);
+    its entries laid out as the DICT form this hook reads (keys, numbers with None the NONE NaN, texts). False for a
+    TREE that is no flat dict of scalars (refused as before). Once per from_config, over its six entries."""
+    var n_nodes = len(v.exact) // 2
+    if n_nodes < 1 or (Int(v.exact[0]) & 255) != _TREE_DICT:
+        return False
+    var count = Int(v.exact[0]) >> 8
+    if 1 + 2 * count > n_nodes or len(v.numbers) < n_nodes or len(v.texts) < n_nodes:
+        return False
+    var none_nan = bitcast[DType.float64](SCHEMA_NONE_NAN_BITS)
+    for k in range(count):  # small-loop(the config's entries: six)
+        var key_at = 1 + 2 * k
+        var at = key_at + 1
+        if (Int(v.exact[2 * key_at]) & 255) != SCHEMA_VALUE_TEXT:
+            return False
+        var kind = Int(v.exact[2 * at]) & 255
+        keys.append(v.texts[key_at].copy())
+        if kind == SCHEMA_VALUE_INT:
+            numbers.append(Float64(v.exact[2 * at + 1]))
+            texts.append(String(""))
+        elif kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
+            numbers.append(v.numbers[at])
+            texts.append(String(""))
+        elif kind == SCHEMA_VALUE_NONE:
+            numbers.append(none_nan)
+            texts.append(String(""))
+        elif kind == SCHEMA_VALUE_TEXT:
+            numbers.append(none_nan)
+            texts.append(v.texts[at].copy())
+        else:
+            return False  # a nested value (one node per entry is the flat dict's layout)
+    return True
 
 
 def schedule_from_config_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                               validate: Bool) raises:
     ref v = finals[at]
-    if v.kind != SCHEMA_VALUE_DICT:
+    var keys = List[String]()
+    var numbers = List[Float64]()
+    var texts = List[String]()
+    if v.kind == SCHEMA_VALUE_DICT:
+        keys = v.keys.copy()
+        numbers = v.numbers.copy()
+        texts = v.texts.copy()
+    elif v.kind != _VALUE_TREE or not _tree_config(v, keys, numbers, texts):
         _ = schema_hook_refuse(validate, "TypeError: schedule configuration requires a native dictionary")
         return
-    var k = _entry(v, "kind")
+    var k = _entry(keys, "kind")
     if k < 0:
         _ = schema_hook_refuse(validate, "KeyError: 'kind'")
         return
-    var kind_text = v.texts[k].copy() if k < len(v.texts) else String("")
+    var kind_text = texts[k].copy() if k < len(texts) else String("")
     var kind = 0
     try:
         kind = optimizer_schedule_config_kind(kind_text)
@@ -56,18 +108,18 @@ def schedule_from_config_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVa
     var names: List[String] = ["peak_lr", "warmup_steps", "total_steps", "min_lr"]
     var found = List[Int]()
     for i in range(4):  # small-loop(the four settings, in the door's order)
-        var j = _entry(v, names[i])
+        var j = _entry(keys, names[i])
         if j < 0:
             _ = schema_hook_refuse(validate, "KeyError: '" + names[i] + "'")
             return
         found.append(j)
     schema_word_put(words, 0, Float64(_MEMBER_CONSTANT + kind))
-    schema_word_put(words, 1, v.numbers[found[0]])
-    schema_word_put(words, 2, v.numbers[found[1]])
-    var total = v.numbers[found[2]]
+    schema_word_put(words, 1, numbers[found[0]])
+    schema_word_put(words, 2, numbers[found[1]])
+    var total = numbers[found[2]]
     # leftovers3: None is the runtimes' NONE NaN only (training/optim_schema.mojo SCHEMA_NONE_NAN_BITS); a caller's
     # own NaN reaches the constructor's integer check and is refused there, as Python's int() refuses it
     var has_total = bitcast[DType.uint64](total) != SCHEMA_NONE_NAN_BITS
     schema_word_put(words, 3, total if has_total else 0.0)
     schema_word_put(words, 4, 1.0 if has_total else 0.0)
-    schema_word_put(words, 5, v.numbers[found[3]])
+    schema_word_put(words, 5, numbers[found[3]])

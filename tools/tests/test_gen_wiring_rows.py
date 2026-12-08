@@ -136,3 +136,23 @@ def test_g08_w8_every_typed_kind_dtype_is_a_cast_source():
         assert word in call
     astro = (ROOT / "core" / "schema" / "functions" / "astro.json").read_text()
     assert '"cast_from": ["F64", "I32", "I64", "U8", "I8", "U32"]' not in astro
+
+
+# ---- G08 W4: the schedules' config() dict, and from_config of it
+
+
+def test_g08_w4_config_answers_the_ordered_dict():
+    sched = _schema("nn_schedule.json")
+    e = _estimator(sched, "WarmupLinearLR")
+    m = [x for x in e["methods"] if x["name"] == "config"][0]
+    pa = m["python_answer"]
+    assert pa["order"] == ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]
+    assert pa["none_negative"] == ["total_steps"]
+    del gen._PROBLEMS[:]
+    gen.check_estimator(dict(e, _conds=[]), {"devices": ["cpu"]})
+    assert not [t for t in gen._PROBLEMS if "python_answer" in t]
+    template = (OPS / "adapter_templates" / "python_template.py").read_text()
+    runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
+    assert "_ordered_answer(%s, %r, {%s}, %r)" in template and "def _ordered_answer(" in runtime
+    hook = (ROOT / "training" / "schedule_schema.mojo").read_text()
+    assert "def _tree_config(" in hook

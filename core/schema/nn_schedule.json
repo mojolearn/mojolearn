@@ -149,13 +149,14 @@
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
+         "python_answer": {"form": "dict_of", "order": ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"], "none_negative": ["total_steps"]},
          "outputs": [
            {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "doc": "peak_lr as stored (float32-rounded)."},
            {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "warmup_steps."},
            {"name": "total_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "total_steps; -1 for None."},
            {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "doc": "min_lr as stored."}
          ],
-         "note": "Python returns the dict {'kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'}: kind is the class name, device the construction's."}
+         "note": "Python returns the dict {'kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'} (origin/main bindings/optimizer_schedule_native_door.mojo:286-292): kind the class value attribute, device the construction's, total_steps None for -1 (lane wiring-rows, parity-main G08 W4: python_answer order / none_negative); from_config takes that dict back (training/schedule_schema.mojo reads it as the TREE Python sends)."}
       ]
     },
     {
@@ -192,6 +193,7 @@
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
+         "python_answer": {"form": "dict_of", "order": ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"], "none_negative": ["total_steps"]},
          "outputs": [
            {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "doc": "peak_lr as stored (float32-rounded)."},
            {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "warmup_steps."},
@@ -234,6 +236,7 @@
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
+         "python_answer": {"form": "dict_of", "order": ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"], "none_negative": ["total_steps"]},
          "outputs": [
            {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "doc": "peak_lr as stored (float32-rounded)."},
            {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "warmup_steps."},

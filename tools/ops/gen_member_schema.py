@@ -2915,7 +2915,16 @@ def check_wave1_method(e, m, w):
                     [q.get("name") for q in m.get("params", []) if isinstance(q, dict)])
                 or ("keyed" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["keyed"], dict)
                                        or set(pa["keyed"]) != {"output", "keys"}))
-                or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed"}):
+                # lane wiring-rows (parity-main G08 W4, config()): "order" the dict's keys in Python's order, each an
+                # output of the method or an attribute / param of the estimator (read from the object: the schedules'
+                # kind and device); "none_negative" the outputs whose negative word is Python's None (total_steps -1)
+                or ("order" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["order"], list) or not set(
+                    pa["order"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)} | {
+                    a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)}))
+                or ("none_negative" in pa and (not isinstance(pa["none_negative"], list) or not set(
+                    pa["none_negative"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)}))
+                or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
+                                   "none_negative"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")

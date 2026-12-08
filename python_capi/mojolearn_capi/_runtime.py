@@ -3053,6 +3053,24 @@ def _answer_form(value, form, *args):
     raise ValueError("mojolearn_capi: no answer form %r" % (form,))
 
 
+def _ordered_answer(value, order, extra, none_negative):
+    """Lane wiring-rows (parity-main G08 W4: the schedules' config()): the dict Python answered, its keys in `order`:
+    each the call's output of that name (a one-element answer as its Python scalar) or the object's value in `extra`
+    (the class's kind, the construction's device); an output in `none_negative` is None when negative (total_steps -1:
+    the core's word for None). Layout only: one pass over the few keys."""
+    fields = value if isinstance(value, dict) else (
+        value._asdict() if hasattr(value, "_asdict") else vars(value))
+    out = {}
+    for key in order:  # the config's keys (six), never data
+        v = extra[key] if key in extra else fields[key]
+        if hasattr(v, "reshape") and getattr(v, "size", 0) == 1:
+            v = v.reshape(-1)[0].item()
+        if key in none_negative and v is not None and v < 0:
+            v = None
+        out[key] = v
+    return out
+
+
 def _split_by(flat, lengths, minus=0, ends=False):
     """A flat output cut into a list of per-item arrays by its lengths output (each length less `minus`: CSI's edges
     are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form); with `ends` (lane

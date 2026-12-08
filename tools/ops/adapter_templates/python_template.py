@@ -1798,6 +1798,15 @@ def block_method_lines(e, m):
             # lane wiring-core (parity-main G08 W5): the estimator's own get_params() under that key (SCVI.get_state's
             # init_params, which set_state reads back); the adapter's own record, nothing computed
             call = "dict(%s, **{%r: self.get_params(deep=False)})" % (call, pa["params_as"])
+        if isinstance(pa.get("order"), list):
+            # lane wiring-rows (parity-main G08 W4: the schedules' config()): the dict's keys in Python's order, a key
+            # that is no output of the call read from the object (kind: the class value attribute; device: the
+            # construction's), an output named in "none_negative" None when negative (total_steps -1); layout only
+            outs = {o.get("name") for o in m.get("outputs", [])}
+            extra = [k for k in pa["order"] if k not in outs]
+            call = "_ordered_answer(%s, %r, {%s}, %r)" % (
+                call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra),
+                tuple(pa.get("none_negative") or ()))
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
@@ -2303,7 +2312,7 @@ def estimators_py(plans):
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
-            "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
+            "                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
             "                       _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
