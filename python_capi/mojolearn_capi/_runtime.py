@@ -4034,7 +4034,16 @@ class _Estimator:
                     input_tags=InputTags(), classifier_tags=ClassifierTags() if kind == "classifier" else None,
                     regressor_tags=RegressorTags() if kind == "regressor" else None)
         if callable(getattr(type(self), "transform", None)):
-            tags.transformer_tags = TransformerTags()
+            # (lane old-python-core) no dtype is preserved by default: the core's outputs are float32 whatever the
+            # input's dtype (the old package's _mode.py default); a class that keeps float32 says so in its tags
+            tags.transformer_tags = TransformerTags(preserves_dtype=[])
+        # lane old-python-core: the class's own tags, from the schema ("sklearn_tags": {"<section>.<tag>": value};
+        # the old package's per-class __sklearn_tags__); read once per call of this protocol, never on a fit path
+        for key, value in getattr(type(self), "_SKLEARN_TAGS", {}).items():  # driver-loop: over the class's tags
+            section, _, tag = key.rpartition(".")
+            holder = getattr(tags, section, None) if section else tags
+            if holder is not None:
+                setattr(holder, tag, list(value) if isinstance(value, list) else value)
         return tags
 
     # ---- pickling, copy and deepcopy: THE STATE BLOB (ABI 14, core-state rows 15 / 21: mojolearn_state_save /

@@ -380,7 +380,7 @@
       ]
     },
     {
-      "name": "MultiOutputRegressor",
+      "name": "MultiOutputRegressor", "sklearn_tags": {"target_tags.single_output": false, "target_tags.multi_output": true},
       "conformance_verify": {"make": [{"estimator": "Ridge"}], "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 13,
       "role": "regressor",
@@ -422,7 +422,7 @@
       ]
     },
     {
-      "name": "MultiOutputClassifier",
+      "name": "MultiOutputClassifier", "sklearn_tags": {"target_tags.single_output": false, "target_tags.multi_output": true},
       "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 12,
       "role": "classifier",

@@ -1951,7 +1951,10 @@ def class_lines(e):
     if e.get("closed_text"):
         # lane wiring-core (parity-main G12 W1): the words a closed object refuses every later call in
         out.append("    _CLOSED_TEXT = %r" % e["closed_text"])
-    lent = [p["name"] for p in params if p.get("lent")]
+    if e.get("sklearn_tags"):
+        # lane old-python-core: the class's scikit-learn tags that differ from the defaults (runtime __sklearn_tags__)
+        out.append("    _SKLEARN_TAGS = %s" % py_value(dict(sorted(e["sklearn_tags"].items()))))
+    lent =[p["name"] for p in params if p.get("lent")]
     if lent:
         # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
         out.append("    _LENT_PARAMS = frozenset(%r)" % (lent,))

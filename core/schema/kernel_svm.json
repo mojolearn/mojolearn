@@ -5,7 +5,7 @@
   "source": "bindings/mojolearn/_svm_impl.py SVC.__init__ (*, C=1.0, kernel='rbf', degree=3, gamma='auto', coef0=0.0, tol=1e-3, cache_size=1024.0, max_iter=-1, nochange_steps=1000, verbose=False, output_type=None, random_state=None, class_weight=None, decision_function_shape='ovr', probability=False, break_ties=False, numeric_mode=None) and SVR.__init__ (*, kernel='rbf', degree=3, gamma='auto', coef0=0.0, tol=1e-3, C=1.0, epsilon=0.1, cache_size=1024.0, verbose=False, max_iter=-1, nochange_steps=1000, output_type=None, numeric_mode=None); the kernel tables _SVC_FIT_KERNELS / _SVC_REFUSED_KERNELS / _SVR_REFUSED_KERNELS (_svm_impl.py:80-138, handed to the door at :1332-1336); bindings/svc_kernel_params_unpack.mojo:69 `_svm_validate` (every check, its order and words, at fit before X); bindings/estimator_binding_pyapi_door.mojo:205 `_selected_mode` (numeric_mode, the route, first); bindings/kernel_svm_member_public_door.mojo:788 `ksvm_public_fit` (route, parameters, X, labels / y, precomputed square, X scan, scale gamma, weights, class_weight); bindings/member_kernel_svm_boundary_door.mojo:184 `kernel_svm_member_words` (the NEW words); svm/kernel_svm_member.mojo (words, blocks)",
   "estimators": [
     {
-      "name": "SVC",
+      "name": "SVC", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "classifier",
@@ -210,7 +210,7 @@
       ]
     },
     {
-      "name": "SVR",
+      "name": "SVR", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "regressor",

@@ -5,7 +5,7 @@
   "source": "bindings/mojolearn/_decomp_pls.py _PLS.__init__ (n_components=2, *, scale=True, max_iter=500, tol=1e-06, copy=True, numeric_mode=None, device=None; PLSRegression and CCA inherit it), PLSCanonical.__init__ (algorithm='nipals' after scale); bindings/pls_boundary_unpack.mojo:65 `_pls_settings` (fit, before X: the plain-scalar admission `_pls_scalar`, numeric_mode's type, algorithm's type), :244 `pls_public_unpack` (X, then Y: `requires y`, Y finite, sample counts), :285 `pls_algorithm_check` (algorithm's spelling, after X and Y); bindings/member_pls_boundary_door.mojo:669 `pls_member_fit` (pls_algorithm_check, decomp_entries_routed: numeric_mode's spelling, then :116 `_pls_words`: Int(py=n_components), Int(py=max_iter), Bool(py=scale), Float64(py=tol)); x_decomp/pls_member.mojo (NEW words [0] kind, [1] n_components, [2] max_iter, [3] mode B, [4] canonical deflation, [5] svd, [6] scale, [7] tol; :413 `_fit`: sample counts, n >= 2, 1 <= n_components <= bound in the member's words on every path)",
   "estimators": [
     {
-      "name": "PLSRegression",
+      "name": "PLSRegression", "sklearn_tags": {"input_tags.sparse": true, "target_tags.multi_output": true, "regressor_tags.poor_score": true},
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "regressor",
@@ -94,7 +94,7 @@
       ]
     },
     {
-      "name": "PLSCanonical",
+      "name": "PLSCanonical", "sklearn_tags": {"target_tags.multi_output": true, "regressor_tags.poor_score": true},
       "fit_missing_y": "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'",
       "conformance_construct": {"n_components": 1},
       "kind": 1,
@@ -189,7 +189,7 @@
       ]
     },
     {
-      "name": "CCA",
+      "name": "CCA", "sklearn_tags": {"target_tags.multi_output": true, "regressor_tags.poor_score": true},
       "fit_missing_y": "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'",
       "conformance_construct": {"n_components": 1},
       "kind": 2,

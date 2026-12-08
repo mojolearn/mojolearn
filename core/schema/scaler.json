@@ -5,7 +5,7 @@
   "source": "bindings/mojolearn/preprocessing.py StandardScaler.__init__ (copy=True, with_mean=True, with_std=True, numeric_mode=None, device=None); bindings/scaler_door_unpack.mojo:294 `_bool` (the three bools, checked at fit in the order copy, with_mean, with_std); bindings/scaler_lifecycle_unpack.mojo:28 (numeric_mode); bindings/scaler_standard_public_door.mojo:82 `_words`; core/scaler_member.mojo (NEW words); MinMaxScaler (lane AUDIT-GEN): bindings/mojolearn/preprocessing.py MinMaxScaler.__init__ (feature_range=(0, 1), *, copy=True, clip=False, numeric_mode=None, device=None); bindings/minmax_configuration_unpack.mojo:32 `_configuration` (checked at fit in the order copy, clip, numeric_mode, feature_range: bindings/minmax_metadata_unpack.mojo `_flag`, bindings/scaler_door_unpack.mojo `scaler_answered_mode`, bindings/minmax_metadata_pack.mojo `minmax_range_values`, bindings/scaler_native_run.mojo `minmax_range_plan`); bindings/scaler_minmax_public_door.mojo:82 `_words`; core/scaler_member.mojo (NEW words, blocks)",
   "estimators": [
     {
-      "name": "StandardScaler",
+      "name": "StandardScaler", "sklearn_tags": {"transformer_tags.preserves_dtype": ["float32"]},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/preprocessing.py",
@@ -238,7 +238,7 @@
       ]
     },
     {
-      "name": "MinMaxScaler",
+      "name": "MinMaxScaler", "sklearn_tags": {"transformer_tags.preserves_dtype": ["float32"]},
       "kind": 1,
       "role": "transformer",
       "python": "bindings/mojolearn/preprocessing.py",

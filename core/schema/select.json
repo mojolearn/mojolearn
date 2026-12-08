@@ -5,7 +5,7 @@
   "source": "Lane fam1-f (2026-12-06). VarianceThreshold: bindings/mojolearn/_prep_stateless.py:581 __init__(threshold=0.0, device=None); the stateless door bindings/prep_stateless_native_door.mojo:183 (device at the first data operation, then X), bindings/member_select_route_unpack.mojo:60 `select_variance_admit_on` (float(threshold) after X), core/select_member.mojo (NEW words; the no-feature refusal, PACKed by bindings/select_public_door.mojo:160 with Python's format(threshold, '.5f')). SelectKBest: bindings/mojolearn/_prep_encode.py:1528 __init__(score_func=f_classif, *, k=10, device=None); the encode door bindings/prep_encode_native_door.mojo:717 (device, X, then bindings/select_public_door.mojo:349 `kbest_public_fit`: bindings/member_select_route_unpack.mojo:142 `select_kbest_words`: score_func, int(k) unless 'all'; then y by the score function: class codes or the float32 target, the rows check). Keys the generator does not read yet (route_words, y_by_param, default_python) and the type count_or_all fail or wait for the schema reader (fam1-f-RESULT.md SCHEMA READER NEEDS).",
   "estimators": [
     {
-      "name": "VarianceThreshold",
+      "name": "VarianceThreshold", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
