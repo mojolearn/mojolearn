@@ -31,7 +31,7 @@ THE NEW WORDS (word 0 the kind, fixed in the schema):
   Conv2d 0 / Conv1d 1  [1] in_channels [2] out_channels [3] kh [4] kw [5] sh [6] sw [7] pad top [8] bottom [9] left
                        [10] right [11] dh [12] dw [13] groups [14] bias [15] padding_mode code (0 zeros, 1 reflect,
                        2 replicate, 3 circular) [16] seed low 32 bits [17] seed high 32 bits [18] 1: random_state None
-                       (eight bytes of OS entropy, as `XseqStream(None)`) [19] padding form (0 sizes, 1 'same',
+                       (the model group's fixed None seed 0, core/seed_none.mojo) [19] padding form (0 sizes, 1 'same',
                        2 'valid') [20] input_shape rank r (0: None) [21 .. 21 + r) its dimensions
   MaxPool2d 2, AvgPool2d 3, MaxPool1d 4, AvgPool1d 5
                        [1] kh [2] kw [3] sh [4] sw [5] ph [6] pw [7] dh [8] dw [9] ceil_mode [10] count_include_pad
@@ -53,7 +53,7 @@ word carries it exactly (x_cnn/cnn_member.mojo's form).
 Python-free; once per construction (never inside a forward or a backward). Serial by nature.
 """
 from std.math import isfinite
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
@@ -300,7 +300,7 @@ def _random_seed(v: SchemaValue, what: String) raises -> UInt64:
 def _entropy() raises -> UInt64:
     """random_state=None's seed (`XseqStream(None)`): core/seed_none.mojo `seed_of_none`, the one meaning of a None
     seed (lane seeds)."""
-    return seed_of_none(String(""))
+    return seed_of_none(SEED_NONE_MODEL, String(""))
 
 
 # ---------------------------------------------------------------- Conv2d / Conv1d

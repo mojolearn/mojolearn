@@ -1185,7 +1185,7 @@ def bn_bwd_eval_dx_at(i: Int, x: FP, g: FP, aux: FP, dst: FP, q: IP, p: IP):
 
 
 # ---------------------------------------------------------------- dropout2d
-# p = [N, C, HW, seed_lo, seed_hi, thresh_hi, thresh_lo]; hyper f[0] = drop p.
+# p = [N, C, HW, seed_lo, seed_hi, thresh_hi, thresh_lo, call_lo, call_hi]; hyper f[0] = drop p.
 
 
 # lane idn-loss-norm-folds (2026-10-04): the device draws a channel's mask
@@ -1202,8 +1202,9 @@ comptime DROPOUT2D_CH_MASK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_DRO
 @always_inline
 def dropout2d_mask_val(nc: Int, hyper: FP, p: IP) -> Float32:
     """Channel nc = n*C + c's mask value: 0 or 1 / (1 - p)."""
+    # lane seeds round 2: the call count rides in the counter (words 7, 8), the key is the layer's seed alone
     var key = SIMD[DType.uint32, 2](UInt32(p.unsafe_load(3)), UInt32(p.unsafe_load(4)))
-    var ctr = SIMD[DType.uint32, 4](UInt32(nc), 0, 0, 0)
+    var ctr = SIMD[DType.uint32, 4](UInt32(nc), UInt32(p.unsafe_load(7)), UInt32(p.unsafe_load(8)), 0)
     var u = philox4x32_10(ctr, key)[0]
     var thresh = (UInt64(UInt32(p.unsafe_load(5))) << 16) | UInt64(UInt32(p.unsafe_load(6)))
     var m = Float32(0)
@@ -1216,7 +1217,7 @@ def dropout2d_mask_val(nc: Int, hyper: FP, p: IP) -> Float32:
 def dropout2d_at(i: Int, x: FP, mask: FP, dst: FP, hyper: FP, q: IP, p: IP):
     """PyTorch nn.Dropout2d (training): every (n, c) channel is zeroed with
     probability p, the rest scaled by 1 / (1 - p). The draw is Philox4x32-10
-    at counter (n*C + c, 0, 0, 0) under the 64-bit seed, word 0 compared as
+    at counter (n*C + c, call_lo, call_hi, 0) under the 64-bit seed, word 0 compared as
     an INTEGER against thresh = round(p * 2^32): no float in the decision
     (DEVIATION 5703; torch's own stream is its generator's, not ours)."""
     var HW = _g(p, 2)

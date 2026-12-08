@@ -44,7 +44,7 @@ them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; th
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
     MEMBER_NONE, MEMBER_DTYPE_MASK,
@@ -756,12 +756,12 @@ def nn_f32_only(a: NnArray, mut scratch: List[Float32], what: String) raises -> 
 
 def _entropy_seed() raises -> UInt64:
     """random_state=None's seed: core/seed_none.mojo `seed_of_none`, the one meaning of a None seed (lane seeds)."""
-    return seed_of_none(String(""))
+    return seed_of_none(SEED_NONE_MODEL, String(""))
 
 
 def _seed(w: _F64P, low: Int) raises -> UInt64:
-    """random_state's 64-bit word from its two split32 halves (words low, low + 1), or OS entropy when the None
-    flag (word low + 2) is set."""
+    """random_state's 64-bit word from its two split32 halves (words low, low + 1), or the model group's fixed
+    None seed (core/seed_none.mojo) when the None flag (word low + 2) is set."""
     if w[low + 2] != 0.0:
         return _entropy_seed()
     return (UInt64(Int(w[low + 1])) << 32) | UInt64(Int(w[low]))

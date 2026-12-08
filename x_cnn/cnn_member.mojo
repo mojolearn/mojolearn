@@ -24,8 +24,8 @@ MEMBER_OP_NEW parameters (Float64 words, `24 + B` of them):
   [16] weight_decay; [17] dampening; [18] layout seed, low 32 bits;
   [19] layout seed, high 32 bits (`random_state` as a 64-bit integer, 0 when
   None: the seed of the initial Kaiming draws, as the estimator's `_build`);
-  [20] fresh seed (1: `random_state` is None, so every FIT draws eight bytes
-  of OS entropy for the training stream, as the estimator's own fit does,
+  [20] None seed (1: `random_state` is None, so the training stream takes the
+  model group's fixed None seed 0, core/seed_none.mojo,
   and words 21 and 22 are not read); [21] fit seed, low 32 bits; [22] fit
   seed, high 32 bits (the estimator's seeded stream word); [23] B, the conv
   block count; [24 .. 24 + B) conv_channels.

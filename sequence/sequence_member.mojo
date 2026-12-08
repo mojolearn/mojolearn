@@ -28,8 +28,8 @@ MEMBER_OP_NEW parameters (Float64 words, 30 of them):
   the optimizer's six float slots (the estimator's own `_rnn_optimizer`
   words, PyTorch's defaults merged with `optimizer_options`); [17] seed,
   low 32 bits; [18] seed, high 32 bits (the estimator's seeded stream of an
-  integer `random_state`); [19] fresh seed (1: `random_state` is None, so
-  every FIT draws eight bytes of OS entropy, as the estimator's own fit);
+  integer `random_state`); [19] None seed (1: `random_state` is None, so the
+  fit takes the model group's fixed None seed 0, core/seed_none.mojo);
   [20] 1: a built-in `lr_schedule` (lane mf-ens6); [21] its class index
   (0 ConstantLR .. 5 OneCycleLR, `schedule_kind`); [22] LrSpec.kind; [23 ..
   25] LrSpec.a, b, c; [26 .. 29] LrSpec.f0 .. f3 (the schedule's admitted
@@ -505,7 +505,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].curve = List[Float32](length=schedule.steps, fill=0.0)
     var seed: UInt64
     if w[19] != 0.0:
-        seed = _entropy_seed()  # random_state=None: its own stream at every fit
+        seed = _entropy_seed()  # random_state=None: the model group's fixed None seed (core/seed_none.mojo)
     else:
         seed = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
     # The parameters in layout order, U(-1/sqrt(H), 1/sqrt(H)), one block;
@@ -580,7 +580,7 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].token = 0
     var seed: UInt64
     if w[19] != 0.0:
-        seed = _entropy_seed()  # random_state=None: its own stream at every fit
+        seed = _entropy_seed()  # random_state=None: the model group's fixed None seed (core/seed_none.mojo)
     else:
         seed = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
     var offset = 0
@@ -588,6 +588,9 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # warm_start / partial_fit: the imported parameters (the door checked their count).
         if len(slot[].params) != total:
             raise Error("member ABI: the imported recurrent parameters do not fit this layout")
+        # lane seeds round 2: the child stream fit's own (past the `total` init draws), so a warm / partial call's
+        # epoch k is fit's epoch k (was child(seed, 0): another stream than the cold fit's)
+        offset = total
     else:
         slot[].params = List[Float32](length=total, fill=0.0)
         var bound = xseq_run_rnn_bound(Float64(hidden))
@@ -1115,7 +1118,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].token = 0
     # The parameter draw's seed, and the dropout masks' seed from the
     # random_state alone (a fresh stream: the door's second XseqStream; with
-    # random_state=None a second entropy seed, as that stream drew one).
+    # random_state=None the model group's fixed None seed, core/seed_none.mojo).
     var explicit = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
     if o[18] != 0.0:
         if len(slot[].params) != n_params:

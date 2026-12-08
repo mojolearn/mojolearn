@@ -45,6 +45,7 @@ the store's bookkeeping; every n-sized step is the RUN's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
+from core.seed_u64 import seed_of_word
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
@@ -855,7 +856,7 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     nested.refused(CAUSAL_R_SPEC)
     nested.refused(CAUSAL_R_ADMIT)
     var mp = slot[].params[CAUSAL_W_DR_MINP]
-    var seed = UInt64(Int(slot[].params[CAUSAL_W_DR_SEED]))
+    var seed = UInt64(seed_of_word(slot[].params[CAUSAL_W_DR_SEED]))  # exact bits (core/seed_u64.mojo)
     var dn = dx + dw
     # the nuisance covariates: [X, W], X or W (an address chosen once, never a pointer ternary: AGENTS.md part 6)
     var both = List[Float32](length=n * dn if (has_x and has_w) else 0, fill=0.0)
@@ -1053,7 +1054,7 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var replace = w_[CAUSAL_W_M_REPLACE] != 0.0
     var ratio = Int(w_[CAUSAL_W_M_RATIO])
     var shuffle = w_[CAUSAL_W_M_SHUFFLE] != 0.0
-    var seed = UInt64(Int(w_[CAUSAL_W_M_SEED]))
+    var seed = UInt64(seed_of_word(w_[CAUSAL_W_M_SEED]))  # exact bits (core/seed_u64.mojo)
     # RUN
     var res = MatchResult()
     var tw = List[Int64]()

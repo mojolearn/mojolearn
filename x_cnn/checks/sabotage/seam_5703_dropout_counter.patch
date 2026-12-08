@@ -1,11 +1,12 @@
 --- a/x_cnn/ops.mojo	2026-10-04 06:44:50
 +++ b/x_cnn/ops.mojo	2026-10-04 06:44:50
-@@ -1005,7 +1005,7 @@
+@@ -1203,8 +1203,8 @@
  def dropout2d_mask_val(nc: Int, hyper: FP, p: IP) -> Float32:
      """Channel nc = n*C + c's mask value: 0 or 1 / (1 - p)."""
+     # lane seeds round 2: the call count rides in the counter (words 7, 8), the key is the layer's seed alone
      var key = SIMD[DType.uint32, 2](UInt32(p.unsafe_load(3)), UInt32(p.unsafe_load(4)))
--    var ctr = SIMD[DType.uint32, 4](UInt32(nc), 0, 0, 0)
-+    var ctr = SIMD[DType.uint32, 4](UInt32((nc % _g(p, 1)) * _g(p, 0) + nc // _g(p, 1)), 0, 0, 0)
+-    var ctr = SIMD[DType.uint32, 4](UInt32(nc), UInt32(p.unsafe_load(7)), UInt32(p.unsafe_load(8)), 0)
++    var ctr = SIMD[DType.uint32, 4](UInt32((nc % _g(p, 1)) * _g(p, 0) + nc // _g(p, 1)), UInt32(p.unsafe_load(7)), UInt32(p.unsafe_load(8)), 0)
      var u = philox4x32_10(ctr, key)[0]
      var thresh = (UInt64(UInt32(p.unsafe_load(5))) << 16) | UInt64(UInt32(p.unsafe_load(6)))
      var m = Float32(0)

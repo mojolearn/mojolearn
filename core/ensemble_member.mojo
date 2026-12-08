@@ -216,6 +216,7 @@ from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.native_unit_os_threads_run import native_unit_cores
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.seed_u64 import seed_of_word
 from core.host_parallel import host_parallelize
 from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -3803,7 +3804,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var y = call[].y.data
     var weights = call[].weights.data if call[].weights.given() else 0
     var count = Int(slot[].words[META_BAG_COUNT])
-    var seed = Int(slot[].words[META_BAG_SEED])
+    var seed = seed_of_word(slot[].words[META_BAG_SEED])
     var bootstrap = slot[].words[META_BAG_BOOTSTRAP] != 0.0
     # THE DRAW WEIGHTS (core/bag_draws.mojo): the caller's weights drive the
     # row draw only; a float max_samples of a weighted fit is a fraction of
@@ -4332,7 +4333,7 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
                     raise Error(TREES_NONFINITE)
                 raise error^
     var plan = AdaFitPlan(classifier, n, d, k, Int(words[META_ADA_COUNT]), words[META_ADA_RATE],
-                          Int(words[META_ADA_SEED]), config^, glue, forest, caps, slot[].ada_session)
+                          seed_of_word(words[META_ADA_SEED]), config^, glue, forest, caps, slot[].ada_session)
     plan.x = x
     plan.weights = Int(weights.unsafe_ptr())
     if classifier:
@@ -7466,9 +7467,9 @@ def meta_state_view(state: Int) raises -> MetaStateView:
     view.batched = slot[].batched
     view.classes = slot[].classes
     if _bag_kind(slot[].kind) and len(slot[].words) > META_BAG_SEED:
-        view.seed = Int(slot[].words[META_BAG_SEED])
+        view.seed = seed_of_word(slot[].words[META_BAG_SEED])
     elif _ada_kind(slot[].kind) and len(slot[].words) > META_ADA_SEED:
-        view.seed = Int(slot[].words[META_ADA_SEED])
+        view.seed = seed_of_word(slot[].words[META_ADA_SEED])
     view.pair_first = slot[].pair_first.copy()
     view.pair_count = slot[].pair_count.copy()
     return view^

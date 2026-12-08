@@ -834,10 +834,14 @@ def rnn_fit[E: Exec, //, S: RnnStep](
         var monitor = EpochMonitor(Float64(opts.tol), opts.patience)
         var best = RnnBest(ex, opts, np_)
         var vword = List[Float32](length=1, fill=0.0)
+        # lane seeds round 2: the epochs the carried state has already run (its step count t0 over this call's
+        # steps per epoch), so partial_fit call k draws the order of epoch k, what fit's k-th epoch draws. Every
+        # call restarted at epoch 0 and visited the rows in one order.
+        var e0 = t0 // per
         for k in range(n_steps):  # driver-loop: over optimizer steps (the options loop, lane rnn-parity)
             var j = k % per
             if j == 0:
-                ag_epoch_order(ex, shuffle, seed, k // per, N, dord)
+                ag_epoch_order(ex, shuffle, seed, e0 + k // per, N, dord)
             var off = j * bs
             var B = min(bs, N - off)
             _rnn_options_step(ex, step, net, task, opts, setup, w, P, Gr, dX, dY, dL, dL_opt, dord, has_lens,

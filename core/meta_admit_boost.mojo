@@ -75,6 +75,7 @@ SECOND BINARY: compiled into the C library only (core/meta_admit.mojo reads the 
 from std.math import isnan, isinf
 from std.memory import bitcast
 from checks.numerics import NUMERIC_FAST
+from core.seed_u64 import seed_word_of
 from core.member_abi import (
     MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
@@ -640,7 +641,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         var bootstrap = _truthy(_final(e, keys, values, "bootstrap"))
         var words = List[Float64](capacity=META_BAG_WORDS + 3)
         words.append(Float64(count))  # META_BAG_COUNT
-        words.append(Float64(seed))  # META_BAG_SEED
+        words.append(seed_word_of(seed))  # META_BAG_SEED (exact bits: core/seed_u64.mojo)
         _count_words(samples, words)  # META_BAG_ROWS_INT, META_BAG_ROWS
         _count_words(features, words)  # META_BAG_COLS_INT, META_BAG_COLS
         words.append(1.0 if bootstrap else 0.0)  # META_BAG_BOOTSTRAP
@@ -808,7 +809,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
             share = boost_ada_session_choice(String("fast"), xt_fast_switches(meta_route_glue())) == "share"
         var words = List[Float64](capacity=META_ADA_WORDS + 3)
         words.append(Float64(count))  # META_ADA_COUNT
-        words.append(Float64(seed))  # META_ADA_SEED
+        words.append(seed_word_of(seed))  # META_ADA_SEED (exact bits: core/seed_u64.mojo)
         words.append(rate)  # META_ADA_RATE
         words.append(Float64(loss_code))  # META_ADA_LOSS
         words.append(1.0 if native else 0.0)  # META_ADA_NATIVE
