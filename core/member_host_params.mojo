@@ -54,6 +54,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE,
     MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE,
 )
+from core.member_abi import MEMBER_OP_FIT  # lane wiring-rows (G20 edge): a FIT method's pending query is its fit_output
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_STAGE_CONSTRUCT,
 )
@@ -765,6 +766,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         made.record.fitted_shape = record.fitted_shape.copy()
         made.record.call_refusal = record.call_refusal.copy()
         made.record.fitted = True
+        _keep_available(made.record, record)
     # the old member state goes (its META plan store entry with it), the new one takes the owner's place: the caller's
     # handle and its holders stay
     var old = MemberCall(plan.route, state)
@@ -784,6 +786,40 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         _drop_folds(record)  # a new cv: the explicit folds of the old one no longer apply
     # a replacement that waited on the old record is superseded by this one (its values were the merge's base)
     member_host_pending_drop(made.record)
+
+
+def _keep_available(mut made: MemberSchemaRecord, old: MemberSchemaRecord) raises:
+    """Lane wiring-rows (parity-main G20 edge): a method marked `available_kept` that the OLD fitted record served (no
+    pending entry of its op and query) stays served on the carried state, though the new values make its
+    `available_when` false (AgglomerativeClustering fitted with prediction_data=True, then set_params(prediction_data=
+    False): its prediction rows were carried, and origin/main's predict kept answering from them). The next fit
+    decides again (the record is made anew there). Once per set_params of a fitted state, over its pending entries."""
+    if len(made.pending_ops) == 0 or made.index < 0:
+        return
+    ref e = schema_estimator_ref(made.index)[]
+    var k = 0
+    while k < len(made.pending_ops):  # small-loop(the pending methods of one estimator)
+        var drop = False
+        for m in range(len(e.methods)):  # small-loop(the estimator's methods)
+            ref method = e.methods[m]
+            var query = method.fit_output if method.op == MEMBER_OP_FIT else method.query
+            if (method.available_kept and method.op == made.pending_ops[k] and query == made.pending_queries[k]
+                    and not _pending_in(old, method.op, query)):
+                drop = True
+        if drop:
+            _ = made.pending_ops.pop(k)
+            _ = made.pending_queries.pop(k)
+            _ = made.pending_texts.pop(k)
+        else:
+            k += 1
+
+
+def _pending_in(record: MemberSchemaRecord, op: Int, query: Int) -> Bool:
+    """Whether `record` refuses the method of `op` / `query` (a pending entry)."""
+    for k in range(len(record.pending_ops)):  # small-loop(the pending methods of one estimator)
+        if record.pending_ops[k] == op and record.pending_queries[k] == query:
+            return True
+    return False
 
 
 def _made_with_grids(index: Int, keys: List[String], values: List[SchemaValue], grid_keys: List[String],

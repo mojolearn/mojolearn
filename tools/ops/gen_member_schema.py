@@ -642,6 +642,8 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
                # while it does not hold; 2.6: several named outputs, a CSR X)
                "available_when", "available_text", "outputs",
+               # lane wiring-rows (G20 edge): available at the fit, kept on that fitted state (SchemaMethod.available_kept)
+               "available_kept",
                # lane AUDIT-P3-M-FCST: the class that DEFINES an inherited method (Python's argument TypeError names it)
                "defined_in",
                # W1C-CORE's: a method reading y whose SECOND output is lent as call.weights (audit-p3-m-xdec S2, PLS
@@ -2634,6 +2636,8 @@ def check_method(e, m, where):
         problem(w, "params is a list")
         return
     check_method_outputs(e, m, w, params)
+    if "available_kept" in m and (m["available_kept"] is not True or "available_when" not in m):
+        problem(w, "available_kept is true, beside available_when")
     if "available_text" in m and "available_when" not in m:
         problem(w, "available_text goes with available_when")
     if "available_when" in m:
@@ -5136,6 +5140,9 @@ def method_pass3_lines(e, m, k, texts):
         if m.get("available_text"):
             out.append("    m%d.available_text = %s" % (k, texts.add("SCHEMA_TEXT_%s_METHOD_%s_UNAVAILABLE" % (
                 c_name(e["name"]), _what(m["name"])), m["available_text"])))
+        if m.get("available_kept") is True:
+            # lane wiring-rows (G20 edge): available at the fit, kept on that fitted state after set_params
+            out.append("    m%d.available_kept = True" % k)
     outputs = (e.get("_outputs") or {}).get(m["name"])
     if outputs is None and "outputs" in m:
         outputs = output_words(m, None)

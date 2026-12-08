@@ -264,3 +264,16 @@ def test_g08_w2_edge_conf_int_at_another_alpha():
     entry = (ROOT / "core" / "scorecard_fn_entry.mojo").read_text()
     assert "comptime SC_FN_LOGISTIC_CONF_INT = 10" in entry and "sc_logit_conf_int(k, Float32(alpha)" in entry
     assert ";10 logistic_conf_int -" in entry
+
+
+# ---- edge G20: prediction_data=True then False keeps predict on the fitted state
+
+
+def test_g20_edge_predict_kept_after_set_params():
+    agg = _estimator(_schema("hierarchy.json"), "AgglomerativeClustering")
+    predict = [m for m in agg["methods"] if m["name"] == "predict"][0]
+    assert predict["available_kept"] is True and "available_when" in predict
+    params = (ROOT / "core" / "member_host_params.mojo").read_text()
+    assert "_keep_available(made.record, record)" in params and "def _keep_available(" in params
+    gtext = (OPS / "gen_member_schema.py").read_text()
+    assert 'out.append("    m%d.available_kept = True" % k)' in gtext

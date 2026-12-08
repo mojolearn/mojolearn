@@ -1144,6 +1144,10 @@ struct SchemaMethod(Copyable, Movable):
     var available_when: Int    # a cond index of the estimator: the method exists only while it holds (LOF's
                                # predict with novelty=True); -1 always. Evaluated ONCE at construction
     var available_text: String # its refusal when the cond does not hold (Python's AttributeError words)
+    #: lane wiring-rows (parity-main G20 edge; JSON "available_kept": true): a method available at the fit stays
+    #: available on that fitted state after set_params makes the cond false (AgglomerativeClustering's predict over the
+    #: prediction rows a fit with prediction_data=True kept, as origin/main kept them); the next fit decides again
+    var available_kept: Bool
     # every output of the method when it has more than one, or one RESULT (output SCHEMA_OUTPUT_RESULT); empty: the
     # one output `output` / `output_dtype` (every method before ABI 9). Output 0 is written into the call's dst,
     # output 1 into its second dst (the member's `call.y`, the form its queries already write: kneighbors' indices,
@@ -1282,6 +1286,7 @@ struct SchemaMethod(Copyable, Movable):
         self.c_pending = String("")
         self.available_when = -1
         self.available_text = String("")
+        self.available_kept = False
         self.out_names = List[String]()
         self.out_dtypes = List[Int]()
         self.out_ranks = List[Int]()
