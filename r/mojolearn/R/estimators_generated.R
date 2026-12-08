@@ -737,7 +737,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "965920181833962382"
+.ml_schema_hash <- "41007818923263828"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -2030,9 +2030,9 @@
     attributes = c("inplanes", "planes", "training", "conv1.weight_", "bn1.weight_", "bn1.bias_", "bn1.running_mean_", "bn1.running_var_", "conv2.weight_", "bn2.weight_", "bn2.bias_", "bn2.running_mean_", "bn2.running_var_", "downsample.0.weight_", "downsample.1.weight_", "downsample.1.bias_", "downsample.1.running_mean_", "downsample.1.running_var_"),
     model_file = FALSE,
     public = c("forward" = "forward_tensor", "backward" = "backward_tensor")),
-  Generator = list(r_class = "mojolearn_generator", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_GENERATOR",
+  Generator = list(r_class = "mojolearn_generator", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_GENERATOR", persistent = TRUE,
     values = c(seed = "int|str", numeric_mode = "str|None", device = "str|None"),
-    methods = list(uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", low = "float", high = "float"), query = 0L, call = "result", outputs = c("values", "shape")), normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", mean = "float", std = "float"), query = 1L, call = "result", outputs = c("values", "shape")), kaiming_uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", a = "float|None"), query = 2L, call = "result", outputs = c("values", "shape")), xavier_uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", fan_out = "int", gain = "float"), query = 3L, call = "result", outputs = c("values", "shape")), kaiming_normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", gain = "float|None"), query = 4L, call = "result", outputs = c("values", "shape")), xavier_normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", fan_out = "int", gain = "float"), query = 5L, call = "result", outputs = c("values", "shape")), dropout = list(output = "result", shape = NULL, params = c(p = "float", offset = "int", stream = "int|None"), query = 6L, call = "result", outputs = c("values", "shape", "seed", "stream", "offset", "p", "scale")), dropout_backward = list(output = "result", shape = NULL, params = c(key = "dict"), query = 7L, call = "result", outputs = c("values", "shape")), state_dict = list(output = "result", shape = NULL, query = 8L, call = "result", outputs = c("seed", "counter")), load_state_dict = list(output = "result", shape = NULL, params = c(state = "dict|tuple"), query = 9L, call = "result"), next_stream = list(output = "result", shape = NULL, query = 10L, call = "result")),
+    methods = list(uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", low = "float", high = "float"), query = 0L, call = "result", outputs = c("values", "shape")), normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", mean = "float", std = "float"), query = 1L, call = "result", outputs = c("values", "shape")), kaiming_uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", a = "float|None"), query = 2L, call = "result", outputs = c("values", "shape")), xavier_uniform = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", fan_out = "int", gain = "float"), query = 3L, call = "result", outputs = c("values", "shape")), kaiming_normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", gain = "float|None"), query = 4L, call = "result", outputs = c("values", "shape")), xavier_normal = list(output = "result", shape = NULL, params = c(shape = "int|tuple", fan_in = "int", fan_out = "int", gain = "float"), query = 5L, call = "result", outputs = c("values", "shape")), dropout = list(output = "result", shape = NULL, params = c(p = "float", offset = "int", stream = "int|None"), query = 6L, call = "result", outputs = c("values", "shape", "seed", "stream", "offset", "p", "scale")), dropout_backward = list(output = "result", shape = NULL, params = c(key = "dict"), query = 7L, call = "result", outputs = c("values", "shape")), dropout_tensor = list(output = "result", shape = NULL, params = c(x = "int", p = "float", offset = "int", stream = "int|None", session = "estimator|None"), query = 11L, rich = list(order = c("x", "p", "offset", "stream"), readings = c(x = "tensor"), outputs = list(list(name = "y", kind = "tensor"), list(name = "seed", kind = "int"), list(name = "stream", kind = "int"), list(name = "offset", kind = "int"), list(name = "p", kind = "data"), list(name = "scale", kind = "data")))), dropout_backward_tensor = list(output = "result", shape = NULL, params = c(dy = "int", seed = "int", stream = "int", offset = "int", p = "float", scale = "float", session = "estimator|None"), query = 12L, rich = list(order = c("dy", "seed", "stream", "offset", "p", "scale"), readings = c(dy = "tensor"), outputs = list(list(name = "dx", kind = "tensor")))), state_dict = list(output = "result", shape = NULL, query = 8L, call = "result", outputs = c("seed", "counter")), load_state_dict = list(output = "result", shape = NULL, params = c(state = "dict|tuple"), query = 9L, call = "result"), next_stream = list(output = "result", shape = NULL, query = 10L, call = "result")),
     attributes = c(),
     model_file = FALSE),
   GCNConv = list(r_class = "mojolearn_gcn_conv", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER", persistent = TRUE,
@@ -11018,6 +11018,16 @@ dropout.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout", 
 dropout_backward <- function(model, ...) UseMethod("dropout_backward")
 
 dropout_backward.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout_backward", ...)
+
+#' dropout_tensor of a model (the Python method `dropout_tensor`)
+dropout_tensor <- function(model, ...) UseMethod("dropout_tensor")
+
+dropout_tensor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout_tensor", ...)
+
+#' dropout_backward_tensor of a model (the Python method `dropout_backward_tensor`)
+dropout_backward_tensor <- function(model, ...) UseMethod("dropout_backward_tensor")
+
+dropout_backward_tensor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "dropout_backward_tensor", ...)
 
 #' next_stream of a model (the Python method `next_stream`)
 next_stream <- function(model, ...) UseMethod("next_stream")

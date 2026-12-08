@@ -522,7 +522,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 965920181833962382
+const schemaHash int64 = 41007818923263828
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -40424,6 +40424,101 @@ func GeneratorDropoutBackwardKey(v Value) CallOption {
 	return Keyword("key", v)
 }
 
+var generatorDropoutTensorMethod = &methodInfo{name: "dropout_tensor", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: true, result: false}
+
+// DropoutTensor runs the Python method dropout_tensor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GeneratorDropoutTensorX, GeneratorDropoutTensorP, GeneratorDropoutTensorOffset, GeneratorDropoutTensorStream, GeneratorDropoutTensorSession; its outputs (y (tensor), seed (int), stream (int), offset (int), p (data), scale (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Generator) DropoutTensor(x int64, p float64, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	return e.base().callAdmit(generatorDropoutTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}, {kind: "int"}, {kind: "int"}, {kind: "int"}, {kind: "data"}, {kind: "data"}}, append([]CallOption{GeneratorDropoutTensorX(x), GeneratorDropoutTensorP(p)}, opts...))
+}
+
+// GeneratorDropoutTensorX sets x: a session tensor id. A tensor id of `session` (Python's TrainDeviceArray). Required.
+func GeneratorDropoutTensorX(id int64) CallOption {
+	return Keyword("x", Int(id))
+}
+
+// GeneratorDropoutTensorP sets p: Drop probability in [0, 1). Required.
+func GeneratorDropoutTensorP(v float64) CallOption {
+	return Keyword("p", Float(v))
+}
+
+// GeneratorDropoutTensorOffset sets offset: Element index of x[0] within the stream. Default: 0.
+func GeneratorDropoutTensorOffset(v int64) CallOption {
+	return Keyword("offset", Int(v))
+}
+
+// GeneratorDropoutTensorStream sets stream: Stream id; None takes the next one. Default: None.
+func GeneratorDropoutTensorStream(v int64) CallOption {
+	return Keyword("stream", Int(v))
+}
+
+// GeneratorDropoutTensorStreamNone sets stream to None.
+func GeneratorDropoutTensorStreamNone() CallOption {
+	return Keyword("stream", None())
+}
+
+// GeneratorDropoutTensorSession sets session: The ops.Session that holds x. Default: None.
+func GeneratorDropoutTensorSession(v Estimator) CallOption {
+	return Keyword("session", Nested(v))
+}
+
+// GeneratorDropoutTensorSessionNone sets session to None.
+func GeneratorDropoutTensorSessionNone() CallOption {
+	return Keyword("session", None())
+}
+
+var generatorDropoutBackwardTensorMethod = &methodInfo{name: "dropout_backward_tensor", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: false}
+
+// DropoutBackwardTensor runs the Python method dropout_backward_tensor (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GeneratorDropoutBackwardTensorDy, GeneratorDropoutBackwardTensorSeed, GeneratorDropoutBackwardTensorStream, GeneratorDropoutBackwardTensorOffset, GeneratorDropoutBackwardTensorP, GeneratorDropoutBackwardTensorScale, GeneratorDropoutBackwardTensorSession; it returns dx (tensor).
+func (e *Generator) DropoutBackwardTensor(dy int64, seed int64, stream int64, p float64, scale float64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(generatorDropoutBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{GeneratorDropoutBackwardTensorDy(dy), GeneratorDropoutBackwardTensorSeed(seed), GeneratorDropoutBackwardTensorStream(stream), GeneratorDropoutBackwardTensorP(p), GeneratorDropoutBackwardTensorScale(scale)}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// GeneratorDropoutBackwardTensorDy sets dy: a session tensor id. A tensor id of `session`. Required.
+func GeneratorDropoutBackwardTensorDy(id int64) CallOption {
+	return Keyword("dy", Int(id))
+}
+
+// GeneratorDropoutBackwardTensorSeed sets seed: key['seed'] of the forward. Required.
+func GeneratorDropoutBackwardTensorSeed(v int64) CallOption {
+	return Keyword("seed", Int(v))
+}
+
+// GeneratorDropoutBackwardTensorStream sets stream: key['stream']. Required.
+func GeneratorDropoutBackwardTensorStream(v int64) CallOption {
+	return Keyword("stream", Int(v))
+}
+
+// GeneratorDropoutBackwardTensorOffset sets offset: key['offset']. Default: 0.
+func GeneratorDropoutBackwardTensorOffset(v int64) CallOption {
+	return Keyword("offset", Int(v))
+}
+
+// GeneratorDropoutBackwardTensorP sets p: key['p']. Required.
+func GeneratorDropoutBackwardTensorP(v float64) CallOption {
+	return Keyword("p", Float(v))
+}
+
+// GeneratorDropoutBackwardTensorScale sets scale: key['scale']. Required.
+func GeneratorDropoutBackwardTensorScale(v float64) CallOption {
+	return Keyword("scale", Float(v))
+}
+
+// GeneratorDropoutBackwardTensorSession sets session: The ops.Session that holds dy. Default: None.
+func GeneratorDropoutBackwardTensorSession(v Estimator) CallOption {
+	return Keyword("session", Nested(v))
+}
+
+// GeneratorDropoutBackwardTensorSessionNone sets session to None.
+func GeneratorDropoutBackwardTensorSessionNone() CallOption {
+	return Keyword("session", None())
+}
+
 var generatorStateDictMethod = &methodInfo{name: "state_dict", op: opTransform, fitOutput: 0, query: 8, takesY: false, noX: true, result: true}
 
 // StateDict returns the Python method state_dict: its outputs by name (seed, counter), each read once from the core's RESULT.
@@ -40450,7 +40545,7 @@ func (e *Generator) NextStream(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(generatorNextStreamMethod, nil, nil, opts)
 }
 
-var generatorInfo = &estimatorInfo{name: "Generator", fit: nil, methods: []*methodInfo{generatorUniformMethod, generatorNormalMethod, generatorKaimingUniformMethod, generatorXavierUniformMethod, generatorKaimingNormalMethod, generatorXavierNormalMethod, generatorDropoutMethod, generatorDropoutBackwardMethod, generatorStateDictMethod, generatorLoadStateDictMethod, generatorNextStreamMethod}, attributes: []string{}}
+var generatorInfo = &estimatorInfo{name: "Generator", fit: nil, methods: []*methodInfo{generatorUniformMethod, generatorNormalMethod, generatorKaimingUniformMethod, generatorXavierUniformMethod, generatorKaimingNormalMethod, generatorXavierNormalMethod, generatorDropoutMethod, generatorDropoutBackwardMethod, generatorDropoutTensorMethod, generatorDropoutBackwardTensorMethod, generatorStateDictMethod, generatorLoadStateDictMethod, generatorNextStreamMethod}, attributes: []string{}}
 
 // GCNConv is Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b.
 //

@@ -74,7 +74,7 @@ typedef struct {             /* C29: one fixture (row-major float32 X, float32 y
     int64_t classes;
 } mojolearn_conformance_fixture;
 
-#define MOJOLEARN_CONFORMANCE_HASH 965920181833962382LL
+#define MOJOLEARN_CONFORMANCE_HASH 41007818923263828LL
 #define MOJOLEARN_CONFORMANCE_ROWS 12
 #define MOJOLEARN_CONFORMANCE_COLS 3
 #define MOJOLEARN_CONFORMANCE_CLASSES 2
@@ -900,7 +900,7 @@ static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
     {"ParallelForestPredictor", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"ParallelQueries", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"ReferenceShardedNeighbors", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"DistributedIVFIndex", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"DistributedIVFIndex", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"DistributedIVFIndex.from_index", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"PLSRegression", "numeric_mode", 2, 1.0, 1, 0, 1, "ValueError: numeric_mode must be fast, identical or None", "TypeError: PLSRegression.fit() got an unexpected keyword argument 'bogus'", 0, 2, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 1, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"PLSCanonical", "algorithm", 4, 0.0, 0, 0, 1, "PLSCanonical: algorithm must be 'nipals' or 'svd'", "TypeError: PLSCanonical.fit() got an unexpected keyword argument 'bogus'", 0, 2, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 1, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC281_KEYS, MOJOLEARN_CC281_KINDS, MOJOLEARN_CC281_NUMBERS, MOJOLEARN_CC281_INTEGERS, MOJOLEARN_CC281_TEXTS, MOJOLEARN_CC281_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},

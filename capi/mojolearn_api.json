@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 965920181833962382,
+  "schema_hash": 41007818923263828,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -75380,6 +75380,236 @@
             {
               "name": "shape",
               "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ]
+        },
+        {
+          "name": "dropout_tensor",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "x",
+            "p",
+            "offset",
+            "stream"
+          ],
+          "query": 11,
+          "params": [
+            {
+              "name": "x",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "A tensor id of `session` (Python's TrainDeviceArray).",
+              "required": true,
+              "reading": "tensor",
+              "list": false,
+              "none": false
+            },
+            {
+              "name": "p",
+              "value": "float",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Drop probability in [0, 1).",
+              "required": true
+            },
+            {
+              "name": "offset",
+              "value": "int",
+              "default": 0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Element index of x[0] within the stream."
+            },
+            {
+              "name": "stream",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Stream id; None takes the next one."
+            },
+            {
+              "name": "session",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The ops.Session that holds x.",
+              "c_added": "x",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_SESSION",
+              "kinds": [
+                "Session"
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "y",
+              "kind": "tensor",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            },
+            {
+              "name": "seed",
+              "kind": "int",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            },
+            {
+              "name": "stream",
+              "kind": "int",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            },
+            {
+              "name": "offset",
+              "kind": "int",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            },
+            {
+              "name": "p",
+              "kind": "data",
+              "dtype": "F32",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                1,
+                1
+              ]
+            },
+            {
+              "name": "scale",
+              "kind": "data",
+              "dtype": "F32",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "name": "dropout_backward_tensor",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "dy",
+            "seed",
+            "stream",
+            "offset",
+            "p",
+            "scale"
+          ],
+          "query": 12,
+          "params": [
+            {
+              "name": "dy",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "A tensor id of `session`.",
+              "required": true,
+              "reading": "tensor",
+              "list": false,
+              "none": false
+            },
+            {
+              "name": "seed",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "key['seed'] of the forward.",
+              "required": true
+            },
+            {
+              "name": "stream",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "key['stream'].",
+              "required": true
+            },
+            {
+              "name": "offset",
+              "value": "int",
+              "default": 0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "key['offset']."
+            },
+            {
+              "name": "p",
+              "value": "float",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "key['p'].",
+              "required": true
+            },
+            {
+              "name": "scale",
+              "value": "float",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "key['scale'].",
+              "required": true
+            },
+            {
+              "name": "session",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The ops.Session that holds dy.",
+              "c_added": "dy",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_SESSION",
+              "kinds": [
+                "Session"
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "dx",
+              "kind": "tensor",
               "dtype": "I64",
               "shape": null,
               "role": "values"
@@ -159450,7 +159680,7 @@
           "value": "array|None",
           "default": null,
           "keyword_only": true,
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "doc": "Initial code of shape (n_samples, n_components)."
         },
         {
@@ -159458,7 +159688,7 @@
           "value": "array|None",
           "default": null,
           "keyword_only": true,
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "doc": "Initial dictionary of shape (n_components, n_features)."
         },
         {
@@ -159814,7 +160044,7 @@
           "value": "array|None",
           "default": null,
           "keyword_only": true,
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "doc": "Initial dictionary of shape (n_components, n_features)."
         },
         {
@@ -160499,7 +160729,7 @@
           "value": "array|None",
           "default": null,
           "keyword_only": true,
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "doc": "Initial code of shape (n_samples, n_components)."
         },
         {
@@ -160507,7 +160737,7 @@
           "value": "array|None",
           "default": null,
           "keyword_only": true,
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "doc": "Initial components of shape (n_components, n_features)."
         },
         {

@@ -107,7 +107,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "dx: dy through the recorded mask and scale."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "dx's dimensions."}
          ]},
-        {"name": "dropout_tensor", "op": "PREDICT", "query": 11, "admit": "training/generator_member.mojo generator_member_v2",
+        {"name": "dropout_tensor", "c_new": true, "op": "PREDICT", "query": 11, "admit": "training/generator_member.mojo generator_member_v2",
          "params": [
            {"name": "x", "type": "tensor", "what": "x", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session` (Python's TrainDeviceArray)."},
            {"name": "p", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float", "doc": "Drop probability in [0, 1)."},
@@ -117,7 +117,7 @@
          ],
          "outputs": [{"name": "y", "kind": "tensor"}, {"name": "seed", "kind": "int"}, {"name": "stream", "kind": "int"}, {"name": "offset", "kind": "int"}, {"name": "p", "kind": "data", "dtype": "F32", "rank": [1, 1]}, {"name": "scale", "kind": "data", "dtype": "F32", "rank": [1, 1]}],
          "note": "lane leftovers-b (parity-main G15 W4 b): dropout of a DEVICE x (origin/main's TrainDeviceArray, bindings/generator_draw_native_door.mojo `_generator_device_emit`): through C a tensor id of an ops.Session; y a new tensor of the session, the key's fields beside it. The same Philox stream as dropout (training/generator_member.mojo `_tensor_draw`, MODEL training/neural_rng_dev_run.mojo): the mask bits match the host column on every device column."},
-        {"name": "dropout_backward_tensor", "op": "PREDICT", "query": 12, "admit": "training/generator_member.mojo generator_member_v2",
+        {"name": "dropout_backward_tensor", "c_new": true, "op": "PREDICT", "query": 12, "admit": "training/generator_member.mojo generator_member_v2",
          "params": [
            {"name": "dy", "type": "tensor", "what": "dy", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session`."},
            {"name": "seed", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "key['seed'] of the forward."},

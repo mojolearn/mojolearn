@@ -14,7 +14,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 965920181833962382LL;
+inline constexpr std::int64_t schema_hash = 41007818923263828LL;
 
 struct Fixture {
     const char *name;
@@ -1820,7 +1820,7 @@ inline constexpr std::array<Skipped, 223> skipped = {{
     Skipped{"ParallelForestPredictor", "own_smoke", false, nullptr},
     Skipped{"ParallelQueries", "own_smoke", false, nullptr},
     Skipped{"ReferenceShardedNeighbors", "own_smoke", false, nullptr},
-    Skipped{"DistributedIVFIndex", "spec", false, nullptr},
+    Skipped{"DistributedIVFIndex", "own_smoke", false, nullptr},
     Skipped{"DistributedIVFIndex.from_index", "own_smoke", false, nullptr},
     Skipped{"PLSRegression", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},
     Skipped{"RandomStream", "spec", false, nullptr},
@@ -1872,7 +1872,7 @@ struct MethodRow {
     mojolearn::detail::Method words;
 };
 
-inline constexpr std::array<MethodRow, 1896> methods = {{
+inline constexpr std::array<MethodRow, 1898> methods = {{
     MethodRow{"IVFPQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFPQIndex", "search", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"IVFSQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -2681,6 +2681,8 @@ inline constexpr std::array<MethodRow, 1896> methods = {{
     MethodRow{"Generator", "xavier_normal", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Generator", "dropout", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Generator", "dropout_backward", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"Generator", "dropout_tensor", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 11, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"Generator", "dropout_backward_tensor", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 12, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Generator", "state_dict", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Generator", "load_state_dict", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 9, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Generator", "next_stream", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 10, MOJOLEARN_ROLE_VALUES, 1}},

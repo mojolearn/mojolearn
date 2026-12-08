@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 965920181833962382LL;
+inline constexpr std::int64_t schema_hash = 41007818923263828LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -22931,6 +22931,20 @@ public:
     /// Keywords (by name): key (dict, required): The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}..
     Outputs dropout_backward(const Input &X, const Value &key = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"key", &key}});
+    }
+
+    /// dropout_tensor: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: y (tensor), seed (int), stream (int), offset (int), p (data), scale (data).
+    AdmitResult dropout_tensor(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "dropout_tensor");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor", "int", "int", "int", "data", "data"}, keywords);
+    }
+
+    /// dropout_backward_tensor: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (tensor).
+    std::int64_t dropout_backward_tensor(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "dropout_backward_tensor");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 
     /// state_dict(): answers, every output by name, in the outputs' order (Outputs: seed I64, counter I64).

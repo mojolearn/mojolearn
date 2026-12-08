@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 965920181833962382;
+pub const SCHEMA_HASH: i64 = 41007818923263828;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -4010,7 +4010,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("ParallelForestPredictor", "own_smoke"),
     ("ParallelQueries", "own_smoke"),
     ("ReferenceShardedNeighbors", "own_smoke"),
-    ("DistributedIVFIndex", "spec"),
+    ("DistributedIVFIndex", "own_smoke"),
     ("DistributedIVFIndex.from_index", "own_smoke"),
     ("RandomStream", "spec"),
     ("Sobol", "own_smoke"),
@@ -4054,7 +4054,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
 pub static REFUSED_BY_NAME: &[&str] = &[];
 
 /// The specifications (skip "spec": no fit): each constructs with its defaults.
-pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "ModelPlan", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "GradScaler", "ParamGroup", "Session", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "_IterableCV", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
+pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "ModelPlan", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "GradScaler", "ParamGroup", "Session", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "_IterableCV", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
 
 pub static FUNCTION_CASES: &[FunctionCase] = &[
     FunctionCase {

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 965920181833962382LL
+#define MOJOLEARN_SCHEMA_HASH 41007818923263828LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -6696,6 +6696,8 @@
  *   xavier_normal      MOJOLEARN_OP_TRANSFORM query 5 (, *, shape=null, *, fan_in=null, *, fan_out=null, *, gain=1.0) -> (values F32, shape I64)
  *   dropout            MOJOLEARN_OP_TRANSFORM query 6 (X:F32[n,d], *, p=null, *, offset=0, *, stream=null) -> (values F32, shape I64, seed I64, stream I64, offset I64, p F64, scale F64)
  *   dropout_backward   MOJOLEARN_OP_TRANSFORM query 7 (X:F32[n,d], *, key=null) -> (values F32, shape I64)
+ *   dropout_tensor     MOJOLEARN_OP_PREDICT query 11 admit (, *, x=null, *, p=null, *, offset=0, *, stream=null, *, session=null) -> (y tensor, seed int, stream int, offset int, p F32, scale F32)
+ *   dropout_backward_tensor MOJOLEARN_OP_PREDICT query 12 admit (, *, dy=null, *, seed=null, *, stream=null, *, offset=0, *, p=null, *, scale=null, *, session=null) -> (dx tensor)
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 8 () -> (seed I64, counter I64)
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 9 (, *, state=null) -> (counter I64)
  *   next_stream        MOJOLEARN_OP_TRANSFORM query 10 () -> (stream I64)
@@ -11907,8 +11909,8 @@
  *   callback                   refuse_unless_default  fit       default null
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_xy    default null
- *   code_init                  array                  fit_xy    default null
- *   dict_init                  array                  fit_xy    default null
+ *   code_init                  array                  fit_data  default null
+ *   dict_init                  array                  fit_data  default null
  *   alpha                      number                 fit_xy    default 1
  *   random_state               number                 fit_xy    default null
  *   max_iter                   number                 fit_xy    default 1000
@@ -11949,7 +11951,7 @@
  *   n_components               number                 fit_xy    default null
  *   batch_size                 number                 fit_xy    default 256
  *   random_state               number                 fit_xy    default null
- *   dict_init                  array                  fit_xy    default null
+ *   dict_init                  array                  fit_data  default null
  *   shuffle                    truthy                 fit_xy    default true
  *   max_iter                   number                 fit_xy    default 1000
  *   max_no_improvement         number                 fit_xy    default 10
@@ -12016,8 +12018,8 @@
  *   method                     enum                   fit       default "lars"
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_xy    default null
- *   V_init                     array                  fit_xy    default null
- *   U_init                     array                  fit_xy    default null
+ *   V_init                     array                  fit_data  default null
+ *   U_init                     array                  fit_data  default null
  *   alpha                      number                 fit_xy    default 1
  *   random_state               number                 fit_xy    default null
  *   max_iter                   number                 fit_xy    default 1000

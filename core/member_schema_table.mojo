@@ -88,7 +88,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 965920181833962382
+comptime SCHEMA_HASH = 41007818923263828
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -14321,6 +14321,58 @@ comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_KEY_KIND2: StaticString = "TypeE
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_KEY_KIND3: StaticString = "TypeError: Generator.dropout_backward: key must be the dict dropout returned"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_KEY_KIND4: StaticString = "TypeError: Generator.dropout_backward: key must be the dict dropout returned"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_KEY_KIND6: StaticString = "TypeError: Generator.dropout_backward: key must be the dict dropout returned"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_P_KIND5: StaticString = "TypeError: {estimator}: p takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_P_KIND6: StaticString = "TypeError: {estimator}: p takes float, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_P_KIND7: StaticString = "TypeError: {estimator}: p takes float, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_OFFSET_KIND5: StaticString = "TypeError: {estimator}: offset takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_OFFSET_KIND6: StaticString = "TypeError: {estimator}: offset takes int, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_OFFSET_KIND7: StaticString = "TypeError: {estimator}: offset takes int, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_STREAM_KIND5: StaticString = "TypeError: {estimator}: stream takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_STREAM_KIND6: StaticString = "TypeError: {estimator}: stream takes int or None, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_STREAM_KIND7: StaticString = "TypeError: {estimator}: stream takes int or None, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND1: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND2: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND3: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND4: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND5: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND6: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND7: StaticString = "TypeError: dy must be an integer"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND5: StaticString = "TypeError: {estimator}: seed takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND6: StaticString = "TypeError: {estimator}: seed takes int, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND7: StaticString = "TypeError: {estimator}: seed takes int, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND5: StaticString = "TypeError: {estimator}: stream takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND6: StaticString = "TypeError: {estimator}: stream takes int, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND7: StaticString = "TypeError: {estimator}: stream takes int, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND5: StaticString = "TypeError: {estimator}: offset takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND6: StaticString = "TypeError: {estimator}: offset takes int, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND7: StaticString = "TypeError: {estimator}: offset takes int, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND5: StaticString = "TypeError: {estimator}: p takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND6: StaticString = "TypeError: {estimator}: p takes float, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND7: StaticString = "TypeError: {estimator}: p takes float, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND5: StaticString = "TypeError: {estimator}: scale takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND6: StaticString = "TypeError: {estimator}: scale takes float, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND7: StaticString = "TypeError: {estimator}: scale takes float, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND0: StaticString = "TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)"
 comptime SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND1: StaticString = "TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)"
 comptime SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND2: StaticString = "TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)"
@@ -40719,6 +40771,7 @@ def _estimator_39() -> SchemaEstimator:
     e.params.append(p0^)
     var m0 = SchemaMethod("fit", 3, 0, 256, 0, -1, 0)
     m0.arrays.append(SchemaArray("batches", 0, 4, 4, 4, False, False))
+    m0.arrays[0].rank_text = String("ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]")
     e.methods.append(m0^)
     var m1 = SchemaMethod("call", 9, 0, 256, 3, 2, 0)
     m1.query = 0
@@ -88935,55 +88988,281 @@ def _estimator_227() -> SchemaEstimator:
     m7.sparse_rule = 0
     m7.size_rule = -1
     e.methods.append(m7^)
-    var m8 = SchemaMethod("state_dict", 9, 0, 256, 3, 3, 0)
-    m8.query = 8
+    var m8 = SchemaMethod("dropout_tensor", 4, 0, 256, 3, 0, 0)
+    m8.query = 11
+    m8.options = 0
+    # dropout_tensor.x
+    var m8_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m8_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p0.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND1)
+    m8_p0.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND2)
+    m8_p0.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND3)
+    m8_p0.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND4)
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_X_KIND7)
+    m8_p0.required = True
+    m8_p0.stage = SCHEMA_STAGE_CALL
+    m8_p0.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p0^)
+    # dropout_tensor.p
+    var m8_p1 = SchemaParam("p", SCHEMA_IGNORED)
+    m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p1.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_P_KIND5)
+    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_P_KIND6)
+    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_P_KIND7)
+    m8_p1.required = True
+    m8_p1.stage = SCHEMA_STAGE_CALL
+    m8_p1.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p1^)
+    # dropout_tensor.offset
+    var m8_p2 = SchemaParam("offset", SCHEMA_IGNORED)
+    m8_p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    m8_p2.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_OFFSET_KIND5)
+    m8_p2.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_OFFSET_KIND6)
+    m8_p2.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_OFFSET_KIND7)
+    m8_p2.stage = SCHEMA_STAGE_CALL
+    m8_p2.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p2^)
+    # dropout_tensor.stream
+    var m8_p3 = SchemaParam("stream", SCHEMA_IGNORED)
+    m8_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p3.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_STREAM_KIND5)
+    m8_p3.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_STREAM_KIND6)
+    m8_p3.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_STREAM_KIND7)
+    m8_p3.stage = SCHEMA_STAGE_CALL
+    m8_p3.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p3^)
+    # dropout_tensor.session
+    var m8_p4 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m8_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p4.kind_texts[0] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND0)
+    m8_p4.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND1)
+    m8_p4.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND2)
+    m8_p4.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND3)
+    m8_p4.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND5)
+    m8_p4.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND6)
+    m8_p4.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_TENSOR_SESSION_KIND7)
+    m8_p4.stage = SCHEMA_STAGE_CALL
+    m8_p4.value_stage = SCHEMA_STAGE_CALL
+    m8_p4.est_fitted = 2
+    m8_p4.est_family = 62
+    m8_p4.est_kinds.append("Session")
+    m8.params.append(m8_p4^)
+    m8.out_names.append("y")
+    m8.out_dtypes.append(3)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
     m8.out_names.append("seed")
     m8.out_dtypes.append(3)
-    m8.out_ranks.append(1)
-    m8.out_blocks.append(66)
-    m8.out_names.append("counter")
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_names.append("stream")
     m8.out_dtypes.append(3)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_names.append("offset")
+    m8.out_dtypes.append(3)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_names.append("p")
+    m8.out_dtypes.append(0)
     m8.out_ranks.append(1)
-    m8.out_blocks.append(71)
+    m8.out_blocks.append(-1)
+    m8.out_names.append("scale")
+    m8.out_dtypes.append(0)
+    m8.out_ranks.append(1)
+    m8.out_blocks.append(-1)
     m8.out_roles.append(0)
     m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.admit = True
+    m8.out_kinds.append(1)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.out_kinds.append(6)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.out_kinds.append(6)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.out_kinds.append(6)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.out_kinds.append(4)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.out_kinds.append(4)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
     m8.size_rule = -1
     e.methods.append(m8^)
-    var m9 = SchemaMethod("load_state_dict", 9, 0, 256, 3, 3, 0)
-    m9.query = 9
-    m9.options = 1
-    # load_state_dict.state
-    var m9_p0 = SchemaParam("state", SCHEMA_HOOK)
+    var m9 = SchemaMethod("dropout_backward_tensor", 4, 0, 256, 3, 0, 0)
+    m9.query = 12
+    m9.options = 0
+    # dropout_backward_tensor.dy
+    var m9_p0 = SchemaParam("dy", SCHEMA_TENSOR)
     m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m9_p0.kind_texts[0] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND0)
-    m9_p0.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND1)
-    m9_p0.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND2)
-    m9_p0.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND3)
-    m9_p0.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND4)
-    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND6)
-    m9_p0.pack = SCHEMA_PACK_WORD
-    m9_p0.index = 0
+    m9_p0.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND1)
+    m9_p0.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND2)
+    m9_p0.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND3)
+    m9_p0.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND4)
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND7)
     m9_p0.required = True
     m9_p0.stage = SCHEMA_STAGE_CALL
     m9_p0.value_stage = SCHEMA_STAGE_CALL
-    m9_p0.hook = 89
     m9.params.append(m9_p0^)
-    m9.out_names.append("counter")
+    # dropout_backward_tensor.seed
+    var m9_p1 = SchemaParam("seed", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND5)
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND7)
+    m9_p1.required = True
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    # dropout_backward_tensor.stream
+    var m9_p2 = SchemaParam("stream", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND7)
+    m9_p2.required = True
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # dropout_backward_tensor.offset
+    var m9_p3 = SchemaParam("offset", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND7)
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
+    # dropout_backward_tensor.p
+    var m9_p4 = SchemaParam("p", SCHEMA_IGNORED)
+    m9_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p4.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND5)
+    m9_p4.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND6)
+    m9_p4.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND7)
+    m9_p4.required = True
+    m9_p4.stage = SCHEMA_STAGE_CALL
+    m9_p4.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p4^)
+    # dropout_backward_tensor.scale
+    var m9_p5 = SchemaParam("scale", SCHEMA_IGNORED)
+    m9_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p5.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND5)
+    m9_p5.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND6)
+    m9_p5.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND7)
+    m9_p5.required = True
+    m9_p5.stage = SCHEMA_STAGE_CALL
+    m9_p5.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p5^)
+    # dropout_backward_tensor.session
+    var m9_p6 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m9_p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p6.kind_texts[0] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND0)
+    m9_p6.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND1)
+    m9_p6.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND2)
+    m9_p6.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND3)
+    m9_p6.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND5)
+    m9_p6.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND6)
+    m9_p6.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND7)
+    m9_p6.stage = SCHEMA_STAGE_CALL
+    m9_p6.value_stage = SCHEMA_STAGE_CALL
+    m9_p6.est_fitted = 2
+    m9_p6.est_family = 62
+    m9_p6.est_kinds.append("Session")
+    m9.params.append(m9_p6^)
+    m9.out_names.append("dx")
     m9.out_dtypes.append(3)
-    m9.out_ranks.append(1)
-    m9.out_blocks.append(71)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
     m9.out_roles.append(0)
+    m9.admit = True
+    m9.out_kinds.append(1)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
     m9.size_rule = -1
     e.methods.append(m9^)
-    var m10 = SchemaMethod("next_stream", 9, 0, 256, 3, 3, 0)
-    m10.query = 10
-    m10.out_names.append("stream")
+    var m10 = SchemaMethod("state_dict", 9, 0, 256, 3, 3, 0)
+    m10.query = 8
+    m10.out_names.append("seed")
     m10.out_dtypes.append(3)
     m10.out_ranks.append(1)
-    m10.out_blocks.append(67)
+    m10.out_blocks.append(66)
+    m10.out_names.append("counter")
+    m10.out_dtypes.append(3)
+    m10.out_ranks.append(1)
+    m10.out_blocks.append(71)
+    m10.out_roles.append(0)
     m10.out_roles.append(0)
     m10.size_rule = -1
     e.methods.append(m10^)
+    var m11 = SchemaMethod("load_state_dict", 9, 0, 256, 3, 3, 0)
+    m11.query = 9
+    m11.options = 1
+    # load_state_dict.state
+    var m11_p0 = SchemaParam("state", SCHEMA_HOOK)
+    m11_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m11_p0.kind_texts[0] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND0)
+    m11_p0.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND1)
+    m11_p0.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND2)
+    m11_p0.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND3)
+    m11_p0.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND4)
+    m11_p0.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_LOAD_STATE_DICT_STATE_KIND6)
+    m11_p0.pack = SCHEMA_PACK_WORD
+    m11_p0.index = 0
+    m11_p0.required = True
+    m11_p0.stage = SCHEMA_STAGE_CALL
+    m11_p0.value_stage = SCHEMA_STAGE_CALL
+    m11_p0.hook = 89
+    m11.params.append(m11_p0^)
+    m11.out_names.append("counter")
+    m11.out_dtypes.append(3)
+    m11.out_ranks.append(1)
+    m11.out_blocks.append(71)
+    m11.out_roles.append(0)
+    m11.size_rule = -1
+    e.methods.append(m11^)
+    var m12 = SchemaMethod("next_stream", 9, 0, 256, 3, 3, 0)
+    m12.query = 10
+    m12.out_names.append("stream")
+    m12.out_dtypes.append(3)
+    m12.out_ranks.append(1)
+    m12.out_blocks.append(67)
+    m12.out_roles.append(0)
+    m12.size_rule = -1
+    e.methods.append(m12^)
     return e^
 
 
@@ -153603,8 +153882,8 @@ def _estimator_396() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_DICTIONARYLEARNING_CODE_INIT_KIND7)
     p5.pack = SCHEMA_PACK_MATRIX_WORDS
     p5.index = 17
-    p5.stage = SCHEMA_STAGE_FIT_XY
-    p5.value_stage = SCHEMA_STAGE_FIT_XY
+    p5.stage = SCHEMA_STAGE_FIT_DATA
+    p5.value_stage = SCHEMA_STAGE_FIT_DATA
     p5.ndim_text = String(SCHEMA_TEXT_DICTIONARYLEARNING_CODE_INIT_NDIM)
     e.params.append(p5^)
     # dict_init
@@ -153618,8 +153897,8 @@ def _estimator_396() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_DICTIONARYLEARNING_DICT_INIT_KIND7)
     p6.pack = SCHEMA_PACK_MATRIX_WORDS
     p6.index = 20
-    p6.stage = SCHEMA_STAGE_FIT_XY
-    p6.value_stage = SCHEMA_STAGE_FIT_XY
+    p6.stage = SCHEMA_STAGE_FIT_DATA
+    p6.value_stage = SCHEMA_STAGE_FIT_DATA
     p6.ndim_text = String(SCHEMA_TEXT_DICTIONARYLEARNING_DICT_INIT_NDIM)
     e.params.append(p6^)
     # alpha
@@ -153997,8 +154276,8 @@ def _estimator_397() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_MINIBATCHDICTIONARYLEARNING_DICT_INIT_KIND7)
     p7.pack = SCHEMA_PACK_MATRIX_WORDS
     p7.index = 20
-    p7.stage = SCHEMA_STAGE_FIT_XY
-    p7.value_stage = SCHEMA_STAGE_FIT_XY
+    p7.stage = SCHEMA_STAGE_FIT_DATA
+    p7.value_stage = SCHEMA_STAGE_FIT_DATA
     p7.ndim_text = String(SCHEMA_TEXT_MINIBATCHDICTIONARYLEARNING_DICT_INIT_NDIM)
     e.params.append(p7^)
     # shuffle
@@ -154513,8 +154792,8 @@ def _estimator_399() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_SPARSEPCA_V_INIT_KIND7)
     p3.pack = SCHEMA_PACK_MATRIX_WORDS
     p3.index = 8
-    p3.stage = SCHEMA_STAGE_FIT_XY
-    p3.value_stage = SCHEMA_STAGE_FIT_XY
+    p3.stage = SCHEMA_STAGE_FIT_DATA
+    p3.value_stage = SCHEMA_STAGE_FIT_DATA
     p3.ndim_text = String(SCHEMA_TEXT_SPARSEPCA_V_INIT_NDIM)
     e.params.append(p3^)
     # U_init
@@ -154528,8 +154807,8 @@ def _estimator_399() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_SPARSEPCA_U_INIT_KIND7)
     p4.pack = SCHEMA_PACK_MATRIX_WORDS
     p4.index = 11
-    p4.stage = SCHEMA_STAGE_FIT_XY
-    p4.value_stage = SCHEMA_STAGE_FIT_XY
+    p4.stage = SCHEMA_STAGE_FIT_DATA
+    p4.value_stage = SCHEMA_STAGE_FIT_DATA
     p4.ndim_text = String(SCHEMA_TEXT_SPARSEPCA_U_INIT_NDIM)
     e.params.append(p4^)
     # alpha

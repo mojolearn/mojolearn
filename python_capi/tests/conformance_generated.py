@@ -17,7 +17,7 @@ def _ints(values):
     return _np.asarray(values, dtype=_np.int64) if _np is not None else tuple(values)
 
 
-CONFORMANCE_SCHEMA_HASH = 965920181833962382
+CONFORMANCE_SCHEMA_HASH = 41007818923263828
 
 # fixture name -> rows, cols, x (row-major), y (targets), y_codes (class numbers), and any other column
 FIXTURES = {
@@ -215,7 +215,7 @@ SKIPPED = [
     ('ParallelForestPredictor', 'own_smoke'),
     ('ParallelQueries', 'own_smoke'),
     ('ReferenceShardedNeighbors', 'own_smoke'),
-    ('DistributedIVFIndex', 'spec'),
+    ('DistributedIVFIndex', 'own_smoke'),
     ('DistributedIVFIndex.from_index', 'own_smoke'),
     ('RandomStream', 'spec'),
     ('Sobol', 'own_smoke'),

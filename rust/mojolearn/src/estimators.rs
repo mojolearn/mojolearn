@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 965920181833962382;
+pub const SCHEMA_HASH: i64 = 41007818923263828;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -54550,6 +54550,8 @@ static M_GENERATOR__KAIMING_NORMAL: MethodCell = MethodCell::new(c"Generator", c
 static M_GENERATOR__XAVIER_NORMAL: MethodCell = MethodCell::new(c"Generator", c"xavier_normal");
 static M_GENERATOR__DROPOUT: MethodCell = MethodCell::new(c"Generator", c"dropout");
 static M_GENERATOR__DROPOUT_BACKWARD: MethodCell = MethodCell::new(c"Generator", c"dropout_backward");
+static M_GENERATOR__DROPOUT_TENSOR: MethodCell = MethodCell::new(c"Generator", c"dropout_tensor");
+static M_GENERATOR__DROPOUT_BACKWARD_TENSOR: MethodCell = MethodCell::new(c"Generator", c"dropout_backward_tensor");
 static M_GENERATOR__STATE_DICT: MethodCell = MethodCell::new(c"Generator", c"state_dict");
 static M_GENERATOR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Generator", c"load_state_dict");
 static M_GENERATOR__NEXT_STREAM: MethodCell = MethodCell::new(c"Generator", c"next_stream");
@@ -54694,6 +54696,22 @@ impl Generator {
     /// - `key` (dict, default `None`): The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}.
     pub fn dropout_backward_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__DROPOUT_BACKWARD.get()?, x.into(), None, Some(options))
+    }
+
+    /// `dropout_tensor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn dropout_tensor(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_GENERATOR__DROPOUT_TENSOR.get()?, &arrays_, None, &["tensor", "int", "int", "int", "data", "data"], Some(options))
+    }
+
+    /// `dropout_backward_tensor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn dropout_backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_GENERATOR__DROPOUT_BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `seed`, `counter`).

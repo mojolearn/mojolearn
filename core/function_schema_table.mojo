@@ -51,7 +51,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 542
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 965920181833962382
+comptime FUNCTION_SCHEMA_HASH = 41007818923263828
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -18585,6 +18585,7 @@ def _params_0() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 6
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p0^)
@@ -18597,6 +18598,7 @@ def _params_0() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNREFINE_NUMERIC_MODE_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNREFINE_NUMERIC_MODE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNREFINE_NUMERIC_MODE_KIND7)
+    p1.positional = True
     p1.enum_text = String(SCHEMA_TEXT_FNREFINE_NUMERIC_MODE_ENUM)
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -18614,6 +18616,7 @@ def _params_0() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNREFINE_METRIC_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 7
+    p2.positional = True
     p2.spellings.append("sqeuclidean")
     p2.codes.append(0.0)
     p2.spellings.append("euclidean")
@@ -18758,6 +18761,7 @@ def _params_1() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNKNNGRAPH_N_NEIGHBORS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 3
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -18914,6 +18918,7 @@ def _params_2() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNNEIGHBORSGRAPH_N_NEIGHBORS_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 3
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -19455,6 +19460,7 @@ def _params_8() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_SEQ_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_SEQ_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -19468,6 +19474,7 @@ def _params_8() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_DEGREES_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -19552,6 +19559,7 @@ def _params_9() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROEULERTOQUATERNION_SEQ_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROEULERTOQUATERNION_SEQ_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -19565,6 +19573,7 @@ def _params_9() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROEULERTOQUATERNION_DEGREES_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -19648,6 +19657,7 @@ def _params_10() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTROGEODETIC2ECEF_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROGEODETIC2ECEF_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROGEODETIC2ECEF_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -19661,6 +19671,7 @@ def _params_10() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROGEODETIC2ECEF_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -19750,6 +19761,7 @@ def _params_11() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTROECEF2GEODETIC_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROECEF2GEODETIC_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROECEF2GEODETIC_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -19763,6 +19775,7 @@ def _params_11() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROECEF2GEODETIC_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -19852,6 +19865,7 @@ def _params_12() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTROECEF2ENU_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROECEF2ENU_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROECEF2ENU_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -19865,6 +19879,7 @@ def _params_12() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROECEF2ENU_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -19975,6 +19990,7 @@ def _params_13() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTROECEF2NED_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROECEF2NED_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROECEF2NED_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -19988,6 +20004,7 @@ def _params_13() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROECEF2NED_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -20098,6 +20115,7 @@ def _params_14() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTROGEODETIC2ENU_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROGEODETIC2ENU_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROGEODETIC2ENU_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -20111,6 +20129,7 @@ def _params_14() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROGEODETIC2ENU_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -20221,6 +20240,7 @@ def _params_15() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTROGEODETIC2NED_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROGEODETIC2NED_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROGEODETIC2NED_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -20234,6 +20254,7 @@ def _params_15() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROGEODETIC2NED_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -20344,6 +20365,7 @@ def _params_16() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTROENU2ECEF_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROENU2ECEF_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROENU2ECEF_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -20357,6 +20379,7 @@ def _params_16() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROENU2ECEF_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -20467,6 +20490,7 @@ def _params_17() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTRONED2ECEF_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTRONED2ECEF_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTRONED2ECEF_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -20480,6 +20504,7 @@ def _params_17() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTRONED2ECEF_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -20590,6 +20615,7 @@ def _params_18() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTROENU2GEODETIC_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTROENU2GEODETIC_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROENU2GEODETIC_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -20603,6 +20629,7 @@ def _params_18() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROENU2GEODETIC_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -20713,6 +20740,7 @@ def _params_19() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNASTRONED2GEODETIC_ELL_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNASTRONED2GEODETIC_ELL_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTRONED2GEODETIC_ELL_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -20726,6 +20754,7 @@ def _params_19() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTRONED2GEODETIC_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -21066,6 +21095,7 @@ def _params_23() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_RADIUS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 60
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -21079,6 +21109,7 @@ def _params_23() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -21169,6 +21200,7 @@ def _params_24() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROVINCENTYINVERSE_DEG_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 56
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -21183,6 +21215,7 @@ def _params_24() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROVINCENTYINVERSE_TOL_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 60
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -21198,6 +21231,7 @@ def _params_24() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNASTROVINCENTYINVERSE_MAX_ITER_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 57
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -21294,6 +21328,7 @@ def _params_25() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROVINCENTYDIRECT_DEG_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 56
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -21308,6 +21343,7 @@ def _params_25() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROVINCENTYDIRECT_TOL_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 60
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -21323,6 +21359,7 @@ def _params_25() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNASTROVINCENTYDIRECT_MAX_ITER_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 57
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -21420,6 +21457,7 @@ def _params_26() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROKEPLERTOSTATE_MU_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 60
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -21433,6 +21471,7 @@ def _params_26() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROKEPLERTOSTATE_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -21541,6 +21580,7 @@ def _params_27() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROSTATETOKEPLER_MU_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 60
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -21554,6 +21594,7 @@ def _params_27() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNASTROSTATETOKEPLER_DEG_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 56
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -21646,6 +21687,7 @@ def _params_28() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNASTROKEPLERPROPAGATE_MU_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 60
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -22742,6 +22784,7 @@ def _params_35() -> SchemaEstimator:
     p0.index = 6
     p0.nan_refused = True
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
@@ -22856,6 +22899,7 @@ def _params_36() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 1.0
     p0.low_inclusive = True
@@ -22876,6 +22920,7 @@ def _params_36() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 4
     p1.required = True
+    p1.positional = True
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
@@ -22895,6 +22940,7 @@ def _params_36() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNECGCORRECTPEAKS_PEAK_DIR_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 5
+    p2.positional = True
     p2.spellings.append("up")
     p2.codes.append(0.0)
     p2.spellings.append("down")
@@ -22960,6 +23006,7 @@ def _params_37() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 1.0
     p0.low_inclusive = True
@@ -22972,6 +23019,7 @@ def _params_37() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNECGCOMPAREANNOTATIONS_SIGNAL_KIND5)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNECGCOMPAREANNOTATIONS_SIGNAL_KIND7)
+    p1.positional = True
     p1.refuse_text = String(SCHEMA_TEXT_FNECGCOMPAREANNOTATIONS_SIGNAL_REFUSE)
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -23050,6 +23098,7 @@ def _params_38() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCRR_FS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 6
+    p0.positional = True
     p0.none_number = 0.0
     p0.has_low = True
     p0.low = 0.0
@@ -23068,6 +23117,7 @@ def _params_38() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCRR_MIN_RR_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 7
+    p1.positional = True
     p1.none_number = -1.0
     p1.has_low = True
     p1.low = 0.0
@@ -23086,6 +23136,7 @@ def _params_38() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCRR_MAX_RR_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 8
+    p2.positional = True
     p2.none_number = -1.0
     p2.has_low = True
     p2.low = 0.0
@@ -23104,6 +23155,7 @@ def _params_38() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNECGCALCRR_QRS_UNITS_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNECGCALCRR_QRS_UNITS_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCRR_QRS_UNITS_KIND7)
+    p3.positional = True
     p3.spellings.append("samples")
     p3.codes.append(0.0)
     p3.spellings.append("seconds")
@@ -23126,6 +23178,7 @@ def _params_38() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCRR_RR_UNITS_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 2
+    p4.positional = True
     p4.spellings.append("samples")
     p4.codes.append(0.0)
     p4.spellings.append("seconds")
@@ -23179,6 +23232,7 @@ def _params_39() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCMEANHR_FS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 6
+    p0.positional = True
     p0.none_number = 0.0
     p0.has_low = True
     p0.low = 0.0
@@ -23197,6 +23251,7 @@ def _params_39() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCMEANHR_MIN_RR_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 7
+    p1.positional = True
     p1.none_number = -1.0
     p1.has_low = True
     p1.low = 0.0
@@ -23215,6 +23270,7 @@ def _params_39() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCMEANHR_MAX_RR_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 8
+    p2.positional = True
     p2.none_number = -1.0
     p2.has_low = True
     p2.low = 0.0
@@ -23235,6 +23291,7 @@ def _params_39() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNECGCALCMEANHR_RR_UNITS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 2
+    p3.positional = True
     p3.spellings.append("samples")
     p3.codes.append(0.0)
     p3.spellings.append("seconds")
@@ -23286,6 +23343,7 @@ def _params_40() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 6
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
@@ -23383,6 +23441,7 @@ def _params_42() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -23399,6 +23458,7 @@ def _params_42() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -23415,6 +23475,7 @@ def _params_42() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 5
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -23431,6 +23492,7 @@ def _params_42() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -23442,6 +23504,7 @@ def _params_42() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSURVIVALADDCOVARIATETOTIMELINE_ADD_ENUM_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 9
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -23453,6 +23516,7 @@ def _params_42() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSURVIVALADDCOVARIATETOTIMELINE_OVERWRITE_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 10
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
@@ -23464,6 +23528,7 @@ def _params_42() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSURVIVALADDCOVARIATETOTIMELINE_CUMULATIVE_SUM_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 8
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
@@ -23473,6 +23538,7 @@ def _params_42() -> SchemaEstimator:
     p7.kind_texts[5] = String(SCHEMA_TEXT_FNSURVIVALADDCOVARIATETOTIMELINE_CUMULATIVE_SUM_PREFIX_KIND5)
     p7.kind_texts[6] = String(SCHEMA_TEXT_FNSURVIVALADDCOVARIATETOTIMELINE_CUMULATIVE_SUM_PREFIX_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSURVIVALADDCOVARIATETOTIMELINE_CUMULATIVE_SUM_PREFIX_KIND7)
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
@@ -23486,6 +23552,7 @@ def _params_42() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNSURVIVALADDCOVARIATETOTIMELINE_DELAY_KIND7)
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 12
+    p8.positional = True
     p8.has_low = True
     p8.low = 0.0
     p8.low_inclusive = True
@@ -24224,6 +24291,7 @@ def _params_48() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_P_MODEL_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 27
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.est_roles.append(SCHEMA_ESTIMATOR_REGRESSOR)
@@ -24237,6 +24305,7 @@ def _params_48() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_CALIBRATE_P_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 15
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -24254,6 +24323,7 @@ def _params_48() -> SchemaEstimator:
     p2.index = 6
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_CLIP_BOUNDS_LENGTH)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p2^)
@@ -24266,6 +24336,7 @@ def _params_48() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_DEVICE_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_DEVICE_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_DEVICE_KIND7)
+    p3.positional = True
     p3.enum_text = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_DEVICE_ENUM)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -24866,6 +24937,7 @@ def _params_54() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCAUSALPERFECTQINICURVE_NEGATIVE_EFFECT_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 16
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p0^)
@@ -25020,6 +25092,7 @@ def _params_56() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCAUSALQINIAUCSCORE_NEGATIVE_EFFECT_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 16
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p0^)
@@ -25105,6 +25178,7 @@ def _params_57() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_P_MODEL_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 27
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.est_roles.append(SCHEMA_ESTIMATOR_REGRESSOR)
@@ -25118,6 +25192,7 @@ def _params_57() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_CALIBRATE_P_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 15
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -25135,6 +25210,7 @@ def _params_57() -> SchemaEstimator:
     p2.index = 6
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_CLIP_BOUNDS_LENGTH)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p2^)
@@ -25147,6 +25223,7 @@ def _params_57() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_DEVICE_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_DEVICE_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_DEVICE_KIND7)
+    p3.positional = True
     p3.enum_text = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_DEVICE_ENUM)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -25747,6 +25824,7 @@ def _params_63() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNPERFECTQINICURVE_NEGATIVE_EFFECT_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 16
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p0^)
@@ -25901,6 +25979,7 @@ def _params_65() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNQINIAUCSCORE_NEGATIVE_EFFECT_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 16
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p0^)
@@ -25987,6 +26066,7 @@ def _params_66() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 7
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -26117,6 +26197,7 @@ def _params_67() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 1
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -26399,6 +26480,7 @@ def _params_69() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCHEMMORGANFINGERPRINT_RADIUS_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 3
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -26414,6 +26496,7 @@ def _params_69() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNCHEMMORGANFINGERPRINT_FP_SIZE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 4
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -26620,6 +26703,7 @@ def _params_70() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_MIN_PATH_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 3
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -26635,6 +26719,7 @@ def _params_70() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_MAX_PATH_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 4
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -26650,6 +26735,7 @@ def _params_70() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_FP_SIZE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 5
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -26971,6 +27057,7 @@ def _params_72() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 15
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -27079,6 +27166,7 @@ def _params_73() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 3
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -27794,6 +27882,7 @@ def _params_80() -> SchemaEstimator:
     p0.index = 19
     p0.truncate = True
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 1.0
     p0.low_inclusive = True
@@ -27818,6 +27907,7 @@ def _params_80() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 20
     p1.truncate = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p1^)
@@ -28443,6 +28533,7 @@ def _params_85() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 5
     p0.nan_refused = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = True
@@ -28577,6 +28668,7 @@ def _params_87() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCOVARIANCELEDOITWOLFSHRINKAGE_ASSUME_CENTERED_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -28593,6 +28685,7 @@ def _params_87() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 4
     p1.integral_only = True
+    p1.positional = True
     p1.has_low = True
     p1.low = 1.0
     p1.low_inclusive = True
@@ -28968,6 +29061,7 @@ def _params_94() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 17
     p1.none_flag_word = 18
+    p1.positional = True
     p1.none_number = 0.0
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -29174,6 +29268,7 @@ def _params_96() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNLSTSQ_RCOND_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNLSTSQ_RCOND_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNLSTSQ_RCOND_KIND7)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     p2.text_read = 2
@@ -29319,6 +29414,7 @@ def _params_97() -> SchemaEstimator:
     p3.index = 17
     p3.truncate = True
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     p3.text_read = 1
@@ -29717,6 +29813,7 @@ def _params_99() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 25
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -29748,6 +29845,7 @@ def _params_100() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_LOSS_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_LOSS_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -29762,6 +29860,7 @@ def _params_100() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 4
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 2
@@ -29777,6 +29876,7 @@ def _params_100() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 5
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -29790,6 +29890,7 @@ def _params_100() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 0
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -29802,6 +29903,7 @@ def _params_100() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 1
     p4.required = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -29810,6 +29912,7 @@ def _params_100() -> SchemaEstimator:
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p5.kind_texts[5] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_KIND5)
     p5.kind_texts[6] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_KIND6)
+    p5.positional = True
     p5.refuse_truthy = True
     p5.refuse_text = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_REFUSE)
     p5.stage = SCHEMA_STAGE_CONSTRUCT
@@ -29852,6 +29955,7 @@ def _params_101() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFT_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -29909,6 +30013,7 @@ def _params_101() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFT_AXIS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 1
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -29924,6 +30029,7 @@ def _params_101() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 0
     p4.none_flag_word = 29
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -29978,6 +30084,7 @@ def _params_102() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFT_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -30035,6 +30142,7 @@ def _params_102() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFT_AXIS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 1
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -30050,6 +30158,7 @@ def _params_102() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 0
     p4.none_flag_word = 29
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -30104,6 +30213,7 @@ def _params_103() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFT_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -30161,6 +30271,7 @@ def _params_103() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFT_AXIS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 1
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -30176,6 +30287,7 @@ def _params_103() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 0
     p4.none_flag_word = 29
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -30230,6 +30342,7 @@ def _params_104() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFT_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -30287,6 +30400,7 @@ def _params_104() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFT_AXIS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 1
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -30302,6 +30416,7 @@ def _params_104() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 0
     p4.none_flag_word = 29
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -30356,6 +30471,7 @@ def _params_105() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTHFFT_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -30413,6 +30529,7 @@ def _params_105() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTHFFT_AXIS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 1
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -30428,6 +30545,7 @@ def _params_105() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 0
     p4.none_flag_word = 29
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -30482,6 +30600,7 @@ def _params_106() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIHFFT_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -30539,6 +30658,7 @@ def _params_106() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIHFFT_AXIS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 1
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -30554,6 +30674,7 @@ def _params_106() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 0
     p4.none_flag_word = 29
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -30608,6 +30729,7 @@ def _params_107() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFTN_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -30664,6 +30786,7 @@ def _params_107() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFTN_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -30688,6 +30811,7 @@ def _params_107() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFTN_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -30755,6 +30879,7 @@ def _params_108() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFTN_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -30811,6 +30936,7 @@ def _params_108() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFTN_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -30835,6 +30961,7 @@ def _params_108() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFTN_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -30902,6 +31029,7 @@ def _params_109() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFTN_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -30958,6 +31086,7 @@ def _params_109() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFTN_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -30982,6 +31111,7 @@ def _params_109() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFTN_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31049,6 +31179,7 @@ def _params_110() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFTN_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -31105,6 +31236,7 @@ def _params_110() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFTN_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31129,6 +31261,7 @@ def _params_110() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFTN_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31196,6 +31329,7 @@ def _params_111() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFT2_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -31253,6 +31387,7 @@ def _params_111() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFT2_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31277,6 +31412,7 @@ def _params_111() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFT2_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31344,6 +31480,7 @@ def _params_112() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFT2_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -31401,6 +31538,7 @@ def _params_112() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFT2_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31425,6 +31563,7 @@ def _params_112() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFT2_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31492,6 +31631,7 @@ def _params_113() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFT2_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -31549,6 +31689,7 @@ def _params_113() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFT2_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31573,6 +31714,7 @@ def _params_113() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFT2_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31640,6 +31782,7 @@ def _params_114() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFT2_NORM_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -31697,6 +31840,7 @@ def _params_114() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFT2_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31721,6 +31865,7 @@ def _params_114() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFT2_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -31803,6 +31948,7 @@ def _params_115() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 0
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -31816,6 +31962,7 @@ def _params_115() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFTFREQ_D_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 30
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -31868,6 +32015,7 @@ def _params_116() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 0
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -31881,6 +32029,7 @@ def _params_116() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFTFREQ_D_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 30
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -31929,6 +32078,7 @@ def _params_117() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFTSHIFT_AXES_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 4
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -32004,6 +32154,7 @@ def _params_118() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFTSHIFT_AXES_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 4
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -32079,6 +32230,7 @@ def _params_119() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNVARIOESTIMATE_SAMPLING_SIZE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_SAMPLING_SIZE_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.refuse_conds.append(0)
@@ -32090,6 +32242,7 @@ def _params_119() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNVARIOESTIMATE_LATLON_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_LATLON_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.refuse_conds.append(1)
@@ -32106,6 +32259,7 @@ def _params_119() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_NO_DATA_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 15
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -32114,6 +32268,7 @@ def _params_119() -> SchemaEstimator:
     var p3 = SchemaParam("mask", SCHEMA_IGNORED)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_MASK_KIND7)
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.refuse_conds.append(2)
@@ -32130,6 +32285,7 @@ def _params_119() -> SchemaEstimator:
     p4.kind_texts[5] = String(SCHEMA_TEXT_FNVARIOESTIMATE_MESH_TYPE_KIND5)
     p4.kind_texts[6] = String(SCHEMA_TEXT_FNVARIOESTIMATE_MESH_TYPE_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_MESH_TYPE_KIND7)
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     p4.refuse_conds.append(3)
@@ -32140,6 +32296,7 @@ def _params_119() -> SchemaEstimator:
     var p5 = SchemaParam("mean", SCHEMA_IGNORED)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_MEAN_KIND7)
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     p5.refuse_conds.append(4)
@@ -32150,6 +32307,7 @@ def _params_119() -> SchemaEstimator:
     var p6 = SchemaParam("normalizer", SCHEMA_IGNORED)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_NORMALIZER_KIND7)
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     p6.refuse_conds.append(5)
@@ -32160,6 +32318,7 @@ def _params_119() -> SchemaEstimator:
     var p7 = SchemaParam("trend", SCHEMA_IGNORED)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_TREND_KIND7)
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     p7.refuse_conds.append(6)
@@ -32171,6 +32330,7 @@ def _params_119() -> SchemaEstimator:
     p8.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p8.kind_texts[6] = String(SCHEMA_TEXT_FNVARIOESTIMATE_FIT_NORMALIZER_KIND6)
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_FIT_NORMALIZER_KIND7)
+    p8.positional = True
     p8.stage = SCHEMA_STAGE_CONSTRUCT
     p8.value_stage = SCHEMA_STAGE_CONSTRUCT
     p8.refuse_conds.append(7)
@@ -32189,6 +32349,7 @@ def _params_119() -> SchemaEstimator:
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_ESTIMATOR_KIND7)
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 7
+    p9.positional = True
     p9.spellings.append("matheron")
     p9.codes.append(0.0)
     p9.spellings.append("cressie")
@@ -32220,6 +32381,7 @@ def _params_119() -> SchemaEstimator:
     p11.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_ANGLES_TOL_KIND7)
     p11.pack = SCHEMA_PACK_WORD
     p11.index = 12
+    p11.positional = True
     p11.stage = SCHEMA_STAGE_CONSTRUCT
     p11.value_stage = SCHEMA_STAGE_CONSTRUCT
     p11.text_read = 2
@@ -32231,6 +32393,7 @@ def _params_119() -> SchemaEstimator:
     p12.kind_texts[5] = String(SCHEMA_TEXT_FNVARIOESTIMATE_BANDWIDTH_KIND5)
     p12.kind_texts[6] = String(SCHEMA_TEXT_FNVARIOESTIMATE_BANDWIDTH_KIND6)
     p12.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_BANDWIDTH_KIND7)
+    p12.positional = True
     p12.stage = SCHEMA_STAGE_CONSTRUCT
     p12.value_stage = SCHEMA_STAGE_CONSTRUCT
     p12.text_read = 2
@@ -32263,6 +32426,7 @@ def _params_119() -> SchemaEstimator:
     p13.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_RETURN_COUNTS_KIND7)
     p13.pack = SCHEMA_PACK_WORD_BITS
     p13.index = 8
+    p13.positional = True
     p13.stage = SCHEMA_STAGE_CONSTRUCT
     p13.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p13^)
@@ -32271,6 +32435,7 @@ def _params_119() -> SchemaEstimator:
     p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p14.kind_texts[6] = String(SCHEMA_TEXT_FNVARIOESTIMATE_SAMPLING_SEED_KIND6)
     p14.kind_texts[7] = String(SCHEMA_TEXT_FNVARIOESTIMATE_SAMPLING_SEED_KIND7)
+    p14.positional = True
     p14.stage = SCHEMA_STAGE_CONSTRUCT
     p14.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p14^)
@@ -32374,6 +32539,7 @@ def _params_120() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNSTANDARDBINS_LATLON_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSTANDARDBINS_LATLON_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.refuse_conds.append(0)
@@ -32390,6 +32556,7 @@ def _params_120() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNSTANDARDBINS_MESH_TYPE_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNSTANDARDBINS_MESH_TYPE_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSTANDARDBINS_MESH_TYPE_KIND7)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.refuse_conds.append(1)
@@ -32400,6 +32567,7 @@ def _params_120() -> SchemaEstimator:
     var p3 = SchemaParam("field_shape", SCHEMA_IGNORED)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSTANDARDBINS_FIELD_SHAPE_KIND7)
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.refuse_conds.append(2)
@@ -32413,6 +32581,7 @@ def _params_120() -> SchemaEstimator:
     p4.kind_texts[5] = String(SCHEMA_TEXT_FNSTANDARDBINS_MAX_DIST_KIND5)
     p4.kind_texts[6] = String(SCHEMA_TEXT_FNSTANDARDBINS_MAX_DIST_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSTANDARDBINS_MAX_DIST_KIND7)
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     p4.text_read = 2
@@ -32448,6 +32617,7 @@ def _params_120() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 9
     p5.truncate = True
+    p5.positional = True
     p5.none_number = -9.223372036854776e+18
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -32458,6 +32628,7 @@ def _params_120() -> SchemaEstimator:
     p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
     p6.kind_texts[6] = String(SCHEMA_TEXT_FNSTANDARDBINS_DIM_KIND6)
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSTANDARDBINS_DIM_KIND7)
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
@@ -32503,6 +32674,7 @@ def _params_121() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCONNECTEDCOMPONENTS_DIRECTED_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -32518,6 +32690,7 @@ def _params_121() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCONNECTEDCOMPONENTS_CONNECTION_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 4
+    p1.positional = True
     p1.spellings.append("weak")
     p1.codes.append(0.0)
     p1.spellings.append("strong")
@@ -32534,6 +32707,7 @@ def _params_121() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNCONNECTEDCOMPONENTS_RETURN_LABELS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 5
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -32546,6 +32720,7 @@ def _params_121() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNCONNECTEDCOMPONENTS_NUMERIC_MODE_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNCONNECTEDCOMPONENTS_NUMERIC_MODE_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNCONNECTEDCOMPONENTS_NUMERIC_MODE_KIND7)
+    p3.positional = True
     p3.enum_text = String(SCHEMA_TEXT_FNCONNECTEDCOMPONENTS_NUMERIC_MODE_ENUM)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -32612,6 +32787,7 @@ def _params_122() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSHAREDNEIGHBORSGRAPH_PRUNE_SNN_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 24
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -32625,6 +32801,7 @@ def _params_122() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNSHAREDNEIGHBORSGRAPH_NUMERIC_MODE_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNSHAREDNEIGHBORSGRAPH_NUMERIC_MODE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSHAREDNEIGHBORSGRAPH_NUMERIC_MODE_KIND7)
+    p1.positional = True
     p1.enum_text = String(SCHEMA_TEXT_FNSHAREDNEIGHBORSGRAPH_NUMERIC_MODE_ENUM)
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -32964,6 +33141,7 @@ def _params_126() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNFINGERPRINTKNEIGHBORS_N_NEIGHBORS_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -33081,6 +33259,7 @@ def _params_127() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNFINGERPRINTRADIUSNEIGHBORSGRAPH_RADIUS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 24
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -34487,6 +34666,7 @@ def _params_133() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNADAPTERSH5ADREADH5AD_PATH_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNADAPTERSH5ADREADH5AD_PATH_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -34547,6 +34727,7 @@ def _params_134() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -34584,6 +34765,7 @@ def _params_135() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -34632,6 +34814,7 @@ def _params_136() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -34682,6 +34865,7 @@ def _params_137() -> SchemaEstimator:
     p0.index = 4
     p0.length = -1
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     p0.element_text = String(SCHEMA_TEXT_FNIMAGERESIZE_OUTPUT_SHAPE_ELEMENT)
@@ -34698,6 +34882,7 @@ def _params_137() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 20
     p1.none_flag_word = 37
+    p1.positional = True
     p1.none_number = 0.0
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -34718,6 +34903,7 @@ def _params_137() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESIZE_MODE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 21
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -34734,6 +34920,7 @@ def _params_137() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESIZE_CVAL_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 45
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -34747,6 +34934,7 @@ def _params_137() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESIZE_CLIP_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 22
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p4^)
@@ -34760,6 +34948,7 @@ def _params_137() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESIZE_PRESERVE_RANGE_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 23
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p5^)
@@ -34773,6 +34962,7 @@ def _params_137() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 48
     p6.none_flag_word = 24
+    p6.positional = True
     p6.none_number = 0.0
     p6.stage = SCHEMA_STAGE_FIT_DATA
     p6.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -34789,6 +34979,7 @@ def _params_137() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESIZE_ANTI_ALIASING_SIGMA_KIND7)
     p7.pack = SCHEMA_PACK_AUX
     p7.index = 5
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_FIT_DATA
     p7.value_stage = SCHEMA_STAGE_FIT_DATA
     var p7_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -35018,6 +35209,7 @@ def _params_138() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -35046,6 +35238,7 @@ def _params_138() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 20
     p1.none_flag_word = 37
+    p1.positional = True
     p1.none_number = 0.0
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -35066,6 +35259,7 @@ def _params_138() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESCALE_MODE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 21
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -35082,6 +35276,7 @@ def _params_138() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESCALE_CVAL_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 45
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -35095,6 +35290,7 @@ def _params_138() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESCALE_CLIP_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 22
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p4^)
@@ -35108,6 +35304,7 @@ def _params_138() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESCALE_PRESERVE_RANGE_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 23
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p5^)
@@ -35121,6 +35318,7 @@ def _params_138() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 48
     p6.none_flag_word = 24
+    p6.positional = True
     p6.none_number = 0.0
     p6.stage = SCHEMA_STAGE_FIT_DATA
     p6.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -35137,6 +35335,7 @@ def _params_138() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGERESCALE_ANTI_ALIASING_SIGMA_KIND7)
     p7.pack = SCHEMA_PACK_AUX
     p7.index = 5
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_FIT_DATA
     p7.value_stage = SCHEMA_STAGE_FIT_DATA
     var p7_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -35258,6 +35457,7 @@ def _params_139() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -35284,6 +35484,7 @@ def _params_139() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNIMAGEZOOM_OUTPUT_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNIMAGEZOOM_OUTPUT_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEZOOM_OUTPUT_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -35299,6 +35500,7 @@ def _params_139() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEZOOM_ORDER_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 20
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -35314,6 +35516,7 @@ def _params_139() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEZOOM_MODE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 21
+    p3.positional = True
     p3.spellings.append("nearest")
     p3.codes.append(0.0)
     p3.spellings.append("wrap")
@@ -35345,6 +35548,7 @@ def _params_139() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEZOOM_CVAL_KIND7)
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 45
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p4^)
@@ -35358,6 +35562,7 @@ def _params_139() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEZOOM_PREFILTER_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 27
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p5^)
@@ -35441,6 +35646,7 @@ def _params_140() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNIMAGEMAPCOORDINATES_OUTPUT_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNIMAGEMAPCOORDINATES_OUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEMAPCOORDINATES_OUTPUT_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -35456,6 +35662,7 @@ def _params_140() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEMAPCOORDINATES_ORDER_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 20
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -35471,6 +35678,7 @@ def _params_140() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEMAPCOORDINATES_MODE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 21
+    p2.positional = True
     p2.spellings.append("nearest")
     p2.codes.append(0.0)
     p2.spellings.append("wrap")
@@ -35502,6 +35710,7 @@ def _params_140() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEMAPCOORDINATES_CVAL_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 45
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -35515,6 +35724,7 @@ def _params_140() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGEMAPCOORDINATES_PREFILTER_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 27
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p4^)
@@ -35591,6 +35801,7 @@ def _params_141() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER_ORDER_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 20
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -35604,6 +35815,7 @@ def _params_141() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER_OUTPUT_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER_OUTPUT_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER_OUTPUT_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -35619,6 +35831,7 @@ def _params_141() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER_MODE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 21
+    p2.positional = True
     p2.spellings.append("nearest")
     p2.codes.append(0.0)
     p2.spellings.append("wrap")
@@ -35706,6 +35919,7 @@ def _params_142() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER1D_ORDER_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 20
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -35721,6 +35935,7 @@ def _params_142() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER1D_AXIS_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 29
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -35734,6 +35949,7 @@ def _params_142() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER1D_OUTPUT_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER1D_OUTPUT_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER1D_OUTPUT_KIND7)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -35749,6 +35965,7 @@ def _params_142() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNIMAGESPLINEFILTER1D_MODE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 21
+    p3.positional = True
     p3.spellings.append("nearest")
     p3.codes.append(0.0)
     p3.spellings.append("wrap")
@@ -35834,6 +36051,7 @@ def _params_143() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -35860,6 +36078,7 @@ def _params_143() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 5
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -36939,6 +37158,7 @@ def _params_157() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGQR_MODE_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.positional = True
     p0.spellings.append("r")
     p0.codes.append(0.0)
     p0.spellings.append("reduced")
@@ -37022,6 +37242,7 @@ def _params_158() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.positional = True
     p0.spellings.append("L")
     p0.codes.append(1.0)
     p0.spellings.append("U")
@@ -37139,6 +37360,7 @@ def _params_160() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGSVD_FULL_MATRICES_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -37150,6 +37372,7 @@ def _params_160() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGSVD_COMPUTE_UV_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 1
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -37161,6 +37384,7 @@ def _params_160() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGSVD_HERMITIAN_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 2
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -37287,6 +37511,7 @@ def _params_162() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_START_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_START_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_START_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -37318,6 +37543,7 @@ def _params_162() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_STOP_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_STOP_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_STOP_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -37354,6 +37580,7 @@ def _params_162() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 0
     p2.none_flag_word = 70
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -37368,6 +37595,7 @@ def _params_162() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_ENDPOINT_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_ENDPOINT_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_ENDPOINT_KIND7)
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -37398,6 +37626,7 @@ def _params_162() -> SchemaEstimator:
     p4.kind_texts[5] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_TRACEA_KIND5)
     p4.kind_texts[6] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_TRACEA_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNLINALGEXPMMULTIPLY_TRACEA_KIND7)
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p4^)
@@ -38039,6 +38268,7 @@ def _params_170() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSMALLBYTELANGUAGEMODELTRAINERPARAMETERREGISTRY_SHAPE_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 1
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.est_family = 71
@@ -38083,6 +38313,7 @@ def _params_171() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLANGUAGEMODELTRAINERPARAMETERREGISTRY_SHAPE_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 1
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.est_family = 71
@@ -38126,6 +38357,7 @@ def _params_172() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNLMCORPUSPREPARE_CORPUS_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLMCORPUSPREPARE_CORPUS_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -38314,6 +38546,7 @@ def _params_173() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -38331,6 +38564,7 @@ def _params_173() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -38371,6 +38605,7 @@ def _params_174() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -38387,6 +38622,7 @@ def _params_174() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -38428,6 +38664,7 @@ def _params_175() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMODELSPLANFOR_CONFIG_KIND7)
     p0.json_text = True
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -38495,6 +38732,7 @@ def _params_177() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMODELSVERIFYCATALOGENTRY_NAME_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMODELSVERIFYCATALOGENTRY_NAME_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -38589,6 +38827,7 @@ def _params_178() -> SchemaEstimator:
     var p0 = SchemaParam("regex", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -38645,6 +38884,7 @@ def _params_179() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 2
     p1.required = True
+    p1.positional = True
     p1.spellings.append("gpt2")
     p1.codes.append(0.0)
     p1.spellings.append("llama3")
@@ -38702,6 +38942,7 @@ def _params_180() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
     p0.required = True
+    p0.positional = True
     p0.spellings.append("float32")
     p0.codes.append(0.0)
     p0.spellings.append("bfloat16")
@@ -38766,6 +39007,7 @@ def _params_181() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNLOWBITUNPACK_WHAT_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNLOWBITUNPACK_WHAT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLOWBITUNPACK_WHAT_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -38826,6 +39068,7 @@ def _params_182() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNLOWBITMATERIALIZE_WHAT_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNLOWBITMATERIALIZE_WHAT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLOWBITMATERIALIZE_WHAT_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -38957,6 +39200,7 @@ def _params_185() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
     p0.required = True
+    p0.positional = True
     p0.spellings.append("float32")
     p0.codes.append(0.0)
     p0.spellings.append("bfloat16")
@@ -38977,6 +39221,7 @@ def _params_185() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNLOWBITPACKONE_NAME_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNLOWBITPACKONE_NAME_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNLOWBITPACKONE_NAME_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -39042,6 +39287,7 @@ def _params_186() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNLOWBITMATERIALIZEONE_NAME_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNLOWBITMATERIALIZEONE_NAME_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLOWBITMATERIALIZEONE_NAME_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -39427,6 +39673,7 @@ def _params_191() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 10
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.est_prefit = True
@@ -39460,6 +39707,7 @@ def _params_191() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 11
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -39525,6 +39773,7 @@ def _params_192() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKBLACKSCHOLES_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKBLACKSCHOLES_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -39621,6 +39870,7 @@ def _params_193() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKBLACKSCHOLESMERTON_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKBLACKSCHOLESMERTON_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -39723,6 +39973,7 @@ def _params_194() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKDELTA_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKDELTA_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -39826,6 +40077,7 @@ def _params_195() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKGAMMA_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKGAMMA_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -39929,6 +40181,7 @@ def _params_196() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKVEGA_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKVEGA_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -40032,6 +40285,7 @@ def _params_197() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKTHETA_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKTHETA_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -40135,6 +40389,7 @@ def _params_198() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKRHO_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKRHO_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -40238,6 +40493,7 @@ def _params_199() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKIMPLIEDVOLATILITY_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKIMPLIEDVOLATILITY_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -40370,6 +40626,7 @@ def _params_200() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 71
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -40385,6 +40642,7 @@ def _params_200() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 73
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 2
@@ -40400,6 +40658,7 @@ def _params_200() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 74
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -40415,6 +40674,7 @@ def _params_200() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 79
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.text_read = 2
@@ -40431,6 +40691,7 @@ def _params_200() -> SchemaEstimator:
     p4.index = 66
     p4.truncate = True
     p4.required = True
+    p4.positional = True
     p4.has_low = True
     p4.low = 1.0
     p4.low_inclusive = True
@@ -40451,6 +40712,7 @@ def _params_200() -> SchemaEstimator:
     p5.index = 67
     p5.truncate = True
     p5.required = True
+    p5.positional = True
     p5.has_low = True
     p5.low = 1.0
     p5.low_inclusive = True
@@ -40556,6 +40818,7 @@ def _params_201() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 71
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -40571,6 +40834,7 @@ def _params_201() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 75
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 2
@@ -40586,6 +40850,7 @@ def _params_201() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 76
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -40601,6 +40866,7 @@ def _params_201() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 74
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.text_read = 2
@@ -40616,6 +40882,7 @@ def _params_201() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 79
     p4.required = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     p4.text_read = 2
@@ -40632,6 +40899,7 @@ def _params_201() -> SchemaEstimator:
     p5.index = 66
     p5.truncate = True
     p5.required = True
+    p5.positional = True
     p5.has_low = True
     p5.low = 1.0
     p5.low_inclusive = True
@@ -40652,6 +40920,7 @@ def _params_201() -> SchemaEstimator:
     p6.index = 67
     p6.truncate = True
     p6.required = True
+    p6.positional = True
     p6.has_low = True
     p6.low = 1.0
     p6.low_inclusive = True
@@ -40757,6 +41026,7 @@ def _params_202() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 71
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -40772,6 +41042,7 @@ def _params_202() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 72
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 2
@@ -40787,6 +41058,7 @@ def _params_202() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 73
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -40802,6 +41074,7 @@ def _params_202() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 75
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.text_read = 2
@@ -40817,6 +41090,7 @@ def _params_202() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 76
     p4.required = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     p4.text_read = 2
@@ -40832,6 +41106,7 @@ def _params_202() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 77
     p5.required = True
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     p5.text_read = 2
@@ -40847,6 +41122,7 @@ def _params_202() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 78
     p6.required = True
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     p6.text_read = 2
@@ -40862,6 +41138,7 @@ def _params_202() -> SchemaEstimator:
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 79
     p7.required = True
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     p7.text_read = 2
@@ -40878,6 +41155,7 @@ def _params_202() -> SchemaEstimator:
     p8.index = 66
     p8.truncate = True
     p8.required = True
+    p8.positional = True
     p8.has_low = True
     p8.low = 1.0
     p8.low_inclusive = True
@@ -40898,6 +41176,7 @@ def _params_202() -> SchemaEstimator:
     p9.index = 67
     p9.truncate = True
     p9.required = True
+    p9.positional = True
     p9.has_low = True
     p9.low = 1.0
     p9.low_inclusive = True
@@ -41003,6 +41282,7 @@ def _params_203() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKMCEUROPEAN_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCEUROPEAN_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -41017,6 +41297,7 @@ def _params_203() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 71
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 2
@@ -41032,6 +41313,7 @@ def _params_203() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 72
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -41047,6 +41329,7 @@ def _params_203() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 73
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.text_read = 2
@@ -41062,6 +41345,7 @@ def _params_203() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 74
     p4.required = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     p4.text_read = 2
@@ -41077,6 +41361,7 @@ def _params_203() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 75
     p5.required = True
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     p5.text_read = 2
@@ -41091,6 +41376,7 @@ def _params_203() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCEUROPEAN_Q_KIND7)
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 76
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     p6.text_read = 2
@@ -41210,6 +41496,7 @@ def _params_204() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKMCASIAN_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCASIAN_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -41224,6 +41511,7 @@ def _params_204() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 71
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 2
@@ -41239,6 +41527,7 @@ def _params_204() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 72
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -41254,6 +41543,7 @@ def _params_204() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 73
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.text_read = 2
@@ -41269,6 +41559,7 @@ def _params_204() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 74
     p4.required = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     p4.text_read = 2
@@ -41284,6 +41575,7 @@ def _params_204() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 75
     p5.required = True
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     p5.text_read = 2
@@ -41298,6 +41590,7 @@ def _params_204() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCASIAN_Q_KIND7)
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 76
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     p6.text_read = 2
@@ -41446,6 +41739,7 @@ def _params_205() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKMCBARRIER_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCBARRIER_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -41460,6 +41754,7 @@ def _params_205() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 71
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 2
@@ -41475,6 +41770,7 @@ def _params_205() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 72
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -41490,6 +41786,7 @@ def _params_205() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 73
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.text_read = 2
@@ -41505,6 +41802,7 @@ def _params_205() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 74
     p4.required = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     p4.text_read = 2
@@ -41520,6 +41818,7 @@ def _params_205() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 75
     p5.required = True
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     p5.text_read = 2
@@ -41535,6 +41834,7 @@ def _params_205() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 77
     p6.required = True
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     p6.text_read = 2
@@ -41550,6 +41850,7 @@ def _params_205() -> SchemaEstimator:
     p7.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKMCBARRIER_BARRIER_TYPE_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCBARRIER_BARRIER_TYPE_KIND7)
     p7.required = True
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
@@ -41563,6 +41864,7 @@ def _params_205() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCBARRIER_Q_KIND7)
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 76
+    p8.positional = True
     p8.stage = SCHEMA_STAGE_CONSTRUCT
     p8.value_stage = SCHEMA_STAGE_CONSTRUCT
     p8.text_read = 2
@@ -41712,6 +42014,7 @@ def _params_206() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMCRISKMCAMERICAN_FLAG_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCAMERICAN_FLAG_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -41726,6 +42029,7 @@ def _params_206() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 71
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 2
@@ -41741,6 +42045,7 @@ def _params_206() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 72
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.text_read = 2
@@ -41756,6 +42061,7 @@ def _params_206() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 73
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.text_read = 2
@@ -41771,6 +42077,7 @@ def _params_206() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 74
     p4.required = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     p4.text_read = 2
@@ -41786,6 +42093,7 @@ def _params_206() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 75
     p5.required = True
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     p5.text_read = 2
@@ -41800,6 +42108,7 @@ def _params_206() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMCAMERICAN_Q_KIND7)
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 76
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     p6.text_read = 2
@@ -41933,6 +42242,7 @@ def _params_207() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKVARES_CONFIDENCE_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 79
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -42009,6 +42319,7 @@ def _params_208() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKVALUEATRISK_CONFIDENCE_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 79
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -42078,6 +42389,7 @@ def _params_209() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKEXPECTEDSHORTFALL_CONFIDENCE_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 79
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -42147,6 +42459,7 @@ def _params_210() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMCRISKMONTECARLOVAR_CONFIDENCE_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 79
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -42381,6 +42694,7 @@ def _params_212() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEREADIMAGE_SOURCE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEREADIMAGE_SOURCE_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -42468,6 +42782,7 @@ def _params_213() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEREADMASK_SOURCE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEREADMASK_SOURCE_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -42558,6 +42873,7 @@ def _params_214() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 11
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -42613,6 +42929,7 @@ def _params_215() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEREADPAIRS_IMAGES_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEREADPAIRS_IMAGES_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -42626,6 +42943,7 @@ def _params_215() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEREADPAIRS_MASKS_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEREADPAIRS_MASKS_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -42642,6 +42960,7 @@ def _params_215() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 11
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -42718,6 +43037,7 @@ def _params_216() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -42732,6 +43052,7 @@ def _params_216() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEWRITENIFTI_PATH_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEWRITENIFTI_PATH_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.path = 2
@@ -42793,6 +43114,7 @@ def _params_217() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -42807,6 +43129,7 @@ def _params_217() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEWRITEDICOM_DIRECTORY_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEWRITEDICOM_DIRECTORY_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.path = 3
@@ -42869,6 +43192,7 @@ def _params_218() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -42883,6 +43207,7 @@ def _params_218() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEWRITEMASK_DESTINATION_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNADAPTERSMEDIMAGEWRITEMASK_DESTINATION_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.path = 2
@@ -42956,6 +43281,7 @@ def _params_219() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEDICE_INCLUDE_BACKGROUND_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 27
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -42969,6 +43295,7 @@ def _params_219() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEDICE_IGNORE_EMPTY_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 28
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p1^)
@@ -42982,6 +43309,7 @@ def _params_219() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEDICE_NUM_CLASSES_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEDICE_NUM_CLASSES_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEDICE_NUM_CLASSES_KIND7)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -43056,6 +43384,7 @@ def _params_220() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEIOU_INCLUDE_BACKGROUND_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 27
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -43069,6 +43398,7 @@ def _params_220() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEIOU_IGNORE_EMPTY_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 28
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p1^)
@@ -43143,6 +43473,7 @@ def _params_221() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGGETCONFUSIONMATRIX_INCLUDE_BACKGROUND_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 27
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -43218,6 +43549,7 @@ def _params_222() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTECONFUSIONMATRIXMETRIC_METRIC_NAME_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTECONFUSIONMATRIXMETRIC_METRIC_NAME_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -43287,6 +43619,7 @@ def _params_223() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEVOLUMESIMILARITY_INCLUDE_BACKGROUND_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 27
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -43361,6 +43694,7 @@ def _params_224() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEHAUSDORFFDISTANCE_INCLUDE_BACKGROUND_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 27
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -43376,6 +43710,7 @@ def _params_224() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEHAUSDORFFDISTANCE_DISTANCE_METRIC_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 31
+    p1.positional = True
     p1.spellings.append("euclidean")
     p1.codes.append(0.0)
     p1.spellings.append("chessboard")
@@ -43397,6 +43732,7 @@ def _params_224() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 50
     p2.none_flag_word = 46
+    p2.positional = True
     p2.none_number = nan[DType.float64]()
     p2.stage = SCHEMA_STAGE_FIT
     p2.value_stage = SCHEMA_STAGE_FIT
@@ -43415,6 +43751,7 @@ def _params_224() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEHAUSDORFFDISTANCE_DIRECTED_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 29
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p3^)
@@ -43426,6 +43763,7 @@ def _params_224() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEHAUSDORFFDISTANCE_SPACING_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 4
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -43520,6 +43858,7 @@ def _params_225() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEAVERAGESURFACEDISTANCE_INCLUDE_BACKGROUND_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 27
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -43533,6 +43872,7 @@ def _params_225() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEAVERAGESURFACEDISTANCE_SYMMETRIC_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 30
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p1^)
@@ -43548,6 +43888,7 @@ def _params_225() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEAVERAGESURFACEDISTANCE_DISTANCE_METRIC_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 31
+    p2.positional = True
     p2.spellings.append("euclidean")
     p2.codes.append(0.0)
     p2.spellings.append("chessboard")
@@ -43566,6 +43907,7 @@ def _params_225() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGCOMPUTEAVERAGESURFACEDISTANCE_SPACING_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -43660,6 +44002,7 @@ def _params_226() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGLABEL_BACKGROUND_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 51
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
@@ -43678,6 +44021,7 @@ def _params_226() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGLABEL_RETURN_NUM_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 32
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -43693,6 +44037,7 @@ def _params_226() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 33
     p2.none_flag_word = 45
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -43828,6 +44173,7 @@ def _params_228() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 33
     p0.none_flag_word = 45
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
@@ -43848,6 +44194,7 @@ def _params_228() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGGETLARGESTCONNECTEDCOMPONENTMASK_NUM_COMPONENTS_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 34
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -43916,6 +44263,7 @@ def _params_229() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYFILLHOLES_OUTPUT_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYFILLHOLES_OUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYFILLHOLES_OUTPUT_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -43928,6 +44276,7 @@ def _params_229() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYFILLHOLES_ORIGIN_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 4
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -44020,6 +44369,7 @@ def _params_230() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_ITERATIONS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 35
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -44033,6 +44383,7 @@ def _params_230() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_MASK_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_MASK_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_MASK_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -44046,6 +44397,7 @@ def _params_230() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_OUTPUT_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_OUTPUT_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_OUTPUT_KIND7)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -44059,6 +44411,7 @@ def _params_230() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_BORDER_VALUE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 36
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -44071,6 +44424,7 @@ def _params_230() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_ORIGIN_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 4
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -44095,6 +44449,7 @@ def _params_230() -> SchemaEstimator:
     p5.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_BRUTE_FORCE_KIND5)
     p5.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_BRUTE_FORCE_KIND6)
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYEROSION_BRUTE_FORCE_KIND7)
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p5^)
@@ -44174,6 +44529,7 @@ def _params_231() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_ITERATIONS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 35
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -44187,6 +44543,7 @@ def _params_231() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_MASK_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_MASK_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_MASK_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -44200,6 +44557,7 @@ def _params_231() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_OUTPUT_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_OUTPUT_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_OUTPUT_KIND7)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -44213,6 +44571,7 @@ def _params_231() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_BORDER_VALUE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 36
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -44225,6 +44584,7 @@ def _params_231() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_ORIGIN_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 4
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -44249,6 +44609,7 @@ def _params_231() -> SchemaEstimator:
     p5.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_BRUTE_FORCE_KIND5)
     p5.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_BRUTE_FORCE_KIND6)
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYDILATION_BRUTE_FORCE_KIND7)
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p5^)
@@ -44328,6 +44689,7 @@ def _params_232() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_ITERATIONS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 35
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -44341,6 +44703,7 @@ def _params_232() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_OUTPUT_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_OUTPUT_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_OUTPUT_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -44353,6 +44716,7 @@ def _params_232() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_ORIGIN_KIND7)
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 4
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -44379,6 +44743,7 @@ def _params_232() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_MASK_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_MASK_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_MASK_KIND7)
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -44392,6 +44757,7 @@ def _params_232() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_BORDER_VALUE_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 36
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p4^)
@@ -44403,6 +44769,7 @@ def _params_232() -> SchemaEstimator:
     p5.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_BRUTE_FORCE_KIND5)
     p5.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_BRUTE_FORCE_KIND6)
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYOPENING_BRUTE_FORCE_KIND7)
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p5^)
@@ -44482,6 +44849,7 @@ def _params_233() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_ITERATIONS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 35
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -44495,6 +44863,7 @@ def _params_233() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_OUTPUT_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_OUTPUT_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_OUTPUT_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -44507,6 +44876,7 @@ def _params_233() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_ORIGIN_KIND7)
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 4
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -44533,6 +44903,7 @@ def _params_233() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_MASK_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_MASK_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_MASK_KIND7)
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -44546,6 +44917,7 @@ def _params_233() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_BORDER_VALUE_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 36
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p4^)
@@ -44557,6 +44929,7 @@ def _params_233() -> SchemaEstimator:
     p5.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_BRUTE_FORCE_KIND5)
     p5.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_BRUTE_FORCE_KIND6)
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGBINARYCLOSING_BRUTE_FORCE_KIND7)
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p5^)
@@ -44636,6 +45009,7 @@ def _params_234() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGREGISTERRIGID_METRIC_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 37
+    p0.positional = True
     p0.spellings.append("mean_squares")
     p0.codes.append(0.0)
     p0.spellings.append("correlation")
@@ -44655,6 +45029,7 @@ def _params_234() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGREGISTERRIGID_LEARNING_RATE_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 52
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -44670,6 +45045,7 @@ def _params_234() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGREGISTERRIGID_NUMBER_OF_ITERATIONS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 38
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -44685,6 +45061,7 @@ def _params_234() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
     p3.length = -1
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     p3.element_text = String(SCHEMA_TEXT_FNMEDIMGREGISTERRIGID_SHRINK_FACTORS_ELEMENT)
@@ -44701,6 +45078,7 @@ def _params_234() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 5
     p4.length = -1
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     p4.scalar_as_list = 1
@@ -44788,6 +45166,7 @@ def _params_235() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGREGISTERAFFINE_METRIC_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 37
+    p0.positional = True
     p0.spellings.append("mean_squares")
     p0.codes.append(0.0)
     p0.spellings.append("correlation")
@@ -44807,6 +45186,7 @@ def _params_235() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGREGISTERAFFINE_LEARNING_RATE_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 52
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -44822,6 +45202,7 @@ def _params_235() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGREGISTERAFFINE_NUMBER_OF_ITERATIONS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 38
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -44837,6 +45218,7 @@ def _params_235() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
     p3.length = -1
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     p3.element_text = String(SCHEMA_TEXT_FNMEDIMGREGISTERAFFINE_SHRINK_FACTORS_ELEMENT)
@@ -44853,6 +45235,7 @@ def _params_235() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 5
     p4.length = -1
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     p4.scalar_as_list = 1
@@ -44940,6 +45323,7 @@ def _params_236() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGDEMONSREGISTRATION_NUMBER_OF_ITERATIONS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 38
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -44953,6 +45337,7 @@ def _params_236() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 4
     p1.length = -1
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     p1.scalar_as_list = 1
@@ -45036,6 +45421,7 @@ def _params_237() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_OFFSET_KIND7)
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -45062,6 +45448,7 @@ def _params_237() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 5
     p1.length = -1
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     p1.element_text = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_OUTPUT_SHAPE_ELEMENT)
@@ -45077,6 +45464,7 @@ def _params_237() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_OUTPUT_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_OUTPUT_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_OUTPUT_KIND7)
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -45092,6 +45480,7 @@ def _params_237() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_ORDER_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 39
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -45107,6 +45496,7 @@ def _params_237() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_MODE_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 40
+    p4.positional = True
     p4.spellings.append("nearest")
     p4.codes.append(0.0)
     p4.spellings.append("wrap")
@@ -45138,6 +45528,7 @@ def _params_237() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_CVAL_KIND7)
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 53
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p5^)
@@ -45151,6 +45542,7 @@ def _params_237() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGAFFINETRANSFORM_PREFILTER_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 41
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p6^)
@@ -45231,6 +45623,7 @@ def _params_238() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGWARP_ORDER_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 39
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -45246,6 +45639,7 @@ def _params_238() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGWARP_MODE_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 40
+    p1.positional = True
     p1.spellings.append("nearest")
     p1.codes.append(0.0)
     p1.spellings.append("wrap")
@@ -45277,6 +45671,7 @@ def _params_238() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGWARP_CVAL_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 53
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -45290,6 +45685,7 @@ def _params_238() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMEDIMGWARP_PREFILTER_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 41
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -53522,6 +53918,7 @@ def _params_310() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMODELSELECTIONDEFAULTFOLDS_N_SPLITS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.has_low = True
     p0.low = 2.0
     p0.low_inclusive = True
@@ -53626,6 +54023,7 @@ def _params_311() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMODELSELECTIONCHECKCV_CV_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.has_low = True
     p0.low = 2.0
     p0.low_inclusive = True
@@ -54006,6 +54404,7 @@ def _params_314() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -54046,6 +54445,7 @@ def _params_315() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -54272,6 +54672,7 @@ def _params_316() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -54416,6 +54817,7 @@ def _params_317() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -54619,6 +55021,7 @@ def _params_318() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -54862,6 +55265,7 @@ def _params_319() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -55065,6 +55469,7 @@ def _params_320() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -55223,6 +55628,7 @@ def _params_321() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYMODEL_PATH_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -56509,6 +56915,7 @@ def _params_336() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNNEURALOPSDEEPONET_BIAS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 93
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -56612,6 +57019,7 @@ def _params_337() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNNEURALOPSDEEPONETBACKWARD_BIAS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 93
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -56738,6 +57146,7 @@ def _params_338() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 1
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.est_fitted = 2
@@ -56857,6 +57266,7 @@ def _params_340() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_PATH_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_PATH_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -56864,6 +57274,7 @@ def _params_340() -> SchemaEstimator:
     # binding
     var p1 = SchemaParam("binding", SCHEMA_IGNORED)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -56906,6 +57317,7 @@ def _params_341() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.est_fitted = 2
@@ -56924,6 +57336,7 @@ def _params_341() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 1
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.est_fitted = 2
@@ -57117,6 +57530,7 @@ def _params_342() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNOPSBATCHSOURCESEAL_PATH_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNOPSBATCHSOURCESEAL_PATH_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 3
@@ -57152,6 +57566,7 @@ def _params_343() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGLINEARFORWARD_NUMERIC_MODE_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGLINEARFORWARD_NUMERIC_MODE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGLINEARFORWARD_NUMERIC_MODE_KIND7)
+    p0.positional = True
     p0.enum_text = String(SCHEMA_TEXT_FNTRAININGLINEARFORWARD_NUMERIC_MODE_ENUM)
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57213,6 +57628,7 @@ def _params_344() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGLINEARBACKWARD_NUMERIC_MODE_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGLINEARBACKWARD_NUMERIC_MODE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGLINEARBACKWARD_NUMERIC_MODE_KIND7)
+    p0.positional = True
     p0.enum_text = String(SCHEMA_TEXT_FNTRAININGLINEARBACKWARD_NUMERIC_MODE_ENUM)
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57285,6 +57701,7 @@ def _params_345() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 52
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 2
@@ -57298,6 +57715,7 @@ def _params_345() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGRMSNORMFORWARD_NUMERIC_MODE_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGRMSNORMFORWARD_NUMERIC_MODE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGRMSNORMFORWARD_NUMERIC_MODE_KIND7)
+    p1.positional = True
     p1.enum_text = String(SCHEMA_TEXT_FNTRAININGRMSNORMFORWARD_NUMERIC_MODE_ENUM)
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57361,6 +57779,7 @@ def _params_346() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 52
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 2
@@ -57374,6 +57793,7 @@ def _params_346() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGRMSNORMBACKWARD_NUMERIC_MODE_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGRMSNORMBACKWARD_NUMERIC_MODE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGRMSNORMBACKWARD_NUMERIC_MODE_KIND7)
+    p1.positional = True
     p1.enum_text = String(SCHEMA_TEXT_FNTRAININGRMSNORMBACKWARD_NUMERIC_MODE_ENUM)
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57444,6 +57864,7 @@ def _params_347() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGEMBEDDINGFORWARD_NUMERIC_MODE_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGEMBEDDINGFORWARD_NUMERIC_MODE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGEMBEDDINGFORWARD_NUMERIC_MODE_KIND7)
+    p0.positional = True
     p0.enum_text = String(SCHEMA_TEXT_FNTRAININGEMBEDDINGFORWARD_NUMERIC_MODE_ENUM)
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57509,6 +57930,7 @@ def _params_348() -> SchemaEstimator:
     p0.index = 41
     p0.truncate = True
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 1
@@ -57522,6 +57944,7 @@ def _params_348() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGEMBEDDINGBACKWARD_NUMERIC_MODE_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGEMBEDDINGBACKWARD_NUMERIC_MODE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGEMBEDDINGBACKWARD_NUMERIC_MODE_KIND7)
+    p1.positional = True
     p1.enum_text = String(SCHEMA_TEXT_FNTRAININGEMBEDDINGBACKWARD_NUMERIC_MODE_ENUM)
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57587,6 +58010,7 @@ def _params_349() -> SchemaEstimator:
     p0.index = 42
     p0.truncate = True
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 1
@@ -57603,6 +58027,7 @@ def _params_349() -> SchemaEstimator:
     p1.index = 44
     p1.truncate = True
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     p1.text_read = 1
@@ -57616,6 +58041,7 @@ def _params_349() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGACCUMULATIONISALIGNED_NUMERIC_MODE_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGACCUMULATIONISALIGNED_NUMERIC_MODE_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGACCUMULATIONISALIGNED_NUMERIC_MODE_KIND7)
+    p2.positional = True
     p2.enum_text = String(SCHEMA_TEXT_FNTRAININGACCUMULATIONISALIGNED_NUMERIC_MODE_ENUM)
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57655,6 +58081,7 @@ def _params_350() -> SchemaEstimator:
     p0.index = 42
     p0.none_flag_word = 43
     p0.required = True
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57672,6 +58099,7 @@ def _params_350() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGACCUMULATEGRADS_NUMERIC_MODE_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGACCUMULATEGRADS_NUMERIC_MODE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGACCUMULATEGRADS_NUMERIC_MODE_KIND7)
+    p1.positional = True
     p1.enum_text = String(SCHEMA_TEXT_FNTRAININGACCUMULATEGRADS_NUMERIC_MODE_ENUM)
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57728,6 +58156,7 @@ def _params_351() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGCHUNKEDLMHEADLOSS_RETURN_GRAD_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 40
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p0^)
@@ -57740,6 +58169,7 @@ def _params_351() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGCHUNKEDLMHEADLOSS_NUMERIC_MODE_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGCHUNKEDLMHEADLOSS_NUMERIC_MODE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGCHUNKEDLMHEADLOSS_NUMERIC_MODE_KIND7)
+    p1.positional = True
     p1.enum_text = String(SCHEMA_TEXT_FNTRAININGCHUNKEDLMHEADLOSS_NUMERIC_MODE_ENUM)
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -57814,6 +58244,7 @@ def _params_352() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGMLPINFERENCESESSIONS_NUMERIC_MODE_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGMLPINFERENCESESSIONS_NUMERIC_MODE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGMLPINFERENCESESSIONS_NUMERIC_MODE_KIND7)
+    p0.positional = True
     p0.enum_text = String(SCHEMA_TEXT_FNTRAININGMLPINFERENCESESSIONS_NUMERIC_MODE_ENUM)
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58104,6 +58535,7 @@ def _params_355() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGNUMERICMODEUSED_NUMERIC_MODE_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGNUMERICMODEUSED_NUMERIC_MODE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGNUMERICMODEUSED_NUMERIC_MODE_KIND7)
+    p0.positional = True
     p0.enum_text = String(SCHEMA_TEXT_FNTRAININGNUMERICMODEUSED_NUMERIC_MODE_ENUM)
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58140,6 +58572,7 @@ def _params_356() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNTRAININGVENDORUSED_NUMERIC_MODE_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNTRAININGVENDORUSED_NUMERIC_MODE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNTRAININGVENDORUSED_NUMERIC_MODE_KIND7)
+    p0.positional = True
     p0.enum_text = String(SCHEMA_TEXT_FNTRAININGVENDORUSED_NUMERIC_MODE_ENUM)
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58178,6 +58611,7 @@ def _params_357() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 54
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 2
@@ -58192,6 +58626,7 @@ def _params_357() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCLIPGRADNORM_NORM_TYPE_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 55
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     p1.text_read = 2
@@ -58204,6 +58639,7 @@ def _params_357() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNCLIPGRADNORM_ERROR_IF_NONFINITE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 51
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p2^)
@@ -58216,6 +58652,7 @@ def _params_357() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNCLIPGRADNORM_NUMERIC_MODE_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNCLIPGRADNORM_NUMERIC_MODE_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNCLIPGRADNORM_NUMERIC_MODE_KIND7)
+    p3.positional = True
     p3.enum_text = String(SCHEMA_TEXT_FNCLIPGRADNORM_NUMERIC_MODE_ENUM)
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58274,6 +58711,7 @@ def _params_358() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 36
     p0.truncate = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 1
@@ -58290,6 +58728,7 @@ def _params_358() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCROSSENTROPY_REDUCTION_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 37
+    p1.positional = True
     p1.spellings.append("none")
     p1.codes.append(0.0)
     p1.spellings.append("sum")
@@ -58310,6 +58749,7 @@ def _params_358() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNCROSSENTROPY_LABEL_SMOOTHING_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 53
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     p2.text_read = 2
@@ -58325,6 +58765,7 @@ def _params_358() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 38
     p3.none_flag_word = 39
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58341,6 +58782,7 @@ def _params_358() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNCROSSENTROPY_RETURN_GRAD_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 40
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -58353,6 +58795,7 @@ def _params_358() -> SchemaEstimator:
     p5.kind_texts[5] = String(SCHEMA_TEXT_FNCROSSENTROPY_NUMERIC_MODE_KIND5)
     p5.kind_texts[6] = String(SCHEMA_TEXT_FNCROSSENTROPY_NUMERIC_MODE_KIND6)
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNCROSSENTROPY_NUMERIC_MODE_KIND7)
+    p5.positional = True
     p5.enum_text = String(SCHEMA_TEXT_FNCROSSENTROPY_NUMERIC_MODE_ENUM)
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58425,6 +58868,7 @@ def _params_359() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLAYERNORMFORWARD_NORMALIZED_SHAPE_KIND7)
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 9
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -58456,6 +58900,7 @@ def _params_359() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNLAYERNORMFORWARD_EPS_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 52
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     p1.text_read = 2
@@ -58469,6 +58914,7 @@ def _params_359() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNLAYERNORMFORWARD_NUMERIC_MODE_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNLAYERNORMFORWARD_NUMERIC_MODE_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNLAYERNORMFORWARD_NUMERIC_MODE_KIND7)
+    p2.positional = True
     p2.enum_text = String(SCHEMA_TEXT_FNLAYERNORMFORWARD_NUMERIC_MODE_ENUM)
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58539,6 +58985,7 @@ def _params_360() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLAYERNORMBACKWARD_NORMALIZED_SHAPE_KIND7)
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 9
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -58570,6 +59017,7 @@ def _params_360() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNLAYERNORMBACKWARD_EPS_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 52
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     p1.text_read = 2
@@ -58583,6 +59031,7 @@ def _params_360() -> SchemaEstimator:
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNLAYERNORMBACKWARD_NUMERIC_MODE_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNLAYERNORMBACKWARD_NUMERIC_MODE_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNLAYERNORMBACKWARD_NUMERIC_MODE_KIND7)
+    p2.positional = True
     p2.enum_text = String(SCHEMA_TEXT_FNLAYERNORMBACKWARD_NUMERIC_MODE_ENUM)
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58986,6 +59435,7 @@ def _params_362() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNOPTIMIZELINPROG_METHOD_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 79
+    p0.positional = True
     p0.spellings.append("simplex")
     p0.codes.append(0.0)
     p0.spellings.append("revised simplex")
@@ -59006,6 +59456,7 @@ def _params_362() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNOPTIMIZELINPROG_CALLBACK_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNOPTIMIZELINPROG_CALLBACK_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNOPTIMIZELINPROG_CALLBACK_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -59020,6 +59471,7 @@ def _params_362() -> SchemaEstimator:
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNOPTIMIZELINPROG_OPTIONS_KIND6)
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 8
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.dict_text_keys = True
@@ -59034,6 +59486,7 @@ def _params_362() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNOPTIMIZELINPROG_X0_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNOPTIMIZELINPROG_X0_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNOPTIMIZELINPROG_X0_KIND7)
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -59049,6 +59502,7 @@ def _params_362() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 80
     p4.none_flag_word = 81
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -59206,6 +59660,7 @@ def _params_363() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 91
     p1.none_flag_word = 85
+    p1.positional = True
     p1.none_number = 0.0
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -59220,6 +59675,7 @@ def _params_363() -> SchemaEstimator:
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_FUN_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_FUN_KIND7)
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -59254,6 +59710,7 @@ def _params_363() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_METHOD_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 79
+    p3.positional = True
     p3.spellings.append("L-BFGS-B")
     p3.codes.append(0.0)
     p3.spellings.append("l-bfgs-b")
@@ -59279,6 +59736,7 @@ def _params_363() -> SchemaEstimator:
     p4.kind_texts[5] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_JAC_KIND5)
     p4.kind_texts[6] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_JAC_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_JAC_KIND7)
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -59303,6 +59761,7 @@ def _params_363() -> SchemaEstimator:
     p5.kind_texts[5] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_TOL_KIND5)
     p5.kind_texts[6] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_TOL_KIND6)
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_TOL_KIND7)
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -59330,6 +59789,7 @@ def _params_363() -> SchemaEstimator:
     p6.kind_texts[6] = String(SCHEMA_TEXT_FNOPTIMIZEMINIMIZE_OPTIONS_KIND6)
     p6.pack = SCHEMA_PACK_AUX
     p6.index = 8
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     p6.dict_text_keys = True
@@ -59479,6 +59939,7 @@ def _params_364() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -59555,6 +60016,7 @@ def _params_365() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -59630,6 +60092,7 @@ def _params_366() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -59715,6 +60178,7 @@ def _params_367() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -59810,6 +60274,7 @@ def _params_368() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -59883,6 +60348,7 @@ def _params_369() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -59959,6 +60425,7 @@ def _params_370() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -60043,6 +60510,7 @@ def _params_371() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -60132,6 +60600,7 @@ def _params_372() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -60208,6 +60677,7 @@ def _params_373() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -60295,6 +60765,7 @@ def _params_374() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -60368,6 +60839,7 @@ def _params_375() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -60433,6 +60905,7 @@ def _params_376() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61025,6 +61498,7 @@ def _params_379() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -61052,6 +61526,7 @@ def _params_379() -> SchemaEstimator:
     p1.index = 2
     p1.length = -1
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p1^)
@@ -61068,6 +61543,7 @@ def _params_379() -> SchemaEstimator:
     p2.index = 3
     p2.length = -1
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p2^)
@@ -61085,6 +61561,7 @@ def _params_379() -> SchemaEstimator:
     p3.index = 5
     p3.truncate = True
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -61207,6 +61684,7 @@ def _params_380() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61272,6 +61750,7 @@ def _params_381() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61337,6 +61816,7 @@ def _params_382() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61407,6 +61887,7 @@ def _params_383() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61484,6 +61965,7 @@ def _params_384() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61553,6 +62035,7 @@ def _params_385() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 9
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61642,6 +62125,7 @@ def _params_386() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61744,6 +62228,7 @@ def _params_387() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61838,6 +62323,7 @@ def _params_388() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -61914,6 +62400,7 @@ def _params_389() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62008,6 +62495,7 @@ def _params_390() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62095,6 +62583,7 @@ def _params_391() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62176,6 +62665,7 @@ def _params_392() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62190,6 +62680,7 @@ def _params_392() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
     p1.truncate = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 1
@@ -62205,6 +62696,7 @@ def _params_392() -> SchemaEstimator:
     p2.index = 8
     p2.none_flag_word = 9
     p2.truncate = True
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -62297,6 +62789,7 @@ def _params_393() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62312,6 +62805,7 @@ def _params_393() -> SchemaEstimator:
     p1.index = 10
     p1.truncate = True
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.text_read = 1
@@ -62403,6 +62897,7 @@ def _params_394() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62419,6 +62914,7 @@ def _params_394() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -62435,6 +62931,7 @@ def _params_394() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 8
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -62530,6 +63027,7 @@ def _params_395() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62545,6 +63043,7 @@ def _params_395() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNPARALLELFORECASTINGFORECASTEXPONENTIALSMOOTHING_H_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 10
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -62640,6 +63139,7 @@ def _params_396() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62716,6 +63216,7 @@ def _params_397() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62808,6 +63309,7 @@ def _params_398() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62878,6 +63380,7 @@ def _params_399() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -62949,6 +63452,7 @@ def _params_400() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -63090,6 +63594,7 @@ def _params_401() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -63187,6 +63692,7 @@ def _params_402() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -63465,6 +63971,7 @@ def _params_404() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.text_read = 2
@@ -65165,6 +65672,7 @@ def _params_414() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_START_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_START_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_START_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -65196,6 +65704,7 @@ def _params_414() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_STOP_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_STOP_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_STOP_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -65232,6 +65741,7 @@ def _params_414() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 0
     p2.none_flag_word = 70
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -65246,6 +65756,7 @@ def _params_414() -> SchemaEstimator:
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_ENDPOINT_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_ENDPOINT_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_ENDPOINT_KIND7)
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -65276,6 +65787,7 @@ def _params_414() -> SchemaEstimator:
     p4.kind_texts[5] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_TRACEA_KIND5)
     p4.kind_texts[6] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_TRACEA_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNPHARMACOMETRICSEXPMMULTIPLY_TRACEA_KIND7)
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p4^)
@@ -65404,6 +65916,7 @@ def _params_415() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNPHARMACOMETRICSREADNMTRAN_CONTROL_STREAM_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNPHARMACOMETRICSREADNMTRAN_CONTROL_STREAM_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -67302,6 +67815,7 @@ def _params_425() -> SchemaEstimator:
     p0.index = 8
     p0.nan_refused = True
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -67526,6 +68040,7 @@ def _params_426() -> SchemaEstimator:
     p0.index = 8
     p0.nan_refused = True
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -68504,6 +69019,7 @@ def _params_434() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNRANKDATA_METHOD_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.positional = True
     p1.spellings.append("average")
     p1.codes.append(0.0)
     p1.spellings.append("min")
@@ -68849,6 +69365,7 @@ def _params_436() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYRECIPE_RECIPE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYRECIPE_RECIPE_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -68969,6 +69486,7 @@ def _params_437() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_STATISTIC_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -69002,6 +69520,7 @@ def _params_437() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
     p1.truncate = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p1^)
@@ -69016,6 +69535,7 @@ def _params_437() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_CONFIDENCE_LEVEL_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 29
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p2^)
@@ -69030,6 +69550,7 @@ def _params_437() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_METHOD_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 7
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     p3.fold = 1
@@ -69056,6 +69577,7 @@ def _params_437() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_ALTERNATIVE_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 8
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -69083,6 +69605,7 @@ def _params_437() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 6
     p5.truncate = True
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p5^)
@@ -69097,6 +69620,7 @@ def _params_437() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_Q_OR_PROP_KIND7)
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 30
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_FIT_DATA
     p6.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p6^)
@@ -69113,6 +69637,7 @@ def _params_437() -> SchemaEstimator:
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 9
     p7.truncate = True
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_FIT_DATA
     p7.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p7^)
@@ -69125,6 +69650,7 @@ def _params_437() -> SchemaEstimator:
     p8.kind_texts[5] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_NUMERIC_MODE_KIND5)
     p8.kind_texts[6] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_NUMERIC_MODE_KIND6)
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_NUMERIC_MODE_KIND7)
+    p8.positional = True
     p8.enum_text = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_NUMERIC_MODE_ENUM)
     p8.stage = SCHEMA_STAGE_FIT_DATA
     p8.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -69136,6 +69662,7 @@ def _params_437() -> SchemaEstimator:
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEBOOTSTRAP_PAIRED_KIND7)
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 10
+    p9.positional = True
     p9.stage = SCHEMA_STAGE_FIT_DATA
     p9.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p9^)
@@ -69232,6 +69759,7 @@ def _params_438() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEPERMUTATIONTEST_STATISTIC_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -69265,6 +69793,7 @@ def _params_438() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
     p1.truncate = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p1^)
@@ -69279,6 +69808,7 @@ def _params_438() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEPERMUTATIONTEST_ALTERNATIVE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 8
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -69306,6 +69836,7 @@ def _params_438() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
     p3.truncate = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -69322,6 +69853,7 @@ def _params_438() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 9
     p4.truncate = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p4^)
@@ -69334,6 +69866,7 @@ def _params_438() -> SchemaEstimator:
     p5.kind_texts[5] = String(SCHEMA_TEXT_FNRESAMPLEPERMUTATIONTEST_NUMERIC_MODE_KIND5)
     p5.kind_texts[6] = String(SCHEMA_TEXT_FNRESAMPLEPERMUTATIONTEST_NUMERIC_MODE_KIND6)
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEPERMUTATIONTEST_NUMERIC_MODE_KIND7)
+    p5.positional = True
     p5.enum_text = String(SCHEMA_TEXT_FNRESAMPLEPERMUTATIONTEST_NUMERIC_MODE_ENUM)
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -69351,6 +69884,7 @@ def _params_438() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEPERMUTATIONTEST_PERMUTATION_TYPE_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 11
+    p6.positional = True
     p6.spellings.append("independent")
     p6.codes.append(0.0)
     p6.spellings.append("samples")
@@ -69450,6 +69984,7 @@ def _params_439() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -69477,6 +70012,7 @@ def _params_439() -> SchemaEstimator:
     p1.index = 2
     p1.length = -1
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p1^)
@@ -69493,6 +70029,7 @@ def _params_439() -> SchemaEstimator:
     p2.index = 3
     p2.length = -1
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p2^)
@@ -69510,6 +70047,7 @@ def _params_439() -> SchemaEstimator:
     p3.index = 5
     p3.truncate = True
     p3.required = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p3^)
@@ -69526,6 +70064,7 @@ def _params_439() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 6
     p4.truncate = True
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p4^)
@@ -69542,6 +70081,7 @@ def _params_439() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 9
     p5.truncate = True
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p5^)
@@ -69554,6 +70094,7 @@ def _params_439() -> SchemaEstimator:
     p6.kind_texts[5] = String(SCHEMA_TEXT_FNRESAMPLEMONTECARLOINTEGRATE_NUMERIC_MODE_KIND5)
     p6.kind_texts[6] = String(SCHEMA_TEXT_FNRESAMPLEMONTECARLOINTEGRATE_NUMERIC_MODE_KIND6)
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLEMONTECARLOINTEGRATE_NUMERIC_MODE_KIND7)
+    p6.positional = True
     p6.enum_text = String(SCHEMA_TEXT_FNRESAMPLEMONTECARLOINTEGRATE_NUMERIC_MODE_ENUM)
     p6.stage = SCHEMA_STAGE_FIT_DATA
     p6.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -69621,6 +70162,7 @@ def _params_440() -> SchemaEstimator:
     p0.index = 14
     p0.truncate = True
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -69636,6 +70178,7 @@ def _params_440() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 15
     p1.truncate = True
+    p1.positional = True
     p1.none_number = -9.223372036854776e+18
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
@@ -69646,6 +70189,7 @@ def _params_440() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLERESAMPLEINDICES_REPLACE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 16
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT
     p2.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p2^)
@@ -69662,6 +70206,7 @@ def _params_440() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
     p3.truncate = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p3^)
@@ -69674,6 +70219,7 @@ def _params_440() -> SchemaEstimator:
     p4.kind_texts[5] = String(SCHEMA_TEXT_FNRESAMPLERESAMPLEINDICES_NUMERIC_MODE_KIND5)
     p4.kind_texts[6] = String(SCHEMA_TEXT_FNRESAMPLERESAMPLEINDICES_NUMERIC_MODE_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLERESAMPLEINDICES_NUMERIC_MODE_KIND7)
+    p4.positional = True
     p4.enum_text = String(SCHEMA_TEXT_FNRESAMPLERESAMPLEINDICES_NUMERIC_MODE_ENUM)
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
@@ -69999,6 +70545,7 @@ def _params_447() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.positional = True
     p0.spellings.append("inference")
     p0.codes.append(0.0)
     p0.spellings.append("training")
@@ -70045,6 +70592,7 @@ def _params_448() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.positional = True
     p0.spellings.append("inference")
     p0.codes.append(0.0)
     p0.spellings.append("training")
@@ -70064,6 +70612,7 @@ def _params_448() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -70132,6 +70681,7 @@ def _params_450() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -70144,6 +70694,7 @@ def _params_450() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND7)
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -70243,6 +70794,7 @@ def _params_452() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNSETNUMERICMODE_MODE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSETNUMERICMODE_MODE_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -71217,6 +71769,7 @@ def _params_459() -> SchemaEstimator:
     p0.index = 3
     p0.length = -1
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.scalar_as_list = 1
@@ -71723,6 +72276,7 @@ def _params_463() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNKS2SAMP_ALTERNATIVE_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNKS2SAMP_ALTERNATIVE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNKS2SAMP_ALTERNATIVE_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -71738,6 +72292,7 @@ def _params_463() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNKS2SAMP_METHOD_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.positional = True
     p1.spellings.append("auto")
     p1.codes.append(0.0)
     p1.spellings.append("exact")
@@ -71944,6 +72499,7 @@ def _params_465() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.est_roles.append(SCHEMA_ESTIMATOR_CLASSIFIER)
@@ -72118,6 +72674,7 @@ def _params_466() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 28
     p0.nan_refused = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
@@ -72192,6 +72749,7 @@ def _params_467() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALLFILTER_AXIS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 36
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -72266,6 +72824,7 @@ def _params_468() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSOSFILT_AXIS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 36
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -72335,6 +72894,7 @@ def _params_469() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALFILTFILT_AXIS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 36
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -72349,6 +72909,7 @@ def _params_469() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALFILTFILT_PADTYPE_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 37
+    p1.positional = True
     p1.none_number = -1.0
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
@@ -72376,6 +72937,7 @@ def _params_469() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 38
     p2.none_flag_word = 70
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -72396,6 +72958,7 @@ def _params_469() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALFILTFILT_METHOD_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 39
+    p3.positional = True
     p3.spellings.append("pad")
     p3.codes.append(0.0)
     p3.spellings.append("gust")
@@ -72411,6 +72974,7 @@ def _params_469() -> SchemaEstimator:
     p4.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALFILTFILT_IRLEN_KIND5)
     p4.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALFILTFILT_IRLEN_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALFILTFILT_IRLEN_KIND7)
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p4^)
@@ -72476,6 +73040,7 @@ def _params_470() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSOSFILTFILT_AXIS_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 36
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -72490,6 +73055,7 @@ def _params_470() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSOSFILTFILT_PADTYPE_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 37
+    p1.positional = True
     p1.none_number = -1.0
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
@@ -72517,6 +73083,7 @@ def _params_470() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 38
     p2.none_flag_word = 70
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -72582,6 +73149,7 @@ def _params_471() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALUPFIRDN_UP_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 40
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -72597,6 +73165,7 @@ def _params_471() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALUPFIRDN_DOWN_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 41
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p1^)
@@ -72612,6 +73181,7 @@ def _params_471() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALUPFIRDN_AXIS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 36
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -72627,6 +73197,7 @@ def _params_471() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALUPFIRDN_MODE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 42
+    p3.positional = True
     p3.spellings.append("constant")
     p3.codes.append(0.0)
     p3.enum_text = String(SCHEMA_TEXT_FNSIGNALUPFIRDN_MODE_ENUM)
@@ -72644,6 +73215,7 @@ def _params_471() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 84
     p4.none_flag_word = 77
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
@@ -72712,6 +73284,7 @@ def _params_472() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 40
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -72728,6 +73301,7 @@ def _params_472() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 41
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p1^)
@@ -72743,6 +73317,7 @@ def _params_472() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALRESAMPLEPOLY_AXIS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 36
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -72752,6 +73327,7 @@ def _params_472() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALRESAMPLEPOLY_WINDOW_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 8
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -72798,6 +73374,7 @@ def _params_472() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALRESAMPLEPOLY_PADTYPE_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 42
+    p4.positional = True
     p4.spellings.append("constant")
     p4.codes.append(0.0)
     p4.enum_text = String(SCHEMA_TEXT_FNSIGNALRESAMPLEPOLY_PADTYPE_ENUM)
@@ -72815,6 +73392,7 @@ def _params_472() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 84
     p5.none_flag_word = 77
+    p5.positional = True
     p5.none_number = 0.0
     p5.stage = SCHEMA_STAGE_FIT
     p5.value_stage = SCHEMA_STAGE_FIT
@@ -72875,6 +73453,7 @@ def _params_473() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 8
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -72922,6 +73501,7 @@ def _params_473() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 43
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -72933,6 +73513,7 @@ def _params_473() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALGETWINDOW_FFTBINS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 55
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -72987,6 +73568,7 @@ def _params_474() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 43
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -73001,6 +73583,7 @@ def _params_474() -> SchemaEstimator:
     p1.index = 6
     p1.length = -1
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.scalar_as_list = 1
@@ -73195,6 +73778,7 @@ def _params_475() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 43
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -73209,6 +73793,7 @@ def _params_475() -> SchemaEstimator:
     p1.index = 6
     p1.length = -1
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.scalar_as_list = 1
@@ -73225,6 +73810,7 @@ def _params_475() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALBUTTER_BTYPE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 56
+    p2.positional = True
     p2.spellings.append("band")
     p2.codes.append(2.0)
     p2.spellings.append("bandpass")
@@ -73270,6 +73856,7 @@ def _params_475() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALBUTTER_ANALOG_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 57
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -73285,6 +73872,7 @@ def _params_475() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALBUTTER_OUTPUT_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 58
+    p4.positional = True
     p4.spellings.append("zpk")
     p4.codes.append(0.0)
     p4.spellings.append("ba")
@@ -73306,6 +73894,7 @@ def _params_475() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 80
     p5.none_flag_word = 75
+    p5.positional = True
     p5.none_number = 0.0
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -73381,6 +73970,7 @@ def _params_476() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 43
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -73395,6 +73985,7 @@ def _params_476() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 82
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -73409,6 +74000,7 @@ def _params_476() -> SchemaEstimator:
     p2.index = 6
     p2.length = -1
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.scalar_as_list = 1
@@ -73425,6 +74017,7 @@ def _params_476() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCHEBY1_BTYPE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 56
+    p3.positional = True
     p3.spellings.append("band")
     p3.codes.append(2.0)
     p3.spellings.append("bandpass")
@@ -73470,6 +74063,7 @@ def _params_476() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCHEBY1_ANALOG_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 57
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -73485,6 +74079,7 @@ def _params_476() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCHEBY1_OUTPUT_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 58
+    p5.positional = True
     p5.spellings.append("zpk")
     p5.codes.append(0.0)
     p5.spellings.append("ba")
@@ -73506,6 +74101,7 @@ def _params_476() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 80
     p6.none_flag_word = 75
+    p6.positional = True
     p6.none_number = 0.0
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -73581,6 +74177,7 @@ def _params_477() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 43
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -73595,6 +74192,7 @@ def _params_477() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 83
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -73609,6 +74207,7 @@ def _params_477() -> SchemaEstimator:
     p2.index = 6
     p2.length = -1
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.scalar_as_list = 1
@@ -73625,6 +74224,7 @@ def _params_477() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCHEBY2_BTYPE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 56
+    p3.positional = True
     p3.spellings.append("band")
     p3.codes.append(2.0)
     p3.spellings.append("bandpass")
@@ -73670,6 +74270,7 @@ def _params_477() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCHEBY2_ANALOG_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 57
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -73685,6 +74286,7 @@ def _params_477() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCHEBY2_OUTPUT_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 58
+    p5.positional = True
     p5.spellings.append("zpk")
     p5.codes.append(0.0)
     p5.spellings.append("ba")
@@ -73706,6 +74308,7 @@ def _params_477() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 80
     p6.none_flag_word = 75
+    p6.positional = True
     p6.none_number = 0.0
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -73863,6 +74466,7 @@ def _params_480() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWELCH_FS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 80
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -73872,6 +74476,7 @@ def _params_480() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWELCH_WINDOW_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -73918,6 +74523,7 @@ def _params_480() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 43
     p2.none_flag_word = 71
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -73938,6 +74544,7 @@ def _params_480() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 44
     p3.none_flag_word = 72
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
@@ -73958,6 +74565,7 @@ def _params_480() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 45
     p4.none_flag_word = 73
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
@@ -73976,6 +74584,7 @@ def _params_480() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWELCH_DETREND_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 46
+    p5.positional = True
     p5.none_number = 0.0
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
@@ -74003,6 +74612,7 @@ def _params_480() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWELCH_RETURN_ONESIDED_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 47
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p6^)
@@ -74018,6 +74628,7 @@ def _params_480() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWELCH_SCALING_KIND7)
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 48
+    p7.positional = True
     p7.spellings.append("density")
     p7.codes.append(1.0)
     p7.spellings.append("spectrum")
@@ -74038,6 +74649,7 @@ def _params_480() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWELCH_AXIS_KIND7)
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 36
+    p8.positional = True
     p8.stage = SCHEMA_STAGE_FIT_X
     p8.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p8^)
@@ -74053,6 +74665,7 @@ def _params_480() -> SchemaEstimator:
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWELCH_AVERAGE_KIND7)
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 49
+    p9.positional = True
     p9.spellings.append("mean")
     p9.codes.append(0.0)
     p9.spellings.append("median")
@@ -74117,6 +74730,7 @@ def _params_481() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPERIODOGRAM_FS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 80
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -74126,6 +74740,7 @@ def _params_481() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPERIODOGRAM_WINDOW_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -74172,6 +74787,7 @@ def _params_481() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 45
     p2.none_flag_word = 73
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -74190,6 +74806,7 @@ def _params_481() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPERIODOGRAM_DETREND_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 46
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
@@ -74217,6 +74834,7 @@ def _params_481() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPERIODOGRAM_RETURN_ONESIDED_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 47
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p4^)
@@ -74232,6 +74850,7 @@ def _params_481() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPERIODOGRAM_SCALING_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 48
+    p5.positional = True
     p5.spellings.append("density")
     p5.codes.append(1.0)
     p5.spellings.append("spectrum")
@@ -74252,6 +74871,7 @@ def _params_481() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPERIODOGRAM_AXIS_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 36
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p6^)
@@ -74311,6 +74931,7 @@ def _params_482() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSTFT_FS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 80
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -74320,6 +74941,7 @@ def _params_482() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSTFT_WINDOW_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -74366,6 +74988,7 @@ def _params_482() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 43
     p2.none_flag_word = 71
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -74386,6 +75009,7 @@ def _params_482() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 44
     p3.none_flag_word = 72
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
@@ -74406,6 +75030,7 @@ def _params_482() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 45
     p4.none_flag_word = 73
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
@@ -74424,6 +75049,7 @@ def _params_482() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSTFT_DETREND_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 46
+    p5.positional = True
     p5.none_number = 0.0
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
@@ -74451,6 +75077,7 @@ def _params_482() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSTFT_RETURN_ONESIDED_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 47
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p6^)
@@ -74465,6 +75092,7 @@ def _params_482() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSTFT_BOUNDARY_KIND7)
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 50
+    p7.positional = True
     p7.none_number = -1.0
     p7.stage = SCHEMA_STAGE_FIT_X
     p7.value_stage = SCHEMA_STAGE_FIT_X
@@ -74490,6 +75118,7 @@ def _params_482() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSTFT_PADDED_KIND7)
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 51
+    p8.positional = True
     p8.stage = SCHEMA_STAGE_FIT_X
     p8.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p8^)
@@ -74505,6 +75134,7 @@ def _params_482() -> SchemaEstimator:
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSTFT_AXIS_KIND7)
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 36
+    p9.positional = True
     p9.stage = SCHEMA_STAGE_FIT_X
     p9.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p9^)
@@ -74520,6 +75150,7 @@ def _params_482() -> SchemaEstimator:
     p10.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSTFT_SCALING_KIND7)
     p10.pack = SCHEMA_PACK_WORD_BITS
     p10.index = 48
+    p10.positional = True
     p10.spellings.append("spectrum")
     p10.codes.append(0.0)
     p10.spellings.append("psd")
@@ -74587,6 +75218,7 @@ def _params_483() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALISTFT_FS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 80
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -74596,6 +75228,7 @@ def _params_483() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALISTFT_WINDOW_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -74642,6 +75275,7 @@ def _params_483() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 43
     p2.none_flag_word = 71
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -74662,6 +75296,7 @@ def _params_483() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 44
     p3.none_flag_word = 72
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
@@ -74682,6 +75317,7 @@ def _params_483() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 45
     p4.none_flag_word = 73
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
@@ -74698,6 +75334,7 @@ def _params_483() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALISTFT_INPUT_ONESIDED_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 47
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p5^)
@@ -74709,6 +75346,7 @@ def _params_483() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALISTFT_BOUNDARY_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 50
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p6^)
@@ -74724,6 +75362,7 @@ def _params_483() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALISTFT_TIME_AXIS_KIND7)
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 60
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_FIT_X
     p7.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p7^)
@@ -74739,6 +75378,7 @@ def _params_483() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALISTFT_FREQ_AXIS_KIND7)
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 61
+    p8.positional = True
     p8.stage = SCHEMA_STAGE_FIT_X
     p8.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p8^)
@@ -74754,6 +75394,7 @@ def _params_483() -> SchemaEstimator:
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALISTFT_SCALING_KIND7)
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 48
+    p9.positional = True
     p9.spellings.append("spectrum")
     p9.codes.append(0.0)
     p9.spellings.append("psd")
@@ -74821,6 +75462,7 @@ def _params_484() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSPECTROGRAM_FS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 80
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -74830,6 +75472,7 @@ def _params_484() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSPECTROGRAM_WINDOW_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -74876,6 +75519,7 @@ def _params_484() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 43
     p2.none_flag_word = 71
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -74896,6 +75540,7 @@ def _params_484() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 44
     p3.none_flag_word = 72
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
@@ -74916,6 +75561,7 @@ def _params_484() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 45
     p4.none_flag_word = 73
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
@@ -74934,6 +75580,7 @@ def _params_484() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSPECTROGRAM_DETREND_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 46
+    p5.positional = True
     p5.none_number = 0.0
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
@@ -74961,6 +75608,7 @@ def _params_484() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSPECTROGRAM_RETURN_ONESIDED_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 47
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p6^)
@@ -74976,6 +75624,7 @@ def _params_484() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSPECTROGRAM_SCALING_KIND7)
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 48
+    p7.positional = True
     p7.spellings.append("density")
     p7.codes.append(1.0)
     p7.spellings.append("spectrum")
@@ -74996,6 +75645,7 @@ def _params_484() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSPECTROGRAM_AXIS_KIND7)
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 36
+    p8.positional = True
     p8.stage = SCHEMA_STAGE_FIT_X
     p8.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p8^)
@@ -75011,6 +75661,7 @@ def _params_484() -> SchemaEstimator:
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALSPECTROGRAM_MODE_KIND7)
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 52
+    p9.positional = True
     p9.spellings.append("psd")
     p9.codes.append(0.0)
     p9.spellings.append("complex")
@@ -75085,6 +75736,7 @@ def _params_485() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSD_FS_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 80
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -75094,6 +75746,7 @@ def _params_485() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSD_WINDOW_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -75140,6 +75793,7 @@ def _params_485() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 43
     p2.none_flag_word = 71
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -75160,6 +75814,7 @@ def _params_485() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 44
     p3.none_flag_word = 72
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
@@ -75180,6 +75835,7 @@ def _params_485() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 45
     p4.none_flag_word = 73
+    p4.positional = True
     p4.none_number = 0.0
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
@@ -75198,6 +75854,7 @@ def _params_485() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSD_DETREND_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 46
+    p5.positional = True
     p5.none_number = 0.0
     p5.stage = SCHEMA_STAGE_FIT_X
     p5.value_stage = SCHEMA_STAGE_FIT_X
@@ -75225,6 +75882,7 @@ def _params_485() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSD_RETURN_ONESIDED_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 47
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_FIT_X
     p6.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p6^)
@@ -75240,6 +75898,7 @@ def _params_485() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSD_SCALING_KIND7)
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 48
+    p7.positional = True
     p7.spellings.append("density")
     p7.codes.append(1.0)
     p7.spellings.append("spectrum")
@@ -75260,6 +75919,7 @@ def _params_485() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSD_AXIS_KIND7)
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 36
+    p8.positional = True
     p8.stage = SCHEMA_STAGE_FIT_X
     p8.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p8^)
@@ -75275,6 +75935,7 @@ def _params_485() -> SchemaEstimator:
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSD_AVERAGE_KIND7)
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 49
+    p9.positional = True
     p9.spellings.append("mean")
     p9.codes.append(0.0)
     p9.spellings.append("median")
@@ -75345,6 +76006,7 @@ def _params_486() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALDWT_WAVELET_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALDWT_WAVELET_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -75360,6 +76022,7 @@ def _params_486() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALDWT_MODE_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 42
+    p1.positional = True
     p1.spellings.append("zero")
     p1.codes.append(0.0)
     p1.spellings.append("zpd")
@@ -75407,6 +76070,7 @@ def _params_486() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALDWT_AXIS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 36
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -75465,6 +76129,7 @@ def _params_487() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALIDWT_WAVELET_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALIDWT_WAVELET_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -75480,6 +76145,7 @@ def _params_487() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALIDWT_MODE_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 42
+    p1.positional = True
     p1.spellings.append("zero")
     p1.codes.append(0.0)
     p1.spellings.append("zpd")
@@ -75527,6 +76193,7 @@ def _params_487() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALIDWT_AXIS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 36
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -75589,6 +76256,7 @@ def _params_488() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALWAVEDEC_WAVELET_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWAVEDEC_WAVELET_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -75604,6 +76272,7 @@ def _params_488() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWAVEDEC_MODE_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 42
+    p1.positional = True
     p1.spellings.append("zero")
     p1.codes.append(0.0)
     p1.spellings.append("zpd")
@@ -75651,6 +76320,7 @@ def _params_488() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 59
     p2.none_flag_word = 74
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
@@ -75671,6 +76341,7 @@ def _params_488() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWAVEDEC_AXIS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 36
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -75726,6 +76397,7 @@ def _params_489() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALWAVEREC_WAVELET_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWAVEREC_WAVELET_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -75741,6 +76413,7 @@ def _params_489() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWAVEREC_MODE_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 42
+    p1.positional = True
     p1.spellings.append("zero")
     p1.codes.append(0.0)
     p1.spellings.append("zpd")
@@ -75788,6 +76461,7 @@ def _params_489() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALWAVEREC_AXIS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 36
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -75844,6 +76518,7 @@ def _params_490() -> SchemaEstimator:
     p0.index = 6
     p0.length = -1
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     p0.scalar_as_list = 1
@@ -75859,6 +76534,7 @@ def _params_490() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALCWT_WAVELET_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCWT_WAVELET_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -75872,6 +76548,7 @@ def _params_490() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCWT_SAMPLING_PERIOD_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 88
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -75887,6 +76564,7 @@ def _params_490() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCWT_METHOD_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 39
+    p3.positional = True
     p3.spellings.append("conv")
     p3.codes.append(0.0)
     p3.enum_text = String(SCHEMA_TEXT_FNSIGNALCWT_METHOD_ENUM)
@@ -75906,6 +76584,7 @@ def _params_490() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCWT_AXIS_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 36
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p4^)
@@ -75980,6 +76659,7 @@ def _params_491() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCUSUM_TARGET_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 86
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -75993,6 +76673,7 @@ def _params_491() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCUSUM_K_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 87
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -76008,6 +76689,7 @@ def _params_491() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCUSUM_AXIS_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 36
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -76064,6 +76746,7 @@ def _params_492() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALONLINECHANGEPOINTDETECTION_LAM_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 89
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_X
     p0.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p0^)
@@ -76077,6 +76760,7 @@ def _params_492() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALONLINECHANGEPOINTDETECTION_ALPHA_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 90
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_X
     p1.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p1^)
@@ -76090,6 +76774,7 @@ def _params_492() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALONLINECHANGEPOINTDETECTION_BETA_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 91
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_X
     p2.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p2^)
@@ -76103,6 +76788,7 @@ def _params_492() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALONLINECHANGEPOINTDETECTION_KAPPA_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 92
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_X
     p3.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p3^)
@@ -76116,6 +76802,7 @@ def _params_492() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALONLINECHANGEPOINTDETECTION_MU_KIND7)
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 93
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_X
     p4.value_stage = SCHEMA_STAGE_FIT_X
     e.params.append(p4^)
@@ -76179,6 +76866,7 @@ def _params_493() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
@@ -76196,6 +76884,7 @@ def _params_493() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_T0_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 16
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -76209,6 +76898,7 @@ def _params_493() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_FMIN_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 13
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -76222,6 +76912,7 @@ def _params_493() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_FMAX_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 14
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -76234,6 +76925,7 @@ def _params_493() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_TMIN_KIND7)
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 17
+    p4.positional = True
     p4.none_number = -1e+308
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -76247,6 +76939,7 @@ def _params_493() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_TMAX_KIND7)
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 18
+    p5.positional = True
     p5.none_number = 1e+308
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -76256,6 +76949,7 @@ def _params_493() -> SchemaEstimator:
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_CH_NAMES_KIND6)
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_CH_NAMES_KIND7)
+    p6.positional = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     p6.c_refuse_default_text = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_CH_NAMES_CREFUSE)
@@ -76272,6 +76966,7 @@ def _params_493() -> SchemaEstimator:
     p7.index = 5
     p7.truncate = True
     p7.integral_only = True
+    p7.positional = True
     p7.none_number = -1.0
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -76285,6 +76980,7 @@ def _params_493() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_BANDWIDTH_KIND7)
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 15
+    p8.positional = True
     p8.none_number = -1.0
     p8.has_low = True
     p8.low = 0.0
@@ -76301,6 +76997,7 @@ def _params_493() -> SchemaEstimator:
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_ADAPTIVE_KIND7)
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 4
+    p9.positional = True
     p9.stage = SCHEMA_STAGE_CONSTRUCT
     p9.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p9^)
@@ -76312,6 +77009,7 @@ def _params_493() -> SchemaEstimator:
     p10.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_LOW_BIAS_KIND7)
     p10.pack = SCHEMA_PACK_WORD_BITS
     p10.index = 3
+    p10.positional = True
     p10.stage = SCHEMA_STAGE_CONSTRUCT
     p10.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p10^)
@@ -76320,6 +77018,7 @@ def _params_493() -> SchemaEstimator:
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p11.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_PROJS_KIND6)
     p11.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_PROJS_KIND7)
+    p11.positional = True
     p11.stage = SCHEMA_STAGE_CONSTRUCT
     p11.value_stage = SCHEMA_STAGE_CONSTRUCT
     p11.c_refuse_default_text = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_PROJS_CREFUSE)
@@ -76330,6 +77029,7 @@ def _params_493() -> SchemaEstimator:
     p12.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_N_JOBS_KIND5)
     p12.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_N_JOBS_KIND6)
     p12.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_N_JOBS_KIND7)
+    p12.positional = True
     p12.stage = SCHEMA_STAGE_CONSTRUCT
     p12.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p12^)
@@ -76452,6 +77152,7 @@ def _params_494() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
@@ -76469,6 +77170,7 @@ def _params_494() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_T0_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 16
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -76482,6 +77184,7 @@ def _params_494() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_FMIN_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 13
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -76495,6 +77198,7 @@ def _params_494() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_FMAX_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 14
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -76507,6 +77211,7 @@ def _params_494() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_TMIN_KIND7)
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 17
+    p4.positional = True
     p4.none_number = -1e+308
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -76520,6 +77225,7 @@ def _params_494() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_TMAX_KIND7)
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 18
+    p5.positional = True
     p5.none_number = 1e+308
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -76533,6 +77239,7 @@ def _params_494() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_BANDWIDTH_KIND7)
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 15
+    p6.positional = True
     p6.none_number = -1.0
     p6.has_low = True
     p6.low = 0.0
@@ -76549,6 +77256,7 @@ def _params_494() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_LOW_BIAS_KIND7)
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 3
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
@@ -76629,6 +77337,7 @@ def _params_495() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
@@ -76645,6 +77354,7 @@ def _params_495() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 2
     p1.length = -1
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.has_element_min = True
@@ -76661,6 +77371,7 @@ def _params_495() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_ZERO_MEAN_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 5
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -76674,6 +77385,7 @@ def _params_495() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_TIME_BANDWIDTH_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 13
+    p3.positional = True
     p3.has_low = True
     p3.low = 2.0
     p3.low_inclusive = True
@@ -76689,6 +77401,7 @@ def _params_495() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_USE_FFT_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 6
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -76705,6 +77418,7 @@ def _params_495() -> SchemaEstimator:
     p5.index = 7
     p5.truncate = True
     p5.integral_only = True
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
@@ -76720,6 +77434,7 @@ def _params_495() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_OUTPUT_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 8
+    p6.positional = True
     p6.spellings.append("complex")
     p6.codes.append(0.0)
     p6.spellings.append("phase")
@@ -76742,6 +77457,7 @@ def _params_495() -> SchemaEstimator:
     p7.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_N_JOBS_KIND5)
     p7.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_N_JOBS_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_N_JOBS_KIND7)
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
@@ -76879,6 +77595,7 @@ def _params_496() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -76891,6 +77608,7 @@ def _params_496() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_FMIN_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 13
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -76903,6 +77621,7 @@ def _params_496() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_FMAX_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 14
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -76915,6 +77634,7 @@ def _params_496() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_BANDWIDTH_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 15
+    p3.positional = True
     p3.none_number = -1.0
     p3.has_low = True
     p3.low = 0.0
@@ -76931,6 +77651,7 @@ def _params_496() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_LOW_BIAS_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 2
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -76946,6 +77667,7 @@ def _params_496() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_NORMALIZATION_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 3
+    p5.positional = True
     p5.spellings.append("length")
     p5.codes.append(0.0)
     p5.spellings.append("full")
@@ -76963,6 +77685,7 @@ def _params_496() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_ALPHA_KIND7)
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 16
+    p6.positional = True
     p6.has_low = True
     p6.low = 0.0
     p6.low_inclusive = False
@@ -77044,6 +77767,7 @@ def _params_497() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOVARIANCES_ESTIMATOR_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.positional = True
     p0.spellings.append("scm")
     p0.codes.append(0.0)
     p0.spellings.append("cov")
@@ -77121,6 +77845,7 @@ def _params_498() -> SchemaEstimator:
     p0.truncate = True
     p0.integral_only = True
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -77135,6 +77860,7 @@ def _params_498() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 12
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -77150,6 +77876,7 @@ def _params_498() -> SchemaEstimator:
     p2.index = 1
     p2.truncate = True
     p2.integral_only = True
+    p2.positional = True
     p2.none_number = -9.223372036854776e+18
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -77162,6 +77889,7 @@ def _params_498() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALDPSS_SYM_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 2
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -77176,6 +77904,7 @@ def _params_498() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 3
     p4.int_code = True
+    p4.positional = True
     p4.none_number = -9.223372036854776e+18
     p4.spellings.append("approximate")
     p4.codes.append(-4.611686018427388e+18)
@@ -77193,6 +77922,7 @@ def _params_498() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALDPSS_RETURN_RATIOS_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 4
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
@@ -77252,6 +77982,7 @@ def _params_499() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_PRECENTER_KIND7)
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -77266,6 +77997,7 @@ def _params_499() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 3
     p1.int_code = True
+    p1.positional = True
     p1.spellings.append("power")
     p1.codes.append(0.0)
     p1.spellings.append("normalize")
@@ -77386,6 +78118,7 @@ def _params_500() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -77490,6 +78223,7 @@ def _params_501() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = False
@@ -77618,6 +78352,7 @@ def _params_502() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -77631,6 +78366,7 @@ def _params_502() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_FMIN_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 13
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -77644,6 +78380,7 @@ def _params_502() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_FMAX_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 14
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -77657,6 +78394,7 @@ def _params_502() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 15
     p3.none_flag_word = 8
+    p3.positional = True
     p3.none_number = nan[DType.float64]()
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -77669,6 +78407,7 @@ def _params_502() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_ADAPTIVE_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 2
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -77680,6 +78419,7 @@ def _params_502() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_LOW_BIAS_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 3
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
@@ -77695,6 +78435,7 @@ def _params_502() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_NORMALIZATION_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 4
+    p6.positional = True
     p6.spellings.append("length")
     p6.codes.append(0.0)
     p6.spellings.append("full")
@@ -77711,6 +78452,7 @@ def _params_502() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_REMOVE_DC_KIND7)
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 6
+    p7.positional = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
@@ -77726,6 +78468,7 @@ def _params_502() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_OUTPUT_KIND7)
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 5
+    p8.positional = True
     p8.spellings.append("power")
     p8.codes.append(0.0)
     p8.spellings.append("complex")
@@ -77740,6 +78483,7 @@ def _params_502() -> SchemaEstimator:
     p9.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_N_JOBS_KIND5)
     p9.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_N_JOBS_KIND6)
     p9.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_N_JOBS_KIND7)
+    p9.positional = True
     p9.stage = SCHEMA_STAGE_CONSTRUCT
     p9.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p9^)
@@ -77853,6 +78597,7 @@ def _params_503() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 12
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -77866,6 +78611,7 @@ def _params_503() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_FMIN_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 13
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -77879,6 +78625,7 @@ def _params_503() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_FMAX_KIND7)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 14
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -77892,6 +78639,7 @@ def _params_503() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 15
     p3.none_flag_word = 8
+    p3.positional = True
     p3.none_number = nan[DType.float64]()
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -77904,6 +78652,7 @@ def _params_503() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_LOW_BIAS_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 3
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
@@ -77915,6 +78664,7 @@ def _params_503() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_REMOVE_DC_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 6
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
@@ -77992,6 +78742,7 @@ def _params_504() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMANNWHITNEYU_USE_CONTINUITY_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 11
+    p1.positional = True
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = True
@@ -78015,6 +78766,7 @@ def _params_504() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMANNWHITNEYU_ALTERNATIVE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 6
+    p2.positional = True
     p2.spellings.append("two-sided")
     p2.codes.append(0.0)
     p2.spellings.append("less")
@@ -78037,6 +78789,7 @@ def _params_504() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 8
     p3.none_flag_word = 13
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
@@ -78059,6 +78812,7 @@ def _params_504() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNMANNWHITNEYU_METHOD_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 10
+    p4.positional = True
     p4.spellings.append("auto")
     p4.codes.append(-1.0)
     p4.spellings.append("asymptotic")
@@ -78191,6 +78945,7 @@ def _params_505() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNRANKSUMS_ALTERNATIVE_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 6
+    p1.positional = True
     p1.spellings.append("two-sided")
     p1.codes.append(0.0)
     p1.spellings.append("less")
@@ -78339,6 +79094,7 @@ def _params_506() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNWILCOXON_ZERO_METHOD_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 12
+    p1.positional = True
     p1.spellings.append("wilcox")
     p1.codes.append(0.0)
     p1.spellings.append("pratt")
@@ -78361,6 +79117,7 @@ def _params_506() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNWILCOXON_CORRECTION_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 11
+    p2.positional = True
     p2.has_low = True
     p2.low = 0.0
     p2.low_inclusive = True
@@ -78384,6 +79141,7 @@ def _params_506() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNWILCOXON_ALTERNATIVE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
+    p3.positional = True
     p3.spellings.append("two-sided")
     p3.codes.append(0.0)
     p3.spellings.append("less")
@@ -78407,6 +79165,7 @@ def _params_506() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNWILCOXON_METHOD_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 10
+    p4.positional = True
     p4.spellings.append("auto")
     p4.codes.append(-1.0)
     p4.spellings.append("asymptotic")
@@ -78778,6 +79537,7 @@ def _params_508() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 8
     p1.none_flag_word = 13
+    p1.positional = True
     p1.none_number = 0.0
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
@@ -78800,6 +79560,7 @@ def _params_508() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNTTESTREL_NAN_POLICY_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 7
+    p2.positional = True
     p2.spellings.append("propagate")
     p2.codes.append(0.0)
     p2.spellings.append("omit")
@@ -78823,6 +79584,7 @@ def _params_508() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNTTESTREL_ALTERNATIVE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
+    p3.positional = True
     p3.spellings.append("two-sided")
     p3.codes.append(0.0)
     p3.spellings.append("less")
@@ -78935,6 +79697,7 @@ def _params_509() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 8
     p1.none_flag_word = 13
+    p1.positional = True
     p1.none_number = 0.0
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
@@ -78957,6 +79720,7 @@ def _params_509() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNTTEST1SAMP_NAN_POLICY_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 7
+    p2.positional = True
     p2.spellings.append("propagate")
     p2.codes.append(0.0)
     p2.spellings.append("omit")
@@ -78980,6 +79744,7 @@ def _params_509() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNTTEST1SAMP_ALTERNATIVE_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
+    p3.positional = True
     p3.spellings.append("two-sided")
     p3.codes.append(0.0)
     p3.spellings.append("less")
@@ -79178,6 +79943,7 @@ def _params_511() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMULTIPLETESTS_ALPHA_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 14
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     p1.text_read = 2
@@ -79194,6 +79960,7 @@ def _params_511() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMULTIPLETESTS_METHOD_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 10
+    p2.positional = True
     p2.spellings.append("b")
     p2.codes.append(0.0)
     p2.spellings.append("bonf")
@@ -79272,6 +80039,7 @@ def _params_511() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMULTIPLETESTS_IS_SORTED_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 11
+    p3.positional = True
     p3.has_low = True
     p3.low = 0.0
     p3.low_inclusive = True
@@ -79294,6 +80062,7 @@ def _params_511() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNMULTIPLETESTS_RETURNSORTED_KIND7)
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 12
+    p4.positional = True
     p4.has_low = True
     p4.low = 0.0
     p4.low_inclusive = True
@@ -79316,6 +80085,7 @@ def _params_511() -> SchemaEstimator:
     p5.index = 13
     p5.none_flag_word = 8
     p5.truncate = True
+    p5.positional = True
     p5.none_number = 0.0
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -79371,6 +80141,7 @@ def _params_512() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
@@ -79384,6 +80155,7 @@ def _params_512() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNTTESTCONFIDENCEINTERVAL_CONFIDENCE_LEVEL_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 14
+    p1.positional = True
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = True
@@ -79432,6 +80204,7 @@ def _params_513() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNLOGRANKTEST_T_0_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 17
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 2
@@ -79447,6 +80220,7 @@ def _params_513() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNLOGRANKTEST_WEIGHTINGS_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
+    p1.positional = True
     p1.spellings.append("wilcoxon")
     p1.codes.append(1.0)
     p1.spellings.append("tarone-ware")
@@ -79469,6 +80243,7 @@ def _params_513() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 18
     p2.none_flag_word = 9
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -79484,6 +80259,7 @@ def _params_513() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 19
     p3.none_flag_word = 10
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -79631,6 +80407,7 @@ def _params_514() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMULTIVARIATELOGRANKTEST_T_0_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 17
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 2
@@ -79646,6 +80423,7 @@ def _params_514() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMULTIVARIATELOGRANKTEST_WEIGHTINGS_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
+    p1.positional = True
     p1.spellings.append("wilcoxon")
     p1.codes.append(1.0)
     p1.spellings.append("tarone-ware")
@@ -79668,6 +80446,7 @@ def _params_514() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 18
     p2.none_flag_word = 9
+    p2.positional = True
     p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -79683,6 +80462,7 @@ def _params_514() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 19
     p3.none_flag_word = 10
+    p3.positional = True
     p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -79874,6 +80654,7 @@ def _params_516() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCONCORDANCEINDEXCENSORED_TIED_TOL_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 17
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 2
@@ -79970,6 +80751,7 @@ def _params_517() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 18
     p0.none_flag_word = 9
+    p0.positional = True
     p0.none_number = 0.0
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -79985,6 +80767,7 @@ def _params_517() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCONCORDANCEINDEXIPCW_TIED_TOL_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 17
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     p1.text_read = 2
@@ -80078,6 +80861,7 @@ def _params_518() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCUMULATIVEDYNAMICAUC_TIED_TOL_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 17
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     p0.text_read = 2
@@ -80346,6 +81130,7 @@ def _params_521() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 2
     p1.truncate = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     p1.text_read = 1
@@ -80361,6 +81146,7 @@ def _params_521() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 3
     p2.truncate = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_FIT_DATA
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     p2.text_read = 1
@@ -80376,6 +81162,7 @@ def _params_521() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 4
     p3.truncate = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     p3.text_read = 1
@@ -80390,6 +81177,7 @@ def _params_521() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND7)
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 7
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     p4.text_read = 2
@@ -80402,6 +81190,7 @@ def _params_521() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FNKPSSTEST_RETURN_STATISTIC_KIND7)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 6
+    p5.positional = True
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p5^)
@@ -80467,6 +81256,7 @@ def _params_522() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 3
     p1.truncate = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     p1.text_read = 1
@@ -80481,6 +81271,7 @@ def _params_522() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 5
     p2.truncate = True
+    p2.positional = True
     p2.none_number = -1.0
     p2.stage = SCHEMA_STAGE_FIT
     p2.value_stage = SCHEMA_STAGE_FIT
@@ -80497,6 +81288,7 @@ def _params_522() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 4
     p3.truncate = True
+    p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
     p3.text_read = 1
@@ -80511,6 +81303,7 @@ def _params_522() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND7)
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 7
+    p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     p4.text_read = 2
@@ -80733,6 +81526,7 @@ def _params_525() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYCROSSCHECK_SCOPE_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYCROSSCHECK_SCOPE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYCROSSCHECK_SCOPE_KIND7)
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
@@ -80813,6 +81607,7 @@ def _params_526() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYCOMPARE_A_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYCOMPARE_A_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -80828,6 +81623,7 @@ def _params_526() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYCOMPARE_B_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYCOMPARE_B_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.path = 1
@@ -80935,6 +81731,7 @@ def _params_527() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYCOMMITMENT_DOC_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYCOMMITMENT_DOC_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 2
@@ -80978,6 +81775,7 @@ def _params_528() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYCHALLENGE_DOC_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYCHALLENGE_DOC_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 2
@@ -80993,6 +81791,7 @@ def _params_528() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYCHALLENGE_CHALLENGE_FROM_A_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYCHALLENGE_CHALLENGE_FROM_A_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -81007,6 +81806,7 @@ def _params_528() -> SchemaEstimator:
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYCHALLENGE_CHALLENGE_FROM_B_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYCHALLENGE_CHALLENGE_FROM_B_KIND7)
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -81179,6 +81979,7 @@ def _params_532() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYINSTALLREFERENCE_PRODUCED_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYINSTALLREFERENCE_PRODUCED_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -81194,6 +81995,7 @@ def _params_532() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYINSTALLREFERENCE_CONFIRMED_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYINSTALLREFERENCE_CONFIRMED_KIND7)
     p1.required = True
+    p1.positional = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.path = 1
@@ -81209,6 +82011,7 @@ def _params_532() -> SchemaEstimator:
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYINSTALLREFERENCE_OUT_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYINSTALLREFERENCE_OUT_KIND7)
     p2.required = True
+    p2.positional = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.path = 2
@@ -81699,6 +82502,7 @@ def _params_539() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNCONFORMANCEEXPORT_OUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCONFORMANCEEXPORT_OUT_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 2
@@ -81767,6 +82571,7 @@ def _params_540() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNCONFORMANCEVALIDATE_BUNDLE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCONFORMANCEVALIDATE_BUNDLE_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1
@@ -81824,6 +82629,7 @@ def _params_541() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNCONFORMANCEDIFF_BUNDLE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNCONFORMANCEDIFF_BUNDLE_KIND7)
     p0.required = True
+    p0.positional = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     p0.path = 1

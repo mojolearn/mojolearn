@@ -111,7 +111,7 @@ def test_g06_w1_columns_is_a_bools_mask_hook():
     assert p["bools_mask"] is True
     assert "bools_mask" in python_template.special_types([entry])["columns"]
     assert julia_template.special_types([p]) == [("columns", "array|None|integers|bools_mask")]
-    assert matlab_template.value_type(p) == "array|None|integers"
+    assert matlab_template.value_type(p) == "array|None|integers|positions"  # (MATLAB is 1-based since leftovers-b: the value is marked a position)
     header = (ROOT / "capi" / "mojolearn_core.h").read_text()
     assert "#define MOJOLEARN_VALUE_BOOLS 128" in header
     hooks = (ROOT / "core" / "prep_schema_hooks.mojo").read_text()

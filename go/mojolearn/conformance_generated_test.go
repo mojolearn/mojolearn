@@ -20,7 +20,7 @@
 
 package mojolearn
 
-const conformanceSchemaHash int64 = 965920181833962382
+const conformanceSchemaHash int64 = 41007818923263828
 
 var conformanceFixtures = []conformanceFixture{
 	{name: "shared", rows: 12, cols: 3, x: []float64{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}, y: []float64{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}, yCodes: []int32{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}},
@@ -224,7 +224,7 @@ var conformanceSkipped = []conformanceSkip{
 	{"ParallelForestPredictor", "own_smoke"},
 	{"ParallelQueries", "own_smoke"},
 	{"ReferenceShardedNeighbors", "own_smoke"},
-	{"DistributedIVFIndex", "spec"},
+	{"DistributedIVFIndex", "own_smoke"},
 	{"DistributedIVFIndex.from_index", "own_smoke"},
 	{"RandomStream", "spec"},
 	{"Sobol", "own_smoke"},

@@ -899,7 +899,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 965920181833962382
+comptime MOJO_API_SCHEMA_HASH = 41007818923263828
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -28568,6 +28568,59 @@ struct Generator(Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 10, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def dropout_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, p: Optional[Float64] = None, offset: Optional[Int] = None, stream: Optional[Int] = None) raises -> NamedOutputs:
+        """`dropout_tensor` (the Python method dropout_tensor): a typed core admission. Outputs: y (tensor), seed (int), stream (int), offset (int), p (data), scale (data); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        if p:
+            keys.append(String("p"))
+            values.append(named_float(p.value()))
+        if offset:
+            keys.append(String("offset"))
+            values.append(named_int(offset.value()))
+        if stream:
+            keys.append(String("stream"))
+            values.append(named_int(stream.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        flags_.append(True)
+        flags_.append(True)
+        flags_.append(True)
+        flags_.append(False)
+        flags_.append(False)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 11, keys, values, arrays_, flags_, words_)
+
+    def dropout_backward_tensor(mut self, mut words_: List[Int64], *, dy: Optional[Int] = None, seed: Optional[Int] = None, stream: Optional[Int] = None, offset: Optional[Int] = None, p: Optional[Float64] = None, scale: Optional[Float64] = None) raises -> NamedOutputs:
+        """`dropout_backward_tensor` (the Python method dropout_backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if dy:
+            keys.append(String("dy"))
+            values.append(named_int(dy.value()))
+        if seed:
+            keys.append(String("seed"))
+            values.append(named_int(seed.value()))
+        if stream:
+            keys.append(String("stream"))
+            values.append(named_int(stream.value()))
+        if offset:
+            keys.append(String("offset"))
+            values.append(named_int(offset.value()))
+        if p:
+            keys.append(String("p"))
+            values.append(named_float(p.value()))
+        if scale:
+            keys.append(String("scale"))
+            values.append(named_float(scale.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 12, keys, values, arrays_, flags_, words_)
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Generator of the same parameters."""
