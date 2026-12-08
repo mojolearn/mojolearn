@@ -109,8 +109,7 @@ claims from outside the project are in [docs/VERIFY.md](docs/VERIFY.md) and
   directly; the C++, R, Rust, Go, Julia, Mojo, MATLAB / GNU Octave and
   Python-over-C packages are generated from its own description of itself.
   A model file saved in one language loads in another.
-- **Several GPUs, sparse data and medical images.** Fits and predictions can be
-  spread across the GPUs of one machine; sparse matrices (CSR, CSC, COO) go in
+- **Sparse data and medical images.** Sparse matrices (CSR, CSC, COO) go in
   as they are; NIfTI, Analyze, MGH, PAR/REC and DICOM files are read and
   written by the core.
 

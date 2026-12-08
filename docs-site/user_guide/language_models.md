@@ -169,9 +169,9 @@ names and methods (see [Language packages](language_packages.md)):
 
 | Purpose | Classes |
 |---|---|
-| Train and infer a decoder model | `LanguageModelConfig`, `LanguageModelTrainer`, `LanguageModelInference`, and the `Sequential.LanguageModel` builder |
-| Load a Hugging Face-format checkpoint | `CausalLM`, `ParallelCausalLM`, `CausalLMState`, `GenerationStream`, `Checkpoint`, `SafetensorsFile`, `HFConfig`, `ModelPlan` |
-| Tokenize | `Tokenizer` (a `tokenizer.json`), `BpeTokenizer` and `GPT2Tokenizer` (your own vocabulary), `BpeVocabularyTrainer` and `TrainedBpeVocabulary` (train one) |
+| Train and infer a decoder model | `LanguageModelConfig`, `LanguageModelTrainer`, `LanguageModelInference` |
+| Load a Hugging Face-format checkpoint | `CausalLM`, `CausalLMState`, `GenerationStream`, `Checkpoint`, `SafetensorsFile`, `HFConfig`, `ModelPlan` |
+| Tokenize | `Tokenizer` (a `tokenizer.json`), `BpeTokenizer` (your own vocabulary), `BpeVocabularyTrainer` and `TrainedBpeVocabulary` (train one) |
 | Prepare a corpus | `TokenizedCorpus`, `TokenBatches` |
 | Decode step by step | `TransformerDecodeSession` and `Mamba1DecodeSession`, `Mamba2DecodeSession`, `Mamba3DecodeSession`, with their state classes |
 

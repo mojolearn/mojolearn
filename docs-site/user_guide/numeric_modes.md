@@ -108,13 +108,6 @@ GPUs never runs on one instead.
 
 What `fast` accepts that `identical` refuses:
 
-- **Several GPUs** for k-means, Gaussian mixtures, DBSCAN, `IsolationForest` fitting and scoring, nearest
-  neighbors (including reference-sharded and distributed IVF search), logistic regression and the other
-  quasi-Newton linear fits, Gaussian processes, bootstrap, permutation and Monte Carlo resampling, scalers,
-  ARIMA and Holt-Winters forecasting, Gram matrices, least-squares QR, Cholesky, hierarchical clustering,
-  gradient boosting, forest prediction (`ParallelForestPredictor` and `parallel_groves` models), graph fits and
-  UMAP transforms (see [Multiple GPUs](multi_gpu.md)).
-- **Captured programs** split across devices: `Session.distribute` and `Session.partition`.
 - **Training on device-resident arrays**: device-resident optimizer parameters and the training primitives on
   device arrays, residual dropout, and MLP inference sessions.
 - **A seed of `None`** for the Lanczos eigensolver, which then draws a seed from the clock.
@@ -122,7 +115,6 @@ What `fast` accepts that `identical` refuses:
 
 What stays refused in `fast`, each with an error that says so:
 
-- coordinate descent (`Lasso`, `ElasticNet`) and SVM kernel rows on several GPUs;
 - the `amsgrad` option of Adam and AdamW, `weight=` of `cross_entropy`, mixed-precision training and the
   distributed optimizer;
 - `Sequential` layers in a dtype other than float32;

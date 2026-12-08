@@ -14,6 +14,9 @@ parallel_neighbors	multi-GPU: physical qualification pending (par-* lanes record
 parallel_neighbors_reference	multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)
 parallel_preprocessing	multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)
 DistributedIVFIndex	multi-GPU: physical qualification pending
+ParallelForestPredictor	multi-GPU: physical qualification pending
+ParallelQueries	multi-GPU: physical qualification pending
+ReferenceShardedNeighbors	multi-GPU: physical qualification pending
 ExperimentalTwoLevelFeatureFreq	name marks it experimental (unfinished)
 OrderedRMSE	needs installed-artifact qualification (unverified)
 GPT2Tokenizer	deprecated alias of BpeTokenizer; its page renders blank

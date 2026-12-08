@@ -27,8 +27,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the core library. Meta-estimators take estimators of your language as parameters.
 - **Recipes.** A JSON recipe names a model (an estimator, or a `Sequential`'s layers and compile options) and its
   data; `verify_recipe` fits it from scratch in any language and compares it with another machine's record.
-- **Language models and tokenizers** (`CausalLM`, `ParallelCausalLM`, generation streams and checkpoints,
-  `Tokenizer`, `BpeTokenizer`, `GPT2Tokenizer`, BPE vocabulary training, tokenized corpora) in every language.
+- **Language models and tokenizers** (`CausalLM`, generation streams and checkpoints, `Tokenizer`, `BpeTokenizer`,
+  BPE vocabulary training, tokenized corpora) in every language.
 
 ### Data
 
@@ -43,11 +43,6 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Devices and modes
 
-- **Several GPUs in `fast` too.** `fast` accepts the multi-GPU drivers for k-means, Gaussian mixtures, DBSCAN,
-  IsolationForest, nearest neighbors (including reference-sharded and distributed IVF search), logistic regression,
-  Gaussian processes, resampling, scalers, forecasting, Gram matrices, least-squares QR, Cholesky, hierarchical
-  clustering, gradient boosting, forest prediction, graph fits and UMAP transforms, and distributed or partitioned
-  programs. A multi-GPU request `fast` has no kernel for raises an error that says so.
 - **`fast` training on device arrays.** Device-resident optimizer parameters, training primitives on device arrays,
   residual dropout, MLP inference sessions and byte-level language-model training run in `fast` on every GPU.
 - **Bits change.** Results can differ in bits from 0.9.1; they are the same across vendors within one version.

@@ -27,7 +27,6 @@ single_cell_preprocessing
 numeric_modes
 verify
 devices
-multi_gpu
 sparse_input
 saving_models
 neural_networks
