@@ -6,7 +6,7 @@
   and regressor of one model, an estimator and its CV variant, a few hand-picked groups) and links the
   family's user-guide page.
 """
-# cpu-route: documentation build tooling, never imported by the mojolearn runtime.
+# Documentation build tooling, never imported by the product.
 import pathlib
 import re
 import sys
@@ -15,11 +15,12 @@ import types
 from docutils import nodes
 from sphinx import addnodes
 
-import mojolearn
-
 _DOCS = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_DOCS / "tools"))
-from gen_api import family_of  # noqa: E402
+from gen_api import documented_package, family_of  # noqa: E402
+
+# the shipped adapter over the C library, as the module `mojolearn` the pages document (never the old package)
+mojolearn = documented_package()
 
 
 def _excluded():

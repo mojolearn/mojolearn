@@ -35,11 +35,20 @@ def _data():
     return x, y
 
 
+def _front_end(name):
+    """The format converter `name` of the shipped adapter, or a refusal.
+
+    GAP: mojolearn_capi (the adapter over the C library) serves no `adapters.<name>` converter yet; the old package's
+    converter is never imported in its place (AGENTS.md "The old Python-only code is not used").
+    """
+    raise ImportError(f"GAP: mojolearn_capi serves no adapters.{name} converter; the old package's is not used")
+
+
 def _host(out):
     import numpy as np
-    import mojolearn
+    import mojolearn_capi as mojolearn
     from max.driver import Buffer
-    from mojolearn.adapters import max as ml_max
+    ml_max = _front_end("max")
     x, y = _data()
     xb, yb = Buffer.from_dlpack(x), Buffer.from_dlpack(y)
     xa, ya = ml_max.to_array(xb), ml_max.to_array(yb)
@@ -58,9 +67,9 @@ def _host(out):
 
 def _device(out):
     import numpy as np
-    import mojolearn
+    import mojolearn_capi as mojolearn
     from max import driver
-    from mojolearn.adapters import max as ml_max
+    ml_max = _front_end("max")
     if driver.accelerator_count() == 0:
         return dict(skipped="MAX sees no accelerator on this machine")
     gpu = driver.Accelerator()
@@ -88,7 +97,7 @@ def _refused(out):
     import numpy as np
     from max.driver import Buffer
     from max.dtype import DType
-    from mojolearn.adapters import max as ml_max
+    ml_max = _front_end("max")
     x, _ = _data()
     strided = Buffer.from_dlpack(x)[:, :2]
     texts = dict(

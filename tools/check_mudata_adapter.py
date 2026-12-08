@@ -54,14 +54,26 @@ def _same(a, b):
     return a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
 
 
+def _front_end(name):
+    """The data-format front-end `name` of the shipped adapter, or a refusal.
+
+    GAP: mojolearn_capi (the adapter over the C library) serves no `adapters.<name>` front-end yet; the old package's
+    front-end is never imported in its place (AGENTS.md "The old Python-only code is not used").
+    """
+    raise ImportError(f"GAP: mojolearn_capi serves no adapters.{name} front-end; the old package's is not used")
+
+
 def run_checks():
     """{name: 'ok' | 'FAILED: why'} for every check."""
     import anndata
     import mudata
     import numpy as np
-    import mojolearn
-    from mojolearn.adapters import anndata as mla
-    from mojolearn.adapters import mudata as mlm
+    import mojolearn_capi as mojolearn
+    try:
+        mla = _front_end("anndata")
+        mlm = _front_end("mudata")
+    except ImportError as exc:
+        return {"front-end": "FAILED: %s" % exc}
     checks = {}
 
     def check(name, fn):
@@ -148,7 +160,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    import mojolearn
+    import mojolearn_capi as mojolearn
     here = pathlib.Path(__file__).resolve().parents[1]
     problems = []
     if pathlib.Path(mojolearn.__file__).resolve().is_relative_to(here):

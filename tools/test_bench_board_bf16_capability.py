@@ -1,5 +1,4 @@
 """CPU-only BF16 capability, retention and import-time alias checks."""
-import ast
 import importlib.util
 import json
 import sys
@@ -28,31 +27,24 @@ def test_plan_defers_optional_bf16_but_keeps_int8_unsupported():
 
 
 @pytest.mark.parametrize("enabled,wired,mode,expected", [
-    (True, True, 0, True), (False, True, 0, False),
-    (True, False, 0, False), (True, True, 1, False),
+    (True, True, "fast", True), (False, True, "fast", False),
+    (True, False, "fast", False), (True, True, "identical", False),
 ])
-def test_capability_requires_native_flag_and_real_aliases(monkeypatch, tmp_path, enabled, wired, mode, expected):
-    native = types.SimpleNamespace(fast_bf16_available=lambda: enabled, linalg_numeric_mode=lambda: mode,
-                                   fast_matmul_bf16=object(), public_fast_to_bf16=object(), public_fast_from_bf16=object())
-    binary = tmp_path / "binding.so"
-    binary.write_bytes(b"fixture only; never loaded")
-    native.__file__ = str(binary)
-    package = types.ModuleType("mojolearn")
-    package.__path__ = []
+def test_capability_requires_the_library_flag_and_public_entry_points(monkeypatch, enabled, wired, mode, expected):
+    # (2026-12-08, lane old-python-tools) a fixture of the shipped adapter's surface: linalg.numeric_mode(),
+    # linalg_fast.has_bf16() and the public entry points; nothing of the old package is faked or read
+    package = types.ModuleType("mojolearn_capi")
     package.__version__ = "fixture"
-    linalg = types.ModuleType("mojolearn.linalg")
-    linalg.matmul_bf16 = native.fast_matmul_bf16 if wired else object()
-    linalg.to_bf16, linalg.from_bf16 = native.public_fast_to_bf16, native.public_fast_from_bf16
-    impl = types.ModuleType("mojolearn._linalg_impl")
-    impl._load = lambda: native
-    package.linalg, package._linalg_impl = linalg, impl
-    for name, value in [("mojolearn", package), ("mojolearn.linalg", linalg), ("mojolearn._linalg_impl", impl)]:
-        monkeypatch.setitem(sys.modules, name, value)
+    package.column = lambda: {"device": "gpu", "vendor": "metal", "numeric_mode": mode,
+                              "library": "mojolearn_core_metal_" + mode}
+    package.linalg = types.SimpleNamespace(numeric_mode=lambda: mode, to_bf16=lambda a: a, from_bf16=lambda a: a,
+                                           matmul_bf16=(lambda a, b: a) if wired else None)
+    package.linalg_fast = types.SimpleNamespace(has_bf16=lambda: enabled)
     monkeypatch.setattr(bb.NEURAL, "_ours_module", lambda: package)
     result = bb.NEURAL.fast_bf16_capability()
     assert result["supported"] is expected
     assert result["gpu_work_submitted"] is False
-    assert len(result["binary_sha256"]) == 64
+    assert result["library"] == "mojolearn_core_metal_" + mode
 
 
 def test_actual_probe_retained_and_unsupported_survives_review(tmp_path):
@@ -100,42 +92,8 @@ def test_disabled_candidate_starts_no_own_or_opponent_worker(monkeypatch, tmp_pa
     assert all(c["library"] == "mojolearn" and "median_ms" not in c for c in rec["cells"])
 
 
-@pytest.mark.parametrize("mode", ["identical", "fast"])
-def test_generic_aliases_preserve_identical_and_select_native_fast(monkeypatch, mode):
-    source = (HERE.parent / "bindings/mojolearn/linalg.py").read_text()
-    package = types.ModuleType("bf16_alias_fixture")
-    package.__path__ = []
-    impl = types.ModuleType("bf16_alias_fixture._linalg_impl")
-    for statement in ast.parse(source).body:
-        if isinstance(statement, ast.ImportFrom) and statement.module == "_linalg_impl":
-            for item in statement.names:
-                setattr(impl, item.name, object())
-    native = types.SimpleNamespace(fast_bf16_available=object(), fast_matmul_bf16=object(),
-                                   public_fast_to_bf16=object(), public_fast_from_bf16=object())
-    loads = []
-    def load():
-        loads.append(mode)
-        return native
-    impl._load = load
-    backend = types.ModuleType("bf16_alias_fixture._backend")
-    backend.default_mode = lambda: mode
-    cholesky = types.ModuleType("bf16_alias_fixture._cholesky_impl")
-    cholesky.Cholesky = object()
-    for name, module in [(package.__name__, package), (impl.__name__, impl),
-                         (backend.__name__, backend), (cholesky.__name__, cholesky)]:
-        monkeypatch.setitem(sys.modules, name, module)
-    namespace = dict(__name__="bf16_alias_fixture.linalg", __package__="bf16_alias_fixture")
-    exec(compile(source, "linalg_alias_fixture", "exec"), namespace)
-    if mode == "identical":
-        assert loads == []
-        for name in ["matmul_bf16", "to_bf16", "from_bf16"]:
-            assert namespace[name] is getattr(impl, name)
-    else:
-        assert loads == ["fast"]
-        assert namespace["matmul_bf16"] is native.fast_matmul_bf16
-        assert namespace["to_bf16"] is native.public_fast_to_bf16
-        assert namespace["from_bf16"] is native.public_fast_from_bf16
-    assert namespace["matmul_int8"] is impl.matmul_int8
+# (2026-12-08, lane old-python-tools: test_generic_aliases_preserve_identical_and_select_native_fast, which executed
+# the old package's bindings/mojolearn/linalg.py against faked doors, is deleted: its subject was the old package.)
 
 
 def test_portable_full_selector_uses_declared_board_shape_without_allocating(monkeypatch, tmp_path):

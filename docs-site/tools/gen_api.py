@@ -1,127 +1,222 @@
-"""Write the API reference pages (api/*.rst) from the installed mojolearn's __all__.
+"""Write the API reference pages (api/*.rst) from the documented package's __all__.
+
+The documented package is the shipped Python adapter over the core's C library (`mojolearn_capi`, built from
+`python_capi/` and generated from the manifest `capi/mojolearn_api.json`; the release publishes it as `mojolearn`).
+The pages name it `mojolearn`. The old Python package is never imported.
 
 Every public name lands on exactly one family page or is listed in api_exclude.txt
 (broken, unverified or unfinished: not documented); an unassigned name fails the
 build, so a release cannot ship a public name the reference silently leaves out.
-Usage: python tools/gen_api.py   (from docs-site/, with the documented mojolearn installed)
+Usage: python tools/gen_api.py   (from docs-site/, with the documented package installed)
 """
-# cpu-route: documentation build tooling, never imported by the mojolearn runtime.
+# Documentation build tooling, never imported by the product.
+import json
 import pathlib
 import sys
+import types
 
-import mojolearn
-from api_pages import write_pages
+ADAPTER = "mojolearn_capi"   # the shipped adapter's import name until the release publishes it as `mojolearn`
+DOCUMENTED = "mojolearn"     # the name the pages, autodoc and the guides use
+_REPO = pathlib.Path(__file__).resolve().parents[2]
 
-# (slug, title, intro, module prefixes, extra names). First match wins, in order.
+# (slug, title, intro, public modules of the adapter, manifest families (capi/mojolearn_api.json "family"),
+#  extra names). Extra names are matched first, over every family; then the public modules holding the object;
+# then the estimator's manifest family. First match wins, in order.
 FAMILIES = [
     ("runtime", "Runtime and numeric modes",
-     "Process-wide numeric mode, device and backend queries.",
-     ("mojolearn._backend", "mojolearn._numeric_profile"),
-     {"set_numeric_mode", "numeric_mode", "runtime_report", "vendor", "gpu_arch", "gpu_arch_how", "__version__", "Array", "check",
-      "recipe"}),
+     "The loaded core library, its column (device, vendor, numeric mode), errors and the verification functions.",
+     ("exceptions",), (),
+     {"set_numeric_mode", "numeric_mode", "runtime_report", "vendor", "gpu_arch", "gpu_arch_how", "__version__",
+      "Array", "check", "recipe", "column", "core_version", "core_text", "estimator_names", "load_model",
+      "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "exceptions", "UnsupportedModel",
+      "GradcheckError", "numeric_profile", "set_numeric_profile", "numeric_profiles", "numeric_profile_measured",
+      "digest", "activity_begin", "activity_end", "check_verdict", "verify_recipe", "verify_model"}),
     ("boosting", "Gradient boosting", "Gradient-boosted decision trees: classification, regression and ranking losses.",
-     ("mojolearn._gbdt_adapters", "mojolearn.gbdt"),
+     (), ("GBDT", "DART"),
      {"GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE",
-      "ExperimentalTwoLevelFeatureFreq"}),
+      "ExperimentalTwoLevelFeatureFreq", "HostGBDT", "DARTRegressor", "DARTClassifier"}),
     ("trees", "Forests and trees", "Random forests, Extra Trees, single trees, bagging, AdaBoost, isolation forests and saved-model tree inference.",
-     # `mojolearn._trees`, `_linear`, `_svm`, `_neighbors`, `_ann`, `_cluster`, `_decomp`, `_manifold`: the
-     # classes' own algorithm modules (`_trees_bagging`, `_linear_ridge`, ...; lane py-algo-a)
-     ("mojolearn.randomforest", "mojolearn.extratrees", "mojolearn.ensemble", "mojolearn._expansion_trees",
-      # `mojolearn._host_common`: the saved-model loaders host_model, host_predict, host_predict_proba
-      "mojolearn._forest_host", "mojolearn._host_common", "mojolearn._trees"), {"IsolationForest", "HostGBDT"}),
+     ("randomforest", "extratrees", "ensemble", "tree"), ("FOREST", "EXTRA_TREES", "ENSEMBLE", "TREE", "ISOLATION_FOREST", "EXPLAIN"),
+     {"IsolationForest", "HostForest", "host_model", "host_predict", "host_predict_proba"}),
     ("linear", "Linear models", "Least squares, regularized, robust, Bayesian and generalized linear models.",
-     ("mojolearn.linear_model", "mojolearn._solver_impl", "mojolearn._expansion_linear", "mojolearn._linear"), set()),
+     ("linear_model", "isotonic", "mixedmodels"), ("LINEAR", "XLINEAR", "LOGISTIC", "SGD", "CD", "MIXEDMODELS"), set()),
     ("svm_kernels", "Support vector machines and kernel methods", "SVMs, kernel ridge and kernel approximations.",
-     ("mojolearn.svm", "mojolearn._svm_impl", "mojolearn.kernel_methods", "mojolearn._svm"), set()),
+     ("svm", "kernel_methods", "kernel_approximation", "kernel_ridge"),
+     ("KERNEL_SVM", "LINEAR_SVM", "KERNEL_APPROX", "KERNEL_RIDGE"), set()),
     ("gaussian_process", "Gaussian processes", "Gaussian process regression and classification, with kernels.",
-     ("mojolearn._gp_impl", "mojolearn._gpc_impl", "mojolearn.gaussian_process"), set()),
+     ("gaussian_process",), ("GP",), set()),
     ("neighbors", "Neighbors and vector search", "Exact neighbors, IVF, CAGRA and quantized indexes for vector search.",
-     ("mojolearn.neighbors", "mojolearn._expansion_neighbors", "mojolearn._expansion_ann", "mojolearn.ivf",
-      "mojolearn._neighbors", "mojolearn._ann"),
-     {"IVFIndex", "DistributedIVFIndex"}),
+     ("neighbors", "semi_supervised", "knn_graph", "neighbors_graph", "refine"), ("NEIGHBORS", "XNEIGHBORS"),
+     {"IVFIndex", "IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "refine", "knn_graph",
+      "neighbors_graph"}),
     ("clustering", "Clustering and mixture models", "K-means and its variants, density and hierarchical clustering, spectral clustering and Gaussian mixtures.",
-     ("mojolearn.cluster", "mojolearn.hdbscan", "mojolearn.mixture", "mojolearn._expansion_cluster",
-      "mojolearn._spectral_impl", "mojolearn._hierarchy_impl", "mojolearn.kmeans", "mojolearn.dbscan", "mojolearn._cluster"),
+     ("cluster", "hdbscan", "mixture"), ("KMEANS", "XCLUSTER", "HDBSCAN", "HIERARCHY", "MIXTURE", "SPECTRAL", "GRAPH"),
      {"hdbscan", "mixture", "DBSCAN"}),
     ("decomposition", "Decomposition and manifold learning", "PCA, SVD, matrix factorizations and embeddings for visualization.",
-     # `mojolearn._decomp`: the decomposition classes' own modules (`_decomp_ipca`, `_decomp_pls`, ...; lane py-algo-b3)
-     ("mojolearn.decomposition", "mojolearn._expansion_decomp", "mojolearn._decomp", "mojolearn.umap", "mojolearn._umap_impl",
-      "mojolearn.manifold", "mojolearn._manifold"),
-     {"umap", "manifold"}),
+     ("decomposition", "manifold", "umap", "cross_decomposition", "random_projection", "covariance"),
+     ("DECOMPOSITION", "XDECOMP", "MANIFOLD", "TSNE", "PLS", "COVARIANCE", "SIGNAL_SPATIAL"),
+     {"umap", "manifold", "randomized_svd", "sparse_encode", "johnson_lindenstrauss_min_dim"}),
     ("preprocessing", "Preprocessing", "Scalers, encoders, imputers and discretizers.",
-     # `mojolearn._prep`: the prep classes' own modules (`_prep_robust`, `_prep_encode`, ...; lane py-algo-b)
-     ("mojolearn.preprocessing", "mojolearn._expansion_prep", "mojolearn._prep"), {"preprocessing"}),
-    ("density", "Density estimation", "Kernel density estimation.", ("mojolearn.density",), set()),
+     ("preprocessing", "impute", "feature_selection", "naive_bayes", "discriminant_analysis"),
+     ("PREP", "SCALER", "SELECT", "NAIVE_BAYES", "DISCRIMINANT", "BIOMED"), {"preprocessing"}),
+    ("density", "Density estimation", "Kernel density estimation.", ("density",), ("DENSITY",), {"KernelDensity"}),
     ("time_series", "Time series", "ARIMA, exponential smoothing, decomposition and statistical forecasting models.",
-     ("mojolearn._tsa_impl", "mojolearn._x_sequence_theta", "mojolearn._x_sequence_croston", "mojolearn._x_sequence_ets",
-      "mojolearn._x_sequence_var", "mojolearn._x_sequence_stl", "mojolearn._x_sequence_prophet",
-      "mojolearn._x_sequence_garch", "mojolearn._x_sequence_autoarima", "mojolearn.arima", "mojolearn._arima_impl"), set()),
+     (), ("FORECAST", "FORECAST_X", "FORECAST_SEQ", "STATESPACE", "SIGNAL"), set()),
     ("neural", "Neural networks", "Layers, blocks, inference sessions, trainers, optimizers and schedules.",
-     # `mojolearn._cnn`: the CNN classes' own modules (`_cnn_layers`, `_cnn_classifier`, `_cnn_graph`; lane py-algo-b3)
-     ("mojolearn._x_sequence_rnn", "mojolearn._x_sequence_mlp", "mojolearn._x_sequence_norm", "mojolearn._expansion_cnn",
-      "mojolearn._cnn",
-      "mojolearn.neural_inference", "mojolearn._mamba_impl", "mojolearn._transformer_impl",
-      "mojolearn.embedding", "mojolearn._x_sequence_moe", "mojolearn._training_impl", "mojolearn._x_sequence_optim",
-      "mojolearn._x_sequence_sched", "mojolearn.training", "mojolearn.neural_network", "mojolearn.mamba",
-      "mojolearn.transformer",
-      # the 3-D and transposed convolutions, Upsample and AFNO2D; the U-Net; the scVI model
-      "mojolearn._x_sequence_layers", "mojolearn._x_sequence_unet", "mojolearn._scvi"),
-     {"embedding", "training", "neural_network", "mamba", "transformer"}),
+     ("neural_network", "nn", "training", "mamba", "transformer", "embedding"),
+     ("NN_LAYER", "NN_BLOCK", "NN_OPTIM", "NN_SCHEDULE", "NN_GENERATOR", "NN_SCVI", "MLP", "CNN", "SEQUENCE"),
+     {"embedding", "training", "neural_network", "mamba", "transformer", "clip_grad_norm_", "cross_entropy",
+      "layer_norm_forward", "layer_norm_backward", "UNet"}),
     ("autograd", "Build your own model",
      "Sequential models and the operation session: compose and train your own algorithms on the native autograd engine.",
-     ("mojolearn._x_sequence_model", "mojolearn.ops", "mojolearn.importers"),
+     ("ops", "importers"), ("NN_SESSION", "NN_SEQUENTIAL"),
      {"Sequential", "ops", "importers", "import_model"}),
     ("language_models", "Language models and tokenizers", "Language-model training and inference, checkpoints, tokenizers and corpora.",
-     ("mojolearn._byte_lm", "mojolearn.tokenizer", "mojolearn.language_model", "mojolearn.lm_corpus", "mojolearn.models"),
-     {"tokenizer", "language_model", "lm_corpus", "models"}),
+     ("tokenizer", "language_model", "lm_corpus", "models"), ("LM_BYTE", "LM_CAUSAL", "LM_TOKENIZER"),
+     {"tokenizer", "language_model", "lm_corpus", "models", "LanguageModel"}),
     ("multi_gpu", "Multi-GPU and cross-vendor training", "Ordered multi-GPU training, model pools, offloading and partitioned workloads.",
-     ("mojolearn.parallel", "mojolearn.cross_vendor"),
+     ("parallel_classical", "parallel_ensemble", "parallel_forecasting", "parallel_gaussian_process", "parallel_graph",
+      "parallel_ivf", "parallel_model_selection", "parallel_neighbors", "parallel_neighbors_reference",
+      "parallel_preprocessing", "parallel_training", "cross_vendor"), ("PARALLEL", "CROSS_VENDOR"),
      {"parallel_classical", "parallel_ensemble", "parallel_forecasting", "parallel_gaussian_process",
       "parallel_graph", "parallel_ivf", "parallel_model_selection", "parallel_neighbors",
-      "parallel_neighbors_reference", "parallel_preprocessing"}),
+      "parallel_neighbors_reference", "parallel_preprocessing", "DistributedIVFIndex"}),
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
-     ("mojolearn.metrics", "mojolearn.model_selection", "mojolearn.resample"),
-     {"metrics", "model_selection", "resample"}),
+     ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput"), ("SPLIT",),
+     {"metrics", "model_selection", "resample", "cross_val_score"}),
     ("statistics", "Statistical tests",
      "Rank, signed-rank and t tests, the two-sample Kolmogorov-Smirnov test, logistic-regression inference, "
      "multiple-testing corrections and the resampling methods of the tests.",
-     ("mojolearn._stats",), {"ks_2samp", "logistic_inference", "rankdata"}),
+     (), (), {"ks_2samp", "logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rankdata",
+              "rank_genes_groups", "mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
+              "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d",
+              "f_classif", "chi2", "f_regression", "r_regression", "mutual_info_classif", "mutual_info_regression"}),
     ("survival", "Survival analysis",
      "Kaplan-Meier estimates, log-rank tests, Cox proportional hazards regression and survival metrics.",
-     ("mojolearn._survival",), set()),
+     ("survival",), ("SURVIVAL",),
+     {"logrank_test", "multivariate_logrank_test", "concordance_index", "concordance_index_censored",
+      "concordance_index_ipcw", "cumulative_dynamic_auc", "brier_score", "integrated_brier_score"}),
     ("scorecards", "Credit scorecards",
      "Weight-of-evidence binning, information-value selection, scorecard points and scores, and stability indices.",
-     (), {"woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",
-          "population_stability_index", "characteristic_stability_index", "scorecard_ks"}),
+     (), (), {"woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",
+              "population_stability_index", "characteristic_stability_index", "scorecard_ks", "WoeBinningResult",
+              "ScorecardPointsResult", "PSIResult", "CSIResult", "ScorecardKSResult"}),
     ("pharmacometrics", "Pharmacometrics",
      "Population nonlinear mixed-effects models, NONMEM control streams, dosing simulation, visual predictive "
      "checks and normalised prediction distribution errors.",
-     ("mojolearn.pharmacometrics", "mojolearn._pmx"), {"pharmacometrics", "NonlinearMixedEffects"}),
+     ("pharmacometrics",), ("NLME",), {"pharmacometrics", "NonlinearMixedEffects"}),
     ("fft", "Fourier and spherical harmonic transforms",
      "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms.",
-     ("mojolearn.fft",), {"fft"}),
+     ("fft",), ("FFT",), {"fft"}),
     ("image", "Image and volume resampling",
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing.",
-     ("mojolearn.image",), {"image"}),
+     ("image",), (), {"image"}),
     ("linalg", "Linear algebra", "GEMM, factorizations and low-bit weight storage.",
-     ("mojolearn.linalg", "mojolearn.lowbit", "mojolearn.cholesky", "mojolearn._linalg"), {"linalg", "lowbit", "Cholesky", "matmul"}),
+     ("linalg", "lowbit"), ("CHOLESKY",),
+     {"linalg", "lowbit", "Cholesky", "matmul", "lu_factor", "lu_solve", "solve", "lstsq"}),
 ]
 
 
+def adapter_module():
+    """The shipped adapter (`mojolearn_capi`), or an installed `mojolearn` that IS the adapter (the release's name for
+    it). The old Python package is refused by name, never imported in its place."""
+    import importlib
+    try:
+        return importlib.import_module(ADAPTER)
+    except ModuleNotFoundError as e:
+        if e.name != ADAPTER:
+            raise
+    pkg = importlib.import_module(DOCUMENTED)
+    if not hasattr(pkg, "core_version") or not hasattr(pkg, "column"):
+        sys.exit("docs: the installed `mojolearn` is the old Python package; install the adapter over the C "
+                 "library (python_capi/, import name `mojolearn_capi`, published as `mojolearn`)")
+    return pkg
+
+
+_DOC = []
+
+
+def documented_package():
+    """The adapter as the module `mojolearn` the pages document: the adapter itself when it is installed under that
+    name, else a module named `mojolearn` holding the adapter's public names, with the adapter's submodules
+    registered as `mojolearn.<module>` (so `.. autoclass:: mojolearn.KMeans` and `mojolearn.metrics` resolve).
+    Made once per process."""
+    if _DOC:
+        return _DOC[0]
+    pkg = adapter_module()
+    if pkg.__name__ != DOCUMENTED:
+        doc = types.ModuleType(DOCUMENTED, pkg.__doc__)
+        skip = {"__name__", "__spec__", "__loader__", "__package__", "__path__", "__builtins__", "__cached__"}
+        for k, v in vars(pkg).items():
+            if k not in skip:
+                doc.__dict__[k] = v
+        sys.modules[DOCUMENTED] = doc
+        prefix = pkg.__name__ + "."
+        for name, mod in list(sys.modules.items()):
+            if name.startswith(prefix):
+                sys.modules[DOCUMENTED + "." + name[len(prefix):]] = mod
+        pkg = doc
+    _DOC.append(pkg)
+    return pkg
+
+
+_INDEX = []
+
+
+def _index():
+    """({id(obj): [public module, ...]}, {estimator: manifest family}), built once."""
+    if _INDEX:
+        return _INDEX[0]
+    pkg = documented_package()
+    holders = {}
+    seen = set()
+
+    def walk(mod, path):
+        if id(mod) in seen:
+            return
+        seen.add(id(mod))
+        for n in getattr(mod, "__all__", ()):
+            obj = getattr(mod, n, None)
+            if isinstance(obj, types.ModuleType):
+                walk(obj, path + [n])
+            elif path:
+                holders.setdefault(id(obj), []).append(".".join(path))
+
+    for n in pkg.__all__:
+        obj = getattr(pkg, n, None)
+        if isinstance(obj, types.ModuleType):
+            walk(obj, [n])
+    families = {}
+    manifest = _REPO / "capi" / "mojolearn_api.json"
+    if manifest.exists():
+        for e in json.loads(manifest.read_text()).get("estimators", ()):
+            if isinstance(e, dict) and e.get("name") and e.get("family"):
+                families.setdefault(e["name"], e["family"])
+    _INDEX.append((holders, families))
+    return _INDEX[0]
+
+
 def family_of(name, obj):
-    mod = getattr(obj, "__module__", "") or ""
-    if isinstance(obj, type(sys)):
-        mod = obj.__name__
-    for slug, _, _, prefixes, extra in FAMILIES:
+    if name.startswith("verify") or name.startswith("conformance_"):
+        return "runtime"         # the verification functions (python -m mojolearn verify) beside the runtime
+    for slug, _, _, _, _, extra in FAMILIES:
         if name in extra:
             return slug
-    for slug, _, _, prefixes, extra in FAMILIES:
-        if any(mod == p or mod.startswith(p + ".") or mod.startswith(p + "_") for p in prefixes):
+    holders, families = _index()
+    mods = [name] if isinstance(obj, types.ModuleType) else holders.get(id(obj), [])
+    for slug, _, _, modules, _, _ in FAMILIES:
+        if any(m == p or m.startswith(p + ".") for m in mods for p in modules):
+            return slug
+    fam = families.get(name)
+    for slug, _, _, _, manifest_families, _ in FAMILIES:
+        if fam and fam in manifest_families:
             return slug
     return None
 
 
 def main():
+    from api_pages import write_pages
+    mojolearn = documented_package()
     root = pathlib.Path(__file__).resolve().parent.parent
     out = root / "api"
     excluded = {line.split("\t", 1)[0].strip() for line in (root / "api_exclude.txt").read_text().splitlines()

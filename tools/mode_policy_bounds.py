@@ -26,7 +26,6 @@ fails an FP32 bound is reported, not excused, until its lane derives a bound and
 #: Row names by bit of MODE_POLICY_MASK (checks/mode_policy.mojo).
 POLICY_ROWS = ("fold_free", "contract_free", "flush_off", "vendor_math", "matrix_units", "waits_elided", "tile_free")
 MATRIX_UNITS_BIT = 1 << POLICY_ROWS.index("matrix_units")
-MASK_BINDING, MASK_ENTRY = "_mojolearn", "mojolearn_mode_policy_mask"
 
 #: Per cell: (2 * 2^-10 + 2^-20) of the cell's absolute sum.
 MATRIX_UNITS_CELL_REL = 2.0 * 2.0 ** -10 + 2.0 ** -20
@@ -35,24 +34,18 @@ MATRIX_UNITS_RMS_REL = 1.25 * 2.0 ** -10
 
 
 def wheel_policy_mask(ml=None):
-    """The mode policy mask of the installed wheel's `_mojolearn` binding; 0 when the wheel has no such entry
-    (built before the table existed), is not importable here, or the entry fails."""
-    try:
-        if ml is None:
-            import mojolearn as ml
-        return int(getattr(_binding(ml), MASK_ENTRY)())
-    except Exception:
+    """The mode policy mask of the loaded core library (the column `mojolearn_capi.column()` reports). An
+    `identical` column relaxes no row, so its mask is 0. The C library does not serve the mask of a `fast`
+    column yet, so a `fast` column refuses here rather than report a mask it cannot read."""
+    if ml is None:
+        import mojolearn_capi as ml
+    column = ml.column()
+    if column["numeric_mode"] == "identical":
         return 0
-
-
-def _binding(ml):
-    """The `_mojolearn` binding of the set the package selected: through the selector when the package has one
-    (`_backend.binding`, which loads it), else the already loaded extension module."""
-    import sys
-    backend = getattr(ml, "_backend", None)
-    if backend is not None and hasattr(backend, "binding"):
-        return backend.binding(MASK_BINDING)
-    return sys.modules[ml.__name__ + "." + MASK_BINDING]
+    # GAP: the C library has no mode policy mask entry (the old binding's `mojolearn_mode_policy_mask`); a `fast`
+    # column's relaxed rows cannot be read, and guessing 0 would hold a relaxed build to FP32 bounds silently.
+    raise RuntimeError("mode_policy_bounds: the C library (%s) serves no mode policy mask for a fast column; "
+                       "add a core entry for it before judging fast quality bounds" % column["library"])
 
 
 def relaxed_rows(mask):

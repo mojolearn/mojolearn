@@ -61,7 +61,7 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
-for _p in (_HERE, os.path.join(_ROOT, "bindings")):
+for _p in (_HERE, os.path.join(_ROOT, "python_capi")):   # the shipped adapter over the C library
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -247,7 +247,7 @@ def params_for(library, loss, device):
 
 def version_of(library):
     if library == "ours":
-        import mojolearn
+        import mojolearn_capi as mojolearn
         return getattr(mojolearn, "__version__", "source")
     return __import__(library).__version__
 
@@ -258,7 +258,7 @@ def build_arm(library, loss, device, data):
     sizes = np.diff(query_starts(qid))
 
     if library == "ours":
-        import mojolearn
+        import mojolearn_capi as mojolearn   # resolved once, before the clock
 
         def fit(n):
             m = mojolearn.GradientBoosting(n_estimators=n, **params)
@@ -379,11 +379,9 @@ def main(argv=None):
             os.replace(tmp, args.json)
 
     if args.library == "ours":
-        from mojolearn.ensemble import _group_sizes
-        t0 = time.perf_counter()
-        _group_sizes(data.qid_train, data.qid_train.size)
-        rec["ours_group_sizes_ms"] = (time.perf_counter() - t0) * 1e3
-        import mojolearn
+        # (2026-12-08, lane old-python-tools: the separate timing of the old package's private Python helper
+        # ensemble._group_sizes is gone with it; the core does the grouping inside fit, which is timed)
+        import mojolearn_capi as mojolearn
         probe = mojolearn.GradientBoosting()
         rec["ours_mode_used"] = str(probe.numeric_mode_used())
         rec["ours_vendor_used"] = str(probe.vendor_used())

@@ -28,8 +28,8 @@ for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
 
 import numpy as np
 
-import mojolearn
-from mojolearn import UMAP
+import mojolearn_capi as mojolearn
+from mojolearn_capi import UMAP
 
 
 NEIGHBORS = 5
@@ -43,8 +43,7 @@ SOURCE_FILES = (
     "neighbors/impl/detail/knn_brute_force.mojo", "neighbors/estimator.mojo",
     "neighbors/checks/pinned_distance_tile.mojo",
     "neighbors/checks/select_radix_identical.mojo", "core/row_norms.mojo",
-    "checks/numerics.mojo", "bindings/_mojolearn_umap.mojo",
-    "bindings/mojolearn/_umap_impl.py",
+    "checks/numerics.mojo",
 )
 
 
@@ -191,20 +190,16 @@ def main():
             # embedding_ and transform() return mojolearn.Array; NumPy views both.
             fitted = np.array(np.asarray(model.embedding_), copy=True)
             row["training_embedding"] = bits(fitted)
-            row["fitted_config"] = list(model._transform_config)
-            row["fitted_mode"] = model._transform_mode
-            binding = model._bind()
-            row["binding_file"] = binding.__file__
-            row["binding_sha256"] = sha(Path(binding.__file__))
-            row["binding_mode_code"] = int(binding.umap_numeric_mode())
+            # The core library and its column replace the old binding readback (file, sha, mode code).
+            row["column"] = mojolearn.column()
+            row["fitted_digest"] = model.fitted_digest()
             save(args.output, record)
             transformed = np.asarray(model.transform(query))
             row["query_embedding"] = bits(transformed)
             if transformed.shape != (len(query), dimensions):
                 raise RuntimeError("transform output shape mismatch")
             if (train.tobytes() != train_before or query.tobytes() != query_before
-                    or np.asarray(model.embedding_).tobytes() != fitted.tobytes()
-                    or np.asarray(model._transform_embedding).tobytes() != fitted.tobytes()):
+                    or np.asarray(model.embedding_).tobytes() != fitted.tobytes()):
                 raise RuntimeError("transform mutated training/query data or fitted coordinates")
             measured = quality(original, transformed, fitted)
             # Every fixture length is coprime to 37; these are bijections.

@@ -648,7 +648,7 @@ def library_of(obj):
     mod = type(obj).__module__ or ""
     top = mod.split(".")[0]
     lib = {"sklearn": "sklearn", "xgboost": "xgboost", "lightgbm": "lightgbm",
-           "catboost": "catboost", "mojolearn": "mojolearn", "torch": "torch",
+           "catboost": "catboost", "mojolearn": "mojolearn", "mojolearn_capi": "mojolearn", "torch": "torch",
            "umap": "umap-learn", "faiss": "faiss", "statsmodels": "statsmodels"}.get(top, top or "?")
     return ESTIMATOR_LIBRARY.get((lib, type(obj).__name__), lib)
 
@@ -751,23 +751,11 @@ def _read_params_object(obj):
             # forest defaults) that get_params does not list. The object holds them in `_cfg`, the dict
             # its fit hands the binding (bindings/mojolearn/randomforest.py _RandomForestBase._fit_params);
             # read them from there. An absent key stays absent.
+            # GAP (2026-12-08, lane old-python-tools): an unfitted old-package estimator's `_cfg` was derived through
+            # its private _forest_protocol door; the adapter serves no such readback, so only a `_cfg` the object
+            # holds is read and the rest stays absent (the parameter check names it missing, never guessed).
             cfg = getattr(obj, "_cfg", None) or {}
-            if not cfg and hasattr(obj, "_validate_params") and hasattr(obj, "get_params"):
-                # 0.8.47 (scikit-learn's convention): the constructor stores parameters verbatim and
-                # `_validate_params` derives `_cfg` at fit; derive it here the same way, on a fresh
-                # copy, so an unfitted estimator reads back what its fit would use. Nothing is fitted.
-                fresh = type(obj)(**obj.get_params())
-                # FAIRNESS FIX (2026-10-13 audit), repaired 2026-10-27: the old
-                # Python validation helper re-entered the parent constructor
-                # with the subclass's native storage hooks and was refused.
-                # Derive the actual fit configuration through the existing
-                # compiled initializer; this validates settings but never fits.
-                from mojolearn._forest_protocol import _TREES, _TREES_CONTEXT
-                kind = ("dt_classifier" if type(obj).__name__ == "DecisionTreeClassifier"
-                        else "dt_regressor")
-                _TREES(fresh, "trees_forest_initialize", (kind,), _TREES_CONTEXT)
-                cfg = getattr(fresh, "_cfg", None) or {}
-            names = ("n_estimators", "bootstrap", "max_samples", "oob_score", "n_streams", "max_batch_size")
+            names =("n_estimators", "bootstrap", "max_samples", "oob_score", "n_streams", "max_batch_size")
             got = dict(got)
             recovered = [name for name in names if name not in got and name in cfg]
             got.update({name: cfg[name] for name in recovered})

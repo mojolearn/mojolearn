@@ -1,110 +1,87 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""AN INDEPENDENT ORACLE FOR THE `bpe-trainer` LANE (2026-09-16).
+"""AN INDEPENDENT ORACLE FOR THE `bpe-trainer` LANE (2026-09-16; held against the C library 2026-12-08).
 
     pixi run check-bpe-trainer-oracle
-    python3 tools/bpe_trainer_oracle_check.py [--sabotage-expected]
+    python3 tools/bpe_trainer_oracle_check.py [--only ARM[,ARM]]
 
 WHY THIS FILE EXISTS. The oracle/applicability audit found four lanes a
 release record runs whose passing cell is compared against
-nothing but a previous hash of the same code. `bpe-trainer` is one of them, and
-it is the worst of the four on one axis: its lane body is pure Python integer
-work, so every column of a release record computes the SAME BYTES BY
-CONSTRUCTION and a cross-column diff adds no information at all. A defect
-present when the reference hash was recorded is invisible forever.
+nothing but a previous hash of the same code. `bpe-trainer` is one of them:
+every column of a release record computes the same vocabulary, so a
+cross-column diff cannot see a defect that was present when the reference
+hash was recorded.
 
-WHAT THIS IS NOT. `pixi run check-bpe-trainer` already holds the Mojo trainer
-(`tokenizer/train/bpe_train.mojo`) against `bindings/mojolearn/tests/_bpe_trainer.py`
-file byte for file byte, and that IS a second implementation. It is not this
-one, for two reasons worth writing down rather than assuming:
+WHAT THIS IS. A byte-level BPE trainer and a GPT-2 pre-tokenizer written HERE
+from the algorithm's definition, by a different route from the product's at
+every step where a route was available, and held against the PRODUCT through
+the shipped adapter over the C library (`mojolearn_capi`):
+`mojolearn_capi.tokenizer.BpeVocabularyTrainer(...).train(documents)` (its
+TrainedBpeVocabulary: tokens, merges, n_ties_broken, render_ranks,
+render_tokenizer_json) and `mojolearn_capi.models.tokenizer.pretokenize(doc,
+"gpt2")`. It runs on whichever library the adapter loads (MOJOLEARN_LIB_NAME,
+python_capi/README.md), so the same file holds the CPU column and each GPU
+column to the same reference. Nothing here imports the old Python package.
 
-  * the Mojo trainer was written AGAINST that Python file as its stated
-    reference, so the two share every decision the reference made. A tie-break
-    that is wrong in `_bpe_trainer.py` is wrong in `bpe_train.mojo` too, and
-    the byte-for-byte check passes.
-  * it needs a Mojo toolchain and a compile. It is not what the `bpe-trainer`
-    CELL is compared against, on any column, ever.
+THE PLACES THE REFERENCE TAKES ITS OWN ROUTE
 
-WHAT THIS IS. A byte-level BPE trainer written HERE from the algorithm's
-definition, by a different route from ours at every step where a route was
-available, and held against `mojolearn.tokenizer.BpeVocabularyTrainer` on the
-lane's own fixture corpus plus corpora chosen to reach the parts of the
-algorithm the lane's corpus may not.
-
-THE FOUR PLACES THE REFERENCE TAKES A DIFFERENT ROUTE
-
-  ours (`bindings/mojolearn/tests/_bpe_trainer.py`)   this reference
-  ----------------------------------------   -----------------------------
-  pre-tokens grouped into `(piece, count)`    one entry per pre-token
-  pairs, sorted by bytes                      OCCURRENCE, ungrouped and
-                                              unsorted. If grouping by count
-                                              is not exactly equivalent to
-                                              counting occurrences, the two
-                                              disagree.
-  selection scans `sorted(counts)` and        selection materializes every
-  keeps the first pair at the top count       qualifying pair, takes the top
-                                              count with `max`, sorts the
-                                              pairs AT that count and takes
-                                              the first. The tie-break is
-                                              expressed as an explicit sort
-                                              of the tied set rather than as
-                                              a scan order.
-  a hand-decoded UTF-8 table and a literal    CPython's own strict UTF-8
-  White_Space range list                      decoder over each 1..4 byte
-  (`_tokenizer_synthetic.py`)                 candidate, and White_Space
-                                              derived from `unicodedata`
-                                              (Zs, Zl, Zp, U+0009..U+000D,
-                                              U+0085) rather than a list.
-  `render_tokenizer_json` GENERATES the       the artifact is PARSED with
-  artifact text                               `json.loads` and its vocab and
-                                              merges are read back and held
-                                              against the reference. A
-                                              generator held against another
-                                              generator cannot see a merge
-                                              list that is well formed and
-                                              wrong; a parse can.
+  * pre-tokens are kept ONE ENTRY PER OCCURRENCE, ungrouped and unsorted, so
+    nothing depends on grouping pre-tokens by count;
+  * selection materializes every qualifying pair, takes the top count with
+    `max`, sorts the pairs AT that count and takes the first: the tie-break
+    is an explicit sort of the tied set, not a scan order;
+  * UTF-8 is decoded by CPython's own strict decoder over each 1..4 byte
+    candidate, and White_Space is derived from `unicodedata` (Zs, Zl, Zp,
+    U+0009..U+000D, U+0085) rather than a range list;
+  * the emitted artifacts are PARSED (`json.loads`, the ranks file split by
+    line) and read back against the reference, so a well-formed artifact
+    with a wrong merge list is seen.
 
 WHAT THIS ORACLE CAN CATCH
 
-  * a tie-break that is not the stated total order, in either direction, and
-    a tie-break that is not reached at all on the fixture (arm TIES refuses
-    when the lane's corpus produces zero ties, because an oracle for a rule
-    that is never reached is inert);
+  * a tie-break that is not the stated total order (highest count, then the
+    smallest `(left_id, right_id)`), in either direction, and a tie-break
+    that is never reached (arm TIES refuses when the lane's corpus produces
+    zero ties, because an oracle for a rule that is never reached is inert);
   * a merge applied overlapping instead of left to right non-overlapping;
   * a pair counted non-overlapping instead of overlapping;
   * a `min_frequency` that is off by one, or applied to the wrong quantity;
   * a vocabulary that stops one merge early or late;
-  * a pre-token boundary rule that differs from the pattern the tokenizer
-    implements, including the `\\s+(?!\\S)` backtrack and the ` ?\\p{L}++`
-    leading space;
+  * a pre-token boundary that differs from the GPT-2 pattern, including the
+    `\\s+(?!\\S)` backtrack and the ` ?\\p{L}++` leading space;
   * a `tokenizer.json` whose vocab or merges disagree with the ranks file
-    beside it, or that is not parseable JSON.
+    beside it, that is not parseable JSON, or whose Split pattern is not the
+    GPT-2 spelling the product names.
 
 WHAT IT CANNOT CATCH
 
-  * a defect in the GPT-2 PATTERN ITSELF. Both sides read `PAT_STR` from
-    `_tokenizer_synthetic.py`; if the pattern string is wrong for the
-    tokenizer that consumes the vocabulary, both agree on the wrong split.
-    `_bpe_trainer.check_pattern()` is what holds the two pattern strings
-    together, and `tokenizer/checks/tokenizer_check.mojo` is what holds the
-    Mojo pre-tokenizer to the Python one.
-  * anything about the MOJO trainer. This file never compiles or runs Mojo.
-  * a corpus the lane never sees. It says nothing about vocabularies trained
-    on text with properties the four corpora here do not have.
-  * the byte-to-unicode spelling table, which both sides take from
-    `_bpe_trainer.byte_to_char()`. A wrong entry there moves both sides
-    together. (The spelling is a format fact the tokenizer lane's round trip
-    covers.)
+  * a defect in the GPT-2 PATTERN ITSELF: the reference is written from the
+    same pattern text (`PAT_STR` below);
+  * a corpus this file never trains on;
+  * the byte-to-unicode spelling table, which this file states once
+    (`byte_to_char`) and the format fixes.
 
-SEEN TO FAIL. `--sabotage-expected` inverts every comparison arm: it requires
-at least one disagreement and exits nonzero on agreement. The evidence and the
-printed values are emitted by this program.
+NO SABOTAGE ARM (2026-12-08). The tie-break negative control is the build
+define `-D MOJOLEARN_BPE_TRAINER_SABOTAGE=1` in `tokenizer/train/bpe_train.mojo`;
+its run-time environment arm is gone, and the adapter's library selection
+(MOJOLEARN_LIB_NAME: `mojolearn_core` or `mojolearn_core_<target>_<mode>`)
+cannot name a sabotage build. The old `--sabotage-expected` arm ran the old
+package's host binding and switched the old Python reference file; both are
+gone, so the arm is dropped rather than left unable to fail. Arm TIES below is
+what still shows the tie-break is reached on the lane's corpus.
+
+PARALLEL PLAN. The reference trainings (one per corpus and tie direction) are
+independent pure-Python units and run across a process pool sized from the
+host's cores. The product calls run in this process through the one library
+the adapter loaded; each corpus is trained once and every arm reads that one
+result.
 """
 from __future__ import annotations
 
 import argparse
 import collections
+import concurrent.futures
 import importlib.util
 import json
 import os
@@ -113,7 +90,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "bindings"))
+sys.path.insert(0, str(ROOT / "python_capi"))
 
 
 def _load_identity_break():
@@ -126,10 +103,87 @@ def _load_identity_break():
 
 
 # --------------------------------------------------------------------------
+# the format facts and the test corpora (test data, stated here)
+# --------------------------------------------------------------------------
+
+ENDOFTEXT = "<|endoftext|>"
+PAT_STR = "'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s"
+PATTERN_NAME = "gpt2"
+TIE_BREAK = "highest count, then smallest (left_id, right_id)"
+
+
+def byte_to_char():
+    """Byte -> the codepoint the GPT-2 format spells it with. The printable
+    Latin-1 runs are fixed points; the other 68 bytes take U+0100 upward in
+    byte order."""
+    fixed = set(range(0x21, 0x7F)) | set(range(0xA1, 0xAD)) | set(range(0xAE, 0x100))
+    out, extra = {}, 256
+    for b in range(256):
+        if b in fixed:
+            out[b] = chr(b)
+        else:
+            out[b] = chr(extra)
+            extra += 1
+    return out
+
+
+_B2C = byte_to_char()
+
+
+def spell(token):
+    """A token's bytes in the format's printable spelling."""
+    return "".join(_B2C[b] for b in token)
+
+
+_SYLLABLES = ("ka", "lo", "mi", "ne", "ru", "sa", "to", "vi", "ze", "qu",
+              "an", "el", "in", "on", "ul", "st", "tr", "ch", "sh", "or")
+
+
+def _lcg(seed):
+    state = seed
+    while True:
+        state = (state * 6364136223846793005 + 1442695040888963407) % (1 << 64)
+        yield state >> 33
+
+
+def synthetic_corpus(n_words=600, seed=20260916):
+    """A deterministic synthetic corpus from an integer recurrence: reproducible
+    anywhere, and no third-party text ships in this tree."""
+    rng = _lcg(seed)
+    out = []
+    for _ in range(n_words):
+        n_syllables = 1 + next(rng) % 3
+        word = "".join(_SYLLABLES[next(rng) % len(_SYLLABLES)] for _ in range(n_syllables))
+        if next(rng) % 7 == 0:
+            word = word.capitalize()
+        if next(rng) % 11 == 0:
+            word += "'s"
+        if next(rng) % 5 == 0:
+            word += str(next(rng) % 100)
+        out.append((" " if next(rng) % 2 else "") + word)
+    fixed = ("\n", " café", " zürn", " 中文", " ١٢٣",
+             " €", "...", "!!", " (x)", "\n\n", "   ")
+    for k, text in enumerate(fixed):
+        out += [text] * (3 + k % 4)
+    return "".join(out).encode("utf-8")
+
+
+def ties_corpus():
+    """A corpus ENGINEERED TO PRODUCE TIES: every two-letter word occurs the
+    same number of times, so their pairs reach the top count together and only
+    the stated total order can settle the winner."""
+    words = ("ab", "cd", "ef", "gh", "ij", "kl", "mn", "op", "qr", "st",
+             "uv", "wx", "yz", "ba", "dc", "fe", "hg", "ji")
+    out = []
+    for _ in range(4):
+        for w in words:
+            out.append(" " + w)
+    return "".join(out).encode("utf-8")
+
+
+# --------------------------------------------------------------------------
 # the reference pre-tokenizer, written from the pattern
 # --------------------------------------------------------------------------
-# PAT_STR = "'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s"
-#
 # The alternation is ordered and every quantifier is possessive, so a match at
 # a position is the FIRST alternative that matches anything there, taken as
 # long as it will go, with one exception: `\s+(?!\S)` is not possessive and
@@ -246,7 +300,7 @@ def ref_train(documents, vocab_size=512, min_frequency=2, tie="low"):
     """Byte-level BPE from the definition. Returns `(tokens, merges, n_ties)`.
 
     `words` holds ONE ENTRY PER PRE-TOKEN OCCURRENCE and is never grouped or
-    sorted, so nothing here depends on the grouping our trainer uses.
+    sorted, so nothing here depends on a grouping the product may use.
     """
     words = [tuple(piece) for doc in documents for piece in ref_pretokens(doc)]
     tokens = [bytes([b]) for b in range(256)]
@@ -271,6 +325,44 @@ def ref_train(documents, vocab_size=512, min_frequency=2, tie="low"):
     return tokens, merges, n_ties
 
 
+def _ref_unit(args):
+    """One reference training (a process-pool unit)."""
+    documents, vocab_size, min_frequency, tie = args
+    return ref_train(documents, vocab_size, min_frequency, tie)
+
+
+def reference_trainings(cases):
+    """`{(name, tie): (tokens, merges, n_ties)}` for every corpus and both tie
+    directions, across the host's cores."""
+    units = [(name, tie, (documents, vocab_size, min_frequency, tie))
+             for name, documents, vocab_size, min_frequency in cases
+             for tie in ("low", "high")]
+    workers = max(1, min(len(units), os.cpu_count() or 1))
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(_ref_unit, [u[2] for u in units]))
+    return {(name, tie): result for (name, tie, _), result in zip(units, results)}
+
+
+# --------------------------------------------------------------------------
+# the product, read once per corpus
+# --------------------------------------------------------------------------
+
+class Trained:
+    """The product's vocabulary for one corpus, normalized to plain values."""
+
+    def __init__(self, vocabulary):
+        self.vocabulary = vocabulary
+        self.tokens = [bytes(t) for t in vocabulary.tokens]
+        self.merges = [tuple(int(v) for v in m) for m in vocabulary.merges]
+        self.n_ties_broken = int(vocabulary.n_ties_broken)
+
+
+def product_trainings(ml, cases):
+    trainer = ml.tokenizer.BpeVocabularyTrainer
+    return {name: Trained(trainer(vocab_size=vocab_size, min_frequency=min_frequency).train(documents))
+            for name, documents, vocab_size, min_frequency in cases}
+
+
 # --------------------------------------------------------------------------
 # the report
 # --------------------------------------------------------------------------
@@ -279,23 +371,20 @@ class Report:
     def __init__(self, out):
         self.out = out
         self.failures = []
-        self.disagreements = []
 
     def ok(self, arm, message, detail=""):
         print(f"  ok    {arm}: {message}{detail}", file=self.out)
 
-    def fail(self, arm, message, detail="", disagreement=False):
+    def fail(self, arm, message, detail=""):
         print(f"  FAIL  {arm}: {message}{detail}", file=self.out)
         self.failures.append(f"{arm}: {message}")
-        if disagreement:
-            self.disagreements.append(f"{arm}: {message}")
 
     def same(self, arm, message, ours, theirs, show=None):
         """Hold two values together, PRINTING BOTH when they differ."""
         if ours == theirs:
             return self.ok(arm, message)
         shown = show(ours, theirs) if show else f"\n          ours = {ours!r}\n          ref  = {theirs!r}"
-        self.fail(arm, message, shown, disagreement=True)
+        self.fail(arm, message, shown)
 
 
 def _first_difference(ours, theirs):
@@ -342,7 +431,7 @@ def _show_pieces(ours, theirs):
 # the arms
 # --------------------------------------------------------------------------
 
-def corpora(identity_break, bpe):
+def corpora(identity_break):
     """The corpora, the lane's own first.
 
     `lane` is the EXACT bytes the `bpe-trainer` lane trains on: the first
@@ -354,50 +443,47 @@ def corpora(identity_break, bpe):
     ties = identity_break.fixture("ties")[0]
     return [
         ("lane", [lane], 320, 2),
-        ("ties-corpus", [bpe.ties_corpus()], 300, 2),
-        ("synthetic", [bpe.synthetic_corpus()], 400, 2),
-        ("synthetic-minfreq5", [bpe.synthetic_corpus()], 320, 5),
+        ("ties-corpus", [ties_corpus()], 300, 2),
+        ("synthetic", [synthetic_corpus()], 400, 2),
+        ("synthetic-minfreq5", [synthetic_corpus()], 320, 5),
         ("ties-fixture-bytes", [memoryview(ties.tobytes())[:4096].tobytes()], 300, 2),
-        ("multi-document", [bpe.ties_corpus(), bpe.synthetic_corpus(n_words=120)], 300, 2),
+        ("multi-document", [ties_corpus(), synthetic_corpus(n_words=120)], 300, 2),
     ]
 
 
-def arm_pretokens(rep, bpe, cases):
-    """Our pre-token grouping against the reference's, per corpus."""
+def _our_pieces(ml, doc):
+    """The product's pre-tokens for ONE document, in arrival order."""
+    bounds = [int(b) for b in ml.models.tokenizer.pretokenize(doc, PATTERN_NAME)]
+    return [bytes(doc[a:b]) for a, b in zip(bounds, bounds[1:])]
+
+
+def arm_pretokens(rep, ml, cases):
+    """The product's pre-token cut against the reference's, per corpus."""
     for name, documents, _vocab, _freq in cases:
-        ours = [piece for doc in documents for piece in _our_pieces(bpe, doc)]
+        ours = [piece for doc in documents for piece in _our_pieces(ml, doc)]
         theirs = [piece for doc in documents for piece in ref_pretokens(doc)]
         rep.same("PRETOKEN", f"{name}: the pre-token sequence agrees "
                              f"({len(theirs)} pre-tokens)", ours, theirs, _show_pieces)
 
 
-def _our_pieces(bpe, doc):
-    """Our pre-tokens for ONE document, in arrival order (not grouped)."""
-    bounds = bpe._syn.pretokenize(doc)
-    return [bytes(doc[a:b]) for a, b in zip(bounds, bounds[1:])]
-
-
-def arm_train(rep, ml, bpe, cases, tie):
+def arm_train(rep, trained, refs, cases):
     """The vocabulary, the merge list and the tie counter, per corpus."""
-    for name, documents, vocab_size, min_frequency in cases:
-        trained = ml.tokenizer.BpeVocabularyTrainer(
-            vocab_size=vocab_size, min_frequency=min_frequency).train(documents)
-        tokens, merges, n_ties = ref_train(documents, vocab_size, min_frequency, tie)
+    for name, _documents, _vocab_size, _min_frequency in cases:
+        got = trained[name]
+        tokens, merges, n_ties = refs[(name, "low")]
         rep.same("TRAIN", f"{name}: the {len(tokens)}-token vocabulary agrees",
-                 list(trained.tokens), tokens, _show_tokens)
+                 got.tokens, tokens, _show_tokens)
         rep.same("TRAIN", f"{name}: the {len(merges)} merges agree in order",
-                 [tuple(m) for m in trained.merges], merges, _show_merges)
+                 got.merges, merges, _show_merges)
         rep.same("TRAIN", f"{name}: n_ties_broken agrees ({n_ties})",
-                 int(trained.n_ties_broken), n_ties)
+                 got.n_ties_broken, n_ties)
 
 
-def arm_ties(rep, ml, bpe, cases):
+def arm_ties(rep, trained, refs, cases):
     """EXPRESSIBILITY. The tie-break arm of this oracle is inert on a corpus
     that never produces a tie, so the lane's own corpus has to reach one."""
-    for name, documents, vocab_size, min_frequency in cases:
-        trained = ml.tokenizer.BpeVocabularyTrainer(
-            vocab_size=vocab_size, min_frequency=min_frequency).train(documents)
-        n = int(trained.n_ties_broken)
+    for name, _documents, _vocab_size, _min_frequency in cases:
+        n = trained[name].n_ties_broken
         if name in ("lane", "ties-corpus"):
             if n > 0:
                 rep.ok("TIES", f"{name}: the tie-break is REACHED", f" ({n} selections were ties)")
@@ -410,25 +496,23 @@ def arm_ties(rep, ml, bpe, cases):
         # vocabulary wherever a tie was broken, and the same one where none
         # was. That is what makes "the tie-break is reached" a measurement
         # rather than a counter we trust.
-        other = ref_train(documents, vocab_size, min_frequency, "high")[0]
-        low = ref_train(documents, vocab_size, min_frequency, "low")[0]
+        low, high = refs[(name, "low")][0], refs[(name, "high")][0]
         if n > 0:
             rep.same("TIES", f"{name}: reversing the tie-break moves the vocabulary",
-                     other != low, True)
+                     high != low, True)
         else:
             rep.same("TIES", f"{name}: with no tie, reversing the tie-break moves nothing",
-                     other, low, _show_tokens)
+                     high, low, _show_tokens)
 
 
-def arm_artifacts(rep, ml, bpe, cases):
+def arm_artifacts(rep, ml, trained, refs, cases):
     """The two emitted files, read back by a PARSER rather than regenerated."""
-    for name, documents, vocab_size, min_frequency in cases[:3]:
-        trained = ml.tokenizer.BpeVocabularyTrainer(
-            vocab_size=vocab_size, min_frequency=min_frequency).train(documents)
-        tokens, merges, _ = ref_train(documents, vocab_size, min_frequency, "low")
+    for name, _documents, _vocab_size, _min_frequency in cases[:3]:
+        vocabulary = trained[name].vocabulary
+        tokens, merges, _ = refs[(name, "low")]
 
         ranks = {}
-        for line in trained.render_ranks().splitlines():
+        for line in vocabulary.render_ranks().splitlines():
             rank, hexed = line.split("\t")
             ranks[int(rank)] = bytes.fromhex(hexed)
         rep.same("ARTIFACT", f"{name}: the ranks file parses back to the reference vocabulary",
@@ -436,31 +520,32 @@ def arm_artifacts(rep, ml, bpe, cases):
         rep.same("ARTIFACT", f"{name}: the ranks file numbers 0..n-1 with no gap",
                  sorted(ranks), list(range(len(tokens))))
 
-        blob = json.loads(trained.render_tokenizer_json())
+        blob = json.loads(vocabulary.render_tokenizer_json())
         vocab = blob["model"]["vocab"]
         rep.same("ARTIFACT", f"{name}: tokenizer.json vocab agrees with the reference",
                  [t for t, _ in sorted(vocab.items(), key=lambda kv: kv[1])],
-                 [bpe.spell(t) for t in tokens], _show_pieces)
+                 [spell(t) for t in tokens], _show_pieces)
         rep.same("ARTIFACT", f"{name}: tokenizer.json ids are 0..n-1",
                  sorted(vocab.values()), list(range(len(tokens))))
         rep.same("ARTIFACT", f"{name}: tokenizer.json merges agree with the reference",
                  [tuple(pair) for pair in blob["model"]["merges"]],
-                 [(bpe.spell(tokens[a]), bpe.spell(tokens[b])) for a, b, _ in merges],
+                 [(spell(tokens[a]), spell(tokens[b])) for a, b, _ in merges],
                  _show_merges)
         rep.same("ARTIFACT", f"{name}: <|endoftext|> is added at id len(vocab)",
                  (blob["added_tokens"][0]["id"], blob["added_tokens"][0]["content"]),
-                 (len(tokens), bpe.ENDOFTEXT))
-        rep.same("ARTIFACT", f"{name}: the Split pre-tokenizer carries our own pattern",
-                 blob["pre_tokenizer"]["pretokenizers"][0]["pattern"]["Regex"], bpe.PAT_STR)
+                 (len(tokens), ENDOFTEXT))
+        regex = blob["pre_tokenizer"]["pretokenizers"][0]["pattern"]["Regex"]
+        rep.same("ARTIFACT", f"{name}: the Split pre-tokenizer carries the GPT-2 pattern",
+                 regex, PAT_STR)
+        rep.same("ARTIFACT", f"{name}: the product names that pattern {PATTERN_NAME!r}",
+                 ml.models.tokenizer.pattern_name(regex), PATTERN_NAME)
 
 
-def arm_invariants(rep, ml, bpe, cases):
-    """Facts the reference and ours must BOTH satisfy, so a shared defect in
-    the two trainers has one more thing to get past."""
-    for name, documents, vocab_size, min_frequency in cases:
-        trained = ml.tokenizer.BpeVocabularyTrainer(
-            vocab_size=vocab_size, min_frequency=min_frequency).train(documents)
-        tokens = list(trained.tokens)
+def arm_invariants(rep, trained, cases):
+    """Facts the product must satisfy on its own, so a defect shared with the
+    reference has one more thing to get past."""
+    for name, _documents, vocab_size, _min_frequency in cases:
+        tokens, merges = trained[name].tokens, trained[name].merges
         rep.same("INVARIANT", f"{name}: the first 256 tokens are the single bytes",
                  tokens[:256], [bytes([b]) for b in range(256)])
         rep.same("INVARIANT", f"{name}: no token occurs twice",
@@ -468,11 +553,11 @@ def arm_invariants(rep, ml, bpe, cases):
         rep.same("INVARIANT", f"{name}: the vocabulary never exceeds vocab_size",
                  len(tokens) <= vocab_size, True)
         bad = [(k, tokens[new], tokens[a] + tokens[b])
-               for k, (a, b, new) in enumerate(trained.merges)
+               for k, (a, b, new) in enumerate(merges)
                if tokens[new] != tokens[a] + tokens[b]]
         rep.same("INVARIANT", f"{name}: every merged token is its two parts joined",
                  bad, [])
-        late = [(a, b, new) for a, b, new in trained.merges if a >= new or b >= new]
+        late = [(a, b, new) for a, b, new in merges if a >= new or b >= new]
         rep.same("INVARIANT", f"{name}: every merge names parts that already existed",
                  late, [])
 
@@ -480,56 +565,41 @@ def arm_invariants(rep, ml, bpe, cases):
 def main(argv=None, out=sys.stdout):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--sabotage-expected", action="store_true",
-                        help="require at least one disagreement; exit nonzero on agreement")
     parser.add_argument("--only", default="", help="comma separated arm names")
     args = parser.parse_args(argv)
 
-    import mojolearn as ml
-    from mojolearn.tests import _bpe_trainer as bpe
+    import mojolearn_capi as ml
 
-    identity_break = _load_identity_break()
-    cases = corpora(identity_break, bpe)
+    cases = corpora(_load_identity_break())
     rep = Report(out)
-
-    # THE REFERENCE ALWAYS FOLLOWS THE STATED RULE, never the running
-    # implementation's. If it read `bpe.sabotaged()` and followed the sabotage
-    # arm, the two sides would agree under sabotage and this oracle could not
-    # fail, which is the failure mode the audit of 2026-09-16 found eight of.
-    tie = "low"
-    print(f"bpe_trainer_oracle_check: tie-break {bpe.TIE_BREAK!r}, "
-          f"reference arm {tie!r} (always the stated rule), sabotage env "
-          f"{bpe.SABOTAGE_ENV}={os.environ.get(bpe.SABOTAGE_ENV, '')!r}, "
-          f"ours reports sabotaged={bpe.sabotaged()}", file=out)
-    bpe.check_pattern()
-
-    arms = [("PRETOKEN", lambda: arm_pretokens(rep, bpe, cases)),
-            ("TRAIN", lambda: arm_train(rep, ml, bpe, cases, tie)),
-            ("TIES", lambda: arm_ties(rep, ml, bpe, cases)),
-            ("ARTIFACT", lambda: arm_artifacts(rep, ml, bpe, cases)),
-            ("INVARIANT", lambda: arm_invariants(rep, ml, bpe, cases))]
     wanted = set(filter(None, args.only.split(",")))
+    need_train = not wanted or bool(wanted & {"TRAIN", "TIES", "ARTIFACT", "INVARIANT"})
+    need_refs = not wanted or bool(wanted & {"TRAIN", "TIES", "ARTIFACT"})
+
+    # THE REFERENCE ALWAYS FOLLOWS THE STATED RULE (tie "low" is the stated
+    # order; "high" is computed only to show the tie-break moves something).
+    print(f"bpe_trainer_oracle_check: tie-break {TIE_BREAK!r}, reference arm 'low' "
+          f"(always the stated rule), library {ml.column()}", file=out)
+    refs = reference_trainings(cases) if need_refs else {}
+    trained = product_trainings(ml, cases) if need_train else {}
+
+    arms = [("PRETOKEN", lambda: arm_pretokens(rep, ml, cases)),
+            ("TRAIN", lambda: arm_train(rep, trained, refs, cases)),
+            ("TIES", lambda: arm_ties(rep, trained, refs, cases)),
+            ("ARTIFACT", lambda: arm_artifacts(rep, ml, trained, refs, cases)),
+            ("INVARIANT", lambda: arm_invariants(rep, trained, cases))]
     for name, run in arms:
         if wanted and name not in wanted:
             continue
         print(f"[{name}]", file=out)
         run()
 
-    if args.sabotage_expected:
-        if rep.disagreements:
-            print(f"\nSABOTAGE CAUGHT: {len(rep.disagreements)} disagreement(s); "
-                  "the first is", file=out)
-            print(f"  {rep.disagreements[0]}", file=out)
-            return 0
-        print("\nSABOTAGE NOT CAUGHT: every arm agreed, so this oracle cannot see "
-              "the defect it was run against", file=out)
-        return 1
     if rep.failures:
         print(f"\nFAILED: {len(rep.failures)} check(s)", file=out)
         for line in rep.failures:
             print(f"  {line}", file=out)
         return 1
-    print("\nOK: the independent reference agrees with the trainer on every corpus", file=out)
+    print("\nOK: the independent reference agrees with the product trainer on every corpus", file=out)
     return 0
 
 

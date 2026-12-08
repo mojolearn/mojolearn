@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""`digest_` means "this model gives these answers" (bindings/mojolearn/_digest_fields.py): the invariants at the
-Python boundary, where save / load / export / pickle / the CPU twins live.
+"""`digest_` means "this model gives these answers": the invariants at the Python boundary of the shipped adapter
+(`mojolearn_capi`), where save / load / export / pickle live. The digest is the core's (`mojolearn_member_digest`).
 
-- equal after save + load, export + import and the CPU twin (`host_model`); equal after pickle, for two fits with the
-  same seed and data and on either device is the generic-digest and generic-pickle verify lanes;
-- changed by any changed fitted value, class label or answer-deciding hyperparameter, and a model whose answers
-  differ has a different digest (random perturbation of every fitted array);
-- unchanged by the answer methods, by the training record (`TRAINING`), by run settings and by the thread count;
+- equal after save + load, export + import and pickle; for two fits with the same seed and data and on either device
+  it is the core verify's generic-digest lanes;
+- changed by a changed class label or answer-deciding hyperparameter;
+- unchanged by the answer methods, by run settings and by the thread count;
 - `training_digest_` is a separate value: it moves with the training record and never equals `digest_`.
 
 The fits are small and independent; pytest-xdist splits the tests across cores when it is installed.
@@ -19,10 +18,10 @@ import sys
 import numpy as np
 import pytest
 
-mojolearn = pytest.importorskip("mojolearn")
-from mojolearn import _digest_fields  # noqa: E402
+mojolearn = pytest.importorskip("mojolearn_capi")
 
-pytestmark = pytest.mark.skipif(mojolearn.numeric_mode() != "identical", reason="digest_ exists in identical mode only")
+pytestmark = pytest.mark.skipif(mojolearn.column()["numeric_mode"] != "identical",
+                                reason="digest_ exists in identical mode only")
 
 RNG = np.random.default_rng(0)
 X = RNG.random((160, 5), dtype=np.float32)
@@ -99,7 +98,7 @@ def test_the_training_digest_is_a_separate_value(name, params, target):
 
 
 @pytest.mark.parametrize("name,params,target", CASES)
-def test_save_load_and_the_cpu_twin_keep_the_digest(name, params, target, tmp_path):
+def test_save_and_load_keep_the_digest(name, params, target, tmp_path):
     model = _fit(name, params, target)
     path = str(tmp_path / (name + ".npz"))
     try:
@@ -108,72 +107,21 @@ def test_save_load_and_the_cpu_twin_keep_the_digest(name, params, target, tmp_pa
         pytest.skip(f"{name} has no save: {refusal}")
     loaded = type(model).load(path)
     assert loaded.digest_ == model.digest_
-    twin = mojolearn.host_model(path)
-    if hasattr(type(twin), "digest_"):
-        assert twin.digest_ == model.digest_
+    assert mojolearn.load_model(path).digest_ == model.digest_
 
 
 @pytest.mark.parametrize("name,params,target", CASES)
-def test_the_training_record_is_not_in_the_digest(name, params, target):
-    # A copy whose training record is rewritten answers exactly as the model does: same digest_, and the
-    # training_digest_ sees the change.
+def test_pickle_keeps_both_digests(name, params, target):
     model = _fit(name, params, target)
-    present = [field for field in _digest_fields.TRAINING if vars(model).get(field) is not None]
-    if not present:
-        pytest.skip(f"{name} keeps no training record")
-    edited = _clone(model)
-    for field in present:
-        value = vars(edited)[field]
-        if isinstance(value, (bool, np.bool_)):
-            vars(edited)[field] = not value
-        elif isinstance(value, (int, float, np.number)):
-            vars(edited)[field] = value + 7
-        else:
-            vars(edited)[field] = [987.0]
-    assert _answers(edited) == _answers(model)
-    assert edited.digest_ == model.digest_
-    assert edited.training_digest_ != model.training_digest_
+    copy = _clone(model)
+    assert _answers(copy) == _answers(model)
+    assert copy.digest_ == model.digest_ and copy.training_digest_ == model.training_digest_
 
 
-def _answer_arrays(model):
-    """(name, array) of every fitted float array the digest walks at the top level."""
-    skip = set(_digest_fields.TRAINING) | set(_digest_fields.NOT_STATE)
-    found = []
-    for name, value in vars(model).items():
-        if name in skip or not name.endswith("_") or name.startswith("_"):
-            continue
-        array = np.asarray(value) if hasattr(value, "__array__") else None
-        if array is not None and array.dtype.kind == "f" and array.size:
-            found.append(name)
-    return found
-
-
-@pytest.mark.parametrize("name,params,target", CASES)
-def test_a_model_whose_answers_differ_has_a_different_digest(name, params, target):
-    # Random perturbation: one element of each fitted float array of a copy, one at a time. Whenever the copy's
-    # answers differ from the model's, its digest must differ too.
-    model = _fit(name, params, target)
-    first, answers = model.digest_, _answers(model)
-    rng = np.random.default_rng(1)
-    moved = 0
-    for field in _answer_arrays(model):
-        edited = _clone(model)
-        array = np.array(np.asarray(vars(edited)[field]), copy=True)
-        flat = array.reshape(-1)
-        flat[rng.integers(flat.size)] += np.asarray(1.0 + rng.random(), dtype=array.dtype)
-        try:
-            setattr(edited, field, array)
-        except (AttributeError, TypeError):
-            continue
-        try:
-            changed = _answers(edited) != answers
-        except Exception:            # a perturbed model the answer methods refuse is not an answer
-            continue
-        if changed:
-            moved += 1
-            assert edited.digest_ != first, f"{name}.{field}: the answers moved and the digest did not"
-    if not moved:
-        pytest.skip(f"{name}: no single-element change of a fitted array moved its answers")
+# (Deleted with the old package: the training-record rewrite and the per-array perturbation tests. They wrote the
+# old package's fitted fields through vars(model), named by its digest field tables (`_digest_fields` TRAINING /
+# NOT_STATE); the adapter holds no fitted field in Python. GAP: no public way to perturb one fitted array of a
+# core-held model; the core's own digest suite (checks/native_tests/fitted_digest_suite.mojo) covers the walk.)
 
 
 def test_a_changed_class_label_changes_the_digest():
@@ -236,7 +184,7 @@ _THREADS_SCRIPT = r"""
 import os, sys
 allowed = os.sched_getaffinity(0)
 os.sched_setaffinity(0, {min(allowed)} if sys.argv[1] == "one" else allowed)
-import numpy as np, mojolearn
+import numpy as np, mojolearn_capi as mojolearn
 rng = np.random.default_rng(0)
 X = rng.random((400, 6), dtype=np.float32)
 y = X @ np.arange(1, 7, dtype=np.float32)
@@ -305,16 +253,10 @@ def test_sequential_more_training_changes_both_digests_and_the_same_fit_neither(
 
 
 def test_sequential_loss_kind_is_in_the_digest():
-    # The same layers and weights answer differently under a classification loss (labels and probabilities):
-    # `_fit_loss` decides predict. The row is the neural family's (entered at its import, lane py-tables-1).
-    from mojolearn import _digest_rows_neural  # noqa: F401
-    assert "_fit_loss" in _digest_fields.EXTRA_BY_NAME["Sequential"]
-    assert "_y_1d" in _digest_fields.EXTRA_BY_NAME["Sequential"]
+    # The same layers answer differently under a classification loss (labels and probabilities): the loss kind
+    # decides predict, so it is in the digest. (Was a read of the old package's field table; now the public answer.)
+    mse, _ = _sequential(loss="mse")
+    ce, _ = _sequential(loss="cross_entropy")
+    assert mse.digest_ != ce.digest_
 
-
-def test_the_tables_are_disjoint_and_name_real_classes():
-    assert not set(_digest_fields.TRAINING) & set(_digest_fields.NOT_STATE)
-    for table in (_digest_fields.EXTRA, _digest_fields.TRAINING_EXTRA, _digest_fields.SCHEMAS):
-        assert all(isinstance(cls, type) for cls in table)
-    for name, fields in _digest_fields.TRAINING_EXTRA_BY_NAME.items():
-        assert not set(fields) & set(_digest_fields.EXTRA_BY_NAME.get(name, ()))
+# (Deleted: the old package's digest field tables, `_digest_fields`; the core's digest walk replaces them.)

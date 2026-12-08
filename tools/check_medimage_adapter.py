@@ -27,11 +27,20 @@ import traceback
 SCHEMA = "mojolearn.medimage-smoke.v1"
 
 
+def _front_end(name):
+    """The file front-end `name` of the shipped adapter, or a refusal.
+
+    GAP: mojolearn_capi (the adapter over the C library) serves no `adapters.<name>` front-end yet; the old package's
+    front-end is never imported in its place (AGENTS.md "The old Python-only code is not used").
+    """
+    raise ImportError(f"GAP: mojolearn_capi serves no adapters.{name} front-end; the old package's is not used")
+
+
 def _nifti(out):
     import nibabel as nib
     import numpy as np
-    import mojolearn
-    from mojolearn.adapters import medimage
+    import mojolearn_capi as mojolearn
+    medimage = _front_end("medimage")
     affine = np.diag([0.8, 0.8, 3.0, 1.0])
     image = np.zeros((16, 16, 4), dtype=np.int16)
     labels = np.zeros((16, 16, 4), dtype=np.uint8)
@@ -63,7 +72,7 @@ def _dicom(out):
     import pydicom
     from pydicom.dataset import Dataset, FileMetaDataset
     from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, generate_uid
-    from mojolearn.adapters import medimage
+    medimage = _front_end("medimage")
     directory = out / "ct"
     directory.mkdir(parents=True, exist_ok=True)
     study, series, frame = generate_uid(), generate_uid(), generate_uid()

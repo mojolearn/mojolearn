@@ -1,9 +1,15 @@
-# Sphinx configuration for docs.mojolearn.org. Built against the installed mojolearn
-# release (pip install mojolearn==<version>), so the API reference is what users install.
-# cpu-route: documentation build tooling, never imported by the mojolearn runtime.
+# Sphinx configuration for docs.mojolearn.org. Built against the installed release of the shipped Python adapter
+# over the core's C library (`mojolearn_capi`, published as `mojolearn`), so the API reference is what users
+# install. The old Python package is never imported (tools/gen_api.py documented_package).
+# Documentation build tooling, never imported by the product.
 import re
+import sys as _sys
+from pathlib import Path as _Path
 
-import mojolearn
+_sys.path.insert(0, str(_Path(__file__).resolve().parent / "tools"))
+from gen_api import documented_package  # noqa: E402
+
+mojolearn = documented_package()
 
 project = "mojolearn"
 author = "Andrew Hendel"
@@ -82,9 +88,6 @@ myst_heading_anchors = 3
 
 # The generator writes the public member lists. Sphinx renders their signatures and docstrings.
 autosummary_generate = False
-import sys as _sys
-from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parent / "tools"))
 from api_pages import filename_map
 autosummary_filename_map = filename_map(f"mojolearn.{name}" for name in mojolearn.__all__)
 _sys.path.insert(0, str(_Path(__file__).resolve().parent / "_ext"))

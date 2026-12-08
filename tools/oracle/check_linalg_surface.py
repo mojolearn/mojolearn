@@ -5,7 +5,7 @@
 
     python3 -I tools/oracle/check_linalg_surface.py
 
-1. The profile constants of `mojolearn.linalg` (bindings/mojolearn/_linalg_impl.py) are the names and numbers the
+The profile constants of `mojolearn.linalg` (core/schema/constants/constants.json) are the names and numbers the
    compiled contract carries (gemm/contract.mojo), which the binary reads back and `profile()` reports; a constant
    that drifted from the contract would make `require_identical` / the profile admission refuse or, worse, quote a
    profile the binary does not compute:
@@ -13,14 +13,11 @@
      `.v`, PROFILE_VERSION == GEMM_NUMERICAL_PROFILE_VERSION (default branch); PROFILE_BF16 / PROFILE_INT8 end in
      `.v{LOWBIT_PROFILE_VERSION}`, PROFILE_INT15 in `.v{INT15_PROFILE_VERSION}`; INT15_MAX_K == INT15_MAX_K of the
      contract.
-2. The modules `linalg`, `manifold`, `umap` and `importers` have no behaviour of their own: every name of their
-   literal `__all__` is a row of its own in the pinned public snapshot (tools/oracle/public_api_0.9.1.json), as
-   `<module>.<name>` or as the package-level name it re-exports.
+(The old second check, the old package's module `__all__` lists against a snapshot, is removed: see above main.)
 
 # oracle-invariant: mojolearn.linalg.PROFILE mojolearn.linalg.PROFILE_FAMILY mojolearn.linalg.PROFILE_VERSION
 # oracle-invariant: mojolearn.linalg.PROFILE_BF16 mojolearn.linalg.PROFILE_INT8 mojolearn.linalg.PROFILE_INT15
 # oracle-invariant: mojolearn.linalg.INT15_MAX_K
-# oracle-invariant: mojolearn.linalg mojolearn.manifold mojolearn.umap mojolearn.importers
 """
 import ast
 import json
@@ -29,20 +26,15 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PKG = ROOT / "bindings" / "mojolearn"
+#: the public constants' one definition (old-python-tools, 2026-12-08: the core's schema, which every adapter's
+#: `linalg` constants are generated from; the old package's _linalg_impl.py copy is no longer read)
+CONSTANTS_JSON = ROOT / "core" / "schema" / "constants" / "constants.json"
 
 
-def _py_constants(path):
-    """Module-level constants of `path`, evaluated from literals, f-strings over earlier constants included."""
-    env = {}
-    for node in ast.parse(path.read_text()).body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            try:
-                env[node.targets[0].id] = eval(compile(ast.Expression(node.value), str(path), "eval"),
-                                               {"__builtins__": {}}, dict(env))
-            except Exception:
-                pass
-    return env
+def _py_constants(module):
+    """{name: value} of the public module `module`'s constants in CONSTANTS_JSON."""
+    return {row["name"]: row.get("value") for row in json.loads(CONSTANTS_JSON.read_text())["constants"]
+            if row.get("module") == module}
 
 
 def _mojo_comptime(text, name):
@@ -58,7 +50,7 @@ def _mojo_comptime(text, name):
 
 
 def check_profiles(errors):
-    py = _py_constants(PKG / "_linalg_impl.py")
+    py = _py_constants("linalg")
     mojo = (ROOT / "gemm" / "contract.mojo").read_text()
     profile = _mojo_comptime(mojo, "GEMM_NUMERICAL_PROFILE")
     version = _mojo_comptime(mojo, "GEMM_NUMERICAL_PROFILE_VERSION")
@@ -81,39 +73,15 @@ def check_profiles(errors):
             errors.append(f"linalg.{name} = {py.get(name)!r} does not carry the contract's version v{v}")
 
 
-def _literal_all(path):
-    names = []
-    for node in ast.parse(path.read_text()).body:
-        if isinstance(node, (ast.Assign, ast.AugAssign)):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if any(isinstance(t, ast.Name) and t.id == "__all__" for t in targets):
-                try:
-                    names += list(ast.literal_eval(node.value))
-                except ValueError:
-                    pass  # a computed extension (scikit-learn's layout): those names are rows of their own modules
-    return names
-
-
-def check_modules(errors):
-    snap = json.loads((ROOT / "tools" / "oracle" / "public_api_0.9.1.json").read_text())["names"]
-    rows = {(e["submodule"] or "", e["name"]) for e in snap}
-    top = {e["name"] for e in snap if not e["submodule"]}
-    for module, path in (("linalg", PKG / "linalg.py"), ("manifold", PKG / "manifold.py"),
-                         ("umap", PKG / "umap.py"), ("importers", PKG / "importers" / "__init__.py")):
-        if (("", module)) not in rows:
-            errors.append(f"{module}: not a row of the snapshot")
-        names = _literal_all(path)
-        if not names:
-            errors.append(f"{module}: no literal __all__")
-        for name in names:
-            if (module, name) not in rows and name not in top:
-                errors.append(f"{module}.{name}: in __all__ but not a row of the snapshot")
+# old-python-tools (2026-12-08): check 2 (the literal `__all__` of the old package's linalg.py, manifold.py, umap.py and
+# importers/__init__.py against tools/oracle/public_api_0.9.1.json) is removed: its subject was the old package's own
+# module files. The adapters' public modules are generated from the manifest (capi/mojolearn_api.json), and
+# tools/ops/python_adapter_parity.py compares that surface with the old one while the old package exists.
 
 
 def main():
     errors = []
     check_profiles(errors)
-    check_modules(errors)
     for e in errors:
         print("FAIL", e)
     print(f"check_linalg_surface: {'FAIL' if errors else 'PASS'} ({len(errors)} errors)")

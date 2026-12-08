@@ -25,11 +25,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 #: The shape-threaded harness and its verifiers, plus the shape module itself.
+#: (byte_lm_real_text_capture.py, byte_lm_state_compare.py and byte_lm_validation_admit.py drove the old Python
+#: package and were deleted in lane old-python-tools, 2026-12-08.)
 FILES = (
-    'tools/byte_lm_real_text_capture.py',
     'tools/byte_lm_gradient_oracle.py',
-    'tools/byte_lm_state_compare.py',
-    'tools/byte_lm_validation_admit.py',
     'tools/byte_lm_shape.py',
 )
 

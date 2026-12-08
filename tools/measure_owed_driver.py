@@ -41,15 +41,28 @@ import sys
 import time
 
 
+_ML = None
+
+
 def _ml():
-    import mojolearn as ml
-    return ml
+    """The product through the shipped adapter over the C library (`mojolearn_capi`), resolved once per process
+    (outside every clock). A prior arm's venv holds a published wheel only: there the installed `mojolearn` is that
+    published release (the adapter itself once it is published under that name); the repo tree is never imported."""
+    global _ML
+    if _ML is None:
+        try:
+            import mojolearn_capi as ml
+        except ImportError:
+            import mojolearn as ml  # the arm venv's installed published wheel, never bindings/
+        _ML = ml
+    return _ML
 
 
 def _numeric_mode(ml):
-    fn = getattr(ml, "numeric_mode", None)
+    # the library's column names the mode (MOJOLEARN_LIB_NAME chooses the library; no mode readback exists)
+    fn = getattr(ml, "column", None)
     try:
-        return fn() if callable(fn) else os.environ.get("MOJOLEARN_NUMERIC_MODE")
+        return fn()["numeric_mode"] if callable(fn) else os.environ.get("MOJOLEARN_NUMERIC_MODE")
     except Exception as exc:  # noqa: BLE001 -- recorded, not fatal
         return "unknown (%s)" % exc
 
@@ -67,7 +80,7 @@ def timed(call):
 
 def case_while_loop(row, arm_cases):
     import numpy as np
-    from mojolearn import ops
+    ops = _ml().ops
     sh = row["shape"]
     n, d, iters = int(sh["rows"]), int(sh["features"]), int(sh["iterations"])
     rng = np.random.default_rng(0)
@@ -325,7 +338,7 @@ def case_gemm_shapes(row, arm_cases):
     B is [k, n], float32 standard normal from a seeded Generator. The shapes are sizes beside and away from the
     board's, never the board's own (no dimension targeting)."""
     import numpy as np
-    from mojolearn import linalg
+    linalg = _ml().linalg
     out = []
     for case in row["shape"]["cases"]:  # serial by nature: timed calls on one GPU must not share it
         m, n, k = int(case["m"]), int(case["n"]), int(case["k"])

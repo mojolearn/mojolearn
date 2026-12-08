@@ -17,8 +17,8 @@ import numpy as np
 import sklearn
 from sklearn.manifold import trustworthiness
 
-import mojolearn
-from mojolearn import UMAP
+import mojolearn_capi as mojolearn
+from mojolearn_capi import UMAP
 
 
 def fixtures():
@@ -40,7 +40,7 @@ def main():
     record = {'schema': 'umap.quality.v1', 'device': args.device,
               'platform': platform.platform(), 'mode': args.mode,
               'mojolearn_version': mojolearn.__version__,
-              'package_file': mojolearn.__file__, 'numpy': np.__version__,
+              'package_file': mojolearn.__file__, 'column': mojolearn.column(), 'numpy': np.__version__,
               'sklearn': sklearn.__version__,
               'harness_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               'metric': 'sklearn.manifold.trustworthiness, Euclidean, k=5',

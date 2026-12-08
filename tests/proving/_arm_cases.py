@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Model-selection and meta-estimator cases run in a subprocess, once per build arm (lanes ma-core, ma-callers).
 
-`python _arm_cases.py OUTDIR CASE [CASE ...]` runs each named case against the Mojolearn installed in THIS
-interpreter and writes OUTDIR/<case>.npz (plain arrays, no pickle; an exception is stored as `__error__`, its type
+`python _arm_cases.py OUTDIR CASE [CASE ...]` runs each named case against the shipped adapter (`mojolearn_capi`,
+the C library named by MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME) in THIS interpreter and writes OUTDIR/<case>.npz (plain arrays, no pickle; an exception is stored as `__error__`, its type
 and message). test_proving_model_selection.py runs it with the default wheel (its two `_OFF` build arms were
 removed 2026-11-23 as plumbing; restore patches in ~/mojolearn-evidence/experiments-removed/). MOJOLEARN_PROVING_DEVICE selects the route: "cpu" (device="cpu", default) or "gpu"
 (the default device). Small data, seconds per case. Test tooling only.
@@ -13,8 +13,8 @@ import sys
 
 import numpy as np
 
-import mojolearn
-from mojolearn import model_selection as ms
+import mojolearn_capi as mojolearn
+from mojolearn_capi import model_selection as ms
 
 DEVICE = os.environ.get("MOJOLEARN_PROVING_DEVICE", "cpu")
 
@@ -215,8 +215,7 @@ def voting_stacking_multioutput_ovr():
         out[f"voting_n_jobs_{n}"] = mojolearn.VotingClassifier(_classifiers(), voting="soft",
                                                                n_jobs=n).fit(X, C).predict_proba(X)
     stack = mojolearn.StackingClassifier(_classifiers(), make("LogisticRegression")).fit(X, C)
-    # StackingClassifier has predict and predict_proba (bindings/mojolearn/_expansion_trees.py); it defines no
-    # decision_function.
+    # StackingClassifier has predict and predict_proba; it defines no decision_function.
     out["stack_proba"], out["stack_predict"] = stack.predict_proba(X), stack.predict(X)
     regressors = [("ridge", make("Ridge")), ("ols", make("LinearRegression")), ("knn", make("KNeighborsRegressor"))]
     stack_r = mojolearn.StackingRegressor(regressors, make("Ridge")).fit(X, Y)
@@ -295,8 +294,8 @@ def nan_refusals():
         fitted = build().fit(X, y)
         out[f"{word}_predict_x"] = _error(lambda: fitted.predict(X_NAN))
     out["cross_val_score"] = _error(lambda: ms.cross_val_score(make("Ridge"), X_NAN, Y))
-    # GaussianNB's fold door reads a held fold's rows with no finite test of its own (bindings/
-    # prep_classify_common_door.mojo cls_x2d): it fitted and scored folds holding NaN rows (proving read 2026-11-22).
+    # GaussianNB's fold path read a held fold's rows with no finite test of its own: it fitted and scored folds
+    # holding NaN rows (proving read 2026-11-22).
     out["cross_val_score_gaussian_nb"] = _error(lambda: ms.cross_val_score(make("GaussianNB"), X_NAN, C))
     out["cross_val_predict"] = _error(lambda: ms.cross_val_predict(make("Ridge"), X_NAN, Y))
     out["grid_refit"] = _error(lambda: ms.GridSearchCV(make("Ridge"), {"alpha": [1.0]}).fit(X_NAN, Y))

@@ -232,7 +232,6 @@ check-fixture-rng-planted = "mojo run -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D F
 # The transfer kit's own check with a planted word: both MUST fail (case 0, "at 3", got and want in hex).
 check-kit-planted-cpu = "bash tools/ops/native_testsuite.sh one cpu -D KIT_ROUNDTRIP_PLANT=1 kit_roundtrip"
 check-kit-planted-gpu = "bash tools/ops/native_testsuite.sh one gpu -D KIT_ROUNDTRIP_PLANT=1 kit_roundtrip"
-check-min-child-hessian = "sh tools/check_min_child_hessian.sh"
 # CHANGED 2026-08-22: the check module is a library; `checks/vendor_main.mojo` is its
 # driver and always was. It also takes `--transpose` and exits 1 on a WRONG
 # verdict for a WIRED primitive, neither of which a bare `main()` would carry.
@@ -765,13 +764,6 @@ check-embedding-plan-sort = "bash tools/check_embedding_plan_sort.sh /tmp/mojole
 # NOTE: this gate imports extratrees to catch copy drift, so it compiles more
 # than checks/.
 
-# E2U: the unsupervised sub-feature matrix through the Python surface
-# (tools/e2u_README.md); append the out dir:
-#   pixi run e2u-matrix bench/results/e2u/<stamp>/fast1
-#   pixi run e2u-diff <dir1>:A <dir2>:B --write     (run-to-run control)
-e2u-matrix = "PYTHONPATH=bindings python3 tools/e2u_matrix_fit.py"
-e2u-matrix-identical = "MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=bindings python3 tools/e2u_matrix_fit.py"
-e2u-diff = "python3 tools/e2_matrix_diff.py"
 
 # The DEVICE FeatureFreq calcer -- TWeightedBinFreqCalcerGpu and its
 # compute_simple_ctrs_device driver -- against the host driver PER CELL
@@ -941,9 +933,6 @@ check-column-invariance = "sh tools/check_column_invariance.sh"
 # process is one mode, so a run of a single arm proves half the property and
 # reads like the whole of it. Every check prints the mode it COMPILED in.
 check-linalg-identity = "sh tools/check_linalg_identity.sh"
-# The Python linalg gate with its oracle card produced first (2026-09-13): the
-# test FAILS without the card by design, and the card comes from the host oracle.
-check-linalg-python = "sh tools/linalg_python_gate.sh"
 
 # WHAT THAT GATE COSTS, in seconds rather than in argument. Alternates the
 # modes round by round (the M4's governor drifts up to 1.7x over twenty
@@ -1132,12 +1121,9 @@ check-bpe-trainer-sabotage = "sh tokenizer/tools/gen_unicode_table.sh && python3
 # tie-break expressed as a sort rather than a scan order, and holds the
 # trainer to it on the lane's own 4,096-byte fixture corpus.
 check-bpe-trainer-oracle = "python3 tools/bpe_trainer_oracle_check.py"
-# Run it against a wheel whose tokenizer host binding was built with
-# MOJOLEARN_BUILD_EXTRA_DEFINES="-D MOJOLEARN_BPE_TRAINER_SABOTAGE=1" (the CPU
-# identity gate's sabotage host set): the trainer's run-time environment arm
-# is gone (lane envgate-neural-lm, 2026-11-15), so the variable below now only
-# labels the run and switches the Python reference file's own arm.
-check-bpe-trainer-oracle-sabotage = "MOJOLEARN_BPE_TRAINER_SABOTAGE=1 python3 tools/bpe_trainer_oracle_check.py --sabotage-expected"
+# (check-bpe-trainer-oracle-sabotage is removed, lane old-python-tools 2026-12-08: its arm needed an old-package
+# host binding built with -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1, and the adapter's library selection names no
+# sabotage build; the sabotage arms are the release's core verify faults.)
 # The fold partition: combinatorial invariants that RAISE (the lane only
 # hashes them), plus an independent recomputation of both branches. The
 # recomputation is the arm that matters: under the lane's own
@@ -1193,12 +1179,6 @@ check-glm-qn-losses = "mojo run -j 1 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 glm/c
 check-glm-multinomial-sabotage = "mojo run -j 1 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_SOFTMAX_SABOTAGE=1 glm/checks/multinomial_check.mojo"
 check-metrics-labels = "mojo run -j 1 -I . metrics/checks/label_metrics_check.mojo"
 check-metrics-regression = "mojo run -j 1 -I . metrics/checks/regression_metrics_check.mojo"
-check-regression-errors = "sh tools/check_regression_errors.sh"
-check-classification-metrics = "sh tools/check_classification_metrics.sh"
-check-minmax-scaler = "sh tools/check_minmax_scaler.sh"
-check-standard-scaler = "sh tools/check_standard_scaler.sh"
-check-gbdt-adapters = "sh tools/check_gbdt_adapters.sh"
-check-gbdt-feature-fraction = "sh tools/check_gbdt_feature_fraction.sh"
 check-metrics-silhouette = "mojo run -j 1 -I . metrics/checks/silhouette_check.mojo"
 check-metrics-trust = "mojo run -j 1 -I . metrics/checks/trustworthiness_check.mojo"
 check-holtwinters = "mojo run -j 1 -I . holtwinters/checks/hw_check.mojo"
@@ -1369,34 +1349,8 @@ check-mamba3-corpus = "python tools/mamba_corpus_check.py checks/native_tests/fi
 # (137 card records, 0 differing). NVIDIA is owed and is a lane-selection gap.
 check-arima = "mojo run -j 1 -I . arima/checks/arima_check.mojo"
 arima-card = "mojo run -j 1 -I . arima/arima_main.mojo"
-# The PYTHON surface gate for `mojolearn.ARIMA` (fit/predict/forecast,
-# `bindings/mojolearn/tests/test_arima_surface.py`). DEVIATION 796
-# (arima/README.md, "Public estimator surface"): ONE TIER PER PROCESS --
-# the Python side freezes its numeric tier at import, so unlike
-# `check-arima` this task cannot cover both tiers in one run. Run it once
-# plain (FAST: bitwise arms RECORDED, not asserted) and once under
-# `MOJOLEARN_NUMERIC_MODE=identical` (bitwise arms ASSERTED), after
-# `bash bindings/build_arima.sh` in each mode. RUN 2026-09-02 AND GREEN IN
-# BOTH TIERS ON ONE APPLE M4, the task's own command line from `bindings/`,
-# one process per tier -- 88 checks and 0 failed in each. The identical run
-# printed the GREEN verdict (planted coefficients recovered, the canonical
-# NaN before d, the AR(1) closed-form forecast, and one series the same
-# BITS alone as inside a batch of six); the fast run printed "the fast arms
-# passed, AND NO BIT WAS CHECKED", which is what a FAST run is worth.
-# APPLE ONLY -- a second and third vendor through this surface is still
-# OPEN. The ordered ledger is in arima/README.md.
-check-arima-surface = "cd bindings && python3 -m mojolearn.tests.test_arima_surface"
-# EVERY gate-style python test, which until 2026-09-13 nothing ran. The line
-# above was the ONLY pixi task invoking any of the 13, and no CI workflow
-# invoked one. They define no test functions, so `test-python` (pytest)
-# collects nothing from them -- correct, and exactly why they were invisible
-# while test_samba_surface and test_transformer_hd128 sat RED for days after
-# Array lost `.view`/`.mean`. The script makes the gemm oracle card the linalg
-# gate requires (~15 s, no GPU), asks for the 4 shapes that gate otherwise
-# DEFERS, discovers the gate files rather than listing them, and exits
-# non-zero naming any that go RED.
-check-python-gates = "bash tools/check_python_gates.sh"
-check-python-gates-release = "bash tools/check_python_gates.sh --all --backend metal --release --budget 600"
+# (check-arima-surface, which ran the old Python package's ARIMA surface test from bindings/, is removed: lane
+# old-python-tools, 2026-12-08; the task text is at 78147d0095.)
 # spectral: SOURCE ONLY, no gate and no sabotage has ever run. The five sabotage arms written
 # 2026-08-23 have NEVER BEEN COMPILED, so a syntax error in them would break this build.
 check-spectral = "mojo run -j 1 -I . spectral/checks/spectral_check.mojo"
@@ -1665,7 +1619,7 @@ huggingface_hub = "*"
 safetensors = "*"
 
 [feature.test.tasks]
-test-runtime-control = "python3 -m pytest -q tools/test_mac_slot.py tools/test_identity_runtime.py tools/test_algorithm_scope.py tools/test_cpu_identity_gate.py tools/test_backend_control.py tools/test_gate_scope.py tools/test_lane_select.py::test_runtime_controls_do_not_trigger_numerical_sweep tools/test_lane_select.py::test_the_selector_is_not_imported_by_what_it_selects"
+test-runtime-control = "python3 -m pytest -q tools/test_mac_slot.py tools/test_identity_runtime.py tools/test_algorithm_scope.py tools/test_cpu_identity_gate.py tools/test_backend_control.py tools/test_lane_select.py::test_runtime_controls_do_not_trigger_numerical_sweep tools/test_lane_select.py::test_the_selector_is_not_imported_by_what_it_selects"
 test-identity-changed = "python3 tools/identity_iterate.py"
 test-model-diff = "python3 -m pytest -q bench/model/tests/test_diff.py"
 test-algo = "python3 tools/identity_iterate.py"

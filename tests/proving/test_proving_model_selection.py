@@ -125,42 +125,13 @@ def test_failing_candidate_raises_the_estimators_own_words(device):
     assert str(direct.value) in str(through.value)
 
 
-def _import_every_family():
-    import mojolearn
-
-    for name in dir(mojolearn):
-        try:
-            getattr(mojolearn, name)
-        except Exception:
-            pass
-    from mojolearn import model_selection
-
-    return model_selection._NATIVE_CONTEXT     # bindings/mojolearn/_families.py connects the CV dispatch into it
+# (Deleted: _import_every_family and test_every_family_is_registered_for_the_member_route, a read of the old
+# package's model-selection registration table (`model_selection._NATIVE_CONTEXT`, filled by its lazy family
+# imports); the core's member route has no Python registration.)
 
 
-#: The marked classes whose constructor is not a field-only schema, so no member-only plan can clone them
-#: (bindings/mojolearn/_native_msel_more.py `_derive_member`): their Python __init__ calls a native constructor
-#: operation (the Theta / ETS forecasters and CNNClassifier through `_XSEQ` / `_XCNN`). Every other marked class is
-#: registered; GradientBoosting (16, 1) is registered from its constructor's `_INIT_NAMES` and `trees_gbdt_init`
-#: (bindings/mojolearn/_native_msel_more.py `_TEXT_MODEL_MEMBERS`, lane w3-fix-a: RFE over the booster). The ma-core claim (rounds 5-6: "CNNClassifier and DBSCAN
-#: only") was never run; the 2026-11-22 proving read listed 48 classes, because `_derive_member` refused every
-#: native (`_native_full_reset_params` / `_native_declared_constructors`) constructor.
-UNREGISTERED = ["AutoTheta", "CNNClassifier", "DampedETS", "DynamicOptimizedTheta", "DynamicTheta", "ETS",
-                "OptimizedTheta", "Theta"]
-
-
-def test_every_family_is_registered_for_the_member_route():
-    context = _import_every_family()
-    if "family_msel_member_unregistered" not in context:
-        pytest.fail("the model-selection context exposes no 'family_msel_member_unregistered' entry")
-    assert sorted(c.__name__ for c in context["family_msel_member_unregistered"]) == UNREGISTERED
-
-
-#: Predictors whose member serves the meta-estimators once registered (Voting, one-vs-rest, multi-output fit every
-#: member through bindings/member_set_door.mojo and predict through bindings/trees_public_meta_door.mojo): each
-#: meta-estimator's answer is the member's own fit + predict. Before the registration every one of them was refused
-#: ("Sequential requires native input types"). GaussianNB and LinearDiscriminantAnalysis (hand-written schemas)
-#: ride the same doors.
+#: Predictors whose member serves the meta-estimators (Voting, one-vs-rest, multi-output fit every member and
+#: predict through it): each meta-estimator's answer is the member's own fit + predict.
 MEMBER_PREDICTORS = ["NearestCentroid", "BernoulliNB", "MultinomialNB", "ComplementNB",
                      "QuadraticDiscriminantAnalysis", "GaussianNB", "LinearDiscriminantAnalysis", "SVGP"]
 
@@ -168,7 +139,6 @@ MEMBER_PREDICTORS = ["NearestCentroid", "BernoulliNB", "MultinomialNB", "Complem
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("name", MEMBER_PREDICTORS)
 def test_member_route_serves_the_marked_predictor(device, name):
-    _import_every_family()
     X, C, Y = _arm_cases.X, _arm_cases.C, _arm_cases.Y
     classifier = getattr(cls(name), "_estimator_type", None) == "classifier"
     y = C if classifier else Y
@@ -199,11 +169,10 @@ def test_member_only_class_is_refused_by_cross_validation_in_its_words(device):
     # silently (the 2026-11-22 registration first turned the refusal into silent nan scores). Lane w3f2-cv (gate 14f1 group B; brief w3f2-cv.md: "refuse ... in scikit-learn's words"):
     # the words are the search kind's own, the response the r2 scorer asks and Binarizer lacks
     # (`_check_response_method`'s attribute), no longer mf-r9b's "schema is pending migration", which hid every
-    # member-only refusal's cause (bindings/msel_member_units_door.mojo `_admission_refusal`).
+    # member-only refusal's cause.
     # Lane w3f5-d (gate 3cda8a05b3): since 922a90efa3 a search whose every scorer lacks its response fits the units
     # and each score fails in `_check_response_method`'s words, as scikit-learn's `_score` does: error_score='raise'
     # raises them, the default nan scores every fold nan with the "Scoring failed" UserWarning (never silently).
-    _import_every_family()
     X, Y = _arm_cases.X, _arm_cases.Y
     words = "Binarizer has none of the following attributes: predict."
     with pytest.raises(AttributeError, match=words):

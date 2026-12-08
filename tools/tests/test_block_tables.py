@@ -108,10 +108,12 @@ def test_the_literal_code_list_of_load_state_dict_is_caught():
     assert any("sequential_parameter_layers" in p and "literal 35" in p for p in problems), problems
 
 
-def test_a_code_without_a_constructor_is_caught():
-    text = _live(btc.FIXTURES).replace("    'lm_head':", "    'lm_head_gone':", 1)
-    problems, _ = btc.check_files(_files(**{btc.FIXTURES: text}))
-    assert any("no constructor for LAYER_LM_HEAD" in p for p in problems), problems
+def test_a_name_without_a_schema_method_is_caught():
+    # lane old-python-tools (2026-12-08): the methods are the core schema's (the old package is not read)
+    text = _live(btc.SCHEMA).replace('{"name": "lm_head",', '{"name": "lm_head_gone",', 1)
+    assert text != _live(btc.SCHEMA)
+    problems, _ = btc.check_files(_files(**{btc.SCHEMA: text}))
+    assert any("Sequential: no method lm_head()" in p for p in problems), problems
 
 
 def test_a_code_without_a_layer_name_is_caught():

@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""device="cpu" beside a GPU set, and the CPU host images (lanes fx-host-import, fx-audit session 3, label-steps,
-fx-device-attr).
+"""device="cpu" beside the library's own device, through the shipped adapter (`mojolearn_capi`; lanes fx-audit
+session 3, label-steps, fx-device-attr).
 
-On a GPU install, `import mojolearn` loads no CPU-device host image (`_mojolearn_*_host`) until a device="cpu"
-model needs one; a device="cpu" fit then runs, and a pickled device="cpu" model runs in a fresh process. On every
-install the classifier families fit, predict and score on device="cpu". The device-assignment tests of
-tests/api/test_device_assignment.py are reused here.
+A pickled device="cpu" model runs in a fresh process; on every library the classifier families fit, predict and
+score on device="cpu". The device-assignment tests of tests/api/test_device_assignment.py are reused here.
+(Deleted: the old package's CPU host-image import probes, `host_surface` / `_mojolearn_*_host`; the adapter loads one
+core library and has no host images.)
 """
-import json
 import pickle
 import subprocess
 import sys
@@ -22,47 +21,6 @@ reexport(globals(), "tests/api/test_device_assignment.py", "proving_reused_test_
 X, Y, C = data()
 X_NEW = data(rows=40, seed=7)[0]
 X3 = np.random.default_rng(1).random((80, 5, 3), dtype=np.float32)
-
-HOST_PROBE = r"""
-import json, sys
-import mojolearn
-from mojolearn import host_surface
-# The runtime owners (`_mojolearn_runtime_*_host` and the tokenizer host: host_surface.HOST_IMPORT_ALIASES, the
-# 2026-11-07 host split) are the package's compiled boundary on every installation, loaded at import by design;
-# only the CPU-device kernel images count here.
-owners = set(host_surface.HOST_IMPORT_ALIASES)
-owners.update(spec["binding"] for specs in host_surface.HOST_IMPORT_ALIASES.values() for spec in specs)
-loaded = lambda: sorted(m for m in sys.modules if m.split('.')[-1].startswith('_mojolearn') and m.endswith('_host')
-                        and m.split('.')[-1] not in owners)
-before = loaded()
-step = {}
-if len(sys.argv) > 1:
-    import numpy as np
-    rng = np.random.default_rng(0)
-    X = rng.random((64, 4), dtype=np.float32); y = X.sum(axis=1).astype(np.float32)
-    getattr(mojolearn, sys.argv[1])(device="cpu").fit(X, y)
-    step = {"after": loaded()}
-print(json.dumps(dict(before=before, **step)))
-"""
-
-
-def _probe(*args):
-    done = subprocess.run([sys.executable, "-c", HOST_PROBE, *args], capture_output=True, text=True, timeout=600)
-    assert done.returncode == 0, done.stderr[-2000:]
-    return json.loads(done.stdout.strip().splitlines()[-1])
-
-
-@pytest.mark.gpu
-def test_gpu_import_loads_no_cpu_host_image():
-    assert _probe()["before"] == [], "a GPU process imported a CPU host image at import"
-
-
-@pytest.mark.gpu
-@pytest.mark.parametrize("name", ["LinearRegression", "Ridge"])
-def test_cpu_device_fit_loads_its_host_image_on_demand(name):
-    probe = _probe(name)
-    assert probe["before"] == []
-    assert probe["after"], f"device='cpu' {name} fit loaded no host image (did it run on the GPU?)"
 
 
 #: fx-host-import: a device="cpu" fit of each family beside a GPU set, and the same after a pickle round trip in a

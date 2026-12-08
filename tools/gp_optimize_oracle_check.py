@@ -148,7 +148,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "bindings"))
+sys.path.insert(0, str(ROOT / "python_capi"))
 
 AGREE = 1e-3
 PGTOL = 1e-5
@@ -620,18 +620,10 @@ def main(argv=None, out=sys.stdout):
                         help="require at least one disagreement; exit nonzero on agreement")
     args = parser.parse_args(argv)
 
-    import mojolearn as ml
-
-    # The Gaussian process binding, or a refusal that names the build script.
-    # A missing binding and a passing check read the same in an exit code, and
-    # that confusion is how a wheel-installed CPU column once reported coverage
-    # for 747 cells it refused.
-    try:
-        from mojolearn.tests._expose_d_harness import bind_or_exit
-    except ImportError:
-        bind_or_exit = None
-    if bind_or_exit is not None:
-        bind_or_exit("_mojolearn_gp", "build_gp.sh")
+    # The shipped adapter over the C library (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME pick the library); a missing
+    # library raises at import, so a refused run never reads as a passing one. The old per-binding build check
+    # (_expose_d_harness.bind_or_exit, build_gp.sh) went with the old package's doors.
+    import mojolearn_capi as ml
 
     identity_break = _load_identity_break()
     rep = Report(out)

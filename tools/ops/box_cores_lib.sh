@@ -20,7 +20,9 @@
 # copies differed: verify read cgroup v2 only and ran 128 workers on the L40S pod's 14-core v1 quota).
 # export_alloc measures it once at the job's start and exports MOJOLEARN_ALLOC_CORES, which every later call and
 # every stage the job starts takes as given.
-_ALLOC_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/bindings/mojolearn/_allocation.py"
+# Lane old-python-tools (2026-12-08): the function is tools/ops/allocation.py (copied out of the old package, which
+# no tool reads); the bindings/mojolearn/_allocation.py named in the notes here is that file's old home.
+_ALLOC_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/allocation.py"
 alloc_cores() {
     local n
     n=$(python3 -I "$_ALLOC_PY" cores 2> /dev/null)

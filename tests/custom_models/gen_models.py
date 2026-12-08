@@ -46,7 +46,15 @@ def _load(name, path):
 
 # one generator and one ONNX encoder, imported (never copied)
 _cases = _load("xlang_gen_cases", ROOT / "tests/xlang_identity/gen_cases.py")
-_onnx = _load("onnx_fixture", ROOT / "bindings/mojolearn/tests/_onnx_fixture.py")
+# The ONNX encoder is stdlib-only test tooling. It lived in the OLD package's test tree
+# (bindings/mojolearn/tests/_onnx_fixture.py), which nothing may load (AGENTS.md "The old Python-only code is not
+# used"); its home is now beside this file. GAP (lane old-python-tools, 2026-12-08): until the encoder is moved
+# here (a byte copy: the model bytes must not change), this refuses in words instead of reading the old tree.
+_ONNX_ENCODER = HERE / "_onnx_fixture.py"
+if not _ONNX_ENCODER.is_file():
+    raise SystemExit("gen_models: %s is missing: move bindings/mojolearn/tests/_onnx_fixture.py here (byte copy); "
+                     "the old package's tree is not read" % _ONNX_ENCODER)
+_onnx = _load("onnx_fixture", _ONNX_ENCODER)
 Sequence = _cases.Sequence
 node, tensor, make_model = _onnx.node, _onnx.tensor, _onnx.make_model
 
