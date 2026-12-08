@@ -954,8 +954,9 @@ static int64_t *ml_row_major_int64(const mxArray *v, const int64_t *shaped, cons
     size_t n = mxGetNumberOfElements(v);
     int64_t *w = (int64_t *)mxMalloc(sizeof(int64_t) * (n ? n : 1));
     const void *p = mxGetData(v);
+    const mxClassID cls = mxGetClassID(v);  /* read once (lane adapters-cost: was a call per element) */
     for (size_t i = 0; i < n; i++) {  /* one widening of the parameter's list */
-        switch (mxGetClassID(v)) {
+        switch (cls) {
             case mxINT64_CLASS: w[i] = ((const int64_t *)p)[i]; break;
             case mxUINT64_CLASS:
                 if (((const uint64_t *)p)[i] > (uint64_t)INT64_MAX) ml_fail("%s holds a value beyond int64", key);
@@ -1081,9 +1082,10 @@ static int64_t ml_tree_slot(ml_tree *t) {
 
 static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key);
 
-static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, size_t k, const char *key) {
-    /* element k of a numeric / logical array as one node */
-    double d = ml_as_double(x)[k];
+static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, const double *values, size_t k, const char *key) {
+    /* element k of a numeric / logical array as one node; `values` the array's elements as float64, widened ONCE by
+     * the caller (lane adapters-cost: each element widened the whole array again, n copies of n elements) */
+    double d = values[k];
     int64_t whole = 0;
     if (mxIsLogical(x)) {
         t->words[2 * j] = MOJOLEARN_VALUE_BOOL;
@@ -1159,13 +1161,14 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
         return;
     }
     if ((mxIsNumeric(x) || mxIsLogical(x)) && !mxIsComplex(x) && !mxIsSparse(x)) {
+        const double *values = ml_as_double(x);  /* one widening of the array, read element by element below */
         if (n == 1) {
-            ml_tree_scalar(t, j, x, 0, key);
+            ml_tree_scalar(t, j, x, values, 0, key);
             return;
         }
         t->words[2 * j] = MOJOLEARN_TREE_LIST | ((int64_t)n << 8);
         ml_tree_text(t, "", 0);
-        for (size_t e = 0; e < n; e++) ml_tree_scalar(t, ml_tree_slot(t), x, e, key);
+        for (size_t e = 0; e < n; e++) ml_tree_scalar(t, ml_tree_slot(t), x, values, e, key);
         return;
     }
     ml_fail("%s: a %s is not a value the core takes inside a nested value", key, mxGetClassName(x));
