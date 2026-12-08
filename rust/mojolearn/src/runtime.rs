@@ -5405,11 +5405,29 @@ pub fn check_result_object(class: &str) -> Result<Outputs> {
     call_function("check", &[], &[("estimator", Value::None), ("result_class", Value::Text(class.to_owned()))])
 }
 
+/// The functions [`call_function`] was called with, by path: found and described once per process.
+static FOUND_BY_PATH: Mutex<Vec<(CString, FunctionMeta)>> = Mutex::new(Vec::new());
+
 /// Calls the public function at `path` (`"metrics.r2_score"`) by name, with arrays and values by their Python names
 /// (the generated wrappers do the same with the path found once).
 pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
     let path = c_string(path, "a function path")?;
-    let meta = find_function(&path)?;
+    // lane adapters-cost: each path is found and described ONCE per process and kept (was mojolearn_function_find,
+    // _describe and two _function_output reads per output on every call); a refusal is not kept
+    let known = FOUND_BY_PATH
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|(p, _)| p.as_c_str() == path.as_c_str())
+        .map(|(_, m)| m.clone());
+    let meta = match known {
+        Some(m) => m,
+        None => {
+            let m = find_function(&path)?;
+            FOUND_BY_PATH.lock().unwrap_or_else(PoisonError::into_inner).push((path.clone(), m.clone()));
+            m
+        }
+    };
     let cell = FunctionCell { path: c"", by_key: &[], follows: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
