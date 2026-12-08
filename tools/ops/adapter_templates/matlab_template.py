@@ -82,6 +82,8 @@ RUNTIME_NAMES = {
     # lane forms-b: the container forms, explicit folds, date-time ticks
     "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "split_outputs",
     "is_fold_pairs", "fold_pairs", "datetimes",
+    # lane forms-b round 2: exog rows, the series count, a function's flags, states and handles
+    "exog_rows", "series_of", "function_forms",
     # handle
     "delete", "addlistener", "listener", "notify", "findobj", "findprop", "isvalid", "eq", "ne", "lt", "le", "gt", "ge",
     # any object
@@ -520,7 +522,22 @@ def param_doc(devices, modes, p):
 
 def method_doc(m):
     words = ", ".join(q["name"] for q in m["params"])
-    return "The Python method %s%s." % (m["name"], (" (keywords: %s)" % words) if words else "")
+    text = "The Python method %s%s." % (m["name"], (" (keywords: %s)" % words) if words else "")
+    return text + method_forms_doc(m)
+
+
+def method_forms_doc(m):
+    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in MATLAB's words."""
+    extra = ""
+    if m.get("x_rank4"):
+        # "x_rank4" (MOJOLEARN_INPUT_X4): the gateway passes an n x c x h x w X as n rows of c*h*w in C order
+        extra += " X may be an n x c x h x w array of images."
+    if m.get("fit_keywords_of"):
+        # "fit_keywords_of" (RFE.fit(**fit_params)): any other name-value pair goes to that estimator's fit
+        extra += " Other name-value pairs are the fit keywords of the estimator given as %s." % m["fit_keywords_of"]
+    if isinstance(m.get("exog_rows"), dict):
+        extra += " exog as Python takes it: (n_obs), (n_obs, n_exog), (series, n_obs) or (series, n_obs, n_exog)."
+    return extra
 
 
 def estimator_file(e):
@@ -597,18 +614,25 @@ def call_form(m):
     return {"names": "names", "result": "result"}.get(m["route"], "")
 
 
-def container_spec(cf, split_minus=0):
+#: lane forms-b round 2 (wiring-core's output "split_ends"): the split_by output holds lengths (0), each item's END
+#: (1, `true`) or CSR offsets, a leading 0 then each end (2, "offsets")
+SPLIT_MARKS = {None: 0, False: 0, True: 1, "offsets": 2}
+
+
+def container_spec(cf, split_minus=0, split_ends=None):
     """Lane forms-b: a plan's container (plan.container_of) as the struct +mojolearn/Model.m `contain` /
     `split_outputs` read, or "[]" for none: the container word, the item types (cycled), one per row, the attribute
     whose values key a dict, a CSR record's two shape sources, the output whose lengths cut a flat output (and what each
-    length counts beyond its item: the output's "split_minus")."""
+    length counts beyond its item: the output's "split_minus"; round 2: 'split_ends' 1 / 2 when that output holds each
+    item's end or CSR offsets, written only then)."""
     if not cf:
         return "[]"
+    marks = SPLIT_MARKS.get(split_ends, 0)
     return ("struct('container', %s, 'types', {%s}, 'rows', %s, 'keys_from', %s, 'csr_shape', {%s}, 'split_by', %s, "
-            "'split_minus', %d)" % (
+            "'split_minus', %d%s)" % (
                 m_str(cf["container"]), m_cellstr(cf["item_types"]), "true" if cf["rows"] else "false",
                 m_str(cf["keys_from"] or ""), m_cellstr(cf["csr_shape"]), m_str(cf["split_by"] or ""),
-                int(split_minus or 0)))
+                int(split_minus or 0), (", 'split_ends', %d" % marks) if marks else ""))
 
 
 def method_container(m):
@@ -637,6 +661,11 @@ def method_info(m):
     # lane forms-b (plan.container_of): the one output's container (Model.apply), only where the plan gives one
     cf = method_container(m)
     container = (", 'container', %s" % container_spec(cf)) if cf else ""
+    er = m.get("exog_rows") if isinstance(m.get("exog_rows"), dict) else None
+    if er:
+        # lane forms-b round 2 (wiring-core's "exog_rows"): exog laid out by Python's _exog_array rules into the C
+        # form's rows, the series count from y or the named fitted attribute (Model.exog_rows); only where stated
+        container += ", 'exog_series_from', %s" % m_str(er.get("series_from") or "y")
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s}%s)" % (
@@ -831,7 +860,24 @@ def function_spec(f):
         # lengths output into a column cell (that lengths output then leaves the answer)
         by_key += ", 'container_names', {%s}, 'container_specs', {{%s}}" % (
             m_cellstr([o["name"] for o in contained]),
-            ", ".join(container_spec(o["container_form"], o.get("split_minus")) for o in contained))
+            ", ".join(container_spec(o["container_form"], o.get("split_minus"), o.get("split_ends"))
+                      for o in contained))
+    if f["bool_outputs"]:
+        # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags answered as MATLAB's logical
+        by_key += ", 'bool_outputs', {%s}" % m_cellstr(f["bool_outputs"])
+    states = [o for o in f["outputs"] if o.get("state_family")]
+    if states:
+        # lane forms-b round 2 ("state_family"): an output of NEW state handles with its families output, answered as
+        # models that own them (the families output then leaves the answer)
+        by_key += ", 'state_names', {%s}, 'state_families', {%s}" % (
+            m_cellstr([o["name"] for o in states]), m_cellstr([o["state_family"] for o in states]))
+    handles = [o for o in f["outputs"] if "handle_family" in o]
+    if handles:
+        # lane forms-b round 2 ("handle_family" + "given_param"): a scalar I64 output that is a state handle, answered
+        # as a model (the caller's own object when it is the handle the caller gave as that param; 0: [])
+        by_key += ", 'handle_names', {%s}, 'handle_families', [%s], 'handle_given', {%s}" % (
+            m_cellstr([o["name"] for o in handles]), ", ".join("%d" % int(o["handle_family"]) for o in handles),
+            m_cellstr([o.get("given_param") or "" for o in handles]))
     parts = [a for a in f["arrays"] if a["part_of"]]
     if parts:
         # lane forms-b (parity-large-a W-b, "part_of"): a whole argument given as a record (a struct) is sent as these
@@ -854,6 +900,8 @@ def visible_outputs(f):
     "split_by") leaves the answer (lane forms-b: its output is the cut list)."""
     cut = {o["container_form"]["split_by"] for o in f["outputs"]
            if o["container_form"] and o["container_form"]["split_by"]}
+    # (round 2: a "state_family" output's families output leaves the answer too: the models carry their class)
+    cut |= {o["state_family"] for o in f["outputs"] if o.get("state_family")}
     return [o["name"] for o in f["outputs"] if o["name"] not in cut]
 
 

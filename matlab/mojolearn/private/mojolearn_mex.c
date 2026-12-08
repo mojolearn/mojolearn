@@ -869,7 +869,23 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
     const mwSize *d = mxGetDimensions(X);
     int64_t dt = ml_dtype_as_is(X);
     const void *data = mxGetData(X);
-    if (nd != 2 && nd != 3) ml_fail("X is a matrix (rows x features) or a rows x steps x features array");
+    if (nd == 4) {
+        /* ABI 15 (lane forms-b round 2, MOJOLEARN_INPUT_X4: a CNN's n x c x h x w images; +mojolearn/Model.m lets a
+         * rank-4 X reach only a method whose input mask has the X4 bit): n rows of c * h * w in C order, the one
+         * reorder of MATLAB's column-major array into that row-major form (a strided descriptor cannot express it) */
+        if (dt < 0) ml_fail("X of rank 4 is double, single, int32 or int64");
+        int64_t ext[4] = {(int64_t)d[0], (int64_t)d[1], (int64_t)d[2], (int64_t)d[3]};
+        int64_t n = ext[0] * ext[1] * ext[2] * ext[3];
+        size_t elem = mxGetElementSize(X);
+        unsigned char *rm = (unsigned char *)mxMalloc(n > 0 ? (size_t)n * elem : 1);
+        ml_reorder((const unsigned char *)data, rm, 4, ext, elem, 0);
+        x->data = n > 0 ? (const void *)rm : (const void *)&ml_no_rows;
+        x->rows = ext[0];
+        x->cols = ext[1] * ext[2] * ext[3];
+        x->dtype = dt;  /* row-major (no column-major flag) */
+        return;
+    }
+    if (nd != 2 && nd != 3) ml_fail("X is a matrix (rows x features), a rows x steps x features array or n x c x h x w images");
     if (nd == 3 || dt < 0) {
         /* rank 3, or a class the core reads through a descriptor: described as it is (lane adapters-cost) */
         const int64_t ext[3] = {(int64_t)d[0], (int64_t)d[1], nd == 3 ? (int64_t)d[2] : 1};

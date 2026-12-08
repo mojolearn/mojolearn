@@ -263,6 +263,45 @@ def test_container_forms():
     assert "%   Outputs, in this order: edges" in text
 
 
+def test_round2_method_keys():
+    # lane forms-b round 2 (wiring-core's method keys): x_rank4 / fit_keywords_of / exog_rows in the doc, exog_rows in
+    # method_info
+    pred = method("predict", x_rank4=True)
+    fitk = fit(fit_keywords_of="estimator")
+    fc = method("forecast", inputs=("exog",), exog_rows={"series_from": "fitted_series_"})
+    files = render(manifest([estimator(methods=[fitk, pred, fc])]))
+    schema = files[PKG + "+internal/ml_schema_Est.m"]
+    assert "'exog_series_from', 'fitted_series_'" in schema
+    assert schema.count("'exog_series_from'") == 1
+    assert "X may be an n x c x h x w array of images." in mt.method_doc(mt.plan.method_plan(pred))
+    assert "fit keywords of the estimator given as estimator" in mt.method_doc(mt.plan.method_plan(fitk))
+    assert "exog as Python takes it" in mt.method_doc(mt.plan.method_plan(fc))
+
+
+def test_round2_function_output_keys():
+    # lane forms-b round 2: bool_outputs, state_family (its families output leaves), handle_family + given_param,
+    # split_ends (true and "offsets")
+    f = {"path": "model_selection.cross_validate", "module": "model_selection", "name": "cross_validate",
+         "doc": "CV.", "signature": [{"name": "cv", "array": False, "keyword_only": False}],
+         "arrays": [], "params": [{"name": "cv", "value": "int|estimator|None"}],
+         "outputs": [{"name": "packed", "kind": "scalar", "text": "bool"},
+                     {"name": "estimator", "kind": "array", "state_family": "estimator_family"},
+                     {"name": "estimator_family", "kind": "array"},
+                     {"name": "splitter", "kind": "scalar", "handle_of": "SPLIT", "handle_family": 37,
+                      "given_param": "cv"},
+                     {"name": "indices_train", "kind": "array", "split_by": "indices_train_ends", "split_ends": True},
+                     {"name": "indices_train_ends", "kind": "array"},
+                     {"name": "members", "kind": "array", "split_by": "offsets", "split_ends": "offsets"},
+                     {"name": "offsets", "kind": "array"}]}
+    text = render(manifest([estimator()], functions=[f]))[PKG + "+model_selection/cross_validate.m"]
+    assert "'bool_outputs', {'packed'}" in text
+    assert "'state_names', {'estimator'}, 'state_families', {'estimator_family'}" in text
+    assert "'handle_names', {'splitter'}, 'handle_families', [37], 'handle_given', {'cv'}" in text
+    assert "'split_by', 'indices_train_ends', 'split_minus', 0, 'split_ends', 1)" in text
+    assert "'split_by', 'offsets', 'split_minus', 0, 'split_ends', 2)" in text
+    assert "'output_names', {'packed', 'estimator', 'splitter', 'indices_train', 'members'}" in text
+
+
 def test_named_value_param_documented():
     # lane forms-b (plan "named_value"): the gateway sends it by its "array" type; the doc says which forms
     p = {"name": "classes", "doc": "Classes.", "value": "array|None", "default": None, "keyword_only": True,
@@ -274,7 +313,7 @@ def test_named_value_param_documented():
 def test_runtime_names_cover_the_forms():
     # lane forms-b: Model.m's new helpers are names no generated method or property may take
     for name in ("apply_plain", "attribute_plain", "contain", "split_outputs", "fold_pairs", "is_fold_pairs",
-                 "datetimes", "typed_item", "typed_row", "cell_items"):
+                 "datetimes", "typed_item", "typed_row", "cell_items", "exog_rows", "series_of", "function_forms"):
         assert name in mt.RUNTIME_NAMES
 
 
