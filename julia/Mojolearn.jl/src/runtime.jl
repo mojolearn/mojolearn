@@ -2921,7 +2921,7 @@ end
 # The Julia array of an output of `rank` and `shape` (dtype code): rank <= 2 column-major (the core writes it so);
 # above 2, its row-major memory as an Array of the reversed extents, returned as a PermutedDimsArray view (no copy).
 const _IO_DTYPES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64, _DTYPE_U8, _DTYPE_U32, _DTYPE_I8, _DTYPE_C64,
-                    _DTYPE_C128)
+                    _DTYPE_C128, _DTYPE_F16)  # (adapters4, G5-2: float16 fields in their own dtype)
 
 # The Julia eltype of a function output / RESULT field of dtype `code` (the four reals, and lane W2-GEN's U8, U32, I8,
 # C64, C128; a DATETIME_NS field is its Int64 nanoseconds).
@@ -2932,6 +2932,9 @@ function _io_type(code::Integer)
     code == _DTYPE_C64 && return ComplexF32
     code == _DTYPE_C128 && return ComplexF64
     code == _DTYPE_DATETIME_NS && return Int64
+    # adapters4 (genfix4 G4-4 / genfix5 G5-1, G5-2): a float16 model's outputs, attributes and RESULT fields as Float16
+    # (before, _type answered UInt8 for it)
+    code == _DTYPE_F16 && return Float16
     return _type(code)
 end
 

@@ -161,6 +161,14 @@ def test_function_signature_forms():
     assert fp["dst_pairs"] == [("out", "score")] and fp["signature_params"] == ["out"]
 
 
+def test_output_dtype_from_block():
+    # adapters4 (genfix4 G4-4): an output in the model's own dtype (a typed language returns its dynamic array)
+    mp = plan.method_plan({"name": "predict", "op": "PREDICT", "inputs": [{"name": "X", "shape": "[n,d]"}],
+                           "output": {"form": "rows", "dtype": "F32", "shape": "[n,o]", "dtype_from_block": True}})
+    assert mp["output_dtype_from_block"] is True
+    assert plan.method_plan({"name": "p", "output": {"form": "rows"}})["output_dtype_from_block"] is False
+
+
 def test_held_by_is_no_argument():
     # adapters4 (genfix4 G4-2): GradScaler.step's params are the optimizer's held arrays, no argument of the caller's
     mp = plan.method_plan({"name": "step", "op": "PREDICT", "call": "admit", "python_positional": ["optimizer", "grads"],

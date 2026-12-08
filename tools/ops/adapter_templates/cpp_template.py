@@ -151,7 +151,9 @@ MODEL_MEMBERS = {
     "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output",
     # lane adapt2: the held arrays, the named-array delivery, the attribute answers
     "held", "held_", "held_block", "named_counts", "with_value", "param_attribute", "dict_attribute", "optional_attribute",
-    "call_admit", "call_sparse"}
+    "call_admit", "call_sparse",
+    # adapters4: another model's held arrays (G4-2), a rows output in the core's dtype (G4-4)
+    "held_of", "call_rows_any"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
@@ -1001,9 +1003,14 @@ def method_lines(e, cls, m, form, names):
         kextra = with_extra(knamed)
         first = ", ".join(p for p in [x_param, y_param] + kparams if p)
         lead = first + ", " if first else ""
-        out.append("    template <class T = %s>" % element_of(e, m))
-        out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
-        out.append("        return call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
+        if m["output_dtype_from_block"]:
+            # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
+            out.append("    AnyArray %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("        return call_rows_any(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
+        else:
+            out.append("    template <class T = %s>" % element_of(e, m))
+            out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("        return call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
         out.append("    }")
         if not kparams:
             # (the Output overload takes the keyword arguments' place: with them, `f(X, out)` would be ambiguous)

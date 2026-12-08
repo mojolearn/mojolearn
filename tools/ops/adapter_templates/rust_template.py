@@ -1163,6 +1163,9 @@ def method_rs(e, m, kind, detail, cell, names):
         elif kind == "rows":
             ret = "Labels" if detail == "labels" else "Matrix<%s>" % detail
             fn = "call_labels" if detail == "labels" else "call_rows"
+            if detail != "labels" and m["output_dtype_from_block"]:
+                # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
+                ret, fn = "NdArray", "call_rows_any"
             lines.append("    pub fn %s%s(%s, %s) -> Result<%s> {" % (ident, life, recv, ", ".join(sig), ret))
             lines.append("        self.inner.%s(%s.get()?, %s, %s)" % (fn, cell, x_expr, opt_expr))
         elif kind == "rows_y":

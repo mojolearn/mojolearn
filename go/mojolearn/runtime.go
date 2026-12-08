@@ -103,15 +103,21 @@ const (
 	Complex64  DType = C.MOJOLEARN_DTYPE_C64
 	Complex128 DType = C.MOJOLEARN_DTYPE_C128
 	DatetimeNS DType = C.MOJOLEARN_DTYPE_DATETIME_NS
+	// F16 (adapters4, genfix4 G4-4 / genfix5 G5-1, G5-2): a float16 model's outputs, attributes and RESULT fields
+	F16 DType = C.MOJOLEARN_DTYPE_F16
 )
 
 // BFloat16 is one bfloat16 element as its raw 16 bits (the high half of the float32 of the same value): Go has no
 // bfloat16 arithmetic, so a BF16 array is carried, never computed on, here.
 type BFloat16 uint16
 
+// Float16 is one IEEE half-precision element as its raw 16 bits (a float16 Sequential's predictions and parameters):
+// Go has no float16 arithmetic, so an F16 array is carried, never computed on, here.
+type Float16 uint16
+
 // Number is the element type of a Matrix or a Tensor.
 type Number interface {
-	float32 | float64 | int32 | int64 | uint8 | uint32 | int8 | complex64 | complex128 | BFloat16
+	float32 | float64 | int32 | int64 | uint8 | uint32 | int8 | complex64 | complex128 | BFloat16 | Float16
 }
 
 func dtypeOf[T Number]() DType {
@@ -135,6 +141,8 @@ func dtypeOf[T Number]() DType {
 		return Complex128
 	case BFloat16:
 		return BF16
+	case Float16:
+		return F16
 	default:
 		return Int64
 	}
@@ -511,6 +519,8 @@ func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 		a = NewMatrix[complex128](r, c)
 	case BF16:
 		a = NewMatrix[BFloat16](r, c)
+	case F16:
+		a = NewMatrix[Float16](r, c)
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
 			"mojolearn: an output of dtype %d has no Go matrix type in this runtime (a text is read as Labels; a "+
@@ -548,6 +558,8 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 		a = &Tensor[complex128]{Extents: extents, Data: make([]complex128, count)}
 	case BF16:
 		a = &Tensor[BFloat16]{Extents: extents, Data: make([]BFloat16, count)}
+	case F16:
+		a = &Tensor[Float16]{Extents: extents, Data: make([]Float16, count)}
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
 			"mojolearn: an output of dtype %d has no Go tensor type in this runtime (a text is read as Labels; a "+

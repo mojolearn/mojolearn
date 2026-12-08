@@ -844,6 +844,10 @@ def method_go(t, m, var, call_options, record=None):
             # lane wire-gen2 (C60 "same" / "csr"): a *CSR X is answered as a *CSR, a dense X as before
             rt = "Array"
             labels += " A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix."
+        if m["output_dtype_from_block"]:
+            # adapters4 (genfix4 G4-4): the output in the dtype the core answers (OUTPUTS: the model's own)
+            rt = "Array"
+            labels += " Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16])."
         per = "one row per row of X" if "x" in args else "one row per value of y"
         ylab = " y holds the labels to transform (numbers, or Labels)." if y is not None else ""
         lines.append("// %s returns the Python method %s's output%s, %s.%s%s%s" % (

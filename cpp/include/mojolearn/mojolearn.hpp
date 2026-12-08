@@ -390,6 +390,7 @@ struct Method {
 struct Extent {
     std::int64_t rows;
     std::int64_t cols;
+    std::int64_t dtype = -1;  // adapters4 (genfix4 G4-4): the presented dtype (the model's own for a float64 model)
 };
 
 // ---- locks (capi/mojolearn_core.h "THREADS") ----------------------------------------------------------------------
@@ -2873,6 +2874,20 @@ protected:
         return result;
     }
 
+    /// One operation's rows output IN THE DTYPE THE CORE ANSWERS (adapters4, genfix4 G4-4: the manifest's output
+    /// "dtype_from_block", a float64 or float16 Sequential's predict): an AnyArray of the presented rows, columns and
+    /// dtype, written by the core. Never a fixed float32.
+    AnyArray call_rows_any(const detail::Method &m, const Input &X, const Keywords &keywords, const Input &y = Input(),
+                           std::initializer_list<detail::Named> extra = {}) {
+        require();
+        const std::unique_lock<std::mutex> lock = serial();
+        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
+        const std::int64_t shape[2] = {size.rows, size.cols};
+        AnyArray result(size.dtype, 2, shape);
+        invoke(m, X, y, Input(), result.raw(), size.rows, size.cols, size.dtype, keywords, nullptr, extra);
+        return result;
+    }
+
     /// One operation's rows output into the caller's view (in place when it is X's own buffer), which must have the
     /// rows and columns the core answers for this call.
     void call_into(const detail::Method &m, const Input &X, const Output &dst, const Keywords &keywords,
@@ -3407,7 +3422,7 @@ private:
             throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
                         " output is text labels: read it with the method's text form (predict_text)");
         }
-        return detail::Extent{form[0], form[1]};
+        return detail::Extent{form[0], form[1], form[2]};
     }
 
     /// One mojolearn_member_call (no keywords, an X given) or mojolearn_member_call_named (keywords given, or a method

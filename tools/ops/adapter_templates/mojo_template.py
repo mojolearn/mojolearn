@@ -504,6 +504,10 @@ def _method_variant(m, weighted, labels, fit_params):
     x_view = 'f32_matrix(x, rows, cols, "X")'
     form = m["output_form"]
     elem, elem_dtype, zero = ELEMENTS.get(m["output_dtype"] or "", (None, None, None))
+    if m["output_dtype_from_block"] and m["output_dtype"] in ("F32", "F64", "F16") and form == "rows":
+        # adapters4 (genfix4 G4-4): the model's own dtype (F32, F64 or F16 by OUTPUTS): read as float64, which holds
+        # each exactly (Mojo's API lists have one element type: never a fixed float32)
+        elem, elem_dtype, zero = ELEMENTS["F64"]
     doc ='        """`%s`: %s -> %s."""' % (m["name"], ", ".join(
         i["name"] for i in m["inputs"] if weighted or i["name"] != "sample_weight"),
                                              "self" if form == "self" else (m["output_dtype"] + (

@@ -3096,6 +3096,18 @@ impl Estimator {
         Ok(Matrix { data, rows, cols })
     }
 
+    /// Rows of a call IN THE DTYPE THE CORE ANSWERS (adapters4, genfix4 G4-4: the manifest's output "dtype_from_block",
+    /// a float64 or float16 Sequential's predict): the presented form's rows, columns and dtype, one buffer of that
+    /// dtype the core writes (an F16 one as its bytes, [`NdArray::dtype`] says which). Never a fixed float32.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
+    pub(crate) fn call_rows_any(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<NdArray> {
+        let (rows, cols, dtype) = self.call_size(&info, &x)?;
+        let (data, p) = alloc_output(dtype, product(rows, cols)?)?;
+        let out = OutBuf { data: p, rows: rows as i64, cols: cols as i64, dtype };
+        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+        Ok(NdArray { shape: vec![rows, cols], data, dtype })
+    }
+
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn call_into<T: Element>(&self, info: MethodInfo, x: View<'_>, dst: MatrixViewMut<'_, T>, options: Option<&Options<'_>>) -> Result<()> {
         let (rows, cols, _) = self.call_size(&info, &x)?;

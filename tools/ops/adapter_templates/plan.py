@@ -707,6 +707,9 @@ def method_plan(m):
         "stated_positional": m.get("positional"),
         "output_shape": output.get("shape"),
         "output_dtype": output.get("dtype"),
+        # adapters4 (genfix4 G4-4): the output is in the model's own dtype (OUTPUTS answers F32, F64 or F16: a float64 or
+        # float16 Sequential's predict): a typed language returns its dynamic array, never a fixed F32
+        "output_dtype_from_block": bool(output.get("dtype_from_block")),
         "output_positions": bool(output.get("positions")),
         "form_outputs": form_outputs,
         "rich": bool(m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
