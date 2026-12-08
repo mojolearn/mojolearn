@@ -294,6 +294,21 @@ def test_g17_w2_cnn_weights_shapes():
     assert "shapes_from=%r" in template
 
 
+# ---- verify-forms hand-over: Julia / R conformance expects positions outputs 1-based
+
+
+def test_positions_outputs_expected_with_the_index_base():
+    from adapter_templates import plan, julia_template
+    plans = {"functions": [{"name": "f", "position_outputs": ["members"]}]}
+    marks = plan.position_outputs_by_function(plans)
+    assert plan.expected_values([0, 2, 5], "members", marks["f"], 1) == [1, 3, 6]
+    assert plan.expected_values([0, 2], "other", marks["f"], 1) == [0, 2]
+    assert plan.expected_values([0, 2], "members", marks["f"], 0) == [0, 2]
+    case = {"expect": [{"name": "members", "values": [0, 1]}], "values": [], "arrays": []}
+    text = julia_template.function_case_jl(case, marks["f"])
+    assert "Float64[1" in text and "2" in text
+
+
 # ---- G12 W7: UserModel param_names name the samples
 
 

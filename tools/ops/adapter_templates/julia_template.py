@@ -1534,11 +1534,13 @@ def function_case_arrays(arrays):
                                            "Any[%s]" % ", ".join(items[k])) for k in order)
 
 
-def function_case_jl(c):
+def function_case_jl(c, positions=frozenset()):
     # lane W2-GEN (feature 15): an exact TEXT expectation ("text"), the expected dtype name ("dtype": C64 values are
-    # (re, im) parts) and the expected shape ride beside the values
+    # (re, im) parts) and the expected shape ride beside the values. Lane wiring-rows (verify-forms hand-over): an
+    # output the manifest marks positions is expected 1-based (Julia sends base 1; the core adds it)
     expect = ", ".join("(name = %s, values = Float64[%s], tolerance = %s%s%s%s)" % (
-        jl_string(x["name"]), ", ".join(case_number(v, False) for v in x.get("values") or []),
+        jl_string(x["name"]), ", ".join(case_number(v, False) for v in plan.expected_values(
+            x.get("values") or [], x["name"], positions, 1)),
         jl_float(float(x.get("tolerance", 0))),
         ", text = %s" % jl_string(x["text"]) if isinstance(x.get("text"), str) else "",
         ", dtype = %s" % jl_string(x["dtype"]) if isinstance(x.get("dtype"), str) else "",
@@ -1551,7 +1553,7 @@ def function_case_jl(c):
                 jl_string(c["refusal"]) if c.get("refusal") else "nothing"))
 
 
-def function_cases_jl(function_conformance):
+def function_cases_jl(function_conformance, positions_of=None):
     """The functions' conformance (capi/tests/function_conformance.json, handed over by gen_adapters.py) as Julia data:
     each function's cases INLINE (values, arrays as data, expectations, refusal), the schema's refusal and the
     unknown keyword; test/runtests.jl replays every case. A case this template cannot express is listed with its
@@ -1569,7 +1571,7 @@ def function_cases_jl(function_conformance):
             # line above FUNCTION_CASES); the function's other cases still replay
             for n, c in enumerate(f.get("cases", [])):
                 try:
-                    cases.append(function_case_jl(c))
+                    cases.append(function_case_jl(c, (positions_of or {}).get(f["function"], frozenset())))
                 except (Refused, ValueError, TypeError, KeyError) as why:
                     left.append("# LEFT: %s: case %d (%s): %s" % (f["function"], n, c.get("source") or "",
                                                                  " ".join(str(why).split())))
@@ -1675,7 +1677,7 @@ def conformance_jl(conformance, plans, function_conformance=None):
               if p.get("reading") in ("estimator", "estimator_list")]
     out.append("const NESTED_PARAMS = Tuple{String,String}[%s]" % ", ".join(
         "(%s, %s)" % (jl_string(a), jl_string(b)) for a, b in nested))
-    function_cases, function_left = function_cases_jl(function_conformance)
+    function_cases, function_left = function_cases_jl(function_conformance, plan.position_outputs_by_function(plans))
     out += ["", "# the functions' conformance, cases inline (capi/tests/function_conformance.json)"]
     out += function_left
     out += ["const FUNCTION_CASES = %s" % function_cases]

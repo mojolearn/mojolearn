@@ -1999,6 +1999,7 @@ def function_conformance_r(function_conformance, plans):
     schema_hash = plans["words"]["schema_hash"]
     doc = function_conformance or {"schema_hash": schema_hash, "functions": []}
     offered = {f["path"]: f for f in r_functions(plans)[0]}
+    positions_by_fn = plan.position_outputs_by_function(plans)
     rows, left_lines = [], []
     for fc in doc.get("functions", []):
         path = fc["function"]
@@ -2018,6 +2019,9 @@ def function_conformance_r(function_conformance, plans):
                 refusal = "list(param = %s, value = %s, text = %s)" % (json.dumps(r["param"]), shown,
                                                                        json.dumps(r["text"]))
         cases = []
+        # lane wiring-rows (verify-forms hand-over): an output the manifest marks positions is expected 1-based (R sends
+        # base 1; the core adds it, capi `_function_add_base`)
+        positions = positions_by_fn.get(path, frozenset())
         for c in fc.get("cases", []):
             why = case_skip_reason(c)
             values = "" if why else ", ".join("%s = %s" % (json.dumps(v["key"]), case_value_r(v))
@@ -2029,7 +2033,9 @@ def function_conformance_r(function_conformance, plans):
             # values are (re, im) parts) ride beside the values; a name may hold '.' (a field "<list>.<name>")
             expect = "" if why else ", ".join("list(name = %s, values = %s, tolerance = %s%s%s%s)" % (
                 json.dumps(x["name"]),
-                ("c(%s)" % ", ".join(r_double(v) for v in x.get("values") or [])) if x.get("values") else "double(0)",
+                ("c(%s)" % ", ".join(r_double(v) for v in plan.expected_values(x.get("values") or [], x["name"],
+                                                                                positions, 1)))
+                if x.get("values") else "double(0)",
                 r_double(x.get("tolerance", 0)),
                 ", text = %s" % json.dumps(x["text"], ensure_ascii=False) if x.get("text") is not None else "",
                 ", dtype = %s" % json.dumps(x["dtype"]) if x.get("dtype") else "",

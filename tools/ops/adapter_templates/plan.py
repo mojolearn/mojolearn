@@ -430,6 +430,21 @@ CONTAINERS = ("tuple", "list", "dict", "csr",
 LANGUAGE_CONTAINERS = ("tuple", "list", "dict", "csr")
 
 
+def position_outputs_by_function(plans):
+    """Lane wiring-rows (verify-forms hand-over): {function name: the output names the manifest marks positions}. A
+    1-based language's generated conformance test expects such an output's conformance values plus its index base
+    (the core adds it: capi `_function_add_base`); a 0-based language's values stay as stated."""
+    return {f.get("name", ""): set(f.get("position_outputs") or []) for f in plans.get("functions") or []}
+
+
+def expected_values(values, name, positions, base):
+    """A conformance expectation's values as a language of index base `base` reads them: `base` added to each value of
+    an output marked positions (`positions`: the function's set), else as stated. Layout of the test only."""
+    if base and name in positions:
+        return [v + base if isinstance(v, (int, float)) and not isinstance(v, bool) else v for v in values]
+    return list(values)
+
+
 def container_of(x):
     """The container of an attribute or output plan (lane parity-wiring), or None: {"container": "tuple" | "list" |
     "dict", "item_types": [Python type names] (empty: as read), "rows": one container per row, "keys_from": the
