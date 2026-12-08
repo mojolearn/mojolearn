@@ -1323,6 +1323,18 @@ def method_lines(e, m):
             takes_y = True
         else:
             x_arg = "_x_items(%s, %r)" % (x_arg, m["x_dtype"])
+    vector_row = bool(m.get("x_vector_row")) and x_arg != "None"
+    vector_column = bool(m.get("x_vector_column")) and x_arg != "None"
+    if vector_row:
+        # lane wiring-core (parity-main G10 W3, the manifest's "x_vector_row"): a rank-1 X of d values is ONE row (1, d)
+        # (a view), and the call's one answer is then Python's scalar (the copulas' logpdf / pdf / cdf)
+        pre.append("        _vec = _is_vector(%s)" % x_arg)
+        x_arg = "_row_of(%s)" % x_arg
+    elif vector_column:
+        # lane wiring-core (parity-main G11 W1, "x_vector_column"): a rank-1 X (or a Python number) of an "[n,1]" method
+        # is n x 1 (a view), the answer back in X's rank (Cholesky.solve's B, KaplanMeierFitter's times)
+        pre.append("        _xrank = _rank_of(%s)" % x_arg)
+        x_arg = "_column_of(%s)" % x_arg
     # lack-a W2 / ABI 14 (lane wire5-gen, core-params row 26): the CORE chooses the method a call with these flags runs
     # (mojolearn_estimator_method_for: two flags, or a flag whose method is not served, refused in its words); the
     # chosen method's outputs are answered in Python's order (layout). (Deleted: the exclusive check and the refusal.)
@@ -1379,6 +1391,10 @@ def method_lines(e, m):
     if len(m.get("outputs", [])) == 1 and outs_c:
         cf = outs_c[0]["container_form"]
         call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
+    if vector_row:
+        call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
+    elif vector_column:
+        call = "_in_rank(%s, _xrank)" % call  # (lane wiring-core, G11 W1: 1-D in, 1-D out; a scalar in, a scalar out)
     r3 = m.get("python_rank3") if isinstance(m.get("python_rank3"), dict) else None
     if r3:
         # lane wiring-core (parity-main G17 W4 / G19 W4): the rows x (t * o) answer as Python's (rows, t, o) array, t the
@@ -2216,7 +2232,8 @@ def estimators_py(plans):
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
-            "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows)", "",
+            "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
+            "                       _scalar_if, _rank_of, _column_of, _in_rank)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

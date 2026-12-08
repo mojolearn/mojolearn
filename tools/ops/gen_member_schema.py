@@ -726,7 +726,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wiring-core (parity-main G02 W3; manifest only): the exog input laid out by origin/main's
                # `_exog_array` rules into the C form's rows, the series count from "y" or a fitted attribute's rows
                # ({"series_from": "y" | <attribute>})
-               "exog_rows"}
+               "exog_rows",
+               # lane wiring-core (manifest only, layout): a rank-1 X is ONE row (1, d) and the one answer a Python
+               # scalar (G10 W3 copulas); a rank-1 X (or a number) is n x 1 and the answer comes back in X's rank (G11 W1
+               # Cholesky.solve, KaplanMeierFitter)
+               "x_vector_row", "x_vector_column"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -2871,6 +2875,11 @@ def check_wave1_method(e, m, w):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
+    for key in ("x_vector_row", "x_vector_column"):
+        if key in m and (m[key] is not True or not any(isinstance(s, str) and s.startswith("X:")
+                                                         for s in m.get("inputs", []))
+                         or ("x_vector_row" in m and "x_vector_column" in m)):
+            problem(w, "%s takes true, on a method taking X (not both forms)" % key)
     if "exog_rows" in m:
         er = m["exog_rows"]
         ins = [s.split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
@@ -5753,7 +5762,7 @@ def manifest_method(m):
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
                 # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
-                "python_rank3", "fit_keywords_of", "exog_rows"):
+                "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):

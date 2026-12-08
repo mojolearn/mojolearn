@@ -106,22 +106,22 @@
             "kind_texts": ["ValueError: KaplanMeierFitter: weights must be one-dimensional", "ValueError: KaplanMeierFitter: weights must be one-dimensional", "ValueError: KaplanMeierFitter: weights must be one-dimensional", "TypeError: mojolearn core C API: KaplanMeierFitter weights is a list of positive numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: KaplanMeierFitter weights is a list of positive numbers, got {repr}"],
             "stage": "fit", "value": "array|None", "doc": "Positive weight of each subject."}
          ]},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["interpolate"],
+        {"name": "predict", "op": "PREDICT", "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["interpolate"],
          "params": [{"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Survival probability at each time (X holds the times, one column)."}]},
-        {"name": "survival_function_at_times", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
+        {"name": "survival_function_at_times", "op": "PREDICT", "query": 1, "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
          "params": [
            {"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "lifelines' name of its returned Series: no effect on the returned array."},
            {"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Survival probability at each time (1 before the first time of the estimate)."}]},
-        {"name": "cumulative_density_at_times", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
+        {"name": "cumulative_density_at_times", "op": "PREDICT", "query": 2, "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
          "params": [
            {"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "No effect on the returned array."},
            {"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "cumulative_density", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "One minus the survival probability at each time."}]},
-        {"name": "percentile", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,1]"], "input_names": {"X": "p"},
+        {"name": "percentile", "op": "PREDICT", "query": 3, "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "p"},
          "outputs": [{"name": "time", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Time at which the survival function first falls to each probability p (X, in [0, 1]) or below; inf where never."}]},
-        {"name": "at_risk_counts", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"},
+        {"name": "at_risk_counts", "op": "PREDICT", "query": 4, "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"},
          "outputs": [{"name": "counts", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,3]", "doc": "Per time: subjects at risk just after it, censored and observed up to it (n_times x 3, weighted)."}]}
       ],
       "attributes": [

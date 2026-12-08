@@ -2044,6 +2044,54 @@ def _arg_form(v, form, text=None):
     raise ValueError("mojolearn_capi: no argument form %r" % (form,))
 
 
+def _is_vector(X):
+    """Lane wiring-core (parity-main G10 W3): whether X is given as one vector (rank 1). Shape only."""
+    shape = getattr(X, "shape", None)
+    if shape is None and _np is not None and X is not None and not isinstance(X, (str, bytes)):
+        shape = _np.shape(X)
+    return shape is not None and len(shape) == 1
+
+
+def _row_of(X):
+    """A rank-1 X of d values as ONE row (1, d) (a view); any other X as given (lane wiring-core, G10 W3)."""
+    if _is_vector(X) and _np is not None:
+        return _np.asarray(X).reshape(1, -1)
+    return X
+
+
+def _scalar_if(value, vector):
+    """The call's one answer as Python's scalar when X was one vector (lane wiring-core, G10 W3); else as read."""
+    if vector and value is not None and hasattr(value, "reshape") and value.size == 1:
+        return value.reshape(-1)[0].item()
+    return value
+
+
+def _rank_of(X):
+    """X's rank as given: 0 a Python / numpy number, else its shape's length (lane wiring-core, G11 W1). Shape only."""
+    if isinstance(X, (int, float)) and not isinstance(X, bool):
+        return 0
+    shape = getattr(X, "shape", None)
+    if shape is None and _np is not None and X is not None:
+        shape = _np.shape(X)
+    return 2 if shape is None else len(shape)
+
+
+def _column_of(X):
+    """A number or a rank-1 X as n x 1 (a view); any other X as given (lane wiring-core, G11 W1)."""
+    r = _rank_of(X)
+    if r <= 1 and _np is not None and X is not None:
+        return _np.asarray(X, dtype=_np.float64 if r == 0 else None).reshape(-1, 1)
+    return X
+
+
+def _in_rank(value, rank):
+    """The answer back in X's rank: 1-D for a 1-D X, a Python scalar for a number (lane wiring-core, G11 W1)."""
+    if value is None or not hasattr(value, "reshape") or rank >= 2:
+        return value
+    flat = value.reshape(-1)
+    return flat[0].item() if rank == 0 and flat.size == 1 else flat
+
+
 def _series_of(v):
     """Lane wiring-core (parity-main G02 W3): the series count of a forecaster's y as given (a 1-D y one series) or of
     a fitted per-series attribute (its rows). Shape only."""
