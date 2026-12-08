@@ -1,0 +1,12 @@
+diff --git a/core/parallel_classical_fn_entry.mojo b/core/parallel_classical_fn_entry.mojo
+--- a/core/parallel_classical_fn_entry.mojo
++++ b/core/parallel_classical_fn_entry.mojo
+@@ -310,7 +310,7 @@
+     one series (Python's `_series_major`)."""
+     if q[_I_YRANK] == 2:
+         return MemberMatrix(a[_A_Y], q[_I_NY], q[_I_T], q[_I_YDTYPE])
+-    return MemberMatrix(a[_A_Y], 1, q[_I_NY], q[_I_YDTYPE])
++    return MemberMatrix(a[_A_Y], 1, q[_I_NY] - 1, q[_I_YDTYPE])  # SABOTAGE coverage-c-arima-series-short (lane coverage, 2026-12-08): fit_arima's one series read one observation short (every column)
+ 
+ 
+ def _w(a: _IP, q: _IP) -> MemberMatrix:

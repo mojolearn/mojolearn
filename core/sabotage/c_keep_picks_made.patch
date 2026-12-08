@@ -1,0 +1,12 @@
+diff --git a/core/core_verify.mojo b/core/core_verify.mojo
+--- a/core/core_verify.mojo
++++ b/core/core_verify.mojo
+@@ -955,7 +955,7 @@
+             if k < 0 or k >= len(done.made):
+                 raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " made "
+                     + String(len(done.made)) + " states, not a state " + String(k))
+-            outs.append(-done.made[k])
++            outs.append(-done.made[k - 1 if k > 0 else 0])  # SABOTAGE coverage-c-keep-picks-made (lane coverage, 2026-12-08): a kept made:<k> pick takes the state before it (the verify-graph control-checkpoint and restored lanes; every column)
+         elif picks[p].startswith("field:"):
+             var name = String(picks[p][byte=6:])
+             var word = 0
