@@ -147,10 +147,17 @@ func caseY(info *estimatorInfo, fx conformanceFixture) Array {
 	if info.fit == nil || !info.fit.takesY {
 		return nil
 	}
-	if info.fit.yLabels {
+	if labelsFit(info) {
 		return Vector(fx.yCodes)
 	}
 	return Vector(fx.y)
+}
+
+// labelsFit: the estimator's fit takes class labels, as the core's schema says (coreMethod; the runtime routes y as
+// given, so the generated data no longer carries it)
+func labelsFit(info *estimatorInfo) bool {
+	md, err := coreMethod(info.name, info.fit.name)
+	return err == nil && md.yLabels
 }
 
 // caseXY is the X and y of a case's fit, as capi/tests/capi_smoke.c `case_fit_of` makes them: the fixture's X and
@@ -161,7 +168,7 @@ func caseXY(info *estimatorInfo, fx conformanceFixture, c conformanceCase) (Arra
 	x, y := Array(fx.X()), caseY(info, fx)
 	if info.fit != nil && info.fit.noX {
 		x = nil
-		if info.fit.takesY && !info.fit.yLabels {
+		if info.fit.takesY && !labelsFit(info) {
 			y = &Matrix[float64]{Rows: 1, Cols: fx.rows, Data: fx.y}
 		}
 	}
@@ -198,8 +205,9 @@ func caseFit(m *Model, info *estimatorInfo, c conformanceCase, x, y Array, extra
 	md := info.fit
 	if c.fitForm == "y_column" || c.fitForm == "y_pairs" {
 		// these forms pass y as values, never as labels (case_fit_of sets classes 0)
+		// (ABI 14: y goes as given, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by the method's schema)
 		md = &methodInfo{name: md.name, op: md.op, fitOutput: md.fitOutput, query: md.query, takesY: md.takesY,
-			outDType: md.outDType, outDefault: md.outDefault, outVector: md.outVector, noX: md.noX}
+			noX: md.noX}
 	}
 	if md.result {
 		// a fit whose outputs are a RESULT (call_named op FIT): the generated method's own path
@@ -735,11 +743,10 @@ func TestGeneratedMethodsMatchTheCore(t *testing.T) {
 				t.Errorf("%s.%s: %v", e.name, md.name, err)
 				continue
 			}
-			if got.op != md.op || got.fitOutput != md.fitOutput || got.query != md.query || got.takesY != md.takesY ||
-				got.yLabels != md.yLabels {
-				t.Errorf("%s.%s: generated op %d fit_output %d query %d y %v labels %v; the core answers op %d "+
-					"fit_output %d query %d y %v labels %v", e.name, md.name, md.op, md.fitOutput, md.query, md.takesY,
-					md.yLabels, got.op, got.fitOutput, got.query, got.takesY, got.yLabels)
+			if got.op != md.op || got.fitOutput != md.fitOutput || got.query != md.query || got.takesY != md.takesY {
+				t.Errorf("%s.%s: generated op %d fit_output %d query %d y %v; the core answers op %d fit_output %d "+
+					"query %d y %v", e.name, md.name, md.op, md.fitOutput, md.query, md.takesY, got.op, got.fitOutput,
+					got.query, got.takesY)
 			}
 		}
 	}
