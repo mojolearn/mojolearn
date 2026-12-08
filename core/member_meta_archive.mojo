@@ -131,6 +131,7 @@ from core.archive_member_entry import (
 # lane core-state (rows 15, 19, 21): the state blob, the clone of every state made by name, the class-checked load
 from core.archive_member_entry import archive_model_save
 from core.member_host_door import member_host_clone
+from core.member_host_door import member_host_new_named  # lane parity-large-c (G17): `meta_fitted_meta_clone`
 from core.member_host_params import member_host_class
 from core.member_schema_table import SCHEMA_HASH
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -454,6 +455,56 @@ def meta_clone(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises 
     var made = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
     _ = bytes  # read in place by the load: alive past it
     return made^
+
+
+def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
+                           labels: List[MemberLabels], fitted_shape: List[Int]) raises -> Int:
+    """A FITTED META state handed out as a NEW C state (lane parity-large-c, G17: best_estimator_ of a search over a
+    meta-estimator base; owed in core/meta_admit_result.mojo `meta_fitted_clone`'s refusal). MODELS: `meta_clone`
+    above (the settings hand-over: `meta_settings_save`, then `meta_archive_load`) and core/meta_admit_result.mojo
+    `meta_fitted_clone` (made by name, its labels kept, minted; on a refusal freed). The META class `index` is made by
+    name with the best candidate's `keys` / `values` (its nested estimators' settings as given), its record marked
+    fitted with the search fit's `fitted_shape` and `labels`, then THE MODEL FILE'S ONE WALK carries the refitted
+    META state `src_state` (on `src`) under that record: `meta_archive_save` writes the record's settings and the
+    walk of every nested fitted state, `meta_archive_load` makes the class again by name from those settings and
+    imports the walk (the bodies mojolearn_model_save / _load run). The made-by-name construction is freed; the
+    loaded state is minted and its handle returned: the CALLER OWNS it (free it with mojolearn_member_free). Once
+    per read; one save and one load of the fitted state, nothing else."""
+    var made = member_host_new_named(index, keys, values)
+    var handle = 0
+    try:
+        if len(labels) > 0:
+            made.record.keep_labels(labels[0].copy())
+        made.record.fitted_shape = fitted_shape.copy()
+        made.record.fitted = True
+        var bytes = meta_archive_save(src, made.record, src_state)
+        var loaded = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
+        _ = len(bytes)  # read in place by the load: alive past it
+        var kept = MemberSchemaRecord()
+        swap(kept, loaded.record)
+        try:
+            handle = member_state_mint(loaded.plan.copy(), loaded.state, kept^)
+        except error:
+            var lost = MemberCall(loaded.plan.route, loaded.state)
+            try:
+                _ = member_call(loaded.plan.member, MEMBER_OP_FREE, lost)
+            except:
+                pass  # best effort: the first refusal is raised
+            meta_admit_release(loaded.plan)
+            raise error^
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the first refusal is raised
+        meta_admit_release(made.plan)
+        raise error^
+    # the made-by-name construction gave its settings only: freed (its member state, then its plan store entry)
+    var done = MemberCall(made.plan.route, made.state)
+    _ = member_call(made.plan.member, MEMBER_OP_FREE, done)
+    meta_admit_release(made.plan)
+    return handle
 
 
 def _handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
