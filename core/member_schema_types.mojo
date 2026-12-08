@@ -1487,6 +1487,11 @@ struct SchemaAttribute(Copyable, Movable):
     # lane wiring-core (no adapter shifts an index): the read holds 0-based positions; the C library adds the state's
     # index base (MemberStateEntry.index_base) where it writes the caller's dst
     var positions: Bool
+    # lane leftovers-b (parity-main G07 W2, moved from the Python adapter's `_SpellingOf` into the core): a text-codes
+    # attribute that answers the named parameter AS GIVEN when the two are one word up to case (RadiusNeighbors*
+    # effective_metric_ 'L2' for metric='L2', origin/main bindings/radius_estimators_door.mojo `_effective_metric`);
+    # "" none. GEN: "spelling_of"
+    var spelling_of: String
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1527,6 +1532,7 @@ struct SchemaAttribute(Copyable, Movable):
         self.when2_in = List[Int]()
         self.shape_block = -1
         self.positions = False
+        self.spelling_of = String("")
 
 
 #: SchemaAttribute.present_bits (lane parity-wiring; tools/ops/gen_member_schema.py ATTRIBUTE_KEYS of the same names)

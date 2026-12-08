@@ -3203,24 +3203,8 @@ def _split_cols(rows, parts):
     return out
 
 
-class _SpellingOf:
-    """Lane wiring-core (parity-main G07 W2, the manifest's "spelling_of"): a text attribute the core answers in its
-    folded spelling (effective_metric_ 'l2') read as the named parameter AS GIVEN ('L2') when the two are the same
-    word; any other answer (a substitution: 'manhattan') as read. A comparison, nothing computed."""
-
-    def __init__(self, inner, param):
-        self.inner = inner
-        self.param = param
-        self.__doc__ = getattr(inner, "__doc__", None)
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        value = self.inner.__get__(obj, cls)
-        given = obj.get_params(deep=False).get(self.param) if hasattr(obj, "get_params") else None
-        if isinstance(given, str) and isinstance(value, str) and given.lower() == value.lower():
-            return given
-        return value
+# (Deleted, lane leftovers-b: `_SpellingOf`, the "spelling_of" attribute wrapper; the core answers the parameter as
+# given: core/member_schema_run.mojo `_given_spelling`, every language alike.)
 
 
 def _contain_more(value, container, item_types, item_keys, keys):

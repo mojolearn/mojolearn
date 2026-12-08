@@ -2208,10 +2208,8 @@ def class_lines(e):
                 # lane wiring-core (parity-main G16 W5): a RESULT's flat field cut by its lengths field into a list
                 head, expr = out[-1].split(" = ", 1)
                 out[-1] = "%s = _SplitFields(%s, %r, %r)" % (head, expr, a["split_fields"][0], a["split_fields"][1])
-            if a.get("spelling_of"):
-                # lane wiring-core (parity-main G07 W2): the parameter as given when it is the same word as the read
-                head, expr = out[-1].split(" = ", 1)
-                out[-1] = "%s = _SpellingOf(%s, %r)" % (head, expr, a["spelling_of"])
+            # (Deleted, lane leftovers-b: the "spelling_of" wrapper `_SpellingOf`; the core answers the parameter as
+            # given, SchemaAttribute.spelling_of, core/member_schema_run.mojo `_given_spelling`)
             if a.get("live"):
                 # parity-nn W-NN9 (lane parity): named like a parameter: the core's live value, wrapped as a data
                 # descriptor so it wins over the construction value the instance dict keeps for get_params
@@ -2333,7 +2331,7 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)", "",
+            "                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
