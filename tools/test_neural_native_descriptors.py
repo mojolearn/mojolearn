@@ -14,25 +14,8 @@ def test_native_dependencies_resolve_and_include_shared_numerical_owners():
     assert not failures, failures
 
 
-def test_connection_and_hot_execution_remain_separate():
-    provider = read('bindings/neural_descriptor_pyapi_door.mojo')
-    connect = provider.split('def neural_descriptor_connect(')[1].split('def neural_descriptor_cached')[0]
-    assert 'PyCapsule_IsValid' in connect and 'PyCapsule_GetPointer' in connect
-    assert 'NeuralDescriptorProvider(module, capsule, factory, name^, table[0], operation_count)' in connect
-    execute = provider.split('def neural_descriptor_execute(')[1].split('def neural_descriptor_info')[0]
-    assert 'with GILReleased(Python())' in execute and '_ = provider' in execute
-    assert 'py_call' not in execute and 'getattr' not in execute and 'getenv' not in execute
-    assert 'neural_descriptor_cached' not in read('bindings/samba_inference_native_door.mojo')
-    assert 'neural_descriptor_cached' in read('bindings/causal_lm_construct_door.mojo')
-
-
-def test_both_doors_share_numerical_functions_and_original_float_casts():
-    # The Mamba-3 forward/decode-step Python entries (state ops 4 and 5) were deleted by 4d934316ef.
-    for file, fn, ops in [('bindings/_mojolearn_training.mojo', 'native_primitive_operation', range(6)),
-                          ('bindings/_mojolearn_mamba.mojo', 'mamba_state_operation', range(4))]:
-        body = read(file)
-        for op in ops:
-            assert f'{fn}({op},' in body
+def test_native_dispatch_keeps_numerical_functions_and_original_float_casts():
+    # (The checks of the old package's descriptor door and its bindings went with them.)
     native = read('training/native_primitive_dispatch.mojo')
     for family in ('embedding', 'rms_norm', 'linear'):
         for direction in ('forward', 'backward'):
@@ -58,10 +41,9 @@ def test_native_descriptors_are_checked_named_private_operations():
         assert f'if op < 0 or op >= {count}:' in body
         assert 'if result == 0:' in body
         assert 'native_descriptor_report(problem, context, sink)' in body
-    for file in ('bindings/neural_descriptor_pyapi_door.mojo', 'core/native_descriptor_call.mojo'):
-        body = read(file)
-        for forbidden in ('PyCFunction_GetFunction', 'PyObject_Vectorcall', 'PyObject_Call'):
-            assert forbidden not in body
+    body = read('core/native_descriptor_call.mojo')
+    for forbidden in ('PyCFunction_GetFunction', 'PyObject_Vectorcall', 'PyObject_Call'):
+        assert forbidden not in body
 
 
 def test_coverage_lists_actual_twenty_nine_plan_rows_and_pending_runtime():
