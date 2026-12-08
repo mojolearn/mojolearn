@@ -3129,14 +3129,14 @@ def _tensor_bases(e: SchemaEstimator) -> List[String]:
     return bases^
 
 
-def _has_call_form(method: SchemaMethod, tensor_bases: List[String]) -> Bool:
+def _has_call_form(method: SchemaMethod, tensor_bases: List[String], tree_params: Bool) -> Bool:
     """The method has a call form the C library decides before the member call (interface version 14; capi
     `_call_named_body`): a settings param (core-state row 31), block keywords or an input alias (core-params rows 26,
-    27), a param that lifts param groups (row 12), or a `<name>_tensor` sibling (core-admission row 14). Once per
-    method per construction."""
+    27), a param that lifts param groups (row 12: its params scanned only for an estimator whose `tree_params` the
+    generator left True), or a `<name>_tensor` sibling (core-admission row 14). Once per method per construction."""
     if method.settings_param >= 0 or len(method.block_items) > 0 or len(method.alias_names) > 0:
         return True
-    for j in range(len(method.params)):  # small-loop(the method's parameters)
+    for j in range(len(method.params) if tree_params else 0):  # small-loop(the method's parameters)
         if method.params[j].dict_lift.byte_length() > 0:
             return True
     if method.op == MEMBER_OP_FIT:
@@ -3286,7 +3286,7 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
         if method.has_state_output():
             record.state_ops.append(method.op)
             record.state_queries.append(q)
-        if _has_call_form(method, tensor_bases):
+        if _has_call_form(method, tensor_bases, e.tree_params):
             # interface version 14 (lane wire5-core): a method whose call the C library shapes first (a settings param,
             # block keywords, lifted param groups, an input alias, a session-tensor sibling); one length test per call
             # for every other state

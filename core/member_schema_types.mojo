@@ -1480,11 +1480,12 @@ struct SchemaEstimator(Movable):
     # leftovers3 (audit-wire): some param is "keep": false (SchemaParam.keep_value False), the generator's precomputed
     # answer; True (the scan runs) until the generator writes False for an estimator with none
     var drops_values: Bool
-    # lane wire5-core (CARE for lane core-params, interface version 14; WIRE_MOVE_CONTRACT.md A4): some param takes a
-    # STRUCTURED value the core rewrites before the reader (SchemaParam.json_text, .dict_lift, or a param_grid reading:
-    # a TREE grid). The generator's precomputed answer, as drops_values: True (the pass runs) until the generator writes
-    # `eN.tree_params = False` for an estimator (or a function's params) with none, so a plain construction, set_params
-    # or function call pays one Bool test and no pass over its params
+    # lane wire5-core (CARE for lane core-params, interface version 14; WIRE_MOVE_CONTRACT.md A4): some param of the
+    # estimator OR OF ONE OF ITS METHODS takes a STRUCTURED value the core rewrites before the reader
+    # (SchemaParam.json_text, .dict_lift, or a param_grid reading: a TREE grid). The generator's precomputed answer, as
+    # drops_values: True (the passes run) until the generator writes `eN.tree_params = False` for an estimator with none,
+    # so a plain construction or set_params pays one Bool test and no pass over its params (a function's params: set
+    # once per plan by core/function_call.mojo `function_plan_make`, no generator line)
     var tree_params: Bool
     # docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER)
     var role: Int              # C23: SCHEMA_ESTIMATOR_*

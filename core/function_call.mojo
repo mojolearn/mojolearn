@@ -157,6 +157,8 @@ comptime FUNCTION_DTYPE_C128 = 4096
 comptime FUNCTION_DTYPE_F16 = 8192
 #: TEXT labels' dtype word (core/member_labels.mojo MEMBER_LABELS_TEXT, capi MOJOLEARN_DTYPE_TEXT): decision (c)
 comptime _FUNCTION_DTYPE_TEXT = 5
+#: interface version 14: core/admission_array.mojo ADMIT_DTYPE_BOOL (a one-byte boolean element, capi MOJOLEARN_DTYPE_BOOL)
+comptime _FUNCTION_DTYPE_BOOL = 16
 #: The sparse layout bit of a dtype word (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE: the view's data is ONE
 #: mojolearn_sparse descriptor), restated so this file imports no member admission
 comptime _FUNCTION_LAYOUT_SPARSE = 1024
@@ -1475,6 +1477,11 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
             var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
             raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base))
                 .replace("{dtype_name}", _dtype_name(base)))
+        return (v.data, base)
+    if base == _FUNCTION_DTYPE_BOOL and spec.list and spec.any_rank and (spec.dtypes & FUNCTION_DTYPE_U8) != 0:
+        # interface version 14 (lane core-admission W-ADM3 / W-ADM4): a BOOL item (one byte each, MOJOLEARN_DTYPE_BOOL)
+        # of an any-rank array list that takes bytes (the digest's items: core/runtime_digest_value.mojo reads the word
+        # as Python's "|b1") is lent as given with its dtype word; one compare for every other array
         return (v.data, base)
     var item = result_item_bytes(base)
     var mask = _mask_of(base)

@@ -142,7 +142,7 @@ wire5-core in this pass.
 |---|---|---|---|
 | SchemaEstimator.construct_fit | Int, -1 | estimator "construct_input" -> `eN.construct_fit = <index of the estimator's fit method>` | exists |
 | SchemaEstimator.drops_values | Bool, True | no param with "keep": false -> `eN.drops_values = False` | exists |
-| SchemaEstimator.tree_params | Bool, **True** | no param with "json_text", "python_dict_lift" or reads param_grid -> `eN.tree_params = False` (the CARE flag: a construction / set_params / function call of such an estimator skips the json / grid / group pass). Also on a FUNCTION's params estimator. | NEW |
+| SchemaEstimator.tree_params | Bool, **True** | no param of the estimator AND none of any of its methods with "json_text" or "python_dict_lift", and no param that reads param_grid -> `eN.tree_params = False` (the CARE flag: a construction / set_params of such an estimator skips the json / grid / group passes, its record build skips the methods' dict_lift scan). A FUNCTION's params need no line: `function_plan_make` sets it once per plan from the params' json_text. | NEW |
 | SchemaMethod.settings_param | Int, -1 | method param "settings": true -> `mK.settings_param = <its index in the method's params>` | exists |
 | SchemaMethod.shape_form | Int, 0 | output shape / rank3 -> `mK.shape_form = <1 "[n]", 2 "[n,k]", 3 "[n,t]", 4 rank-3>` | exists |
 | SchemaMethod.out_roles | List[Int] | outputs[k].role -> `mK.out_roles.append(<0, 1 class_codes, 2 cluster_labels>)` | exists |

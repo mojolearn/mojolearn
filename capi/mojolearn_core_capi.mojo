@@ -633,11 +633,18 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
             return _arguments(fit.refusal)
         if not entry[].record.named() and n_keywords > 0:
             return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
+        # interface version 14 (lane core-admission W-ADM8): the reserved "feature_names_in" keyword (one compare per
+        # keyword; nothing without keywords), kept by the fit below
+        var fit_names = List[String]()
+        if n_keywords > 0:
+            fit_names = _take_feature_names(fit)
         # THE CORE HALF OF THE FIT (lane CORE-VERIFY: moved, unchanged, to core/member_state_ops.mojo
         # `member_state_fit`, so the core verify fits a lane's state through the same steps): the META fit-time
         # admission, the member FIT or PARTIAL_FIT with the lifetime rule, what the fit changed kept in the entry
         member_state_fit(entry, call, operation, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), fit.keys,
                          fit.values)
+        if operation != MEMBER_OP_PARTIAL_FIT:
+            _feature_names_after_fit(entry, fit_names)
         _ = len(strided.x)  # read through call's views during the fit
         _ = len(strided.y)
         _ = len(strided.weights)

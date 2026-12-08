@@ -377,6 +377,11 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         swap(self.fold_test, old.fold_test)
         swap(self.fold_test_ends, old.fold_test_ends)
         self.fit_epoch = old.fit_epoch + 1  # lane p1b2 W8: a cached device copy of the old record's fit is never reused
+        # lane wire5-core (interface version 14): the carried fit's y rank / dtype (core-labels-out) and its kept feature
+        # names (core-admission row 32) stay with it, as the fitted blocks do (two words and a swap)
+        self.y_matrix = old.y_matrix
+        self.y_dtype = old.y_dtype
+        swap(self.feature_names, old.feature_names)
         if len(old.kept_arrays) > 0:
             self.keep_arrays_of(old)  # lane wire-core3: the kept copied arrays the new values still view
 
