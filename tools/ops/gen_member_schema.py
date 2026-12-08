@@ -2943,8 +2943,14 @@ def check_wave1_method(e, m, w):
                     a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)}))
                 or ("none_negative" in pa and (not isinstance(pa["none_negative"], list) or not set(
                     pa["none_negative"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)}))
+                # lane leftovers-b (parity-main G15 W4): "key" on a shaped answer: Python's (y, key) pair, key the dict
+                # of these one-element outputs in this order (Generator.dropout's {'seed', 'stream', 'p', 'scale',
+                # 'offset'}, origin/main bindings/generator_draw_native_door.mojo `_dropout_new_key`)
+                or ("key" in pa and (pa.get("form") != "shaped" or not isinstance(pa["key"], list) or not pa["key"]
+                                     or not set(pa["key"]) <= {o.get("name") for o in m.get("outputs", [])
+                                                               if isinstance(o, dict)}))
                 or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
-                                   "none_negative"}):
+                                   "none_negative", "key"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")

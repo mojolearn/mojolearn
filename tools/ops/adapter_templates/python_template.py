@@ -1444,7 +1444,15 @@ def method_lines(e, m):
     elif pa and pa.get("form") == "scalar_dict":
         call = "_scalar_dict(%s)" % call
     elif pa and pa.get("form") == "shaped":
-        call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
+        # lane leftovers-b (parity-main G15 W4): an X given in another rank (x_lead_rows / x_any_rank) answers in X's
+        # shape; "key" makes Python's (y, key) pair (Generator.dropout). Layout only
+        xs = "_xshape" if (any_rank or lead_rows) else "None"
+        if pa.get("key"):
+            call = "_shaped(%s, %r, %r, %s, %r)" % (call, pa["values"], pa["shape"], xs, tuple(pa["key"]))
+        elif xs != "None":
+            call = "_shaped(%s, %r, %r, %s)" % (call, pa["values"], pa["shape"], xs)
+        else:
+            call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
     elif pa and pa.get("form") == "attribute":
         # lane wiring-core (parity-main G11 W6): the call, then the named attribute of the object (a decode session's
         # sync_state / load_state / close return its held state)

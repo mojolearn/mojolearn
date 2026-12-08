@@ -3029,14 +3029,27 @@ def _scalar_dict(result):
             for k, v in items}
 
 
-def _shaped(result, values, shape):
+def _shaped(result, values, shape, xshape=None, key=None):
     """The `values` field reshaped by the `shape` field's extents (numpy's draw shape); an empty shape is the Python
-    scalar (RandomStream.random() with size None). Layout only."""
+    scalar (RandomStream.random() with size None). Layout only. Lane leftovers-b (parity-main G15 W4): `xshape`, the
+    caller's X shape when the adapter laid X out as rows (x_lead_rows), is the answer's shape; `key`, output names
+    whose one-element fields make Python's key dict, answers the (y, key) pair (Generator.dropout, origin/main
+    `_dropout_new_key`: ints stay ints, floats floats)."""
     v, s = _field(result, values), _field(result, shape)
     dims = tuple(int(e) for e in (s.tolist() if hasattr(s, "tolist") else s))
     if not dims:
-        return v.reshape(-1)[0].item() if hasattr(v, "reshape") else v[0]
-    return v.reshape(dims) if hasattr(v, "reshape") else v
+        y = v.reshape(-1)[0].item() if hasattr(v, "reshape") else v[0]
+    else:
+        y = v.reshape(dims) if hasattr(v, "reshape") else v
+    if xshape is not None:
+        y = _in_shape(y, xshape)
+    if not key:
+        return y
+    answer = {}
+    for k in key:
+        f = _field(result, k)
+        answer[k] = f.reshape(-1)[0].item() if hasattr(f, "reshape") else f
+    return y, answer
 
 
 def _rank3(rows, middle):
