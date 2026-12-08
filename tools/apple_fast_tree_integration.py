@@ -43,11 +43,10 @@ LIBRARY_NAME = f"mojolearn_core_{LIBRARY_TARGET}_{LIBRARY_MODE}"
 LIBRARY_BUILDER = "tools/ops/capi_build.sh"
 LIBRARY_BUILD_ARGV = ("bash", LIBRARY_BUILDER, "--target", LIBRARY_TARGET, "--mode", LIBRARY_MODE)
 LIBRARY_OUTPUT = f"build/capi/lib{LIBRARY_NAME}.dylib"
-# capi_build.sh takes the column's and the mode's defines only: it has no channel for an arm's extra
-# `-D MOJOLEARN_..._FAST_...` defines yet (and writes one fixed output path per column and mode). Until it
-# has one, an A/B arm cannot be built from it; say so rather than reach for the old bindings/build_*.sh.
-LIBRARY_DEFINES_GAP = ("tools/ops/capi_build.sh accepts no per-arm -D defines and writes one fixed "
-                       "build/capi path per column/mode: an arm build needs an extra-defines channel there")
+# An arm adds its defines and its own output directory to that argv (capi_build.sh `--define NAME[=VALUE]`,
+# repeatable, and `--out-dir DIR`), so arms A and B never overwrite each other; LIBRARY_OUTPUT is the default
+# path without --out-dir. experiments/apple_fast_trees/pipeline.py builds each arm this way.
+LIBRARY_DEFINES_GAP = None
 
 
 def library_environment(arm_dir: str = "{arm_dir}") -> dict[str, str]:

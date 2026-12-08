@@ -4,6 +4,16 @@
 This program was written, not executed, for the owner's source-only task.
 There is no implicit build during a run and no diagnostic fixture fallback.
 The shared full A/B queue owns serial warmup/scored scheduling and receipts.
+
+Rewritten 2026-12-08 (lane old-python-tools round 2, G5b) over the core C library: the old text
+(`git show d644b934fd:experiments/apple_fast_trees/pipeline.py`) built one old Python binding per tree
+family plus an identical-mode transport binding, copied the old package into each worker and checked the
+binding modules it reported. That package is not used (AGENTS.md "The old Python-only code is not used").
+An arm (A, B) is now ONE core library, the Metal column in the fast mode, built by
+`tools/ops/capi_build.sh --target metal --mode fast --define ... --out-dir <arms>/<arm>` and loaded by the
+worker through the shipped adapter (`mojolearn_capi`, python_capi/ on PYTHONPATH) with MOJOLEARN_LIB_DIR =
+the arm's directory and MOJOLEARN_LIB_NAME = mojolearn_core_metal_fast. Removed with it: the support
+bindings, the identical transport artifact and the package copy (the adapter owns input transport).
 """
 from __future__ import annotations
 
@@ -12,7 +22,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -20,8 +29,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from apple_fast_tree_ideas import ids_from_text, load_cards, selection
 import apple_fast_cards  # the lane cards live in cards.json; <lane>.json is each lane's address
-from apple_fast_tree_integration import closure
+from apple_fast_tree_integration import (LIBRARY_BUILDER, LIBRARY_MODE, LIBRARY_NAME, LIBRARY_TARGET, closure,
+                                         library_environment)
 
+ADAPTER = ROOT / "python_capi"  # the shipped adapter package mojolearn_capi
 THREAD_LIMITS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                  "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "MOJOLEARN_BENCH_THREADS")
 
@@ -71,15 +82,20 @@ def external(path: Path) -> Path:
     return path
 
 
-def module_name(binding: str) -> str:
-    return "_mojolearn.so" if binding == "core" else f"_mojolearn_{binding}.so"
+def library_file() -> str:
+    """The arm's one artifact: capi_build.sh writes lib<name>.dylib into the arm's --out-dir (macOS only here)."""
+    return f"lib{LIBRARY_NAME}.dylib"
 
 
 def arm_environment() -> dict[str, str]:
     env = dict(os.environ)
     for key in THREAD_LIMITS:
         env.pop(key, None)
-    env.update(MOJOLEARN_NUMERIC_MODE="fast", MOJOLEARN_VENDOR="apple", MOJOLEARN_TARGET_COLUMN="apple")
+    # The column and the mode are the library's name (the adapter reads them back through column()); the old
+    # MOJOLEARN_VENDOR / MOJOLEARN_NUMERIC_MODE / MOJOLEARN_TARGET_COLUMN choices are gone with the old package.
+    for key in ("MOJOLEARN_VENDOR", "MOJOLEARN_NUMERIC_MODE", "MOJOLEARN_TARGET_COLUMN", "MOJOLEARN_LIB_DIR"):
+        env.pop(key, None)
+    env.update(MOJOLEARN_LIB_NAME=LIBRARY_NAME)
     return env
 
 
@@ -88,50 +104,42 @@ def build(args) -> None:
     source = frozen(args.source_sha)
     ids = ids_from_text(args.ids)
     selected = selection(load_cards(), ids)
-    bindings = closure(ids)
+    plan = closure(ids)
+    require(plan["candidate_libraries"] == [LIBRARY_NAME] and not plan["support_libraries"],
+            "an Apple FAST tree arm is exactly one core library")
     output = external(args.output)
     output.mkdir(parents=True, exist_ok=False)
-    slot = Path.home() / "mojolearn-evidence/compile_slot.sh"
+    slot = ROOT / "tools/compile_slot.sh"
     require(slot.is_file(), "existing compile-slot semaphore is required")
-    receipt = {"schema": 1, "source_sha": source, "selection": selected, "binding_plan": bindings,
-               "numeric_mode": "fast", "vendor": "apple", "chip": chip,
+    receipt = {"schema": 1, "source_sha": source, "selection": selected, "binding_plan": plan,
+               "numeric_mode": LIBRARY_MODE, "vendor": "apple", "column": LIBRARY_TARGET, "chip": chip,
                "status": "BUILDING", "artifacts": {}, "quality_status": "pending"}
 
-    def one(binding: str, defines: list[str], destination: Path, mode: str = "fast") -> dict:
-        script = "bindings/build.sh" if binding == "core" else f"bindings/build_{binding}.sh"
+    def one(arm: str, defines: list[str]) -> dict:
+        arm_dir = output / arm
+        destination = arm_dir / library_file()
         env = arm_environment()
-        # Clear both legacy channels: several builders append EXTRA_DEFINES,
-        # while others use BUILD_EXTRA_DEFINES. Never inherit another campaign.
-        env.update(MOJOLEARN_NUMERIC_MODE=mode, MOJOLEARN_COMPILE_JOBS="1", MOJOLEARN_SKIP_BUILD_GATE="1",
-                   MOJOLEARN_EXTRA_DEFINES="", MOJOLEARN_BUILD_EXTRA_DEFINES="",
-                   MOJOLEARN_MOJO_BUILD_FLAGS=" ".join(word for define in defines for word in ("-D", define)))
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        log = destination.with_suffix(".build.log")
+        # One compiler job as before. MOJOLEARN_NUMERIC_MODE=fast is set for the compile slot only: it is how the
+        # slot refuses a dedicated Apple FAST build while that programme is paused (tools/compile_slot.sh).
+        env.update(MOJOLEARN_NUMERIC_MODE=LIBRARY_MODE, MOJOLEARN_COMPILE_JOBS="1")
+        argv = ["bash", str(slot), "bash", LIBRARY_BUILDER, "--target", LIBRARY_TARGET, "--mode", LIBRARY_MODE]
+        for define in defines:
+            argv += ["--define", define]
+        argv += ["--out-dir", str(arm_dir)]
+        arm_dir.mkdir(parents=True, exist_ok=False)
+        log = output / (arm + ".build.log")
         with log.open("x") as stream:
-            rc = subprocess.run(["bash", str(slot), "bash", script], cwd=ROOT, env=env,
-                                stdout=stream, stderr=subprocess.STDOUT).returncode
-        require(rc == 0, f"{binding} build failed rc={rc}; full log: {log}")
-        binary = ROOT / "bindings/mojolearn"
-        if mode == "identical":
-            binary /= "identical"
-        binary /= module_name(binding)
-        require(binary.is_file(), f"builder did not produce {binary}")
-        shutil.copy2(binary, destination)
-        return {"binding": binding, "source_sha": source, "numeric_mode": mode, "vendor": "apple",
-                "target_column": "apple", "defines": defines, "sha256": sha(destination),
+            rc = subprocess.run(argv, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT).returncode
+        require(rc == 0, f"arm {arm} library build failed rc={rc}; full log: {log}")
+        require(destination.is_file(), f"builder did not produce {destination}")
+        return {"library": LIBRARY_NAME, "source_sha": source, "numeric_mode": LIBRARY_MODE, "vendor": "apple",
+                "target_column": LIBRARY_TARGET, "defines": defines, "build_argv": argv[2:], "sha256": sha(destination),
                 "path": str(destination.relative_to(output)), "build_log": str(log)}
 
     try:
-        for binding in bindings["support_bindings"]:
-            key = "support/" + module_name(binding)
-            receipt["artifacts"][key] = one(binding, [], output / key)
-        key = "support/identical/_mojolearn.so"
-        receipt["artifacts"][key] = one("core", [], output / key, "identical")
-        receipt["artifacts"][key]["role"] = "input_transport_helpers"
         for arm in ("A", "B"):
-            for binding in bindings["candidate_bindings"]:
-                key = arm + "/" + module_name(binding)
-                receipt["artifacts"][key] = one(binding, selected[arm]["defines"], output / key)
+            key = arm + "/" + library_file()
+            receipt["artifacts"][key] = one(arm, selected[arm]["defines"])
         frozen(source)
         receipt["status"] = "BUILT_UNQUALIFIED"
     except Exception as error:
@@ -147,18 +155,16 @@ def read_arms(path: Path, ids: list[str]) -> dict:
     source = frozen(manifest["source_sha"])
     selected = selection(load_cards(), ids)
     require(manifest["selection"] == selected, "arm selection/defines changed since build")
-    require(manifest["binding_plan"] == closure(ids), "binding closure changed")
-    require(manifest["numeric_mode"] == "fast" and manifest["vendor"] == "apple", "wrong arm mode/vendor")
-    plan = closure(ids)
-    expected = {"support/" + module_name(b) for b in plan["support_bindings"]}
-    expected.add("support/identical/_mojolearn.so")
-    expected |= {arm + "/" + module_name(b) for arm in ("A", "B") for b in plan["candidate_bindings"]}
+    require(manifest["binding_plan"] == closure(ids), "library closure changed")
+    require(manifest["numeric_mode"] == LIBRARY_MODE and manifest["vendor"] == "apple"
+            and manifest.get("column") == LIBRARY_TARGET, "wrong arm mode/vendor/column")
+    expected = {arm + "/" + library_file() for arm in ("A", "B")}
     require(set(manifest["artifacts"]) == expected, "artifact closure is incomplete")
     for name, artifact in manifest["artifacts"].items():
         require(artifact["path"] == name and artifact["source_sha"] == source, "artifact provenance changed")
+        require(artifact["library"] == LIBRARY_NAME, "artifact is another library: " + name)
         require(sha(path / name) == artifact["sha256"], "artifact hash changed: " + name)
-        expected_defines = selected[name[0]]["defines"] if name[0] in ("A", "B") else []
-        require(artifact["defines"] == expected_defines, "artifact defines changed: " + name)
+        require(artifact["defines"] == selected[name[0]]["defines"], "artifact defines changed: " + name)
     return manifest
 
 
@@ -177,7 +183,7 @@ def read_recipes(path: Path, ids: list[str], source: str) -> dict:
         require(case.get("input_array_sha256"), "freeze the actual prepared input-array digest, not only a cache-file hash")
         require(case.get("required_bindings") and case.get("covers") and case.get("route_conditions"), "missing public caller/route mapping")
         require(set(case["covers"]) <= set(ids), "case references an unselected experiment")
-        require(set(case["required_bindings"]) <= set(closure(ids)["candidate_bindings"]), "case requests an unrelated candidate binding")
+        require(set(case["required_bindings"]) <= set(closure(ids)["candidate_libraries"]), "case requests an unrelated candidate library")
         require(case.get("argv") and all(isinstance(x, str) and x for x in case["argv"]), "case needs an actual full-workload worker argv")
         require(case.get("result_contract") == "aft-full-workload-v1", "worker must emit the declared full-workload result protocol")
         covered.update(case["covers"])
@@ -259,33 +265,32 @@ def worker(args) -> None:
     output = external(args.output)
     workspace = output.parent / (args.phase + "-" + args.arm + "-worker")
     workspace.mkdir(parents=True, exist_ok=False)
-    package = workspace / "package/mojolearn"
-    shutil.copytree(ROOT / "bindings/mojolearn", package,
-                    ignore=shutil.ignore_patterns("*.so", "*.dylib", "__pycache__", "*.pyc"))
-    expected = {}
-    for key, artifact in manifest["artifacts"].items():
-        if key.startswith("support/") or key.startswith(args.arm + "/"):
-            relative = key.split("/", 1)[1]
-            destination = package / relative
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(args.arms / key, destination)
-            expected[relative] = {**artifact, "installed_path": str(destination)}
+    # The arm's library is loaded in place from its hash-checked arm directory (read_arms); the adapter comes from
+    # the frozen source tree. No package copy: the old package and its doors are not used.
+    arm_dir = (args.arms / args.arm).resolve()
+    key = args.arm + "/" + library_file()
+    expected = {**manifest["artifacts"][key], "installed_path": str(arm_dir / library_file())}
     raw = workspace / "result.json"
     substitutions = {"repo": str(ROOT), "python": sys.executable, "output": str(raw),
-                     "arm": args.arm, "phase": args.phase, "package": str(package.parent), "work": str(workspace)}
+                     "arm": args.arm, "phase": args.phase, "package": str(ADAPTER), "work": str(workspace),
+                     "arm_dir": str(arm_dir)}
     argv = [token.format_map(substitutions) for token in case["argv"]]
     env = arm_environment()
-    # Source-tree native libraries and user-site packages cannot silently supply
-    # a missing candidate. A worker must additionally report what it loaded.
-    env.update(PYTHONPATH=str(package.parent), PYTHONNOUSERSITE="1", MOJOLEARN_BENCH_INSTALLED="1",
+    # User-site packages cannot silently supply another Mojolearn; the library is the arm's, named by the
+    # environment, and the worker must additionally report what it loaded.
+    env.update(library_environment(str(arm_dir)))
+    env.setdefault("MOJOLEARN_RUNTIME_LIB_DIR", str(ROOT / ".pixi/envs/default/lib"))
+    env.update(PYTHONPATH=str(ADAPTER), PYTHONNOUSERSITE="1", MOJOLEARN_BENCH_INSTALLED="1",
                MOJOLEARN_SPEED_EXPECTED_VENDOR="metal", MOJOLEARN_SPEED_SIZE="shipped",
                MOJOLEARN_SPEED_ROUNDS="1", MOJOLEARN_AFT_CAPTURE="1", MOJOLEARN_AFT_EXTERNAL_WARMUP="1",
                MOJOLEARN_REPO_COMMIT=manifest["source_sha"])
-    for key in ("MOJOLEARN_ALGOS_SMOKE_ROWS", "MOJOLEARN_SPEED_FORTRAN", "MOJOLEARN_BENCH_DATA_ROWS"):
-        env.pop(key, None)
-    env.update(case.get("environment", {}))
-    require(env["MOJOLEARN_NUMERIC_MODE"] == "fast" and env["MOJOLEARN_VENDOR"] == "apple", "recipe changed mode/vendor")
-    require(env["PYTHONPATH"] == str(package.parent) and env["MOJOLEARN_BENCH_INSTALLED"] == "1", "recipe changed isolated package")
+    for name in ("MOJOLEARN_ALGOS_SMOKE_ROWS", "MOJOLEARN_SPEED_FORTRAN", "MOJOLEARN_BENCH_DATA_ROWS"):
+        env.pop(name, None)
+    # A recipe's environment may hold the template placeholder {arm_dir}; fill it like argv.
+    env.update({name: str(value).format_map(substitutions) for name, value in case.get("environment", {}).items()})
+    require(env["MOJOLEARN_LIB_NAME"] == LIBRARY_NAME and Path(env["MOJOLEARN_LIB_DIR"]).resolve() == arm_dir,
+            "recipe changed the arm's library (column/mode or directory)")
+    require(env["PYTHONPATH"] == str(ADAPTER) and env["MOJOLEARN_BENCH_INSTALLED"] == "1", "recipe changed the adapter")
     require(env["MOJOLEARN_SPEED_SIZE"] == "shipped" and env["MOJOLEARN_SPEED_ROUNDS"] == "1", "recipe changed workload size/sample count")
     require(env["MOJOLEARN_AFT_CAPTURE"] == "1" and env["MOJOLEARN_AFT_EXTERNAL_WARMUP"] == "1", "recipe changed capture/warmup policy")
     require(not env.get("MOJOLEARN_ALGOS_SMOKE_ROWS"), "smoke row caps cannot qualify full workloads")
@@ -302,14 +307,21 @@ def worker(args) -> None:
         require(packet.get(name) == case[name], "actual workload differs from recipe: " + name)
     require(packet.get("output_sha256") or packet.get("model_sha256"), "worker did not consume/hash outputs")
     require(packet.get("timings") and packet.get("metrics"), "worker omitted completion timings or task metrics")
-    loaded = packet.get("loaded_bindings", {})
-    for binding in case["required_bindings"]:
-        name = module_name(binding)
-        require(name in loaded, "worker did not report required binding " + name)
-        require(loaded[name]["sha256"] == expected[name]["sha256"], "worker used another binary")
-        require(Path(loaded[name]["path"]).resolve() == Path(expected[name]["installed_path"]).resolve(), "worker escaped isolated package")
+    # The worker reports the library it loaded: {"library": mojolearn_capi.column()["library"],
+    # "numeric_mode": column()["numeric_mode"], "vendor": column()["vendor"], "lib_dir": MOJOLEARN_LIB_DIR it ran with,
+    # and optionally "path"/"sha256" of the file}.
+    loaded = packet.get("loaded_library") or {}
+    for library in case["required_bindings"]:
+        require(loaded.get("library") == library == LIBRARY_NAME, "worker did not report required library " + library)
+    require(loaded.get("numeric_mode") == LIBRARY_MODE and loaded.get("vendor") == "metal",
+            "worker's loaded library is another column or mode")
+    require(loaded.get("lib_dir") and Path(loaded["lib_dir"]).resolve() == arm_dir, "worker loaded a library outside its arm")
+    if loaded.get("sha256") is not None:
+        require(loaded["sha256"] == expected["sha256"], "worker used another binary")
+    if loaded.get("path") is not None:
+        require(Path(loaded["path"]).resolve() == Path(expected["installed_path"]).resolve(), "worker escaped its arm")
     packet.update(source_sha=manifest["source_sha"], ids=ids, arm=args.arm, phase=args.phase,
-                  artifact_provenance=expected, workload_recipe=case, quality_status="pending",
+                  artifact_provenance={library_file(): expected}, workload_recipe=case, quality_status="pending",
                   promotion_authorized=False, dispatch_status="source mapping; inspect retained route evidence separately")
     write(output, packet)
 

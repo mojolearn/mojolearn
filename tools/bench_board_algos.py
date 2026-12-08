@@ -7616,20 +7616,22 @@ def _stage_layer(lane, dataset, data, D):
 def _aft_capture_worker(args, B, D, rec, runner):
     """Untimed evidence from this actual worker, never estimator runtime."""
     ctd = _tool("classical_two_datasets")
-    loaded = {}
-    for module in tuple(sys.modules.values()):
-        path = getattr(module, "__file__", None)
-        if not path or not os.path.basename(path).startswith("_mojolearn") or not path.endswith(".so"):
-            continue
-        path = os.path.realpath(path)
-        name = os.path.basename(path)
-        if os.path.basename(os.path.dirname(path)) == "identical":
-            name = "identical/" + name
-        digest = hashlib.sha256()
-        with open(path, "rb") as stream:
-            for block in iter(lambda: stream.read(1 << 20), b""):
-                digest.update(block)
-        loaded[name] = {"path": path, "sha256": digest.hexdigest()}
+    # the core library this worker loaded (lane old-python-tools, 2026-12-08: was a scan of sys.modules for the old
+    # package's _mojolearn*.so bindings): the adapter's column, the MOJOLEARN_LIB_DIR it ran with, and the file's hash
+    column = _ml().column()
+    lib_dir = os.environ.get("MOJOLEARN_LIB_DIR", "")
+    loaded = {"library": column.get("library"), "numeric_mode": column.get("numeric_mode"),
+              "vendor": column.get("vendor"), "lib_dir": lib_dir}
+    stem = "lib" + os.environ.get("MOJOLEARN_LIB_NAME", "mojolearn_core")
+    for ext in (".dylib", ".so"):
+        path = os.path.join(lib_dir, stem + ext) if lib_dir else ""
+        if path and os.path.isfile(path):
+            digest = hashlib.sha256()
+            with open(path, "rb") as stream:
+                for block in iter(lambda: stream.read(1 << 20), b""):
+                    digest.update(block)
+            loaded.update(path=os.path.realpath(path), sha256=digest.hexdigest())
+            break
     dimensions = {"train": list(D["X"].shape), "test": list(D["Xq"].shape)}
     full = _aft_full_tree_workload(args.lane)
     cfg = lane_config(args.lane)
@@ -7652,7 +7654,7 @@ def _aft_capture_worker(args, B, D, rec, runner):
         "dimensions": dimensions, "estimator_settings": settings,
         "actual_worker_parameters": getattr(runner, "record", None),
         "actual_worker_config": (runner.info or {}).get("config"),
-        "timed_boundary": AFT_ALGOS_BOUNDARY, "loaded_bindings": loaded,
+        "timed_boundary": AFT_ALGOS_BOUNDARY, "loaded_library": loaded,
         "mode": (runner.info or {}).get("numeric_mode_used"),
         "vendor": (runner.info or {}).get("vendor_used"),
         "input_array_sha256": input_hashes, "prepared_block": rec,
