@@ -22,6 +22,11 @@
 
 #include <math.h>
 
+/* rt-cnn: the part died (exit 139) on the C smoke of cfcc7709c5 with nothing printed (every check before it passes
+   silently), so each step names itself on stdout (line-buffered by main) before it runs: the last line printed is
+   the step that crashed */
+#define NNSCVI_STEP(what) printf("capi_smoke: p3nnscvi step %s\n", what)
+
 enum { NNSCVI_N = MOJOLEARN_CONFORMANCE_ROWS, NNSCVI_D = MOJOLEARN_CONFORMANCE_COLS, NNSCVI_K = 2,
        NNSCVI_Q_LATENT = 1, NNSCVI_Q_ELBO = 4, NNSCVI_Q_RECONSTRUCTION = 5, NNSCVI_Q_SAVE = 10 };
 
@@ -83,7 +88,9 @@ static int64_t nnscvi_latent(int64_t family, int64_t state, float *out) {
 static void nnscvi_fit_case(void) {
     char a[128], b[128], c[128], s[128];
     int64_t fa = -1, fb = -1, fc = -1, fs = -1;
+    NNSCVI_STEP("new x4");
     int64_t ea = nnscvi_new(0, &fa), eb = nnscvi_new(0, &fb), ec = nnscvi_new(1, &fc), es = nnscvi_new(0, &fs);
+    NNSCVI_STEP("dense fits and digests");
     CHECK(nnscvi_fit(fa, ea) == 0, "SCVI.fit(counts): %s", last_error());
     CHECK(nnscvi_fit(fb, eb) == 0, "the same fit again: %s", last_error());
     CHECK(nnscvi_fit(fc, ec) == 0, "SCVI(random_state=1).fit: %s", last_error());
@@ -93,6 +100,7 @@ static void nnscvi_fit_case(void) {
     CHECK(a[0] != '\0' && strcmp(a, b) == 0, "two fits of one setting: digests %s and %s", a, b);
     CHECK(strcmp(a, c) != 0, "another random_state trains to the same digest %s", a);
     /* the counts as a CSR descriptor: the dense fit's digest */
+    NNSCVI_STEP("CSR fit");
     {
         int32_t indptr[NNSCVI_N + 1];
         int32_t indices[NNSCVI_N * NNSCVI_D];
@@ -120,6 +128,7 @@ static void nnscvi_fit_case(void) {
         CHECK(strcmp(a, s) == 0, "the CSR fit's digest %s differs from the dense fit's %s", s, a);
     }
     /* fit_transform == get_latent_representation after the same fit */
+    NNSCVI_STEP("fit_transform and latent");
     {
         int64_t ft = -1;
         int64_t et = nnscvi_new(0, &ft);
@@ -135,6 +144,7 @@ static void nnscvi_fit_case(void) {
         mojolearn_member_free(ft, et);
     }
     /* get_elbo: a finite mean in *value; get_reconstruction_error: its RESULT field */
+    NNSCVI_STEP("get_elbo and get_reconstruction_error");
     {
         double value = NAN;
         int64_t result = 0, rows = 0, cols = 0, dtype = -1;
@@ -156,6 +166,7 @@ static void nnscvi_fit_case(void) {
 
 static void nnscvi_refusal_case(void) {
     /* n_hidden=1.5: checked at fit, the door's `_int` (:57-60) */
+    NNSCVI_STEP("refusals");
     {
         const char *k[1] = {"n_hidden"};
         int64_t kk[1] = {MOJOLEARN_VALUE_FLOAT};
@@ -196,6 +207,7 @@ static void nnscvi_save_load_case(void) {
     CHECK(nnscvi_fit(f, e) == 0, "SCVI.fit: %s", last_error());
     float before[NNSCVI_N * NNSCVI_K], after[NNSCVI_N * NNSCVI_K];
     CHECK(nnscvi_latent(f, e, before) == 0, "latent: %s", last_error());
+    NNSCVI_STEP("save");
     {
         const char *k[2] = {"dir_path", "overwrite"};
         int64_t kk[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_BOOL};
@@ -214,6 +226,7 @@ static void nnscvi_save_load_case(void) {
         const char *tt[1] = {"capi_smoke_nnscvi_model"};
         OK(mojolearn_estimator_new_named("SCVI.load", 1, k, kk, nn, ii, tt, NULL, &lf, &loaded));
     }
+    NNSCVI_STEP("load: latent and digest of the loaded state");
     if (loaded) {
         CHECK(nnscvi_latent(lf, loaded, after) == 0, "latent of the loaded model: %s", last_error());
         CHECK(memcmp(before, after, sizeof after) == 0, "the loaded model's latent representation differs");
@@ -225,6 +238,7 @@ static void nnscvi_save_load_case(void) {
               "SCVI.load's digest %s differs from the saved model's %s", loaded_digest, saved_digest);
         mojolearn_member_free(lf, loaded);
     }
+    NNSCVI_STEP("load of a missing directory");
     {
         const char *k[1] = {"dir_path"};
         int64_t kk[1] = {MOJOLEARN_VALUE_TEXT};
@@ -244,6 +258,7 @@ static void smoke_p3nnscvi(void) {
     nnscvi_fit_case();
     nnscvi_refusal_case();
     nnscvi_save_load_case();
+    NNSCVI_STEP("done");
 }
 
 #endif
