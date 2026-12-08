@@ -34,8 +34,11 @@ from std.memory import bitcast, stack_allocation
 from core.device_fold import device_sum_f32_fixed
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.neural_context import neural_ctx
-from training.native_primitive_dispatch import PRIMITIVE_CONTEXT
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
+#: the training primitives' context name (training/native_primitive_dispatch.mojo PRIMITIVE_CONTEXT, restated here so
+#: the CPU library's import of this module pulls in no device-only training module): the same process context
+comptime _CEW_CONTEXT = "MojolearnNeuralTrainingContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingContextFastV3"
 comptime CEW_TPB = 256
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -183,7 +186,7 @@ def ce_weighted_fast(
     `grad_out` (rows x vocab float32, host). Host arrays in and out; the
     work on the training context under the device lock."""
     var hold = DeviceWorkHold(device_work_entry())
-    var ctx = neural_ctx[PRIMITIVE_CONTEXT]()
+    var ctx = neural_ctx[_CEW_CONTEXT]()
     var n = rows * vocab
     var dx = ctx.enqueue_create_buffer[DType.float32](n)
     var dt = ctx.enqueue_create_buffer[DType.int32](rows)
