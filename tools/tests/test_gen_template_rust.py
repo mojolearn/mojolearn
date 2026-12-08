@@ -127,6 +127,51 @@ def test_function_out_and_lists():
     assert 'self.call.out(c"y", dst);' in text
 
 
+def test_containers_are_rusts_vecs_tuples_pairs_and_csr():
+    # lane forms-a (plan.container_of): the same plan entry Python / Julia / R render
+    attrs = [{"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "dtype": "F64", "rank": 1,
+              "shape": "[2]", "doc": "Loop."},
+             {"name": "loss_curve_", "container": "list", "item_types": ["float"], "dtype": "F32", "rank": 1,
+              "shape": "[i]", "doc": "Losses."},
+             {"name": "runs_", "container": "tuple", "container_rows": True, "item_types": ["int", "int", "float"],
+              "dtype": "F64", "rank": 2, "shape": "[r,3]", "doc": "Runs."},
+             {"name": "fitters_", "container": "dict", "keys_from": "causes_", "item_types": ["int"], "state": True,
+              "dtype": "I64", "shape": "scalar", "doc": "Fitters."},
+             {"name": "graph_", "container": "csr", "csr_shape": ["n_", "n_"], "list": True, "dtype": "F32",
+              "rank": 1, "shape": "[k]", "doc": "Graph."}]
+    text = text_of(estimator([fit()], attrs))
+    assert "pub fn fit_loop_(&self) -> Result<(i64, f64)> {" in text
+    assert 'let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;' in text
+    assert "Ok((t[0] as i64, t[1]))" in text
+    assert "pub fn loss_curve_(&self) -> Result<Vec<f64>> {" in text
+    assert "pub fn runs_(&self) -> Result<Vec<(i64, i64, f64)>> {" in text and "tuple_rows::<3>(" in text
+    assert "pub fn fitters_(&self) -> Result<Vec<(i64, Estimator)>> {" in text
+    assert 'let keys = self.inner.attribute_matrix::<i64>(c"causes_")?.into_vec();' in text
+    assert 'let values = self.inner.attr_estimators(c"fitters_")?;' in text and "dict_of(keys, values)" in text
+    assert 'self.inner.attribute_csr(c"graph_", [c"n_", c"n_"])' in text
+
+
+def test_function_forms_and_the_record_sent_as_its_parts():
+    f = {"path": "chem.fp", "name": "fp", "module": "chem", "doc": "Fingerprints.", "params": [],
+         "arrays": [{"name": "molecules", "dtypes": ["text"], "optional": True, "rank": 2},
+                    {"name": "atom_ptr", "dtypes": ["I32"], "optional": True, "rank": 1, "part_of": "molecules"}],
+         "signature": [{"name": "molecules", "array": True}, {"name": "atom_ptr", "array": True}],
+         "outputs": [{"name": "edges", "kind": "data", "dtype": "F32", "split_by": "n_bins", "split_minus": 1},
+                     {"name": "n_bins", "kind": "data", "dtype": "I64"},
+                     {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]}
+    text = rs.functions_text(manifest([], functions=[f]))
+    assert "pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {" in text
+    assert 'if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); }' in text
+    assert ('FunctionCell::formed(c"chem.fp", &[], &[], &[OutputForm { name: "edges", items: &[], rows: false, '
+            'width: 0, by: "n_bins", minus: 1 }, OutputForm { name: "band", items: &["float"], rows: false, width: 0, '
+            'by: "", minus: 0 }]);') in text
+
+
+def test_named_value_is_any_value():
+    p = {"name": "classes", "value": "list", "default": None, "doc": "Classes.", "named_value": True}
+    assert rs.value_type(rs.plan.param_plan(p)) == ("impl Into<Value>", "%(v)s.into()")
+
+
 def test_conformance_never_raises_on_new_case_keys():
     conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0]},
                                            "records": {"x": "not numbers"}},

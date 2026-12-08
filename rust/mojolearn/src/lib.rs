@@ -22,6 +22,8 @@ pub use runtime::{
     Params, Result, SavedState, SparseIndex, SparseMatrix, SparseOutput, StateRef, Target, TextLabels, Value, Vendor,
     View, Warning,
     WarningCategory,
+    // lane forms-a (ABI 15 / wave 4): a container's item, the float32 buffer shared with the core
+    Item, SharedF32,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]
