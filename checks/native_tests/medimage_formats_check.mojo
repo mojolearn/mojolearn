@@ -26,7 +26,7 @@ labels 1000 .. 1011 into uint8 are an intercept of 1000 (SlopeInter's _iu2iu); l
 float32 slope of 300 / 255. RLE Lossless: two PackBits segments, most significant byte first; a Deflated series is
 written deflated. The qform of diag(-2, 3, 4) has qfac -1 and the quaternion (0, 1, 0).
 Fault arms: medimg/sabotage/mgh_centre.patch, analyze_origin.patch, parrec_rescale.patch, scale_intercept.patch,
-dicom_rle_order.patch, orient_quat_sign.patch (each fails its test below)."""
+dicom_rle_order.patch, orient_qfac.patch (each fails its test below)."""
 from std.testing import TestSuite
 from std.os import getenv, remove, listdir, rmdir
 from std.ffi import external_call

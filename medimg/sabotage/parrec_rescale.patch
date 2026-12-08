@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_parrec.mojo b/medimg/formats_parrec.mojo
+--- a/medimg/formats_parrec.mojo
++++ b/medimg/formats_parrec.mojo
+@@ -342,7 +342,7 @@
+     for k in range(n_used):  # driver-loop: over the array's planes (slice, volume)
+         f.planes.append(order[k])
+     for r in range(n_images):  # driver-loop: over the image rows ('dv': rescale slope, rescale intercept)
+-        f.plane_slope.append(hdr.rows[r][12])
++        f.plane_slope.append(hdr.rows[r][13])  # SABOTAGE formats2-parrec-rescale (lane formats2): the 'dv' scaling takes the scale slope column for the rescale slope (read_image, read_mask, read_pairs of a PAR/REC file)
+         f.plane_inter.append(hdr.rows[r][11])
+     f.scaled = True
+     f.wide = True

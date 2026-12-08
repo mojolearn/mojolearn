@@ -1,7 +1,7 @@
 diff --git a/medimg/formats_dicom.mojo b/medimg/formats_dicom.mojo
 --- a/medimg/formats_dicom.mojo
 +++ b/medimg/formats_dicom.mojo
-@@ -531,7 +531,7 @@
+@@ -628,7 +628,7 @@
      def less(a: Int, b: Int) {imm key_at} -> Bool:
          var ka = _F64P(unsafe_from_address=key_at)[a]
          var kb = _F64P(unsafe_from_address=key_at)[b]

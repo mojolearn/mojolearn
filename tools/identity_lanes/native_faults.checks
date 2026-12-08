@@ -972,14 +972,35 @@ checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_
 
 # ---- core-formats (lane core-formats, 2026-12-07: the old mojolearn.adapters.medimage's NIfTI / DICOM files in core,
 # medimg/formats_*.mojo; core/schema/functions/medimage.json)
-# faults-core-formats-nifti-scl-inter: medimg/formats_nifti.mojo:545 nifti_fill's scaled read drops scl_inter (host
+# faults-core-formats-nifti-scl-inter: medimg/formats_nifti.mojo:595 nifti_fill's scaled read drops scl_inter (host
 # file read, every column); read_image, read_mask, read_pairs of a NIfTI file. Caught by test_nifti_scaled_read.
 # C smoke: none (function_conformance_core_formats.json holds one_hot cases and the readers' refusals)
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/nifti_scl_inter.patch
-# faults-core-formats-dicom-slice-order: medimg/formats_dicom.mojo:534 dicom_series orders the slices by descending
+# faults-core-formats-dicom-slice-order: medimg/formats_dicom.mojo:631 dicom_series orders the slices by descending
 # slice_indicator; read_image, read_mask, read_pairs of a DICOM series. Caught by test_dicom_series_read_write.
 # C smoke: none
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/dicom_slice_order.patch
+# ---- formats2 (lane formats2, 2026-12-07: MGH / MGZ, Analyze + SPM .mat, PAR/REC, DICOM RLE / deflated, nibabel's
+# write scaling; medimg/formats_{mgh,analyze,parrec,load,write,scale}.mojo). Host file reads and writes (every column).
+# C smoke: none for any of them (the file functions carry verify_none: the native check is the lane)
+# faults-formats2-mgh-centre: medimg/formats_mgh.mojo:97 mgh_affine subtracts MdcD . dims, not half. Caught by
+# test_mgh_read_write
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/mgh_centre.patch
+# faults-formats2-analyze-origin: medimg/formats_analyze.mojo:83 the SPM origin taken 0-based. Caught by
+# test_analyze_read_mat_write
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/analyze_origin.patch
+# faults-formats2-parrec-rescale: medimg/formats_parrec.mojo:345 the 'dv' slope read from the scale slope column.
+# Caught by test_parrec_read
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/parrec_rescale.patch
+# faults-formats2-scale-intercept: medimg/formats_scale.mojo:441 a uint store's intercept one below the minimum
+# (write_nifti / write_mask). Caught by test_write_scaling
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/scale_intercept.patch
+# faults-formats2-dicom-rle-order: medimg/formats_dicom.mojo:329 RLE segments least significant byte first. Caught by
+# test_dicom_rle_deflated
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/dicom_rle_order.patch
+# faults-formats2-orient-qfac: medimg/formats_orient.mojo:187 set_qform's qfac flips for a right-handed R. Caught by
+# test_qform_words
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/orient_qfac.patch
 # ---- recipe-core (lane recipe-core, 2026-12-07: verify_recipe, the recipe runner in core)
 # faults-recipe-numpy-rotation: randstreams/numpy_pcg64.mojo:184 NumpyRng.next64 rotates XSL-RR by the state's top 7
 # bits (host: every recipe's generated data); verify_recipe. Caught by test_raw_words (and every data_sha256 test).

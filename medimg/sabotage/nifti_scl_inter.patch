@@ -1,7 +1,7 @@
 diff --git a/medimg/formats_nifti.mojo b/medimg/formats_nifti.mojo
 --- a/medimg/formats_nifti.mojo
 +++ b/medimg/formats_nifti.mojo
-@@ -542,7 +542,7 @@
+@@ -592,7 +592,7 @@
                      if use_slope:
                          x = x * slope32
                      if use_inter:
