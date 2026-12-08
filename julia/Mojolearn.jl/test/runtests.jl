@@ -196,7 +196,7 @@ end
             else
                 @test !core_has(est, "predict")
             end
-            if haskey(Mojolearn._attributes(typeof(fitted)), "intercept_")
+            if :intercept_ in propertynames(fitted)
                 @test length(fitted.intercept_) == 2
             else
                 @test refuses(() -> attribute(fitted, :intercept_),
@@ -412,34 +412,41 @@ end
     @test err.kind === :TypeError && occursin("bogus_name", err.text)
 end
 
-@testset "arrays: passed as they are, or copied once" begin
+@testset "arrays: passed as they are, or described (ABI 14: never copied)" begin
     X = XS
     m = fit!(KMeans(n_clusters = 2, random_state = 7), X)
     p = predict(m, X)
+    # the core presents predict's output (mojolearn_member_output_form): a vector of int32 labels
     @test p isa Vector{Int32} && length(p) == size(X, 1)
-    arg = Mojolearn._matrix_arg(X, "X")
+    xarg(A) = Mojolearn._array_arg(A, "X"; ranks = (2,))
+    arg = xarg(X)
     @test !arg.copied && (arg.dtype & Mojolearn._LAYOUT_COLUMN_MAJOR) != 0
     # row-major memory (the transpose of a Matrix): passed as it is, without the column-major flag
     rowmajor = PermutedDimsArray(permutedims(X), (2, 1))
-    arg = Mojolearn._matrix_arg(rowmajor, "X")
+    arg = xarg(rowmajor)
     @test !arg.copied && (arg.dtype & Mojolearn._LAYOUT_COLUMN_MAJOR) == 0
     @test predict(m, rowmajor) == p
     # whole columns of a wider matrix: dense, passed as they are
     cols = view(hcat(X, X), :, 1:3)
-    @test !Mojolearn._matrix_arg(cols, "X").copied
+    @test xarg(cols).dtype != Mojolearn._LAYOUT_STRIDED
     @test predict(m, cols) == p
-    # every other row of a taller matrix: strided with gaps, copied once
+    # every other row of a taller matrix: strided with gaps, DESCRIBED (the core converts once)
     tall = zeros(2 * size(X, 1), size(X, 2))
     tall[1:2:end, :] = X
     gappy = view(tall, 1:2:size(tall, 1), :)
-    @test Mojolearn._matrix_arg(gappy, "X").copied
+    d = xarg(gappy)
+    @test d.dtype == Mojolearn._LAYOUT_STRIDED && !d.copied
+    @test d.data.words[2] == Mojolearn._DTYPE_F64 && d.data.words[3] == 2
+    @test d.data.words[7:8] == [size(X, 1), size(X, 2)] && d.data.words[15:16] == [16, 8 * size(tall, 1)]
     @test predict(m, gappy) == p
-    # float32 and integer matrices: passed as they are (the core casts once); Float16 / Bool: copied into Float64
+    # float32 and integer matrices: passed as they are (the core casts once); Float16 / Bool: described, their own words
     @test predict(m, Float32.(X)) == p
-    @test !Mojolearn._matrix_arg(round.(Int64, 4 .* X), "X").copied
-    @test Mojolearn._matrix_arg(Float16.(X), "X").copied
-    @test Mojolearn._matrix_arg(X .> 0, "X").copied
-    @test_throws ArgumentError predict(m, X[:, 1])
+    @test xarg(round.(Int64, 4 .* X)).dtype != Mojolearn._LAYOUT_STRIDED
+    @test xarg(Float16.(X)).data.words[2] == Mojolearn._DTYPE_F16
+    @test xarg(X .> 0).data.words[2] == Mojolearn._DTYPE_BOOL      # (a BitMatrix laid out once as Bool bytes)
+    # a vector X: described as rank 1, and the core refuses the rank in its words (row 1)
+    @test xarg(X[:, 1]).data.words[3] == 1
+    @test_throws MojolearnError predict(m, X[:, 1])
     # the training rows' output of fit_predict! is the fit's labels_
     labels = fit_predict!(KMeans(n_clusters = 2, random_state = 7), X)
     @test labels == m.labels_
@@ -460,10 +467,11 @@ end
         wide = hcat(X, X)
         @test size(fit_transform!(sc, wide)) == size(wide)
     end
-    # a one-column documented shape is a Vector only when the core answers one column
-    pslot = slot("KMeans", "predict")
-    @test Mojolearn._out_vector(pslot, 1, false)
-    @test !Mojolearn._out_vector(pslot, 2, false)
+    # a presented rank-2 output is a Matrix of the core's extents, a rank-1 a Vector (`_form_array`, layout only)
+    A, code = Mojolearn._form_array(Int64[5, 2, Mojolearn._DTYPE_F32, 2, 5, 2, 0, 0])
+    @test A isa Matrix{Float32} && size(A) == (5, 2) && (code & Mojolearn._LAYOUT_COLUMN_MAJOR) != 0
+    v, _ = Mojolearn._form_array(Int64[5, 1, Mojolearn._DTYPE_I32, 1, 5, 0, 0, 0])
+    @test v isa Vector{Int32} && length(v) == 5
 end
 
 @testset "attributes by name" begin
@@ -570,13 +578,9 @@ end
         @test c isa typeof(outer) && c.handle != 0 && c.handle != outer.handle && !c.fitted
         @test c.params == outer.params
         close(c)
-        # a restore's model (restore_state: no state to clone, the saved model may be gone) is made by name although its
-        # nested model was closed: the nested model is made again from its own values for the construction, then closed
-        made = Mojolearn.AbstractEstimator[]
-        twin = Mojolearn._remake(typeof(outer), outer.params, made)
+        # a restore's model (ABI 14: the core's state blob, mojolearn_state_load) although its nested model was closed
+        twin = restore_state(save_state(outer))
         @test twin.handle != 0 && twin.handle != outer.handle
-        @test length(made) == 1 && made[1] isa LinearRegression && made[1] !== inner
-        foreach(close, made)
         close(twin)
         # the class of a model the core hands back (ABI 11: mojolearn_estimator_class names the state's class; W2-GEN)
         @test Mojolearn._state_class_name(inner.handle) === :LinearRegression
@@ -665,20 +669,26 @@ end
     @test v.tuples[1] == Int64[3, 2^60 + 1] && v.integers[1] == 2       # exact, beyond 2^53
     @test v.texts[2] == UInt8['a', 0x00, 'b', 'c', 0x00] && v.integers[2] == 2
     @test_throws ArgumentError Mojolearn._pack!(Mojolearn._Named(), "names", ["a\0b"], "")
-    # X of rank 3 (samples, steps, features): the core reads n rows of t * f values, the feature fastest
+    # X of rank 3 (samples, steps, features): DESCRIBED as Julia holds it (ABI 14: no permuting copy), n rows of t * f
     A = reshape(Float32.(1:24), 2, 3, 4)                # n 2, t 3, f 4
-    a, steps = Mojolearn._x3_arg(A)
-    @test steps == Int64(3) << 16 && a.rows == 2 && a.cols == 12 && a.copied
-    @test vec(a.data)[1:4] == A[1, 1, :] && vec(a.data)[5:8] == A[1, 2, :]
+    a = Mojolearn._described(A, "X")
+    @test a.steps == 3 && a.rows == 2 && a.cols == 12 && !a.copied && a.dtype == Mojolearn._LAYOUT_STRIDED
+    @test a.data.words[3] == 3 && a.data.words[7:9] == [2, 3, 4] && a.data.words[15:17] == [4, 8, 24]
     P = PermutedDimsArray(permutedims(A, (3, 2, 1)), (3, 2, 1))
-    b, _ = Mojolearn._x3_arg(P)
-    @test !b.copied && vec(b.data) == vec(a.data)
+    b = Mojolearn._described(P, "X")
+    @test b.data.words[7:9] == [2, 3, 4] && b.data.words[15:17] == [48, 16, 4]
     # a function's text labels: one TEXT array of rank 1
     data, rank, shape, dtype = Mojolearn._function_array(["x", "y", "x"], "y_true")
     @test rank == 1 && shape == [3] && dtype == Mojolearn._DTYPE_TEXT && count(iszero, data) == 3
     # the grid candidates: the core's positions turned back into the caller's values
-    g = Mojolearn.Estimator{:Grid}(0, 0, 0, Mojolearn._SESSION[], Pair{Symbol,Any}[], -1, false, false, nothing,
-                                   ReentrantLock(), ["a" => Any[1, 2], "b" => Any["u", "v"]])
+    g = Mojolearn.Estimator{:Grid}(0, 0, 0, Mojolearn._SESSION[], Pair{Symbol,Any}[], false, ReentrantLock(),
+                                   ["a" => Any[1, 2], "b" => Any["u", "v"]], Dict{String,Any}(), Any[])
+    # (ABI 14: a grid goes to the core as ONE TREE value; its entries kept in the order the value lays them out)
+    @test Mojolearn._grid_entries([Dict("a" => [1, 2])]) == ["a" => Any[1, 2]]
+    t = Mojolearn._Named()
+    Mojolearn._pack_tree!(t, "param_grid", Dict("a" => [1, 2]))
+    @test t.kinds == [Mojolearn._VALUE_TREE] && t.integers == [5]           # dict, key, list, two ints
+    @test t.handles[1][1] == Mojolearn._TREE_DICT | (1 << 8)
     @test Mojolearn._grid_candidate(g, [1, -1]) == Dict{String,Any}("a" => 2)
     @test Mojolearn._grid_candidate(g, [0, 1]) == Dict{String,Any}("a" => 1, "b" => "v")
 end
@@ -715,10 +725,12 @@ using SparseArrays, LinearAlgebra
     d32 = a32.data.ref[]
     @test d32.index_dtype == Mojolearn._DTYPE_I32 && d32.pointer_dtype == Mojolearn._DTYPE_I32 &&
           d32.data_dtype == Mojolearn._DTYPE_F32 && d32.pointers == Ptr{Cvoid}(pointer(S32.colptr))
-    # a method that takes no sparse X: the copy rule (a dense Matrix, once)
+    # a method that takes no sparse X (ABI 14, core-admission row 34): the descriptor with MOJOLEARN_SPARSE_DENSIFY, the
+    # core makes it dense (never this runtime)
     s.inputs = Mojolearn._INPUT.X
     dense, _ = Mojolearn._x_arg(S, s)
-    @test dense.copied && dense.data == Matrix(S)
+    @test dense.dtype == Mojolearn._LAYOUT_SPARSE && !dense.copied
+    @test (dense.data.ref[].flags & Mojolearn._SPARSE_DENSIFY) != 0
 end
 
 @testset "methods without X, a y for transform, RESULT outputs, protocols, shaped attributes" begin
@@ -820,6 +832,11 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
                                                        Dict("k" => Int32[1, 2])])
     @test structure == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" && length(items) == 1
     @test Mojolearn._digest_parts(Float64[1, 2])[1] !== nothing
+    # ABI 14 (core-admission row 10): an object is the record node with every field; a Bool array an `a` item
+    _, s2, items2 = Mojolearn._digest_parts(DigestRecord("C", ["n" => 1]))
+    @test s2 == "r43;1;s6e;i1;" && isempty(items2)
+    _, s3, items3 = Mojolearn._digest_parts(Any[Bool[1, 0]])
+    @test s3 == "l1;a0;" && items3[1] isa Vector{Bool}
     p = Float32[0.5, -1.0, 0.25]
     g = Float32[0.25, 0.5, -0.5]
     opt = SGD([p]; lr = 0.5)

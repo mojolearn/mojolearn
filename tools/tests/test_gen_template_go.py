@@ -97,7 +97,8 @@ def test_every_class_has_its_wrapper_and_the_package_version():
 def test_construct_input_data_fits_in_the_constructor():
     text = render(manifest([estimator(construct_input="data")]))[ESTIMATORS]
     assert "func NewT(data Array, opts ...Option) (*T, error)" in text
-    assert "m_.fit(tConstructFitMethod, data, nil, nil)" in text
+    # ABI 14 (core-state row 28): the state and its fit on the data in ONE call (newModelBlock's x)
+    assert 'm_, err_ := newModelBlock("T", opts, nil, nil, data)' in text
     assert "func (e *T) Fit(" not in text
 
 

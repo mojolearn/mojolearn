@@ -119,7 +119,8 @@ def test_construct_input_data_and_kwargs():
     e = estimator([fit()], construct_input="data", kwargs=True)
     text = header(e)
     assert "explicit Toy(const Input &data, const Params &params = Params())" in text
-    assert "fit_with(detail::Method{MOJOLEARN_OP_FIT" in text
+    # ABI 14 (core-state row 28): the state and its fit on the data in ONE construction call
+    assert ': Model("Toy", params.pack(), {}, data) {' in text
     assert "Keywords kwargs;" in text and "pack_values.add_all(kwargs);" in text
     assert "Toy &fit(" not in text
 

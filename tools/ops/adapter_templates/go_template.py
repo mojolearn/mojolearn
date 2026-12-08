@@ -82,7 +82,7 @@ RUNTIME_NAMES = {
     "Uint8", "BF16", "Uint32", "Int8", "Complex64", "Complex128", "DatetimeNS", "BFloat16", "Times", "NewTimes",
     "TimesValue", "Dst", "NamedArray", "Load",
     # unexported (runtime.go, conformance_test.go, runtime_test.go)
-    "dtypeLabels", "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
+    "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
     "elemSize", "newError", "kindOf", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
     "checkLibrary", "adapterLock", "lockFor", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
     "methodInfo", "nilModel", "newModel", "splitCall", "xSteps", "attributeAs", "attributeScalar",
@@ -107,8 +107,9 @@ RUNTIME_NAMES = {
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
     # lane adapt2 (runtime.go / runtime_admit.go: the second wave's forms)
-    "LentValue", "TupleTexts", "Decimal", "DigestEntry", "DigestDict", "DigestRecord", "bindHeld", "heldArrays",
-    "deliverNamed", "dictAttribute", "sentinelAttribute", "digestParts",
+    "LentValue", "TupleTexts", "Decimal", "DigestEntry", "DigestDict", "DigestRecord", "heldArrays",
+    "deliverNamed", "dictAttribute", "OptionalItems", "digestParts", "ValueList", "ValueDict", "GridParam",
+    "DeviceWord", "LoadOn", "newModelBlock", "CheckResultObject", "BoolVector",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
@@ -534,7 +535,9 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
             out.append("// %s gives one entry of %s (a search's candidates of parameter key in dict number dict); "
                        "give one per (dict, key). %s" % (name, p["name"], param_doc(p)))
             out.append("func %s(dict int, key string, candidates ...Value) Option {" % name)
-            out.append("\treturn ParamGrid(dict, key, candidates...)")
+            # ABI 14 (lane adapters2; core-params row 18): every entry of this param is ONE nested value of the
+            # construction (GridParam), which the core checks
+            out.append("\treturn GridParam(%s, dict, key, candidates...)" % key)
             out.append("}")
             out.append("")
             continue
@@ -680,35 +683,25 @@ def positional(p, option, names, fixed):
 
 
 def method_info(var, m):
-    o = m.get("output") or {}  # (an admit method, C59, may carry no X-shaped output)
     y = y_input(m)
-    if labels_output(o):
-        dt, default = "dtypeLabels", GO_DTYPES.get(o.get("dtype"), "Float64")
-    else:
-        dt = GO_DTYPES.get(o.get("dtype"), "Float64")
-        default = dt
     fit_output = "op" + pascal(m["fit_output"].lower()) if m.get("fit_output") else "0"
     query = m.get("query")
     # ABI 11: every operation has its header constant (NAMES: opNames, MOJOLEARN_OP_NAMES); nothing read of the core
     op = "op" + pascal(m["op"].lower())
     no_x = not any(i["name"] == "X" for i in m.get("inputs") or [])
-    # a "raw" y (Harmony's batch: the caller's y as given, classes 0) is never sent as labels
-    labels = y is not None and y.get("labels") and not y.get("raw")
     parts = tuple_outputs(m)
     outputs = (", outputs: []string{%s}" % ", ".join(go_str(x["name"]) for x in parts)) if parts else ""
     # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X (*CSR) is answered as a *CSR (the
     # runtime's sparseCall reads the RESULT's data / indices / indptr / shape; absent structure fields are X's)
     if (m.get("sparse") or {}).get("output") in ("same", "csr"):
         outputs += ", sparseSame: true"
-    # no width here: every output is sized by the core (mojolearn_member_outputs; a fit output with
-    # MOJOLEARN_SIZE_FIT_OUTPUT), the runtime allocates what it answers
-    return ("var %s = &methodInfo{name: %s, op: %s, fitOutput: %s, query: %d, takesY: %s, yLabels: %s, "
-            "outDType: %s, outDefault: %s, outVector: %s, noX: %s, result: %s%s}" % (
+    # no width, dtype or rank here (ABI 14, lane adapters2): every output is presented by the core
+    # (mojolearn_member_output_form; a fit output with MOJOLEARN_SIZE_FIT_OUTPUT), the runtime allocates what it answers;
+    # y goes as given (MOJOLEARN_CLASSES_GIVEN), so no labels flag either
+    return ("var %s = &methodInfo{name: %s, op: %s, fitOutput: %s, query: %d, takesY: %s, noX: %s, result: %s%s}" % (
                 var, go_str(m["name"]), op, fit_output, -1 if query is None else query,
-                "true" if y is not None else "false", "true" if labels else "false",
-                dt, default, "true" if (o.get("shape") or "").replace(" ", "") == "[n]" else "false",
-                "true" if no_x else "false", "true" if offer.call_form(m) in ("result", "names") else "false",
-                outputs))
+                "true" if y is not None else "false", "true" if no_x else "false",
+                "true" if offer.call_form(m) in ("result", "names") else "false", outputs))
 
 
 def return_type(o):
@@ -1006,8 +999,9 @@ def accessor_parts(a, known):
         return ("map[string]float64", "dictAttribute(e.base(), %s, []string{%s})" % (
             key, ", ".join(go_str(k) for k in a["dict_keys"])), " Python's dict over the manifest's keys.")
     if answer == "none_sentinel":
-        return ("[]*int64", "sentinelAttribute(e.base(), %s, %d)" % (key, int(a["none_sentinel"])),
-                " An entry equal to %s is nil (Python's None); an empty read is nil." % a["none_sentinel"])
+        # ABI 14 (lane adapters2; core-labels-out row 9): the core presents it as OPTIONAL items (Model.OptionalItems)
+        return ("[]*int64", "e.base().OptionalItems(%s)" % key,
+                " An entry Python holds as None is nil; an attribute that is None is nil.")
     if a.get("none"):
         # ABI 11 (audit-p3-n-rand N-1): always Python's None: no C read
         return "Array", "nil, nil", " Always Python's None: nil."
@@ -1153,27 +1147,32 @@ def estimator_go(names, e):
         out.append("// %s makes a %s from the options given. The core checks them now, where the Python constructor "
                    "does, and at Fit the others, with the Python class's words (an *Error).%s" % (new, t, kwargs))
     out.append("func %s(%s) (*%s, error) {" % (new, ", ".join(formals + ["opts ...Option"]), t))
-    # the locals end in "_" (the argument rule, go_arg): a required parameter m or err is an argument of its own name
-    if sends:
-        out.append("\tm_, err_ := newModel(%s, append([]Option{%s}, opts...))" % (go_str(e["name"]), ", ".join(sends)))
+    # the locals end in "_" (the argument rule, go_arg): a required parameter m or err is an argument of its own name.
+    # ABI 14 (lane adapters2; core-state row 28): ONE C call makes the state, hands its array block to the methods the
+    # schema delivers it to and runs the constructing fit (newModelBlock: mojolearn_estimator_new_with_block). (Deleted:
+    # the constructing fit, construct_with's array call and bindHeld's bind call, each a second C call.)
+    opts_expr = "append([]Option{%s}, opts...)" % ", ".join(sends) if sends else "opts"
+    block_keys, block_arrays, x_expr = "nil", "nil", "nil"
+    if construct_fit is not None and construct_fit.get("arrays"):
+        block_keys = "[]string{%s}" % go_str(construct_fit["arrays"][0]["name"])
+        block_arrays = "[]Array{data}"
+    elif construct_fit is not None:
+        x_expr = "data"
+    if construct_with is not None:
+        out.append("\tarrs_, keys_ := namedArrays(%s)" % construct_with[1])
+        block_keys, block_arrays = "keys_", "arrs_"
+    for arg, _var in held:
+        block_keys, block_arrays = "nil", arg
+    if block_arrays == "nil" and x_expr == "nil":
+        out.append("\tm_, err_ := newModel(%s, %s)" % (go_str(e["name"]), opts_expr))
     else:
-        out.append("\tm_, err_ := newModel(%s, opts)" % go_str(e["name"]))
+        out.append("\tm_, err_ := newModelBlock(%s, %s, %s, %s, %s)" % (go_str(e["name"]), opts_expr, block_keys,
+                                                                        block_arrays, x_expr))
     out.append("\tif err_ != nil {")
     out.append("\t\treturn nil, err_")
     out.append("\t}")
-    if construct_fit is not None and construct_fit.get("arrays"):
-        out += ["\tif _, err_ := m_.callAdmit(%s, []Array{data}, nil, nil, nil); err_ != nil {" % fit_var,
-                "\t\t_ = m_.Close()", "\t\treturn nil, err_", "\t}"]
-    elif construct_fit is not None:
-        out += ["\tif _, err_ := m_.fit(%s, data, nil, nil); err_ != nil {" % fit_var, "\t\t_ = m_.Close()",
-                "\t\treturn nil, err_", "\t}"]
-    if construct_with is not None:
-        out += ["\tarrs_, keys_ := namedArrays(%s)" % construct_with[1],
-                "\tif _, err_ := m_.callAdmit(%s, arrs_, keys_, nil, nil); err_ != nil {" % construct_with[2],
-                "\t\t_ = m_.Close()", "\t\treturn nil, err_", "\t}"]
-    for arg, var in held:
-        out += ["\tif err_ := m_.bindHeld(%s, %s); err_ != nil {" % (var, arg), "\t\t_ = m_.Close()",
-                "\t\treturn nil, err_", "\t}"]
+    for arg, _var in held:
+        out.append("\tm_.held = %s" % arg)
     out.append("\treturn &%s{m_}, nil" % t)
     out.append("}")
     out.append("")
@@ -1197,10 +1196,8 @@ def estimator_go(names, e):
                 "\t\t_ = m_.Close()", "\t\treturn nil, err_", "\t}",
                 "\treturn &%s{m_}, nil" % t, "}", ""]
     if construct_fit is not None:
+        # (the class's fit as estimatorInfo.fit: the conformance runner's; the constructor runs it in its one call)
         out.append(method_info(fit_var, construct_fit))
-        out.append("")
-    if construct_with is not None:
-        out.append(method_info(construct_with[2], construct_with[0]))
         out.append("")
     if e.get("python_def"):
         # ABI 11 (f8 R2-F8b): Python makes it with a module-level function (make_scorer): that name, the same call
@@ -1572,8 +1569,8 @@ def verify_go(manifest, names):
              ["// Verify verifies this library's bits: every estimator and function lane of the core's verify runs on its",
               "// small fixture, and the core compares its digest with the one reference recorded for the lane (the same",
               "// on every device in identical mode). With tamper, each lane's first input word is changed by one unit in",
-              "// its last place first. One row per lane; Outcome is \"matched\", \"differs\", \"owed\", \"refused\" or",
-              "// \"not_on_column\". Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so it",
+              "// its last place first. One row per lane; Outcome is \"matched\", \"differs\", \"owed\", \"refused\",",
+              "// \"not_on_column\" or \"unstable\". Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so it",
               "// is not verified."]),
             ("VerifyCoverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
              ["// VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and",

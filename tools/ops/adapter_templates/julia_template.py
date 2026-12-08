@@ -125,7 +125,7 @@ def base_refusal(name, what):
 RUNTIME_NAMES = {
     "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "attribute",
     # lane adapt2: a list of tuples' texts, digest's record value
-    "tuple_texts", "DigestRecord",
+    "tuple_texts", "DigestRecord", "check_result",
     "fitted_digest", "mojolearn_column", "set_params!", "get_params", "save_state", "restore_state", "SavedState",
     "SCHEMA_HASH", "Libdl",
     # pass 3 wave 1 (W1C-GEN reserved them; lane A3-JULIA's runtime defines them, src/runtime.jl): the functions the
@@ -134,8 +134,7 @@ RUNTIME_NAMES = {
     "attribute_shape", "result", "model_format", "mojolearn_version"}
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
-MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", "y_matrix", "fitted", "text_classes",
-                "state_lock", "grid", "lent", "held")
+MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "state_lock", "grid", "lent", "held")
 #: the Julia protocol of a method the manifest marks "protocol" (Python's __len__ / __iter__ / __getitem__ / __call__):
 #: Base's function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime
 #: body; "call" makes the model a functor (`model(X; kwargs...)`, Julia's form of Python's model(X))
@@ -152,15 +151,11 @@ PROTOCOL_BASE_METHODS = {"length", "iterate", "getindex", "firstindex", "lastind
 JULIA_INPUTS = {"X", "y", "sample_weight"} | offer.KEYWORD_INPUTS
 #: the value forms of the keyword inputs (src/runtime.jl `_pack!`)
 KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "integers|array"}
-#: the generated rank of an attribute that is always Python's None (src/runtime.jl _ATTR_NONE)
-RANK_NONE = -4
 #: the operations a call passes a y to (capi/mojolearn_core.h: SCORE's y; ABI 10 TRANSFORM's y, a label transformer's or a
 #: splitter's)
 Y_CALL_OPS = ("SCORE", "TRANSFORM")
-#: the generated rank of a handle-valued attribute (src/runtime.jl _ATTR_STATE) and of one whose rank a setting decides
-#: (_ATTR_SHAPE_BY_STATE, the core's attribute_info answer)
-RANK_STATE = -3
-RANK_BY_STATE = -2
+# (ABI 14, lane adapters2: the generated attribute table of ranks and dtypes is gone: every attribute is read in the
+# form the core presents, mojolearn_estimator_attribute_form)
 # a method generic's documentation by its Python name (any other: GENERIC_DOC)
 METHOD_DOCS = {
     "fit": ("model, X[, y]; sample_weight = nothing, kwargs...",
@@ -839,24 +834,19 @@ def estimator_doc(e):
     return '"""\n%s\n"""' % doc_text("\n".join(lines))
 
 
-ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
+def tree_params(e):
+    """The params whose nested value goes as ONE TREE value (ABI 14, core-params rows 11, 18: a param_grid, a "json_text"
+    param): src/runtime.jl `_tree_params`."""
+    return [p["name"] for p in e["params"] if p.get("reading") == "param_grid" or p.get("json_text")]
 
 
-def attribute_entry(a):
-    """(rank, dtype code wanted or -1): rank -1 for a list attribute, RANK_STATE for a handle-valued one (a fitted
-    model: mojolearn_estimator_result), RANK_BY_STATE for one whose rank a setting decides (asked of the state:
-    mojolearn_estimator_attribute_shape), else its rank (3: read through the state's shape too); the dtype the attribute
-    is presented in (its "as", e.g. an iteration count stored as float64 and read as an Int64), else -1 (as stored)."""
-    if a.get("none"):
-        rank = RANK_NONE        # lane W2-GEN (feature 11): always Python's None, no C read
-    elif a.get("state"):
-        rank = RANK_STATE
-    elif a.get("shape_by_state"):
-        rank = RANK_BY_STATE
-    else:
-        rank = -1 if a.get("list") else int(a.get("rank", 2))
-    want = ATTR_DTYPES.get(a.get("as", ""), -1)
-    return rank, want
+def given_of(params, replace=None):
+    """The NamedTuple literal of the constructor's keywords (`replace`: {name: expression} put in place of a keyword)."""
+    if not params:
+        return "NamedTuple()"
+    replace = replace or {}
+    return "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), replace.get(p["name"], keyword(p["name"])))
+                                 for p in params), "," if len(params) == 1 else "")
 
 
 def constructor(e):
@@ -873,11 +863,10 @@ def constructor(e):
            "(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given)]
     fit = next((m for m in e["offered_methods"] if m["name"] == "fit"), None)
     if e.get("construct_input") == "data" and fit is not None:
-        # lane W2-GEN (feature 16): Python's WaveletPacket(data, ...) decomposes at construction; the C form takes the
-        # data as fit's X (a Vector is one signal: X of one row), so this constructor makes the model and fits it
-        out.append("(::Type{%s})(data; %s) = _fit!(_construct(%s, %s, kwargs), %s, "
-                   "data isa AbstractVector ? reshape(data, 1, :) : data, nothing, nothing, NamedTuple())"
-                   % (T, sig, T, given, slot_name(e, fit)))
+        # lane W2-GEN (feature 16): Python's WaveletPacket(data, ...) decomposes at construction. ABI 14 (lane
+        # adapters2, core-state row 28): the state and that fit on the data in ONE C call (mojolearn_estimator_new_with_
+        # block's x; a Vector is described as rank 1, the core reads it as one signal)
+        out.append("(::Type{%s})(data; %s) = _construct(%s, %s, kwargs; x = data, fits = true)" % (T, sig, T, given))
     # lane W2-GEN: positions (feature 4), "compose" attributes, model files (feature 5)
     pos = [a["name"] for a in e["offered_attributes"] if a.get("positions")]
     if pos:
@@ -912,48 +901,46 @@ def constructor(e):
         # (G0: Python's results class whose instance is this fitted estimator: GEEResults, the same type)
         out.append("const %s = %s" % (rc["name"], T))
         out.append("export %s" % rc["name"])
+    # ABI 14 (lane adapters2; core-state row 28, WIRE_MOVE_CONTRACT.md A5): ONE C call makes the state, hands the
+    # construction's array block to the methods the schema delivers it to and runs the fit of a class that fits on its
+    # data (mojolearn_estimator_new_with_block, src/runtime.jl `_construct`'s block / held / x). The constructor only
+    # lays its values and arrays out. (Deleted: the second and third calls: `_construct_with`, `_bind_held`,
+    # `_deliver_named`, `_construct_input`.)
+    plain_line = "(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given)
     arrays_param = next((p for p in e["params"] if p.get("reading") == "named_arrays"), None)
     with_m = next((m for m in e["offered_methods"] if m["name"] == e.get("construct_with")), None)
     if arrays_param is not None and with_m is not None:
-        # lane wire-gen (ABI 13, "construct_with"): the state from the other values, then the method's array block
+        # lane wire-gen (ABI 13, "construct_with"): the named arrays (a Dict / NamedTuple) are the construction's block
         others = [p for p in e["params"] if p is not arrays_param]
         okws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in others]
-        ogiven = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in others),
-                             "," if len(others) == 1 else "") if others else "NamedTuple()"
-        out[out.index("(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given))] = (
-            "(::Type{%s})(; %s) = _construct_with(_construct(%s, %s, kwargs), %s, %s)" % (
-                T, ", ".join([keyword(arrays_param["name"])] + okws + ["kwargs..."]), T, ogiven,
-                slot_name(e, with_m), keyword(arrays_param["name"])))
+        out[out.index(plain_line)] = "(::Type{%s})(; %s) = _construct(%s, %s, kwargs; block = _named_block(%s))" % (
+            T, ", ".join([keyword(arrays_param["name"])] + okws + ["kwargs..."]), T, given_of(others),
+            keyword(arrays_param["name"]))
     held = offer.held_arrays(e)
     if held:
         # lane adapt2 (nn2b2 W1, offer.held_arrays): the kept arrays are not a value of the construction: the model
-        # keeps them and hands them once to the hidden delivering method (`_bind_held`)
+        # keeps them and they go in the construction's block (torch's group dicts ONE TREE value, the core lifts each)
         hp, hm = held[0]
         others = [p for p in e["params"] if p is not hp]
         okws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in others]
-        ogiven = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in others),
-                             "," if len(others) == 1 else "") if others else "NamedTuple()"
-        npos = (len([q for q in hm.get("params") or [] if not q.get("keyword_only")])
-                + len([a for a in hm.get("arrays") or [] if not a.get("variadic")]))
-        out[out.index("(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given))] = (
-            "(::Type{%s})(; %s) = _bind_held(_construct(%s, %s, kwargs), %s, %s, %d)" % (
-                T, ", ".join([keyword(hp["name"])] + okws + ["kwargs..."]), T, ogiven, slot_name(e, hm),
-                keyword(hp["name"]), npos))
+        lift = next((q.get("python_dict_lift") for q in hm.get("params") or [] if q.get("python_dict_lift")), None)
+        out[out.index(plain_line)] = (
+            "(::Type{%s})(; %s) = _construct(%s, %s, kwargs; held = %s, held_name = %s, lift = %s)" % (
+                T, ", ".join([keyword(hp["name"])] + okws + ["kwargs..."]), T, given_of(others), keyword(hp["name"]),
+                jl_string(hp["name"]), jl_string(lift) if lift else "nothing"))
         # (Python's SGD(params, lr=...) takes the arrays first: the positional form too)
         out.append("(::Type{%s})(%s; %s) = %s(; %s = %s, kwargs...)" % (
             T, keyword(hp["name"]), ", ".join(okws + ["kwargs..."]), jname, keyword(hp["name"]),
             ", ".join([keyword(hp["name"])] + ["%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in others])))
     for p, dm in offer.dict_delivered(e):
-        # lane adapt2 (lm2b GEN 3): the value's dict form (a Dict / NamedTuple of arrays) is None at the construction
-        # and handed to the delivering method's named array block after it (`_deliver_named`)
+        # lane adapt2 (lm2b GEN 3; leftovers3 W-LO13): the value's dict / array form is a Dict naming what follows at
+        # NEW (`_delivered`); its arrays go to the delivering method by a second call (`_deliver!`) until the core's
+        # one-call construction takes an "ignored" param's block (genfix3 G3-5, WIRING)
         k = keyword(p["name"])
-        dgiven = "(%s%s)" % (", ".join("%s = %s" % (keyword(q["name"]), (
-            "(%s isa AbstractDict || %s isa NamedTuple) ? nothing : %s" % (k, k, k)) if q is p else keyword(q["name"]))
-                                         for q in e["params"]), "," if len(e["params"]) == 1 else "")
-        line = "(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given)
-        if line in out:
-            out[out.index(line)] = "(::Type{%s})(; %s) = _deliver_named(_construct(%s, %s, kwargs), %s, %s)" % (
-                T, sig, T, dgiven, slot_name(e, dm), k)
+        if plain_line in out:
+            out[out.index(plain_line)] = (
+                "(::Type{%s})(; %s) = (d_ = _delivered(%s, \"parameters\"); _deliver!(_construct(%s, %s, kwargs), %s, "
+                "d_[2]))" % (T, sig, k, T, given_of(e["params"], {p["name"]: "d_[1]"}), slot_name(e, dm)))
     lent = offer.lent_params(e)
     if lent:
         out.append("_lent_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in lent)))
@@ -966,8 +953,7 @@ def constructor(e):
             answers.append("%s => (:param,)" % jl_string(a["name"]))
         elif form == "dict_keys":
             answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
-        elif form == "none_sentinel":
-            answers.append("%s => (:none_sentinel, Int64(%d))" % (jl_string(a["name"]), int(a["none_sentinel"])))
+        # (a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form: no answer here, ABI 14)
     for m in e["offered_methods"]:
         outs = m.get("outputs") or []
         if offer.hidden(m) and len(outs) == 1 and outs[0].get("text") == "json":
@@ -979,8 +965,9 @@ def constructor(e):
         out.append("_answers(::Type{%s}) = Dict{String,Tuple}(%s)" % (T, ", ".join(answers)))
     data_name = e.get("construct_input")
     if data_name and data_name != "data":
-        # lane wire-gen (ABI 13, "construct_input"): BatchFeed(batches; ...): the fit's array block under that name
-        out.append("(::Type{%s})(%s; %s) = _construct_input(_construct(%s, %s, kwargs), %s, %s)" % (
+        # lane wire-gen (ABI 13, "construct_input"): BatchFeed(batches; ...): the fit's array block under that name, in
+        # the construction's one call (ABI 14)
+        out.append("(::Type{%s})(%s; %s) = _construct(%s, %s, kwargs; block = _input_block(%s, %s), fits = true)" % (
             T, keyword(data_name), sig, T, given, jl_string(data_name), keyword(data_name)))
     types = special_types(e["params"])
     if types:
@@ -993,9 +980,9 @@ def constructor(e):
     out.append("_param_names(::Type{%s}) = (%s%s)" % (T, ", ".join(jl_string(p["name"]) for p in e["params"]),
                                                      "," if len(e["params"]) == 1 else ""))
     attrs = e["offered_attributes"]
-    out.append("const _A_%s = Dict{String,Tuple{Int64,Int64}}(%s)" % (e["name"], ", ".join(
-        "%s => (%d, %d)" % ((jl_string(a["name"]),) + attribute_entry(a)) for a in attrs)))
-    out.append("_attributes(::Type{%s}) = _A_%s" % (T, e["name"]))
+    tp = tree_params(e)
+    if tp:
+        out.append("_tree_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in tp)))
     out.append("_attribute_names(::Type{%s}) = (%s%s)" % (T, ", ".join("Symbol(%s)" % jl_string(a["name"])
                                                                       for a in attrs), "," if len(attrs) == 1 else ""))
     methods = e["offered_methods"]
@@ -1067,14 +1054,8 @@ def slot_keywords(e, m):
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     if x is not None and x.get("dtype") in ("given", "C64"):
         out.append("x_dtype = :%s" % x["dtype"])
-    # a method without X whose y is one value per sample (schema shape "[n,1]" or "[n]": KaplanMeierFitter's
-    # durations, the conformance fit form "y_column"): a Vector y goes as n x 1, not as one series of n observations
-    # (a forecaster's "[s,o]")
-    y = next((i for i in m["inputs"] if i["name"] == "y"), None)
-    if x is None and y is not None and not y.get("class_codes") and not y.get("labels"):
-        axes = (y.get("shape") or "").strip("[]").split(",")
-        if axes and axes[0].strip() == "n":
-            out.append("y_rows = true")
+    # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
+    # "y_rows" form of a method without X is gone)
     return out
 
 
@@ -1462,7 +1443,7 @@ def verify_jl(manifest):
             "and the core compares its digest with the one reference recorded for the lane (the same on every device in",
             "identical mode). `tamper = true` changes each lane's first input word by one unit in its last place first.",
             "Returns a column table: `lane`, `kind`, `outcome` (\"matched\", \"differs\", \"owed\", \"refused\",",
-            "\"not_on_column\"), `digest`, `expected`, `text`. Only \"matched\" is a pass: an \"owed\" lane has no",
+            "\"not_on_column\", \"unstable\"), `digest`, `expected`, `text`. Only \"matched\" is a pass: an \"owed\" lane has no",
             "recorded reference yet, so it is not verified.",
             '"""',
             "mojolearn_verify(; tamper::Bool = false) = _verify_table(",
