@@ -662,13 +662,27 @@ def _query_run(slot: _Slot, entry: NativeDescriptorCall, host: Bool, request: Hd
     var driver = HdbscanQueryDriver(entry)
     var minted = False
     if _snapshot_of(slot, owned) == 0 and not _prepared_of(slot, owned):
-        _snapshot_set(slot, owned, 0, True)
+        # lane leftovers-a (concurrency latent item): the first query's snapshot is made into a local, then published
+        # under the store's lock, first one wins and a loser's copy is released (the kmeans `_resident_keep` form).
+        # Was: `prepared` set True before the snapshot existed, so a second first query ran on snapshot 0; and a
+        # prepare that raised left `prepared` True with no snapshot (now the next query prepares again).
+        var made = 0
         if not host:
             var prepare = HdbscanQueryPlan(request, HDBSCAN_QUERY_PREPARE, False, 0,
                 HDBSCAN_QUERY_EVERY if owned else kind)
-            _snapshot_set(slot, owned, driver.run(prepare), True)
+            made = driver.run(prepare)
             _ = prepare^
-            minted = _snapshot_of(slot, owned) != 0
+        var store = _STORE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        var spare = made
+        shared_slot_lock(lock)
+        if _snapshot_of(slot, owned) == 0 and not _prepared_of(slot, owned):
+            _snapshot_set(slot, owned, made, True)
+            spare = 0
+            minted = made != 0
+        shared_slot_unlock(lock)
+        if spare != 0:
+            driver.release(spare)
     try:
         var plan = HdbscanQueryPlan(request, kind, host, _snapshot_of(slot, owned))
         _ = driver.run(plan)
