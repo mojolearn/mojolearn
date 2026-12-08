@@ -96,6 +96,14 @@ struct MemberLabels(Copyable, Movable):
     # (no allocation) for numeric classes
     var lookup_table: StrTable
     var lookup: StrClasses
+    # NUMERIC CLASSES IN A GIVEN ORDER (lane parity-large-a; MultiLabelBinarizer(classes=[...]), origin/main
+    # bindings/prep_labels_native_door.mojo:1461-1464 `_mlb_fit`: classes_ is the caller's list as given, unsorted,
+    # duplicates kept): `words` the classes in that order (what `classes_` answers and every decode reads), `sorted_words`
+    # their distinct values in the encoder's order (the binary search of a lookup) and `order[r]` the given index the
+    # sorted class r answers (a duplicated class its LAST index, as `{c: i for i, c in enumerate(classes)}`). Both EMPTY
+    # (no allocation) for the encoder's own sorted classes: every lookup then pays one length test
+    var sorted_words: List[UInt64]
+    var order: List[Int32]
 
     def __init__(out self, dtype: Int, var words: List[UInt64]):
         self.dtype = dtype
@@ -103,6 +111,19 @@ struct MemberLabels(Copyable, Movable):
         self.text = List[UInt8]()
         self.lookup_table = StrTable()
         self.lookup = StrClasses(List[Int](), List[Int]())
+        self.sorted_words = List[UInt64]()
+        self.order = List[Int32]()
+
+    def __init__(out self, dtype: Int, var words: List[UInt64], var sorted_words: List[UInt64], var order: List[Int32]):
+        """Numeric classes in a GIVEN order (the field note above): `words` as given, `sorted_words` the distinct
+        values sorted, `order` each sorted class's given index."""
+        self.dtype = dtype
+        self.words = words^
+        self.text = List[UInt8]()
+        self.lookup_table = StrTable()
+        self.lookup = StrClasses(List[Int](), List[Int]())
+        self.sorted_words = sorted_words^
+        self.order = order^
 
     def __init__(out self, var offsets: List[UInt64], var text: List[UInt8]):
         """TEXT classes: `offsets[c]` the first byte of class c in `text` (NUL-ended values, class order); their
@@ -115,6 +136,8 @@ struct MemberLabels(Copyable, Movable):
         _text_table(Int(self.text.unsafe_ptr()), len(self.words), table, total)
         self.lookup = str_classes(table, len(self.words))
         self.lookup_table = table^
+        self.sorted_words = List[UInt64]()
+        self.order = List[Int32]()
 
     def count(self) -> Int:
         return len(self.words)
@@ -534,33 +557,47 @@ def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut 
     var dst = Int(codes.unsafe_ptr())
     var table = labels.address()
     var count = labels.count()
+    # classes in a GIVEN order (MemberLabels' field note): the search runs over their sorted distinct values and each
+    # found rank answers its given index; 0 for the encoder's sorted classes (one length test per call, no per-label cost)
+    var order_at = 0
+    if len(labels.order) > 0:
+        table = Int(labels.sorted_words.unsafe_ptr())
+        count = len(labels.sorted_words)
+        order_at = Int(labels.order.unsafe_ptr())
     var int_classes = labels.dtype == MEMBER_I64
     var tasks = host_predict_task_count_work(n, n * 8)
     var chunk = host_predict_chunk(n, tasks)
 
-    def _rows(t: Int) {imm address, imm dtype, imm dst, imm table, imm count, imm int_classes, imm n, imm chunk}:
+    def _rows(t: Int) {imm address, imm dtype, imm dst, imm table, imm count, imm int_classes, imm n, imm chunk,
+                       imm order_at}:
         var written = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native input marshaling: this task's labels
+            var code: Int32
             if dtype == MEMBER_F32:
                 var v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i])
-                written[i] = _code_at(table, count, int_classes, v, Int64(0), False)
+                code = _code_at(table, count, int_classes, v, Int64(0), False)
             elif dtype == MEMBER_F64:
                 var v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i]
-                written[i] = _code_at(table, count, int_classes, v, Int64(0), False)
+                code = _code_at(table, count, int_classes, v, Int64(0), False)
             elif dtype == MEMBER_I32:
                 var w = Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i])
-                written[i] = _code_at(table, count, int_classes, 0.0, w, True)
+                code = _code_at(table, count, int_classes, 0.0, w, True)
             else:
                 var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[i]
-                written[i] = _code_at(table, count, int_classes, 0.0, w, True)
+                code = _code_at(table, count, int_classes, 0.0, w, True)
+            if order_at != 0 and code >= 0:
+                code = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=order_at)[Int(code)]
+            written[i] = code
 
     if tasks <= 1:
         _rows(0)
     else:
         host_parallelize(_rows, tasks)
     _ = len(labels.words)  # read through `table` above
+    _ = len(labels.sorted_words)
+    _ = len(labels.order)
     _ = len(codes)
 
 

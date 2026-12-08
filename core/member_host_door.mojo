@@ -157,7 +157,8 @@ from core.member_host_sparse import (
 )
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
-    member_partial_classes_refused, member_partial_classes_codes, member_partial_labels,
+    member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
+    member_labels_given_value,
 )
 from core.split_grid import split_grid_words
 from core.gbdt_schema import gbdt_schema_names
@@ -1231,7 +1232,17 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         else:
             # a label transformer's labels (MEMBER_LABELS_ANY, audit-p3-m-prep SN3): any number a class, NaN refused
             var any_numbers = MEMBER_LABELS_ANY_NUMBER if (mask & MEMBER_LABELS_ANY) != 0 else MEMBER_LABELS_CLASSES
-            classes.append(member_labels_encode(call.y, est, codes, any_numbers))
+            # a label transformer given `classes=` (lane parity-large-a, G06: MultiLabelBinarizer, origin/main
+            # bindings/prep_labels_native_door.mojo:1461-1464 `_mlb_fit`): classes_ the list as given, y coded against
+            # it (a label not in it -1: ignored by the scatter, as the old transform's lookup ignored it). Only a label
+            # transformer pays the scan of its few named values
+            var given_at = member_labels_given_value(record.keys, record.values) if (
+                mask & MEMBER_LABEL_TRANSFORMER) != 0 else -1
+            if given_at >= 0:
+                classes.append(member_labels_given_order(record.values[given_at], call.y.dtype & 255, est))
+                member_labels_codes(classes[0], call.y, est, codes)
+            else:
+                classes.append(member_labels_encode(call.y, est, codes, any_numbers))
             if call.eval_y.given() and plan.family == MEMBER_FAMILY_GBDT:
                 # W4 (lane parity-classic2): GradientBoostingClassifier.fit(eval_set=...) handed its RAW eval labels
                 # (core/member_fit_arrays.mojo `_adapter_eval_set`); they are coded against the classes this one encode

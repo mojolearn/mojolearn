@@ -1402,8 +1402,8 @@
           "doc": "Must be False; True raises ``NotImplementedError``."
         },
         {
-          "name": "classes", "type": "array", "default": null, "pack": {"aux": 0},
-          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: MultiLabelBinarizer classes given as a list is not supported yet (the output's columns in the given order: the core keeps the fit's sorted labels); pass classes=None",
+          "name": "classes", "type": "array", "default": null,
+          "note": "lane parity-large-a (G06): not packed; the core's door reads the state's named value at every fit (core/member_partial_classes.mojo `member_labels_given_order`, partial_fit's classes= reading: INTEGERS, ARRAY / NUMBERS, or TEXT joined by \\x1f): classes_ is the list as given (origin/main `_mlb_fit` :1461-1464), y coded against it, a label not in it ignored.",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "array|None",
           "doc": "Class labels in the order of the output columns; None uses the sorted union of all labels in fit."
