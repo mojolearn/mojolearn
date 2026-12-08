@@ -5,7 +5,8 @@ recall_score / f1_score) and bindings/metrics_exp_cls_door.mojo (the eleven clas
 _metrics_classification.py) moved into core for core/metrics_fn_entry.mojo. ONE BODY: the label step is
 core/metrics_fn_labels.mojo (THE core encoder), the programs are the doors' own (core/mcls_classify_run.mojo
 `cls_request_run`, `mc_sums_stages`, `mc_count_tail`, `mc_confusion_weighted_stages`; the cluster table's
-CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF two-phase runs; the regression default table's MR_ACCURACY runs), the refusal
+CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF one-call runs (care-classical 2026-12-08: no GIL in a C call, so not the
+Python door's two-phase form); the regression default table's MR_ACCURACY runs), the refusal
 words are the doors' (file:line at each op). The Python doors keep their own sequence until the Python pass, which
 switches them here.
 
@@ -31,13 +32,8 @@ from core.mcls_classify_run import (
     cls_request_run, CLS_PRFS, CLS_JACCARD, CLS_BALANCED, CLS_MCC, CLS_MLCM, CLS_COUNT, CLS_KAPPA, CLS_CLR,
     CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages,
 )
-from core.metrics_cluster_table import (
-    CLUSTER_OP_CONFUSION, CLUSTER_OP_PRF, cluster_load_run, cluster_loaded_run, cluster_free_run,
-    cluster_confusion_run,
-)
-from core.metrics_entry_table import (
-    metrics_accuracy_load_run, metrics_accuracy_run, metrics_accuracy_loaded_run, metrics_regression_free_run,
-)
+from core.metrics_cluster_table import cluster_confusion_run, cluster_prf_run
+from core.metrics_entry_table import metrics_accuracy_run
 from core.metrics_fn_labels import (
     FnClasses, FnLab, FnPair, fn_lab, fn_pair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped,
     fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_multilabel, fn_label_cols,
@@ -777,17 +773,10 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     if weighted:
         reg_check_weights(a[FA_WEIGHTS], n, "accuracy_score")
     var entry = fn_companion(a, FA_R2, "regression default table")
-    var handle = metrics_accuracy_load_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
-    var value = 0.0
-    if handle == 0:
-        value = metrics_accuracy_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
-    else:
-        try:
-            value = metrics_accuracy_loaded_run(entry, handle, weighted, n)
-        except error:
-            metrics_regression_free_run(entry, handle)
-            raise error^
-        metrics_regression_free_run(entry, handle)
+    # care-classical (2026-12-08): the one-call MR_ACCURACY / MR_ACCURACY_WEIGHTED. The two-phase form (MR_ACC_LOAD,
+    # MR_ON_LOADED, MR_FREE) exists only so the Python door copies with the GIL held; a C call holds no GIL, so it
+    # paid a heap handle and two more entry calls per call for nothing. The same body and copies (same bits).
+    var value = metrics_accuracy_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
     _ = len(held_t)  # read through its address above
     _ = len(held_p)
     res.f64("score", value)
@@ -844,16 +833,9 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
     var ra = res.matrix("matrix", MEMBER_I64 if norm == 0 else MEMBER_F32, k, k)
     var ta = Int(t.unsafe_ptr())
     var pa = Int(p.unsafe_ptr())
-    var handle = cluster_load_run(entry, CLUSTER_OP_CONFUSION, ta, pa, n, k, norm, ra, 0)
-    if handle == 0:
-        _ = cluster_confusion_run(entry, ta, pa, n, k, norm, ra)
-    else:
-        try:
-            _ = cluster_loaded_run(entry, handle, ra, 0, 0)
-        except error:
-            cluster_free_run(entry, handle)
-            raise error^
-        cluster_free_run(entry, handle)
+    # care-classical (2026-12-08): the one-call CLUSTER_OP_CONFUSION (the two-phase form is the Python door's GIL
+    # window; a C call holds no GIL: no heap handle, one entry call; the same body and copies).
+    _ = cluster_confusion_run(entry, ta, pa, n, k, norm, ra)
     _ = len(t)  # read through its address above
     _ = len(p)
     return res.mint()
@@ -951,14 +933,9 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
     var ta = Int(t.unsafe_ptr())
     var pa = Int(p.unsafe_ptr())
     var oa = Int(words.unsafe_ptr())
-    var handle = cluster_load_run(entry, CLUSTER_OP_PRF, ta, pa, n, all_labels.count(), code, positive, zero,
-                                  selected_count)
-    try:
-        _ = cluster_loaded_run(entry, handle, oa, 0, 0)
-    except error:
-        cluster_free_run(entry, handle)
-        raise error^
-    cluster_free_run(entry, handle)
+    # care-classical (2026-12-08): the one-call CLUSTER_OP_PRF (the two-phase form is the Python door's GIL window;
+    # a C call holds no GIL: no heap handle, one entry call; the same body and copies).
+    _ = cluster_prf_run(entry, ta, pa, n, all_labels.count(), code, positive, zero, selected_count, oa)
     _ = len(t)  # read through its address above
     _ = len(p)
     if warns and words[3 * width + metric] != 0:
