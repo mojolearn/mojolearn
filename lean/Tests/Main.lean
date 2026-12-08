@@ -275,6 +275,7 @@ def main (args : List String) : IO UInt32 := do
     return 1
   if shard == 1 then
     runOne t "load: the generated files are of the library's schema" do
+      Mojolearn.load
       let path ← Runtime.load
       check (path.length > 0) "no library path"
       check (conformanceSchemaHash == Mojolearn.schemaHash) "the conformance data and the generated files differ"

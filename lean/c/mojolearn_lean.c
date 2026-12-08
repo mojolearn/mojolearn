@@ -13,7 +13,8 @@
  *   1. load and check: the core library of the column is opened ONCE (dlopen, after its two Mojo runtime libraries by
  *      full path, as the MATLAB, Julia and ctypes adapters do), every C entry resolved ONCE into a pointer typed by the
  *      header's own prototype (`ml_*`), the library's interface version and schema hash compared with this header's and
- *      with the hash the generated Lean files were written from (`ml_lean_expect_schema`, run by their `initialize`).
+ *      with the hash the generated Lean files were written from (`ml_lean_expect_schema`, `Mojolearn.load`; never from an
+ *      `initialize`, which Lean runs in its interpreter at build time).
  *   2. values: a Lean `Mojolearn.Value` is laid out as one named value of the header (`ml_pack_value`), once per call.
  *   3. arrays: an `NDArray` is a ByteArray (or, for float64, a FloatArray: both unboxed Lean scalar arrays) with a dtype
  *      and a shape. X, y and sample weights go to the core as a `mojolearn_strided` descriptor POINTING INTO the Lean
@@ -1622,12 +1623,21 @@ static const char *ml_slot_of(uint32_t slot, const char *cls, const char *method
 
 /* ---- the Lean entries ------------------------------------------------------------------------------------------- */
 
-/* initialize of the generated files: the schema hash they were written from (checked at load) */
+/* Mojolearn.load (generated): the schema hash the generated files were written from, compared with the library's now
+ * (loading it first). No `initialize` calls this: Lean runs initializers in its interpreter at build time, where this
+ * file is not loaded. Every load also compares the library with this header's hash (ml_load_locked). */
 LEAN_EXPORT lean_obj_res ml_lean_expect_schema(uint64_t hash, lean_obj_arg world) {
     (void)world;
     pthread_mutex_lock(&g_load_lock);
     g_expected_hash = (int64_t)hash;
     pthread_mutex_unlock(&g_load_lock);
+    ML_ENSURE();
+    int64_t lib = ml_core_schema_hash();
+    if (lib != (int64_t)hash) {
+        return ml_io_error_text(ml_fail("%s was built from estimator schema %lld but the generated Lean files from "
+                                        "schema %lld: run python3 tools/ops/gen_adapters.py --lang lean and rebuild",
+                                        g_lib_path, (long long)lib, (long long)(int64_t)hash));
+    }
     return lean_io_result_mk_ok(lean_box(0));
 }
 

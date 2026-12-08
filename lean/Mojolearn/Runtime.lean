@@ -381,7 +381,7 @@ opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w :
 opaque held (e : @& Estimator) : IO (Array NDArray)
 
 @[extern "ml_lean_attribute"]
-opaque attribute (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
+opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
 
 @[extern "ml_lean_set_params"]
 opaque setParams (e : @& Estimator) (values : @& Kwargs) : IO Unit
@@ -481,6 +481,11 @@ def argValue : Arg → Value
   | .given v => v
   | .unset => .none
 
+/-- The length of `b`'s first `n` bytes without their trailing NUL bytes. -/
+def nulEnd (b : ByteArray) : Nat → Nat
+  | 0 => 0
+  | n + 1 => if b[n]! == 0 then nulEnd b n else n + 1
+
 /-- An output the core answers as bytes, in its text form: 32 (utf8 / json) a String without its trailing NULs, 64
 (bool) the same bytes as a bool array. A change of type, never of a value. -/
 def textForm (form : Nat) (v : Value) : Value :=
@@ -488,7 +493,7 @@ def textForm (form : Nat) (v : Value) : Value :=
   | .array a =>
     if a.dtype == .u8 || a.dtype == .i8 then
       if form == 64 then .array ⟨a.buffer, a.shape, .bool⟩
-      else .text ((String.fromUTF8! a.bytes).dropRightWhile (· == '\x00'))
+      else let b := a.bytes; .text (String.fromUTF8! (b.extract 0 (nulEnd b b.size)))
     else v
   | other => other
 
@@ -541,8 +546,8 @@ def call (e : Estimator) (method : String) (X : Option NDArray := Option.none) (
 
 /-- A fitted attribute by its Python name (`coef_`); `result` for an attribute the core answers as a result (a
 search's `cv_results_`). -/
-def attribute (e : Estimator) (name : String) (result : Bool := false) : IO Value :=
-  Runtime.attribute e name (if result then 1 else 0)
+def attr (e : Estimator) (name : String) (result : Bool := false) : IO Value :=
+  Runtime.attr e name (if result then 1 else 0)
 
 /-- scikit-learn's `set_params`: the named values replace the model's own (`a__b` keys reach a nested estimator). -/
 def setParams (e : Estimator) (kwargs : Kwargs) : IO Unit := Runtime.setParams e kwargs

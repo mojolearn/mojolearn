@@ -82,7 +82,7 @@ def test_estimator_forms_and_slots():
     assert ('def predict (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
             '  Runtime.call m.model 1 "predict" (Option.some X) Option.none Option.none kwargs') in text
     assert 'Runtime.call m.model 2 "score" (Option.some X) (Option.some y) Option.none kwargs' in text
-    assert 'def nFeaturesIn_ (m : Toy) : IO Value := Runtime.attribute m.model "n_features_in_" 0' in text
+    assert 'def nFeaturesIn_ (m : Toy) : IO Value := Runtime.attr m.model "n_features_in_" 0' in text
     assert 'def loadState (bytes : ByteArray) : IO Toy := do return ⟨← Estimator.loadState bytes "Toy"⟩' in text
     assert "def saveModel (m : Toy)" in text
 
@@ -260,7 +260,8 @@ def test_constants_typed():
     assert 'def NAMES : Array String := #["a", "b"]' in text
     assert 'def CODES : Array (String × Int64) := #[("mean", 0), ("std", 1)]' in text
     assert 'def MIXED : Value := Value.list #[Value.int 1, Value.text "a", Value.none]' in text
-    assert "def schemaHash : UInt64 := 7" in text and "initialize Runtime.expectSchema schemaHash" in text
+    assert "def schemaHash : UInt64 := 7" in text and "def load : IO Unit := Runtime.expectSchema schemaHash" in text
+    assert "initialize" not in text
     assert any("keyword" in why for _, _, why in left)
 
 

@@ -87,7 +87,7 @@ def runCase (c spec : Json) (dir out : System.FilePath) : IO Unit := do
     let dtype ← IO.ofExcept (o.getObjValAs? String "dtype")
     let value ← match o.getObjValAs? String "method", o.getObjValAs? String "attribute" with
       | .ok m, _ => do model.call m (some (← input (← IO.ofExcept (o.getObjValAs? String "X"))))
-      | _, .ok a => model.attribute a
+      | _, .ok a => model.attr a
       | _, _ => throw (IO.userError s!"xlang_lean: {id}.{name} has neither a method nor an attribute")
     IO.FS.writeBinFile (out / s!"{id}.{name}.bin") (← outputBytes id name dtype value)
 

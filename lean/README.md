@@ -31,7 +31,8 @@ build time: the library is opened when your program first calls Mojolearn, from 
 | `MOJOLEARN_LIB_NAME` | another column or mode: `mojolearn_core_<target>_identical` or `_fast` (default `mojolearn_core`, the CPU) |
 
 The library is checked when it loads: its C interface version and its schema must be the ones the package was built
-for, or every call answers an error saying so.
+for, or every call answers an error saying so. Call `Mojolearn.load` first to load it at once and also check it against
+the generated files' schema.
 
 ## Example
 

@@ -79,6 +79,7 @@ LEAN_KEYWORDS = {
 RUNTIME_NAMES = {
     "DType", "Buffer", "NDArray", "EstimatorPointed", "Estimator", "Nested", "Value", "Kwargs", "Arg", "Runtime",
     "column", "version", "verify", "verifyCoverage", "VerifyRow", "CoverageRow", "Generated", "Tests", "schemaHash",
+    "load", "Tensor",
     "abiVersion", "packageVersion", "Array", "String", "Float", "FloatArray", "ByteArray", "Option", "IO", "Bool",
     "Nat", "Int", "Int64", "UInt8", "UInt32", "UInt64", "USize", "Unit", "Except", "List", "Prod", "Init", "Lean",
     "Std", "Lake", "Mojolearn"}
@@ -868,7 +869,7 @@ def estimator_text(e, first_slot):
     for a in attrs:
         shape = a.get("shape")
         out.append(doc("%s (Python's `%s`%s.)" % (a.get("doc") or "", a["name"], ", shape %s" % shape if shape else "")))
-        out.append("def %s (m : %s) : IO Value := Runtime.attribute m.model %s %d" % (
+        out.append("def %s (m : %s) : IO Value := Runtime.attr m.model %s %d" % (
             a["lean_name"], name, lean_string(a["name"]), 1 if a.get("result") else 0))
         out.append("")
     out += for_in_lines(e, methods)
@@ -1163,7 +1164,11 @@ def constants_text(manifest, namespaces, functions, estimators):
            "def abiVersion : Nat := %d" % int(manifest.get("abi_version", 0)), "",
            doc("The Mojolearn version these files were generated for."),
            "def packageVersion : String := %s" % lean_string(str(manifest.get("package_version", ""))), "",
-           "initialize Runtime.expectSchema schemaHash", ""]
+           # (no `initialize`: Lean runs initializers in its interpreter at build time, where the C shim is not
+           # loaded; the library is checked against the C header at every load, and against these files here)
+           doc("Loads the core library now and checks that it was built from the schema these files were generated "
+               "from (the library is loaded at the first call otherwise, checked against the C header)."),
+           "def load : IO Unit := Runtime.expectSchema schemaHash", ""]
     for c in by_ns.get("", []):
         out += c
     out += ["end Mojolearn", ""]
