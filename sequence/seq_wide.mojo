@@ -4680,7 +4680,11 @@ def _fit[S: DType, A: DType](
     # the epoch's rate of each run, once an epoch (lane audit-wide: it was recomputed every batch and run)
     var elrs = List[Float64](length=len(runs), fill=0.0)
     var mus = List[Float64](length=len(runs), fill=cfg.mu_prod)
+    # the monitored loss's finite range is the accumulator's (lane wide-left): a float64 model's loss above float32's
+    # largest value is finite and monitored; float16 accumulates in float32 and keeps float32's range
     var monitor = EpochMonitor(cfg.tol, cfg.patience)
+    comptime if A == DType.float64:
+        monitor = EpochMonitor.float64(cfg.tol, cfg.patience)
     var step = cfg.start_step
     var best = Float64(0)
     var have_best = False
