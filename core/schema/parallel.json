@@ -50,7 +50,7 @@
         {"name": "rows_per_shard", "type": "number", "default": 128, "pack": {"word": 1}, "kind_texts": ["", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Number of query rows sent to a device at a time."}
       ],
       "methods": [
-        {"name": "query", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+        {"name": "query", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],
          "params": [
            {"name": "method", "type": "enum", "default": null, "none": 0, "int_code": true, "pack": {"option": 0},
             "spellings": {"kneighbors": 1, "radius_neighbors": 2, "predict": 3, "predict_proba": 4, "score_samples": 5},
@@ -68,7 +68,7 @@
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+5", "doc": "radius_neighbors: row starts (n_queries + 1 values): query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances."},
            {"name": "values", "kind": "data", "dtype": "F64", "block": "FAMILY+2", "rank": "call", "doc": "predict / predict_proba / score_samples: the estimator's answer for each row."}
          ],
-         "note": "Python's query(X=None, method=None, **kwargs) returns what the estimator's method returns; the C form is a RESULT whose fields are the method's (core/parallel_member.mojo `_query`); radius_neighbors' ragged rows are joined into one CSR answer (indptr, indices, distances), the old holder's join (lane p1b2). X=None (the fitted rows) is not taken in C: pass them. n_neighbors, return_distance, radius and sort_results are Python's **kwargs (the method check accepts a method's keywords through **kwargs; \"kwarg\" is a constructor's mark, genfix)."}
+         "note": "Python's query(X=None, method=None, **kwargs) returns what the estimator's method returns; the C form is a RESULT whose fields are the method's (core/parallel_member.mojo `_query`); radius_neighbors' ragged rows are joined into one CSR answer (indptr, indices, distances), the old holder's join (lane p1b2). X=None (not given) with radius_neighbors queries the estimator's fitted rows as an explicit X, the old door's `source = index` (lane parity-large-a); any other method refuses X=None. n_neighbors, return_distance, radius and sort_results are Python's **kwargs (the method check accepts a method's keywords through **kwargs; \"kwarg\" is a constructor's mark, genfix)."}
       ],
       "attributes": [
         {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I64", "doc": "One row per block of the last query: its first row, its end row and its device."}
