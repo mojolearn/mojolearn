@@ -111,6 +111,11 @@ from core.native_json_value import (
     JsonDoc, json_add_null, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push,
     json_put,
 )
+# lane recipe-core: the recipe's Sequential form read back (`sequential_recipe_load`)
+from core.native_json_value import (
+    JSON_ARRAY, JSON_OBJECT, JSON_NUMBER, json_member, json_kind, json_count, json_item, json_string, json_number_int,
+)
+from core.member_schema_text import schema_parse_float
 from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
     STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
@@ -3336,3 +3341,96 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
     else:
         json_put(doc, node, "input_shape", json_add_null(doc))
     json_put(doc, node, "options", o)
+
+
+def _recipe_number(doc: JsonDoc, node: Int, what: String) raises -> Float64:
+    """A number of a recipe's Sequential form (its own token, read exactly)."""
+    if json_kind(doc, node) != JSON_NUMBER:
+        raise Error("ValueError: Refused: the recipe's Sequential " + what + " is not a number")
+    var parsed = schema_parse_float(doc.text[node])
+    if not parsed.ok:
+        raise Error("ValueError: Refused: the recipe's Sequential " + what + " is not a number")
+    return parsed.number
+
+
+def _recipe_option(doc: JsonDoc, o: Int, name: String) raises -> Float64:
+    var node = json_member(doc, o, name)
+    if node < 0:
+        raise Error("ValueError: Refused: the recipe's Sequential options have no '" + name + "'")
+    return _recipe_number(doc, node, "option '" + name + "'")
+
+
+def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
+    """THE INVERSE OF `sequential_recipe_into` (lane recipe-core, 2026-12-07): a recipe's {"sequential":
+    {"description", "options"}} set on a Sequential made by name (its numeric_mode and input_shape given at its
+    construction), as the old runner set the model's layer table and compile options (bindings/mojolearn/
+    _verify_recipe.py `build_model`: fields `_layers` / `_options`, Sequential._mojolearn_device_twin's form): the layers
+    replace the model's, the 32 compile words are the options' (the train and loss words behind their marks when the
+    recipe carries them), the parameter groups none, the kept program rebuilt at its next use. Once per verify call; the
+    layers loop is over the model's structure."""
+    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    var rows = json_member(doc, spec, "description")
+    var o = json_member(doc, spec, "options")
+    if json_kind(doc, rows) != JSON_ARRAY or json_kind(doc, o) != JSON_OBJECT:
+        raise Error("ValueError: Refused: a sequential model gives exactly one of 'layers' (the method calls) or "
+            + "'description' (the model's layer table)")
+    var layers = List[SeqLayer]()
+    for k in range(json_count(doc, rows)):  # driver-loop: over the layers (model structure, once per recipe)
+        var row = json_item(doc, rows, k)
+        if json_kind(doc, row) != JSON_ARRAY or json_count(doc, row) < 4:
+            raise Error("ValueError: Refused: the recipe's Sequential description row " + String(k)
+                + " is [code, a0, a1, f, [args]]")
+        var args = List[Int]()
+        if json_count(doc, row) > 4:
+            var given = json_item(doc, row, 4)
+            for j in range(json_count(doc, given)):  # small-loop(the six argument words)
+                args.append(json_number_int(doc, json_item(doc, given, j)))
+        layers.append(SeqLayer(json_number_int(doc, json_item(doc, row, 0)), json_number_int(doc, json_item(doc, row, 1)),
+                               json_number_int(doc, json_item(doc, row, 2)),
+                               _recipe_number(doc, json_item(doc, row, 3), "description"), args^))
+    var c = List[Float64](length=SEQ_COMPILE_WORDS, fill=0.0)
+    var loss = json_string(doc, json_member(doc, o, "loss"))
+    var code = -1
+    for k in range(64):  # small-loop(the loss names)
+        if _loss_name(k) == loss:
+            code = k
+            break
+    if code < 0:
+        raise Error("ValueError: Refused: the recipe's Sequential loss '" + loss + "' is not a loss of Sequential")
+    c[SEQ_C_LOSS] = Float64(code)
+    c[SEQ_C_EPS] = _recipe_option(doc, o, "eps")
+    c[SEQ_C_F1] = _recipe_option(doc, o, "f1")
+    c[SEQ_C_F2] = _recipe_option(doc, o, "f2")
+    c[SEQ_C_F7] = _recipe_option(doc, o, "f7")
+    c[SEQ_C_FLAGS] = _recipe_option(doc, o, "flags")
+    c[SEQ_C_GAMMA] = _recipe_option(doc, o, "gamma")
+    c[SEQ_C_SCALAR] = _recipe_option(doc, o, "huber_delta")
+    c[SEQ_C_LR] = _recipe_option(doc, o, "lr")
+    c[SEQ_C_NO_CHANGE] = _recipe_option(doc, o, "n_iter_no_change")
+    c[SEQ_C_OPT] = _recipe_option(doc, o, "opt")
+    c[SEQ_C_REDUCTION] = _recipe_option(doc, o, "reduction")
+    c[SEQ_C_SCHED] = _recipe_option(doc, o, "sched")
+    c[SEQ_C_STEP_SIZE] = _recipe_option(doc, o, "step_size")
+    c[SEQ_C_TOL] = _recipe_option(doc, o, "tol")
+    c[SEQ_C_WD] = _recipe_option(doc, o, "weight_decay")
+    var sa = json_member(doc, o, "sched_args")
+    for k in range(min(json_count(doc, sa), NN_SCHED_ARGS)):  # small-loop(8: the schedule's argument words)
+        c[SEQ_C_SCHED_ARGS + k] = _recipe_number(doc, json_item(doc, sa, k), "sched_args")
+    var tw = json_member(doc, o, "train_words")
+    if tw >= 0:
+        c[SEQ_C_TRAIN] = 1.0
+        for k in range(min(json_count(doc, tw), 3)):  # small-loop(3: the training words)
+            c[SEQ_C_TRAIN + 1 + k] = _recipe_number(doc, json_item(doc, tw, k), "train_words")
+    var lw = json_member(doc, o, "loss_words")
+    if lw >= 0:
+        c[SEQ_C_LOSS_WORDS] = 1.0
+        for k in range(min(json_count(doc, lw), NN_LOSS_WORDS - 1)):  # small-loop(3: the loss words)
+            c[SEQ_C_LOSS_WORDS + 1 + k] = _recipe_number(doc, json_item(doc, lw, k), "loss_words")
+    slot[].desc.layers = layers^
+    slot[].compiled = c^
+    slot[].groups = List[Float64]()
+    slot[].pg_layers = List[List[Int]]()
+    slot[].pg_names = List[List[String]]()
+    slot[].pg_no_decay = List[String]()
+    slot[].pg_words = List[Float64]()
+    _changed(slot)

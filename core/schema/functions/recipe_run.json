@@ -1,0 +1,41 @@
+{
+  "module": "",
+  "source": "lane recipe-core (2026-12-07; Andrew: \"YES GO IN CORE. can we just have everything go in core?\"): `python -m mojolearn verify --recipe` (bindings/mojolearn/_verify_recipe.py cmd_recipe, fit_on_devices, run_recipe, build_model, compare_results, check_against, self_test) as ONE core body for every adapter, core/recipe_run_entry.mojo, routed by core/function_rows_recipe.mojo (table mojolearn.verify_recipe.v1). The built-in data generators run over NumPy's own default_rng stream in core (randstreams/numpy_pcg64.mojo, bit for bit; core/recipe_data.mojo); every step is the C call's own core entry.",
+  "note": "The answer is ONE JSON text: Python's report dict (format mojolearn.recipe-record.v1-report, recipe, exit, reason, results, record, verdict, against, tamper_test) plus `lines`, the text the old command printed; an adapter prints `lines` (or the JSON) and exits with `exit` (0 IDENTICAL, 1 DIVERGENT, 2 usage, 3 REFUSED, 4 NOT RUN, 5 NOT FINITE). A C library is one column: this library fits on its own column and, on a GPU column, asks the CPU column's library (library=, else MOJOLEARN_LIB_DIR) for the same recipe with result_only, so a GPU install compares the CPU and the GPU as the old command did. library, save and result_only are the C form's additions.",
+  "functions": [
+    {
+      "name": "verify_recipe", "python": "bindings/mojolearn/_verify_recipe.py cmd_recipe",
+      "note": "Python's command takes the recipe's path or example:<name> (--recipe), --against, --record-out, --tamper-test and --json; the C form also takes the recipe's JSON text, the other column's library, save (the fitted model written there: a Sequential's checkpoint with its verify sidecar, an estimator's model file) and result_only (this column's result record alone: what a GPU column's library reads back from the CPU column's).",
+      "doc": "Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.",
+      "signature": ["recipe", "*", "against", "record_out", "tamper_test", "save", "library", "result_only"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.verify_recipe.v1", "operation": 0, "host": "core/recipe_run_entry.mojo verify_recipe_fn_entry_v1", "device": "core/recipe_run_entry.mojo verify_recipe_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 9, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "recipe", "type": "ignored", "required": true, "default": null,
+         "kind_texts": ["TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)", "TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)", "TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)", "", "TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)"],
+         "stage": "construct", "value": "str", "doc": "The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...)."},
+        {"name": "against", "type": "ignored", "default": null,
+         "kind_texts": ["TypeError: verify_recipe: against is the path of a recipe record (str) or None", "TypeError: verify_recipe: against is the path of a recipe record (str) or None", "TypeError: verify_recipe: against is the path of a recipe record (str) or None", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version."},
+        {"name": "record_out", "type": "ignored", "default": null, "path": "write",
+         "kind_texts": ["TypeError: verify_recipe: record_out is a path (str) or None", "TypeError: verify_recipe: record_out is a path (str) or None", "TypeError: verify_recipe: record_out is a path (str) or None", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text)."},
+        {"name": "tamper_test", "type": "truthy", "default": false, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""],
+         "stage": "construct", "value": "bool", "doc": "Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused."},
+        {"name": "save", "type": "ignored", "default": null, "path": "write", "c_only": true,
+         "kind_texts": ["TypeError: verify_recipe: save is a path (str) or None", "TypeError: verify_recipe: save is a path (str) or None", "TypeError: verify_recipe: save is a path (str) or None", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file."},
+        {"name": "library", "type": "ignored", "default": null, "c_only": true,
+         "kind_texts": ["TypeError: verify_recipe: library is the path of the CPU column's core library (str) or None", "TypeError: verify_recipe: library is the path of the CPU column's core library (str) or None", "TypeError: verify_recipe: library is the path of the CPU column's core library (str) or None", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library."},
+        {"name": "result_only", "type": "truthy", "default": false, "pack": {"int": 7}, "c_only": true, "kind_texts": ["", "", "", "", ""],
+         "stage": "construct", "value": "bool", "doc": "Answer this column's result record alone (no record written, nothing compared)."}
+      ],
+      "texts": [{"param": "recipe", "address": 1, "length": {"int": 1}}, {"param": "against", "address": 2, "length": {"int": 2}}, {"param": "record_out", "address": 3, "length": {"int": 3}}, {"param": "save", "address": 4, "length": {"int": 4}}, {"param": "library", "address": 5, "length": {"int": 5}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16777216", "count": "result", "doc": "The JSON text of the report (Python's verify --recipe --json payload, with the printed lines and the exit code)."}],
+      "conformance": {"verify_none": "It fits a model from a recipe and writes a record file, which a function conformance case cannot state as one digest; capi/tests/function_conformance_recipe.json holds its light cases (the tiny recipe of tests/custom_models/recipe_tiny.json and its refusals), capi/tests/smoke_recipe.h runs it, and checks/native_tests/recipe_data_numpy.mojo checks the data against NumPy."}
+    }
+  ]
+}

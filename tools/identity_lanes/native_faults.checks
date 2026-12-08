@@ -957,3 +957,13 @@ checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_block_identity
 # Caught by test_output_digest_differs. C smoke: none (function_conformance_custom_evidence.json holds refusals only);
 # the ad hoc custom-model evidence (tools/ops/custom_model_evidence.py) would read MATCH for a differing peer model
 checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_compare_digest.patch
+
+# ---- recipe-core (lane recipe-core, 2026-12-07: verify_recipe, the recipe runner in core)
+# faults-recipe-numpy-rotation: randstreams/numpy_pcg64.mojo:184 NumpyRng.next64 rotates XSL-RR by the state's top 7
+# bits (host: every recipe's generated data); verify_recipe. Caught by test_raw_words (and every data_sha256 test).
+# C smoke: smoke_recipe.h would still read IDENTICAL (both columns draw the same wrong stream): the native check decides
+checks/native_tests/recipe_data_numpy.mojo	randstreams/sabotage/recipe_numpy_rotation.patch
+# faults-recipe-compare-same: core/recipe_run_entry.mojo:1447 `_same` judges two array outputs equal without their
+# bytes' hash (host); verify_recipe's verdict, --against and the tamper test. Caught by test_compare_divergent; the C
+# smoke catches it too (smoke_recipe.h: the tamper test's one-ulp control fails, TAMPER-TEST FAIL)
+checks/native_tests/recipe_data_numpy.mojo	core/sabotage/recipe_compare_same.patch
