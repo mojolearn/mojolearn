@@ -24,6 +24,9 @@
 from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, sub
 from checks.numerics import ftz, identical_div, identical_sqrt
 from autograd.optim import clip_grad_word
+# lane mixed-precision (2026-12-07): autocast's casts and the GradScaler's unscale, gated step and update
+# (autograd/amp_ops.mojo), codes 7544..7548 of this family's range, dispatched below after every older code
+from autograd.amp_ops import OP_AMP_FIRST, OP_AMP_LAST, apply_amp
 
 comptime OP_NNO_RADAM = 7540
 comptime OP_NNO_ADADELTA = 7541
@@ -111,3 +114,6 @@ def apply_nn_optim[OP: Int](t: Int, a: Args):
         op_nno_accum(t, a)
     elif OP == OP_NNO_CLIP_APPLY:
         op_nno_clip_apply(t, a)
+    elif OP >= OP_AMP_FIRST and OP <= OP_AMP_LAST:
+        comptime assert OP_AMP_FIRST > OP_NNO_CLIP_APPLY and OP_AMP_LAST <= OP_NNO_LAST, "amp opcodes leave the range"
+        apply_amp[OP](t, a)
