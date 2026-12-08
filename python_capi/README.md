@@ -1,13 +1,18 @@
-# mojolearn_capi
+# mojolearn (the Python adapter over the C library)
 
 Mojolearn is in beta.
 
 Mojolearn for Python through the core's C library (`libmojolearn_core`), the same way the R, Julia, Rust, Go and C++
 packages reach it. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
+This directory is the package users install: `pip install mojolearn` gives `import mojolearn` (the generated tree
+`mojolearn_capi/` installed under the import name `mojolearn`, `pyproject.toml` `package-dir`). The released wheels,
+with the core libraries of every column inside, are written by `tools/ops/capi_wheel.py`; the release is
+`tools/release_capi.py`.
+
 ```python
 import numpy as np
-import mojolearn_capi as ml
+import mojolearn as ml
 
 X = np.random.default_rng(0).random((200, 3), dtype=np.float32)   # one row per sample, one column per feature
 model = ml.KMeans(n_clusters=3, random_state=7).fit(X)            # X goes to the core as it is: no copy
@@ -18,17 +23,19 @@ ml.column()                                                       # {'device': '
 model.close()                                                     # optional: frees the native state now
 ```
 
-This package is built beside the existing `mojolearn` package, under another import name, so both install in one
-environment and can be compared. It takes the name `mojolearn` only when the existing package is retired.
-
 ## Install
 
-Build the core library (`tools/ops/capi_build.sh`), generate the package (`python3 tools/ops/gen_adapters.py --lang
-python`), then from the repository root:
+`pip install mojolearn` (macOS: one wheel with the CPU and Metal libraries; Linux: `mojolearn-core` with the CPU
+library, `mojolearn-nvidia` and `mojolearn-amd` with the GPU libraries; `pip install mojolearn` installs all three).
+
+From a checkout: build the core library (`tools/ops/capi_build.sh`), generate the package (`python3
+tools/ops/gen_adapters.py --lang python`), then from the repository root:
 
 ```bash
-pip install -e python_capi            # beside an installed mojolearn; nothing is replaced
+pip install -e python_capi            # installs the import package `mojolearn`
 ```
+
+The tests below import the checkout's tree directly as `mojolearn_capi` (python_capi/tests/conftest.py).
 
 The library is found at import through these variables:
 
