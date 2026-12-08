@@ -50,11 +50,27 @@ class, mojolearn_estimator_class); "construct_input": "data" (the builder's `bui
 "model_format" (save / load only where the core serves the class's model file; MODEL_FORMAT); the protocol "call" as
 `call`; a function parameter's "dst_of" (out=: a builder method taking the caller's `&mut [T]`); array lists ("list" /
 "named"); the top-level "package_version" (PACKAGE_VERSION). What Rust cannot express is LEFT with its reason.
+
+A RENDERER (lane plans, 2026-12-07): `render` turns the manifest into call plans once (plan.build_plans) and this
+module reads only plans: the shared reason and method rule, call forms, positional order as stated, held / delivered
+arrays, attribute answers, named constructors and fills are the plan's; Rust's own form rule (`method_kind`) reads
+method plans. The helpers a test hands a manifest (estimators_text, functions_text, cases_text, method_kind) plan it
+first.
 """
 import re
 from pathlib import Path
 
-from adapter_templates import offer
+from adapter_templates import plan
+
+
+def _plans_of(x):
+    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
+    return x if "words" in x else plan.build_plans(x)
+
+
+def _method_of(m):
+    """A method plan, or the plan of a manifest method (a test hands one over)."""
+    return m if "call_form_known" in m else plan.method_plan(m)
 
 LANG = "rust"
 REPO = Path(__file__).resolve().parents[3]
@@ -235,7 +251,7 @@ def py_repr(v):
 
 
 def default_shown(p):
-    if "default_number" in p:
+    if p["has_default_number"]:
         return {"inf": "inf", "-inf": "-inf", "nan": "nan"}.get(str(p["default_number"]), str(p["default_number"]))
     return py_repr(p.get("default"))
 
@@ -504,7 +520,8 @@ def parse_define(s, doc_lines, where):
     raise TemplateError("%s: #define %s has a value the Rust template does not map: %s" % (where, name, value))
 
 
-def sys_text(manifest):
+def sys_text(words):
+    """`words`: the plans' core words (the ABI version and schema hash the headers must match)."""
     functions, defines, structs = [], [], []
     for path in (CORE_H, ESTIMATORS_H):
         f, d, s = parse_header(path)
@@ -529,14 +546,14 @@ def sys_text(manifest):
         if d[0] == "shift" and d[2][1] not in ints:
             raise TemplateError("the macro %s shifts by %s, which is no integer #define" % (d[1], d[2][1]))
     # the header wins over the manifest; generation stops when they are of different builds
-    if ints.get("MOJOLEARN_CORE_ABI_VERSION") != manifest["abi_version"]:
+    if ints.get("MOJOLEARN_CORE_ABI_VERSION") != words["abi_version"]:
         raise TemplateError("capi/mojolearn_core.h is ABI %s and capi/mojolearn_api.json ABI %s: the header wins; "
                             "rerun python3 tools/ops/gen_member_schema.py" % (ints.get("MOJOLEARN_CORE_ABI_VERSION"),
-                                                                             manifest["abi_version"]))
-    if ints.get("MOJOLEARN_SCHEMA_HASH") != int(manifest["schema_hash"]):
+                                                                             words["abi_version"]))
+    if ints.get("MOJOLEARN_SCHEMA_HASH") != int(words["schema_hash"]):
         raise TemplateError("capi/mojolearn_estimators.h is of schema %s and capi/mojolearn_api.json of %s: rerun "
                             "python3 tools/ops/gen_member_schema.py" % (ints.get("MOJOLEARN_SCHEMA_HASH"),
-                                                                       manifest["schema_hash"]))
+                                                                       words["schema_hash"]))
     declared = {f[0] for f in functions}
     missing = [c for c in RUNTIME_CALLS if c not in declared]
     if missing:
@@ -621,7 +638,7 @@ def output_type(m):
 #: the inputs a Rust method passes: X (a matrix, a sparse descriptor or a rank-3 batch), y, sample weights, and
 #: partial_fit's `classes` (ABI 10: "its `classes` (labels) travels as the partial_fit keyword `classes`", through
 #: `Options::keyword`)
-RUST_INPUTS = {"X", "y", "sample_weight"} | set(offer.KEYWORD_INPUTS)
+RUST_INPUTS = {"X", "y", "sample_weight"} | set(plan.KEYWORD_INPUTS)
 
 
 def x_input(m):
@@ -636,9 +653,10 @@ def method_kind(m):
     and the NAMES form; exog / lengths / classes (offer.KEYWORD_INPUTS) travel by name in `Options`."""
     if m.get("c_pending"):
         return None, None, "C path: %s" % m["c_pending"]
-    if offer.call_form(m) == "admit":
+    m = _method_of(m)
+    if m["call_form"] == "admit":
         # lane wire-gen (C59): Estimator::call_admit (the array block, a dst per tensor / int / state output, a RESULT)
-        reason = offer.method_reason(m)
+        reason = plan.method_left_reason(m)
         return (None, None, reason) if reason else ("admit", None, None)
     form = m["output"]["form"]
     names = [i["name"] for i in m["inputs"]]
@@ -649,10 +667,7 @@ def method_kind(m):
     x = x_input(m)
     if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
         return None, None, "takes X of shape %s: the header passes a matrix or a rank-3 batch" % x["shape"]
-    try:
-        call = offer.call_form(m)
-    except (KeyError, TypeError) as why:
-        return None, None, "the manifest method has no call form (%s)" % why
+    call = m["call_form"]
     if call == "names":
         # ABI 11: call_named op MOJOLEARN_OP_NAMES, keyword input_features, the RESULT's TEXT field "names"
         return "names", None, None
@@ -686,7 +701,7 @@ def method_kind(m):
 
 def attribute_type(a):
     """(Rust return type, runtime accessor) of a fitted attribute, or None (with the reason) when not offered."""
-    answer = offer.attribute_answer(a)
+    answer = a["answer"]
     if answer == "class_value":
         return ("&'static str", "class_value"), None  # lane adapt2: the class's constant
     if answer == "param":
@@ -714,7 +729,7 @@ def attribute_type(a):
         # lm1 G2: a U8 attribute holding UTF-8 text / a JSON document (Rust's std has no JSON value: the document's
         # text, which serde_json parses)
         return ("String", "text"), None
-    if a.get("compose"):
+    if a["compose_given"]:
         # Python's monitor_ object: a struct of the attribute reads and parameter values (attribute_rs)
         return ("compose", "compose"), None
     if a.get("state"):
@@ -730,7 +745,7 @@ def attribute_type(a):
         return ("Vec<String>", "attribute_text"), None
     if a.get("dtype") == "labels":
         return ("Labels", "attribute_labels"), None
-    rank = a.get("rank", 0)
+    rank = a["rank"] if a["has_rank"] else 0
     if a.get("shape_by_state") or not isinstance(rank, int) or rank == -2 or rank >= 3:
         # ABI 10 (decision (f)): the state's own rank and extents (mojolearn_estimator_attribute_shape), stored dtype
         return ("NdArray", "attr_array"), None
@@ -756,30 +771,30 @@ def rust_estimator_reason(e):
     transformer's) and a fit of a rank-3 X are offered; the shared rules otherwise."""
     # (lane parity29: a PUBLIC alias is judged as its target is, offer.estimator_reason)
     if e.get("c_pending") or (e.get("alias_of") and not e.get("public_alias")) or not e.get("routed", True):
-        return offer.estimator_reason(e)
+        return e["reason"]
     if e.get("role") in ("spec", "splitter"):
         return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
-        # lane wire-gen: offer.py's no-fit classes (predict_only, an admit family; a named constructor is rendered on
+        # lane wire-gen: the shared no-fit classes (predict_only, an admit family; a named constructor is rendered on
         # its class by constructors_rs)
-        return offer.estimator_reason(e)
+        return e["reason"]
     kind, _, reason = method_kind(fit)
     if kind is None:
         return "fit %s" % reason
     return None
 
 
-def rust_offered(manifest):
+def rust_offered(plans):
     """Each offered estimator with its Rust (method, kind, detail) and (attribute, type) offers: (estimators, left).
-    The shared estimator rules of offer.py, the method forms of this template (method_kind)."""
+    The shared estimator rules (the plan's reason), the method forms of this template (method_kind)."""
     out, left = [], []
-    for e in manifest["estimators"]:
+    for e in plans["estimators"]:
         reason = rust_estimator_reason(e)
         if reason:
             left.append((e["name"], None, reason))
             continue
-        if offer.constructor_of(e):
+        if e["constructs"]:
             out.append(dict(e, rust_methods=[], rust_attributes=[]))  # lane wire-gen (C56): estimators_text
             continue
         # lane FIX-TEMPLATES: an estimator the naming rule cannot name is LEFT with its reason, never a raise
@@ -826,7 +841,7 @@ def value_type(p):
     if p.get("bytes"):
         # lane adapt2 (lm1 / lm2b BYTES): byte strings that may hold NUL bytes
         return ("&[&[u8]]", "Value::Bytes(%(v)s.iter().map(|b| b.to_vec()).collect())")
-    if offer.tuple_texts(p):
+    if p["tuple_texts"]:
         # lane adapt2 (nn1b W4): a list of tuples, each its fields' texts
         return ("&[&[&str]]", "Value::tuple_texts(%(v)s)")
     if v == "None":
@@ -911,7 +926,7 @@ def admit_rs(e, m, cell, names):
     optional one an Option, a variadic list a slice, named arrays (name, array) pairs), every keyword through
     `options` (the core checks them, a required one refused when absent in Python's words); the result typed when the
     method has one output, else [`AdmitResult`]."""
-    public = offer.public_name(m)
+    public = m["public"]
     where = "%s.%s" % (e["name"], m["name"])
     if m.get("protocol") in PROTOCOL:
         name = names.take(PROTOCOL[m["protocol"]], "method %s" % m["name"])
@@ -922,7 +937,7 @@ def admit_rs(e, m, cell, names):
     variadic = None
     order = []  # lane adapt2: the array block in the DECLARED order ((form, expr)), held arrays and several lists
     for a in m.get("arrays") or []:
-        if offer.held_array(a) and not m.get("arrays_named"):
+        if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays (self.held), no argument
             order.append(("list", "self.held"))
             continue
@@ -991,8 +1006,8 @@ def admit_rs(e, m, cell, names):
     else:
         lines += ["    pub fn %s(%s) -> Result<AdmitResult> {" % (name, sig)] + body + ["        %s" % call]
     lines += ["    }", ""]
-    if offer.hidden(m):
-        # lane adapt2 (nn2b2 W2, offer.hidden): the adapter's own call (bind_params runs at build): private
+    if m["hidden"]:
+        # lane adapt2 (nn2b2 W2, plan "hidden"): the adapter's own call (bind_params runs at build): private
         lines = ["    #[allow(dead_code)]"] + [x.replace("    pub fn ", "    fn ", 1) for x in lines]
     return lines
 
@@ -1010,12 +1025,12 @@ def method_rs(e, m, kind, detail, cell, names):
     # travels as the partial_fit keyword `classes`"; "scalars travel as keywords, never as a fake X"); W2-GEN T-CR
     # (ABI 11): exog and lengths too (offer.KEYWORD_INPUTS: Value::Array / Value::Integers / Value::Texts by name), and
     # the keywords Python takes by position (Rust has no default arguments: by name in `Options`)
-    by_name = [n for n in ins if n in offer.KEYWORD_INPUTS or ins[n].get("scalar")]
-    by_name += [k for k in offer.positional_keywords(m) if k not in by_name]
+    by_name = [n for n in ins if n in plan.KEYWORD_INPUTS or ins[n].get("scalar")]
+    by_name += [k for k in m["python_positional"] if k not in by_name]
     keywords = bool(m.get("params")) or bool(by_name)
     where = "%s.%s" % (e["name"], m["name"])
     protocol = m.get("protocol")
-    public = offer.public_name(m)
+    public = m["public"]
     if protocol in PROTOCOL:
         name = names.take(PROTOCOL[protocol], "method %s (protocol %s)" % (m["name"], protocol))
     else:
@@ -1034,7 +1049,7 @@ def method_rs(e, m, kind, detail, cell, names):
     # the arguments in the manifest's `positional` order (Python's: X, y, then the rest). Rust takes X and y as
     # arguments; a y the schema does not list is Python's ignored y=None (nothing to pass, no argument); every other
     # input (sample_weight, classes, a scalar) travels by name in `Options`
-    positional = m.get("positional")
+    positional = m["stated_positional"]
     if positional is None:
         raise TemplateError("%s: the manifest method has no `positional` order (rerun python3 "
                             "tools/ops/gen_member_schema.py)" % where)
@@ -1187,12 +1202,12 @@ def result_struct_reads(e, m):
 def compose_struct_fields(e, a):
     """(the Rust struct name, [(field, attribute)], [(field, param)]) of an attribute's "compose" ({"class", "fields",
     "params"}: Python's monitor_ object), the struct named `<Estimator><Class>` at the crate root (W2-GEN T-CR)."""
-    comp = a.get("compose") or {}
+    comp = a["compose"] or {"class": None, "fields": [], "params": []}
     where = "%s.%s compose" % (e["name"], a["name"])
-    struct = type_ident(str(e["name"]) + str(comp.get("class")), where)
+    struct = type_ident(str(e["name"]) + str(comp["class"]), where)
     names = Names(struct)
-    fields = [(names.take(rust_ident(k, where), "field %s" % k, k), v) for k, v in (comp.get("fields") or {}).items()]
-    params = [(names.take(rust_ident(k, where), "field %s" % k, k), v) for k, v in (comp.get("params") or {}).items()]
+    fields = [(names.take(rust_ident(k, where), "field %s" % k, k), v) for k, v in comp["fields"]]
+    params = [(names.take(rust_ident(k, where), "field %s" % k, k), v) for k, v in comp["params"]]
     return struct, fields, params
 
 
@@ -1212,7 +1227,7 @@ def object_structs(e):
             continue
         seen.add(struct)
         out += doc("Python's `%s` of `%s.%s`: the fitted attributes the call returns, each read once after it, as "
-                   "stored (None: a None attribute)." % (m["result_object"].get("class"), e["name"], offer.public_name(m)))
+                   "stored (None: a None attribute)." % (m["result_object"].get("class"), e["name"], m["public"]))
         out += ["#[derive(Clone, Debug, PartialEq)]", "pub struct %s {" % struct]
         for f, attr in reads:
             out += ["    /// `%s`." % attr, "    pub %s: Option<FunctionOutput>," % f]
@@ -1354,8 +1369,8 @@ def estimator_rs(e):
     # W2-GEN T-CR: "construct_input": "data" (WaveletPacket(data, ...)): the builder's build takes the data and fits
     data_fit = None
     construct_with = None
-    held = offer.held_arrays(e)
-    for p, dm in offer.dict_delivered(e):
+    held = [({"name": h["param"]}, {"name": h["method"]}) for h in e["held"]]
+    for p, dm in [({"name": d["param"]}, {"name": d["method"]}) for d in e["dict_delivered"]]:
         # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays), None at the construction, then handed to the
         # delivering method's named array block once
         arg = rust_ident(p["name"], name)
@@ -1498,7 +1513,7 @@ def estimator_rs(e):
             "        self.inner.vendor_used()",
             "    }",
             ""]
-    if "model_file" in e:
+    if e["model_file"] is not None:
         # W2-GEN T-CR (ABI 11, the manifest's "model_file" / "model_format"): the core's model file of this class
         fmt = e.get("model_format")
         out += ["    /// Does the core serve this class's MODEL FILE (save / load)?",
@@ -1508,7 +1523,7 @@ def estimator_rs(e):
                 "    pub const MODEL_FORMAT: Option<&'static str> = %s;" % (
                     "Some(%s)" % rust_str(fmt) if isinstance(fmt, str) and fmt else "None"),
                 ""]
-    if e.get("model_file", True):
+    if e["model_file"] is not False:
         out += ["    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).",
                 "    pub fn save(&self) -> Result<Vec<u8>> {",
                 "        self.inner.save()",
@@ -1613,8 +1628,10 @@ def estimator_rs(e):
     return out
 
 
-def estimators_text(manifest):
-    estimators, left = rust_offered(manifest)
+def estimators_text(plans):
+    plans = _plans_of(plans)
+    estimators, left = rust_offered(plans)
+    words = plans["words"]
     out = ["// SPDX-License-Identifier: Apache-2.0",
            "//! " + GENERATED,
            "//! From capi/mojolearn_api.json: one struct per estimator the C library serves, made by a builder with",
@@ -1622,7 +1639,7 @@ def estimators_text(manifest):
            "//! (read by name: the core knows where each is stored). Regenerate with",
            "//! `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang rust`.",
            "//!"]
-    out += offer.header_lines(left, "//!")
+    out += plan.header_lines(left, "//!")
     out += ["#![forbid(unsafe_code)]",
             "// the naming rule keeps a Python class name as it is (PCA, TSNE)",
             "#![allow(clippy::upper_case_acronyms)]",
@@ -1638,17 +1655,17 @@ def estimators_text(manifest):
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
             "/// (`mojolearn_core_schema_hash`), else every construction is refused in words.",
-            "pub const SCHEMA_HASH: i64 = %s;" % rust_i64(int(manifest["schema_hash"]), "schema_hash"),
+            "pub const SCHEMA_HASH: i64 = %s;" % rust_i64(int(words["schema_hash"]), "schema_hash"),
             "",
             "/// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).",
-            "pub const PACKAGE_VERSION: &str = %s;" % rust_str(str(manifest.get("package_version") or "")),
+            "pub const PACKAGE_VERSION: &str = %s;" % rust_str(str(words["package_version"] or "")),
             ""]
     seen = set()
-    constructors = [e for e in estimators if offer.constructor_of(e)]
-    estimators = [e for e in estimators if not offer.constructor_of(e)]
+    constructors = [e for e in estimators if e["constructs"]]
+    estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
-    # (lane adapt2: a type that borrows held arrays, offer.held_arrays, is not made from a bare state: Estimator there)
-    OFFERED_TYPES.update(e["name"] for e in estimators if not offer.held_arrays(e))
+    # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
+    OFFERED_TYPES.update(e["name"] for e in estimators if not e["held"])
     for e in estimators:
         # lane W2-GEN T-CR: a name collision or a form Rust cannot express LEAVES the estimator with its reason
         taken = [n for n in (e["name"], e["name"] + "Builder") if n in seen]
@@ -1666,7 +1683,7 @@ def estimators_text(manifest):
     # own params, defaults and checks), a <Class>
     by_class = {}
     for e in constructors:
-        cls, method = offer.constructor_of(e)
+        cls, method = e["constructs"]
         if cls not in seen:
             out += ["// LEFT: %s: its class %s has no Rust struct in this file" % (e["name"], cls), ""]
             continue
@@ -1706,9 +1723,9 @@ def tree_of(items, where):
     return root
 
 
-def rust_functions(manifest):
+def rust_functions(plans):
     out, left = [], []
-    for f in manifest.get("functions", []):
+    for f in plans["functions"]:
         if f.get("c_pending"):
             left.append((f["path"], None, "C path: %s" % f["c_pending"]))
         else:
@@ -1743,9 +1760,9 @@ def function_rs(f, ind, names):
         while stem in CALL_RESERVED:
             stem += "_"
         arg = call_names.take(stem, "argument %s" % n)
-        filled = offer.filled_from(f)
+        filled = f["filled_all"]
         if filled and n == filled[0] and len(filled[1]) == 1 and len(filled[2]) == 1:
-            # lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): the value of any structure (DigestValue); one numeric
+            # lane adapt2 (misc-b2 W-DIGEST, plan "filled_all"): the value of any structure (DigestValue); one numeric
             # array goes as itself, any other value as the one encoder's structure text and its arrays
             stmt = ("match digest_parts(%s) { DigestParts::Whole(a) => call.array(%s, a), DigestParts::Parts { "
                     "structure, items } => { for a in items { call.array(%s, a); } call.value(%s, "
@@ -1848,8 +1865,9 @@ def emit_functions(node, ind, where):
     return out
 
 
-def functions_text(manifest):
-    functions, left = rust_functions(manifest)
+def functions_text(plans):
+    plans = _plans_of(plans)
+    functions, left = rust_functions(plans)
     out = ["// SPDX-License-Identifier: Apache-2.0",
            "//! " + GENERATED,
            "//! From capi/mojolearn_api.json: every public function the C library serves, in the module of its public",
@@ -1858,7 +1876,7 @@ def functions_text(manifest):
            "//!"]
     if not functions:
         out.append("//! The schema of this build serves no function yet.")
-    out += offer.header_lines(left, "//!")
+    out += plan.header_lines(left, "//!")
     out += ["#![forbid(unsafe_code)]",
             "// a wrapper takes every required argument of the Python function, as many as it has",
             "#![allow(clippy::too_many_arguments)]",
@@ -1877,7 +1895,7 @@ def functions_text(manifest):
                     str(p.get("attribute")) for p in rc.get("parts") or []) if rc.get("parts") else ""))
             out += ["pub type %s = crate::Outputs;" % rc["name"], ""]
     out += emit_functions(tree_of([(f["module"], f) for f in functions], "functions"), "", "functions")
-    out += verify_rust(manifest, {f["name"] for f in functions if not f["module"]})
+    out += verify_rust(plans["verify"], {f["name"] for f in functions if not f["module"]})
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -1894,12 +1912,12 @@ VERIFY_FIELD_DOCS = {"lane": "The lane: the estimator's class name or the functi
                      "why": "Why it has no lane (empty when it has one)."}
 
 
-def verify_rust(manifest, top_level):
+def verify_rust(verify, top_level):
     """ABI 12 (lane CORE-VERIFY): `functions::verify(tamper)` and `functions::verify_coverage()`, from the manifest's
     "verify" tables: one call each (src/runtime.rs `verify_columns`: the C call under the process lock, the RESULT's
     fields read by name), one struct row per lane, the outcome and kind codes as the manifest's words. Nothing is
     compared or hashed here. [] for a manifest without the tables."""
-    if not manifest.get("verify_report"):
+    if not verify:
         return []
     clash = sorted(top_level & {"verify", "verify_coverage"})
     if clash:
@@ -1911,12 +1929,12 @@ def verify_rust(manifest, top_level):
             raise TemplateError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
         return "[%s]" % ", ".join(rust_str(w) for w, _ in ordered), len(ordered)
 
-    outcomes, n_outcomes = words(manifest["verify_outcomes"])
-    kinds, n_kinds = words(manifest["verify_kinds"])
+    outcomes, n_outcomes = words(verify["outcomes"])
+    kinds, n_kinds = words(verify["kinds"])
     out = ["", "// ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; runtime.rs verify_columns)", "",
            "const VERIFY_OUTCOMES: [&str; %d] = %s;" % (n_outcomes, outcomes),
            "const VERIFY_KINDS: [&str; %d] = %s;" % (n_kinds, kinds),
-           "const VERIFY_TAMPER: i64 = %d;" % manifest["verify_flags"]["tamper"], "",
+           "const VERIFY_TAMPER: i64 = %d;" % verify["tamper"], "",
            "fn verify_word(words: &[&str], code: i64) -> String {",
            "    usize::try_from(code).ok().and_then(|i| words.get(i)).map_or_else(|| \"unknown\".to_string(), |w| (*w).to_string())",
            "}", "",
@@ -1933,13 +1951,13 @@ def verify_rust(manifest, top_level):
            "    }",
            "}", ""]
     for func, struct, fields, coverage, doc in (
-            ("verify", "VerifyRow", manifest["verify_report"], False,
+            ("verify", "VerifyRow", verify["report"], False,
              ["/// Verify this library's bits: every estimator and function lane of the core's verify runs on its small",
               "/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on",
               "/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in",
               "/// its last place first. One row per lane. Only `\"matched\"` is a pass: an `\"owed\"` lane has no",
               "/// recorded reference yet, so it is not verified."]),
-            ("verify_coverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
+            ("verify_coverage", "VerifyCoverageRow", verify["coverage"], True,
              ["/// Which estimators and functions the verify covers: one row per estimator and function, whether it has a",
               "/// verify lane, a fixture, a digest and a recorded reference, and why it has no lane."])):
         out += ["/// One row of [`%s`]." % func, "#[derive(Debug, Clone, PartialEq, Eq)]", "pub struct %s {" % struct]
@@ -2047,8 +2065,8 @@ def emit_constants(node, ind, where):
     return out
 
 
-def constants_text(manifest):
-    constants = manifest.get("constants", [])
+def constants_text(plans):
+    constants = plans["constants"]
     out = ["// SPDX-License-Identifier: Apache-2.0",
            "//! " + GENERATED,
            "//! From capi/mojolearn_api.json: the public constants, in the module of their public path, typed where one",
@@ -2114,7 +2132,7 @@ def stated_rs(kind, value, cols, where):
     """A conformance value read as its kind first (offer.py `stated_value`: a schema states a refusal's value as text,
     kind int value "3" is the int 3), then as its CaseValue; a value of no Rust form raises TemplateError, which the
     caller turns into a LEFT line (lane FIX-TEMPLATES)."""
-    v, why = offer.stated_value(kind, value)
+    v, why = plan.stated_value(kind, value)
     if why:
         raise TemplateError("%s: %s" % (where, why))
     return case_value(kind, v, cols, where)
@@ -2206,7 +2224,7 @@ def fn_case_value(v, where):
         return "CaseValue::Float(%s)" % number_word(raw.strip().lower(), where)
     if kind == "numbers" and (raw is None or isinstance(raw, list)):
         return "CaseValue::Numbers(&[%s])" % number_words(raw or [], where)  # numbers, or the words inf / -inf / nan
-    value, why = offer.stated_value(kind, {"int": 0, "float": 0.0, "bool": 0, "str": ""}.get(kind)
+    value, why = plan.stated_value(kind,{"int": 0, "float": 0.0, "bool": 0, "str": ""}.get(kind)
                                     if raw is None and kind != "None" else raw)
     if why:
         raise TemplateError("%s: value %s: %s" % (where, v.get("key"), why))
@@ -2249,17 +2267,17 @@ def fn_case_rs(c, where):
             % (rust_str(c.get("source") or ""), values, ", ".join(arrays), expect, refusal))
 
 
-def function_cases(manifest, function_conformance):
+def function_cases(plans, function_conformance):
     """capi/tests/function_conformance.json's entries, handed over by gen_adapters.py (`function_conformance=`), with
     their cases INLINE (values, arrays as data, expectations, refusal): tests/conformance.rs replays them. Its schema
     must be the manifest's."""
     if function_conformance is None:
         raise TemplateError("render needs function_conformance= (tools/ops/gen_adapters.py passes "
                             "capi/tests/function_conformance.json)")
-    if function_conformance.get("schema_hash") != manifest.get("schema_hash"):
+    if function_conformance.get("schema_hash") != plans["words"]["schema_hash_or_none"]:
         raise TemplateError("capi/tests/function_conformance.json and capi/mojolearn_api.json are of different "
                             "schemas: rerun python3 tools/ops/gen_member_schema.py and gen_function_schema.py")
-    by_path = {f["path"]: f for f in manifest.get("functions", [])}
+    by_path = {f["path"]: f for f in plans["functions"]}
     out, left = [], []
     for c in function_conformance.get("functions", []):
         f = by_path.get(c.get("function"))
@@ -2428,11 +2446,12 @@ pub struct FunctionCase {
 '''
 
 
-def cases_text(conformance, manifest, function_conformance):
-    estimators, _ = rust_offered(manifest)
+def cases_text(conformance, plans, function_conformance):
+    plans = _plans_of(plans)
+    estimators, _ = rust_offered(plans)
     fits = {e["name"] for e in estimators if any(k == "fit" for _, k, _ in e["rust_methods"])}
-    reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
-    by_name = {e["name"]: e for e in manifest["estimators"]}
+    reasons = {e["name"]: e["reason"] for e in plans["estimators"]}
+    by_name = {e["name"]: e for e in plans["estimators"]}
     fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture")})
     # W2-GEN T-CR: a fixture the Rust Fixture cannot hold (no rows / cols, a non-numeric x: records, series_times) is
     # LEFT with its reason, and the cases naming it are skipped (never a raise)
@@ -2496,7 +2515,7 @@ def cases_text(conformance, manifest, function_conformance):
            "/// The specifications (skip \"spec\": no fit): each constructs with its defaults.",
            "pub static CONSTRUCT_ONLY: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in construct_only),
            ""]
-    fcases, fleft = function_cases(manifest, function_conformance)
+    fcases, fleft = function_cases(plans, function_conformance)
     out += ["pub static FUNCTION_CASES: &[FunctionCase] = &[",
             (",\n".join(fcases) + ",") if fcases else "",
             "];",
@@ -2513,9 +2532,10 @@ def cases_text(conformance, manifest, function_conformance):
 def render(manifest, conformance, function_conformance=None):
     """The five files. `function_conformance` is capi/tests/function_conformance.json, handed over by
     tools/ops/gen_adapters.py (lane P3-W1B: the function cases travel inline in it; this template reads no file of
-    its own for them)."""
-    return {SYS_OUT: sys_text(manifest),
-            EST_OUT: estimators_text(manifest),
-            FN_OUT: functions_text(manifest),
-            CONST_OUT: constants_text(manifest),
-            CASES_OUT: cases_text(conformance, manifest, function_conformance)}
+    its own for them). The manifest is read once (plan.build_plans); everything below renders plans."""
+    plans = plan.build_plans(manifest, conformance, function_conformance)
+    return {SYS_OUT: sys_text(plans["words"]),
+            EST_OUT: estimators_text(plans),
+            FN_OUT: functions_text(plans),
+            CONST_OUT: constants_text(plans),
+            CASES_OUT: cases_text(plans["conformance"], plans, plans["function_conformance"])}

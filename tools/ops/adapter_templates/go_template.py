@@ -56,12 +56,16 @@ an <Option>None() when None is allowed; any other (a union, a dict) takes a Valu
 positional argument of New<Estimator>. Only the options given are sent: the core's defaults hold for the others.
 
 Reads three small JSON files and writes four text files: serial by nature (well under a second).
+
+A RENDERER (lane plans, 2026-12-07): `render` turns the manifest into call plans once (plan.build_plans) and this
+module reads only plans: the shared offer reason and method rule, call forms, held / delivered arrays, attribute
+answers, named constructors and fills are the plan's; Go's own call-form rule (`go_method_reason`) reads method plans.
 """
 import json
 import math
 import re
 
-from adapter_templates import offer
+from adapter_templates import plan
 
 LANG = "go"
 PKG = "go/mojolearn"
@@ -123,7 +127,7 @@ MODEL_MEMBERS = {"Model", "Close", "Digest", "TrainingDigest", "NumericModeUsed"
 PROTOCOL_NAMES = {"len": "Len", "iter": "Items", "getitem": "At", "call": "Call"}
 # The inputs the Go runtime passes: X (a Matrix, a rank-3 Tensor, a CSR, Times), y, sample_weight (SampleWeight), and
 # the ARRAY-VALUED KEYWORD inputs (offer.KEYWORD_INPUTS: exog, lengths, a partial fit's classes) as call options.
-GO_INPUTS = {"X", "y", "sample_weight"} | offer.KEYWORD_INPUTS
+GO_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 # The operations the runtime names (runtime.go op*): "op" + Pascal(lower(OP)); NAMES is opNames (ABI 11).
 RUNTIME_OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM",
                "PARTIAL_FIT", "PREDICT_STD", "SCORE_SAMPLES", "NAMES"}
@@ -262,7 +266,7 @@ def go_positional(m):
     P3-W1B) that the runtime passes as arrays, X and y, in that order (y only where the C call takes it: Python's
     ignored y=None of an unsupervised fit is not a Go argument); every other input is an option (SampleWeight).
     Rule zero: a method without the order, or whose order the Go form cannot follow, is refused in words."""
-    order = m.get("positional")
+    order = m["stated_positional"]
     if order is None:
         raise ValueError("go_template: method %s carries no `positional` order: regenerate capi/mojolearn_api.json "
                          "(python3 tools/ops/gen_member_schema.py)" % m["name"])
@@ -279,7 +283,7 @@ def go_positional(m):
 def go_estimator_reason(e):
     """Why Go does not offer the estimator, or None: offer.py's reason, except a fit offer.py leaves out for a reason
     this runtime serves (a fit without X: a forecaster's series, a label transformer's y; a rank-3 X)."""
-    reason = offer.estimator_reason(e)
+    reason = e["reason"]
     if reason and reason.startswith("fit "):
         fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
         if fit is not None and go_offer_reason(fit) is None:
@@ -290,10 +294,10 @@ def go_estimator_reason(e):
 def go_method_name(m):
     """The Go name of a method: its protocol's (Len, Items, At, Call) for a container or callable method, else
     Pascal of its PUBLIC name (offer.public_name: MCMC's fit is Python's `run`, Go's Run)."""
-    if offer.hidden(m):
+    if m["hidden"]:
         # lane adapt2 (nn2b2 W2): the adapter's own call (bind_params through Model.bindHeld): unexported
-        return lower_first(pascal(offer.public_name(m)))
-    return PROTOCOL_NAMES.get(m.get("protocol")) or pascal(offer.public_name(m))
+        return lower_first(pascal(m["public"]))
+    return PROTOCOL_NAMES.get(m.get("protocol")) or pascal(m["public"])
 
 
 def go_offer_reason(m):
@@ -304,11 +308,11 @@ def go_offer_reason(m):
     call forms (go_method_reason)."""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
-    if offer.call_form(m) == "admit":
-        # lane wire-gen (C59): Model.callAdmit (runtime_admit.go) takes every C55 output kind offer.py offers
-        return offer.method_reason(m)
+    if m["call_form"] == "admit":
+        # lane wire-gen (C59): Model.callAdmit (runtime_admit.go) takes every C55 output kind the shared offer offers
+        return plan.method_left_reason(m)
     if any(i.get("scalar") for i in m["inputs"]):
-        return offer.method_reason(m)
+        return plan.method_left_reason(m)
     other = [i["name"] for i in m["inputs"] if i["name"] not in GO_INPUTS]
     if other:
         return "takes %s: the runtime has no form for it in this pass" % ", ".join(other)
@@ -320,7 +324,7 @@ def tuple_outputs(m):
     call form "result" (several outputs; rows no X sizes) whose outputs are named and plain (no ARRAY LIST, no
     per-item field), not a fit, not a container protocol, not Python's form "result" (a splitter's folds, a
     container's items: Outputs by name)."""
-    if offer.call_form(m) != "result" or m["output"]["form"] == "result" or m["op"] in ("FIT", "PARTIAL_FIT"):
+    if m["call_form"] != "result" or m["output"]["form"] == "result" or m["op"] in ("FIT", "PARTIAL_FIT"):
         return None
     if m.get("protocol") or m.get("nested_result") or m.get("result_object"):
         return None
@@ -335,7 +339,7 @@ def tuple_type(o):
     else Array (a labels output, a rank known only after the call, a TEXT one, a rank above 2)."""
     shape = (o.get("shape") or "").replace(" ", "")
     rank = shape.count(",") + 1 if shape.startswith("[") and shape != "[]" else 0
-    if (o.get("kind", "array") == "array" and o.get("dtype") in GO_ELEMS and o.get("rank") != "call"
+    if (o["kind_word"] == "array" and o.get("dtype") in GO_ELEMS and o.get("rank") != "call"
             and 1 <= rank <= 2 and not labels_output(o)):
         return GO_ELEMS[o["dtype"]]
     return None
@@ -350,7 +354,7 @@ def go_method_reason(m):
     op, o = m["op"], m["output"]
     form = o["form"]
     y = y_input(m)
-    call = offer.call_form(m)
+    call = m["call_form"]
     if call == "names":
         # get_feature_names_out (decision (a)): op NAMES, the core answers it with one TEXT field (Model.names)
         return None
@@ -408,7 +412,7 @@ def go_method_reason(m):
 
 
 def attribute_reason(a):
-    if offer.attribute_answer(a) is not None:
+    if a["answer"] is not None:
         return None  # lane adapt2: answered without a plain read (accessor_parts)
     if a.get("c_pending"):
         # the C library refuses it in these words (mojo_template.py leaves it out the same way)
@@ -422,7 +426,7 @@ def attribute_reason(a):
         # lm1 G5: the byte strings are split by the member's lengths block, which no attribute names in the manifest
         return ("a list of byte strings split by a lengths block the manifest names no reader of: read the bytes "
                 "with Attribute")
-    if a.get("state") or a.get("none") or a.get("compose") or a.get("dtype_from_block"):
+    if a.get("state") or a.get("none") or a["compose_given"] or a.get("dtype_from_block"):
         # ABI 10 decision (d): new models the caller owns (Model.TypedEstimators over mojolearn_estimator_result);
         # ABI 11: Python's None (nil, no read), Python's composed object (a struct of reads), the read's own dtype
         return None
@@ -432,12 +436,12 @@ def attribute_reason(a):
     return None
 
 
-def plan(manifest):
-    """(offered estimators, left out): offer.py's offer less what the Go runtime has no call form for, and less a
+def go_offered(plans):
+    """(offered estimators, left out): the shared offer less what the Go runtime has no call form for, and less a
     method or accessor whose Go name meets another of its type. Each estimator carries `offered_methods` and
     `go_attributes` (the attributes with an accessor)."""
     estimators, left = [], []
-    for e in manifest["estimators"]:
+    for e in plans["estimators"]:
         why = go_estimator_reason(e)
         if why:
             left.append((e["name"], None, why))
@@ -446,7 +450,7 @@ def plan(manifest):
     for e in estimators:
         taken = {n: "the embedded *Model" for n in MODEL_MEMBERS}
         keep = []
-        if offer.constructor_of(e):
+        if e["constructs"]:
             # lane wire-gen (C56): a named constructor is New<Class><Method> (constructor_go), no type of its own
             e["offered_methods"], e["go_attributes"] = [], []
             continue
@@ -493,7 +497,7 @@ def param_doc(p):
         text += " One of %s." % ", ".join(py_literal(c) for c in p["choices"])
     if p.get("required"):
         text += " Required."
-    elif "default_number" in p:
+    elif p["has_default_number"]:
         text += " Default: %s." % p["default_number"]
     else:
         text += " Default: %s." % py_literal(p.get("default"))
@@ -576,7 +580,7 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
             out.append("func %s(v ...[]byte) %s { return %s(%s, ByteStrings(v...)) }" % (name, kind, ctor, key))
             out.append("")
             continue
-        if offer.tuple_texts(p):
+        if p["tuple_texts"]:
             # lane adapt2 (nn1b W4): a list of tuples, each its fields as texts (an int as its decimal text)
             out.append("// %s sets %s: a list of tuples, each given as its fields' texts. %s" % (
                 name, p["name"], param_doc(p)))
@@ -628,11 +632,11 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
 
 
 def keyword_input_funcs(names, prefix, owner, m):
-    """ABI 11 (decision (m), offer.KEYWORD_INPUTS): a method's exog / lengths inputs as call options of ARRAY /
+    """ABI 11 (decision (m), plan.KEYWORD_INPUTS): a method's exog / lengths inputs as call options of ARRAY /
     INTEGERS values under the input's name (a partial fit's classes: the runtime's Classes). Returns (lines, names)."""
     out, made = [], []
     for i in m.get("inputs") or []:
-        if i["name"] not in offer.KEYWORD_INPUTS or i["name"] == "classes":
+        if i["name"] not in plan.KEYWORD_INPUTS or i["name"] == "classes":
             continue
         stem = pascal(i["name"])
         if prefix + stem in names.seen:
@@ -664,7 +668,7 @@ def positional(p, option, names, fixed):
     # lane adapt2: option_funcs' byte-string and tuple-text forms
     if p.get("bytes"):
         return "%s [][]byte" % arg, "%s(%s...)" % (option, arg)
-    if offer.tuple_texts(p):
+    if p["tuple_texts"]:
         return "%s [][]string" % arg, "%s(%s...)" % (option, arg)
     if p.get("lent"):
         return "%s Value" % arg, "%s(%s)" % (option, arg)
@@ -701,7 +705,7 @@ def method_info(var, m):
     return ("var %s = &methodInfo{name: %s, op: %s, fitOutput: %s, query: %d, takesY: %s, noX: %s, result: %s%s}" % (
                 var, go_str(m["name"]), op, fit_output, -1 if query is None else query,
                 "true" if y is not None else "false", "true" if no_x else "false",
-                "true" if offer.call_form(m) in ("result", "names") else "false", outputs))
+                "true" if m["call_form"] in ("result", "names") else "false", outputs))
 
 
 def return_type(o):
@@ -713,7 +717,7 @@ def return_type(o):
 def base_call(m, var, x_arg, y_arg):
     """The one statement that runs a method and drops its output (a result_object method returns the object instead):
     the call of its form, `err` declared."""
-    call = offer.call_form(m)
+    call = m["call_form"]
     if call == "self" or (m["op"] in ("FIT", "PARTIAL_FIT") and call != "result"):
         return "_, err := e.base().fit(%s, %s, %s, opts)" % (var, x_arg, y_arg)
     if call in ("result", "names"):
@@ -742,7 +746,7 @@ def method_go(t, m, var, call_options, record=None):
     if record is not None:
         struct, builder = record
         lines = ["// %s runs the Python method %s%s and returns its result, Python's %s: the fitted state's %s read "
-                 "once after the call.%s" % (go, offer.public_name(m), on, struct, ", ".join(
+                 "once after the call.%s" % (go, m["public"], on, struct, ", ".join(
                      m["result_object"].get("attributes", [])), opts),
                  "func (e *%s) %s(%sopts ...CallOption) (*%s, error) {" % (t, go, formals, struct),
                  "\tif %s; err != nil {" % base_call(m, var, x_arg, y_arg),
@@ -787,10 +791,10 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("func (e *%s) %s(opts ...CallOption) (Labels, error) {" % (t, go))
         lines.append("\treturn e.base().names(%s, opts)" % var)
         lines.append("}")
-    elif offer.call_form(m) == "result":
+    elif m["call_form"] == "result":
         what = ", ".join(x["name"] for x in m.get("outputs", [])) or m["name"]
         verb = ("fits the model%s and returns" % on) if m["op"] == "FIT" else ("returns the Python method %s%s:" % (
-            offer.public_name(m), on))
+            m["public"], on))
         nested = ""
         if m.get("nested_result"):
             # ABI 11 (R2-J): Python's result[a][b] is the field "a__b" (Outputs.Sub(a, b))
@@ -868,7 +872,7 @@ def tuple_method_go(t, m, var, go, parts, formals, x_arg, y_arg, on, opts):
         types.append(("*Matrix[%s]" % elem, elem) if elem else ("Array", None))
     results = ", ".join("r%d %s" % (k, ty) for k, (ty, _) in enumerate(types))
     doc = ("// %s returns the Python method %s%s: %s, in Python's order, each read once from the core's RESULT (nil: "
-           "one the call does not give).%s" % (go, offer.public_name(m), on, ", ".join(
+           "one the call does not give).%s" % (go, m["public"], on, ", ".join(
                "%s (%s)" % (o["name"], o.get("dtype") or "data") for o in parts), opts))
     lines = [doc, "func (e *%s) %s(%sopts ...CallOption) (%s, err error) {" % (t, go, formals, results),
              "\tout, err := e.base().callTuple(%s, %s, %s, opts)" % (var, x_arg, y_arg),
@@ -909,7 +913,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     fixed = {"opts", "e"}
     order = []  # lane adapt2: the array block in the DECLARED order ((form, arg)), several variadic lists included
     for a in m.get("arrays") or []:
-        if offer.held_array(a) and not m.get("arrays_named"):
+        if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, no argument
             order.append(("held", None))
             continue
@@ -952,7 +956,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     outs = [o for o in m.get("outputs") or []]
     kinds = [o.get("kind") for o in outs]
     doc = "// %s runs the Python method %s (a typed core admission: the values in Python's order, checked by the core)" % (
-        go, offer.public_name(m))
+        go, m["public"])
     if call_options:
         doc += ". Its keyword options: %s" % ", ".join(call_options)
     lines = []
@@ -990,7 +994,7 @@ def accessor_parts(a, known):
     """(Go result type, the expression that reads it from `e`, a doc tail) of an attribute's accessor; `known`: the
     estimator's attributes by name (a composed attribute's fields)."""
     key = go_str(a["name"])
-    answer = offer.attribute_answer(a)
+    answer = a["answer"]
     if answer == "class_value":
         return "string", "%s, nil" % go_str(str(a["class_value"])), " The class's constant (no core read)."
     if answer == "param":
@@ -1041,7 +1045,8 @@ def accessor_go(t, a, compose=None):
     doc = "// %s returns the fitted attribute %s: %s" % (go, a["name"], sentence(a.get("doc")))
     if compose is not None:
         struct, builder = compose
-        return [doc + " Python's %s object, as a %s of its reads." % (a["compose"].get("class", struct), struct),
+        return [doc + " Python's %s object, as a %s of its reads." % (
+                    a["compose"]["class"] if a["compose_class_given"] else struct, struct),
                 "func (e *%s) %s() (*%s, error) { return e.%s() }" % (t, go, struct, builder), ""]
     ret, expr, tail = accessor_parts(a, None)
     return [doc + tail, "func (e *%s) %s() (%s, error) { return %s }" % (t, go, ret, expr), ""]
@@ -1100,14 +1105,14 @@ def estimator_go(names, e):
     required = [p for p in e["params"] if p.get("required")
                 and p.get("reading") not in ("param_grid", "named_arrays", "held_arrays")]
     formals, sends, args = [], [], []
-    # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the model keeps (the caller's slices, stepped in place),
-    # New's first argument, bound once through the hidden delivering method
+    # lane adapt2 (nn2b2 W1, plan "held"): the arrays the model keeps (the caller's slices, stepped in place), New's
+    # first argument, bound once through the hidden delivering method
     held = []
-    for p, hm in offer.held_arrays(e):
-        arg = go_arg(p["name"], names, {"opts", "data"})
+    for h in e["held"]:
+        arg = go_arg(h["param"], names, {"opts", "data"})
         formals.append("%s []Array" % arg)
         args.append(arg)
-        held.append((arg, lc + pascal(hm["name"]) + "Method"))
+        held.append((arg, lc + pascal(h["method"]) + "Method"))
     construct_fit = e.get("construct_fit")
     fit_var = None
     if construct_fit is not None:
@@ -1176,7 +1181,8 @@ def estimator_go(names, e):
     out.append("\treturn &%s{m_}, nil" % t)
     out.append("}")
     out.append("")
-    for p, dm in offer.dict_delivered(e):
+    for d in e["dict_delivered"]:
+        p, dm = {"name": d["param"]}, {"name": d["method"]}
         # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays). adapters3 (wire6 W6-4): ONE call: the DICT
         # naming each array's element count at New (namedCounts, leftovers3 W-LO13) and the arrays as the
         # construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself
@@ -1217,7 +1223,7 @@ def estimator_go(names, e):
             "\tif err != nil {", "\t\treturn nil, err", "\t}", "\treturn &%s{m}, nil" % t, "}", ""]
     # ABI 10: the model file (mojolearn_model_load: the Python package's save format) and scikit-learn's clone; ABI 11:
     # only for a class the model file serves (manifest "model_file", true when the key is absent: an older manifest)
-    if e.get("model_file", True):
+    if e["model_file"] is not False:
         fmt_tag = (" Its file format is %s." % go_str(e["model_format"]).strip('"')) if e.get("model_format") else ""
         load = names.take("Load" + t, "estimator %s (its load)" % t)
         load_file = names.take("Load" + t + "File", "estimator %s (its load from a file)" % t)
@@ -1242,14 +1248,14 @@ def estimator_go(names, e):
             "\tif err != nil {", "\t\treturn nil, err", "\t}", "\treturn &%s{m}, nil" % t, "}", ""]
     out += options
     attrs = {a["name"]: a for a in e["attributes"]}
-    offered_attrs = {a["name"] for a in e["go_attributes"] if not a.get("compose")}
+    offered_attrs = {a["name"] for a in e["go_attributes"] if not a["compose_given"]}
     method_vars = []
     for m in e["offered_methods"]:
         var = names.take(lc + pascal(m["name"]) + "Method", "estimator %s method %s (its data)" % (t, m["name"]))
         method_vars.append((m, var))
         out.append(method_info(var, m))
         out.append("")
-        prefix = t + pascal(offer.public_name(m))
+        prefix = t + pascal(m["public"])
         owner = "estimator %s method %s" % (t, m["name"])
         call_lines, call_made = option_funcs(names, prefix, owner, m.get("params", []), "CallOption", "Keyword",
                                              text_lists=m["op"] == "NAMES")
@@ -1260,18 +1266,18 @@ def estimator_go(names, e):
             ro = m["result_object"]
             fields = [(pascal(x), ("attr", x)) for x in ro.get("attributes", [])]
             record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs)
-        if offer.call_form(m) == "admit":
+        if m["call_form"] == "admit":
             out += admit_method_go(names, t, m, var, call_made, list(call_made.values()))
         else:
             out += method_go(t, m, var, list(call_made.values()) + input_made, record)
         out += call_lines + input_lines
     for a in e["go_attributes"]:
         compose = None
-        if a.get("compose"):
+        if a["compose_given"]:
             c = a["compose"]
-            fields = ([(pascal(k), ("attr", v)) for k, v in (c.get("fields") or {}).items()] +
-                      [(pascal(k), ("param", v)) for k, v in (c.get("params") or {}).items()])
-            compose = record_struct(names, out, t, c.get("class") or pascal(a["name"]), fields, attrs, offered_attrs)
+            fields = ([(pascal(k), ("attr", v)) for k, v in c["fields"]] +
+                      [(pascal(k), ("param", v)) for k, v in c["params"]])
+            compose = record_struct(names, out, t, c["class"] or pascal(a["name"]), fields, attrs, offered_attrs)
         out += accessor_go(t, a, compose)
     fit = next((var for m, var in method_vars if m["name"] == "fit"), fit_var)
     out.append("var %s = &estimatorInfo{name: %s, fit: %s, methods: []*methodInfo{%s}, attributes: []string{%s}}" % (
@@ -1311,25 +1317,26 @@ def header(source, what, left):
              "// Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go."]
     if left:
         lines.append("//")
-        lines += offer.header_lines(left, "//")
+        lines += plan.header_lines(left, "//")
     return lines + ["", "package mojolearn", ""]
 
 
-def estimators_go(manifest, names):
-    estimators, left = plan(manifest)
+def estimators_go(plans, names):
+    estimators, left = go_offered(plans)
+    words = plans["words"]
     out = header("capi/mojolearn_api.json", "The estimators of the Go adapter and the data its runtime "
                  "(runtime.go) reads.", left)
     out += ["// The C API version and the estimator schema the wrappers were made from: the runtime refuses a library",
             "// built from others.",
-            "const abiVersion = %d" % manifest["abi_version"], "",
-            "const schemaHash int64 = %d" % int(manifest["schema_hash"]), ""]
-    if manifest.get("package_version"):
+            "const abiVersion = %d" % words["abi_version"], "",
+            "const schemaHash int64 = %d" % int(words["schema_hash"]), ""]
+    if words["package_version"]:
         version = names.take("PackageVersion", "the manifest's package_version")
         out += ["// %s is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded "
-                "library's)." % version, "const %s = %s" % (version, go_str(manifest["package_version"])), ""]
+                "library's)." % version, "const %s = %s" % (version, go_str(words["package_version"])), ""]
     infos = []
-    constructors = [e for e in estimators if offer.constructor_of(e)]
-    estimators = [e for e in estimators if not offer.constructor_of(e)]
+    constructors = [e for e in estimators if e["constructs"]]
+    estimators = [e for e in estimators if not e["constructs"]]
     for e in estimators:
         # lane FIX-TEMPLATES: an estimator Go cannot name or map is LEFT with its reason, never a raise
         try:
@@ -1345,7 +1352,7 @@ def estimators_go(manifest, names):
     for e in constructors:
         # lane wire-gen (C56): "<Class>.<method>" is New<Class><Method>: the state made by the ENTRY's name (its own
         # params and checks), a state of <Class>
-        cls, method = offer.constructor_of(e)
+        cls, method = e["constructs"]
         if cls not in names.wrapped:
             out += ["// LEFT: %s: its class %s has no Go type in this file" % (e["name"], cls), ""]
             continue
@@ -1388,9 +1395,9 @@ def estimators_go(manifest, names):
 # ---- functions ----------------------------------------------------------------------------------------------------
 
 
-def go_functions(manifest):
+def go_functions(plans):
     out, left = [], []
-    for f in manifest.get("functions", []):
+    for f in plans["functions"]:
         if f.get("c_pending"):
             left.append((f["path"], None, "C path: %s" % f["c_pending"]))
         else:
@@ -1446,7 +1453,7 @@ def function_go(names, f):
     if len(set(args)) != len(args):
         raise ValueError("go_template: function %s has two arrays of one Go name (%s): add a naming rule" % (
             f["path"], ", ".join(args)))
-    filled = offer.filled_from(f)
+    filled = f["filled_all"]
     if filled:
         return filled_function_go(names, f, go, var, filled)
     options, made = option_funcs(names, go, "function %s" % f["path"], f["params"], "Option", "With")
@@ -1505,8 +1512,8 @@ def filled_function_go(names, f, go, var, filled):
     return out + options, var
 
 
-def functions_go(manifest, names):
-    functions, left = go_functions(manifest)
+def functions_go(plans, names):
+    functions, left = go_functions(plans)
     out = header("capi/mojolearn_api.json", "The public functions of the core, one wrapper each.", left)
     made = {}
     classes = {}
@@ -1533,7 +1540,7 @@ def functions_go(manifest, names):
             continue
         out += lines
         made[f["path"]] = var
-    out += verify_go(manifest, names)
+    out += verify_go(plans["verify"], names)
     return "\n".join(out).rstrip("\n") + "\n", made
 
 
@@ -1542,12 +1549,12 @@ def _go_field(name):
     return "".join(part[:1].upper() + part[1:] for part in name.split("_"))
 
 
-def verify_go(manifest, names):
+def verify_go(verify, names):
     """ABI 12 (lane CORE-VERIFY): `Verify(tamper)` and `VerifyCoverage()`, from the manifest's "verify" tables: one call
     each (go/mojolearn/runtime.go `verifyColumns`: the C call under adapterLock, the RESULT's fields read by name), one
     struct row per lane, the outcome and kind codes as the manifest's words. Nothing is compared or hashed here.
     [] for a manifest without the tables."""
-    if not manifest.get("verify_report"):
+    if not verify:
         return []
 
     def words(table):
@@ -1557,9 +1564,9 @@ def verify_go(manifest, names):
         return "[]string{%s}" % ", ".join(json.dumps(w) for w, _ in ordered)
 
     out = ["// ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; runtime.go verifyColumns)", "",
-           "var verifyOutcomes = %s" % words(manifest["verify_outcomes"]),
-           "var verifyKinds = %s" % words(manifest["verify_kinds"]),
-           "", "const verifyTamper = %d" % manifest["verify_flags"]["tamper"], "",
+           "var verifyOutcomes = %s" % words(verify["outcomes"]),
+           "var verifyKinds = %s" % words(verify["kinds"]),
+           "", "const verifyTamper = %d" % verify["tamper"], "",
            "func verifyWord(words []string, code int64) string {",
            "\tif code >= 0 && code < int64(len(words)) {",
            "\t\treturn words[code]",
@@ -1567,14 +1574,14 @@ def verify_go(manifest, names):
            "\treturn \"unknown\"",
            "}", ""]
     for func, struct, fields, coverage, doc in (
-            ("Verify", "VerifyRow", manifest["verify_report"], False,
+            ("Verify", "VerifyRow", verify["report"], False,
              ["// Verify verifies this library's bits: every estimator and function lane of the core's verify runs on its",
               "// small fixture, and the core compares its digest with the one reference recorded for the lane (the same",
               "// on every device in identical mode). With tamper, each lane's first input word is changed by one unit in",
               "// its last place first. One row per lane; Outcome is \"matched\", \"differs\", \"owed\", \"refused\",",
               "// \"not_on_column\" or \"unstable\". Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so it",
               "// is not verified."]),
-            ("VerifyCoverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
+            ("VerifyCoverage", "VerifyCoverageRow", verify["coverage"], True,
              ["// VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and",
               "// function, whether it has a verify lane, a fixture, a digest and a recorded reference, and why it has",
               "// no lane."])):
@@ -1688,9 +1695,9 @@ def const_value(c):
     return None
 
 
-def constants_go(manifest, names):
+def constants_go(plans, names):
     body, left = [], []
-    for c in manifest.get("constants", []):
+    for c in plans["constants"]:
         where = "%s.%s" % (c["module"], c["name"]) if c.get("module") else c["name"]
         decl = const_value(c)
         if decl is None:
@@ -1718,7 +1725,7 @@ def go_value(kind, v, cols=None):
     FIX-TEMPLATES: the value is read as its kind first (offer.py `stated_value`: a function schema states kind int,
     value "3", the int 3 the refused call passes; kind bool, value "False", false); a value of no Go form raises
     ValueError, which every caller turns into a LEFT line."""
-    v, why = offer.stated_value(kind, v)
+    v, why = plan.stated_value(kind, v)
     if why:
         raise ValueError("go_template: %s" % why)
     if kind == "array" and v and all(isinstance(row, list) for row in v):
@@ -1815,11 +1822,11 @@ def case_left(e, fixtures, fit_inputs):
     return None
 
 
-def conformance_go(conformance, manifest, function_vars, function_conformance, left_estimators=()):
-    estimators, _ = plan(manifest)
+def conformance_go(conformance, plans, function_vars, function_conformance, left_estimators=()):
+    estimators, _ = go_offered(plans)
     served = {e["name"] for e in estimators if fit_method(e) is not None}
     offered = {e["name"] for e in estimators}
-    reasons = {e["name"]: go_estimator_reason(e) for e in manifest["estimators"]}
+    reasons = {e["name"]: go_estimator_reason(e) for e in plans["estimators"]}
     fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture", {})})
     by_name = {e["name"]: e for e in estimators}
     skipped = []
@@ -1888,7 +1895,7 @@ def conformance_go(conformance, manifest, function_vars, function_conformance, l
                         "true" if e.get("gpu_only") else "false", fit_keywords_go(e),
                         "true" if e.get("before_fit") else "false"))
     out += go_list("conformanceCases", "conformanceCase", rows)
-    out += go_list("functionCases", "functionCase", function_cases_go(manifest, function_vars, function_conformance))
+    out += go_list("functionCases", "functionCase", function_cases_go(plans, function_vars, function_conformance))
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -1905,13 +1912,13 @@ def go_list(var, elem, rows):
     return ["var %s = []%s{" % (var, elem)] + rows + ["}", ""]
 
 
-def function_cases_go(manifest, function_vars, function_conformance):
+def function_cases_go(plans, function_vars, function_conformance):
     """capi/tests/function_conformance.json's generic cases (spec 4.5), handed over by gen_adapters.py: a c_pending
     function is a skip; the others carry their unknown-keyword text, their stated refusal, their required array count
     and their lanes' cases INLINE (lane P3-W1B: values, arrays as data, expectations, refusal), which
     conformance_test.go replays as capi/tests/function_smoke.c `replay_case` does."""
     cases = (function_conformance or {}).get("functions", [])
-    by_path = {f["path"]: f for f in manifest.get("functions", [])}
+    by_path = {f["path"]: f for f in plans["functions"]}
     out = []
     for c in cases:
         path = c["function"]
@@ -1952,7 +1959,7 @@ def case_value_go(path, v):
         return "Numbers(%s)" % ", ".join(go_float(x) for x in v.get("tuple", []))
     if kind in ("texts", "integers"):
         # W2-GEN: MOJOLEARN_VALUE_TEXTS 12 / _INTEGERS 11 (offer.stated_value reads them)
-        items, why = offer.stated_value(kind, v.get(kind))
+        items, why = plan.stated_value(kind, v.get(kind))
         if why:
             raise ValueError("go_template: function %s: %s" % (path, why))
         if kind == "texts":
@@ -2044,15 +2051,18 @@ def inline_case_go(path, ic):
 def render(manifest, conformance, function_conformance=None):
     """The Go files; `function_conformance` is capi/tests/function_conformance.json, handed over by gen_adapters.py
     (lane P3-W1B: its cases inline; this template reads no file itself)."""
+    # the manifest is read once (plan.build_plans); everything below renders plans
+    plans = plan.build_plans(manifest, conformance, function_conformance)
     names = Names()
-    estimators = estimators_go(manifest, names)
-    functions, function_vars = functions_go(manifest, names)
-    constants = constants_go(manifest, names)
+    estimators = estimators_go(plans, names)
+    functions, function_vars = functions_go(plans, names)
+    constants = constants_go(plans, names)
     files = {PKG + "/estimators_generated.go": estimators,
              PKG + "/functions_generated.go": functions,
              PKG + "/constants_generated.go": constants,
-             PKG + "/conformance_generated_test.go": conformance_go(conformance, manifest, function_vars,
-                                                                     function_conformance, names.left_estimators)}
+             PKG + "/conformance_generated_test.go": conformance_go(plans["conformance"], plans, function_vars,
+                                                                     plans["function_conformance"],
+                                                                     names.left_estimators)}
     return {path: _multi_line_funcs(text) for path, text in files.items()}
 
 
