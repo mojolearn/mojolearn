@@ -595,7 +595,9 @@ PACK_ALSO_KEYS = {"word", "when", "int"}                    # spec C39
 RELAXED_KEYS = {"if", "min_inclusive", "floor"}
 SEQ_KEYS = {"element", "length", "length_text", "element_text", "then"}
 FORM_KEYS = {"accept", "spellings", "enum_text", "min", "max", "nan_refused", "finite_text", "integral_only", "words",
-             "text", "fit_flag", "note"}
+             "text", "fit_flag", "note",
+             # lane parity-wiring (parity-large-c W1): an array form's refusal of a value that is not a vector
+             "vector_text"}
 ELEMENT_RANGE_KEYS = {"min", "max", "nondecreasing", "nan_refused", "text", "text_no_repr"}
 REQUIRES_RANGE_KEYS = {"param", "open_min", "open_max", "increasing", "text"}
 METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params", "query", "score", "c_pending",
@@ -1778,6 +1780,11 @@ def check_param(e, p, j, where, ctx):
         for key in ("enum_text", "finite_text", "text"):
             if key in f:
                 check_text(f[key], "%s %s" % (w, key), e, value_place)
+        if "vector_text" in f:
+            # lane parity-wiring (parity-large-c W1): an "array" form's words for a value that is not a vector
+            if f.get("accept") != "array":
+                problem(w, "vector_text is an \"accept\": \"array\" form's")
+            check_text(f["vector_text"], "%s vector_text" % w, e, set(value_place) | {"ndim"})
         for word, what in (f.get("words") or {}).items():
             if not re.match(r"^\d+$", str(word)) or not (what in FORM_WORDS or _is_number_word(what)):
                 problem(w, "words is {\"<word>\": value / code / count / fraction / bits / number}")
@@ -4526,6 +4533,10 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                 lines.append("    %s.word_const.append(%s)" % (fv, mojo_float(what)))
         if "text" in f:
             lines.append("    %s.text = %s" % (fv, texts.add(const_name(e, p, "FORM%d" % k), f["text"])))
+        if "vector_text" in f:
+            # lane parity-wiring (parity-large-c W1; SchemaForm.vector_text): an array form's refusal of a matrix
+            lines.append("    %s.vector_text = %s" % (fv, texts.add(const_name(e, p, "FORM%dVECTOR" % k),
+                                                              f["vector_text"])))
         if "fit_flag" in f:
             lines.append("    %s.fit_flag = SCHEMA_FIT_FLAG_%s" % (fv, f["fit_flag"].split(" ")[1]))
         lines.append("    %s.forms.append(%s^)" % (v, fv))

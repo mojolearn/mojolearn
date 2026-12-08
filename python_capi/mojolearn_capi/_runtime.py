@@ -2629,7 +2629,16 @@ class _Contained:
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        value = self.inner.__get__(obj, cls)
+        try:
+            value = self.inner.__get__(obj, cls)
+        except AttributeError:
+            # lane parity-wiring (parity-large-c W4): an attribute named like a constructor parameter that the core
+            # holds only for some of its forms (Conv padding as sizes): the other forms answer the parameter as given
+            # ('same' / 'valid'), as origin/main kept the str
+            params = obj.get_params(deep=False) if hasattr(obj, "get_params") else {}
+            if self.name in params:
+                return params[self.name]
+            raise
         keys = getattr(obj, self.keys_from) if self.keys_from else None
         shaped = _contain(value, self.container, self.item_types, self.rows, keys)
         if obj.__dict__.get(self.name) is value:
