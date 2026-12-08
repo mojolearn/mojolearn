@@ -83,7 +83,9 @@ SHIM_LIBC = ("malloc", "calloc", "realloc", "free", "aligned", "mmap", "munmap",
 #: where a frame's time goes in the report's split, by the object (shared library or Python file) it runs in
 CATEGORIES = ("bindings", "cpython", "mojo_runtime", "cuda_driver", "libc", "other", "unresolved")
 _CAT_RULES = (
-    ("bindings", re.compile(r"(^|/)_mojolearn[^/]*\.so")),
+    # the product's compiled code: the C library the adapter loads (libmojolearn_core*); `_mojolearn*.so` is the old
+    # package's doors, kept so a profile of an older wheel still splits the same way
+    ("bindings", re.compile(r"(^|/)(libmojolearn_core[^/]*|_mojolearn[^/]*)\.(so|dylib)")),
     ("cuda_driver", re.compile(r"(^|/)lib(cuda|nvidia-[a-z]+|cudart)[^/]*\.so")),
     ("mojo_runtime", re.compile(r"(^|/)lib(KGENCompilerRT|AsyncRT|MSupport|MGP|Mojo|modular|M[A-Z][A-Za-z]*Globals)"
                                 r"[^/]*\.so")),

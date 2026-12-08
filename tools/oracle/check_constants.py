@@ -48,15 +48,19 @@ The markers below name the endpoints this file checks (tools/oracle/build_endpoi
 # oracle-invariant: mojolearn.ensemble.NAN_MODES
 # oracle-invariant: mojolearn.ensemble.OD_TYPES
 """
-import ast
+import json
 import math
 import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
+#: the public constants' one definition (old-python-tools, 2026-12-08: read from the core's schema, which every
+#: adapter's constants are generated from; the old package's astro.py / ensemble.py copies are no longer read)
+CONSTANTS_JSON = "core/schema/constants/constants.json"
+
 STANDARDS = {
-    "bindings/mojolearn/astro.py": {
+    "astro": {
         "GM_EARTH": (3.986004418e14, "WGS-84 / EGM96 GM"),
         "J2_EARTH": (-(-4.84165371736e-4) * math.sqrt(5.0), "EGM96 J2 = -C20 sqrt(5)"),
         "R_EARTH": (6378137.0, "WGS-84 a"),
@@ -67,17 +71,17 @@ STANDARDS = {
 RTOL = {"J2_EARTH": 5e-9}
 
 
-def module_constants(path):
+def module_constants(module):
+    """{name: value} of the public module `module`'s constants in CONSTANTS_JSON (a JSON list is a tuple, as the
+    adapters write it)."""
     out = {}
-    for node in ast.parse((ROOT / path).read_text()).body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            try:
-                out[node.targets[0].id] = ast.literal_eval(node.value)
-            except ValueError:
-                pass
+    for row in json.loads((ROOT / CONSTANTS_JSON).read_text())["constants"]:
+        if row.get("module") == module:
+            v = row.get("value")
+            out[row["name"]] = tuple(v) if isinstance(v, list) else v
     return out
 
-ENSEMBLE = "bindings/mojolearn/ensemble.py"
+ENSEMBLE = "ensemble"
 CATBOOST_OPTIONS = "gbdt/options/catboost_options.mojo"
 ENUMS = {
     "LEAF_ESTIMATION": ["GRADIENT", "NEWTON", "EXACT", "SIMPLE"],
@@ -109,7 +113,9 @@ def mojo_constants(path):
 
 def native_strings():
     text = []
-    for pattern in ("gbdt/**/*.mojo", "bindings/*gbdt*.mojo", "bindings/trees_*.mojo"):
+    # the core's option readers only (old-python-tools, 2026-12-08: the old package's doors bindings/*gbdt*.mojo and
+    # bindings/trees_*.mojo are no longer read; a name only a door spelled is a name the core does not read)
+    for pattern in ("gbdt/**/*.mojo", "core/**/*.mojo"):
         for path in ROOT.glob(pattern):
             text.append(path.read_text())
     return "\n".join(text)

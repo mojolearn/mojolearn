@@ -31,10 +31,10 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, "bindings")
+sys.path.insert(0, "python_capi")
 
 import catboost
-import mojolearn
+import mojolearn_capi as mojolearn
 
 
 def splitmix(n, salt):

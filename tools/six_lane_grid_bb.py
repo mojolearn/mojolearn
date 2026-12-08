@@ -150,7 +150,8 @@ def pip_arg(races, models=None):
 def ensure_env(py_extra):
     site = Path(sysconfig.get_paths()['purelib'])
     site.mkdir(parents=True, exist_ok=True)
-    (site / 'mojolearn_grid_tree.pth').write_text(str(TREE / 'bindings') + '\n')
+    # the product is the shipped adapter over the C library (python_capi/mojolearn_capi), never bindings/
+    (site / 'mojolearn_grid_tree.pth').write_text(str(TREE / 'python_capi') + '\n')
     missing = []
     for mod, spec in py_extra:
         try:

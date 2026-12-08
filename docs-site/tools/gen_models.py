@@ -1,16 +1,17 @@
 """Write the "Pretrained models" page (user_guide/verified_models.md) from the documented release's model
-catalog (mojolearn.models.catalog(), the shipped catalog.json that tools/model_catalog.py builds).
+catalog (mojolearn.models.catalog(), served by the core through the adapter).
 
 Only entries whose status is 'verified' are listed (broken or unverified = not documented). With no
 verified entry the page is not written and an old one is removed; user_guide/index.md lists it through a
 glob, so the guide then simply has no such page. The page describes the models and how to check one; it states
 no check outcome (AGENTS.md, "No maintained documentation of verify success or failure").
-Usage: python tools/gen_models.py   (from docs-site/, with the documented mojolearn installed)
+Usage: python tools/gen_models.py   (from docs-site/, with the documented package installed: the shipped adapter
+over the C library, tools/gen_api.py documented_package; never the old Python package)
 """
-# cpu-route: documentation build tooling, never imported by the mojolearn runtime.
+# Documentation build tooling, never imported by the product.
 import pathlib
 
-import mojolearn
+from gen_api import documented_package
 
 VENDORS = (("metal", "Apple"), ("cuda", "NVIDIA"), ("hip", "AMD"))
 CONTRACT = "In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs."
@@ -103,7 +104,7 @@ def page(entries):
 def main():
     root = pathlib.Path(__file__).resolve().parent.parent
     target = root / "user_guide" / "verified_models.md"
-    models = getattr(mojolearn, "models", None)
+    models = getattr(documented_package(), "models", None)
     entries = models.catalog() if models is not None and hasattr(models, "catalog") else []
     text = page(entries)
     if text is None:

@@ -61,7 +61,6 @@ import argparse
 import hashlib
 import json
 import os
-import runpy
 import subprocess
 import sys
 import time
@@ -69,7 +68,14 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_PACKAGE_EVIDENCE = ROOT / "bindings/mojolearn/tests/_package_evidence.py"
+def package_evidence(ml, require_installed=False):
+    """The package and core library this row ran on (replaces the old package's test-tree _package_evidence: the
+    adapter's file, version, core version and column)."""
+    pkg = os.path.realpath(ml.__file__)
+    if require_installed and "site-packages" not in pkg and "dist-packages" not in pkg:
+        raise RuntimeError(f"--installed: mojolearn_capi was imported from {pkg}, not an installed wheel")
+    return {"module_file": pkg, "version": getattr(ml, "__version__", None),
+            "core_version": ml.core_version(), "column": ml.column()}
 SCHEMA = "mojolearn-real-model/1"
 _MB = 1024.0 * 1024.0
 ONNX_ZOO = "https://github.com/onnx/models/raw/main/validated/vision/classification"
@@ -227,17 +233,13 @@ def _download(url, dest):
 
 def _onnx_opset(path):
     """The default-domain opset of an ONNX file: read by the onnx package when it is installed (the graph
-    only, no external data), else by mojolearn's own test-oracle wire reader."""
+    only, no external data). The old package's test-oracle wire reader is not used (old Python code is not run)."""
     try:
         import onnx
-    except ImportError:
-        onnx = None
-    if onnx is not None:
-        m = onnx.load(str(path), load_external_data=False)
-        ops = [(o.domain, o.version) for o in m.opset_import]
-    else:
-        from mojolearn.tests import _onnx_proto_oracle as proto  # the test oracle's wire reader (no binding needed)
-        ops = [(o["domain"], o["version"]) for o in proto.model(Path(path).read_bytes())["opset_import"]]
+    except ImportError as e:
+        raise RuntimeError(f"{path}: the onnx package is needed to read its opset (pip install onnx): {e}") from e
+    m = onnx.load(str(path), load_external_data=False)
+    ops = [(o.domain, o.version) for o in m.opset_import]
     for domain, version in ops:
         if domain in ("", "ai.onnx"):
             return int(version)
@@ -285,17 +287,19 @@ def _convert_opset(path, opset, info):
 
 def _onnx_shapes(path, x):
     """`shapes` for import_model: the example's shape for the (single) image input when the file leaves an
-    axis open, else None. A file the reader refuses gives None; import_model then names its problems."""
-    from mojolearn.importers import UnsupportedModel
-    from mojolearn.importers import onnx as reader
+    axis open, else None. Read with the onnx package (a testing library; the old package's Python ONNX reader is not
+    used); without it, or for a file it cannot read, None, and import_model then names its problems."""
     try:
-        g = reader.read(path)
-    except (UnsupportedModel, ValueError):
+        import onnx
+        m = onnx.load(str(path), load_external_data=False)
+    except Exception:  # noqa: BLE001  no onnx package or an unreadable file: let import_model refuse it
         return None
-    if len(g.inputs) != 1:
+    initialized = {i.name for i in m.graph.initializer}
+    inputs = [i for i in m.graph.input if i.name not in initialized]
+    if len(inputs) != 1:
         return None
-    name, _, dims = g.inputs[0]
-    return None if all(isinstance(d, int) for d in dims) else {name: tuple(x.shape)}
+    dims = [d.dim_value if d.HasField("dim_value") else None for d in inputs[0].type.tensor_type.shape.dim]
+    return None if all(isinstance(d, int) for d in dims) else {inputs[0].name: tuple(x.shape)}
 
 
 def source_onnx(spec, batch, seed, info, cache):
@@ -532,11 +536,11 @@ def run_one(name, batch, seed, cache, out_dir, imagenet_val=None, *, installed=F
                      "runs_per_arm": "one untimed (digest / warm), then one timed"}}
     out = Path(out_dir) / ("%s.json" % name)
     try:
-        import mojolearn
-        package_evidence = runpy.run_path(str(_PACKAGE_EVIDENCE))["package_evidence"]
+        import mojolearn_capi as mojolearn
+        column = mojolearn.column()
         doc["package"] = package_evidence(mojolearn, require_installed=installed)
-        doc["vendor"] = mojolearn.vendor()
-        doc["numeric_mode"] = mojolearn.numeric_mode()
+        doc["vendor"] = column["vendor"]
+        doc["numeric_mode"] = column["numeric_mode"]
         doc["mojolearn_version"] = getattr(mojolearn, "__version__", None)
         try:
             doc["gpu_arch"] = mojolearn.gpu_arch()
@@ -553,17 +557,29 @@ def run_one(name, batch, seed, cache, out_dir, imagenet_val=None, *, installed=F
         doc["input_digest"] = _digest(*arrays)
         doc["import_shapes"] = {k: list(v) for k, v in shapes.items()} if shapes else None
         doc["input_shapes"] = [list(a.shape) for a in arrays]
-        from mojolearn.importers import UnsupportedModel
+        from mojolearn_capi import UnsupportedModel
         t0 = time.perf_counter()
         try:
             prog = mojolearn.import_model(source, shapes=shapes)
         except UnsupportedModel as e:
             doc["package"] = package_evidence(mojolearn, require_installed=installed)
-            doc["status"] = _refusal_kind(e.problems)
-            doc["unsupported"] = [{"node": n, "op": op, "reason": why} for n, op, why in e.problems]
-            doc["unsupported_ops"] = sorted({p[1] for p in e.problems if p[1] is not None})
+            problems = getattr(e, "problems", None)
+            if problems is None:
+                # GAP: the core's UnsupportedModel refusal carries its text only, not the old package's
+                # (node, op, reason) list; the row records the core's words and no per-op census.
+                doc["status"] = "refused"
+                doc["unsupported"] = [{"node": None, "op": None, "reason": str(e)}]
+                doc["unsupported_ops"] = []
+                return doc, out
+            doc["status"] = _refusal_kind(problems)
+            doc["unsupported"] = [{"node": n, "op": op, "reason": why} for n, op, why in problems]
+            doc["unsupported_ops"] = sorted({p[1] for p in problems if p[1] is not None})
             return doc, out
         doc["import_ms"] = (time.perf_counter() - t0) * 1e3
+        if not (hasattr(prog, "inputs") and hasattr(prog, "outputs")):
+            # GAP: the C library's ImportedProgram serves no input / output descriptors yet.
+            raise RuntimeError("real_model_import: mojolearn_capi ImportedProgram has no inputs/outputs "
+                               "descriptors (GAP); the core must serve them before this row can run")
         doc["inputs"] = [[n, list(s), d] for n, s, d in prog.inputs]
         doc["outputs"] = [[n, list(s), d] for n, s, d in prog.outputs]
         want = [tuple(s) for _, s, _ in prog.inputs]
@@ -726,7 +742,7 @@ def main(argv=None):
             # packages. Re-enter before importing mojolearn or loading models.
             os.execv(sys.executable, [sys.executable, "-I", str(Path(__file__).resolve()), *argv])
     else:
-        repo_python = str(ROOT / "bindings")
+        repo_python = str(ROOT / "python_capi")
         sys.path.insert(0, repo_python)
         os.environ["PYTHONPATH"] = repo_python + (
             os.pathsep + os.environ["PYTHONPATH"] if os.environ.get("PYTHONPATH") else "")

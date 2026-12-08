@@ -14,14 +14,14 @@ def pytest_configure(config):
 
 def pytest_collection_modifyitems(config, items):
     try:
-        import mojolearn
+        import mojolearn_capi
 
-        gpu = mojolearn.vendor() != "cpu"
+        gpu = mojolearn_capi.column()["device"] != "cpu"
     except Exception:
         gpu = False
     if gpu:
         return
-    skip = pytest.mark.skip(reason="no GPU device in this installation (mojolearn.vendor() == 'cpu')")
+    skip = pytest.mark.skip(reason="no GPU device in the loaded library (mojolearn_capi.column()['device'] == 'cpu')")
     for item in items:
         if "gpu" in item.keywords:
             item.add_marker(skip)

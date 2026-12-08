@@ -3,7 +3,11 @@
 # mojolearn's tools/publish_sites.sh calls it in its own build worktree of origin/main; it also works alone.
 #
 #   docs-site/tools/build.sh [python]   (python: an interpreter with docs-site/requirements.txt and the
-#                                         mojolearn release to document installed; default python3)
+#                                         release to document installed: the shipped adapter over the C
+#                                         library, `mojolearn_capi` / published as `mojolearn`, and its
+#                                         library found through MOJOLEARN_LIB_DIR; default python3.
+#                                         The old Python package is never imported: tools/gen_api.py
+#                                         documented_package refuses it)
 #
 # One release is published, at the site root; older releases are not kept. The output carries no build
 # internals: doctrees go to _build/doctrees (outside _site), and _sources/ (html_copy_source = False),
@@ -11,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY="${1:-python3}"
-VERSION="$("$PY" -I -c 'import mojolearn; print(mojolearn.__version__)')"
+VERSION="$("$PY" -I -c 'import sys; sys.path.insert(0, "tools"); from gen_api import adapter_module; print(adapter_module().__version__)')"
 echo "== docs build: mojolearn $VERSION"
 # The released code with this repo's docstrings (tools/docstring_overlay.py), imported ahead of site-packages.
 "$PY" -I tools/docstring_overlay.py .. _build/pkg

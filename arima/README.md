@@ -11,7 +11,6 @@ investigation notes live in Git history.
 
 ```bash
 pixi run check-arima
-pixi run check-arima-surface
 ```
 
 `arima_main.mojo` emits the lane identity card. The Python wrapper is checked separately because

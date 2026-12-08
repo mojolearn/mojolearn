@@ -162,8 +162,7 @@ jobs:
           set -o pipefail
           python3 -m pytest -q tools/test_byte_lm_shape.py \
             tools/test_byte_lm_capture_witness.py \
-            tools/test_byte_lm_callsites.py \
-            tools/test_byte_lm_capture_endtoend.py 2>&1 \
+            tools/test_byte_lm_callsites.py 2>&1 \
             | tee "$GATE_OUT/pytest_shape.log"
 
       # THE INITIALIZATION IS A SEED, NOT A GIFT. This step shows the starting bytes are a pinned

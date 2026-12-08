@@ -108,14 +108,20 @@ def source_check(manifest, package):
     package = Path(package).resolve()
     if manifest.get('installation') == 'source':
         root = Path(manifest['source_root']).resolve()
-        if package != root / 'bindings' / 'mojolearn':
-            raise ValueError('Loaded package is outside the declared benchmark source checkout')
+        if package != root / 'python_capi' / 'mojolearn_capi':
+            raise ValueError('Loaded adapter is outside the declared benchmark source checkout')
         head = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
         if head != manifest['source_commit'] or subprocess.run(
                 ['git', '-C', str(root), 'diff', '--quiet', 'HEAD'], capture_output=True).returncode:
             raise ValueError('Benchmark source must be the clean frozen numerical commit')
-    elif (package / 'identity_columns/COMMIT').read_text().strip() != manifest['source_commit']:
-        raise ValueError('Installed numerical source differs from artifact manifest')
+    else:
+        # GAP (2026-12-08, lane old-python-tools): the old wheel carried identity_columns/COMMIT; an installed
+        # adapter has to carry its source commit the same way for a wheel-guarded board. Refused when absent.
+        marker = package / 'identity_columns/COMMIT'
+        if not marker.is_file():
+            raise ValueError('GAP: the installed adapter records no source commit (identity_columns/COMMIT)')
+        if marker.read_text().strip() != manifest['source_commit']:
+            raise ValueError('Installed numerical source differs from artifact manifest')
 
 
 def installed_check(manifest, package):
@@ -130,24 +136,35 @@ def installed_check(manifest, package):
             raise ValueError('Common runtime bytes differ: ' + filename)
 
 
-def loaded_bindings():
-    """Inventory the worker's actual extensions, including lazy/nested hosts.
+CORE_LIBRARY_PREFIX = 'libmojolearn_core'
 
-    Module aliases are retained; role derives from the loaded file, not the
-    alias. This observes sys.modules and never imports a benchmark binding.
-    """
+
+def _mapped_files(maps_path='/proc/self/maps'):
+    """The absolute files this process has mapped (the loader's own record; LD_LIBRARY_PATH is no proof)."""
+    out = set()
+    for line in Path(maps_path).read_text().splitlines():
+        fields = line.split(None, 5)
+        if len(fields) != 6 or not fields[5].startswith('/'):
+            continue
+        raw = fields[5]
+        for escaped, actual in ((r'\040', ' '), (r'\011', '\t'), (r'\012', '\n'), (r'\134', '\\')):
+            raw = raw.replace(escaped, actual)
+        out.add(str(Path(raw).resolve()))
+    return out
+
+
+def loaded_bindings(maps_path='/proc/self/maps'):
+    """Inventory the core library the worker actually mapped (2026-12-08, lane old-python-tools: the product is
+    the adapter over the C library, one `libmojolearn_core*` per column; the old package's `_mojolearn_*.so` doors
+    and their host twins are gone). Role: 'gpu' for a GPU column's library, 'host' for the CPU library."""
     rows = []
-    for name, module in sorted(list(sys.modules.items())):
-        if not name.startswith('mojolearn.'):
+    for filename in sorted(_mapped_files(maps_path)):
+        path = Path(filename)
+        if not path.name.startswith(CORE_LIBRARY_PREFIX):
             continue
-        filename = vars(module).get('__file__') if module is not None else None
-        if not filename:
-            continue
-        path = Path(filename).resolve()
-        if path.suffix != '.so' or not (path.name == '_mojolearn.so' or path.name.startswith('_mojolearn_')):
-            continue
-        rows.append(dict(module=name, file=str(path), sha256=sha(path),
-                         role='host' if path.stem.endswith('_host') else 'gpu'))
+        stem = path.name.split('.')[0]
+        rows.append(dict(module=stem, file=str(path), sha256=sha(path),
+                         role='host' if stem == CORE_LIBRARY_PREFIX else 'gpu'))
     return rows
 
 
@@ -160,17 +177,7 @@ def loaded_runtime(manifest, maps_path='/proc/self/maps'):
     if not expected:
         return []                 # legacy native evidence remains readable
     pinned = {str(Path(p).resolve()): digest for p, digest in expected.items()}
-    observed = set()
-    for line in Path(maps_path).read_text().splitlines():
-        fields = line.split(None, 5)
-        if len(fields) != 6 or not fields[5].startswith('/'):
-            continue
-        raw = fields[5]
-        for escaped, actual in ((r'\040', ' '), (r'\011', '\t'), (r'\012', '\n'), (r'\134', '\\')):
-            raw = raw.replace(escaped, actual)
-        filename = str(Path(raw).resolve())
-        if filename in pinned or Path(raw).name.startswith(RUNTIME_PREFIXES):
-            observed.add(filename)
+    observed = {f for f in _mapped_files(maps_path) if f in pinned or Path(f).name.startswith(RUNTIME_PREFIXES)}
     if not observed:
         raise ValueError('No actual common runtime mappings witnessed')
     rows = []
@@ -265,44 +272,39 @@ def hardware_receipt(vendor):
 def collect(manifest):
     # This must be the worker's already imported package. Importing a fresh
     # package in the parent would say nothing about the timed child.
-    ml = sys.modules.get('mojolearn')
-    backend = sys.modules.get('mojolearn._backend')
-    if ml is None or backend is None:
-        raise ValueError('Timed worker did not import mojolearn')
+    # (2026-12-08, lane old-python-tools: the worker's product is the shipped adapter over the C library; the old
+    # package's _backend plugin / PTX selection receipts are gone with its doors. The loaded column is ml.column()
+    # and the loaded bytes are the mapped core library. A PTX route has no receipt in the C library: refused.)
+    ml = sys.modules.get('mojolearn_capi')
+    if ml is None:
+        raise ValueError('Timed worker did not import mojolearn_capi')
+    if manifest['code_path'] == 'ptx':
+        raise ValueError('GAP: the C library records no PTX route selection; a PTX board cannot be guarded')
     package = Path(ml.__file__).resolve().parent
     # The parent verifies the whole inventory once before any race. Hash
-    # only actually loaded extensions here, after timings, so a large full
+    # only actually loaded libraries here, after timings, so a large full
     # wheel inventory is not repeatedly scanned at every worker shutdown.
     source_check(manifest, package)
-    plugin = backend.gpu_plugin() or {}
-    source_native = manifest.get('installation') == 'source' and manifest['code_path'] == 'native' and not plugin
-    if (not source_native and plugin.get('code_format') != manifest['code_path']) or ml.vendor() != manifest.get('vendor', 'cuda'):
-        raise ValueError('Worker selected wrong code path/vendor')
-    if ml.numeric_mode() != manifest['numeric_mode']:
+    column = ml.column()
+    if column.get('vendor') != manifest.get('vendor', 'cuda'):
+        raise ValueError('Worker selected the wrong vendor library')
+    if column.get('numeric_mode') != manifest['numeric_mode']:
         raise ValueError('Worker numeric mode differs')
     loaded = []
     for row in loaded_bindings():
         path = Path(row['file']).resolve()
+        if not path.is_relative_to(package):
+            raise ValueError('Loaded core library outside the pinned package: ' + str(path))
         rel = path.relative_to(package).as_posix()
         if manifest['files'].get(rel) != row['sha256']:
-            raise ValueError('Loaded extension outside pinned inventory: ' + rel)
+            raise ValueError('Loaded core library outside pinned inventory: ' + rel)
         loaded.append(dict(module=row['module'], file=rel, sha256=row['sha256'], role=row['role']))
-    gpu = [r for r in loaded if r['role'] == 'gpu']
-    if not gpu:
-        raise ValueError('No actual GPU binding loads witnessed')
-    runtime = backend.baseline_selection_receipt()
-    if manifest['code_path'] == 'ptx':
-        if not runtime or runtime.get('selected') != 'ptx' or runtime.get('source_commit') != manifest['source_commit']:
-            raise ValueError('Missing PTX runtime selection receipt')
-        root = Path(backend._BASELINE_ROOT).resolve()
-        actual = {((package / r['file']).relative_to(root).as_posix(), r['sha256']) for r in gpu}
-        if {(r['file'], r['sha256']) for r in runtime.get('loaded_files', [])} != actual:
-            raise ValueError('PTX runtime receipt differs from actual loaded bindings')
-    elif runtime is not None:
-        raise ValueError('Native run selected the PTX set')
+    if not [r for r in loaded if r['role'] == 'gpu']:
+        raise ValueError('No actual GPU core library load witnessed')
     hardware = hardware_receipt(manifest.get('vendor', 'cuda'))
     return dict(status='verified', artifact_identity=manifest, loaded_files=loaded,
-                runtime_selection=runtime, loaded_runtime_files=loaded_runtime(manifest), hardware=hardware, numeric_mode=ml.numeric_mode(),
+                runtime_selection=None, loaded_runtime_files=loaded_runtime(manifest), hardware=hardware,
+                numeric_mode=column['numeric_mode'], library=column.get('library'),
                 source_commit=manifest['source_commit'])
 
 
@@ -426,9 +428,9 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.verify:
         manifest = identity(args.verify)
-        spec = importlib.util.find_spec('mojolearn')
+        spec = importlib.util.find_spec('mojolearn_capi')
         if spec is None or spec.origin is None:
-            raise SystemExit('Installed mojolearn package not found')
+            raise SystemExit('Installed mojolearn_capi package not found')
         installed_check(manifest, Path(spec.origin).parent)
     else:
         if not args.out:

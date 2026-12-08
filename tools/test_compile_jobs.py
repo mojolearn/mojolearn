@@ -166,7 +166,7 @@ def tooling_lines():
 
 def test_the_scan_reaches_beyond_tools_and_bindings():
     rels = {rel for rel, _ in tooling_files()}
-    for rel in ("tools/native_only_smoke.py", "bench/x_metrics_apple_ab.sh", "ensemble/bench/rf_candidate_sweep.py",
+    for rel in ("tools/native_only_smoke.py", "ensemble/bench/rf_candidate_sweep.py",
                 "packaging/native/validate.sh", ".github/workflows/native-only-smoke.yml", "pixi.toml"):
         assert rel in rels, rel
     assert not any(TOOLING_SKIP.search(rel) for rel in rels)
@@ -259,14 +259,9 @@ def test_units_side_by_side_on_rented_hosts_one_on_the_laptop():
     helper = (ROOT / "tools" / "units_side_by_side.sh").read_text()
     assert re.search(r'uname -s\)" = Darwin \]; then\n\s+UNITS=1', helper)
     assert "tools/build_sizing.py\" --jobs auto --shell" in helper
-    for rel in ("tools/gpu_class_gaps_nvidia_leg.sh", "tools/gpu_class_gaps_amd_leg.sh", "tools/gap_column_leg.sh",
-                "tools/two_device_par_class_amd_leg.sh", "tools/classical_two_datasets_leg.sh",
-                "tools/criteo_smoke_leg.sh"):
-        text = (ROOT / rel).read_text()
-        assert ". tools/units_side_by_side.sh" in text, rel
-        assert "unit_start build" in text or "unit_start run " in text, rel
-        assert "units_wait" in text, rel
-    for rel in ("tools/six_lane_grid_prebuild.py", "tools/native_only_smoke.py", "ensemble/bench/rf_candidate_sweep.py"):
+    # (the leg bodies that sourced tools/units_side_by_side.sh, and tools/six_lane_grid_prebuild.py, built the old
+    # Python package's bindings and were deleted in lane old-python-tools, 2026-12-08)
+    for rel in ("tools/native_only_smoke.py", "ensemble/bench/rf_candidate_sweep.py"):
         text = (ROOT / rel).read_text()
         assert "build_sizing" in text and 'sys.platform == "darwin"' in text.replace("'", '"'), rel
 

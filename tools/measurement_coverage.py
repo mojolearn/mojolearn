@@ -5,11 +5,9 @@
 
     python3 tools/measurement_coverage.py --out coverage.tsv [--boards DIR ...] [--summary] [--api]
 
---api (lane measure-lists, 2026-12-08) answers the same columns for the C library's public names (every
-estimator and function of capi/mojolearn_api.json; API_NOT_MEASURED holds their n/a reasons).
-
-For every public name of tools/public_runtime_inventory.py (the 418-name runtime inventory) it answers, from
-the repository and the stored boards only:
+For every public name of the C library (every estimator and function of capi/mojolearn_api.json; lane
+measure-lists' --api, the only inventory since lane old-python-tools 2026-12-08 removed the old package's runtime
+inventory; --api is accepted and changes nothing) it answers, from the repository and the stored boards only:
 
   recipe     the board lanes (bench_board.plan_races on NVIDIA and AMD, identical) that call the name, with
              the phases the lane clocks: fit (the lane's own clock) and infer (predict / transform / search
@@ -303,20 +301,11 @@ class Names:
         return next(iter(cands)) if len(cands) == 1 else None
 
 
-def inventory(root=REPO, tsv=None):
-    """({canonical: {"family", "methods"}}, Names)."""
-    import public_runtime_inventory as P
-    rows = {}
-    if tsv:
-        for rec in P.read_tsv(Path(tsv)):
-            r = rows.setdefault(rec["class"], {"family": rec["family"], "methods": []})
-            r["methods"].append(rec["method"])
-    else:
-        for rec in P.inventory_rows(Path(root)):
-            r = rows.setdefault(rec.public, {"family": rec.family, "methods": []})
-            r["methods"].append(rec.method)
-    groups = [[c, *aliases] for c, _origin, aliases in P.public_names(Path(root))]
-    return rows, Names(rows, groups)
+def inventory(root=REPO):
+    """({canonical: {"family", "methods"}}, Names): the C library's public names (api_inventory). Lane
+    old-python-tools (2026-12-08): the old runtime inventory (tools/public_runtime_inventory.py, a source walk of the
+    old Python package) is gone; the product's names are the C library's."""
+    return api_inventory(root)
 
 
 API_JSON = "capi/mojolearn_api.json"
@@ -413,10 +402,11 @@ def _has_infer(B, race):
         return False
 
 
-def coverage(root=REPO, inventory_tsv=None, boards=None, api=False):
-    """`api` (lane measure-lists, 2026-12-08): the C library's names (api_inventory) instead of the runtime
-    inventory, with API_NOT_MEASURED beside NOT_MEASURED."""
-    rows, names = api_inventory(root) if api else inventory(root, inventory_tsv)
+def coverage(root=REPO, boards=None, api=True):
+    """Over the C library's names (api_inventory), with API_NOT_MEASURED beside NOT_MEASURED (lane measure-lists,
+    2026-12-08; the only inventory since lane old-python-tools: `api` stays for callers and is always taken)."""
+    api = True
+    rows, names = api_inventory(root)
     plan, smoke = plans()
     lanes = lane_map(plan)
     pairs = stored_pairs(boards, root)
@@ -495,13 +485,11 @@ def summary(rows):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--out", type=Path)
-    p.add_argument("--inventory-tsv", help="a saved public_runtime_inventory.py --out TSV (faster than the walk)")
     p.add_argument("--summary", action="store_true")
     p.add_argument("--api", action="store_true",
-                   help="the C library's public names (capi/mojolearn_api.json estimators and functions) instead of "
-                        "the runtime inventory")
+                   help="kept for old command lines: the C library's public names are the only inventory")
     args = p.parse_args(argv)
-    rows, unresolved = coverage(REPO, args.inventory_tsv, api=args.api)
+    rows, unresolved = coverage(REPO)
     if args.out:
         args.out.write_text(to_tsv(rows))
     s = summary(rows)

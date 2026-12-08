@@ -50,7 +50,7 @@ def main():
         report["torch"] = torch.__version__
         report["hip"] = torch.version.hip
         report["device"] = args.device
-        import mojolearn
+        import mojolearn_capi as mojolearn
         report["mojolearn"] = getattr(mojolearn, "__version__", None)
         device = torch.device(args.device)
         if device.type == "cuda":
@@ -79,16 +79,26 @@ def main():
                     continue
                 raise AssertionError(f"torch.ops.mojolearn.{name} is registered again: it was removed "
                                      "(docs/TOMBSTONES.md) and must not come back")
+            # The shipped adapter (mojolearn_capi) has no adapters.torch module at all, which is what this asks.
             try:
-                import mojolearn.adapters.torch  # noqa: F401
-            except ImportError as error:
-                assert "Sequential" in str(error) and "run_torch" in str(error), str(error)
+                import mojolearn_capi.adapters.torch  # noqa: F401
+            except ImportError:
+                pass
             else:
-                raise AssertionError("mojolearn.adapters.torch imported: it must refuse with the replacement")
+                raise AssertionError("mojolearn_capi.adapters.torch imported: the per-operation torch module must not "
+                                     "come back")
         checked("no_registered_operator", no_registered_operator)
 
         import numpy as np
-        from mojolearn import import_model
+        from mojolearn_capi import import_model
+
+        def run_torch_of(program):
+            # GAP: mojolearn_capi's ImportedProgram serves run() but no run_torch; the old package's is not used.
+            fn = getattr(program, "run_torch", None)
+            if fn is None:
+                raise NotImplementedError("GAP: mojolearn_capi ImportedProgram serves no run_torch; the old "
+                                          "package's is not used")
+            return fn
 
         def words(t):
             # Test oracle/inspection only: the raw 32-bit words of a result.
@@ -132,7 +142,7 @@ def main():
             x = torch.from_numpy(rng.standard_normal(shape, dtype=np.float32)).to(device)
             artifact = export_artifact(name, net, x)
             imported = import_model(str(artifact))
-            compiled = imported.run_torch
+            compiled = run_torch_of(imported)
             with torch.no_grad():
                 got = compiled(x)
                 eager = net(x)
@@ -162,7 +172,7 @@ def main():
             for k, (u, g) in enumerate(zip(unchanged, got)):
                 same_bits(u, g, f"{name} output {k}: retained artifact snapshot")
             updated = import_model(str(export_artifact(name + "-updated", net, x)))
-            changed = updated.run_torch(x)
+            changed = run_torch_of(updated)(x)
             changed = changed if isinstance(changed, tuple) else (changed,)
             fresh = updated.run(x.detach().cpu().numpy())
             fresh = fresh if isinstance(fresh, tuple) else (fresh,)

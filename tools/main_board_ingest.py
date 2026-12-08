@@ -199,11 +199,17 @@ class GitResolver:
         return self.cache[sha]
 
     def version(self, full):
-        """'mojolearn <version> (source build, main@<sha9>)': bindings/mojolearn/_version.py at that commit."""
+        """'mojolearn <version> (source build, main@<sha9>)': the adapter's generated constants at that commit
+        (python_capi/mojolearn_capi/_generated_constants.py); a commit older than the adapter is read from the file
+        that held the version then (a git read of history only; nothing of the old package is imported or run)."""
         if full not in self.ver:
-            p = subprocess.run(["git", "-C", self.repo, "show", "%s:bindings/mojolearn/_version.py" % full],
-                               capture_output=True, text=True)
-            m = re.search(r"__version__\s*=\s*[\"']([^\"']+)", p.stdout) if p.returncode == 0 else None
+            m = None
+            for path in ("python_capi/mojolearn_capi/_generated_constants.py", "bindings/mojolearn/_version.py"):
+                p = subprocess.run(["git", "-C", self.repo, "show", "%s:%s" % (full, path)],
+                                   capture_output=True, text=True)
+                m = re.search(r"__version__\s*=\s*[\"']([^\"']+)", p.stdout) if p.returncode == 0 else None
+                if m:
+                    break
             self.ver[full] = "mojolearn %s (source build, main@%s)" % (
                 m.group(1) if m else "version unrecorded", full[:9])
         return self.ver[full]

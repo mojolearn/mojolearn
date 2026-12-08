@@ -36,9 +36,10 @@ library has no CPU path at all.
 
 import numpy as np
 
-import mojolearn
-from mojolearn.extratrees import ExtraTreesClassifier, ExtraTreesRegressor
-from mojolearn.randomforest import (
+# The shipped adapter over the core's C library; the library (column, mode) is chosen by MOJOLEARN_LIB_NAME.
+import mojolearn_capi as mojolearn
+from mojolearn_capi import ExtraTreesClassifier, ExtraTreesRegressor
+from mojolearn_capi import (
     RandomForestClassifier as MojoRFClassifier,
     RandomForestRegressor as MojoRFRegressor,
 )
