@@ -153,6 +153,67 @@ def test_kwargs_version_and_beta():
     assert "Mojolearn is beta" in text and "alpha" not in text
 
 
+def test_container_forms_and_rank4_shape():
+    # lane forms-b (plan.container_of): a fixed tuple of mixed types a Tuple, its rows a List of Tuples, one item type a
+    # List of it, a dict its keys accessor beside its own, a CSR record a CSRRecord; a rank-4 attribute's full shape
+    attrs = [{"name": "fit_loop_", "dtype": "F64", "rank": 1, "shape": "[2]", "doc": "Loop.", "container": "tuple",
+              "item_types": ["int", "float"]},
+             {"name": "runs_", "dtype": "F64", "rank": 2, "shape": "[r,4]", "doc": "Runs.", "container": "tuple",
+              "item_types": ["int", "int", "int", "float"], "container_rows": True},
+             {"name": "kernel_size", "dtype": "I64", "rank": 1, "shape": "[2]", "doc": "K.", "container": "tuple",
+              "item_types": ["int"]},
+             {"name": "fitters_", "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "F.", "list": True,
+              "state": True, "container": "dict", "item_types": ["int"], "keys_from": "causes_"},
+             {"name": "graph_", "dtype": "F32", "rank": 1, "shape": "[k]", "doc": "G.", "list": True,
+              "container": "csr", "csr_shape": ["rows", "n_features_in_"]},
+             {"name": "weight_", "dtype": "F32", "rank": 4, "shape": "[o,i,h,w]", "doc": "W."}]
+    text = render(manifest([estimator(attributes=attrs)]))[OUT]
+    assert "def fit_loop_(self) raises -> Tuple[Int, Float64]:" in text
+    assert "        return (Int(v[0]), v[1])" in text
+    assert "def runs_(self) raises -> List[Tuple[Int, Int, Int, Float64]]:" in text
+    assert "out.append((Int(v[4 * r + 0]), Int(v[4 * r + 1]), Int(v[4 * r + 2]), v[4 * r + 3]))" in text
+    assert "def kernel_size(self) raises -> List[Int]:" in text
+    assert 'return self.member.attribute_ints(String("kernel_size"))' in text
+    assert "def fitters_(self, item: Int) raises -> Member:" in text
+    assert "def fitters__keys(self) raises -> List[Int]:" in text
+    assert 'return self.member.attribute_ints(String("causes_"))' in text
+    assert "def graph_(self) raises -> CSRRecord:" in text
+    assert 'var shape: List[String] = ["rows", "n_features_in_"]' in text
+    assert "def weight__shape(self) raises -> List[Int]:" in text
+    assert "lend_f32, CSRRecord," in text and "from std.memory import ArcPointer" in text
+
+
+def test_nn_block_state_lends_float32_and_named_value_is_a_value():
+    # lane forms-b (PW-4): an NN_BLOCK construction's arrays move into pins the Member keeps; (named_value) a Value
+    params = [{"name": "h", "value": "array", "default": None, "required": True, "keyword_only": True, "doc": "H."},
+              {"name": "affine_a", "value": "array|None", "default": None, "keyword_only": True, "doc": "A."}]
+    text = render(manifest([estimator(name="S", family="NN_BLOCK", params=params)]))[OUT]
+    assert "var h: List[Float32], h_cols: Int" in text
+    assert "values.append(lend_f32(pins, h^, h_cols))" in text
+    assert "var affine_a: Optional[List[Float32]] = None, affine_a_cols: Int = 0" in text
+    assert "values.append(lend_f32(pins, affine_a.take(), affine_a_cols))" in text
+    assert "var pins = List[ArcPointer[List[Float32]]]()" in text and "self.member.pins = pins^" in text
+    nv = [{"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "doc": "C.",
+           "named_value": True}]
+    text = render(manifest([estimator(name="M", params=nv)]))[OUT]
+    assert "classes: Optional[Value] = None" in text and "values.append(classes.value().named())" in text
+
+
+def test_function_split_and_parts_lines():
+    f = {"name": "bin_edges", "module": "prep", "path": "prep.bin_edges", "doc": "E.", "c_pending": None,
+         "arrays": [{"name": "x", "rank": 2, "dtypes": ["F64"]},
+                    {"name": "atom_ptr", "rank": 1, "dtypes": ["I32"], "part_of": "molecules"}],
+         "params": [],
+         "outputs": [{"name": "edges", "kind": "array", "split_by": "n_bins", "split_minus": -1},
+                     {"name": "n_bins", "kind": "array"},
+                     {"name": "shape", "kind": "array", "container": "tuple", "item_types": ["int"]}]}
+    text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
+    assert 'comptime FN_PREP_BIN_EDGES_EDGES_SPLIT_BY = "n_bins"' in text
+    assert "comptime FN_PREP_BIN_EDGES_EDGES_SPLIT_MINUS = -1" in text
+    assert 'FunctionOutputs.ints("shape")' in text
+    assert "prep.bin_edges's molecules may be given as its record's parts, each an array by its name: atom_ptr." in text
+
+
 def test_function_cases_texts_text_arrays_and_a_left_rank():
     f = {"name": "f", "module": "m", "path": "m.f", "doc": "F.", "c_pending": None,
          "arrays": [{"name": "a", "rank": 1, "dtypes": ["TEXT"]}], "outputs": [], "params": []}
