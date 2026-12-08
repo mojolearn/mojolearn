@@ -1,7 +1,7 @@
 diff --git a/survival/cox_tv_diag.mojo b/survival/cox_tv_diag.mojo
 --- a/survival/cox_tv_diag.mojo
 +++ b/survival/cox_tv_diag.mojo
-@@ -109,7 +109,7 @@
+@@ -211,7 +211,7 @@
              if r < r1 and wlt(start[r], tu):
                  var st = Int(strata[r]) if has_strata else 0
                  var prev = base_h[(u - 1) * k + st] if u > 0 else W_ZERO

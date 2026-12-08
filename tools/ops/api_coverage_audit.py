@@ -49,7 +49,8 @@ route_gpu), `value`: for cpu / gpu the one sentence why the entry runs on the ot
 the column but its route row names one entry for every column) why that one entry is right on both by design (file
 work, a text parse, a state's own routes); a row for an entry whose route the audit finds is stale and reported. For
 route_gpu `file:line` of the column guard that chooses the entry's GPU column where it sits deeper than the rows file
-and its first imports (checked to be a guard line). For verify the sentence why it has no lane (only for an entry
+and its first imports (checked to be a guard line: a column guard, or a guard on the module's own comptime alias of
+the column, `is_column_guard`). For verify the sentence why it has no lane (only for an entry
 whose generator reason is a gap); for fault the patch path of an arm registered in a .checks file that exercises the
 entry. `entry` is a row's entry name, a class name for every method and named constructor of the class,
 `family:<FAMILY>` for every estimator of a member family, or `table:<entry table>` for every function of a table.
@@ -109,6 +110,23 @@ INFRA_MODULES = re.compile(r"^core\.(device_route|entry_table|member_abi|member_
                            r"member_route_rows|device_work_lock|native_descriptor_abi|native_descriptor_fixed_call|"
                            r"function_call|member_route_resolve|function_route)$")
 GUARD_RE = re.compile(r"^\s*comptime if (not )?(MEMBER_ROUTE_COLUMN_HOST\b|.*COLUMN_CPU|.*TARGET_COLUMN)")
+# A guard on a module's own column alias (lane gpu-gaps, 2026-12-08): `comptime if [not] NAME [and ...]:` where the
+# module defines `comptime NAME = <an expression naming the column>` (xtrees/glue_runs.mojo
+# `XTREES_DEVICE_OPS = TARGET_COLUMN != COLUMN_CPU`). Accepted for a declared route_gpu line only.
+GUARD_ALIAS_RE = re.compile(r"^\s*comptime if (not )?(\w+)\b")
+COLUMN_WORDS_RE = re.compile(r"MEMBER_ROUTE_COLUMN_HOST\b|COLUMN_CPU|TARGET_COLUMN")
+
+
+def is_column_guard(info, line):
+    """Whether `line` of the module `info` (ModuleIndex.load) chooses the column: a GUARD_RE line, or a guard on
+    one of the module's comptime names whose expression names the column."""
+    if GUARD_RE.match(line):
+        return True
+    m = GUARD_ALIAS_RE.match(line)
+    if not m:
+        return False
+    expr = info["comptime"].get(m.group(2))
+    return bool(expr and COLUMN_WORDS_RE.search(expr))
 DEF_RE = re.compile(r"^def (\w+)\(")
 SERVES_RE = re.compile(r"^def (\w+_serves)\(")
 COMPTIME_RE = re.compile(r"^comptime (\w+)\s*(?::\s*[\w\[\], ]+)?\s*=\s*(.+?)\s*(?:#.*)?$")
@@ -730,8 +748,9 @@ def build_context(root):
             continue
         for v in values:
             rel, _, line = v.rpartition(":")
-            lines = index.load(rel)["lines"] if rel and (root / rel).is_file() else []
-            if line.isdigit() and 1 <= int(line) <= len(lines) and GUARD_RE.match(lines[int(line) - 1]):
+            info = index.load(rel) if rel and (root / rel).is_file() else None
+            lines = info["lines"] if info else []
+            if line.isdigit() and 1 <= int(line) <= len(lines) and is_column_guard(info, lines[int(line) - 1]):
                 route_gpu_ok.add(v)
             else:
                 route_problems.append("%s: declared route_gpu %s is no column guard line" % (entry, v))

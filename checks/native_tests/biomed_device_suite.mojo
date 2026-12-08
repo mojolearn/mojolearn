@@ -15,6 +15,9 @@ from survival.cox_tv_device import cox_tv_concordance_device, tv_path_device
 from survival.cox_tv_diag import tv_path_bounds, tv_path_host
 from survival.cox_path import CoxPathSpec, cox_path_host
 from survival.cox_path_device import cox_path_device
+from survival.cox_tv_entry import survival_tv_schoenfeld, survival_tv_ph_test, tv_ties, survival_tv_timeline
+from survival.cox_tv_diag_device import cox_tv_diag_device
+from survival.cox_tv_long_device import covariate_timeline_device
 from combat.combat_work import CombatSpec
 from combat.combat import combat_fit, combat_transform
 from ecg.qrs import pt_design, pt_detect_host, correct_peaks_host, compare_host
@@ -210,8 +213,157 @@ def check_path_columns() raises:
                     and hp.n_nonzero[i] == dp.n_nonzero[i], "path alpha " + String(i) + " differs between the columns")
 
 
+def _ip(values: List[Int]) -> MutPointer[Int, MutUntrackedOrigin]:
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def check_diag_columns() raises:
+    """Lane gpu-gaps: the Schoenfeld residuals and every transform of the proportional-hazards test on the device
+    (survival/cox_tv_diag_device.mojo) equal the host column's entry (survival/cox_tv_entry.mojo), word for word, on
+    two strata with late entries and tied event times."""
+    var n = 8
+    var p = 2
+    var x: List[Float64] = [2.0, 0.5, 1.0, -1.0, 0.0, 0.25, 3.0, 1.5, 1.0, 0.0, 2.0, -0.5, 0.5, 1.0, 1.5, 0.75]
+    var start: List[Float64] = [0.0, 0.0, 0.0, 2.0, 1.0, 0.0, 3.0, 0.0]
+    var stop: List[Float64] = [5.0, 8.0, 3.0, 8.0, 6.0, 6.0, 7.0, 4.0]
+    var event: List[Float64] = [1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0]
+    var labels: List[Float64] = [1.0, 1.0, 2.0, 2.0, 1.0, 2.0, 1.0, 2.0]
+    var params: List[Float64] = [0.3, -0.2]
+    var variance: List[Float64] = [0.5, 0.1, 0.1, 0.4]
+    var mean: List[Float64] = [1.0, 0.5]
+    var std: List[Float64] = [1.0, 0.8]
+    var se: List[Float64] = [0.7, 0.6]
+    var hres = List[Float64](length=n * p, fill=0.0)
+    var hsc = List[Float64](length=n * p, fill=0.0)
+    var hrows = List[Float64](length=n, fill=0.0)
+    var htimes = List[Float64](length=n, fill=0.0)
+    var dres = List[Float64](length=n * p, fill=0.0)
+    var dsc = List[Float64](length=n * p, fill=0.0)
+    var drows = List[Float64](length=n, fill=0.0)
+    var dtimes = List[Float64](length=n, fill=0.0)
+    var a = List[Int](length=14, fill=0)
+    a[0] = Int(x.unsafe_ptr())
+    a[1] = Int(start.unsafe_ptr())
+    a[2] = Int(stop.unsafe_ptr())
+    a[3] = Int(event.unsafe_ptr())
+    a[5] = Int(labels.unsafe_ptr())
+    a[6] = Int(params.unsafe_ptr())
+    a[7] = Int(variance.unsafe_ptr())
+    a[8] = Int(mean.unsafe_ptr())
+    a[9] = Int(std.unsafe_ptr())
+    a[10] = Int(hres.unsafe_ptr())
+    a[11] = Int(hsc.unsafe_ptr())
+    a[12] = Int(hrows.unsafe_ptr())
+    a[13] = Int(htimes.unsafe_ptr())
+    var q = List[Int](length=12, fill=0)
+    q[0] = n
+    q[1] = p
+    var he = survival_tv_schoenfeld(_ip(a), _ip(q))
+    var de = cox_tv_diag_device(a[0], a[1], a[2], a[3], 0, a[5], a[6], a[7], a[8], a[9], n, p, tv_ties(0), False, 0, 0,
+                                Int(drows.unsafe_ptr()), Int(dtimes.unsafe_ptr()), Int(dres.unsafe_ptr()),
+                                Int(dsc.unsafe_ptr()), 0, 0)
+    require(he == de and he > 1, "the Schoenfeld event counts differ between the columns")
+    for i in range(he * p):  # small-loop(the residuals' words)
+        require(hres[i] == dres[i] and hsc[i] == dsc[i], "Schoenfeld residual word " + String(i) + " differs")
+    for i in range(he):  # small-loop(the event rows)
+        require(hrows[i] == drows[i] and htimes[i] == dtimes[i], "Schoenfeld event row " + String(i) + " differs")
+    var hstat = List[Float64](length=p, fill=0.0)
+    var hpv = List[Float64](length=p, fill=0.0)
+    var dstat = List[Float64](length=p, fill=0.0)
+    var dpv = List[Float64](length=p, fill=0.0)
+    a[10] = Int(se.unsafe_ptr())
+    a[11] = Int(hstat.unsafe_ptr())
+    a[12] = Int(hpv.unsafe_ptr())
+    for transform in range(4):  # small-loop(identity, log, rank, km)
+        q[3] = transform
+        survival_tv_ph_test(_ip(a), _ip(q))
+        _ = cox_tv_diag_device(a[0], a[1], a[2], a[3], 0, a[5], a[6], a[7], a[8], a[9], n, p, tv_ties(0), True,
+                               transform, Int(se.unsafe_ptr()), 0, 0, 0, 0, Int(dstat.unsafe_ptr()),
+                               Int(dpv.unsafe_ptr()))
+        for j in range(p):  # small-loop(covariates)
+            require(hstat[j] == dstat[j] and hpv[j] == dpv[j], "PH test transform " + String(transform)
+                    + " covariate " + String(j) + " differs between the columns")
+    _ = len(x)
+    _ = len(start)
+    _ = len(stop)
+    _ = len(event)
+    _ = len(labels)
+    _ = len(params)
+    _ = len(variance)
+    _ = len(mean)
+    _ = len(std)
+    _ = len(se)
+    _ = len(a)
+    _ = len(q)
+
+
+def check_timeline_columns() raises:
+    """Lane gpu-gaps: add_covariate_to_timeline on the device (survival/cox_tv_long_device.mojo) equals the host
+    column's entry word for word, with and without cumulative sums (a redundant change, a change before entry, a
+    late base row)."""
+    var n = 3
+    var c = 4
+    var m = 5
+    var qv = 1
+    var cap = 20
+    var base: List[Float64] = [1.0, 0.0, 10.0, 1.0, 2.0, 0.0, 5.0, 0.0, 2.0, 5.0, 8.0, 1.0]
+    var cv_id: List[Float64] = [1.0, 1.0, 2.0, 2.0, 1.0]
+    var cv_time: List[Float64] = [2.0, 6.0, 3.0, 7.0, 0.0]
+    var cv_val: List[Float64] = [1.0, 2.0, 0.5, 0.5, 4.0]
+    var hb = List[Float64](length=cap * c, fill=0.0)
+    var hc = List[Float64](length=cap * qv, fill=0.0)
+    var he = List[Float64](length=cap, fill=0.0)
+    var db = List[Float64](length=cap * c, fill=0.0)
+    var dc = List[Float64](length=cap * qv, fill=0.0)
+    var de = List[Float64](length=cap, fill=0.0)
+    var a = List[Int](length=14, fill=0)
+    a[0] = Int(base.unsafe_ptr())
+    a[1] = Int(cv_id.unsafe_ptr())
+    a[2] = Int(cv_time.unsafe_ptr())
+    a[3] = Int(cv_val.unsafe_ptr())
+    a[4] = Int(hb.unsafe_ptr())
+    a[5] = Int(hc.unsafe_ptr())
+    a[6] = Int(he.unsafe_ptr())
+    var q = List[Int](length=12, fill=0)
+    q[0] = n
+    q[1] = c
+    q[2] = m
+    q[3] = qv
+    q[4] = 0
+    q[5] = 1
+    q[6] = 2
+    q[7] = 3
+    q[9] = 1
+    q[10] = 1
+    q[11] = cap
+    var f = List[Float64](length=1, fill=0.0)
+    for cumulative in range(2):  # small-loop(plain, then cumulative sums)
+        q[8] = cumulative
+        var hrows = survival_tv_timeline(_ip(a), _ip(q), _p(f))
+        var drows = covariate_timeline_device(a[0], n, c, 0, 1, 2, 3, a[1], a[2], a[3], m, qv, cumulative != 0, 0.0,
+                                              cap, Int(db.unsafe_ptr()), Int(dc.unsafe_ptr()), Int(de.unsafe_ptr()))
+        require(hrows == drows and hrows > n, "the timeline interval counts differ between the columns")
+        for i in range(hrows * c):  # small-loop(the base block's words)
+            require(hb[i] == db[i], "timeline base word " + String(i) + " differs (cumulative "
+                    + String(cumulative) + ")")
+        for i in range(hrows * qv):  # small-loop(the covariate block's words; NaN before a first change)
+            require(hc[i] == dc[i] or (hc[i] != hc[i] and dc[i] != dc[i]), "timeline covariate word " + String(i)
+                    + " differs (cumulative " + String(cumulative) + ")")
+        for i in range(hrows):  # small-loop(the interval numbers)
+            require(he[i] == de[i], "timeline interval number " + String(i) + " differs")
+    _ = len(base)
+    _ = len(cv_id)
+    _ = len(cv_time)
+    _ = len(cv_val)
+    _ = len(a)
+    _ = len(q)
+    _ = len(f)
+
+
 def run_checks() raises:
     check_ecg_columns()
     check_combat_columns()
     check_survival_columns()
     check_path_columns()
+    check_diag_columns()
+    check_timeline_columns()

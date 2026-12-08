@@ -50,16 +50,16 @@ checks/native_tests/biomed_check.mojo	survival/sabotage/tv_concordance_half.patc
 # faults-survival-tv-concordance-sum-gpu: survival/cox_tv_device.mojo:71 k_tv_sum adds one pair per row (device only); concordance_index_time_varying, CoxTimeVaryingFitter.concordance_index_
 # C smoke: the GPU library's run of concordance_index_time_varying catches it
 checks/native_tests/biomed_device.mojo	survival/sabotage/tv_concordance_sum_gpu.patch
-# faults-survival-tv-path-increment: survival/cox_tv_diag.mojo:112 tv_path_body subtracts the previous cumulative hazard twice (both columns); survival_along_path
+# faults-survival-tv-path-increment: survival/cox_tv_diag.mojo:214 tv_path_body subtracts the previous cumulative hazard twice (both columns); survival_along_path
 # C smoke: none
 checks/native_tests/biomed_check.mojo	survival/sabotage/tv_path_increment.patch
 # faults-survival-tv-path-last-gpu: survival/cox_tv_device.mojo:109 tv_path_device launches with nb - 1 (device only); survival_along_path
 # C smoke: none
 checks/native_tests/biomed_device.mojo	survival/sabotage/tv_path_last_gpu.patch
-# faults-survival-tv-timeline-stop: survival/cox_tv_long.mojo:355 _subject_fill closes an interval at t + 1 (both columns); add_covariate_to_timeline
+# faults-survival-tv-timeline-stop: survival/cox_tv_long.mojo:399 timeline_subject_fill closes an interval at t + 1 (both columns); add_covariate_to_timeline
 # C smoke: none (function_conformance.json:4695 is a refusal)
 checks/native_tests/oracle_biomed.mojo	survival/sabotage/tv_timeline_stop.patch
-# faults-survival-tv-long-stop: survival/cox_tv_long.mojo:59 to_long_format_columns stop = 2 x duration (both columns); to_long_format
+# faults-survival-tv-long-stop: survival/cox_tv_long.mojo:65 to_long_format_columns stop = 2 x duration (both columns); to_long_format
 # C smoke: function_conformance_biomed.json survival.to_long_format (stop [5, 2.5, 9], tolerance 0) catches it
 # NO NATIVE DRIVER: no native Mojo check calls to_long_format_columns; only the C function conformance case reaches it
 # faults-survival-cox-path-threshold: survival/cox_path.mojo:116 coxnet_soft_threshold subtracts t twice (both columns); cox_elastic_net_path
@@ -68,6 +68,12 @@ checks/native_tests/oracle_biomed.mojo	survival/sabotage/cox_path_threshold.patc
 # faults-survival-cox-path-scale-gpu: survival/cox_path_device.mojo:81 normalize divisor std sqrt(n) (device only); cox_elastic_net_path
 # C smoke: none
 checks/native_tests/biomed_device.mojo	survival/sabotage/cox_path_scale_gpu.patch
+# faults-survival-tv-schoenfeld-events-gpu: survival/cox_tv_diag_device.mojo:249 k_sch_resid scales by n_events + 1 (device only); schoenfeld_residuals, proportional_hazard_test (lane gpu-gaps, 2026-12-08)
+# C smoke: the GPU library's run of survival.schoenfeld_residuals catches it (the scaled residuals)
+checks/native_tests/biomed_device.mojo	survival/sabotage/tv_schoenfeld_events_gpu.patch	# column: gpu
+# faults-survival-tv-timeline-delay-gpu: survival/cox_tv_long_device.mojo:158 k_tl_clean delays every change by delay + 1 (device only); add_covariate_to_timeline (lane gpu-gaps, 2026-12-08)
+# C smoke: the GPU library's run of survival.add_covariate_to_timeline catches it (the split times)
+checks/native_tests/biomed_device.mojo	survival/sabotage/tv_timeline_delay_gpu.patch	# column: gpu
 
 # ---- g2-finance (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g2-finance.md)
 # faults-covariance-lw-delta: covariance/body.mojo:64 lw_lambda delta's 2 mu tr -> 3 mu tr; LedoitWolf, ledoit_wolf, ledoit_wolf_shrinkage (both columns, shared body)
@@ -451,7 +457,7 @@ checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/sabotage/f6b2_sparse
 checks/native_tests/linalg_decomp_device_gpu.mojo	x_decomp/sabotage/f6b2_sparse_lasso_alpha_gpu.patch
 
 # ---- r2-held (round 2, 2026-12-07: checks changed so these arms are caught; report faults-parts/r2-held.md)
-# faults-survival-tv-long-stop: survival/cox_tv_long.mojo:59 to_long_format_columns stop = 2 x duration (both columns;
+# faults-survival-tv-long-stop: survival/cox_tv_long.mojo:65 to_long_format_columns stop = 2 x duration (both columns;
 # to_long_format). Caught by biomed_check_suite check_long_format (stops 5, 2.5, 9, 0.5 -> 10, 5, 18, 1); this
 # replaces the "NO NATIVE DRIVER" note of the g1 section above.
 # C smoke: function_conformance_biomed.json survival.to_long_format (stop [5, 2.5, 9], tolerance 0) also catches.

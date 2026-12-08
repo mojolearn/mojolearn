@@ -1,7 +1,7 @@
 diff --git a/survival/cox_tv_long.mojo b/survival/cox_tv_long.mojo
 --- a/survival/cox_tv_long.mojo
 +++ b/survival/cox_tv_long.mojo
-@@ -56,7 +56,7 @@
+@@ -62,7 +62,7 @@
      def fill(unit: Int) {imm n, imm chunk, imm duration, imm start_dst, imm stop_dst}:
          for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
              start_dst[i] = 0.0

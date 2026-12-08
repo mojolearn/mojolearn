@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_diag_device.mojo b/survival/cox_tv_diag_device.mojo
+--- a/survival/cox_tv_diag_device.mojo
++++ b/survival/cox_tv_diag_device.mojo
+@@ -246,7 +246,7 @@
+             ctx.enqueue_function[k_sch_resid](
+                 Int32(n), Int32(p), picked.unsafe_ptr(), ordp, steps.group_of.unsafe_ptr(),
+                 steps.xs.unsafe_ptr(), steps.ts.unsafe_ptr(), abar.unsafe_ptr(), std_d.unsafe_ptr(),
+-                var_d.unsafe_ptr(), params_d.unsafe_ptr(), wint(e_count), orow.unsafe_ptr(), otime.unsafe_ptr(),
++                var_d.unsafe_ptr(), params_d.unsafe_ptr(), wint(e_count + 1), orow.unsafe_ptr(), otime.unsafe_ptr(),  # SABOTAGE faults-survival-tv-schoenfeld-events-gpu (lane gpu-gaps, 2026-12-08): the device scales the residuals by n_events + 1, the device column only (schoenfeld_residuals, proportional_hazard_test)
+                 ores.unsafe_ptr(), oscaled.unsafe_ptr(), Int32(e_count),
+                 grid_dim=(_grid(e_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+             )
