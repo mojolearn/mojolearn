@@ -107,6 +107,7 @@ from core.verify_scratch import verify_scratch_write, verify_scratch_remove, ver
 from core.archive_member_entry import archive_model_save
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
+from core.shared_slot import SharedSlot
 # interface version 13 (lane wire-core; contract A6): fitted makes, function lanes' makes, the multi-call form, the
 # TEXT and SEQUENCE fixtures, state outputs
 from core.verify_types import VerifyCall, VERIFY_FILL_RAMP, VERIFY_FILL_NN3_RAMP, VERIFY_ON_LANE
@@ -179,21 +180,36 @@ def verify_lane_kind(which: Int) raises -> Int:
     return VERIFY_KIND_ESTIMATOR if which < VERIFY_ESTIMATOR_LANES else VERIFY_KIND_FUNCTION
 
 
+struct _VerifyNames(Defaultable, Movable):
+    """The lane names table split ONCE per process (lane design-choices, decision 10; audit-verify: `verify_lane_name`
+    split the whole table at every call, and every adapter's verify asks it once per lane through
+    mojolearn_verify_name: O(lanes^2) small strings per listing). Built from the static table alone, so two threads
+    that race to build it build the same list (the slot keeps one)."""
+    var names: List[String]
+
+    def __init__(out self):
+        self.names = _lines(VERIFY_LANE_NAMES)
+
+
+comptime _NAMES_SLOT = SharedSlot[_VerifyNames, "MojolearnVerifyLaneNamesV1", 1]
+
+
 def verify_lane_name(which: Int) raises -> String:
-    """Lane `which`'s name: the estimator's class name or the function's path."""
+    """Lane `which`'s name: the estimator's class name or the function's path. THE ONE ACCESSOR every adapter's verify
+    reads (mojolearn_verify_name): one index into the names split once per process (`_VerifyNames`)."""
     _ = verify_lane_kind(which)  # the range check, in its words
-    var names = _lines(VERIFY_LANE_NAMES)
-    if which >= len(names):
-        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(names)) + " lanes of "
+    var held = _NAMES_SLOT.get_or_create_ptr()
+    if which >= len(held[].names):
+        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(held[].names)) + " lanes of "
             + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
-    return names[which].copy()
+    return held[].names[which].copy()
 
 
 def verify_lane_names() raises -> List[String]:
     """Every lane's name, in lane order: the table split ONCE (audit-move-b: a loop over a run's lanes that called
     `verify_lane_name` per lane split the whole table per lane, N x N strings per document). Index it with a lane
-    number checked by `verify_lane_kind`."""
-    var names = _lines(VERIFY_LANE_NAMES)
+    number checked by `verify_lane_kind`. A copy of the process's one split (`_VerifyNames`), once per run."""
+    var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     if len(names) < VERIFY_LANE_COUNT:
         raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(names)) + " lanes of "
             + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
@@ -202,7 +218,8 @@ def verify_lane_names() raises -> List[String]:
 
 def verify_lane_find(name: String) raises -> Int:
     """The lane named `name`, refused in words when there is none."""
-    var names = _lines(VERIFY_LANE_NAMES)
+    var held = _NAMES_SLOT.get_or_create_ptr()
+    ref names = held[].names
     for k in range(len(names)):  # small-loop(the lanes' names, once per lookup)
         if names[k] == name:
             return k
