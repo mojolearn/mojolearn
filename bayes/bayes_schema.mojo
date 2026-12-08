@@ -307,6 +307,9 @@ def bayes_param_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
 #: door's `_site_name` (bindings/bayes_mcmc_door.mojo:72-87) and a UserModel's default names
 #: (bindings/bayes_usermodel_door.mojo:30-36)
 comptime BAYES_SITE_COUNT = 12
+#: summary's var_names mask bit: names that are no site name follow the mask (a UserModel's param_names, resolved by
+#: the state; lane leftovers-b). Bit BAYES_SITE_COUNT alone is an empty var_names
+comptime BAYES_SUMMARY_USER_NAMES = 1 << (BAYES_SITE_COUNT + 1)
 
 
 def bayes_site_name(block: Int) -> String:
@@ -418,6 +421,12 @@ def bayes_var_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     ref p = e.params[at]
     ref value = finals[at]
     var mask = 0
+    # lane leftovers-b (wiring-rows doubt G12 W7): a name that is no site name may be a UserModel's param_names name,
+    # which only the state knows: such names go after the mask as [count, byte count, the names NUL-ended] with the
+    # BAYES_SUMMARY_USER_NAMES bit, and bayes/bayes_member.mojo `_summary` maps each to its site (or refuses it in
+    # the same words). Once per call, over the few names given
+    var pending = List[UInt8]()
+    var pending_count = 0
     if value.kind != SCHEMA_VALUE_NONE:
         var names = _names_of(value)
         for i in range(len(names)):  # small-loop(the names given, once per call)
@@ -425,12 +434,30 @@ def bayes_var_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
             for b in range(BAYES_SITE_COUNT):  # small-loop(the twelve site names)
                 if bayes_site_name(b) == names[i]:
                     found = b
-            if found < 0 or (value.kind != SCHEMA_VALUE_TEXT and value.kind != SCHEMA_VALUE_DICT):
+            if value.kind != SCHEMA_VALUE_TEXT and value.kind != SCHEMA_VALUE_DICT:
                 if schema_hook_refuse(validate, "ValueError: mojolearn.bayes.summary: var_names names " + names[i]
                                       + ", which is not in the data"):
                     return
                 continue
+            if found < 0:
+                var span = names[i].as_bytes()
+                for b in range(len(span)):  # small-loop(the bytes of one name)
+                    pending.append(span[b])
+                pending.append(UInt8(0))
+                pending_count += 1
+                continue
             mask |= 1 << found
         if mask == 0 and len(names) == 0:
             mask = 1 << BAYES_SITE_COUNT  # an empty list: no site (Python's summary of no keys is {})
+    if pending_count > 0:
+        mask |= BAYES_SUMMARY_USER_NAMES
+        schema_word_put(words, p.index + 1, Float64(pending_count))
+        schema_word_put(words, p.index + 2, Float64(len(pending)))
+        var start = p.index + 3
+        if len(words) < start + member_words_byte_slots(len(pending)):
+            words.resize(start + member_words_byte_slots(len(pending)), 0.0)
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()) + 8 * start),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(pending.unsafe_ptr())),
+                      count=len(pending))
+        _ = len(pending)  # read through its address above
     schema_word_put(words, p.index, Float64(mask))
