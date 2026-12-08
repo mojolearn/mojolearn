@@ -28,7 +28,11 @@ THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, modu
     Coordinator on 127.0.0.1 (each worker the lane's own calls with a `join` before its fit and a `leave` after it,
     owning a contiguous block of the logical shards; the Coordinator and the workers are host tasks of this process,
     the loopback form of the core verify's peer lane, over the same sockets and protocol a second process would use):
-    every worker's state() must be the one-process lane's. (audit-driver, 2026-12-08: the Coordinator's shards and
+    every worker's state() must be the one-process lane's. THE OS-PROCESS FORM (mgpu-procs, 2026-12-08; section of
+    that name; `multi_gpu_evidence_role`): the same cases with the Coordinator and every worker a separate OS process
+    started by the tool (one GPU per worker when the host has P GPUs, else sharing GPU 0), the one-process run and
+    the verdict in a last "compare" process: the claim on GPUs with real processes. The loopback form below stays for
+    the CPU column. (audit-driver, 2026-12-08: the Coordinator's shards and
     rounds are read from the lane; the part is SKIPPED in words on a GPU column, where two in-process workers' fits
     would wait on each other under the device-work lock, and REFUSED in words inside a host split, on a host with
     fewer than P + 1 cores, or with more workers than logical shards: `_processes_part`.)
@@ -51,7 +55,9 @@ lane here: captured programs, Sequential's layer calls, the optimizer's calls) r
 (core/core_verify.mojo `_parallel_outcome`), and each device-count variant uses every device it names (the GPUs are
 the unit, not the cores). The parts are independent units: the tool runs them side by side as processes on the CPU
 column, and a part that uses every GPU alone. The joined part runs its Coordinator and workers as `processes + 1`
-concurrent host tasks (each blocks on a socket: the host needs processes + 1 cores; the tool passes 2).
+concurrent host tasks (each blocks on a socket: the host needs processes + 1 cores; the tool passes 2). The OS-process
+form is processes + 1 concurrent OS processes, one per worker GPU (each role serial inside, by the rule above), then
+one compare process: it needs every GPU of the host and runs alone.
 
 CARE: an evidence tool, once per run; nothing here is on a product path. A one-device fit pays nothing for it (no
 product file reads anything of this file)."""
@@ -62,7 +68,9 @@ from core.core_verify import (
 )
 from core.verify_table import verify_lane
 from core.verify_types import VerifyLane, VerifyCall, VerifyArray
-from core.verify_profiles import profile_lanes, verify_program_profile, _install, _doc_text, _write_text
+from core.verify_profiles import (
+    profile_lanes, verify_program_profile, _install, _doc_text, _write_text, _read_text, _text_list,
+)
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
 )
@@ -72,6 +80,7 @@ from core.device_work_lock import device_work_entry  # audit-driver: the joined 
 from std.sys.info import num_logical_cores  # audit-driver: the joined part's P + 1 tasks
 from core.native_json_value import (
     JsonDoc, json_add_object, json_add_array, json_add_string, json_add_int, json_add_bool, json_put, json_push,
+    json_parse, json_member, json_string, json_number_int,
 )
 
 comptime MGPU_FORMAT = "mojolearn-multi-gpu-composed-evidence/1"
@@ -104,20 +113,21 @@ comptime _OPTIMIZER_HOST = "distributed.optimizer_host"
 # ---------------------------------------------------------------- THE DEVICE REWRITE
 
 
-def _device_value(count: Int) -> SchemaValue:
-    """The NUMBERS value [0, 1, .., count-1] (a `devices` list, as the generated table states [0])."""
+def _device_value(first: Int, count: Int) -> SchemaValue:
+    """The NUMBERS value [first, first + 1, .., first + count - 1] (a `devices` list, as the generated table states
+    [0]; mgpu-procs: `first` > 0 places an OS-process worker on its own GPU)."""
     var ids = List[Float64](capacity=count)
     for d in range(count):  # small-loop(the device ids: a few)
-        ids.append(Float64(d))
+        ids.append(Float64(first + d))
     return SchemaValue(ids^)
 
 
-def _set_devices(keys: List[String], mut values: List[SchemaValue], count: Int) -> Int:
-    """Every value named "devices" among `keys` / `values` set to [0 .. count-1]; the number set."""
+def _set_devices(keys: List[String], mut values: List[SchemaValue], first: Int, count: Int) -> Int:
+    """Every value named "devices" among `keys` / `values` set to [first .. first + count - 1]; the number set."""
     var n = 0
     for k in range(min(len(keys), len(values))):  # small-loop(one call's values: a handful)
         if keys[k] == "devices":
-            values[k] = _device_value(count)
+            values[k] = _device_value(first, count)
             n += 1
     return n
 
@@ -126,20 +136,21 @@ def _restores(method: String) -> Bool:
     return method == "load_distributed" or method == "load_partitioned"
 
 
-def _with_devices(mut lane: VerifyLane, before: Int, after: Int) -> Int:
-    """THE DEVICE REWRITE: the lane's `devices` values (construction, makes, fit keywords, calls) set to [0 .. before-1],
-    and from its first restoring call (load_distributed / load_partitioned) on to [0 .. after-1]. The number of values
-    set (0: the lane names no devices)."""
+def _with_devices(mut lane: VerifyLane, before: Int, after: Int, first: Int) -> Int:
+    """THE DEVICE REWRITE: the lane's `devices` values (construction, makes, fit keywords, calls) set to
+    [first .. first + before - 1], and from its first restoring call (load_distributed / load_partitioned) on to
+    [first .. first + after - 1]. The number of values set (0: the lane names no devices). `first` is 0 except for an
+    OS-process worker placed on GPU `first` (mgpu-procs)."""
     # the keys are copied first: one borrow of the lane's names and one mutable borrow of its values never overlap
-    var n = _set_devices(lane.keys.copy(), lane.values, before)
-    n += _set_devices(lane.fit_keys.copy(), lane.fit_values, before)
+    var n = _set_devices(lane.keys.copy(), lane.values, first, before)
+    n += _set_devices(lane.fit_keys.copy(), lane.fit_values, first, before)
     for m in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
-        n += _set_devices(lane.makes[m].keys.copy(), lane.makes[m].values, before)
+        n += _set_devices(lane.makes[m].keys.copy(), lane.makes[m].values, first, before)
     var count = before
     for c in range(len(lane.calls)):  # small-loop(the lane's calls: a dozen)
         if _restores(lane.calls[c].method):
             count = after
-        n += _set_devices(lane.calls[c].keys.copy(), lane.calls[c].values, count)
+        n += _set_devices(lane.calls[c].keys.copy(), lane.calls[c].values, first, count)
     return n
 
 
@@ -208,7 +219,7 @@ def _variant(which: Int, before: Int, after: Int) -> _Run:
     (never tampered)."""
     try:
         var lane = verify_lane(which)
-        _ = _with_devices(lane, before, after)
+        _ = _with_devices(lane, before, after, 0)
         return _Run(_lane_digest(lane, False, 0), String(""))
     except error:
         return _Run(String(""), String(error))
@@ -417,9 +428,87 @@ def _owned_shards(worker: Int, workers: Int, logical: Int) -> List[Int]:
 def _processes_part(mut doc: JsonDoc, cases: Int, processes: Int) raises -> Bool:
     """Part 2 (module note): the joined lanes, one case each (genfix6: the one-output replay lane and the two-output
     program lane); True when no case failed. Both cases run; a failing first one does not hide the second."""
-    var first = _processes_case(doc, cases, processes, String(_JOINED_LANE))
-    var second = _processes_case(doc, cases, processes, String(_JOINED_TWO_OUTPUT_LANE))
-    return first and second
+    var names = _joined_lanes()
+    var ok = True
+    for w in range(len(names)):  # small-loop(the joined lanes: two)
+        ok = _processes_case(doc, cases, processes, names[w]) and ok
+    return ok
+
+
+def _joined_lanes() -> List[String]:
+    """The joined lanes, in the order of the OS-process form's `case=` index (mgpu-procs)."""
+    var names: List[String] = [String(_JOINED_LANE), String(_JOINED_TWO_OUTPUT_LANE)]
+    return names^
+
+
+def _joined_coordinator(port: Int, workers: Int, shards: Int, rounds: Int) raises -> Int:
+    """A Coordinator for `workers` joined workers on 127.0.0.1:`port` (0: any free port), made by the core verify's own
+    construction path; its handle. One implementation for the loopback form and the OS-process form."""
+    var keys: List[String] = [String("port"), String("workers"), String("logical_shards"), String("steps"),
+                              String("host"), String("timeout"), String("accept_timeout")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(port), Int64(port), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(workers), Int64(workers), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(shards), Int64(shards), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(rounds), Int64(rounds), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(_JOINED_HOST)))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
+    return _made(String("Coordinator"), keys, values)
+
+
+def _coordinator_run(coordinator: Int) raises:
+    """The Coordinator's `run` (it listens, admits the group, folds every round), never tampered."""
+    var none = True
+    var done = _run_method(coordinator, String("run"), List[String](), List[SchemaValue](), List[VerifyArray](), none)
+    _free_held(done.made)
+
+
+def _worker_digest(k: Int, port: Int, worker: Int, workers: Int, shards: Int, device: Int) raises -> String:
+    """Worker `worker` of `workers`: lane `k` on device `device`, joined to the Coordinator on `port` owning its block of
+    the `shards` logical shards; its state() digest. One implementation for both forms."""
+    var lane = verify_lane(k)
+    _ = _with_devices(lane, 1, 1, device)
+    _joined(lane, port, _owned_shards(worker, workers, shards), worker)
+    return _lane_digest(lane, False, 0)
+
+
+def _joined_close(mut doc: JsonDoc, cases: Int, node: Int, alone: _Run, setup_error: String,
+                  digests: List[String], errors: List[String], devices: List[Int], coordinator_error: String) -> Bool:
+    """THE JOINED VERDICT (both forms, one implementation): every worker's digest must be the one-process digest
+    `alone`; MATCH, DIFFER or REFUSED (the one-process run, the setup, a worker or the Coordinator's run refused, in
+    that order of report). Writes the node's workers, verdict and why, pushes it; True when the case did not fail."""
+    var verdict = String("MATCH")
+    var why = String("")
+    if alone.error.byte_length() > 0:
+        verdict = String("REFUSED")
+        why = String("one process: ") + alone.error
+    elif setup_error.byte_length() > 0:
+        verdict = String("REFUSED")
+        why = setup_error.copy()
+    var workers = json_add_array(doc)
+    for t in range(len(digests)):  # small-loop(the workers)
+        var w = _run_node(doc, String("worker"), t, _Run(digests[t].copy(), errors[t].copy()))
+        json_put(doc, w, String("device"), json_add_int(doc, devices[t]))
+        json_push(doc, workers, w)
+        if verdict == "MATCH":
+            if errors[t].byte_length() > 0:
+                verdict = String("REFUSED")
+                why = String("worker ") + String(t) + ": " + errors[t]
+            elif digests[t] != alone.digest:
+                verdict = String("DIFFER")
+                why = String("worker ") + String(t) + " gave " + digests[t] + ", one process gave " + alone.digest
+    if coordinator_error.byte_length() > 0:
+        json_put(doc, node, String("coordinator_error"), json_add_string(doc, coordinator_error))
+        if verdict == "MATCH":
+            verdict = String("REFUSED")
+            why = String("Coordinator run: ") + coordinator_error
+    json_put(doc, node, String("workers"), workers)
+    json_put(doc, node, String("verdict"), json_add_string(doc, verdict))
+    if why.byte_length() > 0:
+        json_put(doc, node, String("why"), json_add_string(doc, why))
+    json_push(doc, cases, node)
+    return not _failing(verdict)
 
 
 def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: String) raises -> Bool:
@@ -450,7 +539,8 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
         skip = True
         gate = String("the joined workers run in one process here, and on a GPU column each worker's fit holds the ")
         gate += "device's work lock (core/device_work_lock.mojo) while it waits on the Coordinator's round: run this "
-        gate += "part on the CPU column (the same protocol and fold), or the workers as separate processes"
+        gate += "part on the CPU column (the same protocol and fold); the GPU column's case is the OS-process form "
+        gate += "(tools/ops/multi_gpu_evidence.py unit processes_os: one process per worker, each its own lock)"
     elif host_in_region():
         gate = String("called inside a host split, whose tasks run one after another (core/host_parallel.mojo "
                       + "NESTED REGIONS): the Coordinator's run would wait on workers that never start")
@@ -467,34 +557,20 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
         json_put(doc, node, String("why"), json_add_string(doc, gate))
         json_push(doc, cases, node)
         return skip
+    json_put(doc, node, String("form"), json_add_string(doc, String("one process, host tasks")))
     var alone = _variant(k, 1, 1)
     json_put(doc, node, String("one_process"), _run_node(doc, String("processes"), 1, alone))
-    var verdict = String("MATCH")
-    var why = String("")
-    if alone.error.byte_length() > 0:
-        verdict = String("REFUSED")
-        why = String("one process: ") + alone.error
     # the Coordinator (the core verify's own construction path), its run in task 0, the workers in tasks 1 .. P
-    var keys: List[String] = [String("port"), String("workers"), String("logical_shards"), String("steps"),
-                              String("host"), String("timeout"), String("accept_timeout")]
-    var values = List[SchemaValue]()
-    values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(processes), Int64(processes), String("")))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(joined_shards), Int64(joined_shards), String("")))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(joined_steps), Int64(joined_steps), String("")))
-    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(_JOINED_HOST)))
-    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
-    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, _JOINED_TIMEOUT, String("")))
     var coordinator = 0
+    var setup_error = String("")
     var digests = List[String](length=processes + 1, fill=String(""))
     var errors = List[String](length=processes + 1, fill=String(""))
-    if verdict == "MATCH":
+    if alone.error.byte_length() == 0:
         try:
-            coordinator = _made(String("Coordinator"), keys, values)
+            coordinator = _joined_coordinator(0, processes, joined_shards, joined_steps)
         except error:
-            verdict = String("REFUSED")
-            why = String("Coordinator: ") + String(error)
-    if verdict == "MATCH":
+            setup_error = String("Coordinator: ") + String(error)
+    if alone.error.byte_length() == 0 and setup_error.byte_length() == 0:
         var server = member_state_find(coordinator)[].state
         var stop = List[Int64](length=1, fill=Int64(0))
         var stop_at = Int(stop.unsafe_ptr())
@@ -507,10 +583,7 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
             var got = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=digests_at)
             if t == 0:
                 try:
-                    var none = True  # never tampered
-                    var done = _run_method(coordinator, String("run"), List[String](), List[SchemaValue](),
-                                           List[VerifyArray](), none)
-                    _free_held(done.made)
+                    _coordinator_run(coordinator)
                 except error:
                     said[0] = String(error)
                     Atomic.store[ordering=Ordering.RELEASE](
@@ -519,10 +592,7 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
             var port = -1
             try:
                 port = _peer_port(server, stop_at)
-                var lane = verify_lane(k)
-                _ = _with_devices(lane, 1, 1)
-                _joined(lane, port, _owned_shards(t - 1, processes, joined_shards), t - 1)
-                got[t] = _lane_digest(lane, False, 0)
+                got[t] = _worker_digest(k, port, t - 1, processes, joined_shards, 0)
             except error:
                 said[t] = String(error)
                 if port > 0:
@@ -533,27 +603,242 @@ def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: S
         _ = len(digests)  # written through digests_at
         _ = len(errors)  # written through errors_at
         _free_handle(coordinator)
-    var workers = json_add_array(doc)
+    var worker_digests = List[String](capacity=processes)
+    var worker_errors = List[String](capacity=processes)
+    var worker_devices = List[Int](length=processes, fill=0)
     for t in range(1, processes + 1):  # small-loop(the workers)
-        json_push(doc, workers, _run_node(doc, String("worker"), t - 1, _Run(digests[t].copy(), errors[t].copy())))
-        if verdict == "MATCH":
-            if errors[t].byte_length() > 0:
-                verdict = String("REFUSED")
-                why = String("worker ") + String(t - 1) + ": " + errors[t]
-            elif digests[t] != alone.digest:
-                verdict = String("DIFFER")
-                why = String("worker ") + String(t - 1) + " gave " + digests[t] + ", one process gave " + alone.digest
-    if errors[0].byte_length() > 0:
-        json_put(doc, node, String("coordinator_error"), json_add_string(doc, errors[0]))
-        if verdict == "MATCH":
-            verdict = String("REFUSED")
-            why = String("Coordinator run: ") + errors[0]
-    json_put(doc, node, String("workers"), workers)
-    json_put(doc, node, String("verdict"), json_add_string(doc, verdict))
-    if why.byte_length() > 0:
-        json_put(doc, node, String("why"), json_add_string(doc, why))
-    json_push(doc, cases, node)
-    return not _failing(verdict)
+        worker_digests.append(digests[t].copy())
+        worker_errors.append(errors[t].copy())
+    return _joined_close(doc, cases, node, alone, setup_error, worker_digests, worker_errors, worker_devices,
+                         errors[0])
+
+
+# ---------------------------------------------------------------- part 2, THE OS-PROCESS FORM (mgpu-procs)
+# The claim "P processes joined to a Coordinator give the bits of one process", shown with REAL processes: the tool
+# (tools/ops/multi_gpu_evidence.py) starts one OS process in the role "coordinator" and P in the role "worker" per
+# joined lane, each loading the library and calling the internal entry with a mode word; then one process in the role
+# "compare", which runs the one-process lane and makes the verdict. Every role's document is written beside the
+# record's unit document (`_role_path`), so the compare reads them by the same rule. Each worker is its own process,
+# so its fit holds only its own device-work lock: the form runs on a GPU column, where the loopback form is SKIPPED.
+# The tool only starts the processes, passes the port and the device of each worker, and reaps them.
+#
+# MODE WORDS (space-separated `key=value`, the first word the role):
+#   coordinator case=C port=N workers=P
+#   worker case=C port=N worker=I workers=P device=D
+#   compare workers=P placement=<word> (placement: the tool's words for where the workers ran, recorded)
+# case: the index into `_joined_lanes()`. The host is 127.0.0.1 (every process on one host). A role refused, or a
+# worker / Coordinator whose run failed, writes its document with the words and then raises (the entry answers 1), so
+# the tool stops and reaps every other process at once.
+
+comptime _ROLE_COORDINATOR = "coordinator"
+comptime _ROLE_WORKER = "worker"
+comptime _ROLE_COMPARE = "compare"
+
+
+def _role_path(base: String, which: Int, role: String) -> String:
+    """The document of one role of joined lane `which`, beside the unit document `base`."""
+    return base + ".joined" + String(which) + "." + role + ".json"
+
+
+def _mode_text(mode: String, key: String) -> String:
+    """The value of the `key=value` word of `mode`; "" when absent."""
+    var words = mode.split(" ")
+    var prefix = key + "="
+    for i in range(len(words)):  # small-loop(the mode's words: a few)
+        var word = String(words[i])
+        if word.startswith(prefix):
+            return word.replace(prefix, "")
+    return String("")
+
+
+def _mode_int(mode: String, key: String, low: Int, high: Int) raises -> Int:
+    """The integer `key=` of `mode`, refused in words when absent, not a number or outside low .. high."""
+    var text = _mode_text(mode, key)
+    var value = 0
+    try:
+        value = Int(atol(text))
+    except:
+        raise Error("ValueError: " + _WORDS + "the mode '" + mode + "' needs " + key + "=<integer>")
+    if value < low or value > high:
+        raise Error("ValueError: " + _WORDS + key + " is " + String(low) + " .. " + String(high) + ", got "
+                    + String(value))
+    return value
+
+
+def _role_doc(mut doc: JsonDoc, role: String, lane: String, workers: Int, shards: Int, rounds: Int) -> Int:
+    var root = json_add_object(doc)
+    json_put(doc, root, String("format"), json_add_string(doc, String(MGPU_FORMAT)))
+    json_put(doc, root, String("role"), json_add_string(doc, role))
+    json_put(doc, root, String("case"), json_add_string(doc, lane))
+    json_put(doc, root, String("workers"), json_add_int(doc, workers))
+    json_put(doc, root, String("logical_shards"), json_add_int(doc, shards))
+    json_put(doc, root, String("rounds"), json_add_int(doc, rounds))
+    return root
+
+
+def _coordinator_role(out_path: String, mode: String) raises:
+    """Role "coordinator": the joined lane's Coordinator on the port the tool chose, its run (it admits the P workers
+    and folds every round); its document says the port and the run's refusal, if any."""
+    var names = _joined_lanes()
+    var which = _mode_int(mode, String("case"), 0, len(names) - 1)
+    var port = _mode_int(mode, String("port"), 1, 65535)
+    var workers = _mode_int(mode, String("workers"), 2, MGPU_MAX_PROCESSES)
+    var words = _joined_words(verify_lane(verify_lane_find(names[which])))
+    var doc = JsonDoc()
+    var root = _role_doc(doc, String(_ROLE_COORDINATOR), names[which], workers, words[0], words[1])
+    json_put(doc, root, String("port"), json_add_int(doc, port))
+    var failure = String("")
+    if workers > words[0]:
+        failure = String("workers=") + String(workers) + " for " + String(words[0])
+        failure += " logical shards: every worker owns at least one shard"
+    else:
+        try:
+            var coordinator = _joined_coordinator(port, workers, words[0], words[1])
+            try:
+                _coordinator_run(coordinator)
+            except error:
+                failure = String(error)
+            _free_handle(coordinator)
+        except error:
+            failure = String("Coordinator: ") + String(error)
+    if failure.byte_length() > 0:
+        json_put(doc, root, String("error"), json_add_string(doc, failure))
+    _write_text(_role_path(out_path, which, String(_ROLE_COORDINATOR)), _doc_text(doc, root))
+    if failure.byte_length() > 0:
+        raise Error("RuntimeError: " + _WORDS + "coordinator: " + failure)
+
+
+def _worker_role(out_path: String, mode: String) raises:
+    """Role "worker": the joined lane on device `device`, joined to the Coordinator on 127.0.0.1:`port` owning worker
+    `worker`'s block of the logical shards; its document holds the state() digest."""
+    var names = _joined_lanes()
+    var which = _mode_int(mode, String("case"), 0, len(names) - 1)
+    var port = _mode_int(mode, String("port"), 1, 65535)
+    var workers = _mode_int(mode, String("workers"), 2, MGPU_MAX_PROCESSES)
+    var worker = _mode_int(mode, String("worker"), 0, workers - 1)
+    var device = _mode_int(mode, String("device"), 0, MGPU_MAX_DEVICES - 1)
+    var k = verify_lane_find(names[which])
+    var words = _joined_words(verify_lane(k))
+    var doc = JsonDoc()
+    var root = _role_doc(doc, String(_ROLE_WORKER), names[which], workers, words[0], words[1])
+    json_put(doc, root, String("worker"), json_add_int(doc, worker))
+    json_put(doc, root, String("device"), json_add_int(doc, device))
+    var failure = String("")
+    var digest = String("")
+    if workers > words[0]:
+        failure = String("workers=") + String(workers) + " for " + String(words[0])
+        failure += " logical shards: every worker owns at least one shard"
+    else:
+        try:
+            digest = _worker_digest(k, port, worker, workers, words[0], device)
+        except error:
+            failure = String(error)
+    json_put(doc, root, String("digest"), json_add_string(doc, digest))
+    if failure.byte_length() > 0:
+        json_put(doc, root, String("error"), json_add_string(doc, failure))
+    _write_text(_role_path(out_path, which, String(_ROLE_WORKER) + "-" + String(worker)), _doc_text(doc, root))
+    if failure.byte_length() > 0:
+        raise Error("RuntimeError: " + _WORDS + "worker " + String(worker) + ": " + failure)
+
+
+struct _RoleRead(Copyable, Movable):
+    """One role document as the compare reads it: its digest, its refusal ("" none) and its device (-1 none)."""
+    var digest: String
+    var error: String
+    var device: Int
+
+    def __init__(out self, var digest: String, var error: String, device: Int):
+        self.digest = digest^
+        self.error = error^
+        self.device = device
+
+
+def _read_role(path: String) -> _RoleRead:
+    """A role's document; a missing or unreadable one is a refusal in words (its process failed before writing it or
+    was stopped: its log)."""
+    try:
+        var doc = JsonDoc()
+        var root = json_parse(doc, _text_list(_read_text(path)))
+        var device = -1
+        var at = json_member(doc, root, String("device"))
+        if at >= 0:
+            device = json_number_int(doc, at)
+        return _RoleRead(json_string(doc, json_member(doc, root, String("digest"))),
+                         json_string(doc, json_member(doc, root, String("error"))), device)
+    except error:
+        return _RoleRead(String(""), String("no readable document ") + path + " (its process failed before writing "
+                         + "it or was stopped: its log): " + String(error), -1)
+
+
+def _compare_case(mut doc: JsonDoc, cases: Int, out_path: String, which: Int, lane: String, workers: Int) raises -> Bool:
+    """Role "compare", one joined lane: the one-process lane run here, every worker's and the Coordinator's documents
+    read, THE JOINED VERDICT (`_joined_close`)."""
+    var k = verify_lane_find(lane)
+    var words = _joined_words(verify_lane(k))
+    var node = json_add_object(doc)
+    json_put(doc, node, String("part"), json_add_string(doc, String("processes")))
+    json_put(doc, node, String("case"), json_add_string(doc, lane))
+    json_put(doc, node, String("form"), json_add_string(doc, String("os processes")))
+    json_put(doc, node, String("processes"), json_add_int(doc, workers))
+    json_put(doc, node, String("logical_shards"), json_add_int(doc, words[0]))
+    json_put(doc, node, String("rounds"), json_add_int(doc, words[1]))
+    var alone = _variant(k, 1, 1)
+    json_put(doc, node, String("one_process"), _run_node(doc, String("processes"), 1, alone))
+    var digests = List[String](capacity=workers)
+    var errors = List[String](capacity=workers)
+    var devices = List[Int](capacity=workers)
+    for t in range(workers):  # small-loop(the workers' documents)
+        var got = _read_role(_role_path(out_path, which, String(_ROLE_WORKER) + "-" + String(t)))
+        digests.append(got.digest.copy())
+        errors.append(got.error.copy())
+        devices.append(got.device)
+    var coordinator = _read_role(_role_path(out_path, which, String(_ROLE_COORDINATOR)))
+    var setup_error = String("")
+    if workers > words[0]:
+        setup_error = String("processes=") + String(workers) + " workers for " + String(words[0])
+        setup_error += " logical shards: every worker owns at least one shard"
+    return _joined_close(doc, cases, node, alone, setup_error, digests, errors, devices, coordinator.error)
+
+
+def _compare_role(out_path: String, mode: String) raises -> Bool:
+    """Role "compare": the unit document of the OS-process form at `out_path` (the in-process document's shape: one
+    case per joined lane); True when no case failed."""
+    var workers = _mode_int(mode, String("workers"), 2, MGPU_MAX_PROCESSES)
+    var doc = JsonDoc()
+    var root = json_add_object(doc)
+    json_put(doc, root, String("format"), json_add_string(doc, String(MGPU_FORMAT)))
+    json_put(doc, root, String("install"), _install(doc))
+    json_put(doc, root, String("form"), json_add_string(doc, String("os processes")))
+    json_put(doc, root, String("processes"), json_add_int(doc, workers))
+    json_put(doc, root, String("placement"), json_add_string(doc, _mode_text(mode, String("placement"))))
+    json_put(doc, root, String("parts"), json_add_int(doc, MGPU_PART_PROCESSES))
+    var cases = json_add_array(doc)
+    var names = _joined_lanes()
+    var ok = True
+    for w in range(len(names)):  # small-loop(the joined lanes: two)
+        ok = _compare_case(doc, cases, out_path, w, names[w], workers) and ok
+    json_put(doc, root, String("cases"), cases)
+    json_put(doc, root, String("status"), json_add_string(doc, String("PASS") if ok else String("FAIL")))
+    _write_text(out_path, _doc_text(doc, root))
+    return ok
+
+
+def multi_gpu_evidence_role(out_path: String, mode: String) raises -> Bool:
+    """The OS-process form's roles (module note PROCESSES; section THE OS-PROCESS FORM): `mode`'s first word is
+    coordinator, worker or compare. True when the role's work did not fail (compare: no case DIFFER or REFUSED)."""
+    if out_path.byte_length() == 0:
+        raise Error("ValueError: " + _WORDS + "the record's path is required")
+    var role = String(mode.split(" ")[0])
+    if role == _ROLE_COORDINATOR:
+        _coordinator_role(out_path, mode)
+        return True
+    if role == _ROLE_WORKER:
+        _worker_role(out_path, mode)
+        return True
+    if role == _ROLE_COMPARE:
+        return _compare_role(out_path, mode)
+    raise Error("ValueError: " + _WORDS + "the mode's first word is coordinator, worker or compare, got '" + role
+                + "'")
 
 
 # ---------------------------------------------------------------- part 4: OPTIMIZER (d)

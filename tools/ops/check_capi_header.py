@@ -128,8 +128,9 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest"
 #: generated from those two), and the library must export it with exactly this argument count. Every other export
 #: still needs its header declaration; adding a name here needs Andrew's word that the entry is internal.
 INTERNAL_EXPORTS = {
-    # lane mgpu-evidence: tools/ops/multi_gpu_evidence.py's entry (out_path, max_devices, processes, parts)
-    "mojolearn_verify_multi_gpu": 4,
+    # lane mgpu-evidence: tools/ops/multi_gpu_evidence.py's entry (out_path, max_devices, processes, parts, mode);
+    # lane mgpu-procs added `mode` (the OS-process form's role words)
+    "mojolearn_verify_multi_gpu": 5,
 }
 
 #: ABI 14 (lane wire5-gen): the move lanes' words, pinned as their RESULTs state them (the mirror rules tie each to
