@@ -101,8 +101,8 @@ MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: method judged by its output kinds and an estimator's `check` reached through the top-level mojolearn.check (difference
 #: 6: before, MATLAB judged admit methods by their inputs and offered `check` as a method beside the function)
 MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it")
-#: the value forms of the KEYWORD_INPUTS (the gateway reads a keyword by these words; a cell of texts is TEXTS)
-KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
+#: (the value forms of the KEYWORD_INPUTS are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7; the
+#: gateway reads a keyword by these words, a cell of texts is TEXTS, an integer-class array INTEGERS)
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
 #: stored, a logical in MATLAB
 AS_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "BOOL": -2}
@@ -595,7 +595,7 @@ def method_types(m):
     """[(keyword, value type)] of a method plan: its params, then its keyword inputs (plan `keyword_inputs`) in
     MATLAB's value words."""
     types = [(q["name"], q["value"]) for q in m["params"]]
-    types += [(n, KEYWORD_INPUT_TYPES[n]) for n in m["keyword_inputs"]]
+    types += list(m["keyword_input_types"])  # (adapters4, difference 7: the plan's one table)
     return types
 
 

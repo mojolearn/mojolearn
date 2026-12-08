@@ -29,6 +29,10 @@ RUNTIME_INPUTS = {"X", "y", "sample_weight"}
 #: inputs a runtime passes as ARRAY-VALUED METHOD KEYWORDS of the call (W2 decision (m): exog, lengths and
 #: partial_fit's classes travel as named values of MOJOLEARN_VALUE_ARRAY / _INTEGERS / _TEXTS under the input's name)
 KEYWORD_INPUTS = {"exog", "lengths", "classes"}
+#: THE VALUE WORD of each keyword input, the one table every runtime packs it by (adapters4, difference 7 closed:
+#: partial_fit's `classes` whole numbers exact as INTEGERS, other numbers an ARRAY, texts TEXTS; before, MATLAB and R
+#: said "array|list" for classes, so a class above 2^53 lost its last bits there)
+KEYWORD_INPUT_WORDS = {"exog": "array", "lengths": "integers|array", "classes": "integers|array"}
 #: the call forms of an offered method (`call_form`); a template that cannot render a form leaves the method out
 #: with a LEFT line naming the form (fail soft, never a crash)
 CALL_FORMS = ("self", "rows", "scalar", "result", "names", "admit")
@@ -703,6 +707,9 @@ def method_plan(m):
                          and (not a["variadic"] or a["name"] in listed)]
                         + [q["name"] for q in params if not q["keyword_only"]]),
         "keyword_inputs": [i["name"] for i in inputs if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
+        # adapters4 (difference 7 closed): [(input, value word)] of those keyword inputs, one table for every runtime
+        "keyword_input_types": [(i["name"], KEYWORD_INPUT_WORDS[i["name"]]) for i in inputs
+                                if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
         "keyword_arrays": keyword_arrays,
         "held_names": [a["name"] for a in arrays if a["held"]],
         "input_aliases": aliases,

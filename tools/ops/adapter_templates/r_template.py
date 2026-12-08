@@ -95,8 +95,8 @@ R_PROTOCOL = {"len": "length", "iter": "as.list", "getitem": "[[", "call": "$"}
 # targets or raw), sample_weight, and (lane W2-GEN, offer.KEYWORD_INPUTS) exog, lengths and classes as array-valued
 # keywords of the call (R/model.R `.ml_values`: ARRAY / INTEGERS / TEXTS under the input's name).
 R_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
-# The value forms of the KEYWORD_INPUTS (R/model.R `.ml_values` reads a keyword by these words).
-KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
+# (The value forms of the KEYWORD_INPUTS are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7; R/model.R
+# `.ml_values` reads a keyword by these words.)
 # The function array dtypes R holds (lane W2-GEN, feature 10): an R double / integer / logical / character vector or
 # array, an R complex vector (C64 / C128), a raw vector (U8); I8 and U32 travel as R integers tagged with their dtype
 # (R/model.R `.ml_function_array`). BF16 has no R form.
@@ -376,7 +376,7 @@ def method_data(m):
     # the keywords' value types, with the array-valued inputs (lane W2-GEN, offer.KEYWORD_INPUTS: exog, lengths,
     # classes travel as named values under the input's name)
     types = [(q["name"], q["value"]) for q in m["params"]]
-    types += [(n, KEYWORD_INPUT_TYPES[n]) for n in m["keyword_inputs"]]
+    types += list(m["keyword_input_types"])  # (adapters4, difference 7: the plan's one table)
     if types:
         text += ", params = c(%s)" % ", ".join("%s = %s" % (json.dumps(n) if not _r_symbol(n) else n,
                                                             json.dumps(v)) for n, v in types)

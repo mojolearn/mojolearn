@@ -162,8 +162,7 @@ JULIA_RULES = dict(plan.OFFER_RULES)  # (adapters4: "fitless" "rich" is the shar
 JULIA_BUFFER_RULES = {"inputs": JULIA_INPUTS, "language": "Julia"}
 #: (adapters4, difference 4: a fit's keyword arrays' dtypes are the plan's, plan.KEYWORD_ARRAY_DTYPES: every core real
 #: taken as given, the core casts once; the same block in MATLAB)
-#: the value forms of the keyword inputs (src/runtime.jl `_pack!`)
-KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "integers|array"}
+#: (the value forms of the keyword inputs are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7)
 # (ABI 14, lane adapters2: the generated attribute table of ranks and dtypes is gone: every attribute is read in the
 # form the core presents, mojolearn_estimator_attribute_form)
 # a method generic's documentation by its Python name (any other: GENERIC_DOC)
@@ -901,12 +900,9 @@ def method_types(m):
     inputs (plan.KEYWORD_INPUTS: partial_fit's `classes`, whole numbers exact as INTEGERS, other numbers an ARRAY,
     texts a TEXTS list; a forecaster's `exog` an ARRAY; `lengths` INTEGERS)."""
     m = _plan_of(m)
-    types = special_types(m["params"])
-    taken = {n for n, _ in types}
-    for i in m["inputs"]:
-        if i["name"] in KEYWORD_INPUT_TYPES and i["name"] not in taken:
-            types.append((i["name"], KEYWORD_INPUT_TYPES[i["name"]]))
-    return types
+    # (adapters4, difference 7 closed: the plan's keyword_input_types, a keyword input added unless a param has its
+    # name, as in MATLAB and R; before, unless a param of a special value type had it)
+    return special_types(m["params"]) + list(m["keyword_input_types"])
 
 
 def jl_strings(names):
