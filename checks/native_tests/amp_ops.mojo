@@ -42,7 +42,7 @@ def _bits(x: Float32) -> UInt32:
 
 
 def _int_word(x: Float32) -> Int:
-    return Int(bitcast[DType.int32](x))
+    return Int(x)  # a counter word is a float32 value
 
 
 def _round_all(mut src: List[Float32], kind: Int) -> List[Float32]:
@@ -105,7 +105,7 @@ def test_unscale() raises:
 
 def test_update() raises:
     var c = _cell(Float32(1024.0))
-    c[AMP_CELL_TRACKER] = bitcast[DType.float32](Int32(1))
+    c[AMP_CELL_TRACKER] = Float32(1.0)
     var a = Args()
     a.p0 = _fp(c)
     a.f0 = Float32(2.0)

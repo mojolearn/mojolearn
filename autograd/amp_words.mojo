@@ -91,9 +91,10 @@ def nn_amp_admit(kind: Int, scaler: Bool, init_scale: Float64, growth_factor: Fl
         raise Error("ValueError: growth_factor must be a finite float32 number")
     if not (backoff_factor > 0.0):
         raise Error("ValueError: backoff_factor must be > 0")
-    if not (growth_interval >= 1.0 and growth_interval <= 2147483647.0 and Float64(Int(growth_interval))
+    # the growth tracker is a float32 value on the device (exact to 2^24): torch has no bound; this one names it
+    if not (growth_interval >= 1.0 and growth_interval <= 16777216.0 and Float64(Int(growth_interval))
             == growth_interval):
-        raise Error("ValueError: growth_interval must be an integer >= 1")
+        raise Error("ValueError: growth_interval must be an integer from 1 to 16777216")
 
 
 def nn_amp_admit_fit(amp: AmpConfig, opt_kind: Int, grouped: Bool, adafactor: Bool, lamb: Bool, opt2: Bool) raises:

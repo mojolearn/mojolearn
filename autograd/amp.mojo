@@ -43,7 +43,6 @@ so a resumed fit, train_step after a fit and a saved checkpoint continue it.
 Nothing here runs for a fit compiled without these options: autograd/model.mojo's fit loop has an AMP instance
 (chosen once a fit), and the float32 instance is compiled as it was.
 """
-from std.memory import bitcast
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OPT_RMSPROP
 from sequence.recurrent import OptConfig
@@ -120,9 +119,9 @@ def amp_cell_open[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int
     """The fit's cell (autograd/amp_ops.mojo module note), uploaded once a fit."""
     var w = List[Float32](length=AMP_CELL_WORDS, fill=Float32(0.0))
     w[AMP_CELL_SCALE] = scale
-    w[AMP_CELL_TRACKER] = bitcast[DType.float32](Int32(tracker))
-    w[AMP_CELL_SKIPPED] = bitcast[DType.float32](Int32(skipped))
-    w[AMP_CELL_TAKEN] = bitcast[DType.float32](Int32(taken))
+    w[AMP_CELL_TRACKER] = Float32(tracker)
+    w[AMP_CELL_SKIPPED] = Float32(skipped)
+    w[AMP_CELL_TAKEN] = Float32(taken)
     w[AMP_CELL_PW1] = pw1
     w[AMP_CELL_PW2] = pw2
     var cell = ex.alloc(AMP_CELL_WORDS)
@@ -139,7 +138,7 @@ def amp_cell_read[E: Exec](mut ex: E, cell: FP, mut dst: List[Float32]) raises:
 
 
 def amp_word_int(w: List[Float32], k: Int) -> Int:
-    return Int(bitcast[DType.int32](w[k]))
+    return Int(w[k])  # a counter word is a float32 value (autograd/amp_ops.mojo THE CELL)
 
 
 def amp_scale_loss[E: Exec](mut tape: Tape, mut ex: E, loss: Tensor, cell: FP) raises -> Tensor:

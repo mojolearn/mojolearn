@@ -1093,7 +1093,7 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.
 # columns); autocast='bfloat16' casts and their gradients. Caught by amp_ops test_round_bf16 (1 + 2^-8 -> 1.0).
 # C smoke: capi/tests/smoke_mixed_precision.h checks properties only (does not catch it)
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_bf16_tie_up.patch
-# faults-amp-backoff-grows: autograd/amp_ops.mojo:174 op_amp_update multiplies by growth_factor on a non-finite step
+# faults-amp-backoff-grows: autograd/amp_ops.mojo:176 op_amp_update multiplies by growth_factor on a non-finite step
 # (both columns); grad_scaler=True. Caught by amp_ops test_update (1024 -> 512). C smoke: smoke_mixed_precision.h's
 # float16 overflow case (grad_scaler_state_ scale 2^121 after five skipped steps) catches it in a fast library
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_backoff_grows.patch

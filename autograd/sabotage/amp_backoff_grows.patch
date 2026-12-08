@@ -1,7 +1,7 @@
 diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
 --- a/autograd/amp_ops.mojo
 +++ b/autograd/amp_ops.mojo
-@@ -171,7 +171,7 @@
+@@ -173,7 +173,7 @@
      var c = a.p0
      var scale = c.unsafe_load(AMP_CELL_SCALE)
      if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):

@@ -33,9 +33,9 @@
 #             (the same float for 2.0 and 0.5, the defaults).
 #
 # THE CELL (AMP_CELL_WORDS float32 words, one device buffer a fit): the scale; the found_inf flag (0.0 / 1.0); the
-# growth tracker, the skipped optimizer steps and the taken optimizer steps (int32 bit patterns, read and written as
-# bits, never through ld / st, whose flush to zero would erase small integers); beta1^t and beta2^t of the taken
-# steps; the step's three scalars (op_opt's f5, f6, f7).
+# growth tracker, the skipped optimizer steps and the taken optimizer steps (float32 values, exact to 2^24: the
+# admission caps growth_interval there; a taken count past 2^24 rounds, as the host's Float32(t - 1) of Adagrad
+# does); beta1^t and beta2^t of the taken steps; the step's three scalars (op_opt's f5, f6, f7).
 from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, mul, op_opt, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD
 from sequence.ops import OPT_ADAMAX
@@ -89,12 +89,14 @@ def amp_round_bits(b: UInt32, kind: Int) -> UInt32:
 
 @always_inline
 def _word_int(p: FP, k: Int) -> Int:
-    return Int(bitcast[DType.int32](p.unsafe_load(k)))
+    # a counter is held as a float32 value (exact to 2^24; growth_interval is admitted up to 2^24), never as int32
+    # bits: the cell is copied by OP_COPY (the best-epoch snapshot), whose flush to zero would erase small patterns
+    return Int(p.unsafe_load(k))
 
 
 @always_inline
 def _put_int(p: FP, k: Int, v: Int):
-    p.unsafe_store(k, bitcast[DType.float32](Int32(v)))
+    p.unsafe_store(k, Float32(v))
 
 
 @always_inline
