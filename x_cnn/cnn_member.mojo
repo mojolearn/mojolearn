@@ -117,6 +117,10 @@ comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4096
 # `fit_loop_` itself, float64 (iterations, milliseconds) from the record above
 # (EXPORT only; the C / Mojo / R attribute, core/schema/cnn.json; lane cfix-g).
 comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 4097
+# lane wiring-rows (parity-main G17 W2; EXPORT only, as above): learned array i's shape, int64 1 x rank, at
+# _BLOCK_SHAPES + i (x_cnn/classifier_run.mojo `cnnclf_run_layout(...).shapes[i]`: (oc, c, k, k), (oc,),
+# (classes, features), (classes,)), made at the read into `shape_words`; never at a fit
+comptime _BLOCK_SHAPES = MEMBER_BLOCK_FAMILY + 8192
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _NAME = "CNNClassifier"
@@ -142,6 +146,8 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
     # `fit_loop_` as float64 (iterations, milliseconds), filled from `loop`
     # when `_BLOCK_LOOP_MS` is exported (never on a fit; V5).
     var loop_ms: List[Float64]
+    # lane wiring-rows (G17 W2): the last exported learned array's shape (`_BLOCK_SHAPES`)
+    var shape_words: List[Int64]
     # The resident predict session (0: none open): its id, the two scope
     # words CNN_OPEN wrote, and the entry it lives on.
     var sid: Int
@@ -166,6 +172,7 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.loop = List[Int64]()
         self.loop_ms = List[Float64]()
+        self.shape_words = List[Int64]()
         self.sid = 0
         self.scope0 = 0
         self.scope1 = 0
@@ -509,6 +516,18 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block >= _BLOCK_ARRAYS and block < _BLOCK_ARRAYS + count:
         var i = block - _BLOCK_ARRAYS
         call[].dst = MemberMatrix(Int(slot[].arrays[i].unsafe_ptr()), 1, len(slot[].arrays[i]))
+    elif block >= _BLOCK_SHAPES and block < _BLOCK_SHAPES + count:
+        # lane wiring-rows (parity-main G17 W2): learned array i's shape, as origin/main's weights() shaped it
+        # (bindings/xcnn_classifier_native_door.mojo:251 cnnclf_weights), from the model's own layout; once per read
+        var layout = _layout(slot, slot[].classes)
+        var i = block - _BLOCK_SHAPES
+        slot[].shape_words = List[Int64]()
+        if i < len(layout.shapes):
+            for r in range(len(layout.shapes[i])):  # small-loop(one array's extents: at most four)
+                slot[].shape_words.append(Int64(layout.shapes[i][r]))
+        else:
+            slot[].shape_words.append(Int64(len(slot[].arrays[i])))
+        call[].dst = MemberMatrix(Int(slot[].shape_words.unsafe_ptr()), 1, len(slot[].shape_words), MEMBER_I64)
     elif block == _BLOCK_LOOP and len(slot[].loop) > 0:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
     elif block == _BLOCK_LOOP_MS and len(slot[].loop) > 0:

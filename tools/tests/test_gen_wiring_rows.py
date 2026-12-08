@@ -277,3 +277,18 @@ def test_g20_edge_predict_kept_after_set_params():
     assert "_keep_available(made.record, record)" in params and "def _keep_available(" in params
     gtext = (OPS / "gen_member_schema.py").read_text()
     assert 'out.append("    m%d.available_kept = True" % k)' in gtext
+
+
+# ---- G17 W2: CNNClassifier weights() items in their shapes
+
+
+def test_g17_w2_cnn_weights_shapes():
+    cnn = _estimator(_schema("cnn.json"), "CNNClassifier")
+    attrs = {a["name"]: a for a in cnn["attributes"]}
+    assert attrs["weights"]["item_shapes_from"] == "weight_shapes_"
+    assert attrs["weight_shapes_"]["block"] == "FAMILY+8192" and attrs["weight_shapes_"]["dtype"] == "I64"
+    assert "item_shapes_from" in gen.ATTRIBUTE_KEYS
+    member = (ROOT / "x_cnn" / "cnn_member.mojo").read_text()
+    assert "comptime _BLOCK_SHAPES = MEMBER_BLOCK_FAMILY + 8192" in member
+    template = (OPS / "adapter_templates" / "python_template.py").read_text()
+    assert "shapes_from=%r" in template

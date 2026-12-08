@@ -793,6 +793,8 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # a zero-argument method in Python (lack-a W5); a U8 attribute's text form (lm1 G2); a U8 list of
                   # byte strings split by an I64 lengths block (lm1 G5, SchemaAttribute.ragged_block)
                   "self", "python_method", "text", "ragged_lengths",
+                  # lane wiring-rows (G17 W2; manifest only): a list attribute whose items' shapes another list holds
+                  "item_shapes_from",
                   # lane wire-gen2: lack-a3 W15 (an "at" element below zero reads as Python's None:
                   # SchemaAttribute.none_negative), lack-a3 W16 (the import block names of each item of a state list:
                   # SchemaAttribute.state_blocks, GaussianProcessClassifier.estimators_), lack-b3 W-DICT (a float64
@@ -6533,6 +6535,9 @@ def manifest_estimators(estimators):
                     attr[key] = True
             if "ragged_lengths" in a:
                 attr["ragged_lengths"] = True
+            if isinstance(a.get("item_shapes_from"), str):
+                # lane wiring-rows (G17 W2; manifest only): each list item in the shape the named list attribute holds
+                attr["item_shapes_from"] = a["item_shapes_from"]
             if "text" in a:
                 attr["text"] = a["text"]  # lm1 G2: a U8 attribute a template decodes ("json")
             if "compose" in a:

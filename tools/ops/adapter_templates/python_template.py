@@ -2157,7 +2157,14 @@ def class_lines(e):
             elif a.get("python_method"):
                 # lack-a W5: Python spells it as a zero-argument method (CNNClassifier.weights())
                 rank, want = attribute_entry(a)
-                out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
+                if a.get("item_shapes_from"):
+                    # lane wiring-rows (parity-main G17 W2): each list item in its shape, read from the named list
+                    # attribute of the core's shapes (CNNClassifier.weights(): (oc, c, k, k), (oc,), ...); views
+                    out.append("    %s = _MethodAttribute(%r, %d, %d, %r, shapes_from=%r)" % (
+                        a["name"], a["name"], rank, want, doc, a["item_shapes_from"]))
+                else:
+                    out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want,
+                                                                          doc))
             elif a["has_dict_keys"]:
                 # lack-b3 W-DICT (lane wire-gen2): Python's dict over these keys from the float64 values read
                 # (lane wire5-gen, leftovers3 W-LO11: "dict_types_of" {key: param}, that key in the param's own type)

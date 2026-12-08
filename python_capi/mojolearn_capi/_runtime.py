@@ -3361,13 +3361,27 @@ class _SelfAttribute:
 
 class _MethodAttribute(_Attribute):
     """A fitted attribute Python spells as a zero-argument METHOD (the manifest's "python_method": CNNClassifier's
-    weights()): the same by-name read, through a call."""
+    weights()): the same by-name read, through a call. Lane wiring-rows (parity-main G17 W2): `shapes_from` names the
+    list attribute holding each item's shape (the core's, x_cnn/cnn_member.mojo `_BLOCK_SHAPES`): each item is answered
+    in its shape (a view, no copy)."""
+
+    def __init__(self, *args, shapes_from=None):
+        super().__init__(*args)
+        self.shapes_from = shapes_from
 
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
         key, rank, want = self.key, self.rank, self.want
-        return lambda: obj._read_attribute(key, rank, want)
+        shapes_from = self.shapes_from
+        if not shapes_from:
+            return lambda: obj._read_attribute(key, rank, want)
+
+        def shaped():
+            items = obj._read_attribute(key, rank, want)
+            shapes = getattr(obj, shapes_from)
+            return [item.reshape(tuple(int(v) for v in shape)) for item, shape in zip(items, shapes)]
+        return shaped
 
 
 class _PropertySetter:
