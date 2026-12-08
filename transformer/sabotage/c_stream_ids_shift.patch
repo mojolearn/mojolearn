@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -1595,6 +1595,6 @@
+     var ids = causal_core_read_ids(m, s, count)
+     var wrote = len(ids) // b if b > 0 else 0
+     var shape: List[Int] = [b, wrote]
+-    var field = _words_field(String("ids"), MEMBER_I32, shape^, Int(ids.unsafe_ptr()), 4 * len(ids))
++    var field = _words_field(String("ids"), MEMBER_I32, shape^, Int(ids.unsafe_ptr()) + 4, 4 * len(ids) - 4)  # SABOTAGE leftovers-b-stream-ids-shift (lane leftovers-b, 2026-12-08): GenerationStream.read's ids copied from the second id on (every column)
+     _ = len(ids)  # lane rt-seq: alive past the copy (GenerationStream.read differed from generate)
+     return field^
+

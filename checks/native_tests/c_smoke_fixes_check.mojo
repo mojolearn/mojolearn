@@ -19,9 +19,10 @@ round 4's "C-smoke-only" list), each the Mojo driver of its fault arm in tools/i
     kernel kind).
 
 The fourth C-smoke-only fix, CausalLM.generate's ids (transformer/causal_member.mojo, arm
-transformer/sabotage/c_generate_ids_shift.patch), needs a CausalLM made from a plan and its weights through the
-member's state table; no core step makes one without a checkpoint on disk (the RESULT of lane verify-forms says what is
-left).
+transformer/sabotage/c_generate_ids_shift.patch), and GenerationStream.read's ids (arm
+transformer/sabotage/c_stream_ids_shift.patch): lane leftovers-b moved the member's RESULT steps into
+`lm_causal_generate_ids` / `lm_causal_stream_ids` (the member calls them), which test_causal_lm_generate_and_stream_ids
+drives on a tiny in-memory model built here (the weights a CausalLM's load_state_dict delivers; no checkpoint on disk).
 
 Modelled on checks/native_tests/parity_core_reads_check.mojo (the form) and core/core_verify.mojo `_made` /
 `_fixture_fit` (a state made by name and fitted through `member_state_fit`). Light fixtures (a few values); three
@@ -41,6 +42,14 @@ from core.member_state_table import member_state_find
 from core.member_host_params import member_host_set_params, member_host_param_value
 from core.member_host_door import member_host_attribute_state
 from core.sparse_admit import sparse_dst_desc_read, sparse_desc_read, SPARSE_CSC
+# lane leftovers-b: CausalLM.generate / GenerationStream.read's RESULT steps on a tiny in-memory model
+from core.result_store import ResultArray
+from transformer.hf_config_plan import hf_plan_for
+from transformer.causal_lm_core import (
+    CausalCoreModel, CausalOptions, CausalTensor, causal_plan_view, causal_plan_checkpoint_names, causal_core_build,
+    causal_stream_new,
+)
+from transformer.causal_member import lm_causal_generate_ids, lm_causal_stream_ids
 
 
 def _made(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
@@ -138,6 +147,87 @@ def test_gp_kernel_handle() raises:
         raise error^
     member_state_free(family, gp)
     require(name == "Product", "GaussianProcessRegressor.kernel_ is a " + name + ", want Product")
+
+
+comptime _LM_V = 260
+comptime _LM_D = 8
+comptime _LM_CONFIG = ('{"model_type": "llama", "hidden_size": 8, "num_attention_heads": 2, "num_key_value_heads": 2, '
+                       '"intermediate_size": 16, "num_hidden_layers": 1, "vocab_size": 260, "rms_norm_eps": 1e-06, '
+                       '"max_position_embeddings": 64, "tie_word_embeddings": false}')
+
+
+def _lm_shape(name: String) -> List[Int]:
+    """The llama tensors of the tiny config (checks/native_tests/causal_lm_core_check.mojo `_shape_of`)."""
+    if name == "model.embed_tokens.weight" or name == "lm_head.weight":
+        return [_LM_V, _LM_D]
+    if name.endswith("layernorm.weight") or name == "model.norm.weight":
+        return [_LM_D]
+    if name.endswith("gate_proj.weight") or name.endswith("up_proj.weight"):
+        return [16, _LM_D]
+    if name.endswith("down_proj.weight"):
+        return [_LM_D, 16]
+    return [_LM_D, _LM_D]
+
+
+def _lm_model() raises -> CausalCoreModel:
+    """The tiny in-memory llama model of checks/native_tests/causal_lm_core_check.mojo `_model_with` (its plan the core
+    planner's answer for the config; a norm weight 1, every other ((k * 7 + t * 3) % 13 - 6) / 16): the weights a
+    CausalLM's load_state_dict gives the member, built in the check (no checkpoint on disk)."""
+    var bytes = hf_plan_for(String(_LM_CONFIG))
+    var plan = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    var p = causal_plan_view(plan)
+    var names = causal_plan_checkpoint_names(p)
+    var tensors = Dict[String, CausalTensor]()
+    for t in range(len(names)):  # small-loop(the tiny model's twelve tensors)
+        var shape = _lm_shape(names[t])
+        var n = 1
+        for a in range(len(shape)):  # small-loop(a tensor's rank)
+            n *= shape[a]
+        var data = List[Float32](capacity=n)
+        var ones = len(shape) == 1
+        for k in range(n):  # small-loop(one tiny tensor's words)
+            data.append(Float32(1.0) if ones else Float32(((k * 7 + t * 3) % 13) - 6) / Float32(16.0))
+        tensors[names[t]] = CausalTensor(shape^, data^)
+    var m = causal_core_build(p, tensors^, String("float32"), False, 0, String(""), String("fp32_v1"), True,
+                              List[String](), plan, -1)
+    m.model_id = 1
+    return m^
+
+
+def _lm_ids(field: ResultArray) -> List[Int32]:
+    """A RESULT field's int32 words."""
+    var n = len(field.data) // 4
+    var out = List[Int32](capacity=n)
+    var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
+    for k in range(n):  # small-loop(a few ids)
+        out.append(src[k])
+    return out^
+
+
+def test_causal_lm_generate_and_stream_ids() raises:
+    # lane leftovers-b (verify-forms item 3, coverage round 4: CausalLM.generate / stream were C-smoke-only): the
+    # member's own RESULT steps (transformer/causal_member.mojo `lm_causal_generate_ids` / `lm_causal_stream_ids`, the
+    # ones mojolearn_estimator_call_named runs for generate and GenerationStream.read) on a tiny model built here.
+    # Expectations are the Python class's documented properties: generate keeps the prompt (shape b x (l + wrote)),
+    # and a stream read in pieces gives generate's new ids ("Read size does not change sampled ids").
+    var m = _lm_model()
+    var o = CausalOptions()
+    var prompt: List[Int32] = [1, 2, 3]
+    var whole = lm_causal_generate_ids(m, prompt.copy(), 1, 3, 4, o)
+    require(whole.name == "ids" and whole.dtype == MEMBER_I32, "generate answers an int32 field ids")
+    var ids = _lm_ids(whole)
+    require(len(ids) == 7, "generate of 4 new ids on a 3-id prompt answers 7 ids, got " + String(len(ids)))
+    require(ids[0] == 1 and ids[1] == 2 and ids[2] == 3, "CausalLM.generate: the prompt changed")
+    var s = causal_stream_new(m, prompt.copy(), 1, 3, 4, o)
+    var read = List[Int32]()
+    for _ in range(2):  # small-loop(two reads of two)
+        var part = _lm_ids(lm_causal_stream_ids(m, s, 2))
+        require(len(part) == 2, "a stream read of 2 answers 2 ids, got " + String(len(part)))
+        for k in range(len(part)):  # small-loop(two ids)
+            read.append(part[k])
+    for k in range(4):  # small-loop(the four new ids)
+        require(read[k] == ids[3 + k], "GenerationStream.read id " + String(k) + " is " + String(read[k])
+            + ", generate's " + String(ids[3 + k]))
 
 
 def main() raises:
