@@ -300,6 +300,9 @@ struct CrossCoordinatorState(Movable):
     # lane driver-gaps: the admitted group speaks CROSS_PROTOCOL_V2 (every reply carries its shards' loss
     # denominators, relayed in the apply frame beside the losses); decided once at admission
     var dens_on: Bool
+    # audit-driver (2026-12-08): the step's loss denominators, one a shard, made at admission (a version-1 group:
+    # empty) and refilled in place each step (was a List made every step)
+    var dens: List[Float64]
 
     def __init__(out self):
         self.workers = 0
@@ -335,6 +338,7 @@ struct CrossCoordinatorState(Movable):
         self.timing_keys = List[String]()
         self.timing_values = List[Float64]()
         self.dens_on = False
+        self.dens = List[Float64]()
 
 
 def cross_coordinator_clear(mut c: CrossCoordinatorState):
@@ -437,6 +441,7 @@ def cross_coordinator_admit(mut c: CrossCoordinatorState) raises:
     c.total = List[Float32](length=c.n_total, fill=Float32(0))
     c.gather = List[Float32]()
     c.dens_on = count > 0 and c.protocols[0] == CROSS_PROTOCOL_V2  # lane driver-gaps (once a group)
+    c.dens = List[Float64](length=c.shards if c.dens_on else 0, fill=Float64(0))  # audit-driver: kept a group
 
 
 def _cross_timing(mut c: CrossCoordinatorState, key: String, seconds: Float64):
@@ -481,8 +486,9 @@ def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: O
             c.gather = List[Float32](length=c.shards * n, fill=Float32(0))
     var gather = Int(c.gather.unsafe_ptr())
     var losses = List[Float64](length=c.shards, fill=Float64(0))
-    # lane driver-gaps: a version-2 group's loss denominators, one a shard (empty for version 1: nothing a step)
-    var dens = List[Float64](length=c.shards if c.dens_on else 0, fill=Float64(0))
+    # lane driver-gaps: a version-2 group's loss denominators, one a shard (audit-driver: the group's kept list, made
+    # at admission and refilled in place: every shard has one owner, so every word is written each step)
+    var dens = rebind[MutPointer[Float64, MutUntrackedOrigin]](c.dens.unsafe_ptr())
     var span = List[Int](length=c.shards, fill=0)
     var block = 0
     for i in range(count):  # driver-loop: over worker gradient replies
@@ -570,7 +576,7 @@ def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: O
     apply.put_text("total_sha256", c.row_total_hash)
     cross_header_put_floats(apply, "losses", losses)
     if c.dens_on:
-        cross_header_put_floats(apply, "dens", dens)  # lane driver-gaps (version 2)
+        cross_header_put_floats(apply, "dens", c.dens)  # lane driver-gaps (version 2)
     var frame = apply.encode(total_bytes)
     var last = apply.encode(0)
     for i in range(count):  # driver-loop: over identical optimizer commit requests

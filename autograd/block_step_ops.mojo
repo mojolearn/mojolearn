@@ -114,6 +114,19 @@ from autograd.rules_mamba import (
 )
 from autograd.rules_mamba3 import mamba3_step_backward
 from mamba.impl.modules.afn_defines import IDN_M3_SESSION_STAGE_REUSE, IDN_MAMBA3_REPORTS_ON_REQUEST
+from mamba.impl.modules.idn_gemm_ws import mamba_gemm_ws_place  # audit-driver
+from transformer.impl.llama.fused_attention import attention_ctx_place  # audit-driver
+
+
+def block_kernels_place(ctx: DeviceContext) raises:
+    """audit-driver (2026-12-08): place `ctx`'s entries in the tuned block kernels' per-context stores (the Mamba
+    projections' retained GEMM workspace, mamba/impl/modules/idn_gemm_ws.mojo; the fused attention's scan cache,
+    forward-scan record and scratch, transformer/impl/llama/fused_attention.mojo), once, when a multi-GPU fit or
+    training step places a rank (autograd/model.mojo `_fit_set_place`). The ranks' threads then only read the stores'
+    lists, each its own context's entry (core/ctx_key.mojo CONCURRENT CONTEXTS). The kernels and their launches are
+    untouched; a one-device run never calls this (its first use makes the entry, as before)."""
+    mamba_gemm_ws_place(ctx)
+    attention_ctx_place(ctx)
 
 # Session operation codes (autograd/ops_api.mojo OPS_*; autograd/program.mojo
 # PROGRAM_MAX_CODE covers them, record version 3).
