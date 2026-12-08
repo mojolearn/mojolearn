@@ -536,7 +536,7 @@
       ],
       "methods": [
         {"name": "state_dict", "op": "PREDICT", "query": 2100, "admit": "autograd/session_member.mojo session_member_v2", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "TEXT", "text": "json"}]},
-        {"name": "load_state_dict", "op": "PREDICT", "query": 2101, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "state", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str", "note": "the JSON text state_dict returns"}], "outputs": []},
+        {"name": "load_state_dict", "op": "PREDICT", "query": 2101, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "state", "type": "ignored", "required": true, "default": null, "json_text": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict|str", "note": "the JSON text state_dict returns; parity-main G02: json_text, so the dict state_dict hands Python back is taken as origin/main took it (providers/python/batch_source_pyapi_door.mojo `_load_state_dict`: the dict state_dict returns), encoded once by the adapter"}], "outputs": []},
         {"name": "next_records", "op": "PREDICT", "query": 2102, "admit": "autograd/session_member.mojo session_member_v2", "params": [], "outputs": [{"name": "records", "kind": "tensors"}]}
       ],
       "attributes": [
