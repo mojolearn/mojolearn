@@ -287,7 +287,11 @@ static void p1c2_causal_part(void) {
                                              sizeof parallel_digest - 1, -1, &r, &c, &d));
             OK(mojolearn_member_free(fam, model));
         }
-        CHECK(memcmp(plain, parallel, sizeof plain) == 0, "ParallelCausalLM.generate equals CausalLM.generate");
+        /* (rt-classical) both id rows printed, so a difference says which side (an unread field is all zeros) */
+        CHECK(memcmp(plain, parallel, sizeof plain) == 0,
+              "ParallelCausalLM.generate equals CausalLM.generate: plain %d %d %d %d %d %d, parallel %d %d %d %d %d %d",
+              plain[0], plain[1], plain[2], plain[3], plain[4], plain[5], parallel[0], parallel[1], parallel[2],
+              parallel[3], parallel[4], parallel[5]);
         CHECK(strcmp(plain_digest, parallel_digest) == 0, "ParallelCausalLM.digest_ equals CausalLM.digest_");
         const double two[2] = {0.0, 0.0};
         const double *wrong[2] = {NULL, two};
@@ -300,15 +304,18 @@ static void p1c2_causal_part(void) {
 
 static void p1c2_distributed_part(void) {
     int64_t family = 0, state = 0;
-    OK(nn1_session(1, &family, &state));
+    /* capture takes an inference session (autograd/ops_api.mojo capture, unchanged since origin/main; origin/main's
+       Python tests capture in Session() with plain tensors): record 0, no requires_grad; the captured weights are the
+       program's parameters (rt-classical: record 1 was refused) */
+    OK(nn1_session(0, &family, &state));
     if (state == 0) return;
     static float x[8] = {1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.5f, -0.5f};
     static float y[4] = {1.0f, 0.0f, -1.0f, 0.5f};
     static float w[2] = {0.5f, -0.25f};
     static float b[1] = {0.0f};
     int64_t xid = nn1_tensor(family, state, x, 4, 2, 0);
-    int64_t wid = nn1_tensor(family, state, w, 2, 1, 1);
-    int64_t bid = nn1_tensor(family, state, b, 1, 1, 1);
+    int64_t wid = nn1_tensor(family, state, w, 2, 1, 0);
+    int64_t bid = nn1_tensor(family, state, b, 1, 1, 0);
     int64_t oid = nn1_linear(family, state, xid, wid, bid, NULL);
     /* capture([x], [o]) -> a Program */
     int64_t ckinds[2] = {MOJOLEARN_VALUE_TENSORS, MOJOLEARN_VALUE_TENSORS};
