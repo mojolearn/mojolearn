@@ -9,8 +9,12 @@ READ (pydicom's dcmread without force, nibabel's dicomwrappers.Wrapper):
     DICOM Part 10 file (128-byte preamble, "DICM", the group 0002 meta in Explicit VR Little Endian), its dataset in
     Implicit VR Little Endian, Explicit VR Little Endian, Deflated Explicit VR Little Endian (the dataset inflated
     once), Explicit VR Big Endian, or RLE Lossless (lane formats2: the encapsulated frame's fragments joined, its
-    64-byte RLE header's segments PackBits-decoded, most significant byte first, as pydicom's RLE decoder; once per
-    file, in the parallel parse); the JPEG-family syntaxes are refused by name: their pixels need a codec;
+    64-byte RLE header's segments PackBits-decoded, most significant byte first, as pydicom's RLE decoder), or (lane
+    dicom-jpeg) JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless (Process 14 and SV1) or JPEG-LS (lossless and
+    near-lossless), decoded by the Mojo decoders medimg/jpeg_*.mojo (no third-party codec; medimg/jpeg_frames.mojo
+    names the syntaxes and splits the frames); JPEG 2000 is refused by name (its codec is not included), the other
+    compressed syntaxes as needing a codec. An encapsulated file's frames are decoded once per file at the read, every
+    frame of every file of the read one task of one parallel split (`_decode_all`);
   the series: every file `is_same_series` as the first (SeriesInstanceUID, SeriesNumber, ImageType equal; (Rows,
     Columns) equal; ImageOrientationPatient and the voxel sizes numpy-allclose), else refused in Python's words;
   the order: with more than one file, by `slice_indicator` (ImagePositionPatient . the slice normal, the normal
@@ -32,7 +36,8 @@ WRITE (`write_dicom`): one file per slice, `mask_00000.dcm` ..., each the source
   DERIVED\\SECONDARY), a new SOPInstanceUID and a SourceImageSequence item naming the source image; the file meta's
   MediaStorage UIDs follow, its transfer syntax is the source's (lane formats2: a deflated source is written deflated,
   as pydicom's save_as deflates a Deflated dataset (raw deflate, zlib's default level, padded to an even length); an
-  RLE source is written Explicit VR Little Endian, as set_pixel_data sets it for a compressed syntax; a big-endian
+  RLE or JPEG-family source is written Explicit VR Little Endian, as set_pixel_data sets it for a compressed syntax
+  (its pixels are not decoded for the write); a big-endian
   source is refused, as set_pixel_data refuses a big-endian dataset). THE UIDS are "2.25." UUID-form OIDs derived from a SHA-256 of the source
   instances, the description and the labels (pydicom's `generate_uid(entropy_srcs=...)` form, under the
   registration-free 2.25 root instead of pydicom's own): the same call writes the same files on every column.
@@ -53,6 +58,9 @@ from medimg.formats_io import (
     mi_deflate, mi_ascii, mi_text_bytes, mi_u16, mi_u32, mi_append_u16, mi_append_u32,
 )
 from medimg.formats_orient import mi_axcodes
+from medimg.jpeg_frames import (
+    jpeg_ts_decoded, jpeg_ts_is_jpeg2000, encap_frame_spans, encap_frame_bytes, jpeg_decode_frame,
+)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "read_image", "python": "bindings/mojolearn/adapters/medimage.py",
-      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
+      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
       "signature": ["source", "*", "slice_axis"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 0, "host": "medimg/formats_entry.mojo medimage_fn_entry_v1", "device": "medimg/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 21, "floats": 0},
@@ -152,7 +152,7 @@
     },
     {
       "name": "write_dicom", "python": "bindings/mojolearn/adapters/medimage.py",
-      "doc": "Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.",
+      "doc": "Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.",
       "signature": ["labels", "like", "directory", "*", "series_description"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 5, "host": "medimg/formats_entry.mojo medimage_fn_entry_v1", "device": "medimg/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 21, "floats": 0},
