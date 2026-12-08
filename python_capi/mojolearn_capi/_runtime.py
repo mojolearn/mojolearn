@@ -1932,6 +1932,38 @@ def _dict_entry(mapping, key, default):
     return mapping.get(key, default)
 
 
+def _dict_of_array(v):
+    """adapters3 (leftovers3 W-LO14): whether an entry of a "dict_of" dict (fit_params / predict_params) is an array
+    entry, sent in the named array block, rather than a number entry of the DICT (a bool, int, float or None).
+    Selection only."""
+    return v is not None and not isinstance(v, (bool, int, float))
+
+
+def _dict_of_block(declared, dicts):
+    """adapters3 (leftovers3 W-LO14; the conformal classes' fit(X_train, y_train, fit_params)): the method's named
+    array block: its declared arrays under their names, then every array entry of each dict param (fit_params,
+    predict_params) under its key (a key both dicts give is one array, the first given). The core's `_keywords` finds
+    each entry by key. Layout only, once per call."""
+    block = dict(declared)
+    for d in dicts:  # driver-loop: over the method's dict params (one or two)
+        if not isinstance(d, dict):
+            continue  # (None: nothing sent; any other value the core refuses in its words through _dict_of_value)
+        for k, v in d.items():  # driver-loop: over the dict's entries (a few)
+            if _dict_of_array(v) and str(k) not in block:
+                block[str(k)] = v
+    return block
+
+
+def _dict_of_value(d):
+    """adapters3 (leftovers3 W-LO14): a "dict_of" dict param's value as the C form takes it: a DICT naming every entry,
+    a number entry as its number (None the NONE NaN, W-LO9), an array entry 0.0 (its array is in the block under its
+    key, `_dict_of_block`, and the core reads it from there). None and a non-dict value go as they are (the core
+    refuses a non-dict in its own words). Layout only."""
+    if not isinstance(d, dict):
+        return d
+    return {str(k): (0.0 if _dict_of_array(v) else (_NONE_NAN if v is None else float(v))) for k, v in d.items()}
+
+
 def _with_arrays(given, pairs):
     """A fit's keywords with its keyword ARRAYS beside them (sparse W.5: UMAP's graph=, a sparse matrix as its
     descriptor; `_fit_keyword_arrays` sends them in the array block): those given (not None) added by name.

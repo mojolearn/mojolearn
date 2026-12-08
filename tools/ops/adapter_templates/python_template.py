@@ -238,6 +238,20 @@ def required_names(m):
     return set(m.get("python_required") or ()) | set(m.get("none_positional") or ())
 
 
+def dict_of_params(m):
+    """adapters3 (leftovers3 W-LO14; the conformal classes' fit(X_train, y_train, fit_params)): the params whose dict
+    value travels as a DICT naming every entry, each array entry in the method's named array block under its key (the
+    manifest's variadic array "dict_of"), in the params' order; [] for any other method. Such a method takes Python's
+    arguments: its declared arrays by name and position, then its params; no dict-of-arrays argument of its own."""
+    if not m.get("arrays_named"):
+        return []
+    named = set()
+    for a in m.get("arrays") or ():
+        of = a.get("dict_of")
+        named.update([of] if isinstance(of, str) else (of or ()))
+    return [p["name"] for p in m.get("params", []) if p["name"] in named]
+
+
 def dict_argument(m):
     """The Python argument that holds a method's caller-named arrays (C54 "arrays_named": a dict of arrays), named by
     the manifest's "python_dict_keyword" (lack-b2), else scikit-learn's / PyTorch's `state_dict`."""
@@ -1386,7 +1400,21 @@ def block_signature(e, m):
     shared = dict_argument(m) if m.get("arrays_named") and m.get("python_dict_keyword") in {
         p["name"] for p in kw} else None
     mapped = {shared: "(None if _is_mapping(%s) else %s)" % (shared, shared)} if shared else {}
-    if m.get("arrays_named"):
+    dict_of = dict_of_params(m)
+    if dict_of:
+        # adapters3 (leftovers3 W-LO14; parity rows conformal fit(X_train, y_train, fit_params), conformalize(...,
+        # predict_params), fit_conformalize(X, y, groups, fit_params, predict_params)): Python's arguments are the
+        # declared arrays by name and position, then the params in order. The named block is those arrays under their
+        # names plus each dict param's array entries under their keys (`_dict_of_block`); the dict param itself goes as
+        # the DICT naming every entry (`_dict_of_value`). Layout only. The branch below made the whole block ONE
+        # `state_dict` argument, so the generated def was fit(state_dict, fit_params=None).
+        declared = [a for a in arrays if not a.get("dict_of") and not a.get("held")]
+        for a in declared:
+            add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
+        array_exprs = ["_dict_of_block({%s}, (%s%s))" % (", ".join("%r: %s" % (a["name"], a["name"]) for a in declared),
+                                                          ", ".join(dict_of), "," if len(dict_of) == 1 else "")]
+        mapped.update({p: "_dict_of_value(%s)" % p for p in dict_of})
+    elif m.get("arrays_named"):
         if not any(q.get("python_dict_flatten") for q in kw) and shared is None:
             add(dict_argument(m), True)
         # (lane adapt2: python_dict_flatten, the named block is the flattened argument's arrays: a local, no argument)
@@ -1571,7 +1599,14 @@ def block_method_lines(e, m):
     doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
     if m.get("arrays") or m.get("params"):
         doc += ["", "        Parameters", "        ----------"]
-        if m.get("arrays_named"):
+        if dict_of_params(m):
+            # (adapters3: each declared array is its own argument; the dict params' array entries are documented with
+            # the params)
+            for a in m.get("arrays") or ():
+                if not a.get("dict_of") and not a.get("held"):
+                    doc.append("        %s : array (%s)%s" % (a["name"], "/".join(a.get("dtypes") or ("F32",)),
+                                                              ", optional" if a.get("optional") else ""))
+        elif m.get("arrays_named"):
             doc += ["        %s : dict of arrays" % dict_argument(m),
                     "            The arrays by name (%s)." % ", ".join(a["name"] for a in m.get("arrays") or ())]
         else:
@@ -2051,7 +2086,7 @@ def estimators_py(manifest):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
