@@ -32,7 +32,7 @@ THE TWO TABLES
                                    monte_carlo_integrate: the resample function entry (resample/fn_entry.mojo
                                    `resample_fn_entry_v1`, its request words unchanged: this table's request is the
                                    resample request with the devices appended after it) run under the device plan,
-                                   with the parallel driver's numeric-mode rule (identical only)
+                                   with the parallel driver's numeric-mode rule (the library's own word)
 
 COLUMNS. The cooperative drivers (every function but fit_exponential_smoothing, fit_arima and transform_rbf_sampler)
 are GPU only: Python's CPU-only install refuses them ("no CPU implementation of the cooperative multi-GPU driver ...",
@@ -94,7 +94,9 @@ from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WO
 from core.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted
 from core.parallel_classical_plan import pc_devices_admit
 from core.mode_answer import MODE_FAMILY_LINALG, MODE_FAMILY_KERNEL, MODE_FAMILY_TSA
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT,
+)
 from core.device_route import VENDOR_METAL
 from resample.fn_entry import resample_fn_entry_v1, RS_FN_ADDRESSES, RS_FN_INTS, RS_FN_FLOATS
 
@@ -240,26 +242,46 @@ def _param(entry: MemberStatePtr, key: String) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
+def _fast_word(mode: SchemaValue, refusal: String) raises:
+    """fast-refusals (2026-12-07): a `fast` library's mode rule for every driver: absent, or exactly 'fast' (this
+    library's own word). The IDENTICAL-only rule existed for the bit contract, which `fast` does not carry; the
+    driver's multi-device step itself refuses in plain words where `fast` has no kernel for it (cholesky, solver,
+    svm, hierarchy, gbdt, the pinned Gram outputs). A model worded 'identical' belongs to the identical library."""
+    if mode.kind == SCHEMA_VALUE_NONE:
+        return
+    if mode.kind == SCHEMA_VALUE_TEXT and mode.text == "fast":
+        return
+    if mode.kind == SCHEMA_VALUE_TEXT and mode.text == "identical":
+        raise Error(String(MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT))
+    raise Error("ValueError: " + refusal)
+
+
 def _identical_word(entry: MemberStatePtr, refusal: String) raises:
     """The drivers' `optional` mode policy (bindings/parallel_public_native_run.mojo `public_identical_admit` of the
-    model's own word): absent, or exactly 'identical'."""
+    model's own word): absent, or exactly 'identical'. In a `fast` library (compile time): `_fast_word`."""
     var mode = _param(entry, "numeric_mode")
+    comptime if MEMBER_ROUTE_MODE != 1:
+        _fast_word(mode, refusal)
+        return
     if mode.kind == SCHEMA_VALUE_NONE:
         return
     if mode.kind != SCHEMA_VALUE_TEXT or mode.text != "identical":
         raise Error("ValueError: " + refusal)
 
 
-def _identical_library(refusal: String) raises:
-    """The `default` mode policy (fit_coordinate_descent): the process default, which is this library's mode."""
-    comptime if MEMBER_ROUTE_MODE != 1:
-        raise Error("ValueError: " + refusal)
+# fast-refusals (2026-12-07): `_identical_library` (the `default` policy of fit_coordinate_descent: refuse in every
+# `fast` library) is deleted. Its decision was the bit contract alone; in a `fast` library the fit runs on one device
+# and solver/multi_gpu.mojo refuses several devices in plain words (no fast multi-device dot).
 
 
 def _answered_word(entry: MemberStatePtr, refusal: String, family: Int) raises:
     """The direct drivers' rule (bindings/parallel_plan_door.mojo `plan_require_identical`): absent, 'identical', or
-    'fast' where the identical set answers it for the door `family` (core/mode_answer.mojo)."""
+    'fast' where the identical set answers it for the door `family` (core/mode_answer.mojo). In a `fast` library
+    (compile time): `_fast_word`."""
     var mode = _param(entry, "numeric_mode")
+    comptime if MEMBER_ROUTE_MODE != 1:
+        _fast_word(mode, refusal)
+        return
     if mode.kind == SCHEMA_VALUE_NONE:
         return
     if mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(mode.text, family):
@@ -418,8 +440,8 @@ def _fit_kmeans(a: _IP, q: _IP, devices: List[Int]) raises:
     _refuse_class(_is(entry, "KMeans"), "TypeError: requires mojolearn.KMeans")
     _identical_word(entry, "parallel fit_kmeans requires IDENTICAL numeric mode")
     # the `kmeans` check (bindings/parallel_public_native_door.mojo:422-430): the metric exactly 'euclidean' and the
-    # default oversampling factor; the fit then runs identical (this function's schema serves the identical library
-    # only: Python set the model's numeric_mode to 'identical' for the fit)
+    # default oversampling factor; the fit then runs in this library's mode (fast-refusals 2026-12-07: the schema
+    # serves both libraries; the shards run the one-device assignment kernel, cluster/multi_gpu.mojo)
     var metric = _param(entry, "metric")
     if metric.kind != SCHEMA_VALUE_NONE and (metric.kind != SCHEMA_VALUE_TEXT or metric.text != "euclidean"):
         raise Error("ValueError: parallel KMeans requires metric='euclidean'")
@@ -432,8 +454,13 @@ def _fit_kmeans(a: _IP, q: _IP, devices: List[Int]) raises:
 def _fit_cd(a: _IP, q: _IP, devices: List[Int]) raises:
     var entry = _state(q[_I_HANDLE])
     _refuse_class(_is(entry, "Lasso") or _is(entry, "ElasticNet"), "TypeError: requires mojolearn.Lasso")
-    # mode policy `default`: the process default (bindings/mojolearn/_parallel_plans_linear.py mode='default')
-    _identical_library("parallel fit_coordinate_descent requires IDENTICAL numeric mode")
+    # mode policy `default`: the process default (bindings/mojolearn/_parallel_plans_linear.py mode='default'), which
+    # is this library's mode. fast-refusals (2026-12-07): a `fast` library fits on ONE device; its coordinate dot is
+    # gemv_n, which reads no plan (solver/impl/cd.mojo), so several devices are refused here rather than run on one.
+    comptime if MEMBER_ROUTE_MODE != 1:
+        if len(devices) > 1:
+            raise Error("NotImplementedError: parallel fit_coordinate_descent: this fast library has no multi-device "
+                        + "kernel; pass one device, or load the identical library to shard the fit over several")
     _fit_planned(entry, _x(a, q), _y(a, q), MemberMatrix(), devices, _COOPERATIVE)
 
 
@@ -925,10 +952,15 @@ def _fit_arima(a: _IP, q: _IP, devices: List[Int]) raises:
     _refuse_class(_is(entry, "ARIMA"), "TypeError: fit_arima requires mojolearn.ARIMA")
     # core/parallel_forecast_native_run.mojo `forecast_arima_mode_admit`: absent, 'identical', or 'fast' answered by
     # the identical set for TSA
+    # (fast-refusals 2026-12-07: a `fast` library admits its own word, `_fast_word`; every series is fitted by its
+    # own owner, so the split runs in `fast` too)
     var mode = _param(entry, "numeric_mode")
-    if mode.kind != SCHEMA_VALUE_NONE and (mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(mode.text,
-                                                                                                    MODE_FAMILY_TSA)):
-        raise Error("ValueError: parallel ARIMA requires IDENTICAL numeric mode")
+    comptime if MEMBER_ROUTE_MODE != 1:
+        _fast_word(mode, "parallel ARIMA requires IDENTICAL numeric mode")
+    else:
+        if mode.kind != SCHEMA_VALUE_NONE and (mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(
+                mode.text, MODE_FAMILY_TSA)):
+            raise Error("ValueError: parallel ARIMA requires IDENTICAL numeric mode")
     if _series_split(devices):
         _named(entry, "fit_arima")
         _fit_arima_split(entry, _series(a, q), devices, q[_I_WIDTH])
@@ -938,7 +970,7 @@ def _fit_arima(a: _IP, q: _IP, devices: List[Int]) raises:
 
 def _fit_es(a: _IP, q: _IP, devices: List[Int]) raises:
     """bindings/parallel_forecast_native_door.mojo `_fit_hw`: the class; the process default mode (this function's
-    schema serves the identical library only); series_per_shard (the schema's); the model's series (its constructor's
+    schema serves both libraries since fast-refusals 2026-12-07: each series is its owner's own fit); series_per_shard (the schema's); the model's series (its constructor's
     endog, ts_num of them: the member's own fit checks them); THE SERIES SPLIT over several devices of a GPU column
     (`_fit_es_split`), else the plain fit."""
     var entry = _state(q[_I_HANDLE])
@@ -1015,8 +1047,8 @@ def parallel_resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np:
                                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """bootstrap / permutation_test / monte_carlo_integrate with the replicates spread across GPUs
     (bindings/mojolearn/_parallel_plans_resample.py: the plain resample owner under the cooperative plan, its
-    numeric_mode the constant 'identical'). The parallel rule on numeric_mode (None or exactly 'identical', "parallel
-    resampling requires IDENTICAL numeric mode") is the schema's; this entry admits the devices, binds the plan and
+    numeric_mode the constant 'identical'). The parallel rule on numeric_mode (None or the library's own word; the
+    identical library's refusal "parallel resampling requires IDENTICAL numeric mode") is checked first here; this entry admits the devices, binds the plan and
     runs the resample function entry on the request's resample prefix (its own layout check and refusals), releasing
     the plan whatever happens. The resample entry's operations are this table's (0 bootstrap, 1 permutation_test,
     2 monte_carlo_integrate)."""
@@ -1029,6 +1061,16 @@ def parallel_resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np:
             raise Error("RuntimeError: unknown parallel resample function " + String(operation))
         var a = _IP(unsafe_from_address=aa)
         var q = _IP(unsafe_from_address=pp)
+        # fast-refusals (2026-12-07): the numeric_mode word (int RS_FN_INTS + 1: 1 'identical', 2 'fast', else
+        # absent) is this library's own word or absent (compile time). The schema spells both words since the
+        # owners run in `fast` too (resample/multi_gpu.mojo); the identical library refuses 'fast' in its old words.
+        var word = q[RS_FN_INTS + 1]
+        comptime if MEMBER_ROUTE_MODE == 1:
+            if word == 2:
+                raise Error("ValueError: parallel resampling requires IDENTICAL numeric mode")
+        else:
+            if word == 1:
+                raise Error(String(MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT))
         var devices = _devices(a[RS_FN_ADDRESSES], q[RS_FN_INTS])
         bound = _plan_enter(devices, _COOPERATIVE)
     except problem:

@@ -62,6 +62,13 @@ def method_reason(m):
     keywords, KEYWORD_INPUTS.)"""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
+    if public_name(m) == "check":
+        # genfix2 (leftovers2 W-LO7, misc-b2 W-CHECK): an estimator's check(X, *, method=None) is the package's
+        # top-level check FUNCTION with the estimator first (core/check_entry.mojo, the core's check driver; it serves
+        # admit methods over one array, CausalLM.forward(ids)), never the member's own query, which refuses naming the
+        # function. Python's runtime defines `check` on every estimator over that function (python_template
+        # RUNTIME_METHODS); every other language calls the generated top-level check.
+        return "the top-level check(estimator, X, method=...) function is this method (the core's check driver)"
     if m.get("call") == "admit":
         # lane wire-gen (C59): no X-shaped input; every output is one of the C55 kinds
         other = [o.get("kind") for o in m.get("outputs") or [] if o.get("kind") not in ADMIT_KINDS]
@@ -124,7 +131,12 @@ def estimator_reason(e):
     """Why the estimator is not offered in this pass, or None (offered)."""
     if e.get("c_pending"):
         return "C path: %s" % e["c_pending"]
-    if e.get("alias_of"):
+    # lane parity29 (parity-nn W-NN15 in every language): a PUBLIC alias ("public_alias": true: LanguageModelTrainer,
+    # LanguageModelConfig, GPT2Tokenizer) is a public name of the package, so every adapter lays it out: its manifest
+    # entry is a whole entry under its own name (gen_member_schema copies the target's params and methods), which the
+    # C library constructs by that name (C9), so it is offered as any estimator is (judged by the rules below).
+    # Python's template lays it out as `<alias> = <target>` (python_template.python_offered skips it before this rule)
+    if e.get("alias_of") and not e.get("public_alias"):
         # spec C9 / Q3 (SCHEMA-GEN by reading: the Host* classes are published in the private module
         # mojolearn._classical_host, bindings/mojolearn/_host_common.py:335): a private Python twin is no public
         # name of another language either; the C library serves it by name (lane AUDIT-GEN)

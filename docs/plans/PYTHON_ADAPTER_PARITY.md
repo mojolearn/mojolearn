@@ -12,20 +12,20 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 
 ## Counts
 
-938 public names; 909 served with nothing lacking; 28 served with something lacking.
+938 public names; 937 served with nothing lacking; 1 served with something lacking.
 
 | kind | names | served, nothing lacking |
 |---|---|---|
-| MS | 143 | 137 |
+| MS | 143 | 143 |
 | MP | 15 | 15 |
 | META | 28 | 28 |
 | FN | 394 | 394 |
-| NM | 147 | 130 |
-| CU | 75 | 71 |
+| NM | 147 | 146 |
+| CU | 75 | 75 |
 | CONST | 49 | 49 |
 | AO | 9 | 9 |
-| MOD | 52 | 51 |
-| ? | 26 | 25 |
+| MOD | 53 | 53 |
+| ? | 25 | 25 |
 
 ## Rows
 
@@ -121,12 +121,12 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | MinMaxScaler | MS | SCALER | yes |  |
 | VarianceThreshold | MS | SELECT | yes |  |
 | SelectKBest | MS | SELECT | yes |  |
-| LSTMRegressor | MS | SEQUENCE | yes | methods: load_state_dict (Python: takes the positional argument state, which the runtime does not pass), step (Python: takes the positional argument state, which the runtime does not pass) |
-| LSTMClassifier | MS | SEQUENCE | yes | methods: load_state_dict (Python: takes the positional argument state, which the runtime does not pass), step (Python: takes the positional argument state, which the runtime does not pass) |
-| GRURegressor | MS | SEQUENCE | yes | methods: load_state_dict (Python: takes the positional argument state, which the runtime does not pass), step (Python: takes the positional argument state, which the runtime does not pass) |
-| GRUClassifier | MS | SEQUENCE | yes | methods: load_state_dict (Python: takes the positional argument state, which the runtime does not pass), step (Python: takes the positional argument state, which the runtime does not pass) |
-| RNNRegressor | MS | SEQUENCE | yes | methods: load_state_dict (Python: takes the positional argument state, which the runtime does not pass), step (Python: takes the positional argument state, which the runtime does not pass) |
-| RNNClassifier | MS | SEQUENCE | yes | methods: load_state_dict (Python: takes the positional argument state, which the runtime does not pass), step (Python: takes the positional argument state, which the runtime does not pass) |
+| LSTMRegressor | MS | SEQUENCE | yes |  |
+| LSTMClassifier | MS | SEQUENCE | yes |  |
+| GRURegressor | MS | SEQUENCE | yes |  |
+| GRUClassifier | MS | SEQUENCE | yes |  |
+| RNNRegressor | MS | SEQUENCE | yes |  |
+| RNNClassifier | MS | SEQUENCE | yes |  |
 | SGDClassifier | MS | SGD | yes |  |
 | SGDRegressor | MS | SGD | yes |  |
 | Perceptron | MS | SGD | yes |  |
@@ -336,7 +336,7 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | compute_propensity_score | FN | CAUSAL | yes |  |
 | trim_propensity | FN | CAUSAL | yes |  |
 | overlap_diagnostics | FN | CAUSAL | yes |  |
-| OverlapResult | CU | CAUSAL | yes (the result of overlap_diagnostics: spec Q13) | methods: check |
+| OverlapResult | CU | CAUSAL | yes (the result of causal.overlap_diagnostics: spec Q13) |  |
 | IPWEstimator | META | CAUSAL | yes |  |
 | DRLearner | META | CAUSAL | yes |  |
 | NearestNeighborMatch | NM | CAUSAL | yes |  |
@@ -451,9 +451,9 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | optimize.solve_qp | FN | OPT | yes |  |
 | optimize.linprog | FN | OPT | yes |  |
 | optimize.minimize | FN | OPT | yes |  |
-| optimize.OptimizeResult | CU | OPT | yes (the result of optimize.linprog: spec Q13) | methods: check; bases not read (outside the package): dict |
-| optimize.QPResult | CU | OPT | yes (the result of optimize.solve_qp: spec Q13) | methods: check |
-| optimize.QPInfo | CU | OPT | yes (the result of optimize.solve_qp: spec Q13) | methods: check |
+| optimize.OptimizeResult | CU | OPT | yes (the result of optimize.linprog: spec Q13) |  |
+| optimize.QPResult | CU | OPT | yes (the result of optimize.solve_qp: spec Q13) |  |
+| optimize.QPInfo | CU | OPT | yes (the result of optimize.solve_qp: spec Q13) |  |
 | optimize.UserObjective | CU | BAYES | yes |  |
 | pde.heat | FN | PDE | yes |  |
 | pde.advection | FN | PDE | yes |  |
@@ -669,8 +669,8 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | TreeExplainer | META | EXPLAIN | yes |  |
 | KernelExplainer | META | EXPLAIN | yes |  |
 | PermutationExplainer | META | EXPLAIN | yes |  |
-| HostForest | NM | EXTRA_TREES | yes | attributes: device, estimator, inference_engine |
-| HostGBDT | NM | GBDT | yes | methods: from_file; attributes: feature_importances_ (C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)) |
+| HostForest | NM | EXTRA_TREES | yes |  |
+| HostGBDT | NM | GBDT | yes |  |
 | host_model | FN | HOST | yes |  |
 | host_predict | FN | HOST | yes |  |
 | host_predict_proba | FN | HOST | yes |  |
@@ -702,19 +702,19 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | ensemble.LEAF_ESTIMATION_SIMPLE | CONST | GBDTX | yes |  |
 | ensemble.SCORE_FUNCTION_SOLAR_L2 | CONST | GBDTX | yes |  |
 | ensemble.SCORE_FUNCTION_COSINE | CONST | GBDTX | yes |  |
-| SGD | NM | NN_OPTIM | yes | method arguments keyword-only or moved here, positional in the old method: step(max_norm); step_accumulated(max_norm); step_device(max_norm) |
-| Sequential | NM | NN_SEQUENTIAL | yes | methods: predict (Python: an array block beside the inputs X: the runtime passes one or the other), predict_proba (Python: an array block beside the inputs X: the runtime passes one or the other); method arguments keyword-only or moved here, positional in the old method: linear(units, bias); log_softmax(dim); layer_norm(eps); dropout(p); residual(source); reshape(shape); permute(axes); conv2d(out_channels, kernel_size, stride, padding, bias, groups); max_pool2d(kernel_size, stride); avg_pool2d(kernel_size, stride); conv1d(out_channels, kernel_size, stride, padding, bias, groups); max_pool1d(kernel_size, stride, padding); avg_pool1d(kernel_size, stride, padding); adaptive_avg_pool1d(output_size); conv3d(out_channels, kernel_size, stride, padding, dilation, groups, bias); max_pool3d(kernel_size, stride, padding, dilation, return_indices, ceil_mode); avg_pool3d(kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override); adaptive_avg_pool3d(output_size); conv_transpose3d(out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation); upsample3d(size, scale_factor, mode, align_corners); batch_norm3d(num_features, eps, momentum, affine, track_running_stats); instance_norm3d(num_features, eps, momentum, affine, track_running_stats); branch(source); concat(sources, axis); gelu(approximate); leaky_relu(negative_slope); elu(alpha); prelu(num_parameters, init); hardtanh(min_val, max_val); celu(alpha); hardshrink(lambd); softshrink(lambd); threshold(threshold, value); softmin(dim); glu(dim); rms_norm(eps); rotary(head_dim, theta); multiply(source); narrow(axis, start, length); embedding(num_embeddings, embedding_dim); attention(heads, kv_heads, rotary, theta, window, causal); lstm(hidden_size, num_layers); gru(hidden_size, num_layers); rnn(hidden_size, num_layers); batch_norm1d(num_features, eps, momentum, affine, track_running_stats); batch_norm2d(num_features, eps, momentum, affine, track_running_stats); group_norm(num_groups, num_channels, eps, affine); instance_norm1d(num_features, eps, momentum, affine, track_running_stats); instance_norm2d(num_features, eps, momentum, affine, track_running_stats); flip(dims); afno2d(hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor); selective_scan(d_state); ssd_scan(heads); trapezoid_scan(heads, d_state); lm_head(vocab, tie); mamba2_block(dt_limit); transformer_block(n_heads, intermediate_size, n_kv_heads, window, rope_theta, rope_dim, rope_scaling, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap); moe(intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act); gcn_conv(out_channels); sage_conv(out_channels); gat_conv(out_channels); gin_conv(hidden_channels, out_channels); spectral_conv1d(out_channels, modes); multihead_attention(embed_dim, num_heads, dropout, bias, add_bias_kv, add_zero_attn, kdim, vdim, batch_first); positional_encoding(d_model, dropout, max_len); transformer_encoder_layer(d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias); transformer_decoder_layer(d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias); conv_transpose1d(out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation); conv_transpose2d(out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation); adaptive_avg_pool2d(output_size); adaptive_max_pool2d(output_size); adaptive_max_pool1d(output_size); zero_pad1d(padding); zero_pad2d(padding); constant_pad1d(padding, value); constant_pad2d(padding, value); reflection_pad1d(padding); reflection_pad2d(padding); replication_pad1d(padding); replication_pad2d(padding); upsample(size, scale_factor, mode, align_corners); pixel_shuffle(upscale_factor); pixel_unshuffle(downscale_factor); compile(loss, optimizer, lr); add(kind); load_state_dict(state); attributes: layers |
-| Adam | NM | NN_OPTIM | yes | method arguments keyword-only or moved here, positional in the old method: step(max_norm); step_accumulated(max_norm); step_device(max_norm) |
+| SGD | NM | NN_OPTIM | yes |  |
+| Sequential | NM | NN_SEQUENTIAL | yes | method arguments keyword-only or moved here, positional in the old method: load_state_dict(state); attributes: layers |
+| Adam | NM | NN_OPTIM | yes |  |
 | UNet | NM | NN_SEQUENTIAL | yes |  |
-| AdamW | NM | NN_OPTIM | yes | method arguments keyword-only or moved here, positional in the old method: step(max_norm); step_accumulated(max_norm); step_device(max_norm) |
+| AdamW | NM | NN_OPTIM | yes |  |
 | LanguageModel | NM | NN_SEQUENTIAL | yes |  |
 | RMSprop | NM | NN_OPTIM | yes |  |
-| SCVI | NM | NN_SCVI | yes | methods: set_state (Python: its required argument n_genes follows an optional one); method arguments keyword-only or moved here, positional in the old method: fit(batch, labels); fit_transform(batch, labels); get_normalized_expression(indices, transform_batch, gene_list); posterior_predictive_sample(indices, n_samples, gene_list) |
+| SCVI | NM | NN_SCVI | yes |  |
 | Adagrad | NM | NN_OPTIM | yes |  |
 | Mamba1Block | NM | NN_BLOCK | yes |  |
 | Lion | NM | NN_OPTIM | yes |  |
 | Mamba2Block | NM | NN_BLOCK | yes |  |
-| Adafactor | NM | NN_OPTIM | yes | attributes: state (C path: one dict per params: read it with state_dict()) |
+| Adafactor | NM | NN_OPTIM | yes |  |
 | Mamba3Block | NM | NN_BLOCK | yes |  |
 | LAMB | NM | NN_OPTIM | yes |  |
 | TransformerBlock | NM | NN_BLOCK | yes |  |
@@ -727,9 +727,9 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | ExponentialLR | NM | NN_SCHEDULE | yes |  |
 | transformer.TransformerDecodeSession | NM | NN_BLOCK | yes |  |
 | OneCycleLR | NM | NN_SCHEDULE | yes |  |
-| ops.Session | NM | NN_SESSION | yes | method arguments keyword-only or moved here, positional in the old method: mamba_block(weights); attention_block(weights); load_weights(path, names) |
+| ops.Session | NM | NN_SESSION | yes |  |
 | training.ConstantLR | NM | NN_SCHEDULE | yes |  |
-| ops.Program | NM | NN_SESSION | yes | attributes: input_kinds, input_shapes, output_shapes, params |
+| ops.Program | NM | NN_SESSION | yes |  |
 | training.WarmupLinearLR | NM | NN_SCHEDULE | yes |  |
 | ops.BatchSource | NM | NN_SESSION | yes |  |
 | training.WarmupCosineLR | NM | NN_SCHEDULE | yes |  |
@@ -784,12 +784,12 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | importers.supported_ops | FN | NN | yes |  |
 | importers.UnsupportedModel | AO | NN | yes (the generated runtime's, over the C library) |  |
 | importers.onnx.read | FN | NN | yes |  |
-| BpeTokenizer | NM | LM_TOKENIZER | yes | method arguments keyword-only or moved here, positional in the old method: encode_batch(allow_endoftext); decode_batch(errors) |
-| GPT2Tokenizer | NM | LM_TOKENIZER | yes | definition not read (__init__.py:632 is not a class or def of this name) |
+| BpeTokenizer | NM | LM_TOKENIZER | yes |  |
+| GPT2Tokenizer | NM | LM_TOKENIZER | yes |  |
 | tokenizer.BpeVocabularyTrainer | NM | LM_TOKENIZER | yes |  |
 | tokenizer.TrainedBpeVocabulary | NM | LM_TOKENIZER | yes |  |
-| SmallByteLanguageModelTrainer | NM | LM_BYTE | yes | method arguments keyword-only or moved here, positional in the old method: load_state_dict(state) |
-| LanguageModelTrainer | NM | LM_BYTE | yes | method arguments keyword-only or moved here, positional in the old method: load_state_dict(state) |
+| SmallByteLanguageModelTrainer | NM | LM_BYTE | yes |  |
+| LanguageModelTrainer | NM | LM_BYTE | yes |  |
 | LanguageModelInference | NM | LM_BYTE | yes |  |
 | ByteLanguageModelConfig | CU | LM_BYTE | yes |  |
 | LanguageModelConfig | CU | LM_BYTE | yes |  |
@@ -798,8 +798,8 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | lm_corpus.TokenBatches | NM | LM_TOKENIZER | yes |  |
 | lm_corpus.require_vocabulary | FN | LM | yes |  |
 | lm_corpus.tokenizer_for | FN | LM | yes |  |
-| models.ParallelCausalLM | NM | LM_CAUSAL | yes | method arguments keyword-only or moved here, positional in the old method: load_state_dict(state_dict) |
-| models.CausalLM | NM | LM_CAUSAL | yes | method arguments keyword-only or moved here, positional in the old method: load_state_dict(state_dict) |
+| models.ParallelCausalLM | NM | LM_CAUSAL | yes |  |
+| models.CausalLM | NM | LM_CAUSAL | yes |  |
 | models.CausalLMState | CU | LM_CAUSAL | yes |  |
 | models.GenerationStream | NM | LM_CAUSAL | yes |  |
 | models.Checkpoint | NM | LM_CAUSAL | yes |  |
@@ -808,7 +808,7 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | models.ModelPlan | CU | LM_CAUSAL | yes |  |
 | models.PATTERNS | CONST | LM | yes |  |
 | models.SafetensorsFile | NM | LM_CAUSAL | yes |  |
-| models.Tokenizer | NM | LM_CAUSAL | yes | method arguments keyword-only or moved here, positional in the old method: encode(text) |
+| models.Tokenizer | NM | LM_CAUSAL | yes |  |
 | models.UnsupportedModel | AO | LM | yes (the generated runtime's, over the C library) |  |
 | models.catalog | FN | LM | yes |  |
 | models.plan_for | FN | LM | yes |  |
@@ -929,14 +929,14 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | pharmacometrics | MOD | not in the spec's inventory | yes (module) |  |
 | statespace | MOD | not in the spec's inventory | yes (module) |  |
 | seqmc | MOD | not in the spec's inventory | yes (module) |  |
-| signal | ? | not in the spec's inventory | not in C yet: spec lane N-SIGSPEC | all of it (not served) |
+| signal | MOD | not in the spec's inventory | yes (module) |  |
 | astro | MOD | not in the spec's inventory | yes (module) |  |
 | mcrisk | MOD | not in the spec's inventory | yes (module) |  |
 | optimize | MOD | not in the spec's inventory | yes (module) |  |
 | portfolio | MOD | not in the spec's inventory | yes (module) |  |
 | survx | MOD | not in the spec's inventory | yes (module) |  |
 | mixedmodels | MOD | not in the spec's inventory | yes (module) |  |
-| causal | MOD | not in the spec's inventory | yes (module) | names not laid out in it: OverlapResult, overlap_diagnostics |
+| causal | MOD | not in the spec's inventory | yes (module) |  |
 | conformal | MOD | not in the spec's inventory | yes (module) |  |
 | bayes | MOD | not in the spec's inventory | yes (module) |  |
 | pharmadev | MOD | not in the spec's inventory | yes (module) |  |

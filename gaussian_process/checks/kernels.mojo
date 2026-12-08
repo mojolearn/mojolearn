@@ -824,6 +824,12 @@ comptime GP_IDN_PRESCALE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not (
     is_defined["MOJOLEARN_IDN_GP_PRESCALE_OFF"]()
 ) or CF_GP_IDN_PRESCALE
 
+#: fast-refusals (2026-12-07): the row-shard device-range refusal (the IDENTICAL library keeps its old words).
+comptime _GP_DEVICE_RANGE_TEXT = (
+    "parallel GP requires IDENTICAL and 1..64 devices" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "parallel GP requires 1..64 devices"
+)
+
 
 def gp_prescale_kernel(
     dst: MutPointer[Float32, MutAnyOrigin],
@@ -1332,8 +1338,11 @@ def gp_kernel_matrix(
         var setting = device_plan_setting("MOJOLEARN_GP_DEVICE_COUNT")
         if setting != "" and setting != "1":
             var count = Int(setting)
-            if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-                raise Error("parallel GP requires IDENTICAL and 1..64 devices")
+            # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone;
+            # the device-range refusal keeps its IDENTICAL words unchanged. Each
+            # owner evaluates its own rows with this function on one device.
+            if count < 1 or count > 64:
+                raise Error(String(_GP_DEVICE_RANGE_TEXT))
             if sabotage != GP_SAB_NONE:
                 raise Error("parallel GP does not execute sabotage probes")
             _gp_rows(ctx, output, x, y, dls, m, n, d, spec, is_self, elem_tpb, count)

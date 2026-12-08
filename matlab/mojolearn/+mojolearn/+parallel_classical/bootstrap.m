@@ -12,7 +12,7 @@ function varargout = bootstrap(varargin)
 %     random_state: Seed of the replicate stream (int, default 0).
 %     q_or_prop: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise (float|int, default 0.5).
 %     r_first: Index of the first replicate (int, default 0).
-%     numeric_mode: None or 'identical' (the parallel resampling runs identical only) (str|None, default null).
+%     numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library (str|None, default null).
 %     paired: False with two arrays in data runs the unpaired bootstrap (bool, default true).
 %   Outputs, in this order: point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high
 %

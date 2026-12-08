@@ -1442,17 +1442,42 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
     builds it."""
     var p = causal_plan_view(slot[].config_text)
     var names = causal_plan_checkpoint_names(p)
-    if v.array_count != len(names):
-        raise Error("CausalLM.load_state_dict: expected " + String(len(names)) + " arrays (the plan's "
-                    + "checkpoint_names(), in order), got " + String(v.array_count))
+    # lane parity29: the block NAMED by the caller (Python's dict of checkpoint name to array, the schema's
+    # "named": true; C's keys): each checkpoint name found by its key, a missing one and then an unknown key refused
+    # in the old door's words (bindings/causal_lm_construct_door.mojo `_causal_model_read_weights` :1091, :1097);
+    # without keys the arrays are taken in checkpoint_names() order, as before. Once per load.
+    var index = List[Int](capacity=len(names))
+    if v.array_keys != 0:
+        var at = Dict[String, Int]()
+        for j in range(v.array_count):  # driver-loop: over the caller's named arrays (once per load)
+            at[v.array_key(j)] = j
+        for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
+            if names[k] not in at:
+                raise Error("CausalLM.load_state_dict: missing key " + names[k])
+            index.append(at[names[k]])
+        if v.array_count != len(names):
+            var known = Dict[String, Int]()
+            for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per refused load)
+                known[names[k]] = k
+            for j in range(v.array_count):  # driver-loop: over the caller's named arrays (once per refused load)
+                var key = v.array_key(j)
+                if key not in known:
+                    raise Error("CausalLM.load_state_dict: unexpected key " + key)
+    else:
+        if v.array_count != len(names):
+            raise Error("CausalLM.load_state_dict: expected " + String(len(names)) + " arrays (the plan's "
+                        + "checkpoint_names(), in order), got " + String(v.array_count))
+        for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
+            index.append(k)
     var tensors = Dict[String, CausalTensor]()
     for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
-        if not v.array_given(k):
+        var j = index[k]
+        if not v.array_given(j):
             raise Error("CausalLM.load_state_dict: missing key " + names[k])
-        var m = v.array_view(k, names[k])
+        var m = v.array_view(j, names[k])
         if (m.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32:
             raise Error("TypeError: CausalLM: tensor " + names[k] + " must be float32")
-        var shape = v.array_shape(k)
+        var shape = v.array_shape(j)
         var n = m.rows * m.cols
         var data = List[Float32](unsafe_uninit_length=max(n, 1))
         if n > 0:

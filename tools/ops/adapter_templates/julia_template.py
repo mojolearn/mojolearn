@@ -517,7 +517,8 @@ def julia_estimator_reason(e):
     a specification / splitter offered without a fit, any other estimator only with a fit Julia offers."""
     if e.get("c_pending"):
         return "C path: %s" % e["c_pending"]
-    if e.get("alias_of") or not e.get("routed", True):
+    # (lane parity29: a PUBLIC alias is judged as its target is, offer.estimator_reason)
+    if (e.get("alias_of") and not e.get("public_alias")) or not e.get("routed", True):
         return offer.estimator_reason(e)
     if e.get("role") in ("spec", "splitter") or no_fit_offered(e):
         return None

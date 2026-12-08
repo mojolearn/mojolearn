@@ -24374,7 +24374,7 @@ pub mod parallel_classical {
 
     static F_FIT_ARIMA: FunctionCell = FunctionCell::new(c"parallel_classical.fit_arima");
 
-    /// Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+    /// Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
     ///
     /// Its outputs: none. Optional arguments through [`FitKmeans`].
     pub fn fit_kmeans<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>) -> FitKmeans<'a> {
@@ -24840,7 +24840,7 @@ pub mod parallel_classical {
             self
         }
 
-        /// None or 'identical' (the parallel resampling runs identical only) (default `None`).
+        /// None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -24927,7 +24927,7 @@ pub mod parallel_classical {
             self
         }
 
-        /// None or 'identical' (the parallel resampling runs identical only) (default `None`).
+        /// None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -24995,7 +24995,7 @@ pub mod parallel_classical {
             self
         }
 
-        /// None or 'identical' (the parallel resampling runs identical only) (default `None`).
+        /// None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });

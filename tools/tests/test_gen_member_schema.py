@@ -358,6 +358,9 @@ def test_offer_leaves_aliases_out():
     fit = manifest_method("fit", ["X:F32[n,d]"])
     assert "alias of StandardScaler" in offer.estimator_reason({"name": "H", "routed": True, "alias_of": "StandardScaler",
                                                                  "methods": [fit]})
+    # (lane parity29, W-NN15 in every language: a PUBLIC alias is judged as any estimator, so it is laid out)
+    public = {"name": "P", "routed": True, "alias_of": "StandardScaler", "public_alias": True, "methods": [fit]}
+    assert offer.estimator_reason(public) == offer.estimator_reason(dict(public, alias_of=None, public_alias=None))
 
 
 def test_r_constructor_names_avoid_base_r():

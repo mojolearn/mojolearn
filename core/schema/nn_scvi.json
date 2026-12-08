@@ -50,14 +50,14 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "None runs on this library's device."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "python_no_y": true, "python_positional": ["batch", "labels"],
          "sparse": {"rule": "kernel"},
          "arrays": [
            {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "note": "a float array is refused by the member in the door's words (bindings/scvi_pyapi_door.mojo:99-100)"},
            {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
          ],
          "note": "X dense (any integer or float dtype, read as given: MEMBER_X_AS_GIVEN) or sparse (CSR / CSC / COO descriptor); batch and label codes 0, 1, ... (labels read by dispersion='gene-label'). autograd/scvi_member.mojo `_fit`."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "python_no_y": true, "python_positional": ["batch", "labels"],
          "sparse": {"rule": "kernel"},
          "arrays": [
            {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
@@ -84,6 +84,7 @@
          ],
          "note": "The door's op 1 (bindings/scvi_pyapi_door.mojo:620-696); values checked by the member in the door's order and words."},
         {"name": "get_normalized_expression", "op": "TRANSFORM", "query": 2, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "python_positional": ["X", "batch", "labels", "indices", "transform_batch", "gene_list", "library_size", "n_samples", "n_samples_overall", "weights", "batch_size", "return_mean", "return_numpy", "silent", "dataloader"],
          "arrays": [
            {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
            {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
@@ -105,6 +106,7 @@
          ],
          "outputs": [{"name": "expression", "kind": "data", "dtype": "F32", "rank": [2, 3], "doc": "(n_cells, genes), or (n_samples, n_cells, genes) without return_mean."}]},
         {"name": "posterior_predictive_sample", "op": "TRANSFORM", "query": 3, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "python_positional": ["X", "batch", "labels", "indices", "n_samples", "gene_list", "batch_size", "dataloader"],
          "arrays": [
            {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
            {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
@@ -176,7 +178,7 @@
            {"name": "validation_curve", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "Absent when the model has none (Python's None)."}
          ],
          "note": "Python's init_params are the state's own parameters (mojolearn_estimator_get_params) in C."},
-        {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "dict_keywords": true, "python_dict_keyword": "state", "python_positional": ["state"], "outputs": [{"name": "self", "kind": "self"}], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+        {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "dict_keywords": true, "python_dict_keyword": "state", "python_dict_settings": "init_params", "python_positional": ["state"], "outputs": [{"name": "self", "kind": "self"}], "admit": "autograd/scvi_member.mojo scvi_member_v2",
          "arrays": [
            {"name": "params", "dtypes": ["F32", "F64"], "rank": [1, 1]},
            {"name": "loss_curve", "dtypes": ["F32", "F64"], "rank": [1, 1]},

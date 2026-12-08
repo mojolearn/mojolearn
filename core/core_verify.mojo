@@ -609,6 +609,12 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
             bump = False
 
 
+# leftovers3: genfix2's `_calls_before` (a call marked `before_make` k run before make k: the vocabulary's write_ranks
+# writing the corpus prepare reads) was removed with VerifyCall.before_make: the corpus lanes take the lane's own FILES
+# (VerifyLane.file_names, `_lane_files`), which a tamper run changes; the write_ranks corpus gave the tamper nothing to
+# change. One mechanism (AGENTS.md "remove what a change made unnecessary"); recoverable at 64295164b8.
+
+
 def _bump_first(mut arrays: List[VerifyArray]) -> Bool:
     """Change one word of the first numeric array of `arrays` (VERIFY_FLAG_TAMPER); whether one was changed."""
     for k in range(len(arrays)):  # small-loop(a make's or a call's arrays: a few)

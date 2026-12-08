@@ -1002,6 +1002,17 @@ def _trainer_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     return slot^
 
 
+def _integer_token(token: String) -> Bool:
+    """True when a JSON number token is an integer literal (no '.', no exponent): Python's json.dumps writes an int as
+    `7000` and a float as `7000.0` (lane parity29)."""
+    var view = token.as_bytes()
+    for i in range(len(view)):  # small-loop(the bytes of one number token, once per construction)
+        var b = view[i]
+        if b == UInt8(46) or b == UInt8(101) or b == UInt8(69):
+            return False
+    return True
+
+
 def _worker_address_pair(mut s: CrossWorkerState, address: String) raises:
     """Worker `address` as the JSON text of Python's (host, port) pair, `["host", port]` (lane parity-par): exactly
     two items, a text host and a whole port in [1, 65535], refused in the door's words (`cross_vendor_worker_init`
@@ -1024,7 +1035,9 @@ def _worker_address_pair(mut s: CrossWorkerState, address: String) raises:
     var port_node = json_item(doc, root, 1)
     if json_kind(doc, host_node) != JSON_STRING:
         raise Error("ValueError: worker host requires str; Python string hooks are not accepted")
-    if json_kind(doc, port_node) != JSON_NUMBER:
+    if json_kind(doc, port_node) != JSON_NUMBER or not _integer_token(doc.text[port_node]):
+        # (lane parity29, the orchestrator's item: a port given as a float, 7000.0, is refused as the old door's
+        # cv_int refuses any non-int, even one denoting a whole number; its JSON token has a '.' or an exponent)
         raise Error("ValueError: worker port requires a native int; Python conversion hooks are not accepted")
     var port = json_number_int(doc, port_node)
     if not json_number_equals(doc, port_node, port):

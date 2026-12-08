@@ -734,17 +734,39 @@ def cross_trainer_checkpoint_text(c: CrossTrainerPtr, p: Int, m: Int, v: Int, fl
     return text^
 
 
+def _is_json_object_text(text: String) -> Bool:
+    """True when the text's first byte that is not a blank (space, tab, CR, LF) is '{': a checkpoint given as its JSON
+    text rather than a file's path (lane parity29)."""
+    var view = text.as_bytes()
+    for i in range(len(view)):  # small-loop(the leading blanks of one text, once per restore)
+        var b = view[i]
+        if b == UInt8(123):
+            return True
+        if b != UInt8(32) and b != UInt8(9) and b != UInt8(10) and b != UInt8(13):
+            return False
+    return False
+
+
 def cross_trainer_from_checkpoint(path: String, devices: List[Int], pool_given: Bool, pool_value: Bool,
                                   schedule: Int) raises -> Int:
     """`ParallelByteLanguageModelTrainer.from_checkpoint(checkpoint, devices, pool_optimizer, schedule)` (the door's
     :1061-1072) of a checkpoint FILE (the C form of the dict `checkpoint()` returns): the contract (schema,
     reduction), the state's whole admission (the codec's `byte_state_unpack`, as a JSON checkpoint's), then the
-    constructor with the checkpoint's logical_shards."""
-    var size = corpus_run_file_size(path)
-    var raw = List[UInt8](length=size + 1, fill=UInt8(0))
-    var failure = ByteCheckpointWriteFailure()
-    var got = byte_file_read(path, Int(raw.unsafe_ptr()), size + 1, failure)
-    raw.resize(got, UInt8(0))
+    constructor with the checkpoint's logical_shards. Lane parity29: `path` may also be the checkpoint ITSELF, the JSON
+    text `checkpoint()` answers (Python's dict, which its adapter sends as that text): a text whose first non-blank
+    byte is '{' is parsed as given, any other is a file's path."""
+    var raw = List[UInt8]()
+    if _is_json_object_text(path):
+        var view = path.as_bytes()
+        raw = List[UInt8](capacity=len(view))
+        for i in range(len(view)):  # cpu-route: one copy of the checkpoint text, once per restore
+            raw.append(view[i])
+    else:
+        var size = corpus_run_file_size(path)
+        raw = List[UInt8](length=size + 1, fill=UInt8(0))
+        var failure = ByteCheckpointWriteFailure()
+        var got = byte_file_read(path, Int(raw.unsafe_ptr()), size + 1, failure)
+        raw.resize(got, UInt8(0))
     var doc = JsonDoc()
     var root = -1
     try:
@@ -886,11 +908,16 @@ def cross_trainer_query(address: Int, call: _CallPtr, query: Int) raises:
         _ownership(c, call, True)
     elif query == PT_Q_CHECKPOINT:
         var path = _final(call, 0)
-        if path[].kind != SCHEMA_VALUE_TEXT:
+        if path[].kind != SCHEMA_VALUE_TEXT and path[].kind != SCHEMA_VALUE_NONE:
             raise Error("TypeError: path must be a str")
         var targets = _export_into(c, call, 0, False)
         var text = cross_trainer_checkpoint_text(c, targets[0], targets[1], targets[2], targets[3])
-        byte_json_checkpoint_write_path(path[].text, text)
+        if path[].kind == SCHEMA_VALUE_NONE:
+            # lane parity29: Python's checkpoint() RETURNS the dict: its canonical JSON text as the RESULT's
+            # `checkpoint` field (the adapter decodes it, layout); a path writes the same text to the file (the C form)
+            _put_bytes_text(call, "checkpoint", text)
+        else:
+            byte_json_checkpoint_write_path(path[].text, text)
         _ = len(text)
     elif query == PT_Q_CLOSE:
         var was_open = c[].session.handle != 0

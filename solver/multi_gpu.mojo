@@ -59,7 +59,13 @@ def profile_dot_parallel(
     if value == "" or value == "1":
         return False
     var count = Int(value)
-    if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+    # fast-refusals (2026-12-07): the shards run the identical split-K GEMM
+    # profile's leaf and fold kernels; `fast` has no multi-device form of its
+    # own dot, so it refuses in words that say so. IDENTICAL is unchanged.
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        raise Error("parallel solver: this fast library has no multi-device kernel; one device runs in fast, "
+                    + "and the identical library shards the dot over 1..64 devices")
+    if count < 1 or count > 64:
         raise Error("parallel solver requires IDENTICAL and 1..64 devices")
     # one leaf has nothing to shard (v1: k <= 128; the profile's own bound)
     if k <= CONTRACT_K_LEAF_MIN:

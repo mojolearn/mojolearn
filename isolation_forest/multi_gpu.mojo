@@ -15,7 +15,6 @@ order (`_pooled_path_lengths` in the impl file).
 from max.gpu.host import DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
 from core.host_parallel import host_parallelize
 from core.identity_trace import IdentityTrace
@@ -115,8 +114,9 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     Owed a two-device column (`MOJOLEARN_PAR_DEVICES=0,1`); no host binding
     restates this driver, so no CPU column can watch it fire.
     """
-    if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("parallel IsolationForest requires IDENTICAL")
+    # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone. Each
+    # owner builds whole trees with the one-device `forest.fit` of its mode;
+    # trees never combine floats across owners, so `fast` takes the same split.
     var active = min(count, params.n_estimators)
     ctx.synchronize()
     var shards = List[IFModelShard]()

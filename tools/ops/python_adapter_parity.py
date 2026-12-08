@@ -69,13 +69,35 @@ def runtime_estimator_methods():
     with ast once, never imported; lane misc-b): a method the runtime gives every estimator (`check` once the runtime
     drives the core's check, core/schema/functions/runtime.json) is not a lack of any class. Never optimistic: a name
     counts only when the runtime file defines it."""
+    return runtime_class_methods("_Estimator")
+
+
+def runtime_class_methods(class_name):
+    """The public methods a class of the generated runtime defines (read with ast, never imported). Lane parity29:
+    also `_Record`, the class every result object of the generated package is made from (`_record_class`): a method it
+    defines (`check`, the old package's inherited CheckMixin.check on OptimizeResult, QPResult, QPInfo,
+    OverlapResult) is a method of every result class. Never optimistic: a name counts only when the file defines it."""
     try:
         tree = ast.parse(RUNTIME.read_text())
     except (OSError, SyntaxError):
         return set()
     for node in tree.body:
-        if isinstance(node, ast.ClassDef) and node.name == "_Estimator":
+        if isinstance(node, ast.ClassDef) and node.name == class_name:
             return {f.name for f in node.body if isinstance(f, ast.FunctionDef) and not f.name.startswith("_")}
+    return set()
+
+
+def runtime_class_bases(class_name):
+    """The bases (plain names) of a class of the generated runtime (read with ast, never imported). Lane parity29:
+    `_Record(dict)`, so a result class whose old form also subclasses dict (scipy's OptimizeResult) has that base
+    in the generated package. Never optimistic: only the names the file writes."""
+    try:
+        tree = ast.parse(RUNTIME.read_text())
+    except (OSError, SyntaxError):
+        return set()
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == class_name:
+            return {b.id for b in node.bases if isinstance(b, ast.Name)}
     return set()
 
 
@@ -134,6 +156,15 @@ def _static_all(path, sklearn_layout):
     return names
 
 
+def _is_self_module(value):
+    """True for `sys.modules[__name__]` (any alias of sys): the module binding its own name to itself
+    (bindings/mojolearn/_signal_api.py:1087 `signal = _sys.modules[__name__]`, so `from ._signal_api import signal`
+    is the module). Lane parity29: that assignment counted as the module DEFINING the name `signal`, so the routed
+    file was not taken for the module mojolearn.signal and its row stayed "not in C yet ... all of it (not served)"."""
+    return (isinstance(value, ast.Subscript) and isinstance(value.value, ast.Attribute)
+            and value.value.attr == "modules" and isinstance(value.slice, ast.Name) and value.slice.id == "__name__")
+
+
 def lazy_module_aliases(lazy):
     """{public name: rel path of the module file it IS} for `_LAZY_NAMES` entries routing a name to a module file that
     does not define that name (`"signal": "._signal_api"`: mojolearn.signal is the module _signal_api.py itself);
@@ -152,7 +183,7 @@ def lazy_module_aliases(lazy):
             continue
         defined = any(isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name == name for n in tree.body) or any(
             isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets)
-            for n in tree.body) or name in _exports_table(tree) or any(
+            and not _is_self_module(n.value) for n in tree.body) or name in _exports_table(tree) or any(
             isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names) for n in tree.body)
         # (a door answering names in a module `__getattr__` without an _EXPORTS table may define any name: never
         # taken for a module)
@@ -504,6 +535,29 @@ class Source:
                 for candidate in (stem.with_suffix(".py"), stem / "__init__.py"):
                     if (PKG / candidate).is_file():
                         return candidate.as_posix()
+        return None
+
+    def deprecated_alias(self, name):
+        """(rel path, node) of the class a DEPRECATED alias stands for: a module of the package whose module-level
+        `_DEPRECATED_ALIASES = {"Name": "Target"}` table its `__getattr__` serves (bindings/mojolearn/tokenizer.py:
+        GPT2Tokenizer -> BpeTokenizer, which bindings/mojolearn/__init__.py:632 forwards), compared as the target's
+        def. Lane parity29: the generator reads that table already (gen_member_schema, the pure alias's check); this
+        tool did not, so the row was "definition not read". Only modules whose text names the table are parsed."""
+        for path in sorted(PKG.glob("*.py")):
+            try:
+                if "_DEPRECATED_ALIASES" not in path.read_text():
+                    continue
+            except OSError:
+                continue
+            rel = path.name
+            tree = self.tree(rel)
+            for node in (tree.body if tree is not None else ()):
+                if (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                        and node.targets[0].id == "_DEPRECATED_ALIASES"):
+                    found = _literal_or_none(node.value)
+                    target = found.get(name) if isinstance(found, dict) else None
+                    if isinstance(target, str) and target != name:
+                        return self.resolve(rel, target)
         return None
 
     def lazy(self, name):
@@ -974,6 +1028,9 @@ def describe(rows, manifest, source, lanes):
             if located is None:
                 # lane wire-gen (lack-b W7e): a name the package imports lazily (`_LAZY_NAMES`, '.<module>')
                 located = source.lazy(name.rsplit(".", 1)[-1])
+            if located is None and kind in CLASS_KINDS:
+                # lane parity29: a deprecated alias a module's `_DEPRECATED_ALIASES` table serves (GPT2Tokenizer)
+                located = source.deprecated_alias(name.rsplit(".", 1)[-1])
             if located is not None:
                 path, node = located
         is_class = isinstance(node, ast.ClassDef) and kind in CLASS_KINDS + ("?",)
@@ -995,7 +1052,8 @@ def describe(rows, manifest, source, lanes):
                 # a function's result object, a composed attribute's object, a nested module: their old attributes (and
                 # a namespace's members, which class_surface reads as its methods) against what the manifest gives
                 if est in fn_result_of:
-                    have = fn_result_of[est]["have"]
+                    # (lane parity29: a function's result object is a `_Record` of the runtime: its methods too)
+                    have = fn_result_of[est]["have"] | runtime_class_methods("_Record")
                 elif est in compose_of:
                     have = compose_of[est]
                 else:
@@ -1019,6 +1077,13 @@ def describe(rows, manifest, source, lanes):
                 new_methods = {python_template.def_name(m) for m in (offered_e["offered_methods"] if offered_e else [])
                                if not (m["name"] == "fit" and e.get("construct_input"))}
                 new_attrs = {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])}
+                # (lane parity29, not leniency: python_template python_offered skips an attribute the manifest marks
+                # "param" whose name is a constructor parameter, because the generated object holds every parameter
+                # as an instance attribute already (its get_params value, set by the constructor and set_params):
+                # HostForest's estimator / device / inference_engine, which from_file passes to the constructor)
+                if offered_e:
+                    new_attrs |= {a["name"] for a in e.get("attributes") or () if a.get("param")
+                                  and a["name"] in new_params}
                 # lane lack-a (WIRING W5): an attribute the manifest marks "python_method" (CNNClassifier.weights) is a
                 # zero-argument method in Python, served by the attribute read
                 new_methods |= {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])
@@ -1101,7 +1166,12 @@ def describe(rows, manifest, source, lanes):
                     # order with python_positional, the keywords, the array-valued inputs)
                     # lane AUDIT-W2-GEN: an input with Python names ("input_names": NonlinearMixedEffects.fit's X is
                     # ID, TIME) takes those names by position
-                    new_positional = [pn for n in python_template.positional_order(m)
+                    # (lane parity29, not leniency: python_template.method_lines drops a ragged method's lengths
+                    # input, "ragged" {"X": "y"}, from its order: it is laid out from X's items, never Python's
+                    # argument (lm1 G4). Counting it put BpeTokenizer.encode_batch(documents, y, allow_endoftext) here
+                    # where the generated def is encode_batch(documents, allow_endoftext=False))
+                    ragged_lengths = set((m.get("ragged") or {}).values())
+                    new_positional = [pn for n in python_template.positional_order(m) if n not in ragged_lengths
                                       for pn in python_template.input_python_names(m, n)] if "positional" in m else []
                     # lane parity (not leniency: python_template.method_lines writes exactly this order): a
                     # "python_ragged" argument (MultiLabelBinarizer.fit(y)) takes the place of the counts and values
@@ -1152,6 +1222,10 @@ def describe(rows, manifest, source, lanes):
                         # (forward(state), allocate_state(batch_size)) although the generated def takes them
                         try:
                             signature = python_template.block_signature(offered_e, m)[0]
+                            # (lane parity29, not leniency: block_method_lines rewrites a W-NN16 state-dict method's
+                            # signature to Python's one positional T: python_template.state_dict_in_args)
+                            if python_template.state_dict_in(m):
+                                signature = python_template.state_dict_in_args(m, signature)
                         except python_template.Refused:
                             signature = None
                         if signature is not None:
@@ -1190,6 +1264,10 @@ def describe(rows, manifest, source, lanes):
                 if params or methods or attrs:
                     lacks.append("the whole class: %d parameters, methods %s, attributes %s" % (
                         len(params), ", ".join(sorted(methods)) or "none", ", ".join(sorted(attrs)) or "none"))
+            if unread and e is None and kind in CLASS_KINDS and est in fn_result_of:
+                # (lane parity29, not leniency: a function's result object is made from the runtime's `_Record`, whose
+                # bases it has: OptimizeResult's dict)
+                unread = set(unread) - runtime_class_bases("_Record")
             if unread:
                 lacks.append("bases not read (outside the package): %s" % ", ".join(sorted(unread)))
         elif is_function:

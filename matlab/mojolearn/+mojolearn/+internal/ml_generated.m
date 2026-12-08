@@ -20,9 +20,8 @@ function c = ml_generated()
 %   RandomForestClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RandomForestRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   HostGBDT: no fit method
-%   LanguageModelConfig: an alias of ByteLanguageModelConfig (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   SmallByteLanguageModelTrainer: no fit method
-%   LanguageModelTrainer: an alias of SmallByteLanguageModelTrainer (a private Python twin, spec C9 / Q3): reached by name through the C library only
+%   LanguageModelTrainer: no fit method
 %   LanguageModelInference: no fit method
 %   CausalLM.vendor_used: MATLAB: the name vendor_used is the runtime's; reach it with m.apply('vendor_used', ...)
 %   CausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
@@ -34,7 +33,6 @@ function c = ml_generated()
 %   HFConfig.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
 %   TensorInfo.end: MATLAB: the attribute end is a MATLAB keyword; read it with m.attribute('end')
 %   TensorInfo.size: MATLAB: the name size is the runtime's; read it with m.attribute('size')
-%   GPT2Tokenizer: an alias of BpeTokenizer (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   TokenBatches.length: MATLAB: the name length is the runtime's; read it with m.attribute('length')
 %   UMAP._n_neighbors: MATLAB: the attribute '_n_neighbors' is not a MATLAB name; read it with m.attribute('_n_neighbors')
 %   Conv2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
@@ -76,6 +74,7 @@ function c = ml_generated()
 %   HostForest: no fit method
 %   Embedding.from_pretrained: MATLAB: its class Embedding is not offered; make it with mojolearn.Model.construct_named('Embedding.from_pretrained', ...)
 %   HostForest.from_file: MATLAB: its class HostForest is not offered; make it with mojolearn.Model.construct_named('HostForest.from_file', ...)
+%   HostGBDT.from_file: MATLAB: its class HostGBDT is not offered; make it with mojolearn.Model.construct_named('HostGBDT.from_file', ...)
 %   LanguageModelInference.from_checkpoint: MATLAB: its class LanguageModelInference is not offered; make it with mojolearn.Model.construct_named('LanguageModelInference.from_checkpoint', ...)
 %   SmallByteLanguageModelTrainer.from_checkpoint: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint', ...)
 %   SmallByteLanguageModelTrainer.from_checkpoint_binary: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint_binary', ...)
@@ -141,7 +140,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '116200805988381570';
+c.schema_hash = '771482051692638260';
 c.abi_version = 13;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192);

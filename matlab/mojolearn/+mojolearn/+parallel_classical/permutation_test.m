@@ -10,7 +10,7 @@ function varargout = permutation_test(varargin)
 %     alternative: The alternative hypothesis (str|int, default "two-sided").
 %     random_state: Seed of the permutation stream (int, default 0).
 %     r_first: Index of the first permutation (int, default 0).
-%     numeric_mode: None or 'identical' (the parallel resampling runs identical only) (str|None, default null).
+%     numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library (str|None, default null).
 %     permutation_type: 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name) (str, default "independent").
 %   Outputs, in this order: statistic, null_distribution, pvalue, count_less, count_greater
 %
