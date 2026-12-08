@@ -107,7 +107,9 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "SparseOutput",
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory",
                  # lane forms-a (wave 4): a container's item, the float32 buffer shared with the core
-                 "Item", "SharedF32"}
+                 "Item", "SharedF32",
+                 # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
+                 "Table", "TableColumn", "CodeElement"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
 STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimator_mut", "into_estimator", "close",
                    "devices", "modes", "save_state", "restore_state",
@@ -1164,6 +1166,11 @@ def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing."""
     out = []
+    if m.get("x_table"):
+        # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (runtime.rs Table: a
+        # `View::from(&table)`, MOJOLEARN_X_TABLE), its columns lent for the call
+        out.append("    /// X may be a [`Table`] (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as "
+                   "`&table`; its columns are lent for the call.")
     if m.get("x_rank4"):
         # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
         out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): give it as [`View::images`] (n rows of c*h*w "
