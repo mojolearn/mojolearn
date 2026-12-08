@@ -144,9 +144,10 @@ def test_plans_never_raise_on_entries_of_few_keys():
 def test_routes_heads_and_call_arguments():
     e = plan.build_plans(manifest())["estimators"][0]
     f, p, s, _ = e["methods"]
-    assert f["route"] == "core" and p["route"] == "core" and s["route"] == "result"
+    # (an admit method's call form is "admit": its route is the core's answer, read through the rich form)
+    assert f["route"] == "core" and p["route"] == "core" and s["route"] == "core"
     assert f["head"] == ["X", "y"] and f["head_refusal"] is None
-    assert p["head"] == ["X"] and p["output_columns"] == "one"
+    assert p["head"] == ["X"] and p["output_columns"] == "none" and plan.output_columns("[n,d]") == "d"
     args = plan.call_args(f)
     assert args["x"] and args["y"] and args["send_y"] and args["fit"] and not args["weight"]
     assert plan.call_args(p)["send_y"] is False
