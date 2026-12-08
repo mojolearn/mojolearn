@@ -154,7 +154,10 @@ def _log_case() raises:
     var line = cross_worker_log_line(w, False, String(""), 0.0, String(""), 0.25)
     var got = String(from_utf8=Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(line.unsafe_ptr())),
                                     length=len(line)))
-    var want = String("{\"gradient_sha256\":null,\"hash_scheme\":\"sha256.v1\",\"hash_seconds\":0.125,\"losses\":[0.5,1.25],")
+    # lane native-fix (2026-12-08): the line named after the String is read from its bytes (freed at its last named
+    # use, the got text was garbled at de88929710)
+    _ = len(line)
+    var want =String("{\"gradient_sha256\":null,\"hash_scheme\":\"sha256.v1\",\"hash_seconds\":0.125,\"losses\":[0.5,1.25],")
     want += "\"losses_f32_hex\":[\"3f000000\",\"3fa00000\"],\"lr_f32_hex\":\"3a83126f\",\"seconds\":0.25,\"state\":\"aa\","
     want += "\"state_sha256\":\"aa\",\"step\":4,\"total_sha256\":null}\n"
     require(got == want, "the event's log line\n  got:  " + got + "  want: " + want)
@@ -162,6 +165,7 @@ def _log_case() raises:
     line = cross_worker_log_line(w, False, String(""), 0.0, String(""), 0.25)
     got = String(from_utf8=Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(line.unsafe_ptr())),
                                 length=len(line)))
+    _ = len(line)
     require(got.find("\"seconds\"") < 0 and got.startswith("{\"expected_mismatch\":\"state\","), "a refused row: " + got)
 
 
