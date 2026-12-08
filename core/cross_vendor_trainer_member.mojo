@@ -90,7 +90,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from core.parallel_entry_table import PB_OPERATION_COUNT
 from core.parallel_base_entry_host import parallel_base_host_v1
 from core.parallel_base_entry_device import parallel_base_device_v1
-from core.device_work_lock import device_work_at
+from core.device_work_lock import device_work_at, DeviceWorkHold
 from core.neural_descriptor_run import NeuralDescriptorRecord
 from core.native_json_value import (
     JsonDoc, json_parse, json_member, json_kind, json_count, json_item, json_string, json_number_int,
@@ -523,10 +523,19 @@ def cross_trainer_free(address: Int):
     var c = CrossTrainerPtr(unsafe_from_address=address)
     _ = parallel_session_close(c[].session)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # THE DEVICE-WORK LOCK (lane concurrency): the schedule session's deinit frees device buffers and contexts
+        # (all of them when the quiet close above was refused as busy); this family's member calls carry no work
+        # address (core/member_route_resolve.mojo: the coordinator waits on the network), so the free holds the
+        # record's own address here, after the close and never across it
+        var work = 0
+        if c[].record != 0:
+            work = MutPointer[NeuralDescriptorRecord, MutUntrackedOrigin](unsafe_from_address=c[].record)[].work
+        var hold = DeviceWorkHold(work)
         if c[].schedule_session != 0:
             var held = MutPointer[ByteScheduleSession, MutUntrackedOrigin](unsafe_from_address=c[].schedule_session)
             held.unsafe_deinit_pointee()
             held.free()
+        hold.give()
         if c[].record != 0:
             var record = MutPointer[NeuralDescriptorRecord, MutUntrackedOrigin](unsafe_from_address=c[].record)
             record.unsafe_deinit_pointee()

@@ -400,7 +400,13 @@ def kde_fit_prepare_binding(
 
 def kde_fit_release_binding(handle: PythonObject) raises -> PythonObject:
     """Drop a resident KDE fit set (DEVIATION 3003)."""
-    KDEDeviceKernels.release(Int(py=handle))
+    var held = Int(py=handle)
+    # lane concurrency: the release frees device buffers, under the device-work lock as its prepare sibling above
+    # (taken after the GIL's release and given back before it is taken again: core/device_work_lock.mojo THE GIL)
+    with GILReleased(Python()):
+        var hold = DeviceWorkHold(device_work_entry())
+        KDEDeviceKernels.release(held)
+        hold.give()
     return PythonObject(None)
 
 
