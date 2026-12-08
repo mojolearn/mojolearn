@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "Conv2d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"in_channels": 2, "out_channels": 3, "kernel_size": 3, "padding": 1},
       "conformance_verify": {"construct": {"in_channels": 2, "out_channels": 3, "kernel_size": 3, "padding": 1}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 2, 5, 5], "fill": "ramp"}], "digest": true}]},
       "kind": 0,
@@ -64,6 +65,7 @@
     },
     {
       "name": "Conv1d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"in_channels": 2, "out_channels": 3, "kernel_size": 3, "padding": "same"},
       "conformance_verify": {"construct": {"in_channels": 2, "out_channels": 3, "kernel_size": 3, "padding": "same"}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 2, 8], "fill": "ramp"}], "digest": true}]},
       "kind": 1,
@@ -123,6 +125,7 @@
     },
     {
       "name": "MaxPool2d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"kernel_size": 2},
       "conformance_verify": {"construct": {"kernel_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 4, 4], "fill": "ramp"}], "digest": true}]},
       "kind": 2,
@@ -163,6 +166,7 @@
     },
     {
       "name": "AvgPool2d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"kernel_size": 2},
       "conformance_verify": {"construct": {"kernel_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 4, 4], "fill": "ramp"}], "digest": true}]},
       "kind": 3,
@@ -201,6 +205,7 @@
     },
     {
       "name": "MaxPool1d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"kernel_size": 2},
       "conformance_verify": {"construct": {"kernel_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 8], "fill": "ramp"}], "digest": true}]},
       "kind": 4,
@@ -239,6 +244,7 @@
     },
     {
       "name": "AvgPool1d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"kernel_size": 2},
       "conformance_verify": {"construct": {"kernel_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 8], "fill": "ramp"}], "digest": true}]},
       "kind": 5,
@@ -276,6 +282,7 @@
     },
     {
       "name": "BatchNorm2d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"num_features": 3},
       "conformance_verify": {"construct": {"num_features": 3}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [4, 3, 2, 2], "fill": "ramp"}], "digest": true}]},
       "kind": 6,
@@ -324,6 +331,7 @@
     },
     {
       "name": "BatchNorm1d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"num_features": 3},
       "conformance_verify": {"construct": {"num_features": 3}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [6, 3], "fill": "ramp"}], "digest": true}]},
       "kind": 7,
@@ -373,6 +381,7 @@
     },
     {
       "name": "Dropout2d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"p": 0.25, "random_state": 1},
       "conformance_verify": {"construct": {"p": 0.25, "random_state": 1}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 4, 3, 3], "fill": "ramp"}], "digest": true}]},
       "kind": 8,
@@ -409,6 +418,7 @@
     },
     {
       "name": "AdaptiveAvgPool2d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"output_size": 2},
       "conformance_verify": {"construct": {"output_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 5, 5], "fill": "ramp"}], "digest": true}]},
       "kind": 9,
@@ -440,6 +450,7 @@
     },
     {
       "name": "AdaptiveMaxPool2d",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"output_size": 2},
       "conformance_verify": {"construct": {"output_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 5, 5], "fill": "ramp"}], "digest": true}]},
       "kind": 10,
@@ -471,6 +482,7 @@
     },
     {
       "name": "BasicBlock",
+      "conformance_skip": "own_smoke",
       "conformance_construct": {"inplanes": 2, "planes": 2},
       "conformance_verify": {"construct": {"inplanes": 2, "planes": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 2, 4, 4], "fill": "ramp"}], "digest": true}]},
       "kind": 11,
