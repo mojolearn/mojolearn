@@ -64,16 +64,17 @@ RUNTIME_VERBS = {"fit", "partial_fit", "predict", "transform", "inverse_transfor
 #: reachable through m.apply / m.attribute)
 RUNTIME_NAMES = {
     # Model.m
-    "Model", "Estimator", "Params", "IsFitted", "Handle", "Family", "TextClasses", "LabelForm", "OP_FIT", "OP_SCORE",
+    "Model", "Estimator", "Params", "IsFitted", "Handle", "Family", "LabelForm", "OP_FIT", "OP_SCORE",
     "OP_PARTIAL_FIT", "OP_NAMES", "apply", "attribute", "get_params", "set_params", "clone", "save_model",
     "save_state", "fitted_digest", "training_digest", "numeric_mode_used", "vendor_used", "is_live", "disp", "use",
-    "column", "version", "load_model", "model_format", "restore_state", "shaped", "as_float", "call_function",
+    "column", "version", "load_model", "model_format", "restore_state", "shaped", "as_float", "check_result_object",
+    "call_function",
     "call_function_all", "gateway", "adopt", "ready", "consts", "schema_of", "empty_schema", "method_schema",
-    "core_method", "core_outputs", "construct", "grid", "make", "types_of", "core_value", "is_model_list", "list_word",
+    "core_method", "core_outputs", "construct", "tree_value", "make", "types_of", "core_value", "is_model_list", "list_word",
     "nanoseconds", "is_string", "text_of", "pairs", "split_args", "method_args", "labels", "array_value", "warn",
     "keywords", "result_value", "adopt_field", "fields_struct", "field_name", "file_bytes", "show", "schema", "live",
     "warn_notices", "fit_method", "call_method", "call_named", "map_output", "attribute_models", "compose",
-    "result_object", "param_value", "nested_model", "adopt_labels",
+    "result_object", "param_value", "nested_model",
     # handle
     "delete", "addlistener", "listener", "notify", "findobj", "findprop", "isvalid", "eq", "ne", "lt", "le", "gt", "ge",
     # any object
@@ -633,18 +634,14 @@ def method_info(m):
     outs = [o.get("name", "") for o in m.get("outputs") or []]
     positional = list(m.get("positional") or []) + [n for n in offer.positional_keywords(m)
                                                      if n not in (m.get("positional") or [])]
-    y_cols = 0
-    y = next((i for i in m.get("inputs") or [] if i.get("name") == "y"), None)
-    fixed = re.match(r"^\[n,(\d+)\]$", (y or {}).get("shape") or "")
-    if fixed:
-        y_cols = int(fixed.group(1))
+    # (lane adapters2, ABI 14 row 4: no `y_cols`: y goes as MATLAB holds it and the core routes it by the schema)
     ro = m.get("result_object")
     ro_attrs = (ro.get("attributes") or []) if isinstance(ro, dict) else []  # (the manifest's false: none)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
-            "'y_cols', %d, 'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
+            "'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s})" % (
                 m_str(call_form(m)), m_cellstr(outs if len(outs) > 1 else []), m_cellstr([n for n, _ in types]),
-                m_cellstr([t for _, t in types]), m_cellstr(positional), y_cols, m_cellstr(ro_attrs),
+                m_cellstr([t for _, t in types]), m_cellstr(positional), m_cellstr(ro_attrs),
                 "true" if m.get("nested_result") == "__" else "false", rich_info(m, positional),
                 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse (Model.sparse_answer)
                 "true" if (m.get("sparse") or {}).get("output") in ("same", "csr") else "false",
@@ -730,22 +727,19 @@ def schema_file(e, fname=None):
              "s.attributes = %s;" % m_cellstr([a.get("name", "") for a in attrs]),
              "s.lists = %s;" % m_cellstr([a["name"] for a in attrs if a.get("list")]),
              "s.states = %s;" % m_cellstr([a["name"] for a in attrs if a.get("state") or a.get("result")]),
-             "s.nones = %s;" % m_cellstr([a["name"] for a in attrs if a.get("none")]),
              "s.as_names = %s;" % m_cellstr([n for n, _ in as_pairs]),
              "s.as_dtypes = %s;" % ("[%s]" % ", ".join("%d" % d for _, d in as_pairs) if as_pairs else "zeros(1, 0)"),
              "s.compose_names = %s;" % m_cellstr([n for n, _ in composes]),
              # lane wire-gen (G2) / wire-gen2: the attributes Model.m answers without a plain read: the model itself
              # ("self"), a byte attribute holding a text (utf8 / json), a list of byte strings (ragged_lengths), a dict
-             # over keys (dict_keys), a value that is None (none_sentinel)
+             # over keys (dict_keys). (An always-None attribute and the None items of an int read are the core's
+             # presented form, ABI 14 attribute_form: no `nones` / `sentinel_names` here; lane adapters2)
              "s.selves = %s;" % m_cellstr([a["name"] for a in attrs if a.get("self")]),
              "s.text_names = %s;" % m_cellstr([a["name"] for a in attrs if a.get("text")]),
              "s.text_forms = %s;" % m_cellstr([a["text"] for a in attrs if a.get("text")]),
              "s.raggeds = %s;" % m_cellstr([a["name"] for a in attrs if a.get("ragged_lengths")]),
              "s.dict_names = %s;" % m_cellstr([a["name"] for a in attrs if "dict_keys" in a]),
-             "s.dict_keys = {%s};" % ", ".join(m_cellstr(a["dict_keys"]) for a in attrs if "dict_keys" in a),
-             "s.sentinel_names = %s;" % m_cellstr([a["name"] for a in attrs if "none_sentinel" in a]),
-             "s.sentinels = %s;" % ("[%s]" % ", ".join("%d" % a["none_sentinel"] for a in attrs if "none_sentinel" in a)
-                                    if any("none_sentinel" in a for a in attrs) else "zeros(1, 0)")]
+             "s.dict_keys = {%s};" % ", ".join(m_cellstr(a["dict_keys"]) for a in attrs if "dict_keys" in a)]
     specs = []
     for _, c in composes:
         fields = list((c.get("fields") or {}).items())

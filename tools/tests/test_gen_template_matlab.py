@@ -88,7 +88,9 @@ def test_schema_file_types_and_method_forms():
     assert text.startswith("function s = ml_schema_Est()\n")
     assert "s.param_names = {'alpha'};" in text and "s.param_types = {'float'};" in text
     assert ("s.method_info{2} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', "
-            "{{'n_neighbors'}}, 'param_types', {{'int|None'}}, 'positional', {{'X'}}, 'y_cols', 0") in text
+            "{{'n_neighbors'}}, 'param_types', {{'int|None'}}, 'positional', {{'X'}}, 'result_object', {{}}") in text
+    # (ABI 14: no y_cols, nones or sentinels: y as given, None the core's presented form)
+    assert "'y_cols'" not in text and "s.nones" not in text and "s.sentinel_names" not in text
 
 
 def test_reserved_names_are_left_and_reachable():
