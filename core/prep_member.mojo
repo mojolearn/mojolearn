@@ -358,7 +358,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
     MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
     member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
-    MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT,
+    MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
@@ -4235,7 +4235,9 @@ def _fit_target(slot: _Slot, call: _Call) raises:
 #      `_all_integral`, run inside the categories FIT as the door runs it, float64 words read in place): not integral ->
 #      continuous; integral -> classes of y as given; then `_class_target` (binary for at most two classes).
 #   fit_transform (fit_output TRANSFORM): the staged cross-fitting folds from cv / random_state / shuffle (NEW words
-#      7 .. 10, the door's TE_FOLDS_STAGED; cv as a splitter is refused by the schema), the output copied once into
+#      7 .. 10, the door's TE_FOLDS_STAGED; cv as a splitter or explicit folds: the core's door hands their splits as
+#      MEMBER_SPLITS_GIVEN rows, read into the door's row -> fold table, TE_FOLDS_GIVEN: lane parity-large-a,
+#      `_target_given_folds`), the output copied once into
 #      the caller's n x d * T float32 dst.
 #   The fitted classes are kept as K float64 words in the ANCHOR_KIND block (class codes 0 .. K-1 when the record holds
 #      the labels, the class values for 'auto'; `classes_` prints them as the fit's labels) and the target kind as one
@@ -4276,6 +4278,79 @@ def _target_f32(y: MemberMatrix, n: Int, mut held: List[Float32]) -> MemberMatri
     return MemberMatrix(dst, n, 1, MEMBER_F32)
 
 
+comptime _TARGET_COVER = ("mojolearn: Validation indices from `cv` must cover each sample index exactly once with no "
+    + "overlap. Pass a splitter with non-overlapping validation folds as `cv`.")
+
+
+def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> Int:
+    """MEMBER_SPLITS_GIVEN on a TargetEncoder fit_transform (lane parity-large-a; core/prep_target_splits.mojo): the
+    splits of a splitter or explicit folds (`call.column_index`, four int64 words a split) as the old door's row ->
+    fold table (bindings/prep_encode_native_door.mojo `_target_splitter_folds` :2514-2550, origin/main): every row in
+    exactly one test fold, each fold's training rows every other row; its refusals in its words. Returns the split
+    count. The test rows scatter serially (a row's second fold is the refusal: serial by nature without atomics); the
+    train checks run one fold a task over the host's cores. Once per fit_transform given such a cv."""
+    var rows = call[].column_index
+    if not rows.dense_host(MEMBER_I64) or rows.cols != 4:
+        raise Error("member ABI: MEMBER_SPLITS_GIVEN rows are four int64 words a split")
+    var F = rows.rows
+    if F < 1:
+        raise Error(_TARGET_COVER)
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows.data)
+    table = List[Int32](length=max(n, 1), fill=Int32(-1))
+    var sizes = List[Int](length=F, fill=0)
+    for k in range(F):  # driver-loop: over the splits (each one's test rows scattered once)
+        var te = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words[4 * k + 2]))
+        var te_n = Int(words[4 * k + 3])
+        for i in range(te_n):  # serial by nature: a row met twice is the refusal (the old `assign_fold_i64`)
+            var r = Int(te[i])
+            if r < 0 or r >= n or table[r] >= 0:
+                raise Error(_TARGET_COVER)
+            table[r] = Int32(k)
+        sizes[k] = te_n
+    var covered = 0
+    for k in range(F):  # driver-loop: over the splits' test counts
+        covered += sizes[k]
+    if covered != n:
+        raise Error(_TARGET_COVER)
+    var bad = List[Int](length=F, fill=0)
+    var bad_at = Int(bad.unsafe_ptr())
+    var table_at = Int(table.unsafe_ptr())
+    var words_at = rows.data
+
+    def _train(k: Int) {imm bad_at, imm table_at, imm words_at, imm n}:
+        # one split's training rows: n minus its test count, each in range, distinct, none in this fold
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words_at)
+        var fold = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table_at)
+        var tr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[4 * k]))
+        var tr_n = Int(w[4 * k + 1])
+        var te_n = Int(w[4 * k + 3])
+        var flag = 0
+        if tr_n != n - te_n:
+            flag = 1
+        else:
+            # every row outside fold k, once: tr_n such rows, none in fold k and none repeated (a repeat would leave
+            # another outside row out, so count the outside rows hit through a local mark)
+            var seen = List[Bool](length=max(n, 1), fill=False)
+            for i in range(tr_n):  # native data loop: this split's training rows
+                var r = Int(tr[i])
+                if r < 0 or r >= n or Int(fold[r]) == k or seen[r]:
+                    flag = 1
+                    break
+                seen[r] = True
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[k] = flag
+
+    if F <= 1:
+        _train(0)
+    else:
+        host_parallelize(_train, F)
+    for k in range(F):  # driver-loop: over the splits' verdicts
+        if bad[k] != 0:
+            raise Error("NotImplementedError: mojolearn: TargetEncoder cv folds whose training rows are not every row "
+                + "outside the test fold are not implemented")
+    _ = len(table)  # read through table_at by the tasks above
+    return F
+
+
 def _fit_target_c(slot: _Slot, call: _Call) raises:
     """TargetEncoder's one-call fit (section note above)."""
     var estimator = _name(slot)
@@ -4298,8 +4373,18 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # fit_transform's folds words, in the door's order (before the target's rows check): cv (5 for None: the
     # schema's default) against the rows
     var cv = Int(w[7])
-    if project and n < cv:
+    if cv < 2:
+        cv = 5  # cv=None (the reading packs no word for a None or a splitter): the door's `5 if cv is None`
+    # a splitter's or explicit folds' splits (MEMBER_SPLITS_GIVEN, lane parity-large-a): no integer-cv words
+    var splits = project and (call[].flags & MEMBER_SPLITS_GIVEN) != 0
+    if project and not splits and n < cv:
         raise Error("mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
+    var given_folds = List[Int32]()
+    if splits:
+        cv = _target_given_folds(call, n, given_folds)  # the old door read its splits before the target
+        # the split rows are read: the two staged calls below see no column selection and no splits flag
+        call[].column_index = MemberMatrix()
+        call[].flags = call[].flags & ~MEMBER_SPLITS_GIVEN
     if y.rows * y.cols != n or (y.cols != 1 and y.rows != 1):
         raise Error("mojolearn: X and y have different numbers of rows")
     # y's form (section note): the core's class codes, else the caller's numbers as given (PREP_Y_AS_GIVEN)
@@ -4375,11 +4460,12 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # the categories the first call kept (an unfitted state), for the target arena
     var sizes = _cat_words(slot[].scale)
     var kmax = Int(slot[].scalars[1])
-    var folds_kind = TE_FOLDS_STAGED if project else TE_FOLDS_NONE
+    var folds_kind = (TE_FOLDS_GIVEN if splits else TE_FOLDS_STAGED) if project else TE_FOLDS_NONE
     var call_words: List[Float64] = [0.0 if continuous else 1.0, Float64(T), Float64(K), Float64(folds_kind),
                                      Float64(cv if project else 0), 1.0 if project else 0.0, 1.0 if capture else 0.0]
     var target_words = n
-    var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, max(d * kmax, 1), target_words, 0)
+    var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, max(d * kmax, 1), target_words,
+                                          n if splits else 0)
     var arena_words = max(prep_target_fit_dst_words(request, w[3] != 0.0, call[].route.flags), 1)
     var storage = List[Float32](length=arena_words, fill=Float32(0))
     var params = slot[].words.copy()
@@ -4393,10 +4479,13 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     call[].dst = MemberMatrix(Int(storage.unsafe_ptr()), 1, arena_words)
     call[].params = Int(params.unsafe_ptr())
     call[].param_count = len(params)
-    call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS) | MEMBER_DST_ARENA | PREP_TARGET_RUN
+    call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS & ~MEMBER_SPLITS_GIVEN) | MEMBER_DST_ARENA | PREP_TARGET_RUN
+    if splits:
+        call[].weights = MemberMatrix(Int(given_folds.unsafe_ptr()), n, 1, MEMBER_I32)  # TE_FOLDS_GIVEN's table
     try:
         _fit_target_run(slot, call)
     finally:
+        call[].weights = MemberMatrix()
         call[].x = x_saved
         call[].y = y
         call[].dst = saved_dst
@@ -4426,6 +4515,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     _ = len(storage)
     _ = len(params)
     _ = len(auto_codes)
+    _ = len(given_folds)  # the given row -> fold table, read by the target program above
 
 
 def _transform_target(slot: _Slot, call: _Call) raises:

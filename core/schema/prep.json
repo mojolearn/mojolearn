@@ -920,10 +920,11 @@
           "doc": "Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly."
         },
         {
-          "name": "cv", "type": "number", "default": 5, "pack": {"word": 7},
+          "name": "cv", "type": "cv", "default": 5, "pack": {"word": 7},
           "min": {"value": 2, "inclusive": true, "text": "mojolearn: TargetEncoder cv must be an integer >= 2, a splitter or an iterable"},
-          "kind_texts": ["", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet", "", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet"],
-          "stage": "fit", "value": "int",
+          "note": "lane parity-large-a (G06): an int (word 7), None (5 folds: the member's `5 if cv is None`), or a splitter's state handle (the cv reading checks it is a splitter); explicit folds come through mojolearn_estimator_folds. A splitter's or the explicit folds' splits of a fit_transform's rows are handed to the member by the core's door (core/prep_target_splits.mojo), which checks them in origin/main's words (`_target_splitter_folds` :2514-2548).",
+          "kind_texts": ["", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got float", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got bool", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got str", ""],
+          "stage": "fit", "value": "int|estimator|None",
           "doc": "Folds for ``fit_transform``."
         },
         {

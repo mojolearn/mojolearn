@@ -161,6 +161,7 @@ from core.member_partial_classes import (
     member_labels_given_value,
 )
 from core.split_grid import split_grid_words
+from core.prep_target_splits import PrepSplitsHeld, prep_target_splits
 from core.gbdt_schema import gbdt_schema_names
 from core.member_names import member_feature_names
 from core.member_schema_state import (
@@ -1398,6 +1399,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # into `call.weights` under MEMBER_PAIRED (`second_in_weights`, as PLS transform's), float32 row-major dense
         # (the caller's own words: refused otherwise, no conversion buffer). One compare for every other fit
         _fit_second_pair(e, call)
+    # TargetEncoder's cv as a splitter or explicit folds (lane parity-large-a, G06; core/prep_target_splits.mojo): the
+    # splits of this fit_transform's rows as MEMBER_SPLITS_GIVEN rows, held in this frame through the fit. One family
+    # compare for every other fit
+    var splits_held = PrepSplitsHeld()
+    if plan.family == MEMBER_FAMILY_PREP and call.fit_output == MEMBER_OP_TRANSFORM and named >= 0:
+        _ = prep_target_splits(record, call, est, splits_held)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
@@ -1481,6 +1488,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(yg_held)
     _ = len(w_held)
     _ = len(codes)
+    _ = len(splits_held.rows)  # TargetEncoder's given splits, read through call.column_index by the FIT
     _ = len(options)
     _ = len(seq_block.ptrs)  # a recurrent fit's cast array block (lane wire-core3): read through call.arrays
     _ = len(seq_block.dtypes)
