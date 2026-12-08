@@ -1559,7 +1559,9 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
         var d = _sub[A](p, y)
         var ad = _abs[A](d)
         if kind == WIDE_LOSS_HUBER:
-            if ad <= k:
+            # ATen's huber_loss: |d| < delta takes the square (lane audit-wide: `<=` before; the two forms meet at
+            # |d| = delta in exact arithmetic, not always in its rounding); its backward is d up to |d| = delta
+            if ad < k:
                 return (_mul[A](half, _mul[A](d, d)), d)
             return (_mul[A](k, _sub[A](ad, _mul[A](half, k))), _mul[A](k, _sgn[A](d)))
         if k == zero:
