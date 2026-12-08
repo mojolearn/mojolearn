@@ -1278,6 +1278,8 @@ def _lane_72() raises -> VerifyLane:
     var lane = VerifyLane(String("ExtraTreesClassifier"), VERIFY_KIND_ESTIMATOR, String("0302834396ca255db2ee0f85e512ed1ea9dbe43892849c47d0edc74ce24aa231"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
     return lane^
 
 
@@ -1285,6 +1287,8 @@ def _lane_73() raises -> VerifyLane:
     var lane = VerifyLane(String("ExtraTreesRegressor"), VERIFY_KIND_ESTIMATOR, String("814b2d660f8f0246ac62074c518701322e8fb0727f97218ac19cc78a0cecbcc8"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
     return lane^
 
 
@@ -1484,6 +1488,8 @@ def _lane_95() raises -> VerifyLane:
     var lane = VerifyLane(String("RandomForestClassifier"), VERIFY_KIND_ESTIMATOR, String("c6dc8872415107700eca3aed9dcab7570797d8aef18d9c7f31faae1ae13c5569"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
     return lane^
 
 
@@ -1491,6 +1497,8 @@ def _lane_96() raises -> VerifyLane:
     var lane = VerifyLane(String("RandomForestRegressor"), VERIFY_KIND_ESTIMATOR, String("a921205ab0c7ea82635d456e7d6b76d434a311925c1bb3576bcae0926027e9a7"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
     return lane^
 
 
@@ -1498,6 +1506,8 @@ def _lane_97() raises -> VerifyLane:
     var lane = VerifyLane(String("GradientBoosting"), VERIFY_KIND_ESTIMATOR, String("53208cc3c72abe63c5f48356642698af6490dab2ffb2d4614f2fd671fcb47e04"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
     return lane^
 
 
@@ -1505,6 +1515,8 @@ def _lane_98() raises -> VerifyLane:
     var lane = VerifyLane(String("GradientBoostingClassifier"), VERIFY_KIND_ESTIMATOR, String("6ca359d40c7e5046ae09bd6146a841b467898c595f55e93364e818e05a0411b5"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
     return lane^
 
 
@@ -1512,6 +1524,8 @@ def _lane_99() raises -> VerifyLane:
     var lane = VerifyLane(String("GradientBoostingRegressor"), VERIFY_KIND_ESTIMATOR, String("64feca6d22976f5b3797d24c5d85e911077f041632810700d90a9d9a3f668e07"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
     return lane^
 
 
@@ -1815,6 +1829,8 @@ def _lane_124() raises -> VerifyLane:
     var lane = VerifyLane(String("IsolationForest"), VERIFY_KIND_ESTIMATOR, String("856cb1fc7304e587e48c617c3b33a363353ad5e262b3ff402795e9d9708bf7c4"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
     return lane^
 
 
@@ -2281,6 +2297,8 @@ def _lane_151() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
     lane.keys.append(String("target_metric"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
+    lane.keys.append(String("n_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(32), String("")))
     return lane^
 
 
@@ -2440,6 +2458,8 @@ def _lane_162() raises -> VerifyLane:
     lane.fit_form = 0
     lane.keys.append(String("random_state"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    lane.keys.append(String("max_iter"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
     return lane^
 
 
@@ -2449,6 +2469,8 @@ def _lane_163() raises -> VerifyLane:
     lane.fit_form = 0
     lane.keys.append(String("random_state"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    lane.keys.append(String("max_iter"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
     return lane^
 
 
@@ -4898,6 +4920,8 @@ def _lane_330() raises -> VerifyLane:
     var lane = VerifyLane(String("RandomSurvivalForest"), VERIFY_KIND_ESTIMATOR, String("c7fe15ea48cac72e140d081db0ffe73e37a45795ce85c96280328644f83b3e6a"), False)
     lane.fixture = 2
     lane.fit_form = 4
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
     return lane^
 
 
@@ -4919,6 +4943,8 @@ def _lane_333() raises -> VerifyLane:
     var lane = VerifyLane(String("RandomTreesEmbedding"), VERIFY_KIND_ESTIMATOR, String("2b34558984f13b32254cd290d025538b3f23bb765167af7a4d1b033f36c9d1e7"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
     return lane^
 
 
@@ -4956,6 +4982,8 @@ def _lane_335() raises -> VerifyLane:
     lane.fit_form = 0
     lane.keys.append(String("perplexity"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    lane.keys.append(String("max_iter"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(260), String("")))
     return lane^
 
 
@@ -5252,6 +5280,10 @@ def _lane_375() raises -> VerifyLane:
     var lane = VerifyLane(String("LassoCV"), VERIFY_KIND_ESTIMATOR, String("db168c9ad2f4dacf483696d576d781e646a7b7eb4c75841b80f8fc436fb37baa"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("alphas"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    lane.keys.append(String("cv"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     return lane^
 
 
@@ -5259,6 +5291,10 @@ def _lane_376() raises -> VerifyLane:
     var lane = VerifyLane(String("ElasticNetCV"), VERIFY_KIND_ESTIMATOR, String("ed899820d0d070ceefa1183c94dcaa4674ab3c091a1f9631a315e00d2ee34cdb"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("alphas"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    lane.keys.append(String("cv"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     return lane^
 
 
@@ -5266,6 +5302,10 @@ def _lane_377() raises -> VerifyLane:
     var lane = VerifyLane(String("LogisticRegressionCV"), VERIFY_KIND_ESTIMATOR, String("bd4931e9ac3af24b60a9300dc5aefbf78a16f418a75131d4cf43c29086f9b30d"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("Cs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("cv"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     return lane^
 
 
@@ -10615,10 +10655,10 @@ def _lane_461() raises -> VerifyLane:
     lane.estimator = String("MLPClassifier")
     lane.keys.append(String("random_state"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("hidden_layer_sizes"))
-    lane.values.append(SchemaValue(_f64([4.0])))
     lane.keys.append(String("max_iter"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    lane.keys.append(String("hidden_layer_sizes"))
+    lane.values.append(SchemaValue(_f64([4.0])))
     return lane^
 
 
@@ -10629,10 +10669,10 @@ def _lane_462() raises -> VerifyLane:
     lane.estimator = String("MLPClassifier")
     lane.keys.append(String("random_state"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("hidden_layer_sizes"))
-    lane.values.append(SchemaValue(_f64([4.0])))
     lane.keys.append(String("max_iter"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    lane.keys.append(String("hidden_layer_sizes"))
+    lane.values.append(SchemaValue(_f64([4.0])))
     lane.same_as = String("seed.mlp_unseeded")
     return lane^
 

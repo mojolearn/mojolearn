@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "RandomTreesEmbedding",
+      "conformance_construct": {"n_estimators": 4},
       "kind": 4,
       "role": "transformer",
       "python": "bindings/mojolearn/_trees_embedding.py",

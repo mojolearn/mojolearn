@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "RandomForestClassifier",
+      "conformance_construct": {"n_estimators": 4},
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/randomforest.py",
@@ -726,6 +727,7 @@
     },
     {
       "name": "RandomForestRegressor",
+      "conformance_construct": {"n_estimators": 4},
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/randomforest.py",

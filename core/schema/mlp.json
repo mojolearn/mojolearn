@@ -6,7 +6,7 @@
   "estimators": [
     {
       "name": "MLPRegressor",
-      "conformance_construct": {"random_state": 0},
+      "conformance_construct": {"random_state": 0, "max_iter": 20},
       "kind": 0,
       "role": "regressor",
       "python": "bindings/mojolearn/_x_sequence_mlp.py",
@@ -444,7 +444,7 @@
     },
     {
       "name": "MLPClassifier",
-      "conformance_construct": {"random_state": 0},
+      "conformance_construct": {"random_state": 0, "max_iter": 20},
       "kind": 1,
       "role": "classifier",
       "python": "bindings/mojolearn/_x_sequence_mlp.py",

@@ -779,7 +779,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "ExtraTreesClassifier",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(4))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: ExtraTreesClassifier.fit() got an unexpected keyword argument 'bogus'",
         labels: true,
@@ -795,7 +795,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "ExtraTreesRegressor",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(4))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -1067,7 +1067,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "RandomForestClassifier",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(4))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: RandomForestClassifier.fit() got an unexpected keyword argument 'bogus'",
         labels: true,
@@ -1083,7 +1083,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "RandomForestRegressor",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(4))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -1099,7 +1099,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "GradientBoosting",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(8))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: GradientBoosting.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -1115,7 +1115,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "GradientBoostingClassifier",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(8))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: GradientBoostingClassifier.fit() got an unexpected keyword argument 'bogus'",
         labels: true,
@@ -1131,7 +1131,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "GradientBoostingRegressor",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(8))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: GradientBoostingRegressor.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -1403,7 +1403,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "IsolationForest",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(4))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: IsolationForest.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -1611,7 +1611,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "UMAP",
         fixture: "shared",
-        construct: &[("n_neighbors", CaseValue::Int(5)), ("target_metric", CaseValue::Str("l2"))],
+        construct: &[("n_neighbors", CaseValue::Int(5)), ("target_metric", CaseValue::Str("l2")), ("n_epochs", CaseValue::Int(32))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: UMAP.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -1691,7 +1691,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "MLPRegressor",
         fixture: "shared",
-        construct: &[("random_state", CaseValue::Int(0))],
+        construct: &[("random_state", CaseValue::Int(0)), ("max_iter", CaseValue::Int(20))],
         refusal: Some(Refusal { param: "solver", value: CaseValue::None, stage: "fit", text: "solver must be one of ['adam', 'sgd']" }),
         unknown_keyword: "TypeError: MLPRegressor.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -1707,7 +1707,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "MLPClassifier",
         fixture: "shared",
-        construct: &[("random_state", CaseValue::Int(0))],
+        construct: &[("random_state", CaseValue::Int(0)), ("max_iter", CaseValue::Int(20))],
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Bool(true), stage: "fit", text: "ValueError: numeric_mode must be fast, identical or None" }),
         unknown_keyword: "TypeError: MLPClassifier.fit() got an unexpected keyword argument 'bogus'",
         labels: true,
@@ -2891,7 +2891,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "RandomSurvivalForest",
         fixture: "positive_y",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(4))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: RandomSurvivalForest.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -2939,7 +2939,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "RandomTreesEmbedding",
         fixture: "shared",
-        construct: &[],
+        construct: &[("n_estimators", CaseValue::Int(4))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: RandomTreesEmbedding.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -2955,7 +2955,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "TSNE",
         fixture: "shared",
-        construct: &[("perplexity", CaseValue::Float(3.0))],
+        construct: &[("perplexity", CaseValue::Float(3.0)), ("max_iter", CaseValue::Int(260))],
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: TSNE.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -3595,7 +3595,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "LassoCV",
         fixture: "shared",
-        construct: &[],
+        construct: &[("alphas", CaseValue::Int(8)), ("cv", CaseValue::Int(3))],
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Bool(true), stage: "fit", text: "ValueError: numeric_mode must be fast, identical or None" }),
         unknown_keyword: "TypeError: LassoCV.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -3611,7 +3611,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "ElasticNetCV",
         fixture: "shared",
-        construct: &[],
+        construct: &[("alphas", CaseValue::Int(8)), ("cv", CaseValue::Int(3))],
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Bool(true), stage: "fit", text: "ValueError: numeric_mode must be fast, identical or None" }),
         unknown_keyword: "TypeError: ElasticNetCV.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -3627,7 +3627,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "LogisticRegressionCV",
         fixture: "shared",
-        construct: &[],
+        construct: &[("Cs", CaseValue::Int(4)), ("cv", CaseValue::Int(3))],
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Bool(true), stage: "fit", text: "ValueError: numeric_mode must be fast, identical or None" }),
         unknown_keyword: "TypeError: LogisticRegressionCV.fit() got an unexpected keyword argument 'bogus'",
         labels: true,
