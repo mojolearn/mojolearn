@@ -66,6 +66,8 @@ from core.member_state_table import member_state_keep_owned
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
+from core.member_present import member_present_take_y_matrix, member_present_y_role
+from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_admit import meta_admit_release, MetaAdmitFit
 from core.meta_admit_named import meta_admit_renews, meta_admit_renew
@@ -413,6 +415,21 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # (ABI 6): its record (the entry's, read in place; lane CAPI-STATE: was a locked scan of the named store and
     # a copy of its values per fit) says whether it was made by name and holds the named values.
     ref plan = entry[].plan
+    # lane core-labels-out (NOT_IN_CORE rows 4, 7): y's RANK (MEMBER_Y_MATRIX taken off its dtype word before anything
+    # reads it) and y's ROLE (MOJOLEARN_CLASSES_GIVEN routed by the fit method's schema inputs: labels, targets, as
+    # given, or the codes-only refusal), decided here once per fit, before the META admission reads `call.classes`.
+    # One AND and one compare for every fit that uses neither
+    var y_matrix = member_present_take_y_matrix(call.y)
+    var y_word = call.y.dtype & 255 if call.y.given() else -1
+    if call.classes == MEMBER_CLASSES_GIVEN:
+        var index = entry[].record.index
+        if index >= 0:
+            member_present_y_role(schema_estimator_ref(index)[], True, operation, call.fit_output,
+                                  entry[].record.y_raw, call.y.given(), call.classes)
+        else:
+            var blank = SchemaEstimator(String(""), plan.family, 0, 0)
+            member_present_y_role(blank, False, operation, call.fit_output, entry[].record.y_raw, call.y.given(),
+                                  call.classes)
     # THE FIT-TIME ADMISSION (core/meta_admit_named.mojo `meta_admit_renew`, lane p3-e0b; audit-p3-e0b SHARED NEED
     # A, replacing audit-p3-e1c W-3): a search is admitted whole again (the entry's plan and state swapped: `plan`
     # reads the entry's field), a Stacking / Calibrated reads its folds / SPLIT cv / LP marker, a
@@ -445,6 +462,12 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     if meta_fit.encoded():
         kept.labels_set = True
         swap(kept.labels, meta_fit.labels)  # one label list per output (a MultiOutputClassifier's several)
+    if operation != MEMBER_OP_PARTIAL_FIT or y_word >= 0:
+        # lane core-labels-out: the fit's y rank and dtype, kept by a successful fit (a partial step given y), as the
+        # old adapters kept `_y_matrix` / `_labels` after the fit returned
+        kept.y_matrix_set = True
+        kept.y_matrix = y_matrix
+        kept.y_dtype = y_word
     entry[].record.keep_fit(kept)
     _ = len(meta_fit.codes)  # read through call's views: alive past the fit
     _ = len(meta_fit.groups)

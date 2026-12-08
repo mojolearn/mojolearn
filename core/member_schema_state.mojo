@@ -208,6 +208,10 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # answered as a matrix, else as a vector (scikit-learn's predict keeps y's rank). Was every adapter's `_y_matrix`.
     # Set by `keep_fit` (a fit, or a partial step given y); False after an import (a save carries it: lane core-state)
     var y_matrix: Bool
+    # lane core-labels-out (NOT_IN_CORE rows 5, 7): the dtype part of the last fit's y word (-1 none): a class-coded
+    # output of a fit on NUMERIC labels is presented in it (core/member_present.mojo `member_present_label_dtype`; was
+    # every adapter's `_labels`), TEXT for a fit on TEXT labels. Set with `y_matrix`
+    var y_dtype: Int
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -274,6 +278,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.fit_epoch = 0
         self.kept_arrays = List[ArcPointer[List[Float64]]]()
         self.y_matrix = False
+        self.y_dtype = -1
 
     def keep_arrays_of(mut self, old: MemberSchemaRecord):
         """A record made again from `old`'s values (set_params, clone): each of `old`'s kept arrays that a value of this
@@ -312,7 +317,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         if kept.copied_set:
             self.copied = kept.copied
         if kept.y_matrix_set:
-            self.y_matrix = kept.y_matrix  # lane core-labels-out: the fit's y rank (one Bool)
+            self.y_matrix = kept.y_matrix  # lane core-labels-out: the fit's y rank and dtype (two words)
+            self.y_dtype = kept.y_dtype
         if kept.cleared:
             # decision (p): a refused refit of a class that forgets its fit (the forests): the record forgets it too and
             # every later non-fit call raises scikit-learn's NotFittedError until a fit succeeds
@@ -419,6 +425,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.fitted = False  # the C import sets it again when its last block carries MEMBER_IMPORT_DONE
         self.copied = False
         self.y_matrix = False  # lane core-labels-out: an import's y rank is the save's (lane core-state carries it)
+        self.y_dtype = -1
         self.cleared = False  # an import brings a fit of its own (decision (p))
         self.absent_attributes = List[String]()
         self.save_bytes = List[UInt8]()
@@ -446,10 +453,12 @@ struct MemberFitKept(Movable):
     # lane core-labels-out: the fit's y was a matrix (MEMBER_Y_MATRIX), kept by a successful fit given y
     var y_matrix_set: Bool
     var y_matrix: Bool
+    var y_dtype: Int
 
     def __init__(out self):
         self.y_matrix_set = False
         self.y_matrix = False
+        self.y_dtype = -1
         self.labels_set = False
         self.labels = List[MemberLabels]()
         self.shape_set = False
