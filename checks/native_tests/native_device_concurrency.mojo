@@ -26,7 +26,7 @@ from x_neighbors.device_ops import xn_ctx, op_unary
 from x_neighbors.items import U_IDENTITY
 from checks.native_tests.testsuite_cases import require
 
-comptime CONCURRENCY_POOL = "MojolearnNativeConcurrencyDevicePool20261110V2"
+comptime CONCURRENCY_POOL = "MojolearnNativeConcurrencyDevicePool20261110V3"
 comptime CONCURRENCY_GUARD = Float32(-77777)
 
 
