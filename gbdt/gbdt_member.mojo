@@ -146,6 +146,9 @@ from gbdt.data.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
     category_block_feature, category_apply_column,
 )
+# lane old-python-core r2 F8: THE TABLE X (core/admission_table.mojo): the keys and info rows of a table X's
+# non-numeric columns, admitted at the C boundary; the refusals of the role each column has here, in the old door's words
+from core.admission_table import table_refusal, table_keys_of_column, TABLE_INFO_WORDS
 from std.collections import Optional
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from core.sha256 import Sha256
@@ -1486,6 +1489,102 @@ def _id_sizes(view: MemberMatrix, rows: Int) raises -> List[UInt32]:
 def _category_apply(slot: _SlotPtr, cm: Int, rows: Int, keys: MemberMatrix) raises:
     """`_category_apply_map` with the state's fitted map."""
     _category_apply_map(slot[].cat_map, slot[].features, cm, rows, keys)
+
+
+def _table_keys(slot: _SlotPtr, call: _CallPtr, operation: Int, mut held: List[UInt64],
+                mut eval_held: List[UInt64]) raises:
+    """THE TABLE X (lane old-python-core r2 F8; `MemberCall.x_text` / `x_text_info` and, for a fit's eval_set X,
+    `eval_x_text` / `eval_x_text_info`; core/admission_table.mojo): a caller's X given as columns, its non-numeric
+    columns' category keys admitted at the C boundary. The categorical columns are this state's (FIT: its
+    cat_features, `gbdt_category_columns`; a predict: its fitted map's columns), as the old door's
+    `gbdt_category_admit` read them. Each table's keyed columns are refused in the role they have here, in the old
+    door's words (`_table_view_keys`); then the categorical columns' keys become `call.cat_keys` / `eval_cat_keys`
+    (the encoding `_category_fit` / `_category_apply_map` read). Once per FIT or predict call, only for a table X;
+    nothing for any other caller (one compare at `_member`). A state whose call refuses first (unfitted, another
+    width, an index out of range, a saved model's fit, a door's own fit request) is left to that refusal, in its
+    words."""
+    var cols = call[].x.cols
+    var columns = List[Int]()
+    if operation == MEMBER_OP_FIT:
+        var kind = slot[].kind
+        if kind == _KIND_HOST or (call[].flags & (GB_FLAG_FIT_REQUEST | GB_FLAG_TEXT_FIT_REQUEST)) != 0:
+            return
+        if kind != _KIND_FEATURE_FREQ and kind != _KIND_ORDERED:
+            columns = _sorted_unique(slot[].cat_given)
+        for c in range(len(columns)):  # small-loop(cat_features): the range is the fit's refusal (`_feature_flags`)
+            if columns[c] < 0 or columns[c] >= cols:
+                return
+    else:
+        if not slot[].fitted or cols != slot[].features:
+            return
+        if len(slot[].cat_map) > 0:
+            var block = CategoryKeyPtr(unsafe_from_address=Int(slot[].cat_map.unsafe_ptr()))
+            var map_columns = category_block_columns(block, len(slot[].cat_map), slot[].features)
+            for c in range(map_columns):  # small-loop(the map's categorical columns)
+                columns.append(category_block_feature(block, c))
+    if call[].x_text.rows > 0:
+        call[].cat_keys = _table_view_keys("X", columns, call[].x, call[].x_text, call[].x_text_info, held)
+    if operation == MEMBER_OP_FIT and call[].eval_x_text.rows > 0 and call[].eval_x.cols == cols:
+        # (another width is the fit's refusal, in its words: "eval_set X has ... features")
+        call[].eval_cat_keys = _table_view_keys("eval_set X", columns, call[].eval_x, call[].eval_x_text,
+                                                call[].eval_x_text_info, eval_held)
+
+
+def _table_view_keys(name: String, columns: List[Int], x: MemberMatrix, text: MemberMatrix, info_view: MemberMatrix,
+                     mut held: List[UInt64]) raises -> MemberMatrix:
+    """One table's keyed columns (`text`: keyed x rows keys; `info_view`: their info rows) against the categorical
+    `columns`: each refused in the role it has, in the old door's words naming `name`; then the categorical columns'
+    keys: `text` as it is when the keyed columns are exactly the categorical ones (no copy), else one block in `held`
+    (a keyed column's rows, or a numeric categorical column's keys from its float32 words). Not given (rows 0): no
+    categorical columns."""
+    var keyed = text.rows
+    var rows = x.rows
+    var cols = x.cols
+    if keyed == 0 or rows == 0:
+        return MemberMatrix()
+    if (not text.dense_host(MEMBER_I64) or text.cols != rows or not info_view.dense_host(MEMBER_I64)
+            or info_view.rows != keyed or info_view.cols != TABLE_INFO_WORDS):
+        raise Error("member ABI: a Gbdt member reads a table X's keys as keyed x rows and its info rows as keyed x "
+                    + String(TABLE_INFO_WORDS) + " dense host int64 views")
+    var info = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=info_view.data)
+    var n_cat = len(columns)
+    var keyed_at = List[Int](length=max(n_cat, 1), fill=-1)
+    var at = 0
+    var same = keyed == n_cat
+    for k in range(keyed):  # driver-loop: over the table's keyed columns (ascending feature order, as `columns`)
+        var feature = Int(info[k * TABLE_INFO_WORDS])
+        while at < n_cat and columns[at] < feature:  # small-loop(columns): the merge of two ascending lists
+            at += 1
+        if at < n_cat and columns[at] == feature:
+            keyed_at[at] = k
+            if at != k:
+                same = False
+            var why = Int(info[k * TABLE_INFO_WORDS + 4])
+            if why != 0:
+                raise Error(table_refusal(name, why, Int(info[k * TABLE_INFO_WORDS + 5]),
+                                          Int(info[k * TABLE_INFO_WORDS + 6]), feature))
+        else:
+            same = False
+            var why = Int(info[k * TABLE_INFO_WORDS + 1])
+            if why != 0:
+                raise Error(table_refusal(name, why, Int(info[k * TABLE_INFO_WORDS + 2]),
+                                          Int(info[k * TABLE_INFO_WORDS + 3]), feature))
+    if n_cat == 0:
+        return MemberMatrix()
+    if same:
+        # the keyed columns are the categorical columns, in the same order: the boundary's keys as they are
+        return text
+    held = List[UInt64](unsafe_uninit_length=n_cat * rows)
+    var base = Int(held.unsafe_ptr())
+    for c in range(n_cat):  # driver-loop: over the categorical columns (a numeric one's rows run on every worker)
+        var dst = base + 8 * c * rows
+        if keyed_at[c] >= 0:
+            unsafe_memcpy(dest=CategoryKeyPtr(unsafe_from_address=dst),
+                          src=CategoryKeyPtr(unsafe_from_address=text.data + 8 * keyed_at[c] * rows),
+                          count=rows)
+        else:
+            table_keys_of_column(x.data, rows, cols, columns[c], dst)
+    return MemberMatrix(base, n_cat, rows, MEMBER_I64)
 
 
 def _eval_scan(src: Int, rows: Int, codes: Bool) raises -> Tuple[Bool, Bool, Float32]:
@@ -3294,6 +3393,16 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         call[].classes = classes
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    # THE TABLE X (lane old-python-core r2 F8): its categorical columns' keys, once per call (`_table_keys`); one
+    # compare for every other caller. `table_keys` holds a gathered block past the operation below.
+    var table_keys = List[UInt64]()
+    var eval_table_keys = List[UInt64]()
+    if (call[].x_text.rows > 0 or call[].eval_x_text.rows > 0) and (operation == MEMBER_OP_FIT
+            or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
+            or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE):
+        if call[].row_index.rows > 0:
+            raise Error("member ABI: a Gbdt member takes a table X's keys without a row index")
+        _table_keys(slot, call, operation, table_keys, eval_table_keys)
     if call[].row_index.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE):
@@ -3319,6 +3428,8 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         _score(slot, call)
     else:
         member_unsupported(_name(slot[].kind), operation)
+    _ = len(table_keys)  # `call.cat_keys` read the gathered block through the operation above
+    _ = len(eval_table_keys)  # `call.eval_cat_keys` likewise
     return 0
 
 

@@ -117,6 +117,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CONN_BORROWED, MEMBER_REFS_LENT
 from core.member_families import MEMBER_FAMILY_HIERARCHY
+from core.member_abi import MEMBER_X_UNTESTED
+from core.reference_query_admit import reference_query_finite
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -701,6 +703,11 @@ def _predict_words(slot: _Slot, call: _Call, q_word: Int, queries: Int, cols: In
     are the state's host words or THE FITTED-ROWS SLOT (its negative word, DBSCAN_CAP_FOLD_X)."""
     var d = slot[].features
     agglo_check_reference_width(d, cols)
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 and q_word > 0:
+        # the old query admission's finite test after its width check (origin/main bindings/cluster_native_door.mojo
+        # `_reference_queries`; lane old-python-core r2 F11): the C entry hands X untested (host words only: a
+        # negative word is a fold slot an internal caller admitted); once per predict
+        reference_query_finite(q_word, queries * cols, "AgglomerativeClustering.predict")
     _labels_out(call, queries)
     var driver = _driver(call)
     var refs = fold_x_word(slot[].rows_slot) if slot[].rows_slot >= 0 else slot[].reference_address()

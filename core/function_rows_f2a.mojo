@@ -11,21 +11,24 @@ GPU column). The wiring lane adds the two dispatch lines to core/function_route.
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from x_prep.stats_entry import stats_fn_entry_v1, STATS_FN_ABI, STATS_FN_OPERATION_COUNT
+from x_prep.stats_entry import (
+    stats_fn_entry_v1, STATS_FN_ABI, STATS_FN_OPERATION_COUNT, stats_t_ci_entry_v1, STATS_TCI_ABI,
+    STATS_TCI_OPERATION_COUNT,
+)
 from x_prep.prep_fn_entry import prep_fn_entry_v1, PREP_FN_ABI, PREP_FN_OPERATION_COUNT
 from x_prep.host.scorecard_host import scorecard_ops_host_v1
 from x_prep.scorecard_device import scorecard_ops_device_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.preprocessing.functions.v1"
+comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.preprocessing.functions.v1"
 
 #: The corrections entry's address slot of the statistics request (x_prep/stats_entry.mojo THE REQUEST).
 comptime _CORRECTIONS_SLOT = 6
 
 
 def fn_f2a_route_serves(table: String) -> Bool:
-    """Two compares per table; no state."""
-    return table == STATS_FN_ABI or table == PREP_FN_ABI
+    """Three compares per table; no state."""
+    return table == STATS_FN_ABI or table == STATS_TCI_ABI or table == PREP_FN_ABI
 
 
 def fn_f2a_route(table: String) raises -> FunctionRoute:
@@ -39,6 +42,10 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
         else:
             route.companion(_CORRECTIONS_SLOT, scorecard_ops_device_v1)
         return route^
+    if table == STATS_TCI_ABI:
+        # lane old-python-core r2 F4: TtestResult.confidence_interval over the fields as arrays (host tasks, both
+        # columns; no companion)
+        return FunctionRoute(EntryRef(stats_t_ci_entry_v1, entry_ref_word(m, v, STATS_TCI_OPERATION_COUNT)))
     if table == PREP_FN_ABI:
         return FunctionRoute(EntryRef(prep_fn_entry_v1, entry_ref_word(m, v, PREP_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no F2a function row for table '" + table + "'")

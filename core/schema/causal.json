@@ -54,6 +54,7 @@
       "words": 10,
       "fixed": {"0": 1},
       "conformance_fit": {"keywords": {"treatment": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}},
+      "check_fit": {"method": "fit", "arguments": ["X", "treatment", "y", "p"], "fields": ["propensity_", "weights_", "kept_", "n_kept_", "effect_", "stderr_", "mu1_", "mu0_", "n_iter_"]},
       "note": "NEW words: [0] kind, [1] the admitted settings (the propensity model's LogisticRegression member), [2] estimand, [3] weighting, [4] alpha, [5] [6] clip_bounds, [7] the trimming rule, [8] [9] its band. fit's option words: [0] treatment's count, [1] given, [2] columns, [3] p's count, [4] given, [5] columns, then treatment's and p's float64 values.",
       "params": [
         {"name": "device", "type": "device", "default": null,
@@ -221,6 +222,7 @@
       "words": 8,
       "fixed": {"0": 3},
       "conformance_verify": {"fixture": "one_feature", "call": {"method": "match", "keywords": {"treatment": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}}},
+      "check_fit": {"method": "estimate_att", "arguments": ["y", "X", "treatment"], "fields": ["treated_index_", "control_index_", "n_matched_", "caliper_", "att_", "att_stderr_"]},
       "note": "Role spec: the class has no fit; match and estimate_att match and keep the pairs as the state's attributes. The score is X (one column, read as given: float64). NEW words: [0] kind, [1] the admitted settings, [2] a caliper given, [3] the caliper, [4] replace, [5] ratio, [6] shuffle, [7] the order seed. Option words of match / estimate_att: [0] treatment's count, [1] given, [2] columns, then its float64 values; att_interval: [0] alpha.",
       "params": [
         {"name": "device", "type": "device", "default": null,

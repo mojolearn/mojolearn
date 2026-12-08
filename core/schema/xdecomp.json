@@ -1181,8 +1181,8 @@
          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (bindings/manifold_lifecycle_native_door.mojo `manifold_ignored_target`): taken as given (any dtype), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (core/decomp_families_host_admit.mojo `manifold_ignored_y`); the member never reads it"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "reconstruction_error", "op": "SCORE", "query": 1, "inputs": [], "output": "F64",
          "note": "lane P3-M-XDEC: Python's reconstruction_error() (bindings/mojolearn/_decomp_manifold.py:197): the member's `_iso_reconstruction_error` (the public door's XDECOMP_ISO_RECON transform) named by SCORE query 1 (`_ISO_QUERY_RECONSTRUCTION`), its scalar the call's value; no X"},
@@ -1262,8 +1262,8 @@
          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (core/decomp_families_host_admit.mojo `manifold_ignored_y`)"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
@@ -1342,12 +1342,12 @@
          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "python_positional": ["init"],
-         "note": "lane P3-M-XDEC: Python's fit(X, y=None, init=None) / fit_transform(X, y=None, init=None) (bindings/mojolearn/_decomp_manifold.py:401, :442): the start array as the fit's option words (matrix_words 0), read in place by core/xdecomp_member.mojo `_fit_mds` (the public door lends it in call.y with XDECOMP_MDS_INIT_LENT); every fit form takes fit's keywords",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "python_positional": ["init"],
+         "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (core/decomp_families_host_admit.mojo `manifold_ignored_y`; the member reads call.y only for the public door's XDECOMP_MDS_INIT_LENT). lane P3-M-XDEC:Python's fit(X, y=None, init=None) / fit_transform(X, y=None, init=None) (bindings/mojolearn/_decomp_manifold.py:401, :442): the start array as the fit's option words (matrix_words 0), read in place by core/xdecomp_member.mojo `_fit_mds` (the public door lends it in call.y with XDECOMP_MDS_INIT_LENT); every fit form takes fit's keywords",
          "params": [{"name": "init", "type": "array", "default": null, "pack": {"matrix_words": 0},
                      "kind_texts": ["TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}"],
                      "stage": "fit_xy", "value": "array|None", "doc": "Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start."}]},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "python_positional": ["init"],
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]", "python_positional": ["init"],
          "params": [{"name": "init", "type": "array", "default": null, "pack": {"matrix_words": 0},
                      "kind_texts": ["TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}"],
                      "stage": "fit_xy", "value": "array|None", "doc": "Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start."}]}
@@ -1396,8 +1396,8 @@
          "stage": "fit_xy", "value": "int", "doc": "Embedding dimension."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (core/decomp_families_host_admit.mojo `manifold_ignored_y`)"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"}
       ],
       "attributes": [
         {"name": "dissimilarity_matrix_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Pairwise dissimilarities of the training rows."},

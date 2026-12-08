@@ -218,7 +218,10 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               # lane wiring-core (parity-main G17 W1): a method's "X:F32[n,d]" may be a rank-4 array (n, c, h, w; a
               # CNN's images: the method key "x_rank4"), passed as n rows of c * h * w columns in C order (the member
               # reads n x CHW); an adapter's flag only, the core reads X as the matrix it is given
-              "x4": 16384}
+              "x4": 16384,
+              # lane old-python-core r2 F1: a y of one axis ("y:F32[n]", "y:labels[n]"; never "y:batch[...]"):
+              # core/member_state_ops.mojo ravels an (n, 1) matrix y with scikit-learn's DataConversionWarning
+              "y_vector": 32768}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -425,6 +428,16 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # defaults, {"<section>.<tag>": value} (input_tags.allow_nan, requires_fit, ...); the old package's
                   # per-class __sklearn_tags__ (bindings/mojolearn/_mode.py and the classes overriding it)
                   "sklearn_tags",
+                  # lane old-python-core r2 F3 (manifest only): tags that depend on a parameter's value, [{"param":
+                  # <param>, "op": ">" | "in" | "==", "value": v, "tags": {"<section>.<tag>": value}}] (the old
+                  # package's _sklearn_instance_target_tags: TweedieRegressor, GradientBoosting)
+                  "sklearn_tags_when",
+                  # lane old-python-core r2 F7 (core only, never in the manifest): the class whose check answer IS its
+                  # fit (the old package's `_mojolearn_check_fit`, bindings/mojolearn/_check_both.py:862-882):
+                  # {"method": <its fit method>, "arguments": <that method's python_positional, the order of
+                  # check's fit tuple>, "fields": [<attributes compared>]}; SchemaEstimator.check_fit_method /
+                  # _arguments / _fields, read by core/check_entry.mojo `_check_fitted` (`check_check_fit`)
+                  "check_fit",
                   # lane wiring-rows (G14 W10): an unknown keyword kept, not refused (SchemaEstimator.unknown_kept)
                   "unknown_kept",
                   "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
@@ -519,6 +532,9 @@ PARAM_KEYS = {
     "text_of_any", "int_code", "min_code", "truthy_otherwise", "falsy_as", "none_from", "read_when", "unread_text",
     "range_when", "when", "refuse_when", "forms", "hook", "length_rule", "nonnegative_text", "sum_one_text",
     "empty_text", "element_text", "scalar_as_list", "element_min", "dict_keys", "default_python", "default_number",
+    # lane old-python-core r2 F9: a number param that takes a size-1 array as its element (core SchemaParam.
+    # scalar_from_size1; KernelDensity's bandwidth, numpy's float() of a size-1 array with its DeprecationWarning)
+    "scalar_from_size1",
     # lane wiring-rows (parity-main G02 W2): a list element that is no number (core SchemaParam.element_type_text)
     "element_type_text",
     "required", "python_pending", "c_refuse_unless_default", "element_range", "requires_range", "rows_text",
@@ -773,7 +789,15 @@ PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   "attribute",
                   # lane wiring-rows (G12 W8): WaveletPacket's node object(s) (path, node_name, level, data) from the
                   # RESULT's "path" TEXT field(s) and the "values" output (one node: __getitem__; a list: get_level)
-                  "node", "nodes")
+                  "node", "nodes",
+                  # lane old-python-core r2 F3 (old bindings/mojolearn/lm_corpus.py:271): Python's lazy iterator of
+                  # (step, item) over the core's answer for `count` steps from `start` (params named by "start",
+                  # "count", "depth"; outputs "index" the steps, "values" the items stacked step by step), made
+                  # `depth` steps per core call, an error raised at its own step (TokenBatches.prefetch)
+                  "steps",
+                  # lane old-python-core r2 F4 (old bindings/mojolearn/importers/_program.py:62): PyTorch tensors in
+                  # (the method's variadic array list) and out (ImportedProgram.run_torch); no other key
+                  "torch")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -1060,6 +1084,7 @@ def core_words():
                 "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"], "SCHEMA_OUTPUT_RESULT": OUTPUT_FORMS["result"],
                 "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
                 "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"], "SCHEMA_INPUT_X4": INPUT_BITS["x4"],
+                "SCHEMA_INPUT_Y_VECTOR": INPUT_BITS["y_vector"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -1791,6 +1816,9 @@ def check_param(e, p, j, where, ctx):
     if "scalar_as_list" in p and p["scalar_as_list"] not in ("all", "float", "int"):
         # ("int": audit-p3-n-rand R2-5 / R1-8, only an int is a one-element list)
         problem(where, "scalar_as_list is all / float / int")
+    if "scalar_from_size1" in p and (p["scalar_from_size1"] is not True or p.get("type") != "number"):
+        # lane old-python-core r2 F9: true, on a "number" param (its size-1 array is read as the float)
+        problem(where, "scalar_from_size1 takes true, on a \"number\" param")
     if "element_min" in p and _keys(p["element_min"], RANGE_KEYS, where + " element_min"):
         check_range(p["element_min"], where + " element_min", e, value_place | {"element_type"})
     if "str_as_sequence" in p:
@@ -2254,6 +2282,41 @@ def check_estimator_refs(estimators, functions=()):
                     problem(where, "default_estimator.params %s: %s" % (name, err))
 
 
+def check_check_fit(e, where):
+    """lane old-python-core r2 F7: "check_fit" is {"method", "arguments", "fields"}: a method of the class (its fit, or
+    the call that fits it: NearestNeighborMatch.estimate_att), its python_positional as the arguments (at most 16; each
+    an input X / y or a number_list param of the method), and 1 .. 64 distinct attributes of the class."""
+    c = e.get("check_fit")
+    if not isinstance(c, dict) or set(c) != {"method", "arguments", "fields"}:
+        problem(where, "check_fit is {\"method\": <method>, \"arguments\": [<name>], \"fields\": [<attribute>]}")
+        return
+    m = next((x for x in e["methods"] if isinstance(x, dict) and x.get("name") == c["method"]), None)
+    if m is None:
+        problem(where, "check_fit.method %r is no method of the class" % (c["method"],))
+        return
+    if m.get("op") == "FIT" and m.get("fit_output"):
+        problem(where, "check_fit.method %r is a fit with a fit_output; name the plain fit" % (c["method"],))
+    args = c["arguments"]
+    if (not isinstance(args, list) or not 1 <= len(args) <= 16 or len(set(args)) != len(args)
+            or args != (m.get("python_positional") or args)):
+        problem(where, "check_fit.arguments is the method's python_positional (1 .. 16 distinct names)")
+    else:
+        keyword_lists = {str(q.get("name")) for q in (m.get("params") or []) if isinstance(q, dict)
+                         and q.get("type") == "number_list"}
+        for name in args:
+            if name not in ("X", "y") and name not in keyword_lists:
+                problem(where, "check_fit.arguments %r is neither X, y nor a number_list param of %s" % (name,
+                                                                                                       c["method"]))
+    fields = c["fields"]
+    known = [a.get("name") for a in e["attributes"] if isinstance(a, dict)]
+    if not isinstance(fields, list) or not 1 <= len(fields) <= 64 or len(set(fields)) != len(fields):
+        problem(where, "check_fit.fields is a list of 1 .. 64 distinct attributes")
+        return
+    for name in fields:
+        if name not in known:
+            problem(where, "check_fit.fields %r is no attribute of the class" % (name,))
+
+
 def check_estimator(e, file_doc):
     """Every rule of one estimator (aliases are resolved before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
@@ -2271,6 +2334,8 @@ def check_estimator(e, file_doc):
     if not isinstance(e["params"], list) or not isinstance(e["methods"], list) or not isinstance(e["attributes"], list):
         problem(where, "params, methods and attributes are lists")
         return
+    if "check_fit" in e:
+        check_check_fit(e, where)  # lane old-python-core r2 F7
     sig = [x for x in e["signature"] if x != "*"]
     # an alias's fixed params stay in its params (their fixed value is the default) and leave its signature (C9;
     # lane AUDIT-GEN: without them here every alias was refused as naming other parameters than its params)
@@ -2934,7 +2999,16 @@ def check_wave1_method(e, m, w):
                 or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
                 or (pa.get("form") == "tuple_of_tuples") != ("values" in pa and "lengths" in pa)
                 or ("values" in pa and pa.get("form") not in ("shaped", "tuple_of_tuples", "dict_of", "attribute",
-                                                              "node", "nodes"))
+                                                              "node", "nodes", "steps"))
+                # lane old-python-core r2 F3: "steps" names its two outputs (index, values) and its three params
+                # (start, count, depth); nothing else
+                or (pa.get("form") == "steps" and (
+                    set(pa) != {"form", "values", "index", "start", "count", "depth"}
+                    or not {pa.get("values"), pa.get("index")} <= {o.get("name") for o in m.get("outputs", [])
+                                                                   if isinstance(o, dict)}
+                    or not {pa.get("start"), pa.get("count"), pa.get("depth")} <= {
+                        q.get("name") for q in m.get("params", []) if isinstance(q, dict)}))
+                or (pa.get("form") != "steps" and set(pa) & {"index", "start", "count", "depth"})
                 or (pa.get("form") in ("node", "nodes") and (pa.get("values") not in [
                     o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)] or "path" not in [
                     o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)]))
@@ -2960,10 +3034,12 @@ def check_wave1_method(e, m, w):
                                      or not set(pa["key"]) <= {o.get("name") for o in m.get("outputs", [])
                                                                if isinstance(o, dict)}))
                 or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
-                                   "none_negative", "key"}):
+                                   "none_negative", "key", "index", "start", "count", "depth"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
-                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
-                       "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
+                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>}, {\"form\": "
+                       "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>} or {\"form\": \"steps\", "
+                       "\"values\": <output>, \"index\": <output>, \"start\": <param>, \"count\": <param>, "
+                       "\"depth\": <param>}")
     for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
         if key in m and (m[key] is not True or not any(isinstance(s, str) and s.startswith("X:")
                                                          for s in m.get("inputs", []))
@@ -4032,6 +4108,9 @@ def method_words(m, abi):
             mask |= INPUT_BITS["y"]
             if found.group(4) == "?":
                 mask |= INPUT_BITS["y_optional"]  # lane P3-W1B: the core refuses a missing y without it
+            if len(dims) == 1 and dtype != "batch":
+                # lane old-python-core r2 F1: a vector y; a column-vector y is raveled with a DataConversionWarning
+                mask |= INPUT_BITS["y_vector"]
         else:
             mask |= INPUT_BITS[name]
         if dtype == "batch":
@@ -4810,6 +4889,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.element_min_text = %s" % (v, texts.add(const_name(e, p, "ELEMMIN"), r["text"])))
     if "scalar_as_list" in p:
         lines.append("    %s.scalar_as_list = %d" % (v, {"all": 1, "float": 2, "int": 3}[p["scalar_as_list"]]))
+    if p.get("scalar_from_size1"):
+        lines.append("    %s.scalar_from_size1 = True" % v)  # lane old-python-core r2 F9
     if p.get("dict_keys") == "text":
         lines.append("    %s.dict_text_keys = True" % v)
     # C34
@@ -5033,6 +5114,17 @@ def estimator_lines(i, e, texts, hooks, finishes):
     if e.get("unknown_kept") is True:
         # lane wiring-rows (parity-main G14 W10): an unknown keyword kept in the named values (make_scorer's **kwargs)
         out.append("    e.unknown_kept = True")
+    if "check_fit" in e:
+        # lane old-python-core r2 F7: check's fitted-state form (the old package's `_mojolearn_check_fit`): the method
+        # index, its positional argument names and the compared attributes' indexes (emission order: e["methods"],
+        # e["attributes"]); core/check_entry.mojo `_check_fitted` reads them
+        c = e["check_fit"]
+        out.append("    e.check_fit_method = %d" % [m.get("name") for m in e["methods"]].index(c["method"]))
+        for name in c["arguments"]:
+            out.append("    e.check_fit_arguments.append(String(%s))" % mojo_str(name))
+        names = [a.get("name") for a in e["attributes"]]
+        for name in c["fields"]:
+            out.append("    e.check_fit_fields.append(%d)" % names.index(name))
     # the params, their conds compiled again into e["_conds"] in emission order (the check compiled them once
     # for its problems; the table's indexes are this compile's)
     e["_conds"] = []
@@ -6320,7 +6412,13 @@ CORE_WORDS = {
     # leftovers3 W-LO9: a None inside NUMBERS / a DICT number (a hex define: the header regex reads decimals only)
     "NONE_NAN_BITS": 0x7FF800004E4F4E45,
     # wire6 / adapters3 W6-2: the per-call notice flag and the "a notice was raised" return code
-    "CALL_NOTICES": 2305843009213693952, "NOTICED": 3}
+    "CALL_NOTICES": 2305843009213693952, "NOTICED": 3,
+    # lane old-python-core r2 F8: THE TABLE X (core/admission_table.mojo TABLE_*): the x_dtype flag, the piece kinds,
+    # the fixed-width text flags and the cell tags every adapter lays a text / categorical X out with
+    "X_TABLE": 8192, "TABLE_WORDS": 6, "COLUMN_WORDS": 12, "COLUMN_NUMBERS": 1, "COLUMN_CELLS": 2,
+    "COLUMN_FIXED_TEXT": 3, "COLUMN_ARROW": 4, "COLUMN_CODES": 5, "FIXED_UCS4": 1, "FIXED_SWAPPED": 2,
+    "CELL_NONE": 0, "CELL_INTEGER": 1, "CELL_REAL": 2, "CELL_TEXT": 3, "CELL_NA": 4, "CELL_WIDE": 5,
+    "CELL_OVERFLOW": 6, "CELL_BAD_TEXT": 7, "CELL_OTHER": 8}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 
@@ -6438,7 +6536,7 @@ def manifest_estimators(estimators):
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
                       "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
                       "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"],
-                      "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"]},
+                      "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"], "y_vector": INPUT_BITS["y_vector"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
@@ -6497,6 +6595,24 @@ def manifest_estimators(estimators):
                 raise SchemaError("%s: sklearn_tags is {\"<section>.<tag>\" or \"<tag>\": a bool, a str or a list}"
                                   % e.get("name"))
             entry["sklearn_tags"] = dict(tags)  # lane old-python-core: read by the Python runtime's __sklearn_tags__
+        if "sklearn_tags_when" in e:
+            # lane old-python-core r2 F3: each condition names one of the class's params, an operator, a value (a list
+            # for "in", a number for ">") and the tags it sets, in sklearn_tags' form
+            conds = e["sklearn_tags_when"]
+            names = {p.get("name") for p in e.get("params", []) if isinstance(p, dict)}
+            if not isinstance(conds, list) or not conds or not all(
+                    isinstance(c, dict) and set(c) == {"param", "op", "value", "tags"} and c["param"] in names
+                    and c["op"] in (">", "in", "==")
+                    and (c["op"] != "in" or isinstance(c["value"], list))
+                    and (c["op"] != ">" or (isinstance(c["value"], (int, float)) and not isinstance(c["value"], bool)))
+                    and isinstance(c["tags"], dict) and c["tags"] and all(
+                        isinstance(k, str) and k.count(".") <= 1 and isinstance(v, (bool, list, str))
+                        for k, v in c["tags"].items())
+                    for c in conds):
+                raise SchemaError("%s: sklearn_tags_when is [{\"param\": <param>, \"op\": \">\" | \"in\" | \"==\", "
+                                  "\"value\": v, \"tags\": {\"<section>.<tag>\": a bool, a str or a list}}]"
+                                  % e.get("name"))
+            entry["sklearn_tags_when"] = [dict(c) for c in conds]
         # W2-GEN: the public submodules (audit-a3-python SN1), the model file the core writes for this class
         # (audit-a3-rust SN6, audit-a3-python SN5: mojolearn_model_save serves it; its tag or null), the module-level
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)

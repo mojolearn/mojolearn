@@ -77,7 +77,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.member_state_table import member_state_find
+from core.member_state_table import member_state_find, MemberStatePtr
 from core.member_families import MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCall
@@ -363,6 +363,9 @@ struct OptimSlot(Movable, Defaultable):
     var sched_handle: Int
     var sched_member: Int
     var sched_door: Int       # the schedule's door code (read once where the schedule is taken, never per step)
+    # old-python-core r2 F13: the construction's explicit device word ("gpu" / "cpu"; "" for None), stored once by
+    # `optim_member_device_set` and compared with a schedule's own word where a schedule is taken (never per step)
+    var device_word: String
     var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
     var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (a fast GPU library only; read once at NEW)
     var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
@@ -433,6 +436,7 @@ struct OptimSlot(Movable, Defaultable):
         self.sched_handle = 0
         self.sched_member = 0
         self.sched_door = 0
+        self.device_word = String("")
         self.base = OptHyper(0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         self.amsgrad = False
         self.lr = 0.0
@@ -507,7 +511,9 @@ struct OptimStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[OptimStore, "MojolearnNnOptimMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# name V3 with version 3 (THE RULE, core/shared_slot.mojo: OptimSlot gained `device_word`, old-python-core r2 F13;
+# was V2 / 2, lane concurrency)
+comptime _STORE = SharedSlot[OptimStore, "MojolearnNnOptimMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
 
@@ -1634,10 +1640,30 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
     var inits = List[List[Int32]]()
     var ts = List[Int]()
     var xs = List[List[Float32]]()
+    # lane old-python-core r2 F12 (old bindings/optimizer_native_router_door.mojo:1246-1248): a saved state with MORE
+    # groups than this optimizer is refused in the door's words (it loaded silently: the loop below reads only this
+    # optimizer's groups; FEWER groups are refused there, in the same words). One name lookup per grouped load; the
+    # saved groups are counted only when refusing
+    if slot[].grouped and arr.find("state." + String(n_groups) + ".exp_avg") >= 0:
+        var saved = n_groups + 1
+        while arr.find("state." + String(saved) + ".exp_avg") >= 0:  # small-loop(the saved groups past ours, refusal)
+            saved += 1
+        raise Error("ValueError: the state has " + String(saved) + " parameter groups and this optimizer has "
+                    + String(n_groups))
     for gi in range(n_groups):  # driver-loop: over parameter groups (every check before any change)
         ref g = slot[].groups[gi]
         var prefix = String("") if not slot[].grouped else "state." + String(gi) + "."
         if slot[].grouped and arr.find(prefix + "exp_avg") < 0:
+            # lane old-python-core r2 F12: FEWER saved groups (groups 0 .. gi-1 saved, none after) in the door's count
+            # words (old :1246-1248); a gap (a later group saved) keeps its own words. Looked up only when refusing
+            var later = False
+            for gj in range(gi + 1, n_groups):  # small-loop(this optimizer's later groups, refusal only)
+                if arr.find("state." + String(gj) + ".exp_avg") >= 0:
+                    later = True
+                    break
+            if not later:
+                raise Error("ValueError: the state has " + String(gi) + " parameter groups and this optimizer has "
+                            + String(n_groups))
             raise Error("ValueError: the state has no entry for parameter group " + String(gi))
         var found_t = False
         var t = v.dict_number(0, prefix + "t", found_t)
@@ -1956,6 +1982,10 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
         var at = arr.find("state." + String(i))
         if at < 0:
             break
+        if arr.rank(at) > 1:
+            # the old door's refusal (bindings/sequence_optimizer_native_door.mojo:302): a state slot is flat; once
+            # per slot of the one load, not per element
+            raise Error("ValueError: optimizer checkpoint cannot broadcast to its state slot")
         saved.append(_cast_f32(arr, at, n, "state"))
     var sc_t = v.dict_number(0, "scalars.0", found)
     var sc_given = found
@@ -1964,6 +1994,8 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
         var at = arr.find("scalars.1")
         if at < 0:
             raise Error("TypeError: checkpoint scalars require a native pair")
+        if arr.rank(at) > 1:
+            raise Error("ValueError: optimizer checkpoint cannot broadcast to its state slot")  # the old door's :302
         sc = _cast_f32(arr, at, sc_len, "scalars")
     else:
         sc = slot[].sc.copy()
@@ -1989,6 +2021,36 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- setters, get_params
 
 
+def _schedule_device_agrees(mine: String, entry: MemberStatePtr, owner: String) raises:
+    """The old door's `schedule_device_agrees` (bindings/schedule_device_unpack.mojo:68-87, called at construction,
+    set_params and `opt.lr_schedule = ...`; never per step): an optimizer given device='<mine>' and a schedule
+    constructed with a different explicit device is refused in its words. A schedule without a word (None, or
+    one made by from_config) serves any optimizer; an optimizer with device=None takes the schedule's side. One
+    scan of the schedule's given values (a few), only when the optimizer's word is set."""
+    if mine.byte_length() == 0:
+        return
+    ref rec = entry[].record
+    for k in range(len(rec.keys)):  # small-loop(the schedule's given construction values: a few; once per set)
+        if rec.keys[k] == "device" and rec.values[k].kind == SCHEMA_VALUE_TEXT:
+            if rec.values[k].text != mine:
+                raise Error("ValueError: mojolearn." + owner + " was given device='" + mine + "' but its lr_schedule "
+                    + rec.name + " was constructed with device='" + rec.values[k].text
+                    + "'; give both the same device, or leave one of them None")
+            return
+
+
+def optim_member_device_set(state: Int, word: String, schedule_handle: Int) raises:
+    """The construction's explicit device word (old-python-core r2 F13), from core/member_host_door.mojo
+    `_optim_device_word` (the one tail of every construction by name: C, Mojo API, clone, a model file's load) once
+    per construction of an NN_OPTIM state: kept in the slot for a later
+    `opt.lr_schedule = ...` (Q_SET_SCHEDULE), and compared now with the schedule the construction was given
+    (`schedule_handle`, 0: none). `word`: "gpu" / "cpu" ("" for None)."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if schedule_handle > 0 and word.byte_length() > 0:
+        _schedule_device_agrees(word, member_state_find(schedule_handle), optim_kind_name(slot[].kind))
+    slot[].device_word = word.copy()
+
+
 def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = _Vals(call[].values, call[].value_count)
     if query == Q_SET_LR:
@@ -2010,6 +2072,7 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if entry[].family != MEMBER_FAMILY_NN_SCHEDULE:
             raise Error("TypeError: lr_schedule must be a built-in schedule (StepLR, ExponentialLR, OneCycleLR, "
                 + "ConstantLR, WarmupLinearLR or WarmupCosineLR) or None")
+        _schedule_device_agrees(slot[].device_word, entry, optim_kind_name(slot[].kind))  # before the schedule is taken
         slot[].sched = nn2b_schedule_spec(entry[].state)
         slot[].sched_door = nn2b_schedule_door_kind(entry[].state)
         slot[].has_sched = True

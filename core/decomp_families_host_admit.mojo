@@ -11,6 +11,8 @@ the door's words and order, so a C / R / Mojo caller is refused the same way (AG
   tsne_host_after_fit_xy(x)                         TSNE (the 2-sample minimum: after the FIT_XY stage, not at
                                                     the admission; see its docstring)
   cholesky_host_admit(operation, x, fitted_n)       Cholesky (square A; B's rows and columns)
+  manifold_ignored_y(kind, family, operation, rows, y, est)
+                                                    Isomap / LLE / MDS / ClassicalMDS / TSNE: the ignored y
   (UMAP, family 33, needs none: its member tests X and y itself, MEMBER_CAN_TEST_ROWS)
   decomp_families_host_shape(plan, state, kind)     [features, outputs, classes] of a fitted state of the six
                                                     families (the host door's `member_host_shape` reading)
@@ -29,7 +31,7 @@ nothing here runs inside a member's loop; a refusal builds its text on the refus
 left to the member's own refusal (`dense_host` is False: no scan).
 """
 from core.admitted_refusals import admitted_finite_wording
-from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from core.member_abi import (
     MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
 )
@@ -171,6 +173,37 @@ def xdecomp_host_admit(kind: Int, operation: Int, x: MemberMatrix, est: String) 
     if (kind == XDECOMP_HOST_KIND_IPCA or kind == XDECOMP_HOST_KIND_GRP or kind == XDECOMP_HOST_KIND_SRP
             or kind == XDECOMP_HOST_KIND_ICA or kind == XDECOMP_HOST_KIND_FA or kind == XDECOMP_HOST_KIND_LDA):
         _finite_or_refuse(x, est, "X")
+
+
+def manifold_ignored_y(kind: Int, family: Int, operation: Int, rows: Int, y: MemberMatrix, est: String) raises:
+    """Isomap / LocallyLinearEmbedding / MDS / ClassicalMDS (XDecomp kinds 16 .. 19) and TSNE (family 42) fit(X, y)
+    and fit_transform(X, y): the y scikit-learn ignores, checked as the old door checked it, right after X's admission
+    (bindings/manifold_native_pack.mojo:123-128 -> bindings/manifold_lifecycle_native_door.mojo:245-297
+    `manifold_ignored_target`, `_target_finite` :115-133; old-python-core r2 F14): a float32 / float64 y holding NaN or
+    infinity is refused ("Input y contains NaN or infinity (<Est>)."; an integer, float16 or TEXT y is not scanned,
+    as before), then a y whose length is not X's rows ("Found input variables with inconsistent numbers of samples").
+    y comes AS GIVEN (the schema's "y:batch[n,c]?", any dtype; a strided one already made dense by the C boundary).
+    The old door's sparse y (rows only, never densified) has no C form in a batch input: an adapter refuses it as a
+    sparse batch. Once per fit given y: one parallel finite scan of its words; nothing for a fit without y, nothing
+    for any other kind (two compares)."""
+    if operation != MEMBER_OP_FIT or not y.supplied():
+        return
+    var manifold = (family == MEMBER_FAMILY_TSNE
+                    or (family == MEMBER_FAMILY_XDECOMP and kind >= XDECOMP_HOST_KIND_ISOMAP
+                        and kind <= XDECOMP_HOST_KIND_CMDS))
+    if not manifold:
+        return
+    var code = y.dtype & 255
+    var count = y.rows * max(y.cols, 1)
+    if count > 0 and y.data != 0 and (code == MEMBER_F32 or code == MEMBER_F64):
+        var finite = (host_all_finite_f32(_F32P(unsafe_from_address=y.data), count) if code == MEMBER_F32
+                      else host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=y.data),
+                                               count))
+        if not finite:
+            raise Error("Input y contains NaN or infinity (" + est + ").")
+    if y.rows != rows:
+        raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
+            + String(y.rows) + "]")
 
 
 def tsne_host_after_fit_xy(x: MemberMatrix) raises:

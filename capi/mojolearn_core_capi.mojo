@@ -87,7 +87,7 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 # of a RESULT and the core verify
 from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
-    member_state_publish_late,
+    member_state_publish_late, member_state_construction_notices, member_state_complex_notices,
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -189,6 +189,11 @@ from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F1
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
+# lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
+from core.admission_table import (
+    table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS,
+)
+from core.member_families import MEMBER_FAMILY_GBDT
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN, ADMIT_ACCEPT_CORE_REALS,
@@ -287,13 +292,14 @@ def _y_view(y: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> MemberMatrix:
 
 
 def _x_rows(call: MemberCall, x_dtype: Int, rows: Int) -> Int:
-    """X's rows as the fit's META admission reads them: the caller's `rows`, or a strided X's (its descriptor's)."""
-    return call.x.rows if (x_dtype & ADMIT_LAYOUT_STRIDED) != 0 else rows
+    """X's rows as the fit's META admission reads them: the caller's `rows`, or a strided X's (its descriptor's), or a
+    table X's (lane old-python-core r2 F8: the table's)."""
+    return call.x.rows if (x_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0 else rows
 
 
 def _x_cols(call: MemberCall, x_dtype: Int, cols: Int) -> Int:
     """X's columns as `_x_rows` reads its rows."""
-    return call.x.cols if (x_dtype & ADMIT_LAYOUT_STRIDED) != 0 else cols
+    return call.x.cols if (x_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0 else cols
 
 
 def _w_view(weights: Int, weights_len: Int, weights_dtype: Int) -> MemberMatrix:
@@ -322,15 +328,29 @@ struct _StridedHeld(Movable):
         self.weights = List[UInt64]()
 
 
-def _strided_in(mut call: MemberCall, mask: Int, mut held: _StridedHeld) raises:
+def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld) raises:
     """THE STRIDED X, y AND WEIGHTS of a call (interface version 14, lane core-admission W-ADM2, applied by lane
     wire5-core at the C boundary so no core cast changes its signature): each view whose dtype word carries
     MOJOLEARN_LAYOUT_STRIDED is admitted by core/admission_array.mojo `admission_array` in Python's words and replaced by
     the view the core's casts read (by pointer when dense in an accepted dtype, else ONE converted copy kept in `held`):
     X rank 2 (rank 3: n x t x f, its steps the second extent), accepted as the core's reals (as given: the given dtypes)
     and written float32 when converted; y rank 1 or 2 (rank 2: MOJOLEARN_LAYOUT_Y_MATRIX or-ed in, the descriptor says
-    its rank), ints kept; weights rank 1, float32 or float64. CARE: three bit tests for a call without a strided word."""
-    if (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
+    its rank), ints kept; weights rank 1, float32 or float64. CARE: three bit tests for a call without a strided word.
+    THE TABLE X (lane old-python-core r2 F8; MOJOLEARN_X_TABLE): admitted once by core/admission_table.mojo
+    `table_admit` into `held.x` (the dense float32 X, the keyed columns' keys and info rows, one block), `call.x` the
+    dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
+    is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
+    if (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
+        var descriptor = call.x.data
+        var t = table_admit("X", descriptor, held.x)
+        if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
+            raise Error(table_family_refusal(t.first_keyed))
+        # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
+        call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
+        if t.keyed > 0 and t.rows > 0:
+            call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
+            call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+    elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
         var a = admission_array(call.x.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
                                 ADMIT_RANK_2 | 8, "X", False, not given, held.x)
@@ -356,7 +376,10 @@ def _x_view(x: Int, rows: Int, cols: Int, x_dtype: Int) -> MemberMatrix:
     """A call's X (lane sfix-geo): as `_y_view`, a non-NULL X of 0 rows keeps its WIDTH (given() stays false, so
     every "no X" test is unchanged), so an empty X is refused in Python's words with its shape: numpy's (0, 3), as
     the doors print it (`admitted_rows_shape`, HDBSCAN's `hdbscan_query_empty`: "points_to_predict is empty, shape
-    (0, 3)"); `_view` dropped the width and every such refusal read (0, 0). One compare per call."""
+    (0, 3)"); `_view` dropped the width and every such refusal read (0, 0). One compare per call. A TABLE X (lane
+    old-python-core r2 F8) is kept as a one-element placeholder that `_strided_in` resolves (its rows / cols unread)."""
+    if x != 0 and (x_dtype & TABLE_X) != 0:
+        return MemberMatrix(x, 1, 1, x_dtype)
     return _y_view(x, rows, cols, x_dtype)
 
 
@@ -518,7 +541,14 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
             return CAPI_OK
         var entry = _entry(family, state)
         var call = MemberCall(entry[].plan.route, entry[].state)
-        _put(mask, member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, call))
+        var answered = member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, call)
+        # lane old-python-core r2 F9 (ABI 15): a STATE holding warnings to read (its construction's: a CausalLM's
+        # NumericProfileSpeedWarning, core/member_state_ops.mojo `member_state_construction_notices`) answers
+        # CAPI_CALL_NOTICES in its mask, the construction's MOJOLEARN_NOTICED: an adapter that asks the mask once
+        # after a construction reads them only then. One length test
+        if len(entry[].record.call_notice_texts) > 0:
+            answered |= CAPI_CALL_NOTICES
+        _put(mask, answered)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -649,7 +679,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # float32 or float64 weights as the caller holds them (ABI 6: the core casts float64 once)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, strided)  # interface version 14: three bit tests without one
+        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
         call.classes = classes  # MOJOLEARN_CLASSES_LABELS: y holds numeric labels the core encodes (ABI 6)
         call.flags = 0
         call.fit_output = fit_output
@@ -678,8 +708,22 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         if operation != MEMBER_OP_PARTIAL_FIT:
             _feature_names_after_fit(entry, fit_names, names_mode)
         elif step_of_fitted:
+            # lane old-python-core r2 F1: the fit's own warnings (a column-vector y's DataConversionWarning, left on the
+            # channel by `member_state_fit`) follow the step's feature-name warning, as validate_data raises them; one
+            # length test when the fit left none
+            var fit_texts = List[String]()
+            var fit_categories = List[Int]()
+            if len(entry[].record.call_notice_texts) > 0:
+                swap(fit_texts, entry[].record.call_notice_texts)
+                swap(fit_categories, entry[].record.call_notice_categories)
             noticed = _call_notices(entry, call.x.given(), fit_names, names_mode, MEMBER_OP_PARTIAL_FIT, -1,
                                     CAPI_CALL_NOTICES if asks_notices else 0)
+            for i in range(len(fit_texts)):  # small-loop(the fit's warnings: one or a few)
+                entry[].record.add_call_notice(fit_categories[i], fit_texts[i].copy())
+        # lane old-python-core r2 F1: a fit (whole, or a partial step) that left warnings on the channel answers
+        # MOJOLEARN_NOTICED to a caller that asked (MOJOLEARN_CALL_NOTICES); one length test otherwise
+        if asks_notices and len(entry[].record.call_notice_texts) > 0:
+            noticed = True
         _ = len(strided.x)  # read through call's views during the fit
         _ = len(strided.y)
         _ = len(strided.weights)
@@ -744,7 +788,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, strided)  # interface version 14: three bit tests without one
+        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = 0
         if query > 0:
@@ -754,6 +798,9 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
         _ = len(strided.weights)
+        # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; two compares otherwise)
+        if member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1) and notices_word != 0:
+            noticed = True
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
         return CAPI_NOTICED if noticed else CAPI_OK
@@ -889,6 +936,9 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
                  method: String) raises:
     """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
     array float32 row-major. Python's words where the door has them."""
+    if (word & TABLE_X) != 0:
+        # lane old-python-core r2 F8: a table is X (or eval_set's X) only, never read as float32 words; one bit test
+        raise Error(table_block_refusal(name, _what(est, method)))
     var sparse = (word & MEMBER_LAYOUT_SPARSE) != 0
     var code = word & 255
     # (parity-wiring, parity-main G05 W6: MOJOLEARN_DTYPE_BOOL 16 is one byte a value, the schema's "BOOL" bit: the U8
@@ -1249,6 +1299,9 @@ def _feature_names_x(entry: MemberStatePtr, mut call: MemberCall, names: List[St
     var item = 8 if (dtype == MEMBER_F64 or dtype == MEMBER_I64) else (1 if dtype == MEMBER_U8 else 4)
     var column_major = (call.x.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
     call.x.data = feature_names_reorder(call.x.data, call.x.rows, call.x.cols, item, column_major, order, held)
+    if call.x_text.rows > 0:
+        # lane old-python-core r2 F8: a table X's keyed columns follow their columns (in place in the boundary's block)
+        table_reorder(call.x_text.data, call.x_text_info.data, call.x_text.rows, call.x_text.cols, order)
 
 
 def _apply_settings(entry: MemberStatePtr, m: SchemaMethod, named: _Named) raises:
@@ -1467,7 +1520,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, strided)  # interface version 14: three bit tests without one
+        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
         var names_held = List[UInt64]()
         if len(feature_names) > 0 and op != MEMBER_OP_FIT:
             _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name
@@ -1528,6 +1581,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(strided.y)
             _ = len(fit_views)  # read through call's views during the fit
             _ = len(fit_held.eval_x)
+            _ = len(fit_held.eval_table)  # lane old-python-core r2 F8: an eval_set X given as a table
             _ = len(fit_held.groups)
             _ = len(fit_held.eval_groups)
             _ = len(fit_held.eval_y)
@@ -1625,6 +1679,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(strided.y)
         _ = len(strided.weights)
         _ = len(names_held)
+        # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; a fit's is
+        # member_state_fit's). Two compares for every other call
+        if (op != MEMBER_OP_FIT and member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1)
+                and notices_word != 0):
+            noticed = True
         if entry[].index_base != 0 and entry[].record.named():
             # lane wiring-core (no adapter shifts an index): the state's index base added once to the outputs the
             # schema marks "positions" (kneighbors' indices, a tree's apply leaves); one compare for a 0-based state
@@ -2996,6 +3055,10 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
             except:
                 pass
             _put(state, 0)
+            return rc
+        # lane old-python-core r2 F9: CausalLM(plan, weights)'s model is built by its load_state_dict step: its
+        # construction's NumericProfileSpeedWarning onto the state's notice channel (one compare for any other family)
+        member_state_construction_notices(fam, st)
         return rc
     except error:
         try:

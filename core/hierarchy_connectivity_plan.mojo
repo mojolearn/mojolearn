@@ -11,6 +11,7 @@ from core.classical_pandas_impl import pd_raw_at
 from core.cast_in import cast_f32_bits, CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.host_sparse_impl import host_sparse_index
 from core.host_parallel import host_parallelize
+from core.sparse_counts import SPARSE_COUNTED, sparse_counts_check
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 comptime _Words = MutPointer[Float32, MutUntrackedOrigin]
@@ -338,9 +339,12 @@ def connectivity_descriptor(descriptor: Int, n: Int) raises -> HierarchyConnecti
     if layout != 1 and layout != 2 and layout != 3:
         raise Error("ValueError: mojolearn core C API: a sparse connectivity's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 "
             + "or _COO 3 (" + String(layout) + " given)")
-    if (flags & ~2) != 0 or Int(w[11]) != 0:
+    if (flags & ~(2 | SPARSE_COUNTED)) != 0 or Int(w[11]) != 0:
         raise Error("ValueError: mojolearn core C API: AgglomerativeClustering reads a zero-based sparse connectivity "
-            + "(MOJOLEARN_SPARSE_ONE_BASED is not taken; flags 2 and a reserved 0 only)")
+            + "(MOJOLEARN_SPARSE_ONE_BASED is not taken; flags 2 and 8 and a reserved 0 only)")
+    # MOJOLEARN_SPARSE_COUNTED (lane old-python-core r2 F11): the lent arrays' counts against the shape and nnz, before
+    # any of their words is read (core/sparse_counts.mojo); one AND without the flag
+    sparse_counts_check(descriptor, "AgglomerativeClustering")
     if nnz < 0:
         raise Error("ValueError: AgglomerativeClustering connectivity has a negative stored entry count")
     if data_dtype != _DT_F32 and data_dtype != _DT_F64 and data_dtype != _DT_I32 and data_dtype != _DT_I64:

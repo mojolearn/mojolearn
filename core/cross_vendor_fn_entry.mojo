@@ -14,7 +14,23 @@ shard order fixed per element, dst resident). Same bits on every column. `fold_p
 `pair`: the fold of [total, shard] with no prefix. `state_hash(state)` is the door's `cross_vendor_state_hash`
 :234-251: SHA-256 over the raw bytes of state['parameters'], ['m'], ['v'] and ['flags'], in that order.
 
-THE OPERATIONS (the operation word): CV_FN_ORDERED_FOLD 0, CV_FN_FOLD_PAIR 1, CV_FN_STATE_HASH 2.
+`trainer_state_hash(trainer)` (lane old-python-core r2 F2; bindings/mojolearn/cross_vendor.py:60) is the door's
+`trainer_hash` (bindings/cross_vendor_native_door.mojo :423-424 over `_cross_vendor_trainer` :868-879): replica 0's
+raw state export (export_raw(rank=0): the session opened, no admission pass) hashed by the same `state_hash` body.
+
+`parallel_training.ordered_sum_gradients(parts, *, device)` (lane old-python-core r2 F2; bindings/mojolearn/
+parallel_training.py:209) is the door's `neural_ordered_sum_on` (bindings/parallel_mlp_native_door.mojo :176-268) in
+its order and words: every shard copied ONCE into one [shards, count] float32 block, then the ordered left fold of the
+same per-element step (`ordered_fold_step`): on the CPU column core/ordered_gradient_sum_host.mojo
+`ordered_gradient_sum_cpu` (its finite scans and fold, unchanged); on a GPU column the same sequence with the fold on
+the device (`ordered_fold_f32_device_run`, the GPU body the folds above use; the old GPU path's samba `accumulate`
+pair fold is the same recurrence, so the same bits on every column). It lives in this table because it is the same
+fold body as ordered_fold (one entry, no second row).
+
+THE OPERATIONS (the operation word): CV_FN_ORDERED_FOLD 0, CV_FN_FOLD_PAIR 1, CV_FN_STATE_HASH 2,
+CV_FN_TRAINER_STATE_HASH 3 (int 0: the trainer's C state handle), CV_FN_ORDERED_SUM 4 (address 0: `parts`, an ARRAY
+LIST of every shard's tensors, shard after shard; address 1: `shard_tensors`' float64 elements (0: one tensor per
+shard), int 0 their count).
 THE REQUEST (all words borrowed until return; core/function_call.mojo lends them):
   addresses (CV_FN_ADDRESSES 4):
     0 ordered_fold's `gradients`: an ARRAY LIST table (core/function_call.mojo, unnamed any_rank items: per item
@@ -52,17 +68,30 @@ from core.hotpath_device_run import ordered_fold_f32_device_run
 from core.sha256 import Sha256
 from core.result_store import ResultArray
 from core.fn_entry_kit import FN_F32, FN_SHAPE_WORDS, fn_item_bytes, field_bytes, field_vector, field_text, fields_mint
+from core.member_state_table import member_state_find
+from core.member_families import MEMBER_FAMILY_CROSS_VENDOR
+from core.cross_vendor_member import cross_vendor_slot
+from core.cross_vendor_trainer_member import CROSS_KIND_TRAINER, cross_trainer, cross_trainer_open
+from core.parallel_byte_native_run import parallel_session_export
+from core.cross_vendor_trainer_member import _classed
+from core.ordered_gradient_sum_host import ordered_gradient_sum_cpu, _ogs_refuse_nonfinite
+from core.parallel_mlp_native_run import mlp_registry_extent, mlp_shards_admit, mlp_fold_admit, mlp_tensor_count_admit
 
 comptime CV_FN_ABI = "mojolearn.cross_vendor.functions.v1"
 comptime CV_FN_ORDERED_FOLD = 0
 comptime CV_FN_FOLD_PAIR = 1
 comptime CV_FN_STATE_HASH = 2
-comptime CV_FN_OPERATION_COUNT = 3
+comptime CV_FN_TRAINER_STATE_HASH = 3
+comptime CV_FN_ORDERED_SUM = 4
+comptime CV_FN_OPERATION_COUNT = 5
 comptime CV_FN_ADDRESSES = 4
 comptime CV_FN_INTS = 20
 comptime CV_FN_FLOATS = 0
 #: The operation list a later tool reads to generate adapters (code, public name, the float words' parameters).
-comptime CV_FN_OPERATIONS = "0 cross_vendor.ordered_fold -; 1 cross_vendor.fold_pair -; 2 cross_vendor.state_hash -"
+comptime CV_FN_OPERATIONS = "0 cross_vendor.ordered_fold -; 1 cross_vendor.fold_pair -; 2 cross_vendor.state_hash -; 3 cross_vendor.trainer_state_hash -; 4 parallel_training.ordered_sum_gradients -"
+#: the door's refusal of anything but a ParallelByteLanguageModelTrainer (bindings/cross_vendor_native_door.mojo:873;
+#: its unprefixed door error is a ValueError)
+comptime _TRAINER_TEXT = "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted"
 
 # address slots
 comptime _A_LIST = 0
@@ -212,6 +241,189 @@ def _state_hash(a: _IntP) raises -> Int:
     return fields_mint(fields^)
 
 
+def _trainer_state_hash(q: _IntP) raises -> Int:
+    """trainer_state_hash(trainer): the door's `trainer_hash` (module note). The trainer's C handle is resolved once
+    (the C state table, then the family's store); replica 0 is exported into the cell's kept export buffers (the ones
+    export_raw without `into` writes; sized once per trainer) after the session is opened, then the four buffers'
+    raw bytes go through `cross_vendor_state_digest` in the digest's order. Once per call; nothing per element."""
+    var handle = q[0]
+    if handle <= 0:
+        raise Error(_TRAINER_TEXT)
+    var entry = member_state_find(handle)
+    if entry[].family != MEMBER_FAMILY_CROSS_VENDOR:
+        raise Error(_TRAINER_TEXT)
+    var slot = cross_vendor_slot(entry[].state, False)
+    if slot[].kind != CROSS_KIND_TRAINER:
+        raise Error(_TRAINER_TEXT)
+    var c = cross_trainer(slot[].cell)
+    var n = c[].session.n_total
+    var nt = c[].session.n_tensors
+    if len(c[].export_p) != n:
+        c[].export_p = List[Float32](length=n, fill=0.0)
+    if len(c[].export_m) != n:
+        c[].export_m = List[Float32](length=n, fill=0.0)
+    if len(c[].export_v) != n:
+        c[].export_v = List[Float32](length=n, fill=0.0)
+    if len(c[].export_flags) != nt:
+        c[].export_flags = List[Int32](length=nt, fill=0)
+    var targets: List[Int] = [Int(c[].export_p.unsafe_ptr()), Int(c[].export_m.unsafe_ptr()),
+                              Int(c[].export_v.unsafe_ptr()), Int(c[].export_flags.unsafe_ptr())]
+    cross_trainer_open(c)
+    parallel_session_export(c[].session, 0, False, targets)
+    var bytes: List[Int] = [n * 4, n * 4, n * 4, nt * 4]
+    var digest = cross_vendor_state_digest(targets, bytes)
+    var fields = List[ResultArray]()
+    var values: List[String] = [digest]
+    fields.append(field_text("sha256", values))
+    return fields_mint(fields^)
+
+
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32_TEXT = "TypeError: parallel input requires exact float32 or int32 buffer dtype"
+
+
+def _block_axes(block: Int) raises -> List[Int]:
+    """The extents of a 9-word shape block (rank, then the extents)."""
+    if block == 0:
+        raise Error("RuntimeError: cross_vendor function entry: an item lends no shape block")
+    var w = _I64P(unsafe_from_address=block)
+    var rank = Int(w[0])
+    if rank < 0 or rank > FN_SHAPE_WORDS - 1:
+        raise Error("RuntimeError: cross_vendor function entry: an item of rank " + String(rank))
+    var axes = List[Int](capacity=max(rank, 1))
+    for k in range(rank):  # small-loop(the item's axes: at most 8)
+        axes.append(Int(w[1 + k]))
+    return axes^
+
+
+def _shaped_field(name: String, axes: List[Int], var data: List[UInt8]) -> ResultArray:
+    """A float32 field of the first shard's tensor shape (rank 0 .. 8)."""
+    var rank = len(axes)
+    if rank == 0:
+        return ResultArray(name.copy(), FN_F32, 0, 1, 0, data^)
+    if rank == 1:
+        return ResultArray(name.copy(), FN_F32, 1, axes[0], 0, data^)
+    var cols = 1
+    for k in range(1, rank):  # small-loop(the tensor's axes: at most 8)
+        cols *= axes[k]
+    var field = ResultArray(name.copy(), FN_F32, rank, axes[0], cols, data^)
+    if rank > 2:
+        field.shape = axes.copy()
+    return field^
+
+
+def _ogs_fold(base: Int, count: Int, shards: Int) raises -> Int:
+    """The ordered fold of the [shards, count] block at `base` in place; the slot holding the total. CPU column:
+    `ordered_gradient_sum_cpu` (unchanged). GPU column: its sequence with the fold on the device: the same input
+    scan, the slots 1 .. shards-2 folded into slot 0, the running total's scan, the last slot folded (the refusals
+    of the old GPU pair fold, whose every upload was scanned; the per-element step and the shard order are the
+    same, so the same bits)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return ordered_gradient_sum_cpu(base, count, shards)
+    else:
+        if shards < 2 or count < 1:
+            raise Error("ordered reduction: the fold needs at least two shards of nonempty tensors")
+        _ogs_refuse_nonfinite(base, shards * count, count, True)
+        var table = List[Int64](capacity=shards - 1)
+        for shard in range(1, shards):  # driver-loop: over logical gradient shard addresses, ascending
+            table.append(Int64(base + 4 * shard * count))
+        var table_addr = Int(table.unsafe_ptr())
+        if shards > 2:
+            _ = ordered_fold_f32_device_run(base, table_addr, shards - 2, count)
+            _ogs_refuse_nonfinite(base, count, count, False)
+        _ = ordered_fold_f32_device_run(base, table_addr + 8 * (shards - 2), 1, count)
+        _ = len(table)  # the shard address table is read by the folds above: keep it alive through them
+        return 0
+
+
+def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
+    """ordered_sum_gradients(parts, *, device): the door's `neural_ordered_sum_on` order and words (module note).
+    Once per call: one copy of every shard into the block, one fold, one copy of the total out per tensor."""
+    var table = a[_A_LIST]
+    var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+    var w = _I64P(unsafe_from_address=table)
+    # the shards' tensor counts: `shard_tensors` (the C form of Python's nesting), else one tensor per shard
+    var sizes = List[Int]()
+    if a[_A_FIRST] != 0:
+        var given = _F64P(unsafe_from_address=a[_A_FIRST])
+        var listed = 0
+        for k in range(q[0]):  # small-loop(one tensor count per logical shard)
+            var v = given[k]
+            if v != v or v != Float64(Int(v)):
+                raise Error("TypeError: shard_tensors must be a list of integers")
+            if Int(v) < 0:
+                raise Error("ValueError: shard_tensors must be >= 0")
+            sizes.append(Int(v))
+            listed += Int(v)
+        if listed != items:
+            raise Error("ValueError: mojolearn core C API: ordered_sum_gradients(): shard_tensors must add up to the "
+                        + "number of arrays in parts (" + String(items) + "), got " + String(listed))
+    else:
+        for _ in range(items):  # small-loop(one tensor per shard)
+            sizes.append(1)
+    var shards = len(sizes)
+    mlp_shards_admit(shards)
+    var tensors = sizes[0]
+    var dims = List[List[Int]](capacity=max(tensors, 1))
+    var counts = List[Int](capacity=max(tensors, 1))
+    var count = 0
+    for j in range(tensors):  # driver-loop: over the caller's gradient tensor registry
+        var at = 1 + j * _ITEM_WORDS
+        if Int(w[at + 2]) != FN_F32:
+            raise Error(_F32_TEXT)
+        var axes = _block_axes(Int(w[at + 3]))
+        var n = mlp_registry_extent(axes, count)
+        count += n
+        counts.append(n)
+        dims.append(axes^)
+    var fields = List[ResultArray]()
+    if shards == 1:
+        # one shard: its tensors' copies (the door returns them unfolded)
+        for j in range(tensors):  # driver-loop: over the owned output tensors
+            var data = field_bytes(counts[j], FN_F32)
+            if counts[j] > 0:
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr())),
+                              src=_U8P(unsafe_from_address=Int(w[1 + j * _ITEM_WORDS])), count=counts[j] * 4)
+            fields.append(_shaped_field("total_" + String(j), dims[j], data^))
+        return fields_mint(fields^)
+    mlp_fold_admit(tensors, count)
+    # every shard copied ONCE into one [shards, count] block (slot k = shard k), as the door's
+    var stack = List[Float32](length=shards * count, fill=0.0)
+    var base = Int(stack.unsafe_ptr())
+    var item = 0
+    for shard in range(shards):  # driver-loop: over logical gradient shards (one copy each)
+        if shard > 0:
+            mlp_tensor_count_admit(sizes[shard], tensors)
+        var offset = 0
+        for j in range(tensors):  # driver-loop: over this shard's gradient tensors
+            var at = 1 + item * _ITEM_WORDS
+            if shard > 0:
+                if Int(w[at + 2]) != FN_F32:
+                    raise Error(_F32_TEXT)
+                var axes = _block_axes(Int(w[at + 3]))
+                if len(axes) != len(dims[j]):
+                    raise Error("parallel input has wrong rank")
+                for k in range(len(axes)):  # small-loop(the tensor's axes: at most 8)
+                    if axes[k] != dims[j][k]:
+                        raise Error("parallel input has wrong shape")
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=base + 4 * (shard * count + offset)),
+                          src=_U8P(unsafe_from_address=Int(w[at])), count=counts[j] * 4)
+            offset += counts[j]
+            item += 1
+    var last = _ogs_fold(base, count, shards)
+    var source = base + 4 * last * count
+    var read_at = 0
+    for j in range(tensors):  # driver-loop: over the owned folded output tensors
+        var data = field_bytes(counts[j], FN_F32)
+        if counts[j] > 0:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr())),
+                          src=_U8P(unsafe_from_address=source + 4 * read_at), count=counts[j] * 4)
+        fields.append(_shaped_field("total_" + String(j), dims[j], data^))
+        read_at += counts[j]
+    _ = len(stack)  # the block is read by the fold and the copies above: keep it alive through them
+    return fields_mint(fields^)
+
+
 def cross_vendor_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                              result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The cross-vendor functions (module note); answers the minted RESULT in the result word."""
@@ -227,6 +439,14 @@ def cross_vendor_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             minted = _fold(a, q, True)
         elif operation == CV_FN_STATE_HASH:
             minted = _state_hash(a)
+        elif operation == CV_FN_TRAINER_STATE_HASH:
+            minted = _trainer_state_hash(q)
+        elif operation == CV_FN_ORDERED_SUM:
+            try:
+                minted = _ordered_sum(a, q)
+            except problem:
+                # the door's words without a class word are ValueError (bindings/py_error_raise.mojo)
+                raise _classed(problem)
         else:
             raise Error("RuntimeError: unknown cross_vendor function " + String(operation))
         _IntP(unsafe_from_address=result)[] = minted

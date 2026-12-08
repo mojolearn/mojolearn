@@ -124,6 +124,13 @@ comptime MEMBER_NOTICE_SAMPLER_SPACE = 22
 #: PREDICT notice, the state's last predict's: a query row had no training row within the radius and predicts NaN
 #: (no operands).
 comptime MEMBER_NOTICE_RADIUS_NAN = 23
+#: lane old-python-core r2 F9: a CONSTRUCTION notice of CausalLM / ParallelCausalLM (transformer/causal_member.mojo
+#: `_speed_notices`, exported once as MEMBER_BLOCK_NOTICES after the construction: core/member_state_ops.mojo
+#: `member_state_construction_notices`): the model's numeric profile was measured slower than fp32_v1 on the vendor it
+#: runs on, raised once per (profile, vendor) per process (core/numeric_profile_table.mojo `np_speed_notices`; a = its
+#: word, the text `np_speed_text(a)`), the old package's NumericProfileSpeedWarning
+#: (bindings/mojolearn/_numeric_profile.py:258).
+comptime MEMBER_NOTICE_NUMERIC_SPEED = 24
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py

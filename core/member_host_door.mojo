@@ -150,6 +150,7 @@ from core.member_outlier_label import outlier_label_block
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
 from core.host_parallel import host_parallelize
+from core.host_finite_scan import host_all_finite_f32
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
 from core.member_host_sparse import (
@@ -219,6 +220,9 @@ from sequence.sequence_state_dict import sequence_state_dict, sequence_load_stat
 # lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included
 from core.sequential_layers_result import sequential_layers_result, SEQUENTIAL_LAYERS_QUERY
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
+from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
+from training.optim_member import optim_member_device_set  # already in this file's closure (the nn2b route rows)
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -2725,6 +2729,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
+    # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
+    # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
+    predict.x_text = call.x_text
+    predict.x_text_info = call.x_text_info
     member_host_sparse_carry(call, predict, sp_held)  # a sparse X's member form (lane sparse; one compare otherwise)
     # W-SEQ-SCORE (lane wire-core3): a recurrent classifier's score(lengths=): the lengths (one copy) and the predict's
     # words carrying them; one family compare for every other score
@@ -2823,6 +2831,13 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             # SVR / GPR / SVGP's door scores one target (its `_r2_sums_of` program is single-output)
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as one target, got " + String(targets)
                 + " columns")
+        # a NaN or infinite target is refused, never scored to a NaN R^2: the tree doors' words
+        # (bindings/trees_public_score_door.mojo:150 `trees_r2`, the metrics' core/metrics_fn_regression.mojo:55). One
+        # parallel scan of the dense float32 y per score call (core/host_finite_scan.mojo), before the predict
+        if y.rows > 0 and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data),
+                                                  y.rows * targets):
+            raise Error("mojolearn metrics: y_true contains NaN or infinity; refused here (metrics/README.md HAND-OFF "
+                + "ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel")
         var predicted = List[Float32](unsafe_uninit_length=rows * targets)
         # a member whose predict writes float64 (VotingRegressor, BaggingRegressor, a MultiOutputRegressor over a float64
         # base, a StackingRegressor whose final estimator writes float64) refuses a float32 dst: it writes its own
@@ -3307,6 +3322,34 @@ def member_host_new_admitted(index: Int, keys: List[String], values: List[Schema
     return _new_made(index, e, keys, values, plan^, words^, packed)
 
 
+def _optim_device_word(plan: MemberPlan, state: Int, keys: List[String], values: List[SchemaValue]) raises:
+    """old-python-core r2 F13 (the old door's `schedule_device_agrees`, bindings/schedule_device_unpack.mojo:68, at
+    bindings/optimizer_native_router_door.mojo:392 and bindings/sequence_optimizer_native_door.mojo:735): an NN_OPTIM
+    state's explicit device word kept in its slot (training/optim_member.mojo `optim_member_device_set`) and compared
+    with its lr_schedule's own explicit device. Here, in the one tail of EVERY construction by name, so the C
+    construction, the Mojo API, clone, set_params' rebuild and a model file's load (a load reconstructs from the
+    saved construction values: the word comes back with them) all keep and check it. A refusal frees the NEW state.
+    One scan of the given values (a few), once per construction of an optimizer; nothing for any other family."""
+    var word = String("")
+    var schedule = 0
+    for k in range(len(keys)):  # small-loop(the construction's given values: a few)
+        if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
+            word = values[k].text.copy()
+        elif keys[k] == "lr_schedule" and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
+            schedule = Int(values[k].handles[0])
+    if word.byte_length() == 0:
+        return
+    try:
+        optim_member_device_set(state, word, schedule)
+    except error:
+        var free = MemberCall(plan.route, state)
+        try:
+            _ = member_call(plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the first refusal is raised
+        raise error^
+
+
 def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
               var words: List[Float64], packed: SchemaPacked) raises -> MemberNamed:
     """The one tail of a construction by name (`member_host_new_named`, `member_host_new_admitted`; lane P3-W1 split
@@ -3343,6 +3386,8 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     call.values = 0
     call.value_count = 0
     _ = len(words)  # the words are read by NEW through the address above: keep them alive past it
+    if e.family == MEMBER_FAMILY_NN_OPTIM:
+        _optim_device_word(plan, call.state, keys, values)
     var record: MemberSchemaRecord
     if e.constructs >= 0:
         # C56, A NAMED CONSTRUCTOR (lane wire-core2: nn2a W5 UNet / LanguageModel / Sequential.from_checkpoint,

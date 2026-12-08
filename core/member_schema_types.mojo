@@ -290,6 +290,11 @@ comptime SCHEMA_INPUT_Y_RAW = 8192         # audit-p3-m-xcl X3 ("y:batch[n,c]"):
                                            # c): Harmony's batch covariates; GEN's input form (lane W1C-CORE)
 comptime SCHEMA_INPUT_Y_OPTIONAL = 2048    # y may be left out ("y:...?", Python's y=None); without it a method that
                                            # takes y refuses a missing one in Python's words (lane P3-W1B)
+# lane old-python-core r2 F1: the method's y is a VECTOR (a schema y of one axis: "y:F32[n]", "y:labels[n]",
+# "y:I32codes[n]"; never "y:batch[...]"): a fit given an (n, 1) matrix y (MEMBER_Y_MATRIX) ravels it and raises
+# scikit-learn's DataConversionWarning, as `column_or_1d(y, warn=True)` does (core/member_state_ops.mojo
+# `member_state_fit`). capi MOJOLEARN_INPUT_Y_VECTOR; tools/ops/gen_member_schema.py INPUT_BITS "y_vector"
+comptime SCHEMA_INPUT_Y_VECTOR = 32768
 comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
@@ -696,6 +701,11 @@ struct SchemaParam(Copyable, Movable):
     var element_min_inclusive: Bool
     var element_min_text: String
     var scalar_as_list: Int    # C6: 0 no, 1 an int / float / bool is a one-element list, 2 only a float, 3 only an int (a float / bool keeps its kind text; audit-p3-n-rand R1-8)
+    # lane old-python-core r2 F9 (JSON "scalar_from_size1": true; KernelDensity's bandwidth, the old
+    # bindings/host_kde_bandwidth_native_unpack.mojo:91-103): a NUMBERS / ARRAY value of ONE element is that element as a
+    # float (Python's float() of a size-1 array; core/member_schema.mojo `_kind_phase`), the fit raising numpy's
+    # DeprecationWarning (core/member_state_ops.mojo `_size1_notices`); any other size keeps the kind text's refusal
+    var scalar_from_size1: Bool
     # ---- pass 3 second wiring (lane W2-CORE; GEN's keys, wiring-contracts.md W2-GEN B)
     var also_stage: Int        # -1, or a second stage this param's checks also run at (audit-p3-n-geo S-A)
     var cols_word: Int         # -1, or the word that receives an ARRAY value's columns beside its count_tail (audit-p3-n-mixbayes R1-A)
@@ -886,6 +896,7 @@ struct SchemaParam(Copyable, Movable):
         self.element_min_inclusive = True
         self.element_min_text = String("")
         self.scalar_as_list = 0
+        self.scalar_from_size1 = False
         self.also_stage = -1
         self.cols_word = -1
         self.datetime_word = -1
@@ -1647,6 +1658,15 @@ struct SchemaEstimator(Movable):
     # (-1: a construction that does not fit). The generator writes `eN.construct_fit = <method index>`
     # (tools/ops/gen_member_schema.py, WIRING W-CS3); core/member_construct_steps.mojo reads it
     var construct_fit: Int
+    # ---- lane old-python-core r2 F7 (JSON "check_fit"; the old package's `_mojolearn_check_fit`,
+    # bindings/mojolearn/_check_both.py:862-882): a class whose check answer IS its fit (IPWEstimator,
+    # NearestNeighborMatch). check_fit_method: the index of the method that fits it (-1: none, every other class: check
+    # answers predict / transform / forward); check_fit_arguments: that method's positional names, the order of check's
+    # fit tuple (X and y are its inputs, any other a number_list keyword); check_fit_fields: the compared attributes'
+    # indexes. Read once per check by core/check_entry.mojo `_check_fitted`
+    var check_fit_method: Int
+    var check_fit_arguments: List[String]
+    var check_fit_fields: List[Int]
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -1694,3 +1714,6 @@ struct SchemaEstimator(Movable):
         self.constructs = -1
         self.admit = String("")
         self.construct_fit = -1
+        self.check_fit_method = -1
+        self.check_fit_arguments = List[String]()
+        self.check_fit_fields = List[Int]()

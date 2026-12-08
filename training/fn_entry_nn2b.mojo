@@ -816,6 +816,11 @@ def _layer_norm(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult, back: Bo
                 raise Error("ValueError: normalized_shape must be positive")
             d *= v
     var count = x.count()
+    # RETIRED on purpose (old-python-core r2 F13, 2026-12-08): the old buffer's "ValueError: sequence layer input
+    # exceeds signed 32-bit indexing" on x / dy (bindings/sequence_layer_buffer_pyapi_unpack.mojo:88). SEQ_LAYER_NORM
+    # (sequence/ops_impl.mojo layer_norm_impl) takes M and D as Int words and its kernels index with 64-bit Int
+    # (sequence/layernorm.mojo `row * D`), so an input above 2**31 - 1 elements is served (sequence/nn_layer_member.mojo
+    # `_ln_trailing` says the same for LayerNorm).
     if d < 1 or d > _INT32_MAX or x.dims[len(x.dims) - 1] == 0 or count % d != 0:
         raise Error("ValueError: layer_norm: trailing dimensions must match normalized_shape")
     var w = _arr(a, q, _A2 if back else _A1)

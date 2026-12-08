@@ -6,10 +6,10 @@ NumPy scalar and bytes cells in list rows, one category for a value given as str
 every column categorical. The fixture helpers (_gci_*) are moved here from the old package's test module
 (bindings/mojolearn/tests/test_gbdt_boundary.py), which nothing may import.
 
-GAP (lane old-python-tools, 2026-12-08): the 27 categorical-input tests this file used to re-export from that old
-module (object / U / S arrays, pandas 2.x / 3.x, Arrow string / large-string / chunked / sliced / dictionary
-columns, refusals by name) are not yet moved onto mojolearn_capi; the HostGBDT category-map tests went with the host
-twins (old package only).
+The categorical-input tests this file used to re-export from that old module (object / U / S arrays, pandas 2.x /
+3.x, Arrow string / large-string / chunked / sliced / dictionary columns, refusals by name) are in
+python_capi/tests/test_gbdt_categorical_inputs.py, which imports the _gci helpers and gci_reference from here (their
+one home: keep the names). The HostGBDT category-map tests went with the host twins (old package only).
 """
 import numpy as np
 import pytest

@@ -118,7 +118,10 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # names param>}: a dict of arrays is one call per key; a (chain, draw[, *shape]) array squeezed
                  "python_dict_data",
                  # lane wiring-core (parity-main G08 W3; manifest only): {"name": <class>, "tuple": [outputs]}: scipy's
-                 # tuple-bunch result (ks_2samp's KstestResult)
+                 # tuple-bunch result (ks_2samp's KstestResult); lane old-python-core r2 F4: an optional "methods"
+                 # {method: {"function", "arrays": [the bunch's fields lent as the function's first arrays], "carry":
+                 # [the call's own arguments kept on the bunch and passed again by name]}} (TtestResult's
+                 # confidence_interval: ttest_confidence_interval over df / standard_error / estimate, alternative)
                  "python_bunch",
                  # lane leftovers-b (parity-main G03 W8; manifest only): the estimator class Python answers, made by
                  # name from the one JSON output's fields that are its parameters (a nested value as its JSON text):
@@ -188,6 +191,12 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # (count * itemsize, U8: pretokenize's any-buffer data, G01 W6) with the words refusing a non-buffer;
               # an ARRAY LIST's None item refused in these words before the call (signal.waverec, G10 W5)
               "flatten", "as_bytes", "as_bytes_text", "none_item_text",
+              # lane old-python-core r2 F2 (manifest only; layout, never arithmetic): Python's argument is a list of
+              # shards, each a list of arrays ({"counts": <the c_only int_list param that receives each shard's array
+              # count>, "shards_text": <the refusal of an outer value that is no list / tuple>, "tensors_text": <of an
+              # inner one>}): the adapter flattens it into this ARRAY LIST, shard after shard, and fills `counts`
+              # (parallel_training.ordered_sum_gradients' parts, the old bindings/parallel_mlp_native_door.mojo:151-170)
+              "python_shards",
               # lane wiring-core (parity-main G08 W1; manifest only): a dict / result object given for this array is
               # read at this field ("_binning" / "_points": woe_binning's and scorecard_points' results)
               "from_result"}
@@ -541,6 +550,18 @@ def check_function(gen, f):
                     or not isinstance(pt.get("item"), int) or pt["item"] < 0:
                 gen.problem(where + " " + str(a.get("name")), "python_tuple is {\"param\": <the Python tuple argument>, "
                                                                "\"item\": <its index>} (p1b2 W-TUPLE)")
+    # lane old-python-core r2 F2: an ARRAY LIST Python takes as a list of shards of arrays
+    for a in (f["arrays"] if isinstance(f.get("arrays"), list) else []):
+        if isinstance(a, dict) and "python_shards" in a:
+            ps = a["python_shards"]
+            counts = next((p for p in (f["params"] if isinstance(f.get("params"), list) else [])
+                           if isinstance(p, dict) and isinstance(ps, dict) and p.get("name") == ps.get("counts")), None)
+            if not isinstance(ps, dict) or set(ps) != {"counts", "shards_text", "tensors_text"} \
+                    or not isinstance(ps.get("shards_text"), str) or not isinstance(ps.get("tensors_text"), str) \
+                    or counts is None or counts.get("type") != "int_list" or not counts.get("c_only") \
+                    or a.get("list") is not True or a.get("named"):
+                gen.problem(where + " " + str(a.get("name")), "python_shards is {\"counts\": <a c_only int_list param>, "
+                            "\"shards_text\", \"tensors_text\"} on an unnamed ARRAY LIST")
     if "entry_result" in f and f["entry_result"] is not True:
         # audit-p3-f3b SN2 (W2-GEN, ONE spelling: F3a's {"address": k} form is converted): the entry mints the RESULT
         gen.problem(where, "entry_result takes true (the entry mints the RESULT and returns its handle as the result "
@@ -645,10 +666,23 @@ def check_function(gen, f):
             if "state_family" in o and (o["state_family"] not in outs or o["state_family"] == o.get("name")
                                         or o.get("dtype") != "I64"):
                 gen.problem(w, "state_family names another output (the families) of an I64 output of handles")
+            # lane old-python-core r2 F12 (manifest only, layout): a subkey that is an int k >= 0 places the output at
+            # position k of a TUPLE under key (ranking_report's roc_curve / precision_recall_curve, the old
+            # bindings/metrics_exp_curve_door.mojo:540-549); the positions of one key are 0 .. m-1, each once
             if "python_in" in o and (not isinstance(o["python_in"], list) or len(o["python_in"]) != 2
-                                     or not all(isinstance(x, str) and x for x in o["python_in"])
+                                     or not (isinstance(o["python_in"][0], str) and o["python_in"][0])
+                                     or not ((isinstance(o["python_in"][1], str) and o["python_in"][1])
+                                             or (gen._is_int(o["python_in"][1]) and o["python_in"][1] >= 0))
                                      or f.get("python_result") != "dict"):
-                gen.problem(w, "python_in is [key, subkey], on a function whose python_result is dict")
+                gen.problem(w, "python_in is [key, subkey] (a str subkey: a nested dict; an int: a tuple position), on "
+                               "a function whose python_result is dict")
+            elif "python_in" in o and gen._is_int(o["python_in"][1]):
+                places = [x["python_in"][1] for x in f["outputs"]
+                          if isinstance(x, dict) and isinstance(x.get("python_in"), list)
+                          and len(x["python_in"]) == 2 and x["python_in"][0] == o["python_in"][0]]
+                if not all(gen._is_int(p) for p in places) or sorted(places) != list(range(len(places))):
+                    gen.problem(w, "python_in tuple positions of %r are 0 .. m-1, each once, all ints (got %s)"
+                                % (o["python_in"][0], places))
             if "python_fields" in o and (not isinstance(o["python_fields"], list) or not o["python_fields"]
                                          or not all(isinstance(x, str) and x for x in o["python_fields"])):
                 gen.problem(w, "python_fields is a nonempty list of names")
@@ -2014,6 +2048,8 @@ def manifest_array(a):
         out["part_of"] = a["part_of"]
     if "python_tuple" in a:
         out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
+    if "python_shards" in a:
+        out["python_shards"] = dict(a["python_shards"])  # lane old-python-core r2 F2: a list of shards of arrays
     for key in ("flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result"):
         if key in a:
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)

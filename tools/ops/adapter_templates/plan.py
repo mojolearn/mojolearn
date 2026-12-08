@@ -464,10 +464,13 @@ LANGUAGE_CONTAINERS = ("tuple", "list", "dict", "csr")
 #: state_family, handle_family / given_param, bool_outputs, named_value, bools_mask, positions) or read by the core
 #: itself (spelling_of: core/member_schema_run.mojo `_given_spelling`).
 PYTHON_ONLY_KEYS = {
+    # estimator keys
+    "sklearn_tags": "scikit-learn's tag protocol (__sklearn_tags__) of the class",
+    "sklearn_tags_when": "scikit-learn's tags that depend on a parameter's value (__sklearn_tags__)",
     # method keys
     "python_answer": "Python's answer object of a call (self for chaining, None, a dict, a SimpleNamespace, a NumPy "
-                     "array shaped by the shape field, a tuple of tuples, a node object, (y, key)); other languages "
-                     "read the RESULT's named fields",
+                     "array shaped by the shape field, a tuple of tuples, a node object, (y, key), a lazy iterator "
+                     "of (step, item)); other languages read the RESULT's named fields",
     "python_rank3": "NumPy's (rows, t, o) view of the C (rows, t * o) matrix the old package returned",
     "x_vector_row": "NumPy's rank-1 X of the old package (a vector as one row); other languages pass the [1, d] matrix",
     "x_vector_column": "NumPy's rank-1 X of the old package (a vector as one column); other languages pass [n, 1]",

@@ -67,9 +67,9 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (bindings/x_prep_native_inputs_door.mojo `_target`): taken as given (any dtype, TEXT labels of a pipeline included), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (core/prep_admit.mojo `_scaler_target`)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
@@ -112,9 +112,9 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored but checked as the old door checked it (RobustScaler's note; bindings/prep_maxabs_public_door.mojo:200 called the same `_target`)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
@@ -850,10 +850,12 @@
           "doc": "Accepted for scikit-learn compatibility; the output is always float32."
         },
         {
-          "name": "feature_name_combiner", "type": "ignored", "default": "concat",
-          "kind_texts": ["", "", "", "", ""],
+          "name": "feature_name_combiner", "type": "enum", "default": "concat", "spellings": {"concat": 0},
+          "enum_text": "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'",
+          "kind_texts": ["NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'"],
           "stage": "fit", "value": "str",
-          "doc": "Accepted for scikit-learn compatibility."
+          "note": "lane old-python-core r2 F11: origin/main bindings/feature_names_pack.mojo:386-388 `_onehot` refused any value but the str 'concat' (a callable included) with this text; the core names with 'concat' only (core/member_names_rules.mojo `_onehot_names`), so the value is refused at fit, as scikit-learn validates it there. No pack word: one spelling.",
+          "doc": "How output feature names are formed; only 'concat' (`<feature>_<category>`)."
         }
       ],
       "methods": [

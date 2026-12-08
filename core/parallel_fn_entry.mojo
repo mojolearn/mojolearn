@@ -470,6 +470,12 @@ def _fit_forest(a: _IntP, q: _IntP) raises -> Int:
     par_class_admit(entry, forests, refusal)
     shard_positive_admit(True, q[5], "trees_per_shard must be a positive integer")
     par_named_admit(entry, "fit_forest")
+    # The old door's refusal, in its words (bindings/trees_public_forest_door.mojo:1222 forest_shard_prepare): a
+    # RandomForest's OOB outputs need the whole forest, so a tree-ID shard never fits with oob_score (the shard
+    # fit's own "OOB scoring requires the complete forest", ensemble/randomforest.mojo, came only after shard 0 had
+    # fitted). Once per call.
+    if entry[].record.name.startswith("RandomForest") and _int_value(entry, "oob_score", 0) != 0:
+        raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
     var count = _int_value(entry, "n_estimators", 100)
     forest_count_admit(count)
     var bounds = shard_bounds(count, q[5], "")

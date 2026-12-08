@@ -100,6 +100,9 @@ SOURCES = {
     "tree": "core/member_param_tree.mojo",
     # core-state: the "@nesting_forms" words (MOJOLEARN_NESTING_LIST / _TUPLE == RESULT_FORM_LIST / _TUPLE)
     "nesting": "core/result_store.mojo",
+    # lane old-python-core r2 F8: THE TABLE X's words (MOJOLEARN_X_TABLE, _TABLE_WORDS, _COLUMN_*, _CELL_*, _FIXED_* ==
+    # TABLE_* of core/admission_table.mojo)
+    "table": "core/admission_table.mojo",
 }
 
 #: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
@@ -244,6 +247,13 @@ def mojo_name(define):
              "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE")}
     if define in named:
         return named[define]
+    # lane old-python-core r2 F8: the table X's words (core/admission_table.mojo)
+    if define in ("MOJOLEARN_X_TABLE", "MOJOLEARN_TABLE_WORDS"):
+        return "table", {"MOJOLEARN_X_TABLE": "TABLE_X", "MOJOLEARN_TABLE_WORDS": "TABLE_WORDS"}[define]
+    for prefix, target in (("MOJOLEARN_COLUMN_", "TABLE_COLUMN_"), ("MOJOLEARN_CELL_", "TABLE_CELL_"),
+                           ("MOJOLEARN_FIXED_", "TABLE_FIXED_")):
+        if define.startswith(prefix):
+            return "table", target + define[len(prefix):]
     for prefix, key, target in (("MOJOLEARN_PRESENT_", "present", "PRESENT_"),
                                 ("MOJOLEARN_RESULT_FORM_", "result_form", "RESULT_FORM_"),
                                 ("MOJOLEARN_TREE_", "tree", "TREE_")):

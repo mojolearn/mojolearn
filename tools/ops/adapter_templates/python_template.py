@@ -1475,6 +1475,16 @@ def method_lines(e, m):
     elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
         # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
         call = "_answer_form(%s, %r)" % (call, pa["form"])
+    elif pa and pa.get("form") == "steps":
+        # lane old-python-core r2 F3 (old bindings/mojolearn/lm_corpus.py:271, TokenBatches.prefetch): Python's lazy
+        # iterator of (step, item) over the core's answer: `_chunk(start, count)` is the method's own call for those
+        # steps (the core's semantics), run `depth` steps at a time as the consumer asks; the arguments are refused at
+        # the call, an error at its own step (runtime `_steps_answer`)
+        outs_n = [o["name"] for o in m.get("outputs", [])]
+        pre.append("        def _chunk(%s, %s):" % (pa["start"], pa["count"]))
+        pre.append("            return %s" % call)
+        call = "_steps_answer(_chunk, %s, %s, %s, %d, %d)" % (pa["start"], pa["count"], pa["depth"],
+                                                             outs_n.index(pa["index"]), outs_n.index(pa["values"]))
     if form == "named_self" and not (pa and pa.get("form") == "attribute"):
         # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality); an "attribute" answer above
         # already made the call and answers the object's attribute (G11 W6), which this must not replace with self
@@ -1510,6 +1520,10 @@ def method_lines(e, m):
         doc += ["        self", "            The fitted estimator."]
     elif form == "scalar":
         doc += ["        float"]
+    elif pa and pa.get("form") == "steps":
+        doc += ["        iterator of (int, %s)" % pa["values"],
+                "            (step, %s) for each step, in order; each is made when the iterator reaches it, and an "
+                "error is raised at its own step, before any later one is made." % pa["values"]]
     elif cform == "names":
         doc += ["        ndarray of str", "            The output feature names."]
     elif m.get("nested_result"):
@@ -1827,6 +1841,14 @@ def block_method_lines(e, m):
             call = "_ordered_answer(%s, %r, {%s}, %r)" % (
                 call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra),
                 tuple(pa.get("none_negative") or ()))
+    if pa and pa.get("form") == "torch":
+        # lane old-python-core r2 F4 (old bindings/mojolearn/importers/_program.py:62, ImportedProgram.run_torch):
+        # PyTorch tensors in (the variadic array list; a host tensor is lent through its detached view, a device
+        # tensor refused before the call: the C interface takes no caller device pointer), the outputs as tensors
+        # (torch.from_numpy, no copy); runtime `_torch_inputs` / `_torch_answer`. Presentation only
+        tensors = next(a["name"] for a in m.get("arrays") or () if a.get("variadic"))
+        pre.append("        _torch_inputs(%s)" % tensors)
+        call = "_torch_answer(%s, %s)" % (call, tensors)
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
@@ -1955,6 +1977,9 @@ def class_lines(e):
     if e.get("sklearn_tags"):
         # lane old-python-core: the class's scikit-learn tags that differ from the defaults (runtime __sklearn_tags__)
         out.append("    _SKLEARN_TAGS = %s" % py_value(dict(sorted(e["sklearn_tags"].items()))))
+    if e.get("sklearn_tags_when"):
+        # lane old-python-core r2 F3: the tags that depend on a parameter's value (runtime __sklearn_tags__)
+        out.append("    _SKLEARN_TAGS_WHEN = %s" % py_value(tuple(dict(c) for c in e["sklearn_tags_when"])))
     lent =[p["name"] for p in params if p.get("lent")]
     if lent:
         # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
@@ -2342,7 +2367,11 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)", "",
+            "                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed,",
+            # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
+            "                       _steps_answer,",
+            # lane old-python-core r2 F4: python_answer "torch" (ImportedProgram.run_torch)
+            "                       _torch_inputs, _torch_answer)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
@@ -2518,7 +2547,7 @@ def star_list(f):
         return None
     last = positional[-1]
     a = arrays.get(last["name"]) if last["array"] else None
-    if a is None or not a.get("list") or a.get("named") or a.get("part_of"):
+    if a is None or not a.get("list") or a.get("named") or a.get("part_of") or a.get("python_shards"):
         return None
     return last["name"]
 
@@ -2565,7 +2594,9 @@ def function_lines(f, def_name=None):
     # argument (weight_bounds=(lower, upper); eval_set=(X_eval, y_eval[, group_id])): the signature takes the Python
     # argument once, at its first item's place, and each array is that argument's item (`_item`: None when not given)
     folded = {}
+    pairs = set()
     for pname, pair in (f.get("python_pair") or {}).items():
+        pairs.add(pname)
         for k, n in enumerate(pair):
             folded[n] = (pname, k)
     tuples = set()
@@ -2588,7 +2619,12 @@ def function_lines(f, def_name=None):
             else:
                 kept.append(s)
         args = kept
-        arrays = [(n, "_item(%s, %d)" % folded[n]) if n in folded else (n, expr) for n, expr in arrays]
+        # old-python-core r2 F13: a python_pair's items through `_pair_item`, which refuses a value that is not a
+        # (lower, upper) pair in the old door's words (the core receives the two arrays, never the pair); a
+        # python_tuple's through `_item`
+        arrays = [(n, ("_pair_item(%s, %d, %r, %r)" % (folded[n][0], folded[n][1], folded[n][0], f["python"])
+                       if folded[n][0] in pairs else "_item(%s, %d)" % folded[n])) if n in folded else (n, expr)
+                  for n, expr in arrays]
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)
         values = [(n, "_item_or(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
                   else (n, expr, dflt) for n, expr, dflt in values]
@@ -2603,6 +2639,20 @@ def function_lines(f, def_name=None):
         args = [s for s in args if s.split("=")[0] != hidden_p] + ["**kwds"]
         kw_pre.append("    _kw_state = _class_for(%r)(**kwds) if kwds else None" % kw_to["class"])
         values = [(n, "_kw_state", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
+    for a in f["arrays"]:
+        ps = a.get("python_shards") if isinstance(a.get("python_shards"), dict) else None
+        if ps:
+            # lane old-python-core r2 F2 (the manifest's "python_shards"): Python's list of shards, each a list of
+            # arrays, flattened shard after shard into the ARRAY LIST, each shard's array count sent as the C-only
+            # param ps["counts"], which is no argument of Python's; the old door's container refusals in its words.
+            # Layout only: one pass over the shards, no arithmetic.
+            hidden_p = ps["counts"]
+            args = [s for s in args if s.split("=")[0] != hidden_p]
+            if args and args[-1] == "*":
+                args = args[:-1]
+            kw_pre.append("    %s, _shard_counts = _shards_flat(%s, %r, %r)" % (
+                a["name"], a["name"], ps["shards_text"], ps["tensors_text"]))
+            values = [(n, "_shard_counts", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
     if f.get("python_kwargs_ignored") and not any(s.startswith("**") for s in args):
         args = list(args) + ["**_ignored"]  # lane wiring-core (G02 W11): Python's ignored **kwargs, sent nowhere
     slot = function_slot(f)
@@ -2708,11 +2758,16 @@ def function_lines(f, def_name=None):
         if a.get("part_of"):
             continue  # a C-only part of another argument: not Python's
         form = ("dict of arrays" if a.get("named") else "list of arrays") if a.get("list") else "array"
+        if a.get("python_shards"):
+            form = "list of shards, each a list of arrays"  # lane old-python-core r2 F2
         if a["name"] == star_list(f):
             form = "arrays, each a positional argument"
         doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star_list(f) else "", a["name"], form,
                                             "/".join(a.get("dtypes", [])), ", optional" if a["optional"] else ""))
+    filled = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
     for p in f["params"]:
+        if p["name"] in filled:
+            continue  # lane old-python-core r2 F2: filled from the shards' argument, no argument of Python's
         doc.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
         doc += wrap(p["doc"], "        ")
     names = ", ".join(o["name"] for o in f["outputs"])
@@ -2797,6 +2852,7 @@ def functions_py(plans):
     out += plan.header_lines(left, "#")
     out += ['"""The public functions of mojolearn (generated from the Mojolearn core\'s function schema)."""', "",
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
+            "from ._runtime import _pair_item  # noqa: F401",
             "from ._runtime import _digest_parts  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",
@@ -2805,6 +2861,8 @@ def functions_py(plans):
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
+            # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
+            "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
             "from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401",
             "from ._runtime import _per_key, _chains, _unchain  # noqa: F401", "",
@@ -3209,7 +3267,9 @@ def main_py(plans):
            "(--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,",
            "--report, --recipe RECIPE) runs that check; env, check-fixture, install-reference, identity, verify-model,",
            "verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and",
-           "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.\"\"\"",
+           "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.",
+           "`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]",
+           "[--chained]` starts the core's Coordinator for the workers and prints the agreement.\"\"\"",
            "", "import argparse", "import json", "import sys", "", "from . import _generated_functions as _F", "",
            "SPECS = %s" % py_value(specs), "COMMANDS = %s" % py_value(dict(commands)),
            "SELECTORS = %s" % py_value(tuple(selectors)), "FLAGS = %s" % py_value(CLI_FLAGS), "", "",
@@ -3235,12 +3295,59 @@ def main_py(plans):
            "        given['challenge_from_a'], given['challenge_from_b'] = pair",
            "    first = [given.pop(name) for name, _kind, positional in SPECS[path] if positional and name in given]",
            "    return first, given", "", "",
+           # lane old-python-core r2 F11: `cross-vendor coordinator`, the old `python -m mojolearn.cross_vendor
+           # coordinator` (origin/main bindings/mojolearn/cross_vendor.py:167-195 `main`, its door bindings/
+           # cross_vendor_native_door.mojo:1322-1393 `cross_vendor_main`): its options, defaults and words, over the
+           # core's Coordinator class (core/schema/cross_vendor.json), which admits every value and runs every step
+           "#: `cross-vendor coordinator`: each option and the Coordinator keyword it fills",
+           "CV_OPTIONS = {'--host': 'host', '--port': 'port', '--workers': 'workers', '--shards': 'logical_shards',",
+           "              '--steps': 'steps', '--log': 'log_path'}",
+           "CV_USAGE = ('usage: python -m mojolearn_capi cross-vendor coordinator --workers N --shards K --steps N'",
+           "            ' [--host HOST] [--port PORT] [--log PATH] [--chained]')", "", "",
+           "def _cross_vendor(argv):",
+           "    \"\"\"`cross-vendor coordinator`: start the core's Coordinator for the workers and drive every step, then print",
+           "    the agreement. The core admits every value and runs the steps; this reads the options.\"\"\"",
+           "    if not argv:",
+           "        raise ValueError(CV_USAGE)",
+           "    if argv[0] in ('--help', '-h'):",
+           "        print(CV_USAGE)",
+           "        return 0",
+           "    if argv[0] != 'coordinator':",
+           "        raise ValueError(CV_USAGE)",
+           "    given = {'host': '0.0.0.0', 'port': 7777, 'chained': False}",
+           "    at = 1",
+           "    while at < len(argv):",
+           "        option = argv[at]",
+           "        at += 1",
+           "        if option in ('--help', '-h'):",
+           "            print(CV_USAGE)",
+           "            return 0",
+           "        if option == '--chained':",
+           "            given['chained'] = True",
+           "            continue",
+           "        if at == len(argv):",
+           "            raise ValueError('missing value for ' + option)",
+           "        value = argv[at]",
+           "        at += 1",
+           "        if option not in CV_OPTIONS:",
+           "            raise ValueError('unknown coordinator option ' + option)",
+           "        name = CV_OPTIONS[option]",
+           "        given[name] = value if name in ('host', 'log_path') else int(value)",
+           "    if 'workers' not in given or 'logical_shards' not in given or 'steps' not in given:",
+           "        raise ValueError('coordinator requires --workers, --shards and --steps')",
+           "    from ._generated_estimators import Coordinator",
+           "    rows = Coordinator(**given).run()",
+           "    print('AGREED on %d steps across %d workers' % (len(rows.step), given['workers']))",
+           "    return 0", "", "",
            "def main(argv=None):",
            "    argv = list(sys.argv[1:] if argv is None else argv)",
            "    prog = 'python -m mojolearn'",
            "    if not argv:",
-           "        print('usage: %s verify | ' % prog + ' | '.join(COMMANDS), file=sys.stderr)",
+           "        print('usage: %s verify | ' % prog + ' | '.join(COMMANDS) + ' | cross-vendor coordinator',",
+           "              file=sys.stderr)",
            "        return 2",
+           "    if argv[0] == 'cross-vendor':",
+           "        return _cross_vendor(argv[1:])",
            "    command = ' '.join(argv[:2]) if argv[0] == 'conformance' else argv[0]",
            "    rest = argv[2:] if argv[0] == 'conformance' else argv[1:]",
            "    if command == 'verify':",

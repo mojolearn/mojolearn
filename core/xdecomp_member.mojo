@@ -3315,6 +3315,16 @@ def _mani_x(call: _Call, mut run: MRun, k: Int) raises -> Int:
         seq_rows_close(call, held)
 
 
+def _mani_width(width: Int, features: Int, estimator: String) raises:
+    """Isomap / LocallyLinearEmbedding transform: an X of another width than the fit's is refused in the old door's
+    words (bindings/manifold_lifecycle_native_door.mojo:299-309 `manifold_check_width`; the words of
+    core/decomposition_member.mojo:708; old-python-core r2 F14). Before, `MRun.pdist` read the query's column count
+    for both operands. One compare per transform call (the query's width as the run admitted it, so every route)."""
+    if width != features:
+        raise Error("X has " + String(width) + " features, but " + estimator + " is expecting " + String(features)
+                    + " features as input.")
+
+
 def _mani_whole(call: _Call, estimator: String) raises:
     """The manifold kinds' index rule: a row index only on the store route (`_mani_x` reads it)."""
     if not seq_rows_route(call[].route):
@@ -3417,6 +3427,7 @@ def _query_iso(slot: _Slot, call: _Call) raises:
     try:
         var k = run.image(_mani_image(slot, call))
         var q = _mani_x(call, run, k)
+        _mani_width(run.c(q), slot[].features, estimator)
         var st = IsoState()
         st.fit_x = _mani_fitted(slot, call, run, _ISO_FITX)
         st.d = _mani_fitted(slot, call, run, _ISO_D)
@@ -3684,6 +3695,7 @@ def _query_lle(slot: _Slot, call: _Call) raises:
     try:
         var k = run.image(_mani_image(slot, call))
         var q = _mani_x(call, run, k)
+        _mani_width(run.c(q), slot[].features, estimator)
         var fit_x = _mani_fitted(slot, call, run, _LLE_FITX)
         var em = _mani_fitted(slot, call, run, _LLE_EM)
         var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[5]), settings[7])

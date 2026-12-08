@@ -88,8 +88,9 @@ from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from cluster.dbscan_door_run import dbscan_fit_request, dbscan_core_request, dbscan_check_x
 from core.admitted_input import admitted_check_weights_f32
-from core.admitted_refusals import admitted_finite_refuse
+from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
 from core.host_finite_scan import host_all_finite_f32
+from core.reference_query_admit import reference_query_finite
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.kde_native_api import KDENativeDriver, KDE_CAP_RESIDENT, KDE_CAP_DEV_STORE
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64
@@ -439,8 +440,11 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     # MEMBER_X_ROWS_TESTED: the caller (the public adapter,
     # bindings/member_density_boundary_door.mojo `dbscan_public_fit`)
     # already made this whole check in the old door's place and order.
+    # MEMBER_X_UNTESTED (the C entry, `member_host_x_flags`; lane old-python-core r2 F11): the caller has not
+    # scanned X, so `dbscan_check_x` makes the old door's finite scan first, in its words (origin/main
+    # cluster/dbscan_door_run.mojo:70-75, `admitted=False`); one parallel scan per fit, only on that path.
     if not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
-        dbscan_check_x(x.source, rows, d, True, slot[].metric)
+        dbscan_check_x(x.source, rows, d, (call[].flags & MEMBER_X_UNTESTED) == 0, slot[].metric)
     var weights = 0
     var weight_rows = List[Float32]()
     if call[].weights.rows > 0:
@@ -507,6 +511,10 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     if x.cols != d:
         raise Error("ValueError: DBSCAN.predict: X has " + String(x.cols) + " features, the fit had "
             + String(d))
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 and not x.resident:
+        # the old query admission's finite test after its width check (origin/main bindings/cluster_native_door.mojo
+        # `_reference_queries`; lane old-python-core r2 F11): the C entry hands X untested; once per predict
+        reference_query_finite(x.source, queries * d, "DBSCAN.predict")
     _labels_out(call, queries)
     var m = len(slot[].core_labels)
     if m == 0:
@@ -543,6 +551,7 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
         member_unsupported("KernelDensity", call[].fit_output)
     var rows = call[].x.rows
     var d = call[].x.cols
+    _kde_x_finite(call, call[].x.data, rows * d)
     var weights = 0
     if call[].weights.rows > 0:
         if not call[].weights.dense_host(MEMBER_F32):
@@ -564,6 +573,18 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
     var scalars: List[Float64] = [Float64(rows), Float64(d)]
     slot[].scalars = scalars^
     slot[].fitted = True
+
+
+def _kde_x_finite(call: _Call, address: Int, count: Int) raises:
+    """KernelDensity.fit's X finite test (old-python-core r2 F14; the old doors' refusal at fit, before the weights:
+    bindings/host_kde_fit_native_door.mojo:371-374, the GPU door bindings/kde_public_native_unpack.mojo:128,134 in
+    `admitted_finite_wording("KernelDensity", "X")`). Only when the caller hands X untested (MEMBER_X_UNTESTED: the C
+    entry, `member_host_x_flags`); one parallel host scan per fit, over the training rows (the score's query scan,
+    lane F11, is over other rows: nothing is scanned twice)."""
+    if (call[].flags & MEMBER_X_UNTESTED) == 0 or count <= 0:
+        return
+    if not host_all_finite_f32(_F32P(unsafe_from_address=address), count):
+        raise Error(admitted_finite_wording("KernelDensity", "X"))
 
 
 def _kde_weights_check(w: _F32P, rows: Int) raises:
@@ -615,6 +636,11 @@ def _kde_fit_indexed(slot: _Slot, call: _Call) raises:
         raise Error("TypeError: a KernelDensity member reads a host int32 or int64 row index")
     var rows = index.rows
     var d = call[].x.cols
+    # The state's own training rows: the index's rows of X, gathered on the host cores, first (F14: their finite
+    # test comes before the weights' checks, in the old door's order).
+    var train_owned = List[Float32](unsafe_uninit_length=max(rows * d, 1))
+    _kde_gather(call, call[].x.data, d, Int(train_owned.unsafe_ptr()))
+    _kde_x_finite(call, Int(train_owned.unsafe_ptr()), rows * d)
     var weights = List[Float32]()
     if call[].weights.rows > 0:
         if not call[].weights.dense_host(MEMBER_F32):
@@ -627,10 +653,8 @@ def _kde_fit_indexed(slot: _Slot, call: _Call) raises:
         _kde_weights_check(_F32P(unsafe_from_address=Int(weights.unsafe_ptr())), rows)
     _release_resident(slot, call)
     slot[].clear()
-    # The state's own training rows: the index's rows of X, gathered on the host cores.
-    slot[].train_owned = List[Float32](unsafe_uninit_length=max(rows * d, 1))
-    _kde_gather(call, call[].x.data, d, Int(slot[].train_owned.unsafe_ptr()))
-    slot[].train = Int(slot[].train_owned.unsafe_ptr()) if rows > 0 else 0
+    slot[].train_owned = train_owned^
+    slot[].train =Int(slot[].train_owned.unsafe_ptr()) if rows > 0 else 0
     if call[].weights.rows > 0:
         slot[].weights_owned = weights^
         slot[].weights = Int(slot[].weights_owned.unsafe_ptr())

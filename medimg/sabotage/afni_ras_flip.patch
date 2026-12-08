@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_afni.mojo b/medimg/formats_afni.mojo
+--- a/medimg/formats_afni.mojo
++++ b/medimg/formats_afni.mojo
+@@ -434,7 +434,7 @@
+         raise Error("ValueError: cannot reshape array of size " + String(len(hdr.ijk.values)) + " into shape (3,4)")
+     f.affine = List[Float64](length=16, fill=0.0)
+     for i in range(3):  # small-loop(the three rows)
+-        var sign = -1.0 if i < 2 else 1.0
++        var sign = -1.0 if i < 1 else 1.0  # SABOTAGE old-python-core-r2-afni-ras-flip (lane old-python-core r2 F5): only the first row of IJK_TO_DICOM_REAL is negated, so the AFNI affine keeps DICOM's P for the second axis (read_image, read_pairs of an AFNI BRIK / HEAD dataset)
+         for j in range(4):  # small-loop(one row)
+             f.affine[4 * i + j] = hdr.ijk.values[4 * i + j] * sign
+     f.affine[15] = 1.0

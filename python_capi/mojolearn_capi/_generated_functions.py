@@ -7,6 +7,7 @@
 """The public functions of mojolearn (generated from the Mojolearn core's function schema)."""
 
 from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401
+from ._runtime import _pair_item  # noqa: F401
 from ._runtime import _digest_parts  # noqa: F401
 from ._runtime import _class_for  # noqa: F401
 from ._runtime import _as_class  # noqa: F401
@@ -11507,7 +11508,7 @@ def min_variance(cov, mu=None, *, weight_bounds=None, budget=_FD_F_portfolio_min
     -------
     one result object with the attributes weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio
     """
-    return _function_call(_F_portfolio_min_variance, (('cov', cov), ('mu', mu), ('weight_bounds_lower', _item(weight_bounds, 0)), ('weight_bounds_upper', _item(weight_bounds, 1))), (('budget', budget, _FD_F_portfolio_min_variance[0]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_min_variance[1]), ('eps_abs', eps_abs, _FD_F_portfolio_min_variance[2]), ('eps_rel', eps_rel, _FD_F_portfolio_min_variance[3]), ('max_iter', max_iter, _FD_F_portfolio_min_variance[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_min_variance[5]), ('device', device, _FD_F_portfolio_min_variance[6])))
+    return _function_call(_F_portfolio_min_variance, (('cov', cov), ('mu', mu), ('weight_bounds_lower', _pair_item(weight_bounds, 0, 'weight_bounds', 'mojolearn.portfolio.min_variance')), ('weight_bounds_upper', _pair_item(weight_bounds, 1, 'weight_bounds', 'mojolearn.portfolio.min_variance'))), (('budget', budget, _FD_F_portfolio_min_variance[0]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_min_variance[1]), ('eps_abs', eps_abs, _FD_F_portfolio_min_variance[2]), ('eps_rel', eps_rel, _FD_F_portfolio_min_variance[3]), ('max_iter', max_iter, _FD_F_portfolio_min_variance[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_min_variance[5]), ('device', device, _FD_F_portfolio_min_variance[6])))
 
 _F_portfolio_mean_variance = _Function('portfolio.mean_variance', {}, result_object=True, dtypes={'mu': ('F32',), 'cov': ('F32',), 'target_return': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)}, result_class=('PortfolioResult', None, ()))
 _FD_F_portfolio_mean_variance = (1.0, 1.0, 0.0, 1e-05, 1e-05, 10000, None, None)
@@ -11545,7 +11546,7 @@ def mean_variance(mu, cov, *, risk_aversion=_FD_F_portfolio_mean_variance[0], ta
     -------
     one result object with the attributes weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio
     """
-    return _function_call(_F_portfolio_mean_variance, (('mu', mu), ('cov', cov), ('target_return', target_return), ('weight_bounds_lower', _item(weight_bounds, 0)), ('weight_bounds_upper', _item(weight_bounds, 1))), (('risk_aversion', risk_aversion, _FD_F_portfolio_mean_variance[0]), ('budget', budget, _FD_F_portfolio_mean_variance[1]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_mean_variance[2]), ('eps_abs', eps_abs, _FD_F_portfolio_mean_variance[3]), ('eps_rel', eps_rel, _FD_F_portfolio_mean_variance[4]), ('max_iter', max_iter, _FD_F_portfolio_mean_variance[5]), ('numeric_mode', numeric_mode, _FD_F_portfolio_mean_variance[6]), ('device', device, _FD_F_portfolio_mean_variance[7])))
+    return _function_call(_F_portfolio_mean_variance, (('mu', mu), ('cov', cov), ('target_return', target_return), ('weight_bounds_lower', _pair_item(weight_bounds, 0, 'weight_bounds', 'mojolearn.portfolio.mean_variance')), ('weight_bounds_upper', _pair_item(weight_bounds, 1, 'weight_bounds', 'mojolearn.portfolio.mean_variance'))), (('risk_aversion', risk_aversion, _FD_F_portfolio_mean_variance[0]), ('budget', budget, _FD_F_portfolio_mean_variance[1]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_mean_variance[2]), ('eps_abs', eps_abs, _FD_F_portfolio_mean_variance[3]), ('eps_rel', eps_rel, _FD_F_portfolio_mean_variance[4]), ('max_iter', max_iter, _FD_F_portfolio_mean_variance[5]), ('numeric_mode', numeric_mode, _FD_F_portfolio_mean_variance[6]), ('device', device, _FD_F_portfolio_mean_variance[7])))
 
 _F_portfolio_max_sharpe = _Function('portfolio.max_sharpe', {}, result_object=True, dtypes={'mu': ('F32',), 'cov': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)}, result_class=('PortfolioResult', None, ()))
 _FD_F_portfolio_max_sharpe = (0.0, 1.0, 1e-05, 1e-05, 10000, None, None)
@@ -11579,7 +11580,7 @@ def max_sharpe(mu, cov, *, risk_free_rate=_FD_F_portfolio_max_sharpe[0], weight_
     -------
     one result object with the attributes weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio
     """
-    return _function_call(_F_portfolio_max_sharpe, (('mu', mu), ('cov', cov), ('weight_bounds_lower', _item(weight_bounds, 0)), ('weight_bounds_upper', _item(weight_bounds, 1))), (('risk_free_rate', risk_free_rate, _FD_F_portfolio_max_sharpe[0]), ('budget', budget, _FD_F_portfolio_max_sharpe[1]), ('eps_abs', eps_abs, _FD_F_portfolio_max_sharpe[2]), ('eps_rel', eps_rel, _FD_F_portfolio_max_sharpe[3]), ('max_iter', max_iter, _FD_F_portfolio_max_sharpe[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_max_sharpe[5]), ('device', device, _FD_F_portfolio_max_sharpe[6])))
+    return _function_call(_F_portfolio_max_sharpe, (('mu', mu), ('cov', cov), ('weight_bounds_lower', _pair_item(weight_bounds, 0, 'weight_bounds', 'mojolearn.portfolio.max_sharpe')), ('weight_bounds_upper', _pair_item(weight_bounds, 1, 'weight_bounds', 'mojolearn.portfolio.max_sharpe'))), (('risk_free_rate', risk_free_rate, _FD_F_portfolio_max_sharpe[0]), ('budget', budget, _FD_F_portfolio_max_sharpe[1]), ('eps_abs', eps_abs, _FD_F_portfolio_max_sharpe[2]), ('eps_rel', eps_rel, _FD_F_portfolio_max_sharpe[3]), ('max_iter', max_iter, _FD_F_portfolio_max_sharpe[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_max_sharpe[5]), ('device', device, _FD_F_portfolio_max_sharpe[6])))
 
 _F_portfolio_risk_parity = _Function('portfolio.risk_parity', {}, result_object=True, dtypes={'cov': ('F32',), 'risk_budget': ('F32',), 'mu': ('F32',)}, result_class=('PortfolioResult', None, ()))
 _FD_F_portfolio_risk_parity = (0.0, 1e-06, 1000, None, None)

@@ -283,6 +283,11 @@ def _dense_f32(view: MemberMatrix, what: String) raises:
 
 def _ln_trailing(slot: _SlotP, view: MemberMatrix) raises:
     """The door's checks of a forward input (`_width_known`, then the trailing shape :524-532)."""
+    # RETIRED on purpose (old-python-core r2 F13, 2026-12-08): the old buffer's "ValueError: sequence layer input
+    # exceeds signed 32-bit indexing" (bindings/sequence_layer_buffer_pyapi_unpack.mojo:88, count > 2147483647). The
+    # LayerNorm kernels now index with 64-bit Int words (sequence/ops.mojo Args i0..i11: Int; sequence/layernorm.mojo
+    # `row * D`; the device thread index Int(block_idx.x) * Int(block_dim.x), sequence/exec_device.mojo), so a larger
+    # input is served, not refused. MoEBlock keeps the bound (its kernels take Int32 counts: `_moe_tokens`).
     var count = view.rows * view.cols
     var d = slot[].d
     if view.cols == 0 or count % d != 0:

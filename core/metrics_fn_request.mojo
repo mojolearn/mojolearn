@@ -163,6 +163,11 @@ comptime FN_R2 = 46
 comptime FN_MSE = 47
 comptime FN_MAE = 48
 comptime FN_RMSE = 49
+#: lane old-python-core r2 F12: the two combined reports (the old bindings/mojolearn/_metrics_reports.py), served on
+#: this entry: regression_report (core/metrics_fn_regression.mojo `metrics_fn_regression_report`: the regression
+#: entry's REG_REPORT) and ranking_report (core/metrics_fn_entry.mojo `_ranking_report`: CV_REPORT)
+comptime FN_REG_REPORT = 50
+comptime FN_RANKING_REPORT = 51
 
 #: The column's range switches (the same bit values as every metrics entry's: core/metrics_reg_entry.mojo).
 comptime METRICS_FN_FLAG_RANGES = 4

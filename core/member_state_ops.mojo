@@ -34,6 +34,18 @@ from core.member_schema_types import (
     SCHEMA_HOLDS_SELF,
 )
 from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64
+# lane old-python-core r2 F9: a construction's warnings (`member_state_construction_notices`)
+from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
+from core.member_families import MEMBER_FAMILY_LM_CAUSAL
+from core.member_notice_text import member_notice_texts
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_COMPLEX, MEMBER_NOTICE_COMPLEX_TEXT
+from core.member_abi import MEMBER_C64, MEMBER_C128
+from core.member_families import MEMBER_FAMILY_FORECAST_X
+# lane old-python-core r2 F9: a size-1 array read as a float at fit (`_size1_notices`)
+from core.member_families import MEMBER_FAMILY_DENSITY
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_DEPRECATION, MEMBER_NOTICE_SIZE1_SCALAR_TEXT
+from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY
+from core.member_lent import lent_len
 from core.result_store import ResultArray
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
@@ -89,7 +101,14 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_present import member_present_take_y_matrix, member_present_y_role
 from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
+# lane old-python-core r2 F1: the column-vector y's DataConversionWarning
+from core.member_schema_types import SCHEMA_INPUT_Y_VECTOR, SCHEMA_INPUT_Y_RAW
+from core.member_abi import MEMBER_CAN_NOTICES
+from core.member_notice_text import (
+    member_notices_render, MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT,
+)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.ensemble_member import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT
 from core.meta_admit import meta_admit_release, MetaAdmitFit
 from core.meta_admit_named import meta_admit_renews, meta_admit_renew
 
@@ -296,6 +315,8 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         for k in range(len(keys)):  # small-loop(the construction's given values: a few)
             if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
                 scvi_member_device_set(member_state_at(e.family, handle)[].state, values[k].text)
+    # (an optimizer's device word against its lr_schedule's: core/member_host_door.mojo `_optim_device_word`, in the
+    # one tail of every construction by name; old-python-core r2 F13 moved it there from here)
     if e.constructs >= 0 and e.family == MEMBER_FAMILY_NLME:
         # leftovers3 (lack-b3 doubt): from_nmtran's state answers get_params / set_params / clone as Python's
         # NonlinearMixedEffects instance: the record is that class's, its named values the merged constructor values
@@ -362,7 +383,38 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         except:
             pass
         raise error^
+    # lane old-python-core r2 F9: a model built at its construction (CausalLM.load, ParallelCausalLM.load) carries its
+    # NumericProfileSpeedWarning onto the record's per-call notice channel; one compare for every other family
+    member_state_construction_notices(e.family, handle)
     return handle
+
+
+def member_state_construction_notices(family: Int, handle: Int) raises:
+    """lane old-python-core r2 F9: the warnings a CONSTRUCTION raised (the old package's NumericProfileSpeedWarning at
+    CausalLM construction, bindings/mojolearn/_numeric_profile.py:258 via bindings/numeric_profile_native_door.mojo:454
+    `_warn_if_slow`; decided in core by transformer/causal_member.mojo `_speed_notices`) put on the new state's
+    per-call notice channel (MemberSchemaRecord.add_call_notice), which mojolearn_estimator_notice answers and
+    mojolearn_member_capabilities flags (MOJOLEARN_CALL_NOTICES in *mask) so an adapter reads them once, only when there
+    is one. Called after `member_state_new_named` and after mojolearn_estimator_new_with_block's delivering steps (the
+    model of CausalLM(plan, weights) is built by its load_state_dict step). CARE: one compare for a family other than
+    LM_CAUSAL; for that family one member EXPORT per construction, nothing per call or per token."""
+    if family != MEMBER_FAMILY_LM_CAUSAL:
+        return
+    var entry = member_state_at(family, handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.block = MEMBER_BLOCK_NOTICES
+    call.flags = 0
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    var count = call.dst.rows * call.dst.cols
+    if count == 0 or call.dst.data == 0 or call.dst.dtype != MEMBER_F64:
+        return
+    var words = List[Float64](capacity=count)
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    for i in range(count):  # small-loop(a construction's notice words: one triple per warning)
+        words.append(src[i])
+    var found = member_notice_texts(words)
+    for i in range(found.count()):  # small-loop(a construction's warnings: one or two)
+        entry[].record.add_call_notice(found.categories[i], found.texts[i].copy())
 
 
 def _y_role_known(fit_inputs: Int, y_raw: Bool, y_given: Bool) -> Int:
@@ -689,6 +741,38 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # One AND and one compare for every fit that uses neither
     var y_matrix = member_present_take_y_matrix(call.y)
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    # lane old-python-core r2 F12 (old bindings/trees_public_meta_door.mojo:3032 `_multioutput_y`, :3484, :3525): a
+    # MultiOutputRegressor / MultiOutputClassifier FIT refuses a 1-D y (one column given without MEMBER_Y_MATRIX) in
+    # scikit-learn's words, before anything reads it (the member's own check admits y.cols == 1 and never sees the
+    # rank). CARE: one Bool test for every fit given a matrix y, a family compare for the rest
+    if (not y_matrix and call.y.cols <= 1 and operation != MEMBER_OP_PARTIAL_FIT and call.y.supplied()
+            and plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT):
+        var meta_kind = Int(plan.params[0])
+        if meta_kind == META_MULTI_REGRESSOR:
+            raise Error("ValueError: y must have at least two dimensions for multi-output regression but has only one.")
+        if meta_kind == META_MULTI_CLASSIFIER:
+            raise Error("ValueError: y must have at least two dimensions for multi-output classification but has only"
+                        " one.")
+    # lane old-python-core r2 F9: X's and y's dtype words as the caller gave them (a complex t / y of ProphetForecaster
+    # warns after the fit, `member_state_complex_notices`); read before the fit's casts, no other work
+    var x_given_word = call.x.dtype if call.x.given() else -1
+    # lane old-python-core r2 F1 (the old package's bindings/mojolearn/_sk_validate.py:447-455, scikit-learn's
+    # `column_or_1d(y, warn=True)`): an (n, 1) MATRIX y given to a fit whose schema y is a vector (SCHEMA_INPUT_Y_VECTOR)
+    # is raveled (kept as a vector y: the outputs and attributes presented by the fit's y take its rank 1) and raises
+    # the DataConversionWarning after the fit (`_y_column_notice`). A meta-estimator that re-admits its fit (a search,
+    # Stacking, Calibrated) is left to its own notices. CARE: one Bool test for every fit whose y is not a matrix; the
+    # record's input words (read at construction) for the rest, no schema lookup
+    var y_column = False
+    if y_matrix and call.y.cols == 1 and call.y.supplied():
+        var inputs = -1
+        if operation == MEMBER_OP_PARTIAL_FIT:
+            inputs = entry[].record.partial_inputs
+        elif call.fit_output >= 0 and call.fit_output < len(entry[].record.fit_inputs):
+            inputs = entry[].record.fit_inputs[call.fit_output]
+        if (inputs >= 0 and (inputs & SCHEMA_INPUT_Y_VECTOR) != 0 and (inputs & SCHEMA_INPUT_Y_RAW) == 0
+                and not meta_admit_renews(entry[].plan)):
+            y_column = True
+            y_matrix = False
     if call.classes == MEMBER_CLASSES_GIVEN:
         # a y passed at all (decision (o): an empty y is Python's y=[], given) is routed (one body with the Mojo API's
         # Member, `member_state_route_y`)
@@ -735,3 +819,76 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     _ = len(meta_fit.codes)  # read through call's views: alive past the fit
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
+    if y_column:
+        _y_column_notice(entry)  # after keep_fit, which clears the last call's warnings
+    if entry[].plan.family == MEMBER_FAMILY_DENSITY and entry[].record.index >= 0:
+        _size1_notices(entry)  # lane old-python-core r2 F9: one compare for every other family
+    _ = member_state_complex_notices(entry, x_given_word, y_word)  # lane old-python-core r2 F9: two compares otherwise
+
+
+def _size1_notices(entry: MemberStatePtr) raises:
+    """lane old-python-core r2 F9: numpy's DeprecationWarning of a size-1 array given where the fit reads a float
+    (KernelDensity's bandwidth: the schema's "scalar_from_size1" params, read as their element by core/member_schema.mojo
+    `_kind_phase`; the old bindings/host_kde_bandwidth_native_unpack.mojo:91-103 raised it at each fit), one per such
+    value on the record's per-call notice channel, after keep_fit. Once per fit of the DENSITY family: a scan of the
+    state's given named values (a handful), the schema's params read only for a one-element array."""
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    for k in range(len(entry[].record.keys)):  # small-loop(the state's given named values, once per such fit)
+        ref v = entry[].record.values[k]
+        if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
+            continue
+        if lent_len(v) != 1 and not (lent_len(v) == 0 and len(v.exact) == 1):
+            continue
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters: its name's one)
+            if e.params[j].scalar_from_size1 and e.params[j].name == entry[].record.keys[k]:
+                entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_DEPRECATION,
+                                               String(MEMBER_NOTICE_SIZE1_SCALAR_TEXT))
+
+
+comptime _FX_KIND_PROPHET = 8  # sequence/prophet_member_form.mojo FX_KIND_PROPHET (core/schema/forecast_x.json kind 8)
+
+
+@always_inline
+def _complex_word(dtype: Int) -> Bool:
+    var code = dtype & 255
+    return dtype >= 0 and (code == MEMBER_C64 or code == MEMBER_C128)
+
+
+def member_state_complex_notices(entry: MemberStatePtr, x_dtype: Int, y_dtype: Int) -> Bool:
+    """lane old-python-core r2 F9: numpy's ComplexWarning of ProphetForecaster's complex inputs (the old door's
+    `prophet_contiguous`, bindings/prophet_buffers_pyapi_door.mojo:202-205 and :158-160, through its numpy registration
+    bindings/mojolearn/_x_sequence_prophet.py:243): a COMPLEX64 / COMPLEX128 time column t (X, taken as given) or y the
+    member read as its real part (sequence/prophet_member_form.mojo) raises one MEMBER_NOTICE_CATEGORY_COMPLEX warning
+    per such input, in the door's order (t, then y), on the record's per-call notice channel: called after a
+    successful fit (`member_state_fit`, after keep_fit) and after a predict (the C call entries, after the member
+    call). True when it raised one (the C entry then answers MOJOLEARN_NOTICED to a caller that asked). `x_dtype` /
+    `y_dtype` the caller's dtype words, -1 when not given. CARE: two compares for every real input; the family test
+    only for a complex one."""
+    var x_complex = _complex_word(x_dtype)
+    var y_complex = _complex_word(y_dtype)
+    if not (x_complex or y_complex):
+        return False
+    if entry[].plan.family != MEMBER_FAMILY_FORECAST_X or entry[].plan.kind != _FX_KIND_PROPHET:
+        return False
+    if x_complex:
+        entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_COMPLEX, String(MEMBER_NOTICE_COMPLEX_TEXT))
+    if y_complex:
+        entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_COMPLEX, String(MEMBER_NOTICE_COMPLEX_TEXT))
+    return True
+
+
+def _y_column_notice(entry: MemberStatePtr) raises:
+    """lane old-python-core r2 F1: the fit's DataConversionWarning (a column-vector y raveled, `member_state_fit`) on
+    the record's per-call notice channel (mojolearn_estimator_notice answers it; the C fit answers MOJOLEARN_NOTICED
+    to a caller that asked with MOJOLEARN_CALL_NOTICES). That channel is answered in place of a family's fit notices,
+    so a family that keeps fit notices (MEMBER_CAN_NOTICES) has them rendered here, after it, in their order (scikit-
+    learn raises the conversion warning in validate_data, before the fit's own). Only a fit given a column y pays it."""
+    entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))
+    if (entry[].record.mask & MEMBER_CAN_NOTICES) == 0:
+        return
+    # the kept plan's member carries no capability mask (as capi `mojolearn_estimator_notice` reads it): the record's
+    var plan = entry[].plan.copy()
+    plan.member.capabilities = entry[].record.mask
+    var found = member_notices_render(plan, entry[].state)
+    for i in range(found.count()):  # small-loop(the fit's notices: a few)
+        entry[].record.add_call_notice(found.categories[i], found.texts[i].copy())

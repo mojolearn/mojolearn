@@ -13,7 +13,7 @@
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "m": null},
       "arrays": [
         {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "dtype_pack": {"int": 3}, "rank_pack": {"int": 4}, "doc": "The rows to answer for, in their own dtype (each side casts them once)."},
-        {"name": "fit", "role": "data", "list": true, "any_rank": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "doc": "The arguments of the estimator's fit, (X,) or (X, y): when given, the estimator is fitted here first, then the fitted model is checked on both sides."}
+        {"name": "fit", "role": "data", "list": true, "any_rank": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "doc": "The arguments of the estimator's fit, (X,) or (X, y): when given, the estimator is fitted here first, then the fitted model is checked on both sides. For an estimator whose answer is its fit (IPWEstimator, NearestNeighborMatch), the arguments of that fit ((X, treatment, y) of IPWEstimator.fit, (y, X, treatment) of NearestNeighborMatch.estimate_att): the fit runs on each side and the fitted fields are compared."}
       ],
       "params": [
         {"name": "estimator", "type": "estimator", "default": null, "required": true, "pack": {"int": 7},

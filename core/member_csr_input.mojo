@@ -49,6 +49,7 @@ from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.sparse_admit import sparse_desc_read, sparse_admit_csr32
+from core.sparse_counts import sparse_counts_check
 
 #: The dtype-word bit of a sparse X (the C library's MOJOLEARN_LAYOUT_SPARSE, C_LIBRARY_SPARSE_INPUT.md 2.1: the free
 #: bit 1024 beside MOJOLEARN_LAYOUT_COLUMN_MAJOR 256 and the array block's ARRAY_INOUT 512).
@@ -60,6 +61,9 @@ comptime MEMBER_SPARSE_COO = 3
 comptime MEMBER_SPARSE_ONE_BASED = 1
 comptime MEMBER_SPARSE_CANONICAL = 2
 comptime MEMBER_SPARSE_DENSIFY = 4  # core/sparse_admit.mojo SPARSE_DENSIFY (lane core-admission)
+#: the caller appends its arrays' counts after the twelve words (core/sparse_counts.mojo SPARSE_COUNTED; lane
+#: old-python-core r2 F11)
+comptime MEMBER_SPARSE_COUNTED = 8
 #: The descriptor's twelve int64 words and the admitted form's four Int words (`MemberCsr.words`: indptr int64,
 #: indices int32, data float32 addresses, nnz).
 comptime MEMBER_SPARSE_WORDS = 12
@@ -199,11 +203,11 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
     # lane core-admission (row 34): MOJOLEARN_SPARSE_DENSIFY 4 asks a dense copy only where the method takes dense X;
     # a member that reads the descriptor itself ignores it (and its limit word)
     var densify = (flags & MEMBER_SPARSE_DENSIFY) != 0
-    if (flags & ~(MEMBER_SPARSE_ONE_BASED | MEMBER_SPARSE_CANONICAL | MEMBER_SPARSE_DENSIFY)) != 0 or (
-            Int(w[11]) != 0 and not densify) or Int(w[11]) < 0:
+    if (flags & ~(MEMBER_SPARSE_ONE_BASED | MEMBER_SPARSE_CANONICAL | MEMBER_SPARSE_DENSIFY
+            | MEMBER_SPARSE_COUNTED)) != 0 or (Int(w[11]) != 0 and not densify) or Int(w[11]) < 0:
         raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1, "
-            + "MOJOLEARN_SPARSE_CANONICAL 2 and MOJOLEARN_SPARSE_DENSIFY 4, and its last word is 0 (with "
-            + "MOJOLEARN_SPARSE_DENSIFY: the densify limit, 0 the default)")
+            + "MOJOLEARN_SPARSE_CANONICAL 2, MOJOLEARN_SPARSE_DENSIFY 4 and MOJOLEARN_SPARSE_COUNTED 8, and its "
+            + "twelfth word is 0 (with MOJOLEARN_SPARSE_DENSIFY: the densify limit, 0 the default)")
     var shift = 1 if (flags & MEMBER_SPARSE_ONE_BASED) != 0 else 0
     var rows = Int(w[1])
     var cols = Int(w[2])
@@ -225,6 +229,9 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
     var indptr_dtype = Int(w[9]) & 255
     if indptr_at == 0 or (nnz > 0 and indices_at == 0):
         raise Error("TypeError: mojolearn core C API: a CSR X names its pointers and indices arrays (NULL given)")
+    # MOJOLEARN_SPARSE_COUNTED (lane old-python-core r2 F11): the lent arrays' counts, before any of their words is
+    # read (core/sparse_counts.mojo); one AND without the flag
+    sparse_counts_check(view.data, est)
     if not read_values or (pattern and data_at == 0):
         data_at = 0  # nothing read below: words[2] stays 0 (the unweighted / unread form)
     elif nnz > 0 and data_at == 0:

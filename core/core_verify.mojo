@@ -422,7 +422,9 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         y_at = 3
         y_rows = fx.rows
         y_cols = 2
-        y_dtype = MEMBER_F32
+        # lane old-python-core r2 F12: a two-column y is a matrix, marked as an adapter marks a 2-D y (a
+        # MultiOutputRegressor / MultiOutputClassifier refuses a y without the mark in scikit-learn's words)
+        y_dtype = MEMBER_F32 | MEMBER_Y_MATRIX
         classes = 0
     var steps = fx.cols if (inputs & SCHEMA_INPUT_X3) != 0 else 0
     if lane.fit_form == VERIFY_FIT_EPOCHS and (inputs & SCHEMA_INPUT_X3) != 0:

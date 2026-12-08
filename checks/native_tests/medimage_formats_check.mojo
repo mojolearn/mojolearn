@@ -972,5 +972,119 @@ def test_qform_words() raises:
     _require(q[7] == 1.0 and q[8] == 2.0 and q[9] == 3.0, "the qoffsets are the translation")
 
 
+# ---- old-python-core r2 F5: AFNI BRIK / HEAD, and the CIFTI-2 / GIFTI refusals (medimg/formats_afni.mojo,
+# medimg/formats_load.mojo). An AFNI dataset of two int16 sub-bricks over the light (2, 3, 2) volume, sub-brick t
+# holding v(x, y, z) + 100 t; BRICK_FLOAT_FACS (0, 2): sub-brick 0 unscaled (factor 1), sub-brick 1 times 2;
+# IJK_TO_DICOM_REAL diag(2, 3, 4) with origin (10, 20, 30), its first two rows negated (LPS to RAS+): diag(-2, -3, 4),
+# translation (-10, -20, 30), orientation LPS. The HEAD is upper case, the BRIK gzipped beside it (`.BRIK.gz` found
+# from `.HEAD`). Fault arm: medimg/sabotage/afni_ras_flip.patch (only the first row negated: test_afni_read fails).
+
+
+def _afni_attr(kind: String, name: String, count: Int, values: String) -> String:
+    return "\ntype = " + kind + "-attribute\nname = " + name + "\ncount = " + String(count) + "\n" + values + "\n"
+
+
+def test_afni_read() raises:
+    var head = _base("vol+orig.HEAD")
+    var brik = _base("vol+orig.BRIK.gz")
+    var text = _afni_attr("string", "BYTEORDER_STRING", 10, "'LSB_FIRST~")
+    text += _afni_attr("integer", "BRICK_TYPES", 2, " 1 1")
+    text += _afni_attr("integer", "DATASET_RANK", 8, " 3 2 0 0 0 0 0 0")
+    text += _afni_attr("integer", "DATASET_DIMENSIONS", 5, " 2 3 2 0 0")
+    text += _afni_attr("float", "DELTA", 3, " -2 3 4")
+    text += _afni_attr("float", "TAXIS_FLOATS", 5, " 0 2.5 0 0 0")
+    text += _afni_attr("float", "IJK_TO_DICOM_REAL", 12, " 2 0 0 10 0 3 0 20\n 0 0 4 30")
+    text += _afni_attr("float", "BRICK_FLOAT_FACS", 2, " 0 2")
+    mi_write_file(head, mi_text_bytes(text))
+    var voxels = List[UInt8]()
+    for t in range(2):
+        for i in range(12):
+            mi_append_u16(voxels, i + 100 * t)  # Fortran index i = x + 2 y + 6 z
+    mi_write_file(brik, mi_gzip(voxels))
+    var f = mi_open_volume(head)
+    var v = nifti_volume(f, 2, True)
+    _require(len(v.shape) == 4 and v.shape[0] == 2 and v.shape[1] == 2 and v.shape[2] == 2 and v.shape[3] == 3,
+             "an AFNI dataset of two sub-bricks reads as (slices, 2 channels, 2, 3)")
+    var out = List[Float32](length=v.count(), fill=Float32(0))
+    nifti_fill(f, v, Int(out.unsafe_ptr()))
+    for k in range(2):
+        for c in range(2):
+            for a in range(2):
+                for b in range(3):
+                    var want = Float32((1 + c) * (a + 2 * b + 6 * k + 100 * c))
+                    _require(out[((k * 2 + c) * 2 + a) * 3 + b] == want,
+                             "each sub-brick scaled by its own BRICK_FLOAT_FACS factor (0 meaning 1)")
+    _require(v.affine[0] == -2.0 and v.affine[3] == -10.0 and v.affine[5] == -3.0 and v.affine[7] == -20.0
+             and v.affine[10] == 4.0 and v.affine[11] == 30.0 and v.affine[15] == 1.0,
+             "IJK_TO_DICOM_REAL with its first two rows negated is the RAS+ affine")
+    _require(v.orientation[0] == "L" and v.orientation[1] == "P" and v.orientation[2] == "S",
+             "AFNI's diag(2, 3, 4) in DICOM (LPS) order is LPS")
+    _require(len(v.spacing) == 3 and v.spacing[0] == 2.0 and v.spacing[1] == 3.0 and v.spacing[2] == 4.0,
+             "the zooms are |DELTA|")
+    var refused = False
+    try:
+        _ = nifti_volume(f, 2, False)
+    except error:
+        refused = String(error).find("expected a 2-D or 3-D volume") >= 0
+    _require(refused, "a mask read of a 4-D AFNI dataset is refused as the old reader refused it")
+    # write_nifti from the AFNI image: a fresh NIfTI-1 header carrying the affine
+    var labels = List[Int32](length=12, fill=Int32(0))
+    for k in range(2):
+        for a in range(2):
+            for b in range(3):
+                labels[(k * 2 + a) * 3 + b] = Int32(a + 2 * b + 6 * k)
+    var shape: List[Int] = [2, 2, 3]
+    var nii = _base("from_afni.nii")
+    mi_write_labels(Int(labels.unsafe_ptr()), 2, shape, v.header, v.affine, v.spacing, v.order, v.voxel_shape, nii,
+                    String("int16"))
+    var n = nifti_open(nii)
+    var nv = nifti_volume(n, 2, False)
+    _require(nv.affine[0] == -2.0 and nv.affine[7] == -20.0 and nv.affine[11] == 30.0,
+             "a NIfTI written from an AFNI image carries its affine")
+    _drop(head)
+    _drop(brik)
+    _drop(nii)
+
+
+def test_cifti_gifti_refused() raises:
+    # a single-file NIfTI-2 (540-byte header, int16 (2, 3), vox_offset 544) whose intent code is 3001 (dense series)
+    var path = _base("dense.nii")
+    var h = List[UInt8](length=544, fill=UInt8(0))
+    mi_put_u32(h, 0, 540, False)
+    h[4] = UInt8(110)  # "n+2\0\r\n\032\n"
+    h[5] = UInt8(43)
+    h[6] = UInt8(50)
+    h[8] = UInt8(13)
+    h[9] = UInt8(10)
+    h[10] = UInt8(26)
+    h[11] = UInt8(10)
+    mi_put_u16(h, 12, NII_INT16, False)
+    mi_put_u16(h, 14, 16, False)
+    var dims: List[Int] = [2, 2, 3, 1, 1, 1, 1, 1]
+    for k in range(8):
+        mi_put_u32(h, 16 + 8 * k, dims[k], False)
+    mi_put_u32(h, 168, 544, False)
+    mi_put_u32(h, 504, 3001, False)
+    for i in range(6):
+        mi_append_u16(h, i)
+    mi_write_file(path, h)
+    var refused = False
+    try:
+        _ = mi_open_volume(path)
+    except error:
+        refused = String(error).find("CIFTI-2") >= 0
+    _require(refused, "a NIfTI-2 file with a CIFTI intent code is refused by name")
+    var gii = _base("surface.gii")
+    mi_write_file(gii, mi_text_bytes(String("<GIFTI/>")))
+    refused = False
+    try:
+        _ = mi_open_volume(gii)
+    except error:
+        refused = String(error).find("GIFTI surface") >= 0
+    _require(refused, "a GIFTI file is refused by name")
+    _drop(path)
+    _drop(gii)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

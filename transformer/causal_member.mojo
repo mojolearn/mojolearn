@@ -94,6 +94,7 @@ from transformer.safetensors_core import (
     StInfo, StFile, StTensor, StCheckpoint, st_file_open, st_file_read, st_read_info, st_checkpoint_open,
     st_checkpoint_direct, st_checkpoint_index, st_checkpoint_info, st_checkpoint_read, st_checkpoint_close,
 )
+from transformer.causal_route_core import CAUSAL_CORE_ROUTE_PLACED, CAUSAL_CORE_ROUTE_RESIDENT
 from transformer.causal_lm_core import (
     CausalCoreModel, CausalCoreState, CausalCoreStream, CausalOptions, CausalTensor, CausalNamed, CausalPlanView,
     CausalNamedArray, causal_core_state_from_named,
@@ -109,6 +110,10 @@ from transformer.hf_tokenizer_core import (
 )
 from tokenizer.encoding import string_bytes
 from core.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
+# lane old-python-core r2 F9: the construction's NumericProfileSpeedWarning (the old _numeric_profile.py:258)
+from core.numeric_profile_table import np_speed_notices
+from core.member_abi import MEMBER_BLOCK_NOTICES
+from core.member_notices import MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_WORDS
 from mamba.nn_block_member import _mint as nn_block_mint
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 
@@ -261,6 +266,9 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     # lane P1c2: a ParallelCausalLM (NEW kind 9, served as kind 0): one owner device per layer
     var layer_devices: List[Int]
     var parallel: Bool
+    # lane old-python-core r2 F9: the speed warnings this model's construction raised (core/numeric_profile_table.mojo
+    # `np_speed_notices` words), handed out once by the MEMBER_BLOCK_NOTICES export after the construction and cleared
+    var speed_notices: List[Int]
 
     def __init__(out self):
         self.live = False
@@ -290,6 +298,7 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.view_floats = List[Float64]()
         self.layer_devices = List[Int]()
         self.parallel = False
+        self.speed_notices = List[Int]()
 
 
 struct LmCausalStore(Defaultable, Movable):
@@ -847,6 +856,16 @@ def _heap_model(var m: CausalCoreModel) -> Int:
     return Int(p)
 
 
+def _speed_notices(mut slot: LmCausalSlot, profile: String) raises:
+    """lane old-python-core r2 F9: a CONSTRUCTED model's NumericProfileSpeedWarning (the old door's `_resolve`
+    bindings/numeric_profile_native_door.mojo:545-559 -> `_warn_if_slow`, once per (profile, vendor) per process):
+    decided by core/numeric_profile_table.mojo `np_speed_notices` over the model's canonical profile and this
+    library's vendor (the CPU library: none), kept on the slot until the construction's MEMBER_BLOCK_NOTICES export
+    takes it. load_state_dict on a model already made is not a construction (the door resolved the profile only in the
+    constructors). Once per construction; a model under fp32_v1 pays one compare per registered profile."""
+    slot.speed_notices = np_speed_notices(profile, _vendor_text())
+
+
 def _plan_text_of_config(config_text: String) raises -> String:
     var plan = hf_plan_for(config_text)
     return String(StringSlice(unsafe_from_utf8=Span(plan)))
@@ -1029,6 +1048,7 @@ def _new(call: _CallPtr) raises:
                                      slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text,
                                      slot.pending_mask)
             slot.config_text = plan_text
+            _speed_notices(slot, m.profile)
             slot.heap = _heap_model(m^)
         else:
             # CausalLM(plan, weights, ...): the plan's JSON kept; the model is built by load_state_dict (construct_with)
@@ -1080,6 +1100,7 @@ def _new(call: _CallPtr) raises:
                                      slot.pending_mask)
             _parallel_place(m, slot.layer_devices)
             slot.config_text = plan_text
+            _speed_notices(slot, m.profile)
             slot.heap = _heap_model(m^)
         else:
             var plan_slot = v.state_of(0, LM_CAUSAL_KIND_PLAN, String("plan"))
@@ -1556,6 +1577,7 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
     else:
         if slot[].parallel:
             _parallel_place(m, slot[].layer_devices)  # lane P1c2: ParallelCausalLM(plan, weights, layer_devices=...)
+        _speed_notices(slot[], m.profile)  # lane old-python-core r2 F9: CausalLM(plan, weights)'s construction
         slot[].heap = _heap_model(m^)
 
 
@@ -1650,9 +1672,15 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         # generate(..., resident): resident=True keeps the door's admission (:2849-2864) and returns the ids the
         # default decode returns (its docstring's promise)
         if v.given(8) and v.boolean(8, "TypeError: resident must be a bool"):
+            # lane old-python-core r2 F15: the door's order (bindings/causal_lm_public_door.mojo:2857-2864), decided
+            # from the model's route word (resolved once at its build/placement): a ParallelCausalLM (placed) first;
+            # then greedy / eos; then any route that is not the resident session program (the host column's every
+            # model, a GPU model without the resident sessions). Once per generate call.
+            if m[].route == CAUSAL_CORE_ROUTE_PLACED:
+                raise Error("generation: resident=True runs in one process; ParallelCausalLM layers decode in their workers")
             if not o.greedy or len(o.eos) > 0:
                 raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes greedy=True and no eos_token_id")
-            comptime if MEMBER_ROUTE_COLUMN_HOST:
+            if m[].route != CAUSAL_CORE_ROUTE_RESIDENT:
                 raise Error("generation: resident=True needs a GPU model whose numeric profile and norm have resident decode sessions")
         v.put(lm_causal_generate_ids(m[], ids^, b, l, maximum, o))
         return
@@ -2051,6 +2079,19 @@ def _export_plan(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
+    if block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane old-python-core r2 F9: the construction's speed warnings (`_speed_notices`) as notice triples
+        # [MEMBER_NOTICE_NUMERIC_SPEED, word, 0], handed out ONCE (core/member_state_ops.mojo
+        # `member_state_construction_notices` asks right after a construction); 0 x 3 when none, any kind
+        var n = len(slot[].speed_notices)
+        slot[].view_floats = List[Float64](capacity=n * MEMBER_NOTICE_WORDS)
+        for i in range(n):  # small-loop(a construction's speed warnings: at most one per profile)
+            slot[].view_floats.append(Float64(MEMBER_NOTICE_NUMERIC_SPEED))
+            slot[].view_floats.append(Float64(slot[].speed_notices[i]))
+            slot[].view_floats.append(0.0)
+        slot[].speed_notices = List[Int]()
+        call[].dst = MemberMatrix(Int(slot[].view_floats.unsafe_ptr()), n, MEMBER_NOTICE_WORDS, MEMBER_F64)
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= LM_BLOCK_COUNT:
             raise Error("member ABI: an LM_CAUSAL member has " + String(LM_BLOCK_COUNT) + " blocks")

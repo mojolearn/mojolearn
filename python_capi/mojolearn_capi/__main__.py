@@ -6,7 +6,9 @@
 (--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,
 --report, --recipe RECIPE) runs that check; env, check-fixture, install-reference, identity, verify-model,
 verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and
-conformance export / validate / diff run theirs. The core runs and judges; this prints its lines."""
+conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.
+`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]
+[--chained]` starts the core's Coordinator for the workers and prints the agreement."""
 
 import argparse
 import json
@@ -44,12 +46,59 @@ def _parse(prog, path, argv):
     return first, given
 
 
+#: `cross-vendor coordinator`: each option and the Coordinator keyword it fills
+CV_OPTIONS = {'--host': 'host', '--port': 'port', '--workers': 'workers', '--shards': 'logical_shards',
+              '--steps': 'steps', '--log': 'log_path'}
+CV_USAGE = ('usage: python -m mojolearn_capi cross-vendor coordinator --workers N --shards K --steps N'
+            ' [--host HOST] [--port PORT] [--log PATH] [--chained]')
+
+
+def _cross_vendor(argv):
+    """`cross-vendor coordinator`: start the core's Coordinator for the workers and drive every step, then print
+    the agreement. The core admits every value and runs the steps; this reads the options."""
+    if not argv:
+        raise ValueError(CV_USAGE)
+    if argv[0] in ('--help', '-h'):
+        print(CV_USAGE)
+        return 0
+    if argv[0] != 'coordinator':
+        raise ValueError(CV_USAGE)
+    given = {'host': '0.0.0.0', 'port': 7777, 'chained': False}
+    at = 1
+    while at < len(argv):
+        option = argv[at]
+        at += 1
+        if option in ('--help', '-h'):
+            print(CV_USAGE)
+            return 0
+        if option == '--chained':
+            given['chained'] = True
+            continue
+        if at == len(argv):
+            raise ValueError('missing value for ' + option)
+        value = argv[at]
+        at += 1
+        if option not in CV_OPTIONS:
+            raise ValueError('unknown coordinator option ' + option)
+        name = CV_OPTIONS[option]
+        given[name] = value if name in ('host', 'log_path') else int(value)
+    if 'workers' not in given or 'logical_shards' not in given or 'steps' not in given:
+        raise ValueError('coordinator requires --workers, --shards and --steps')
+    from ._generated_estimators import Coordinator
+    rows = Coordinator(**given).run()
+    print('AGREED on %d steps across %d workers' % (len(rows.step), given['workers']))
+    return 0
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     prog = 'python -m mojolearn'
     if not argv:
-        print('usage: %s verify | ' % prog + ' | '.join(COMMANDS), file=sys.stderr)
+        print('usage: %s verify | ' % prog + ' | '.join(COMMANDS) + ' | cross-vendor coordinator',
+              file=sys.stderr)
         return 2
+    if argv[0] == 'cross-vendor':
+        return _cross_vendor(argv[1:])
     command = ' '.join(argv[:2]) if argv[0] == 'conformance' else argv[0]
     rest = argv[2:] if argv[0] == 'conformance' else argv[1:]
     if command == 'verify':

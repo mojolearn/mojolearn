@@ -51,6 +51,7 @@ from core.member_families import (
     MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_DART, MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN,
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_SPECTRAL,
+    MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY,
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD, MEMBER_FAMILY_PREP,
     MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_COPULA, MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_ENSEMBLE,
@@ -65,6 +66,7 @@ from core.classify_xprep_admit import xprep_classify_admit_x, xprep_classify_hos
 from core.trees_member_admit import trees_member_admit, trees_member_admit_targets, trees_member_admit_weights
 from core.decomp_families_host_admit import (
     pls_host_admit, decomposition_host_admit, xdecomp_host_admit, tsne_host_after_fit_xy, cholesky_host_admit,
+    manifold_ignored_y,
     decomp_families_host_shape, XDECOMP_HOST_KIND_DL, XDECOMP_HOST_KIND_ENVELOPE, XDECOMP_HOST_KIND_ALS,
 )
 from core.prep_admit import prep_host_admit_x, prep_host_admit_data
@@ -74,11 +76,13 @@ from core.member_host_shape_fam2g import fam2g_host_shape_serves, fam2g_host_sha
 from hdbscan.hdbscan_admit import hdbscan_fit_rows, hdbscan_fit_finite, hdbscan_fit_y
 from spectral.spectral_admit import spectral_check_matrix_square
 from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
-from neighbors.neighbors_knn_run import knn_check_y_rows
+from neighbors.neighbors_knn_run import knn_check_y_rows, knn_labels_finite
+from core.member_abi import MEMBER_IGNORES_Y
 from sequence.xseq_neural_run import xseq_run_as_f32_check
 
 #: core/schema/xneighbors.json OneClassSVM's kind (the precomputed kernel and the weights rows of spec C30)
 comptime XNEIGHBORS_HOST_KIND_OCSVM = 2
+comptime XNEIGHBORS_HOST_KIND_PCS = 4  # PolynomialCountSketch (core/schema/xneighbors.json kind 4)
 from core.forest_member_run import FM_HEAD
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from core.admitted_refusals import admitted_entry_nonfinite
@@ -195,8 +199,15 @@ def member_host_x_deferred_kernel_svm(plan: MemberPlan, operation: Int, precompu
 def member_host_x_flags(family: Int, deferred: Bool) -> Int:
     """The call flags that hand X's finite test to the member (`member_host_x_deferred`): MEMBER_X_UNTESTED for the
     linear member, which runs the door's rule under it; nothing for the forest, whose fit and resident walk test X
-    themselves."""
+    themselves.
+    The stored-rows clusterers (Density: DBSCAN and KernelDensity; Hierarchy; Spectral) take MEMBER_X_UNTESTED on
+    every C call, deferred or not: their old public doors made the finite test after the state, width and row
+    refusals (origin/main bindings/cluster_native_door.mojo `_reference_queries`, dbscan_door_run.mojo `dbscan_check_x`
+    at fit, the KDE pack's query scan), so the member makes it there, in those words (core/reference_query_admit.mojo;
+    lane old-python-core r2 F11). An internal caller that admitted X sends no flag and pays nothing."""
     if deferred and family == MEMBER_FAMILY_LINEAR:
+        return MEMBER_X_UNTESTED
+    if family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_SPECTRAL:
         return MEMBER_X_UNTESTED
     return 0
 
@@ -401,9 +412,14 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
     if family == MEMBER_FAMILY_XDECOMP:
         if not _xdecomp_kit(kind):
             xdecomp_host_admit(kind, operation, x, est)
+        # Isomap / LLE / MDS / ClassicalMDS: the ignored y's checks right after X (old-python-core r2 F14)
+        manifold_ignored_y(kind, family, operation, x.rows, y, est)
         return
-    # Tsne (42): no value-part check here: its sample floor is made after the FIT_XY stage
-    # (`member_host_admit_after_xy`, afam1-e2 A12)
+    # Tsne (42): the ignored y's checks right after X (old-python-core r2 F14, the old pack's order); its sample floor
+    # is made after the FIT_XY stage (`member_host_admit_after_xy`, afam1-e2 A12)
+    if family == MEMBER_FAMILY_TSNE:
+        manifold_ignored_y(kind, family, operation, x.rows, y, est)
+        return
     if family == MEMBER_FAMILY_HDBSCAN:
         # the fit's non-finite X refusal where the Python door makes it: first, before the FIT_XY / FIT_DATA stages
         # and the row floor, and its y's (audit-p3-m-hdb SHARED NEED A: the lane's body, hdbscan/hdbscan_admit.mojo, in
@@ -432,6 +448,20 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
     if family == MEMBER_FAMILY_NEIGHBORS:
         if operation == MEMBER_OP_FIT and y.given():
             knn_check_y_rows(y.rows, x.rows)
+            # a regressor's y, finite (old bindings/radius_public_lifecycle_pyapi_door.mojo:101 / :270,
+            # RadiusNeighborsRegressor; KNeighborsRegressor shares the branch): one parallel host scan per fit. A
+            # classifier's labels are refused by core/member_labels.mojo; a kind that ignores y is not tested
+            if ((kind_mask & (MEMBER_CAN_CLASSIFIER | MEMBER_IGNORES_Y)) == 0 and y.dense_host(MEMBER_F32)
+                    and not knn_labels_finite(y.data, y.rows * y.cols, False)):
+                raise Error(_value_error_finite(est, "y"))
+        return
+    if family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_PCS:
+        # PolynomialCountSketch's X, finite at fit, fit_transform and transform (old
+        # bindings/pcs_public_lifecycle_pyapi_unpack.mojo:94-126, every dtype: NaN / inf survive the adapter's float32
+        # cast): one parallel host scan per call; every other XNEIGHBORS kind pays one compare
+        if ((operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM) and x.dense_host(MEMBER_F32)
+                and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols)):
+            raise Error(_value_error_finite(est, "X"))
         return
 
 

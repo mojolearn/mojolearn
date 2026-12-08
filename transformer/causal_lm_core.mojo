@@ -932,6 +932,13 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
         config = _transformer_config(p, 1 if np_block_parts(model_mask) != 0 else 2)
         if profile_mask >= 0:
             config[27] = Float64(profile_mask + 1)
+            # The old door's refusal (bindings/causal_lm_construct_door.mojo:734-735): a per-part dict that names
+            # gate_proj on a model whose MLP has no gate (config[16], the mlp code: 1 gelu, 2 gelu_tanh). `profile` is
+            # the dict's canonical text (core/numeric_profile_spec.mojo), whose keys are the door's resolved dict's.
+            # Once per build, only for a dict profile.
+            if (config[16] == 1.0 or config[16] == 2.0) and "'gate_proj'" in profile:
+                raise Error("ValueError: CausalLM: numeric_profile part gate_proj was named but this model's MLP has "
+                            + "no gate")
     var lo = 0.0
     var hi = 0.0
     if m.kind == NNB_MAMBA2:
