@@ -259,7 +259,7 @@
         {"name": "standard_errors_", "block": "FAMILY+2", "shape": "[c,p]", "dtype": "F64", "doc": "Their standard errors."},
         {"name": "n_samples_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Covariates."},
-        {"name": "fitters_", "state": true, "block": "FAMILY+40", "list": {"count_at": 2, "step": 19}, "state_family": "SURVIVAL", "state_fitted": 18, "note": "audit-p3-n-surv SN-STATE: one fitted CoxPHFitter state per cause, in causes_ order (survx/survx_member.mojo `_cs_keep_models`: cause c's block FAMILY + SURVX_CS_CAUSE_BASE (40) + c * SURVX_CS_CAUSE_STEP (19): its NEW words, then its scalars and its SURV_COX_OWN_BLOCKS (17) blocks, the 18 fitted blocks; the count is SCALARS[SURVX_CS_S_K = 2])", "shape": "scalar", "dtype": "I64", "doc": "Cause -> its fitted Cox model."}
+        {"name": "fitters_", "container": "dict", "keys_from": "causes_", "item_types": ["int"], "state": true, "block": "FAMILY+40", "list": {"count_at": 2, "step": 19}, "state_family": "SURVIVAL", "state_fitted": 18, "note": "audit-p3-n-surv SN-STATE: one fitted CoxPHFitter state per cause, in causes_ order (survx/survx_member.mojo `_cs_keep_models`: cause c's block FAMILY + SURVX_CS_CAUSE_BASE (40) + c * SURVX_CS_CAUSE_STEP (19): its NEW words, then its scalars and its SURV_COX_OWN_BLOCKS (17) blocks, the 18 fitted blocks; the count is SCALARS[SURVX_CS_S_K = 2])", "shape": "scalar", "dtype": "I64", "doc": "Cause -> its fitted Cox model."}
       ]
     },
     {
