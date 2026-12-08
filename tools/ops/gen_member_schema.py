@@ -3468,7 +3468,9 @@ CONSTANT_FILE_KEYS = {"source", "constants"}
 CONSTANT_KEYS = {"module", "name", "python", "doc", "value", "form", "omitted", "note", "rows"}
 #: "value" (the default): the JSON value as Python has it (a tuple a list); "pairs": a dict whose keys JSON cannot
 #: hold (None), as a list of [key, value]
-CONSTANT_FORMS = ("value", "pairs")
+CONSTANT_FORMS = ("value", "pairs",
+                  # lane wiring-core (parity-main G03 W9): a list value Python holds as a tuple (nested lists tuples too)
+                  "tuple")
 #: "rows" (lane P3-W1-AUDIT): a dict constant BUILT FROM a table another schema file already holds (the HF families of
 #: core/schema/imports/hf_architectures.json, which tools/ops/gen_import_formats.py also writes into
 #: bindings/mojolearn/_import_formats.py FAMILY_ROWS): {"file": <path under core/schema>, "list": <its list key>,
@@ -3556,6 +3558,9 @@ def check_constant(c, w):
     elif c.get("form") == "pairs" and not (isinstance(c.get("value"), list)
                                            and all(isinstance(x, list) and len(x) == 2 for x in c["value"])):
         problem(w, "a \"pairs\" value is a list of [key, value]")
+        ok = False
+    elif c.get("form") == "tuple" and not isinstance(c.get("value"), (list, dict)):
+        problem(w, "a \"tuple\" value is a list (or a dict whose list values are tuples)")
         ok = False
     for key in ("omitted", "note"):
         if key in c and not isinstance(c[key], str):

@@ -1030,8 +1030,9 @@ def function_plan(f):
         "signature_params": [p.get("name", "") for p in f.get("params") or []
                              if p.get("name", "") in {s["name"] for s in signature if not s["array"]}],
         # (lane wiring-core: a scalar I64 flag's "bool" is not a U8 text: `bool_outputs`)
-        "text_outputs": [(o.get("name", ""), o["text"]) for o in f.get("outputs") or []
-                         if o.get("text") and o.get("kind") != "scalar"],
+        # (lane wiring-core: "json_tuple" is Python's tuple of a JSON array: "json" for every other language)
+        "text_outputs": [(o.get("name", ""), "json" if o["text"] == "json_tuple" else o["text"])
+                         for o in f.get("outputs") or [] if o.get("text") and o.get("kind") != "scalar"],
         # lane wiring-core (parity-main G14 W3): the scalar I64 outputs answered as the language's bool
         "bool_outputs": [o.get("name", "") for o in f.get("outputs") or []
                          if o.get("text") == "bool" and o.get("kind") == "scalar"],

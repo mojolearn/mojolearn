@@ -196,7 +196,10 @@ OUTPUT_CODES = {"U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11, "C
 #: an output's "text" (lane P3-F9 SN 5): how an adapter decodes its U8 bytes ("json": a JSON document; lane wire-gen,
 #: lm1 G2 / lack-b W4: "utf8" a text already valid UTF-8, "bool" Python's bool (a scalar) or bool array (a dtype view
 #: of the bytes, no arithmetic), "uint8" the U8 array as Python returns it)
-OUTPUT_TEXTS = ("json", "utf8", "bool", "uint8")
+OUTPUT_TEXTS = ("json", "utf8", "bool", "uint8",
+                # lane wiring-core (parity-main G03 W7): a JSON array Python returns as a tuple (numeric_profiles); every
+                # other language reads it as "json" (plan.text_outputs)
+                "json_tuple")
 #: core/function_call.mojo FUNCTION_RANK_MAX (ABI 9's array words: a rank 0-8 and a shape; lane RECONCILE)
 RANK_MAX = 8
 #: core/function_call.mojo FUNCTION_RANK_1_OR_2 ("[n] or [n,k]"): outside 0 .. RANK_MAX (it was 3, now a real rank)

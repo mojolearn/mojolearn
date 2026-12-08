@@ -984,6 +984,13 @@ def python_functions(plans, estimator_names):
     return out, left
 
 
+def _deep_tuple(v):
+    """A JSON list value with every nested list a tuple (lane wiring-core, constant form "tuple")."""
+    if isinstance(v, dict):
+        return {k: _deep_tuple(x) for k, x in v.items()}  # (a dict's list values: DTYPES, PATTERNS)
+    return tuple(_deep_tuple(x) for x in v) if isinstance(v, list) else v
+
+
 def python_constants(plans, functions, estimator_names):
     out, left = [], []
     taken = {(f["module"], f["name"]) for f in functions}
@@ -997,7 +1004,12 @@ def python_constants(plans, functions, estimator_names):
             if (c["module"], c["name"]) in taken:
                 raise Refused("the name %s is taken in its module" % c["name"])
             if c.get("form") == "pairs":
-                text = "(%s,)" % ", ".join(py_value(tuple(pair)) for pair in c["value"])
+                # lane wiring-core (parity-main G03 W10): "pairs" is a dict whose keys JSON cannot hold (its documented
+                # meaning, gen_member_schema.py CONSTANT_FORMS); it was rendered as a tuple of pairs
+                text = "{%s}" % ", ".join("%s: %s" % (py_value(k), py_value(v)) for k, v in c["value"])
+            elif c.get("form") == "tuple":
+                # lane wiring-core (parity-main G03 W9): a list value as Python's tuple, nested lists tuples too
+                text = py_value(_deep_tuple(c["value"]))
             else:
                 text = py_value(c["value"])
         except Refused as why:
@@ -2475,7 +2487,7 @@ def function_lines(f, def_name=None):
     # lane AUDIT-A3-PYTHON: an output whose U8 bytes are a JSON document (the manifest's output "text": "json", lane
     # P3-F9 SN 5: numeric_mode, vendor, runtime_report, ...) is returned as the Python value it encodes, as the old
     # package's function returns it ('identical', a dict), never as an array of byte values
-    json_outputs = tuple(o["name"] for o in f["outputs"] if o.get("text") == "json")
+    json_outputs = tuple(o["name"] for o in f["outputs"] if o.get("text") in ("json", "json_tuple"))
     # ABI 11 (lane W2-GEN): each array's dtypes (passed as they are: U8, U32, I8, C64, C128, BF16 where named), the
     # ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs
     dtypes = {a["name"]: tuple(a["dtypes"]) for a in f["arrays"] if a.get("dtypes")}
@@ -2537,7 +2549,8 @@ def function_lines(f, def_name=None):
     if f.get("python_result") in ("dict", "namespace"):
         # lane parity-wiring: the RESULT as Python's dict / SimpleNamespace of its fields
         extra.append("python_result=%r" % f["python_result"])
-    forms = {o["name"]: {k: o[k] for k in FUNCTION_OUTPUT_FORMS if k in o and (k != "text" or o.get("kind") == "scalar")}
+    forms = {o["name"]: {k: o[k] for k in FUNCTION_OUTPUT_FORMS
+                         if k in o and (k != "text" or o.get("kind") == "scalar" or o[k] == "json_tuple")}
              for o in f["outputs"]}
     forms = {k: v for k, v in forms.items() if v}
     if forms:

@@ -5255,6 +5255,9 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = mine
                 else:
                     outputs[k] = _wrap_state(form["handle_family"], h, None, fitted=False)
+            elif form.get("text") == "json_tuple":
+                # (parity-main G03 W7: numeric_profiles' JSON array as Python's tuple)
+                outputs[k] = tuple(outputs[k]) if isinstance(outputs[k], list) else outputs[k]
             elif form.get("text") == "bool" and f.out_kinds[k] == OUTPUT_KIND_SCALAR:
                 # (a scalar I64 flag, has_fused / is_packed: parity-main G14 W3; a U8 output's "bool" is `texts`')
                 outputs[k] = bool(outputs[k].reshape(-1)[0] if hasattr(outputs[k], "reshape") else outputs[k])
