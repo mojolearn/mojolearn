@@ -93,12 +93,16 @@ def main():
         from mojolearn_capi import import_model
 
         def run_torch_of(program):
-            # GAP: mojolearn_capi's ImportedProgram serves run() but no run_torch; the old package's is not used.
+            # The shipped adapter's ImportedProgram.run takes host PyTorch tensors as they are (their detached view, no
+            # copy: python_capi/mojolearn_capi/adapters/torch.py); a device tensor is refused in words by the runtime
+            # (the C library takes no caller device pointer yet: lane old-python-core's RESULT). run_torch, when a
+            # later adapter serves it, is preferred. run takes the inputs by name (a dict); the names are the
+            # program's `inputs` records ([name, shape, dtype]), read once here, outside every call.
             fn = getattr(program, "run_torch", None)
-            if fn is None:
-                raise NotImplementedError("GAP: mojolearn_capi ImportedProgram serves no run_torch; the old "
-                                          "package's is not used")
-            return fn
+            if fn is not None:
+                return fn
+            names = [record[0] for record in program.inputs]
+            return lambda *xs: program.run(dict(zip(names, xs)))
 
         def words(t):
             # Test oracle/inspection only: the raw 32-bit words of a result.

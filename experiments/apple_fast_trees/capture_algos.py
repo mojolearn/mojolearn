@@ -46,7 +46,7 @@ def captured_result(args, report: dict, artifacts: dict) -> dict:
     metadata, receipt = captures[0], receipts[0]
     if metadata.get("schema") != "aft-algos-capture-v1":
         raise ValueError("worker capture schema is missing")
-    if metadata.get("mode") != "fast" or metadata.get("vendor") != "apple":
+    if metadata.get("mode") != "fast" or metadata.get("vendor") != "metal":   # the adapter's column words
         raise ValueError("actual worker mode/vendor does not match Apple FAST")
     if not metadata.get("whole_operation_requested"):
         raise ValueError("constructor/model preparation was not inside the operation boundary")
@@ -82,7 +82,9 @@ def captured_result(args, report: dict, artifacts: dict) -> dict:
     output = report.get("saved_outputs", {}).get("ours-fast")
     if not output or not Path(output).is_file():
         raise ValueError("actual scored output artifact is missing")
-    if not metadata.get("loaded_bindings"):
+    # the core library the worker loaded (tools/bench_board_algos.py _aft_capture_worker; was the old package's
+    # loaded bindings, lane old-python-tools 2026-12-08)
+    if not (metadata.get("loaded_library") or {}).get("library"):
         raise ValueError("actual worker native-library provenance is missing")
     inference = report.get("infer", {}).get("arms", {}).get("ours-fast")
     if args.lane != "tree-shap" and (
@@ -127,9 +129,10 @@ def main() -> None:
     if (os.environ.get("MOJOLEARN_AFT_CAPTURE") != "1"
             or os.environ.get("MOJOLEARN_BENCH_INSTALLED") != "1"):
         raise ValueError("use the isolated Apple FAST tree pipeline worker")
-    if (os.environ.get("MOJOLEARN_NUMERIC_MODE") != "fast"
-            or os.environ.get("MOJOLEARN_VENDOR") != "apple"):
-        raise ValueError("expanded tree capture requires explicit Apple FAST")
+    # Apple FAST is the C library's Metal fast column (lane old-python-tools, 2026-12-08: was MOJOLEARN_NUMERIC_MODE=fast
+    # with MOJOLEARN_VENDOR=apple, the old package's selectors)
+    if os.environ.get("MOJOLEARN_LIB_NAME") != "mojolearn_core_metal_fast":
+        raise ValueError("expanded tree capture requires explicit Apple FAST (MOJOLEARN_LIB_NAME=mojolearn_core_metal_fast)")
     for key in ("MOJOLEARN_ALGOS_SMOKE_ROWS", "MOJOLEARN_BENCH_DATA_ROWS"):
         if os.environ.get(key):
             raise ValueError("full tree capture refuses " + key)

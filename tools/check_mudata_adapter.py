@@ -55,12 +55,17 @@ def _same(a, b):
 
 
 def _front_end(name):
-    """The data-format front-end `name` of the shipped adapter, or a refusal.
-
-    GAP: mojolearn_capi (the adapter over the C library) serves no `adapters.<name>` front-end yet; the old package's
-    front-end is never imported in its place (AGENTS.md "The old Python-only code is not used").
-    """
-    raise ImportError(f"GAP: mojolearn_capi serves no adapters.{name} front-end; the old package's is not used")
+    """The data-format front-end `name` of the shipped adapter: `mojolearn_capi.adapters.<name>` (lane old-python-core
+    moved the front-ends there; the old package's is never imported)."""
+    import importlib
+    import mojolearn_capi
+    try:
+        return importlib.import_module("mojolearn_capi.adapters." + name)
+    except ImportError:
+        module = getattr(getattr(mojolearn_capi, "adapters", None), name, None)
+        if module is None:
+            raise
+        return module
 
 
 def run_checks():

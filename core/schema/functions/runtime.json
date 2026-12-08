@@ -192,6 +192,16 @@
       "params": [],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the verdict: an object with verdict, match, outputs, elements, first, gpu and cpu."}],
       "note": "Lane GENFIX3 (W2-CORE decision (s)): ONE body for every adapter, core/runtime_fn_entry.mojo runtime_check_verdict over the two ARRAY LIST tables (bindings/mojolearn/_check_both.py compare / describe_output). Python's compare(gpu, cpu, gpu_arrays, cpu_arrays) takes the side records and their arrays; the C form takes the arrays (the digests are computed here). The driver (two libraries, the same call on each) is the adapter template's."
+    },
+    {
+      "name": "mode_policy_mask", "python": "mojolearn.mode_policy_mask",
+      "doc": "The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.",
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 17, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [], "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the mask (a JSON integer)."}],
+      "note": "Lane old-python-tools G1 (2026-12-08): the old binding's export mojolearn_mode_policy_mask (bindings/_mojolearn.mojo mojolearn_mode_policy_mask_binding), served by the core: checks/mode_policy.mojo MODE_POLICY_MASK of this library's build (a comptime value). Read by tools/mode_policy_bounds.py wheel_policy_mask for a fast column."
     }
   ]
 }

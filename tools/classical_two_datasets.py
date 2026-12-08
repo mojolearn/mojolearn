@@ -1084,6 +1084,14 @@ def _ours_module():
     if _OURS is None:
         os.environ.setdefault("MOJOLEARN_NUMERIC_MODE", "identical")
         os.environ.setdefault("MOJOLEARN_LIB_NAME", ours_library_name(_expected_ours_mode()))
+        # the adapter is found from this checkout when it is not installed (a tool never needs an installed wheel)
+        try:
+            import importlib.util
+            installed = importlib.util.find_spec("mojolearn_capi") is not None
+        except (ImportError, ValueError):
+            installed = False
+        if not installed and os.path.join(REPO, "python_capi") not in sys.path:
+            sys.path.insert(0, os.path.join(REPO, "python_capi"))
         import mojolearn_capi
         _OURS = mojolearn_capi
     return _OURS

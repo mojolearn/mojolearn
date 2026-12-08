@@ -1691,6 +1691,35 @@ for _vec in (False, True):
           peer="torch-harmonics RealSHT / RealVectorSHT")
 
 
+# old-python-tools G7 (2026-12-08): the inverse transforms on the same grids, timed on the band-limited
+# coefficients; the transform objects (Legendre tables) are built once per process before every clock, and the out
+# pass (after the clock) takes the first fields back through our forward transform for the round-trip quality.
+def _isht_prep(vector):
+    def prep(ml, np, X, p):
+        kw = {k: p[k] for k in ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase")}
+        return {"isht": (ml.fft.InverseRealVectorSHT if vector else ml.fft.InverseRealSHT)(device="gpu", **kw),
+                "sht": (ml.fft.RealVectorSHT if vector else ml.fft.RealSHT)(device="gpu", **kw)}
+    return prep
+
+
+def _o_isht(np, r, X, P, p):
+    x = np.ascontiguousarray(np.asarray(r, dtype=np.float32)[:8])
+    return {"out": x, "rt": np.asarray(P["sht"](x))}
+
+
+for _vec in (False, True):
+    _lane("inverse-real-vector-sht" if _vec else "inverse-real-sht", "fft",
+          "fft.InverseRealVectorSHT" if _vec else "fft.InverseRealSHT", gen_vsht if _vec else gen_sht,
+          lambda fn, X, P, p: P["isht"](X["coeffs0"]),
+          lambda np, X, o, p: rel_err(np, o["rt"], X["coeffs0"][:o["rt"].shape[0]].astype(np.complex128))
+          if "rt" in o else finite_summary(np, o),
+          ("InverseRealVectorSHT(128 x 256, legendre-gauss)(16 band-limited vector coefficient sets)" if _vec else
+           "InverseRealSHT(256 x 512, legendre-gauss)(64 band-limited coefficient sets)"),
+          "round trip: max error of our forward transform of the fields (untimed) vs the band-limited coefficients",
+          _FFT, params=dict(_sht_params(False, _vec)), prep=_isht_prep(_vec), stage_prep=True, out=_o_isht,
+          peer="torch-harmonics InverseRealSHT / InverseRealVectorSHT")
+
+
 # ---- image -------------------------------------------------------------------------------------------------------------
 def _q_mean(key):
     def q(np, X, o, p):
@@ -1928,18 +1957,20 @@ READ_SMOKE = 32                                                   # the conv3d l
 
 
 def _api(path, need=None):
-    """The public object at dotted `path` from the installed `mojolearn`, else from `mojolearn_capi` (the Python
-    adapter over the C library); `need` = (method, keyword) keeps only a package whose method takes that keyword.
+    """The public object at dotted `path` of the shipped adapter over the C library (`mojolearn_capi`, imported once
+    per worker by classical_two_datasets._ours_module; lane old-python-tools 2026-12-08: the old `mojolearn` package
+    is never tried); `need` = (method, keyword) keeps it only when its method takes that keyword.
     Raises SystemExit('SKIPPED: ...') naming what is missing (the worker records a skip, never a time)."""
     import importlib
     import inspect
     tried = []
-    for pkg in ("mojolearn", "mojolearn_capi"):
+    for pkg in ("mojolearn_capi",):
         try:
-            obj = importlib.import_module(pkg)
-        except ImportError:
-            tried.append("%s not installed" % pkg)
+            obj = _ml()
+        except ImportError as exc:
+            tried.append("%s not importable (%s)" % (pkg, exc))
             continue
+        pkg = obj.__name__
         parts = path.split(".")
         for i, part in enumerate(parts):
             nxt = getattr(obj, part, None)
@@ -2149,16 +2180,21 @@ def gen_loop(np, D, small):
 
 
 # ---- files the reader lanes read (written by this harness, before every clock; test tooling, not the product) ----
-def write_nifti1(path, vol):
-    """A single-file NIfTI-1 (.nii) of the float32 volume `vol` (x, y, z), 1 mm isotropic, sform = identity, no
-    scaling (the 348-byte header, a 4-byte empty extension, then the voxels with x fastest)."""
+#: NIfTI-1 datatype code and bitpix of the voxel types write_nifti1 writes (float32 volumes, uint8 label maps)
+_NIFTI_TYPES = {"<f4": (16, 32), "|u1": (2, 8)}
+
+
+def write_nifti1(path, vol, dtype="<f4"):
+    """A single-file NIfTI-1 (.nii) of the volume `vol` (x, y, z) stored as `dtype` (float32, or uint8 for a label
+    map), 1 mm isotropic, sform = identity, no scaling (the 348-byte header, a 4-byte empty extension, then the
+    voxels with x fastest)."""
     import struct
-    vol = vol.astype("<f4")
+    vol = vol.astype(dtype)
     hdr = bytearray(348)
     struct.pack_into("<i", hdr, 0, 348)
     hdr[38:39] = b"r"
     struct.pack_into("<8h", hdr, 40, 3, vol.shape[0], vol.shape[1], vol.shape[2], 1, 1, 1, 1)
-    struct.pack_into("<hh", hdr, 70, 16, 32)                       # datatype FLOAT32, bitpix
+    struct.pack_into("<hh", hdr, 70, *_NIFTI_TYPES[vol.dtype.str])  # datatype (FLOAT32 or UINT8), bitpix
     struct.pack_into("<8f", hdr, 76, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0)
     struct.pack_into("<fff", hdr, 108, 352.0, 1.0, 0.0)            # vox_offset, scl_slope, scl_inter
     hdr[123] = 2                                                   # xyzt_units: mm
@@ -2211,6 +2247,17 @@ def _tmpfile(suffix):
 def gen_volume(np, D, small):
     s = READ_SMOKE if small else READ_SIDE
     return {"vol": smooth_field(np, (s, s, s)).astype(np.float32)}
+
+
+READ_CLASSES = 4                                                  # the label maps' classes (the Dice lanes' 4)
+
+
+def gen_labelvol(np, D, small):
+    """An image volume and its label map (READ_CLASSES classes from the same smooth field), the read_mask and
+    read_pairs lanes' files (old-python-tools G7, 2026-12-08)."""
+    s = READ_SMOKE if small else READ_SIDE
+    f = smooth_field(np, (s, s, s))
+    return {"vol": f.astype(np.float32), "lab": ((np.abs(f) * 3.0).astype(np.int64) % READ_CLASSES).astype(np.uint8)}
 
 
 def gen_h5ad(np, D, small):
@@ -2554,7 +2601,10 @@ def _ph_prep(ml, np, X, p):
     m.fit(table, start_col=q, stop_col=q + 1, event_col=q + 2)
     return {"X": Xc, "start": np.zeros(n), "stop": X["train_time"], "event": X["train_event"].astype(np.float64),
             "fit": [np.asarray(getattr(m, k), np.float64) for k in
-                    ("params_", "variance_matrix_", "norm_mean_", "norm_std_", "standard_errors_")]}
+                    ("params_", "variance_matrix_", "norm_mean_", "norm_std_", "standard_errors_")],
+            # the fit's baseline (survival-survival-along-path reads it; G7 2026-12-08)
+            "base_t": np.asarray(m.baseline_timeline_, np.float64),
+            "base_H": np.asarray(m.baseline_cumulative_hazard_, np.float64)}
 
 
 _lane("survival-ph-test", "survival", ("survival.proportional_hazard_test",), gen_survival,
@@ -2565,6 +2615,38 @@ _lane("survival-ph-test", "survival", ("survival.proportional_hazard_test",), ge
       peer="lifelines proportional_hazard_test",
       notes=["the Cox fit is our own preparation, staged once per process; the clock holds the test",
              "survival.* runs where its entry runs (devices cpu, gpu); the call takes no device keyword"])
+
+
+# old-python-tools G7 (2026-12-08): the other diagnostics of the same fitted time-varying Cox model: the Schoenfeld
+# residuals of its rows, and the survival of the held-out subjects along covariate paths (each test subject one path
+# of two (start, stop] rows, its covariates shifted by 0.5 at the median follow-up) under the fit's baseline.
+def _ph_path_prep(ml, np, X, p):
+    out = _ph_prep(ml, np, X, p)
+    Xt = X["test_X"].astype(np.float64)
+    n = Xt.shape[0]
+    cut = float(np.median(X["train_time"]))
+    out.update(path_id=np.repeat(np.arange(n, dtype=np.float64), 2), path_start=np.tile([0.0, cut], n),
+               path_stop=np.tile([cut, 10.0 * cut], n),
+               path_X=np.repeat(Xt, 2, axis=0) + np.tile([[0.0], [0.5]], (n, 1)))
+    return out
+
+
+_lane("survival-schoenfeld-residuals", "survival", ("survival.schoenfeld_residuals",), gen_survival,
+      lambda fn, X, P, p: fn(P["X"], P["start"], P["stop"], P["event"], *P["fit"][:4], **p), _finite,
+      "survival.schoenfeld_residuals(200,000 subjects x 20 covariates of a fitted time-varying Cox model, efron)",
+      "finite fraction of the residuals", "_mojolearn", params=dict(ties="efron"), prep=_ph_prep, stage_prep=True,
+      peer="lifelines compute_residuals(kind='scaled_schoenfeld') / R residuals(type='schoenfeld')",
+      notes=["the Cox fit is our own preparation, staged once per process; the clock holds the residuals",
+             "survival.* runs where its entry runs (devices cpu, gpu); the call takes no device keyword"])
+_lane("survival-survival-along-path", "survival", ("survival.survival_along_path",), gen_survival,
+      lambda fn, X, P, p: fn(P["path_id"], P["path_start"], P["path_stop"], P["path_X"], P["fit"][2], P["fit"][0],
+                             P["base_t"], P["base_H"], X["times"], **p), _finite,
+      "survival.survival_along_path(200,000 paths of 2 rows, 20 times, a fitted time-varying Cox model's baseline)",
+      "finite fraction of the cumulative hazards and survival", "_mojolearn", prep=_ph_path_prep, stage_prep=True,
+      peer="R survfit(coxph, newdata, id = ...)",
+      notes=["the Cox fit and the paths are our own preparation, staged once per process; the clock holds the "
+             "path survival", "survival.* runs where its entry runs (devices cpu, gpu); the call takes no device "
+             "keyword"])
 
 
 def _seq_wide(fn, p, autocast=None):
@@ -2621,6 +2703,65 @@ _lane("reader-read-h5ad", "prep", ("adapters.h5ad.read_h5ad",), gen_h5ad,
       "relative error of the sum and sum of squares of X vs the written matrix", "_mojolearn",
       params=dict(keys=["X"]), prep=_read_prep(write_h5ad, "X", ".h5ad"), stage_prep=True,
       peer="anndata.read_h5ad", notes=["the file is written by this harness before the clock (anndata or h5py)"])
+
+
+# old-python-tools G7 (2026-12-08): the label-map readers of adapters.medimage (read_mask, read_pairs), on the same
+# 256^3 volume as reader-read-image, the labels written as a uint8 NIfTI-1 file. The out pass (after the clock)
+# reduces the slices to per-class voxel counts and the image's sums, which the quality checks exactly.
+def _label_arrays(np, r, X):
+    """The arrays of a reader's result: (the label map or image of the volume's size, the one-hot masks)."""
+    n = X["lab"].size
+    vals = [v for _k, v in sorted(flat(np, r).items())]
+    return (next((v for v in vals if v.size == n), None),
+            next((v for v in vals if v.size == READ_CLASSES * n and v.ndim == 4), None))
+
+
+def _o_read_mask(np, r, X, P, p):
+    lab, _ = _label_arrays(np, r, X)
+    return {} if lab is None else {"counts": np.bincount(lab.reshape(-1).astype(np.int64), minlength=READ_CLASSES)}
+
+
+def _o_read_pairs(np, r, X, P, p):
+    img, masks = _label_arrays(np, r, X)
+    out = {}
+    if img is not None:
+        g = img.astype(np.float64)
+        out["x_sums"] = np.array([g.sum(), (g ** 2).sum()])
+    if masks is not None:
+        out["mask_counts"] = masks.reshape(masks.shape[0], masks.shape[1], -1).sum(axis=(0, 2)).astype(np.float64)
+    return out
+
+
+def _q_read_labels(np, X, o, p):
+    counts = np.bincount(X["lab"].reshape(-1).astype(np.int64), minlength=READ_CLASSES).astype(np.float64)
+    q = {}
+    for key in ("counts", "mask_counts"):
+        if key in o:
+            q["label_count_mismatch"] = float(np.abs(o[key].astype(np.float64) - counts).sum())
+    if "x_sums" in o:
+        ref = X["vol"].astype(np.float64)
+        q["sum_rel_err"] = abs(o["x_sums"][0] - ref.sum()) / max(abs(ref.sum()), 1e-30)
+        q["sumsq_rel_err"] = abs(o["x_sums"][1] - (ref ** 2).sum()) / max((ref ** 2).sum(), 1e-30)
+    return q or finite_summary(np, o)
+
+
+_lane("reader-read-mask", "image", ("adapters.medimage.read_mask",), gen_labelvol,
+      lambda fn, X, P, p: fn(P["path"], **p), _q_read_labels,
+      "adapters.medimage.read_mask(a 256^3 uint8 NIfTI-1 label map, 4 classes)",
+      "voxels per class against the written label map (exact count mismatch)", "_mojolearn",
+      params=dict(slice_axis=2), out=_o_read_mask, stage_prep=True,
+      prep=lambda ml, np, X, p: {"path": write_nifti1(_tmpfile(".nii"), X["lab"], "|u1")},
+      peer="nibabel.load(...).get_fdata() as integer labels",
+      notes=["the file is written by this harness before the clock"])
+_lane("reader-read-pairs", "image", ("adapters.medimage.read_pairs",), gen_labelvol,
+      lambda fn, X, P, p: fn(P["image"], P["mask"], **p), _q_read_labels,
+      "adapters.medimage.read_pairs(a 256^3 float32 image and its uint8 label map, 4 classes, one-hot masks)",
+      "voxels per class of the one-hot masks against the written label map; image sum and sum of squares",
+      "_mojolearn", params=dict(classes=READ_CLASSES, slice_axis=2, **_GPU), out=_o_read_pairs, stage_prep=True,
+      prep=lambda ml, np, X, p: {"image": write_nifti1(_tmpfile(".nii"), X["vol"]),
+                                 "mask": write_nifti1(_tmpfile(".nii"), X["lab"], "|u1")},
+      peer="MONAI LoadImaged + AsDiscreted(to_onehot)",
+      notes=["the files are written by this harness before the clock"])
 
 
 # ---- the LOOP lanes: one call through the C entry ---------------------------------------------------------------
@@ -3256,6 +3397,41 @@ _lane("bayes-mcmc-nuts", "stats", "MCMC", gen_mvn, _mcmc_call, _q_mcmc,
       "largest error of the posterior means against the target's", "_mojolearn",
       params=dict(num_warmup=MCMC_WARMUP, num_samples=MCMC_SAMPLES, num_chains=MCMC_CHAINS, **_GPU),
       out=lambda np, r, X, P, p: flat(np, r.get_samples()), peer="numpyro MCMC(NUTS)")
+
+
+# old-python-tools G7 (2026-12-08): the other two samplers of the bayes family on the same 100-d target. HMC takes a
+# fixed 16 leapfrog steps (step size and diagonal mass tuned in warmup); random-walk Metropolis takes the classic
+# 2.38 / sqrt(d) proposal scale and, mixing O(d) times slower per iteration than gradient samplers, ten times the
+# iterations of the NUTS lane (an algorithm-driven size: its usual workload, never a board row).
+RWM_WARMUP, RWM_SAMPLES = 5_000, 20_000
+HMC_KW = dict(step_size=0.1, adapt_step_size=True, adapt_mass_matrix=True, dense_mass=False, target_accept_prob=0.8,
+              num_steps=16)
+
+
+def _mcmc_sampler_call(sampler, kw):
+    def call(fn, X, P, p):
+        model = _api("MultivariateNormalModel")(X["loc"], X["cov"])
+        s = kw(X) if callable(kw) else kw
+        m = fn(_api(sampler)(model, **s), **p)
+        m.run(SEED)
+        return m
+    return call
+
+
+_lane("bayes-mcmc-hmc", "stats", ("MCMC", "HMC"), gen_mvn, _mcmc_sampler_call("HMC", HMC_KW), _q_mcmc,
+      "MCMC(HMC(MultivariateNormalModel 100-d, 16 leapfrog steps), 500 warmup, 1,000 samples, 4 chains).run()",
+      "largest error of the posterior means against the target's", "_mojolearn",
+      params=dict(num_warmup=MCMC_WARMUP, num_samples=MCMC_SAMPLES, num_chains=MCMC_CHAINS, **_GPU),
+      out=lambda np, r, X, P, p: flat(np, r.get_samples()), peer="numpyro MCMC(HMC)",
+      notes=["HMC(step_size=0.1, adapt_step_size=True, adapt_mass_matrix=True, dense_mass=False, "
+             "target_accept_prob=0.8, num_steps=16), passed explicitly"])
+_lane("bayes-mcmc-rwm", "stats", ("MCMC", "RandomWalkMetropolis"), gen_mvn,
+      _mcmc_sampler_call("RandomWalkMetropolis", lambda X: {"scale": 2.38 / math.sqrt(X["loc"].size)}), _q_mcmc,
+      "MCMC(RandomWalkMetropolis(MultivariateNormalModel 100-d, scale 2.38 / sqrt(d)), 5,000 warmup, 20,000 samples, "
+      "4 chains).run()", "largest error of the posterior means against the target's", "_mojolearn",
+      params=dict(num_warmup=RWM_WARMUP, num_samples=RWM_SAMPLES, num_chains=MCMC_CHAINS, **_GPU),
+      out=lambda np, r, X, P, p: flat(np, r.get_samples()), peer="blackjax rmh (random-walk Metropolis-Hastings)",
+      notes=["RandomWalkMetropolis(scale=2.38 / sqrt(d)), passed explicitly; warmup does not tune the scale"])
 _lane("copula-gaussian-rvs", "stats", "GaussianCopula", gen_copula,
       lambda fn, X, P, p: fn(corr=X["corr"], k_dim=X["corr"].shape[0], **_GPU).rvs(nobs=p["nobs"],
                                                                                     random_state=SEED),
@@ -3535,14 +3711,22 @@ def gen_nops(np, D, small):
     w = lambda *s: (rng.standard_normal(s) / math.sqrt(s[-1])).astype(np.float32)  # noqa: E731
     b1, c1, p1, m1 = (2, 4, 256, 8) if small else (32, 32, 4_096, 16)
     b2, c2, s2, m2 = (2, 4, 32, 4) if small else (16, 32, 256, 16)
-    return dict(G, wl=w(d, d), bl=np.zeros(d, np.float32), wr=w(d, d), att_s=w(d), att_d=w(d), w1=w(d, d),
-                bb1=np.zeros(d, np.float32), w2=w(d, d), bb2=np.zeros(d, np.float32),
-                grad=np.ones_like(G["x"]), x1=rng.standard_normal((b1, c1, p1)).astype(np.float32),
-                sw1=w(c1, c1, m1, 2), x2=rng.standard_normal((b2, c2, s2, s2)).astype(np.float32),
-                sw2=w(c2, c2, 2 * m2, m2, 2), du=rng.standard_normal((1_024, 100)).astype(np.float32),
-                dy=rng.uniform(0, 1, (10_000, 2)).astype(np.float32),
-                bw=[w(64, 100), w(64, 64)], bbias=[np.zeros(64, np.float32)] * 2, tw=[w(64, 2), w(64, 64)],
-                tbias=[np.zeros(64, np.float32)] * 2)
+    out = dict(G, wl=w(d, d), bl=np.zeros(d, np.float32), wr=w(d, d), att_s=w(d), att_d=w(d), w1=w(d, d),
+               bb1=np.zeros(d, np.float32), w2=w(d, d), bb2=np.zeros(d, np.float32),
+               grad=np.ones_like(G["x"]), x1=rng.standard_normal((b1, c1, p1)).astype(np.float32),
+               sw1=w(c1, c1, m1, 2), x2=rng.standard_normal((b2, c2, s2, s2)).astype(np.float32),
+               sw2=w(c2, c2, 2 * m2, m2, 2), du=rng.standard_normal((1_024, 100)).astype(np.float32),
+               dy=rng.uniform(0, 1, (10_000, 2)).astype(np.float32),
+               bw=[w(64, 100), w(64, 64)], bbias=[np.zeros(64, np.float32)] * 2, tw=[w(64, 2), w(64, 64)],
+               tbias=[np.zeros(64, np.float32)] * 2)
+    # old-python-tools G7 (2026-12-08): the backward passes' output gradients (the forwards' output shapes: the
+    # Fourier layers keep their channel count, the DeepONet gives one value per (function, point)), from their own
+    # stream so the arrays above are unchanged
+    g = _rng(np, 582)
+    out.update(g1=g.standard_normal(out["x1"].shape).astype(np.float32),
+               g2=g.standard_normal(out["x2"].shape).astype(np.float32),
+               dg=g.standard_normal((out["du"].shape[0], out["dy"].shape[0])).astype(np.float32))
+    return out
 
 
 def gen_conf3(np, D, small):
@@ -3613,6 +3797,9 @@ for _n, _a in (("quaternion_multiply", ("p", "q")), ("quaternion_slerp", ("q", "
 
 for _n, _a, _k in (("black_scholes_merton", ("c", "S", "K", "t", "r", "sigma", "q"), {}),
                    ("vega", ("c", "S", "K", "t", "r", "sigma"), {}), ("rho", ("c", "S", "K", "t", "r", "sigma"), {}),
+                   # old-python-tools G7 (2026-12-08): the other analytical greeks, on the same options
+                   ("delta", ("c", "S", "K", "t", "r", "sigma"), {}), ("gamma", ("c", "S", "K", "t", "r", "sigma"), {}),
+                   ("theta", ("c", "S", "K", "t", "r", "sigma"), {}),
                    ("implied_volatility", ("price", "S", "K", "t", "r", "c"), {}),
                    ("simulate_gbm", (100.0, 0.05, 0.2, 1.0, 252, 100_000), {"random_state": SEED}),
                    ("simulate_ou", (0.0, 1.0, 0.0, 0.2, 1.0, 252, 100_000), {"random_state": SEED}),
@@ -3666,7 +3853,9 @@ for _n, _a in (("compute_iou", ("y_pred", "y")), ("get_confusion_matrix", ("y_pr
         "medimg.%s(8 x 4 classes x 96^3 one-hot)" % _n, "monai.metrics")
 for _n, _a, _k in (("binary_fill_holes", ("m",), {}), ("binary_dilation", ("m",), {"iterations": 1}),
                    ("binary_opening", ("m",), {"iterations": 1}), ("binary_closing", ("m",), {"iterations": 1}),
-                   ("get_largest_connected_component_mask", ("m",), {}), ("region_sizes", ("P:labels",), {})):
+                   ("get_largest_connected_component_mask", ("m",), {}), ("region_sizes", ("P:labels",), {}),
+                   # old-python-tools G7 (2026-12-08): connected-component labelling, face connectivity
+                   ("label", ("m",), {"background": 0, "return_num": True, "connectivity": 1})):
     _fn("medimg-" + _n.replace("_", "-"), "image", "medimg." + _n, gen_mask3, _a, _k,
         "medimg.%s(256^3 binary volume)" % _n, "scipy.ndimage / monai",
         prep=_staged(lambda np, X: {"labels": (X["m"] > 0.5).astype(np.int64) * 2}) if _n == "region_sizes" else None)
@@ -3689,7 +3878,14 @@ for _n, _a, _k in (("sage_conv", ("x", "edge_index", "wl", "bl", "wr"), {}),
                    ("gin_conv", ("x", "edge_index", "w1", "bb1", "w2", "bb2"), {}),
                    ("gcn_conv_backward", ("grad", "x", "edge_index", "weight"), {}),
                    ("spectral_conv1d", ("x1", "sw1"), {}), ("spectral_conv2d", ("x2", "sw2"), {}),
-                   ("deeponet", ("du", "dy", "bw", "bbias", "tw", "tbias"), {})):
+                   ("deeponet", ("du", "dy", "bw", "bbias", "tw", "tbias"), {}),
+                   # old-python-tools G7 (2026-12-08): every forward's backward, on the forward's inputs
+                   ("sage_conv_backward", ("grad", "x", "edge_index", "wl", "wr"), {}),
+                   ("gat_conv_backward", ("grad", "x", "edge_index", "wl", "att_s", "att_d"), {"heads": 1}),
+                   ("gin_conv_backward", ("grad", "x", "edge_index", "w1", "bb1", "w2"), {}),
+                   ("spectral_conv1d_backward", ("g1", "x1", "sw1"), {}),
+                   ("spectral_conv2d_backward", ("g2", "x2", "sw2"), {}),
+                   ("deeponet_backward", ("dg", "du", "dy", "bw", "bbias", "tw", "tbias"), {})):
     _fn("neuralops-" + _n.replace("_", "-"), "sequence", "neuralops." + _n, gen_nops, _a, _k,
         "neuralops.%s(the GCN lane's graph / Fourier and DeepONet inputs)" % _n,
         "torch_geometric / neuraloperator / DeepXDE")
@@ -3716,7 +3912,7 @@ for _n, _a, _k in (("path_fingerprint", ("P:mols",), {}), ("molecular_descriptor
         "chem.%s(100,000 molecules)" % _n, "RDKit",
         prep=_staged(lambda np, X: (lambda m: {"mols": m, "fps": _api("chem.morgan_fingerprint")(m)})(
             _api("chem.read_smiles")(X["smiles"]))))
-for _n in ("rhat", "ess", "mcse"):
+for _n in ("rhat", "ess", "mcse", "summary"):      # summary: old-python-tools G7 (2026-12-08)
     _fn("bayes-" + _n, "stats", "bayes." + _n, lambda np, D, small: {"draws": {"theta": _rng(np, 611).standard_normal(
         (4, 1_000, 100 if not small else 5))}}, ("draws",), {}, "bayes.%s(4 chains x 1,000 draws x 100)" % _n,
         "ArviZ")
@@ -3754,6 +3950,191 @@ _fn("pharmadev-pbpk-simulate", "pmx", "pharmadev.pbpk_simulate", gen_be, ("time"
     "pharmadev.pbpk_simulate(1,000 subjects, one oral dose)", "PK-Sim / mrgsolve PBPK")
 
 
+# ===============================================================================================================
+# old-python-tools G7 (2026-12-08): the C library's last public names with no lane (tools/measurement_coverage.py
+# --api: tools/test_measurement_coverage.py::test_every_public_name_is_measured_or_has_a_reason). Each call's
+# arguments read from capi/mojolearn_api.json (python_capi/mojolearn_capi/_generated_functions.py); sizes from the
+# algorithm's usual workload and this module's constants, never a board row. A keyword value "X:<key>" is the
+# group's input <key> (pharmadev.drm's curveid), resolved by _fn_lane before the call.
+# ===============================================================================================================
+DRM_CURVES, DRM_DOSES, DRM_REPS = 10_000, (0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 100.0), 3   # a screening campaign
+MPNN_HIDDEN, MPNN_OUT = 64, 1                     # PyTorch Geometric's QM9 example: dim 64, one target
+TEXT_BYTES, TEXT_TRAIN_BYTES, TEXT_DOC, TEXT_VOCAB = 4 << 20, 1 << 20, 2_048, 4_096   # as the bpe-encode lane
+EPOCHS_N, EPOCHS_CH, EPOCHS_T = 2_000, 32, 512    # the EEG lanes' epochs (gen_tab3)
+LS_N, LS_FIT, LS_POWER = 100_000, 1_000_000, 1_000_000
+CM_ROWS, CM_CLASSES = 1_000_000, 4                # confusion tables: [tp, fp, tn, fn] per item and class
+MIN_N, MIN_P = SURV_N, SURV_P                     # the logistic objective's rows and features
+
+
+def gen_text(np, D, small):
+    """A seeded English-like text: 5,000 words of 1 to 4 syllables drawn with Zipf frequencies, sentences ended by
+    '. ', ', ' and newlines; its UTF-8 bytes and 2,048-character training documents of its first megabyte."""
+    rng = _rng(np, 651)
+    syl = ("ka", "lo", "mi", "ne", "ru", "sa", "to", "vi", "an", "es", "or", "un", "the", "ing", "ter", "pro",
+           "con", "al", "ed", "ly", "x", "qu", "ph", "st")
+    lens = rng.integers(1, 5, 5_000)
+    picks = rng.integers(0, len(syl), (5_000, 4))
+    words = ["".join(syl[j] for j in picks[i, :lens[i]]) for i in range(5_000)]   # driver-loop: over the 5,000 words
+    p = 1.0 / np.arange(1, 5_001)
+    nbytes = (64 << 10) if small else TEXT_BYTES
+    ids = rng.choice(5_000, size=nbytes // 5, p=p / p.sum())
+    seps = np.array([" ", " ", " ", " ", " ", " ", ", ", ". ", ".\n"])[rng.integers(0, 9, ids.size)]
+    text = "".join(w + s for w, s in zip(np.array(words, dtype=object)[ids], seps))[:nbytes]
+    train = text[:(16 << 10) if small else TEXT_TRAIN_BYTES]
+    return {"text": text, "data": np.frombuffer(text.encode("utf-8"), dtype=np.uint8).copy(),
+            "docs": [train[i:i + TEXT_DOC] for i in range(0, len(train), TEXT_DOC)]}
+
+
+def gen_labels(np, D, small):
+    """Label maps (int64) of the Dice lanes' shape (batch, *volume; READ_CLASSES classes from a smooth field), and
+    MONAI confusion tables (float32 counts [tp, fp, tn, fn] per item and class)."""
+    b, _c, *sp = (2, 3, 16, 16, 16) if small else DICE_SHAPE
+    lab = (np.abs(smooth_field(np, (b,) + tuple(sp))) * 3).astype(np.int64) % READ_CLASSES
+    n = 2_000 if small else CM_ROWS
+    return {"lab": lab, "cm": _rng(np, 661).integers(0, 1_000, (n, CM_CLASSES, 4)).astype(np.float32)}
+
+
+def gen_mpnn(np, D, small):
+    """The chem lanes' molecules (SMILES; read before the clock) with the parameters of a Gilmer MPNN by their
+    state_dict names (16 atom features, 4 bond features: neuralops.mpnn's layout) and an output gradient."""
+    S = gen_smiles(np, D, small)
+    h, o = (8 if small else MPNN_HIDDEN), MPNN_OUT
+    rng = _rng(np, 671)
+    shapes = {"lin0.weight": (h, 16), "lin0.bias": (h,), "conv.nn.weight": (h * h, 4), "conv.nn.bias": (h * h,),
+              "conv.lin.weight": (h, h), "conv.bias": (h,), "gru.weight_ih_l0": (3 * h, h),
+              "gru.weight_hh_l0": (3 * h, h), "gru.bias_ih_l0": (3 * h,), "gru.bias_hh_l0": (3 * h,),
+              "set2set.lstm.weight_ih_l0": (4 * h, 2 * h), "set2set.lstm.weight_hh_l0": (4 * h, h),
+              "set2set.lstm.bias_ih_l0": (4 * h,), "set2set.lstm.bias_hh_l0": (4 * h,),
+              "lin1.weight": (h, 2 * h), "lin1.bias": (h,), "lin2.weight": (o, h), "lin2.bias": (o,)}
+    params = {k: (rng.standard_normal(s) / math.sqrt(s[-1] if len(s) > 1 else h)).astype(np.float32)
+              for k, s in shapes.items()}
+    return dict(S, mparams=params, mgrad=rng.standard_normal((len(S["smiles"]), o)).astype(np.float32))
+
+
+def gen_minimize(np, D, small):
+    """A logistic objective's rows (float32; labels from a seeded linear rule plus logistic noise) and x0 = 0."""
+    n, d = (2_000, 5) if small else (MIN_N, MIN_P)
+    rng = _rng(np, 681)
+    X = rng.standard_normal((n, d)).astype(np.float32)
+    y = ((X @ rng.normal(0, 1, d) + rng.logistic(0, 1, n)) > 0).astype(np.float32)
+    return {"x0": np.zeros(d, np.float32), "margs": (X, y, 0.1), "X": X, "y": y}
+
+
+def gen_drm(np, D, small):
+    """Dose-response curves (LL.4: lower 5, upper 55 to 105, seeded EC50 and Hill slope), DRM_REPS replicates of
+    each dose, N(0, 3) noise; float32 doses and responses, int64 curve ids."""
+    c = 200 if small else DRM_CURVES
+    rng = _rng(np, 691)
+    dose = np.asarray(DRM_DOSES)
+    ec50, hill = rng.lognormal(0.0, 1.0, c), rng.uniform(0.8, 2.5, c)
+    lo = rng.normal(5.0, 1.0, c)
+    hi = lo + rng.uniform(50.0, 100.0, c)
+    cid = np.repeat(np.arange(c, dtype=np.int64), dose.size * DRM_REPS)
+    d = np.tile(np.repeat(dose, DRM_REPS), c)
+    resp = lo[cid] + (hi - lo)[cid] / (1.0 + (ec50[cid] / d) ** hill[cid]) + rng.normal(0.0, 3.0, d.size)
+    return {"dose": d.astype(np.float32), "response": resp.astype(np.float32), "curveid": cid}
+
+
+def gen_epochs(np, D, small):
+    """EEG-like epochs (float32 trials x channels x times) with a shared low-rank mixing, for the covariances."""
+    e, c, t = (40, 8, 128) if small else (EPOCHS_N, EPOCHS_CH, EPOCHS_T)
+    rng = _rng(np, 701)
+    A = rng.standard_normal((c, 4))
+    return {"ep": (np.einsum("ck,ekt->ect", A, rng.standard_normal((e, 4, t)))
+                   + rng.standard_normal((e, c, t))).astype(np.float32)}
+
+
+def gen_ls(np, D, small):
+    """An irregularly sampled sinusoid (angular frequency 0.3) with unit noise, a dense evaluation grid, and
+    standard-normalized Lomb-Scargle powers in [0, 0.2] (a search grid's peak heights)."""
+    n, nf, npw = (1_000, 10_000, 1_000) if small else (LS_N, LS_FIT, LS_POWER)
+    rng = _rng(np, 711)
+    t = np.sort(rng.uniform(0.0, 1_000.0, n))
+    return {"t": t, "y": np.sin(0.3 * t) + rng.standard_normal(n), "t_fit": np.linspace(0.0, 1_000.0, nf),
+            "power": rng.uniform(0.0, 0.2, npw)}
+
+
+def gen_timeline(np, D, small):
+    """Subjects with one (0, T] interval each (columns id, start, stop, event) and three covariate changes per
+    subject (the first at time 0: its baseline values), two covariates, float64 (lifelines' long form)."""
+    n = 2_000 if small else SURV_N
+    rng = _rng(np, 721)
+    T = rng.exponential(2.0, n) + 0.1
+    long_form = np.column_stack([np.arange(n, dtype=np.float64), np.zeros(n), T, (rng.random(n) < 0.7) * 1.0])
+    ct = np.sort(rng.random((n, 3)), axis=1) * T[:, None]
+    ct[:, 0] = 0.0
+    return {"long": long_form, "cv_id": np.repeat(np.arange(n, dtype=np.float64), 3), "cv_time": ct.reshape(-1),
+            "cv_values": rng.standard_normal((3 * n, 2))}
+
+
+_fn("tokenizer-pretokenize", "prep", "models.tokenizer.pretokenize", gen_text, ("data", "gpt2"), {},
+    "models.tokenizer.pretokenize(4 MiB of text, gpt2 pattern)", "tiktoken / Hugging Face tokenizers ByteLevel "
+    "pre-tokenizer (the GPT-2 regex split)")
+_fn("medimage-one-hot", "image", "adapters.medimage.one_hot", gen_labels, ("lab", READ_CLASSES), {},
+    "adapters.medimage.one_hot(8 x 96^3 label maps, 4 classes)", "monai.networks.utils.one_hot")
+_fn("medimg-compute-confusion-matrix-metric", "image", "medimg.compute_confusion_matrix_metric", gen_labels,
+    ("f1 score", "cm"), {}, "medimg.compute_confusion_matrix_metric('f1 score', 1,000,000 x 4 classes tables)",
+    "monai.metrics.compute_confusion_matrix_metric")
+for _n, _a in (("mpnn", ("P:mols", "mparams")), ("mpnn_backward", ("mgrad", "P:mols", "mparams"))):
+    _fn("neuralops-" + _n.replace("_", "-"), "sequence", "neuralops." + _n, gen_mpnn, _a,
+        {"steps": 3, "processing_steps": 3, "aggr": "mean"},
+        "neuralops.%s(100,000 molecules, hidden 64, 3 message steps, 3 Set2Set steps)" % _n,
+        "torch_geometric NNConv + GRU + Set2Set (the QM9 MPNN example)",
+        prep=_staged(lambda np, X: {"mols": _api("chem.read_smiles")(X["smiles"])}))
+_fn("optimize-minimize", "linalg", "optimize.minimize", gen_minimize, ("logistic", "x0", "margs"),
+    {"method": "L-BFGS-B", "jac": True, "options": {"maxiter": 200}},
+    "optimize.minimize('logistic', 200,000 x 20, alpha 0.1, L-BFGS-B, 200 iterations)",
+    "scipy.optimize.minimize(L-BFGS-B) on the logistic loss")
+_fn("pharmadev-drm", "pmx", "pharmadev.drm", gen_drm, ("dose", "response"),
+    {"curveid": "X:curveid", "fct": "LL.4", "max_it": 500, "rel_tol": 1e-6},
+    "pharmadev.drm(10,000 curves x 8 doses x 3 replicates, LL.4)", "R drc drm(LL.4)")
+_fn("signal-covariances", "signal", "signal.covariances", gen_epochs, ("ep",), {"estimator": "lwf"},
+    "signal.covariances(2,000 epochs x 32 channels x 512, Ledoit-Wolf)", "pyriemann.utils.covariance.covariances")
+_fn("signal-get-window", "signal", "signal.get_window", gen_ls, ("hann", 1 << 24), {"fftbins": True},
+    "signal.get_window('hann', 16,777,216)", "scipy.signal.get_window")
+_fn("signal-lombscargle-model", "signal", "signal.lombscargle_model", gen_ls, ("t", "y", 0.3, "t_fit"),
+    {"precenter": False, "floating_mean": True, "frequency_unit": "angular"},
+    "signal.lombscargle_model(100,000 irregular samples, 1,000,000 evaluation times)", "astropy LombScargle.model")
+_fn("signal-lombscargle-false-alarm-probability", "signal", "signal.lombscargle_false_alarm_probability", gen_ls,
+    ("power", "t", 1.0), {"method": "baluev", "normalization": "standard", "frequency_unit": "angular"},
+    "signal.lombscargle_false_alarm_probability(1,000,000 peak heights, 100,000 samples, baluev)",
+    "astropy LombScargle.false_alarm_probability")
+_fn("survival-add-covariate-to-timeline", "survival", "survival.add_covariate_to_timeline", gen_timeline,
+    ("long", "cv_id", "cv_time", "cv_values", 0, 3, 1, 2),
+    {"add_enum": False, "overwrite": True, "cumulative_sum": False, "delay": 0.0},
+    "survival.add_covariate_to_timeline(200,000 subjects, 600,000 covariate changes)",
+    "lifelines.utils.add_covariate_to_timeline")
+
+
+def _tok_prep(ml, np, X, p):
+    """Our vocabulary (BpeVocabularyTrainer on the first megabyte, as the bpe-encode lane) loaded as a byte-level
+    Tokenizer (rank-ordered token bytes, merges as byte pairs): built once per process, before every clock."""
+    v = ml.tokenizer.BpeVocabularyTrainer(vocab_size=p["vocab_size"], min_frequency=2).train(X["docs"])
+    toks = [bytes(t) for t in v.tokens]
+    merges = [(toks[int(a)], toks[int(b)]) for a, b, _new in np.asarray(v.merges).reshape(-1, 3)]
+    return {"tok": ml.models.Tokenizer(toks, merges, pattern=p["pattern"], device=p["device"])}
+
+
+def _o_tok(np, r, X, P, p):
+    ids = np.asarray(r, dtype=np.int64).reshape(-1)
+    back = P["tok"].decode(ids)
+    back = bytes(back) if isinstance(back, (bytes, bytearray)) else str(back).encode("utf-8")
+    return {"ids": ids[:QUALITY_ROWS * 64], "n_ids": np.asarray([ids.size]),
+            "round_trip": np.asarray([back == X["text"].encode("utf-8")], np.int8)}
+
+
+_lane("tokenizer-encode", "prep", ("models.Tokenizer", "Tokenizer"), gen_text,
+      lambda fn, X, P, p: P["tok"].encode(X["text"], add_special_tokens=False, allow_special=False),
+      lambda np, X, o, p: {"round_trip_exact": int(o["round_trip"][0]),
+                           "bytes_per_token": len(X["data"]) / max(int(o["n_ids"][0]), 1)}
+      if "round_trip" in o else finite_summary(np, o),
+      "Tokenizer(our 4,096-token vocabulary, gpt2 pattern).encode(4 MiB of text)",
+      "decode(encode(text)) == text (our decode, untimed) and bytes per token", "_mojolearn",
+      params=dict(vocab_size=TEXT_VOCAB, pattern="gpt2", **_GPU), prep=_tok_prep, stage_prep=True, out=_o_tok,
+      peer="Hugging Face tokenizers Tokenizer.encode (byte-level BPE, the same vocabulary)",
+      notes=["the vocabulary is trained and the Tokenizer built once per process, before every clock"])
+
+
 def _fn_lane(slug):
     """Register FN[slug]: one public function call on its group's inputs ('P:<key>' our staged preparation; the
     PBPK records' id / evid / cmt and the multitaper frequencies / CVaR targets are built here, before the call)."""
@@ -3775,9 +4156,16 @@ def _fn_lane(slug):
                 vals.append(_np_linspace(0.0002, 0.001, 10))
             else:
                 vals.append(a)
-        return fn(*vals, **dict(kw, **extra, **_gpu_kw(fn)))
+        if xkw:
+            extra = dict(extra, **{k: X[key] for k, key in xkw.items()})
+        return fn(*vals, **dict(fixed, **extra, **_gpu_kw(fn)))
+    # a keyword "X:<key>" is the group's input <key> (old-python-tools G7: pharmadev.drm's curveid), split from the
+    # literal keywords here, at registration, so a lane without one does no extra work in its call
+    xkw = {k: v[2:] for k, v in kw.items() if isinstance(v, str) and v.startswith("X:")}
+    fixed = {k: v for k, v in kw.items() if k not in xkw}
     rec = {k: v for k, v in kw.items()}
-    rec.update({"arg%d" % i: a for i, a in enumerate(args) if not isinstance(a, str) or a in ("c", "db4", "up-and-out")})
+    rec.update({"arg%d" % i: a for i, a in enumerate(args) if not isinstance(a, str) or a in (
+        "c", "db4", "up-and-out", "gpt2", "f1 score", "logistic", "hann")})
     _lane(slug, xlane, (path, path.rsplit(".", 1)[-1]), gen, call, _finite, text, "finite fraction of the outputs",
           "_mojolearn", params=rec, prep=prep, stage_prep=prep is not None, peer=peer)
 
@@ -3976,8 +4364,8 @@ def _params(lane, D):
     small = _small(D)
     if lane in ("unet2d-fit", "unet3d-fit"):
         p = _unet_params(small, lane == "unet3d-fit")
-    elif lane in ("real-sht", "real-vector-sht"):
-        p = _sht_params(small, lane == "real-vector-sht")
+    elif lane in ("real-sht", "real-vector-sht", "inverse-real-sht", "inverse-real-vector-sht"):
+        p = _sht_params(small, "vector" in lane)
     elif lane == "image-resize" and small:
         p["output_shape"] = (32, 32)
     elif lane == "imported-xgboost-predict" and small:

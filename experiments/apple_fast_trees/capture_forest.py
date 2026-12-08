@@ -63,7 +63,7 @@ def main() -> None:
         raise RuntimeError("whole-operation completion/consumption evidence is missing")
     if not headers or any(h.get("mode") != "FAST" or h.get("size") != "shipped" for h in headers):
         raise RuntimeError("driver mode/size did not match Apple FAST full recipe")
-    if metadata["mode"] != "fast" or metadata["vendor"] != "apple":
+    if metadata["mode"] != "fast" or metadata["vendor"] != "metal":   # the adapter's column words (was "apple")
         raise RuntimeError("driver mode/vendor changed")
     if args.infer and not inference:
         raise RuntimeError("required inference phase is missing")

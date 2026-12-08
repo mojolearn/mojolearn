@@ -137,14 +137,10 @@ DELEGATES = (
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",
         "block_shape": "nnc_shape", "block_forward": "nnc_forward"}),
 )
-#: core layers built by add() with no arguments (the description pack's final `takes no arguments` branch)
-NO_ARGUMENTS = frozenset(("relu", "sigmoid", "tanh", "softmax", "flatten",
-                          # nn-activations: block layers without arguments, the same final branch
-                          "identity", "mish", "hardswish", "hardsigmoid",
-                          # nn-extra: the same final branch
-                          "relu6", "selu", "softsign", "tanhshrink", "logsigmoid",
-                          # p090n-blocks: the blocks whose sizes all follow d_model, the same final branch
-                          "mamba1_block", "mamba3_block"))
+#: the Sequential methods a core layer name is added by, where they are not the name itself or a dimension form of it
+METHOD_FORMS = {"projected_lstm": ("lstm",), "recurrent": ("rnn", "lstm", "gru")}
+#: the dimension suffixes of a method form (batch_norm -> batch_norm1d)
+DIM_SUFFIXES = ("1d", "2d", "3d")
 _CODE = re.compile(r"\bcode == (LAYER_[A-Z0-9_]+)")
 _HEADER = re.compile(r"^\s*(?:el)?if\b.*\bcode == LAYER_")
 _RANGE = re.compile(r"^(\s*)for _ in range\((\d+)\)")
@@ -457,7 +453,8 @@ def check_files(read):
     texts = {}
     for rel in (BLOCKS, MODEL, CHECKPOINT, IMPORT, WEIGHTS, DESCRIPTION, PYMODEL, SCHEMA):
         texts[rel] = read(rel)
-        if texts[rel] is None:
+        # the two old doors (WEIGHTS, DESCRIPTION) go with the old package; their checks run while they exist
+        if texts[rel] is None and rel not in (WEIGHTS, DESCRIPTION):
             problems.append(f"{rel}: missing")
     if texts[BLOCKS] is None or texts[MODEL] is None or texts[PYMODEL] is None:
         return problems, {}
@@ -522,11 +519,16 @@ def check_files(read):
         if v not in named_codes:
             problems.append(f"{PYMODEL} sequential_layer_name: no name for {cname} ({v})")
     for name in layer:
-        # The native projected layer is selected by lstm(proj_size=...), so
-        # its named constructor is the same as the ordinary LSTM's.
-        method = "lstm" if name == "projected_lstm" else name
-        if texts.get(SCHEMA) is not None and method not in methods:
-            problems.append(f"{SCHEMA} Sequential: no method {method}()")
+        # The core's table holds the name `model.layers` reports; the public method that adds the layer is that name,
+        # a dimension form of it (batch_norm -> batch_norm1d / 2d / 3d, constant_pad -> constant_pad1d / 2d) or, for the
+        # names METHOD_FORMS lists, one of its methods (the projected layer is lstm(proj_size=...), recurrent is rnn /
+        # lstm / gru).
+        if texts.get(SCHEMA) is None:
+            continue
+        forms = METHOD_FORMS.get(name, (name,))
+        if not any(m in methods or any(x.startswith(m) and x[len(m):] in DIM_SUFFIXES for x in methods)
+                   for m in forms):
+            problems.append(f"{SCHEMA} Sequential: no method {forms[0]}()")
     if layer_names is None:
         problems.append(f"{PYMODEL}: no names list in sequential_layer_name")
     else:
@@ -543,20 +545,10 @@ def check_files(read):
         for n in sorted({n for n in given if given.count(n) > 1}):
             problems.append(f"{PYMODEL} layer_names: {n!r} names more than one code")
 
-    # bindings/sequential_description_pack.mojo
+    # bindings/sequential_description_pack.mojo (the old door, while it exists: its add() kinds were the old
+    # package's _LAYER names, a vocabulary the core's table does not use, so only its code numbering is checked)
     text = texts.get(DESCRIPTION)
     if text is not None:
-        add_body = "\n".join(function_body(text, "sequential_add", required=False) or [])
-        # lane nn-layers-3d: the named-kind body moved to _sequential_add_named (sequential_add is its wrapper)
-        add_body += "\n" + "\n".join(function_body(text, "_sequential_add_named", required=False) or [])
-        # lane conv3d-direct-1: the kinds added after 0.9.0 are admitted in _added_kind (the refusal branch's callee)
-        add_body += "\n" + "\n".join(function_body(text, "_added_kind", required=False) or [])
-        kinds = set(re.findall(r'\bkind == "([a-z0-9_]+)"', add_body))
-        for name in sorted(layer):
-            if name not in NO_ARGUMENTS and name not in kinds:
-                problems.append(f"{DESCRIPTION} sequential_add: no branch for {name!r}")
-        for name in sorted(kinds - set(layer)):
-            problems.append(f"{DESCRIPTION} sequential_add: branch {name!r} is not in _LAYER")
         local = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime _CODE_([A-Z0-9_]+) = (\d+)", text, re.M)}
         for name, v in local.items():
             if codes.get(v) != f"LAYER_{name}":

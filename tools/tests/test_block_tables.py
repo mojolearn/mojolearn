@@ -101,6 +101,9 @@ def test_every_file_agrees():
 
 def test_the_literal_code_list_of_load_state_dict_is_caught():
     # the defect found by lane nn-activations: codes 42 to 46 missing from sequential_parameter_layers
+    if not (ROOT / btc.WEIGHTS).is_file():
+        import pytest
+        pytest.skip("%s (an old door) is deleted with the old package" % btc.WEIGHTS)
     text = _live(btc.WEIGHTS).replace("        elif is_block(code):\n",
                                       "        elif code == 35 or code == 39 or code == 40 or code == 41:\n", 1)
     assert text != _live(btc.WEIGHTS)
@@ -123,19 +126,15 @@ def test_a_code_without_a_layer_name_is_caught():
     assert any("layer_names: no name for LAYER_BATCH_NORM" in p for p in problems), problems
 
 
-def test_a_name_without_an_add_branch_is_caught():
-    text = _live(btc.DESCRIPTION).replace('elif kind == "lm_head":', 'elif kind == "lm_head_gone":', 1)
-    problems, _ = btc.check_files(_files(**{btc.DESCRIPTION: text}))
-    assert any("no branch for 'lm_head'" in p for p in problems), problems
-
-
 def test_a_new_block_code_must_appear_everywhere():
     text = _live(btc.BLOCKS)
     last = btc.constants(text)["BLOCK_LAST"]
     text = text.replace(f"comptime BLOCK_LAST = {last}", f"comptime LAYER_NEW = {last + 1}\ncomptime BLOCK_LAST = {last + 1}", 1)
     problems, _ = btc.check_files(_files(**{btc.BLOCKS: text}))
-    for needle in ("block_shape: no rule for LAYER_NEW", "_LAYER: no name for LAYER_NEW",
-                   "layer_names: no name for LAYER_NEW", "no constructor for LAYER_NEW"):
+    # lane old-python-tools (2026-12-08): the names are the core's table (sequential_layer_name); the old
+    # package's verify-fixture check ("no constructor for") went with the old verify
+    for needle in ("block_shape: no rule for LAYER_NEW", "sequential_layer_name: no name for LAYER_NEW",
+                   "layer_names: no name for LAYER_NEW"):
         assert any(needle in p for p in problems), (needle, problems)
 
 

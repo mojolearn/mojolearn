@@ -33,6 +33,7 @@ THE OPERATION WORD (RUNTIME_OP_*), THE REQUEST (borrowed until return):
                                   other value: its structure text at address 1 (length int 1) and its arrays in the
                                   ARRAY LIST at address 4 (core/runtime_digest_value.mojo)
   RUNTIME_OP_SET_NUMERIC_MODE 16  text a the mode (address 1 0: None), its length int 1
+  RUNTIME_OP_MODE_POLICY_MASK 17  no input: the mode policy mask this library was compiled with (a JSON integer)
 THE RESULT: the result word is the output's byte count. A capacity below it is refused in words (the output's bound
 keeps every answer under it; `runtime_report` and `numeric_profiles` are under 4 KB).
 
@@ -63,6 +64,7 @@ from core.native_archive_write import NativeArchiveMember
 from core.numeric_profile_table import (
     np_json_text, np_default, np_set_default, np_profiles_json, np_measured_json, NP_USE_INFERENCE, NP_USE_TRAINING,
 )
+from checks.mode_policy import mode_policy_mask
 
 comptime RUNTIME_ABI = "mojolearn.runtime.v1"
 comptime RUNTIME_OP_NUMERIC_MODE = 0
@@ -89,7 +91,12 @@ comptime RUNTIME_OP_CHECK_VERDICT = 15
 #: set_numeric_mode (lane misc-b, 2026-12-07; was AO under spec Q8): Python's contract (validate the name, answer the
 #: previous default) over the library's one mode rule (core/member_route_rule.mojo `member_route_mode_refusal`)
 comptime RUNTIME_OP_SET_NUMERIC_MODE = 16
-comptime RUNTIME_OPERATION_COUNT = 17
+#: mode_policy_mask (lane old-python-tools G1, 2026-12-08): the old binding's export `mojolearn_mode_policy_mask`
+#: (bindings/_mojolearn.mojo `mojolearn_mode_policy_mask_binding`), now this library's: checks/mode_policy.mojo
+#: MODE_POLICY_MASK of the build, bit i = row i relaxed, 0 in every identical build (its comptime assert). Read by
+#: tools/mode_policy_bounds.py `wheel_policy_mask` for a fast column. A comptime value: no lookup per call.
+comptime RUNTIME_OP_MODE_POLICY_MASK = 17
+comptime RUNTIME_OPERATION_COUNT = 18
 #: check_verdict's two ARRAY LISTs (core/function_call.mojo's table: unnamed, any_rank items of 4 words: address, cols,
 #: dtype, shape block) at addresses 4 (the gpu side's outputs) and 5 (the cpu side's). Lane GENFIX3: every op's request
 #: has the 6 addresses (RUNTIME_ADDRESSES; the other ops leave 4 and 5 zero), one layout for the table's rows
@@ -104,7 +111,7 @@ comptime RUNTIME_INTS = 8
 comptime RUNTIME_FLOATS = 0
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -; 16 set_numeric_mode -"
+comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -; 16 set_numeric_mode -; 17 mode_policy_mask -"
 
 #: Python's gpu_arch_how of a CPU-only install (bindings/backend_public_native_door.mojo `_gpu_arch`): the CPU column's
 #: library is that install's case.
@@ -308,6 +315,8 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         # misc-b2: core/function_call.mojo lends an empty given TEXT at a real address, WIRING W-EMPTY-TEXT), so ''
         # is refused as Python refuses it
         return runtime_set_numeric_mode(a[1] != 0, _text_at(a[1], q[1]) if a[1] else String(""))
+    if operation == RUNTIME_OP_MODE_POLICY_MASK:
+        return String(mode_policy_mask())
     raise Error("RuntimeError: unknown runtime operation " + String(operation))
 
 

@@ -390,17 +390,25 @@ def _compare(ours, ref):
     return row
 
 
+def _input_names(prog):
+    """The imported graph's input names, in order (ImportedProgram.inputs records [name, shape, dtype]): the shipped
+    adapter's run takes the inputs by name. Read once per program, outside every clock."""
+    return [record[0] for record in prog.inputs]
+
+
 def ours_arm(prog, arrays, info):
     """One untimed run (the digest), one timed run; the whole clock includes both copies."""
     import numpy as np
+    feed = dict(zip(_input_names(prog), arrays))
     t0 = time.perf_counter()
-    y0 = prog.run(*arrays)
+    y0 = prog.run(feed)
     info["first_run_ms"] = (time.perf_counter() - t0) * 1e3
     t0 = time.perf_counter()
-    y = prog.run(*arrays)
+    y = prog.run(feed)
     info["latency_ms"] = (time.perf_counter() - t0) * 1e3
-    y0 = y0 if isinstance(y0, tuple) else (y0,)
-    y = y if isinstance(y, tuple) else (y,)
+    # the adapter's run returns the graph's outputs as a list (one array per output); a single array is one output
+    y0 = tuple(y0) if isinstance(y0, (tuple, list)) else (y0,)
+    y = tuple(y) if isinstance(y, (tuple, list)) else (y,)
     info["digest"] = _digest(*y0)
     info["repeat_equal"] = _digest(*y) == info["digest"]
     info["output_shapes"] = [list(np.shape(a)) for a in y]
@@ -501,14 +509,15 @@ def imagenet_accuracy(spec, prog, root):
     rows = imagenet_slice(root)
     tf, how = _imagenet_transform(spec)
     batch = int(prog.inputs[0][1][0])
+    first_input = _input_names(prog)[0]
     correct = 0
     t0 = time.perf_counter()
     for i in range(0, len(rows), batch):
         chunk = rows[i:i + batch]
         xs = [tf(Image.open(p).convert("RGB")).numpy().astype(np.float32) for p, _ in chunk]
         xs += [xs[0]] * (batch - len(xs))
-        y = prog.run(np.stack(xs))
-        y = y[0] if isinstance(y, tuple) else y
+        y = prog.run({first_input: np.stack(xs)})
+        y = y[0] if isinstance(y, (tuple, list)) else y
         pred = np.asarray(y).reshape(batch, -1).argmax(axis=1)[:len(chunk)]
         correct += int(sum(int(p) == c for p, (_, c) in zip(pred, chunk)))
     names = "\n".join(p.name for p, _ in rows)
@@ -563,10 +572,11 @@ def run_one(name, batch, seed, cache, out_dir, imagenet_val=None, *, installed=F
             prog = mojolearn.import_model(source, shapes=shapes)
         except UnsupportedModel as e:
             doc["package"] = package_evidence(mojolearn, require_installed=installed)
-            problems = getattr(e, "problems", None)
-            if problems is None:
-                # GAP: the core's UnsupportedModel refusal carries its text only, not the old package's
-                # (node, op, reason) list; the row records the core's words and no per-op census.
+            # the core's refusal lists every construct (autograd/import_refusal.mojo); the adapter's
+            # UnsupportedModel.problems reads them back as (node_or_value_name, op_or_None, reason)
+            problems = e.problems
+            if not problems:
+                # an UnsupportedModel that is not a construct-by-construct import refusal: the core's words
                 doc["status"] = "refused"
                 doc["unsupported"] = [{"node": None, "op": None, "reason": str(e)}]
                 doc["unsupported_ops"] = []
@@ -576,10 +586,8 @@ def run_one(name, batch, seed, cache, out_dir, imagenet_val=None, *, installed=F
             doc["unsupported_ops"] = sorted({p[1] for p in problems if p[1] is not None})
             return doc, out
         doc["import_ms"] = (time.perf_counter() - t0) * 1e3
-        if not (hasattr(prog, "inputs") and hasattr(prog, "outputs")):
-            # GAP: the C library's ImportedProgram serves no input / output descriptors yet.
-            raise RuntimeError("real_model_import: mojolearn_capi ImportedProgram has no inputs/outputs "
-                               "descriptors (GAP); the core must serve them before this row can run")
+        # ImportedProgram.inputs / .outputs: the core's [name, shape, dtype] lists (query 2020, autograd/
+        # session_member.mojo _Q_IMPORTED_IO), read once here, outside every clock
         doc["inputs"] = [[n, list(s), d] for n, s, d in prog.inputs]
         doc["outputs"] = [[n, list(s), d] for n, s, d in prog.outputs]
         want = [tuple(s) for _, s, _ in prog.inputs]

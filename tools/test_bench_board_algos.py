@@ -317,11 +317,13 @@ def test_opponent_rosters():
 
 
 def test_skipped_when_the_wheel_lacks_the_class(monkeypatch):
-    fake = types.ModuleType("mojolearn")
+    # lane old-python-tools (2026-12-08): ours is the shipped adapter, resolved once through A._ml(); a fake adapter
+    # stands in for it (no core library is needed to test the name resolution)
+    fake = types.ModuleType("fake_mojolearn_capi")
     fake.__version__ = "0.0-test"
     fake.Ridge = object
-    monkeypatch.setitem(sys.modules, "mojolearn", fake)
-    with pytest.raises(A.Skipped, match="SKIPPED: not built yet"):
+    monkeypatch.setattr(A, "_ml", lambda: fake)
+    with pytest.raises(A.Skipped, match="SKIPPED: not served by the C library"):
         A._ours_class("sgd-clf")
     with pytest.raises(A.Skipped):
         A.build("lu-solve", "ours", {})
@@ -772,9 +774,9 @@ def test_select_mutual_info_hands_ours_the_function_itself(monkeypatch, lane, fn
     class SelectKBest:
         def __init__(self, **kw):
             self.kw = kw
-    fake = types.SimpleNamespace(SelectKBest=SelectKBest, __version__="0")
+    fake = types.SimpleNamespace(SelectKBest=SelectKBest, __version__="0", __name__="fake_mojolearn_capi")
     setattr(fake, fn, score)
-    monkeypatch.setitem(sys.modules, "mojolearn", fake)
+    monkeypatch.setattr(A, "_ml", lambda: fake)
     D = {"X": np.zeros((8, 6), np.float32), "y": np.zeros(8), "Xq": np.zeros((4, 6), np.float32)}
     make, _, params = A._est_factory(lane, "ours", D)
     assert params["score_func"] is score

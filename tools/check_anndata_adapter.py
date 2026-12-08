@@ -60,12 +60,17 @@ def _same(a, b):
 
 
 def _front_end(name):
-    """The data-format front-end `name` of the shipped adapter, or a refusal.
-
-    GAP: mojolearn_capi (the adapter over the C library) serves no `adapters.<name>` front-end yet; the old package's
-    front-end is never imported in its place (AGENTS.md "The old Python-only code is not used").
-    """
-    raise ImportError(f"GAP: mojolearn_capi serves no adapters.{name} front-end; the old package's is not used")
+    """The data-format front-end `name` of the shipped adapter: `mojolearn_capi.adapters.<name>` (lane old-python-core
+    moved the front-ends there; the old package's is never imported)."""
+    import importlib
+    import mojolearn_capi
+    try:
+        return importlib.import_module("mojolearn_capi.adapters." + name)
+    except ImportError:
+        module = getattr(getattr(mojolearn_capi, "adapters", None), name, None)
+        if module is None:
+            raise
+        return module
 
 
 def run_checks():
@@ -86,7 +91,8 @@ def run_checks():
             checks[name] = "FAILED: %s: %s" % (type(exc).__name__, exc)
             traceback.print_exc()
 
-    live = sorted(row.name for row in mla.FUNCTIONS if row.lane == "main")
+    # the adapter's table rows (mojolearn_capi.adapters.anndata TABLE["functions"], dicts; lane "main" is live)
+    live = sorted(row["name"] for row in mla.TABLE["functions"] if row.get("lane") == "main")
 
     def table():
         exposed = sorted(f"{ns}.{n}" for ns in ("pp", "tl", "gr") for n in vars(getattr(mla, ns)))
