@@ -1956,6 +1956,10 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
         var at = arr.find("state." + String(i))
         if at < 0:
             break
+        if arr.rank(at) > 1:
+            # the old door's refusal (bindings/sequence_optimizer_native_door.mojo:302): a state slot is flat; once
+            # per slot of the one load, not per element
+            raise Error("ValueError: optimizer checkpoint cannot broadcast to its state slot")
         saved.append(_cast_f32(arr, at, n, "state"))
     var sc_t = v.dict_number(0, "scalars.0", found)
     var sc_given = found
@@ -1964,6 +1968,8 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
         var at = arr.find("scalars.1")
         if at < 0:
             raise Error("TypeError: checkpoint scalars require a native pair")
+        if arr.rank(at) > 1:
+            raise Error("ValueError: optimizer checkpoint cannot broadcast to its state slot")  # the old door's :302
         sc = _cast_f32(arr, at, sc_len, "scalars")
     else:
         sc = slot[].sc.copy()
