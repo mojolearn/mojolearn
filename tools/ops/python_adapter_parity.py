@@ -1103,6 +1103,11 @@ def describe(rows, manifest, source, lanes):
                         # "python_attributes_from") and a method's tuple property (CausalLM.blocks,
                         # "python_tuple_property": the def itself is then the private `_<name>_at`)
                         new_attrs |= set(m.get("python_attributes_from") or ())
+                        # genfix3 (not leniency: counted only once python_template renders it, its flag
+                        # RENDERS_PYTHON_PROPERTY; parity-WIRING "genfix3"): a zero-argument method Python reads as a
+                        # property of its name ("python_property": Sequential.layers)
+                        if m.get("python_property") and getattr(python_template, "RENDERS_PYTHON_PROPERTY", False):
+                            new_attrs.add(python_template.def_name(m))
                         if isinstance(m.get("python_tuple_property"), dict) and m["python_tuple_property"].get("count"):
                             new_attrs.add(python_template.def_name(m))
                             new_methods.discard(python_template.def_name(m))

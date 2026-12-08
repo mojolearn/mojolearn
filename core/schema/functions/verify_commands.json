@@ -4,7 +4,7 @@
   "note": "Each answer is ONE JSON text {lines, exit, report}: the lines the old command printed, its exit code (0 verified / pass, 1 mismatch / fail, 2 usage / could not judge, 3 refused: a fast library, 4 cannot run, 5 no reference) and its report (an evidence document, a capture, a profile report) or null. An adapter's CLI prints the lines and exits with the code. A C library is one column and one mode: the old --device and --vendor name the library loaded (another column's word is refused, naming the library that serves it). The request layout of every operation: addresses 0 the output, 1 .. 6 texts; ints 0 the capacity, 1 .. 6 the texts' lengths, 7 .. 12 integer words.",
   "functions": [
     {
-      "name": "verify_lanes", "python": "bindings/mojolearn/__main__.py _verify_dispatch",
+      "name": "verify_lanes", "python": "python -m mojolearn verify",
       "note": "The old `verify` over the CORE verify's lanes: --lanes, --quick, --repeats, --smoke, --json, --json-out (out); profile is a lane-name prefix (graph., distributed., partitioned.) the old single-family commands' lanes share. The old default and --classic / --neural / --all ran the Python identity harness's cells and the bundled models: those stay in the old package; the C library's verify is its lanes.",
       "doc": "Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.",
       "signature": ["*", "lanes", "profile", "quick", "repeats", "tamper", "smoke", "out", "as_json"],
@@ -27,7 +27,7 @@
       "conformance": {"verify_none": "It runs the core verify itself (its lanes are the verify's own, recorded and compared by mojolearn_verify_run); capi/tests/function_conformance_verify_commands.json holds its light cases (an unknown lane's usage answer)."}
     },
     {
-      "name": "verify_tamper_test", "python": "bindings/mojolearn/_verify_all.py cmd_verify_all (--tamper-test)",
+      "name": "verify_tamper_test", "python": "python -m mojolearn verify --tamper-test",
       "doc": "Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.",
       "signature": ["*", "lanes", "as_json"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -43,7 +43,7 @@
       "conformance": {"verify_none": "It runs core verify lanes twice (untouched and tampered), which the verify's own tamper flag already covers (capi/tests/smoke_verify.h)."}
     },
     {
-      "name": "verify_cross_check", "python": "bindings/mojolearn/_verify_all.py cmd_verify_all (--cross-check)",
+      "name": "verify_cross_check", "python": "python -m mojolearn verify --cross-check",
       "doc": "Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.",
       "signature": ["scope", "*", "lanes", "library", "as_json"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -61,7 +61,7 @@
       "conformance": {"verify_none": "It compares two columns' libraries, which a one-library function case cannot hold; its CPU-column answer (no GPU side, exit 4) is a light case in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "verify_compare", "python": "bindings/mojolearn/_verify_all.py cmd_verify_all (--compare)",
+      "name": "verify_compare", "python": "python -m mojolearn verify --compare",
       "doc": "Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).",
       "signature": ["a", "b", "*", "commitment_a", "commitment_b", "challenge_commitment_a", "challenge_commitment_b", "as_json"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -82,7 +82,7 @@
       "conformance": {"verify_none": "It reads two evidence document files, which a function case cannot state; the native check checks/native_tests/verify_commands_check.mojo checks the commitment it verifies (the same document gives one commitment, a moved digest another) and the challenge (order-free, its bump)."}
     },
     {
-      "name": "verify_commitment", "python": "bindings/mojolearn/_verify_all.py cmd_verify_all (--commitment)",
+      "name": "verify_commitment", "python": "python -m mojolearn verify --commitment",
       "doc": "Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.",
       "signature": ["doc"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -97,7 +97,7 @@
       "conformance": {"verify_none": "Its nonce is random by design (a commitment no one can precompute), so it has no digest to record; checks/native_tests/verify_commands_check.mojo checks a commitment is recomputed from its document."}
     },
     {
-      "name": "verify_challenge", "python": "bindings/mojolearn/_verify_all.py cmd_verify_all (--challenge)",
+      "name": "verify_challenge", "python": "python -m mojolearn verify --challenge",
       "doc": "Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).",
       "signature": ["doc", "challenge_from_a", "challenge_from_b"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -114,7 +114,7 @@
       "conformance": {"refusal": {"param": "challenge_from_a", "kind": "int", "value": 3, "text": "TypeError: verify_challenge: a commitment is its 64-digit line or a file's path (str)"}}
     },
     {
-      "name": "verify_report", "python": "bindings/mojolearn/_verify_ledger.py cmd_report",
+      "name": "verify_report", "python": "python -m mojolearn verify --report",
       "doc": "The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.",
       "signature": ["*", "as_json"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -129,7 +129,7 @@
       "conformance": {"verify_none": "It describes the library (its references and table), whose bits differ by version by design; its light succeeding case is in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "verify_env", "python": "bindings/mojolearn/_verify.py cmd_env",
+      "name": "verify_env", "python": "python -m mojolearn env",
       "doc": "What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.",
       "signature": ["*", "as_json"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -144,7 +144,7 @@
       "conformance": {"verify_none": "It describes the library (its column, vendor and mode), whose answer differs by column by design; its light succeeding case is in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "verify_check_fixture", "python": "bindings/mojolearn/_verify.py cmd_check_fixture",
+      "name": "verify_check_fixture", "python": "python -m mojolearn check-fixture",
       "doc": "Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.",
       "signature": ["*", "expect", "as_json"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -160,7 +160,7 @@
       "conformance": {"verify_none": "Its answer carries the library's provenance block (column, vendor) beside the input hashes; its light succeeding case is in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "verify_install_reference", "python": "bindings/mojolearn/_verify.py cmd_install_reference",
+      "name": "verify_install_reference", "python": "python -m mojolearn install-reference",
       "doc": "Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.",
       "signature": ["produced", "confirmed", "out"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -177,7 +177,7 @@
       "conformance": {"refusal": {"param": "produced", "kind": "int", "value": 3, "text": "TypeError: verify_install_reference: produced is an evidence document's path (str)"}}
     },
     {
-      "name": "verify_identity", "python": "bindings/mojolearn/_identity.py cmd_identity",
+      "name": "verify_identity", "python": "python -m mojolearn identity",
       "doc": "Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.",
       "signature": ["*", "lanes", "keep", "repeats", "check", "as_json"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -196,7 +196,7 @@
       "conformance": {"verify_none": "It runs the core verify itself; its check form is a light succeeding case in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "verify_generation", "python": "bindings/mojolearn/_verify_generation.py cmd_verify_generation",
+      "name": "verify_generation", "python": "python -m mojolearn verify-generation",
       "doc": "Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.",
       "signature": ["*", "device", "out", "expect"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -213,7 +213,7 @@
       "conformance": {"refusal": {"param": "out", "kind": "int", "value": 3, "text": "TypeError: verify_generation: out is a path (str)"}}
     },
     {
-      "name": "verify_causal_lm", "python": "bindings/mojolearn/__main__.py _causal_lm_dispatch",
+      "name": "verify_causal_lm", "python": "python -m mojolearn verify-causal-lm",
       "doc": "Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.",
       "signature": ["*", "device", "formats", "output", "compare_left", "compare_right"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -232,7 +232,7 @@
       "conformance": {"verify_none": "It writes checkpoints and a capture file; capi/tests/function_conformance_verify_commands.json holds its light cases (neither output nor compare: the usage refusal) and the fault arm faults-verify-lm-lcg moves its fixture's weights."}
     },
     {
-      "name": "verify_graph", "python": "bindings/mojolearn/_verify_graph.py cmd_verify_graph",
+      "name": "verify_graph", "python": "python -m mojolearn verify-graph",
       "doc": "Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).",
       "signature": ["*", "vendor", "expect", "out", "as_json"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -250,7 +250,7 @@
       "conformance": {"verify_none": "Its cases are core verify lanes (graph.*: recorded and compared by mojolearn_verify_run); a vendor of another library is a light refusal case in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "verify_distributed_program", "python": "bindings/mojolearn/_verify_distributed_program.py command",
+      "name": "verify_distributed_program", "python": "python -m mojolearn verify-distributed-program",
       "doc": "Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).",
       "signature": ["*", "compare", "output"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -266,7 +266,7 @@
       "conformance": {"verify_none": "Its cases are core verify lanes (distributed.*); its missing output is a light refusal case in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "verify_partitioned_program", "python": "bindings/mojolearn/_verify_partitioned_program.py command",
+      "name": "verify_partitioned_program", "python": "python -m mojolearn verify-partitioned-program",
       "doc": "Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).",
       "signature": ["*", "compare", "output"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -282,7 +282,7 @@
       "conformance": {"verify_none": "Its cases are core verify lanes (partitioned.*); its missing output is a light refusal case in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "conformance_export", "python": "bindings/mojolearn/_conformance.py cmd_export",
+      "name": "conformance_export", "python": "python -m mojolearn conformance export",
       "doc": "Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).",
       "signature": ["out", "*", "from_card", "force"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -299,7 +299,7 @@
       "conformance": {"refusal": {"param": "out", "kind": "int", "value": 3, "text": "TypeError: conformance_export: out is a directory's path (str)"}}
     },
     {
-      "name": "conformance_validate", "python": "bindings/mojolearn/_conformance.py cmd_validate",
+      "name": "conformance_validate", "python": "python -m mojolearn conformance validate",
       "doc": "Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).",
       "signature": ["bundle", "*", "report"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -315,7 +315,7 @@
       "conformance": {"verify_none": "It reads a bundle directory; its could-not-judge answer for a path that is no bundle is a light case in capi/tests/function_conformance_verify_commands.json."}
     },
     {
-      "name": "conformance_diff", "python": "bindings/mojolearn/_conformance.py cmd_diff",
+      "name": "conformance_diff", "python": "python -m mojolearn conformance diff",
       "doc": "Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.",
       "signature": ["bundle", "*", "report", "self_check", "all_lanes"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,

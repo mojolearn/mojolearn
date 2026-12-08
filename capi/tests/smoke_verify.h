@@ -75,6 +75,7 @@ static const char *verify_outcome_word(int64_t outcome) {
     case MOJOLEARN_VERIFY_OUTCOME_OWED: return "owed";
     case MOJOLEARN_VERIFY_OUTCOME_REFUSED: return "refused";
     case MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: return "not_on_column";
+    case MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: return "unstable";
     default: return "unknown";
     }
 }

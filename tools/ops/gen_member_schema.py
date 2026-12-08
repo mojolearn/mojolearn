@@ -591,6 +591,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # parity-nn W-NN18 (lane parity): Python's tuple property of the method's items ({"count": <an
                # attribute giving the item count>}: CausalLM.blocks); manifest only
                "python_tuple_property",
+               # genfix3 (parity row Sequential "attributes: layers"): Python's read-only PROPERTY of the method's name
+               # is this zero-argument method's answer (Sequential.layers); manifest only, true only on a method with no
+               # params and no inputs
+               "python_property",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
                # while it does not hold; 2.6: several named outputs, a CSR X)
                "available_when", "available_text", "outputs",
@@ -1829,7 +1833,12 @@ def check_wave1_param(e, p, t, where, ctx):
         # array block after NEW (the param sent as None)
         target = next((m for m in e.get("methods", []) if isinstance(m, dict)
                        and m.get("name") == p["delivered_by"]), None)
-        if ctx["method"] or target is None or not target.get("named") or "dict" not in str(p.get("value", "")):
+        # genfix3: a C56 NAMED CONSTRUCTOR (LanguageModel constructs Sequential) makes a state of the class it
+        # constructs, so the delivering method is that class's (Sequential.load_registry): checked once every file is
+        # read (`check_estimator_refs`), never waved through
+        deferred = target is None and isinstance(e.get("constructs"), str)
+        if ctx["method"] or (target is None and not deferred) or (target is not None and not target.get("named")) \
+                or "dict" not in str(p.get("value", "")):
             problem(where, "delivered_by names a method of %s taking a named array block, on a constructor param whose "
                            "value includes dict" % e.get("name"))
     if "keep" in p and (p["keep"] is not False or "array" not in str(p.get("value", "")).split("|")):
@@ -1952,6 +1961,17 @@ def check_wave1_refs(estimators):
                     e["constructor"], e["name"][len(e["constructs"]) + 1:]))
             else:
                 e["_constructs_index"] = target["_index"]
+                # genfix3: a constructor param's "delivered_by" that names no method of the constructor itself names
+                # a method of the constructed class taking a named array block (`check_wave1_param` deferred it)
+                own = {m.get("name") for m in e.get("methods", []) if isinstance(m, dict)}
+                made = {m.get("name"): m for m in target.get("methods", []) if isinstance(m, dict)}
+                for p in e.get("params", []) if isinstance(e.get("params"), list) else []:
+                    if (isinstance(p, dict) and "delivered_by" in p
+                            and p.get("type") not in ("named_arrays", "held_arrays") and p["delivered_by"] not in own
+                            and not (made.get(p["delivered_by"]) or {}).get("named")):
+                        problem("%s param %s" % (where, p.get("name")),
+                                "delivered_by names a method of %s or of the class it constructs (%s) taking a named "
+                                "array block" % (e.get("name"), e["constructs"]))
         elif "constructor" in e:
             problem(where, "constructor goes with constructs (C56)")
         if "model_file" in e and not (isinstance(e["model_file"], str) and e["model_file"]):
@@ -2677,6 +2697,11 @@ def check_wave1_method(e, m, w):
     if "python_attributes_from" in m and (not m.get("python_hidden") or not isinstance(m["python_attributes_from"], list)
                                           or not all(isinstance(x, str) for x in m["python_attributes_from"])):
         problem(w, "python_attributes_from lists the Python attributes a hidden method's JSON output builds")
+    if "python_property" in m and (m["python_property"] is not True or m.get("params") or m.get("inputs")
+                                   or m.get("arrays") or "admit" in m):
+        # genfix3: Python reads it as `obj.<name>` (no call), so the method takes nothing
+        problem(w, "python_property takes true, on a method with no params, inputs or arrays (Python's read-only "
+                   "property of its name)")
     if "python_property_deleter" in m and (m["python_property_deleter"] is not True
                                            or "python_property_setter" not in m):
         problem(w, "python_property_deleter takes true, beside python_property_setter (del calls it with None)")
@@ -3535,7 +3560,7 @@ def load():
 
 
 #: genfix (round 5): the last load_all's estimators and function paths (see load_all)
-LOADED = {"estimators": [], "function_paths": frozenset()}
+LOADED = {"estimators": [], "function_paths": frozenset(), "verify_lanes": []}
 
 
 def load_all():
@@ -3550,6 +3575,9 @@ def load_all():
     _ABI.update(abi)
     estimators = []
     for path in sorted(SCHEMA_DIR.glob("*.json")):
+        if path.name == VERIFY_LANES_FILE:
+            # genfix3 (core-verify-commands W-VC2): the core verify's own lanes, no estimator file (`check_verify_lanes`)
+            continue
         doc = parse_json(path)
         if doc is None:
             continue
@@ -3585,6 +3613,7 @@ def load_all():
     # lane VERIFY-COVER: the core verify's lanes need every estimator read (genfix2, W-LO6: and the functions, whose
     # state a make may be)
     check_conformance_verify(estimators, functions)
+    LOADED["verify_lanes"] = check_verify_lanes(estimators, functions)
     constants = load_constants()
     if not _PROBLEMS:
         for e in estimators:
@@ -5396,7 +5425,7 @@ def manifest_method(m):
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
                 "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
-                "python_tuple_property"):
+                "python_tuple_property", "python_property"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -5835,7 +5864,9 @@ def manifest_verify():
     return {"verify_all": -1,
             "verify_flags": {"tamper": 1},
             "verify_kinds": {"estimator": 0, "function": 1},
-            "verify_outcomes": {"matched": 0, "differs": 1, "owed": 2, "refused": 3, "not_on_column": 4},
+            # lane core-verify-commands (W-VC3): UNSTABLE, two runs of a selected lane's repeats gave two digests
+            "verify_outcomes": {"matched": 0, "differs": 1, "owed": 2, "refused": 3, "not_on_column": 4,
+                                "unstable": 5},
             "verify_report": [["lane", "text"], ["kind", "int64"], ["outcome", "int64"], ["digest", "text"],
                               ["expected", "text"], ["text", "text"]],
             "verify_coverage": [["name", "text"], ["kind", "int64"], ["lane", "int64"], ["fixture", "int64"],
@@ -6614,7 +6645,10 @@ VERIFY_CALL_KEYS = {"method", "keywords", "input",
 #: nn3's fill rules of a method's C54 arrays (core/verify_types.mojo VERIFY_FILL_*; G4)
 VERIFY_FILLS = ("nn3_ramp",)
 #: the keys of one call of the multi-call form (nn1 W9, G4)
-VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note"}
+VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note",
+                     # genfix3 (core-verify-commands W-VC2): true on the ONE call whose first float32 word the tamper
+                     # moves (core VerifyCall.tamper; core/core_verify.mojo `_calls_digest`)
+                     "tamper"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -6670,7 +6704,7 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         return {m.get("name") for m in cls.get("methods", []) if isinstance(m, dict) and not m.get("c_pending")}
 
     methods = served(t)
-    seen, digests = set(), 0
+    seen, digests, tampers = set(), 0, 0
     as_index = {}
     ran_on = []  # the class each call ran on (None: not known here)
     for k, c in enumerate(calls):
@@ -6717,6 +6751,13 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             seen.add(c["as"])
         if c.get("digest"):
             digests += 1
+        if "tamper" in c:
+            # genfix3 (W-VC2): true only, on one call of the lane
+            if c["tamper"] is not True:
+                problem(w, "tamper takes true (this call's first float32 word is the one the tamper moves)")
+            tampers += 1
+    if tampers > 1:
+        problem(where, "two calls say \"tamper\": true; the tamper moves one call's word")
     if first and digests:
         problem(where, "calls run before the fit (calls_first) digest nothing: the fitted state is digested")
     elif not first and digests != 1:
@@ -6827,11 +6868,12 @@ def _construct_of(by_name, name, w):
     return dict(cv["construct"])
 
 
-def check_conformance_verify(estimators, functions=()):
+def check_conformance_verify(estimators, functions=(), classes=None):
     """Rule zero of every `conformance_verify` (module note above), resolved into `e["_verify"]` (or the one sentence
     into `e["_verify_none"]`) for `conformance_entry`. Once per load, after every estimator is read (and the function
-    schemas: genfix2, a make that is a function's state, W-LO6)."""
-    by_name = {e.get("name"): e for e in estimators}
+    schemas: genfix2, a make that is a function's state, W-LO6). genfix3: `classes`, the schema's estimators when
+    `estimators` are core/schema/verify_lanes.json's lanes (`check_verify_lanes`: a lane is no class)."""
+    by_name = {e.get("name"): e for e in (estimators if classes is None else classes)}
     by_path = {str(f.get("_path")): f for f in functions if isinstance(f, dict)}
     for e in estimators:
         cv = e.get("conformance_verify")
@@ -7080,11 +7122,93 @@ def check_conformance_verify(estimators, functions=()):
         e["_verify"].update(extra)
 
 
-def conformance_text(estimators, digest):
+#: genfix3 (lane core-verify-commands W-VC2, 2026-12-07): core/schema/verify_lanes.json, THE CORE VERIFY'S OWN LANES
+#: (the old single-family verify commands' cases: graph., distributed., partitioned.). Not an estimator file: load_all
+#: skips it in the estimator walk and `check_verify_lanes` reads it. Top level {"source", "lanes"}; each lane is a
+#: `conformance_verify` form (VERIFY_KEYS but "none": a lane of this file runs) whose "estimator" builds it, plus
+#:   "lane"     its name (the verify lane's name, reference key "estimator:<lane>"; no schema class of that name)
+#:   "same_as"  another lane of this file whose digest this lane's must equal in the same run (core VerifyLane.same_as)
+#:   "expect"   {"values": [numbers], "atol": number >= 0}: the analytic oracle of the digested call's first numeric
+#:              field (core VerifyLane.expect_values / expect_atol)
+#:   "profile", "old_case": which old command and case it stands for (core/verify_profiles.mojo runs a profile by the
+#:              lane name's prefix; read by no generator)
+VERIFY_LANES_FILE = "verify_lanes.json"
+VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case"}
+
+
+def check_verify_lanes(estimators, functions=()):
+    """Rule zero of core/schema/verify_lanes.json (VERIFY_LANES_FILE note): [{"name": lane, "verify": the resolved
+    conformance_verify form with "same_as", "expect_values", "expect_atol"}] in the file's order, for
+    `conformance_text` (capi/tests/conformance.json "verify_lanes", which tools/ops/gen_verify_table.py emits as
+    estimator lanes after the schema's)."""
+    path = SCHEMA_DIR / VERIFY_LANES_FILE
+    if not path.exists():
+        return []
+    doc = parse_json(path)
+    if doc is None:
+        return []
+    if not _keys(doc, {"source", "lanes"}, path.name):
+        return []
+    lanes = doc.get("lanes")
+    if not isinstance(lanes, list):
+        problem(path.name, "lanes is a list of lanes")
+        return []
+    classes = {e.get("name") for e in estimators}
+    names = [x.get("lane") for x in lanes if isinstance(x, dict)]
+    pseudo, extras = [], []
+    for k, x in enumerate(lanes):
+        w = "%s lanes[%d]" % (path.name, k)
+        if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
+            continue
+        name = x.get("lane")
+        if not isinstance(name, str) or not name or "\n" in name or name in classes or names.count(name) != 1:
+            problem(w, "lane %r is a name of its own (one line, no schema class, once in the file)" % (name,))
+            continue
+        w = "%s %s" % (path.name, name)
+        if not isinstance(x.get("estimator"), str):
+            problem(w, "estimator names the schema class that builds the lane")
+            continue
+        extra = {}
+        if "same_as" in x:
+            if x["same_as"] == name or x["same_as"] not in names:
+                problem(w, "same_as %r names no other lane of %s" % (x["same_as"], path.name))
+                continue
+            extra["same_as"] = x["same_as"]
+        if "expect" in x:
+            ex = x["expect"]
+            values = ex.get("values") if isinstance(ex, dict) else None
+            atol = ex.get("atol", 0.0) if isinstance(ex, dict) else None
+            if (set(ex) - {"values", "atol"} if isinstance(ex, dict) else True) or not isinstance(values, list) \
+                    or not values or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values) \
+                    or not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
+                problem(w, "expect is {\"values\": [one or more numbers], \"atol\": a number >= 0}")
+                continue
+            extra["expect_values"] = [float(v) for v in values]
+            extra["expect_atol"] = float(atol)
+        cv = {key: value for key, value in x.items() if key in VERIFY_KEYS}
+        pseudo.append({"name": name, "_file": path.name, "conformance_verify": cv})
+        extras.append(extra)
+    check_conformance_verify(pseudo, functions, classes=estimators)
+    out = []
+    for e, extra in zip(pseudo, extras):
+        if "_verify" not in e:
+            continue  # its problem is recorded
+        if "expect_values" in extra and not (e["_verify"].get("calls") or e["_verify"].get("call")):
+            problem("%s %s" % (path.name, e["name"]), "expect checks a digested call's output: give \"calls\"")
+            continue
+        v = dict(e["_verify"])
+        v.update(extra)
+        out.append({"name": e["name"], "verify": v})
+    return out
+
+
+def conformance_text(estimators, digest, verify_lanes=None):
     fx = fixtures()
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
            "schema_hash": digest, "fixture": fx["shared"], "fixtures": fx,
-           "estimators": [conformance_entry(e) for e in estimators]}
+           "estimators": [conformance_entry(e) for e in estimators],
+           # genfix3 (W-VC2): core/schema/verify_lanes.json's lanes (`check_verify_lanes`), read by gen_verify_table only
+           "verify_lanes": list(LOADED["verify_lanes"] if verify_lanes is None else verify_lanes)}
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
 
