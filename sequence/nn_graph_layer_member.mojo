@@ -1742,7 +1742,15 @@ def _moe_set(slot: _SlotP, call: _CallP, require_all: Bool) raises:
     bumps the weight version, so the next forward makes a new resident copy."""
     var names: List[String] = ["router", "gate_up_proj", "down_proj"]
     var at = List[Int](length=3, fill=-1)
-    for i in range(call[].array_count):  # small-loop(the given names)
+    if call[].array_keys == 0:
+        # rt-cnn (C smoke cfcc7709c5 p3nngraph2 :378): set_weights DECLARES router, gate_up_proj, down_proj (all
+        # optional), so the C library hands the block in that declared order with no keys (capi `_block_into`: a given
+        # name is matched there, an absent one is a null array); read by position. The by-name reading below found
+        # no key, assigned nothing, and a wrong-shaped router was never refused at the forward
+        for j in range(min(3, call[].array_count)):  # small-loop(the three declared weights)
+            if nn_array(call, j).given():
+                at[j] = j
+    for i in range(call[].array_count if call[].array_keys != 0 else 0):  # small-loop(the given names)
         var key = _array_key(call, i)
         for j in range(3):  # small-loop(the three weight names)
             if key == names[j]:
