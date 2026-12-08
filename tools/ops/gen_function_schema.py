@@ -1192,9 +1192,43 @@ def check_texts_lent(gen, f, where, req):
         w = "%s texts[%d]" % (where, k)
         # (W2-GEN, audit-p3-f2b SN5 S-TEXTCOUNT: "count": {"int": j} the item count of a TEXTS value, FunctionTextSpec
         # count_slot)
-        if not isinstance(t, dict) or not set(t) <= {"param", at, "length", "count"} or at not in t or "param" not in t:
-            gen.problem(w, "is {\"param\": name, \"%s\": k, \"length\": {\"%s\": j}, \"count\": {\"%s\": i}}" % (
-                at, ik, ik))
+        if not isinstance(t, dict) or not set(t) <= {"param", at, "length", "count", "given"} or at not in t \
+                or "param" not in t:
+            gen.problem(w, "is {\"param\": name, \"%s\": k, \"length\": {\"%s\": j}, \"count\": {\"%s\": i}, "
+                           "\"given\": {\"%s\": f, \"value\": v}}" % (at, ik, ik, ik))
+            continue
+        if "given" in t:
+            # genfix3 (core-admission W-ADM5, wire5-gen A6 owed: check's result_class): A GIVEN TEXT. Lent ONLY when
+            # its param is given (a value, not None): then its bytes go to (address, length) and `value` to int f
+            # (the entry's form word: core/check_entry.mojo ints[10] CHECK_FORM_RESULT_OBJECT); not given, it writes
+            # nothing. So it may share its (address, length) with ONE plain text listed BEFORE it, which the entry
+            # reads in the other form (check's library). Both given: refused by the core in words (core/function_call.mojo
+            # FunctionTextSpec.given_slot). The rule stays: any other sharing of a text's words is a problem.
+            g = t["given"]
+            p = names.get(t["param"])
+            if not isinstance(g, dict) or set(g) != {ik, "value"} or not gen._is_int(g.get(ik)) \
+                    or not gen._is_int(g.get("value")) or g["value"] == 0 or "count" in t or "length" not in t \
+                    or p is None or p.get("default") is not None or p.get("required") or estimator_text(p):
+                gen.problem(w, "given is {\"%s\": the form word, \"value\": its nonzero value}, on a plain TEXT whose "
+                               "param defaults to None (lent only when given)" % ik)
+                continue
+            int_target(gen, {ik: g[ik]}, w, req, "text %s given form" % t["param"])
+            for space, index in ((at, t[at]), (ik, (t["length"] or {}).get(ik) if isinstance(t["length"], dict)
+                                               else None)):
+                takers = [who for who, _ in req.used.get((req.space(space)[0], index), [])]
+                if not gen._is_int(index) or index < 0:
+                    gen.problem(w, "%s is a word index" % space)
+                elif takers and (len(takers) != 1 or not takers[0].startswith("text ")
+                                 or any(x.get("param") == takers[0].split(" ", 2)[1] and "given" in x
+                                        for x in lent[:k] if isinstance(x, dict))):
+                    gen.problem(w, "a given text shares its %s word %d with one plain text listed before it only "
+                                   "(taken by %s)" % (space, index, ", ".join(takers)))
+                elif takers:
+                    req.used[(req.space(space)[0], index)].append(("text %s (given)" % t["param"], None))
+                else:
+                    req.take(space, index, "text %s" % t["param"])
+            if "str" not in set(str(p.get("value", "")).split("|")):
+                gen.problem(w, "param %r takes no str" % t["param"])
             continue
         if "count" in t:
             int_target(gen, t["count"], w, req, "text %s count" % t.get("param"))
@@ -2033,6 +2067,13 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    var t%d = FunctionTextSpec(String(%s), %d, %d)" % (
                 k, gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
             out.append("    t%d.count_slot = %d" % (k, t["count"][ik]))
+            out.append("    lay.texts.append(t%d^)" % k)
+        elif "given" in t:
+            # genfix3 (FunctionTextSpec.given_slot / given_value): lent only when given, its form word then set
+            out.append("    var t%d = FunctionTextSpec(String(%s), %d, %d)" % (
+                k, gen.mojo_str(t["param"]), t[at], t["length"][ik]))
+            out.append("    t%d.given_slot = %d" % (k, t["given"][ik]))
+            out.append("    t%d.given_value = %d" % (k, t["given"]["value"]))
             out.append("    lay.texts.append(t%d^)" % k)
         else:
             out.append("    lay.texts.append(FunctionTextSpec(String(%s), %d, %d))" % (
