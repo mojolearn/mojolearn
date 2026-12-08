@@ -2536,6 +2536,48 @@ def _bunch_method(method, spec):
     return call
 
 
+# ---- python_answer "torch" (lane old-python-core r2 F4; old bindings/mojolearn/importers/_program.py:62-81,
+# ImportedProgram.run_torch, and its door). Presentation only: a method's PyTorch inputs and outputs.
+
+#: The refusal of a device tensor, naming what the C interface lacks (the old door lent CUDA / ROCm tensors on GPU 0
+#: as device buffers).
+_TORCH_DEVICE_TEXT = ("%s: a %s tensor cannot be run here: the C interface has no entry that takes a caller's device "
+                      "pointer (the old run_torch lent CUDA / ROCm tensors on GPU 0 as device buffers); move it to the "
+                      "CPU with .cpu() (the outputs come back on the CPU)")
+
+
+def _torch_inputs(tensors):
+    """A torch-form method's inputs, before the call: a PyTorch tensor on a device is refused in words (the C library
+    takes host buffers only); a host tensor is lent by the admission through its detached view (`_strided_in`, no
+    copy). One attribute read per input, once per call; nothing for a caller of any other method."""
+    for k, t in enumerate(tensors):  # driver-loop: over the call's input tensors
+        device = getattr(t, "device", None)
+        kind = getattr(device, "type", "cpu")
+        if type(t).__module__ == "torch" and kind != "cpu":
+            raise TypeError(_TORCH_DEVICE_TEXT % ("run_torch input %d" % k, kind))
+
+
+def _torch_answer(value, tensors):
+    """A torch-form method's answer as PyTorch tensors: each output array by torch.from_numpy (no copy; the array is
+    the call's own), a tuple of outputs as a tuple. The outputs are host tensors (the first input's device, as the old
+    run_torch answered, is the CPU: a device input is refused by `_torch_inputs`)."""
+    torch = sys.modules.get("torch")
+    if torch is None:
+        import torch  # a caller of run_torch has PyTorch (its inputs are tensors); imported only here
+
+    def one(a):
+        if a is None or type(a).__module__ == "torch":
+            return a
+        if _np is not None:
+            return torch.from_numpy(_np.ascontiguousarray(a))
+        return torch.as_tensor(a)
+    if isinstance(value, tuple):
+        return tuple(one(a) for a in value)
+    if isinstance(value, list):
+        return [one(a) for a in value]
+    return one(value)
+
+
 def _per_key(fn, data, var_names, path, others):
     """Lane wiring-core (parity-main G05 W2): a dict of arrays is one call of `fn` per key, var_names choosing the keys
     in their order (None: every key), answered as a dict; a name not in the dict refused in origin/main's words.

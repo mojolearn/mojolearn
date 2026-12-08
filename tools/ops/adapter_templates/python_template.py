@@ -1840,6 +1840,14 @@ def block_method_lines(e, m):
             call = "_ordered_answer(%s, %r, {%s}, %r)" % (
                 call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra),
                 tuple(pa.get("none_negative") or ()))
+    if pa and pa.get("form") == "torch":
+        # lane old-python-core r2 F4 (old bindings/mojolearn/importers/_program.py:62, ImportedProgram.run_torch):
+        # PyTorch tensors in (the variadic array list; a host tensor is lent through its detached view, a device
+        # tensor refused before the call: the C interface takes no caller device pointer), the outputs as tensors
+        # (torch.from_numpy, no copy); runtime `_torch_inputs` / `_torch_answer`. Presentation only
+        tensors = next(a["name"] for a in m.get("arrays") or () if a.get("variadic"))
+        pre.append("        _torch_inputs(%s)" % tensors)
+        call = "_torch_answer(%s, %s)" % (call, tensors)
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
@@ -2360,7 +2368,9 @@ def estimators_py(plans):
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
             "                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
-            "                       _steps_answer)", "",
+            "                       _steps_answer,",
+            # lane old-python-core r2 F4: python_answer "torch" (ImportedProgram.run_torch)
+            "                       _torch_inputs, _torch_answer)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

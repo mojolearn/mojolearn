@@ -785,7 +785,10 @@ PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # (step, item) over the core's answer for `count` steps from `start` (params named by "start",
                   # "count", "depth"; outputs "index" the steps, "values" the items stacked step by step), made
                   # `depth` steps per core call, an error raised at its own step (TokenBatches.prefetch)
-                  "steps")
+                  "steps",
+                  # lane old-python-core r2 F4 (old bindings/mojolearn/importers/_program.py:62): PyTorch tensors in
+                  # (the method's variadic array list) and out (ImportedProgram.run_torch); no other key
+                  "torch")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
