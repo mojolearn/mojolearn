@@ -15,9 +15,9 @@
  *            the member's words.
  *   half     a float16 classifier (cross_entropy) fits on the int32 labels; predict answers labels of classes_;
  *            predict_proba rows sum to 1 within float16's resolution (2^-10 a term).
- *   refusals to(dtype='bfloat16'); a float64 model's state_dict (a float32-only method); a float64 model with a silu
- *            layer at fit (the plan's words); on the Apple column (no float64) to(dtype='float64') in PyTorch's MPS
- *            words.
+ *   refusals to(dtype='bfloat16'); a float16 model with an rms_norm layer at fit (the plan's words; lane
+ *            seq-dtypes2: silu fits, a float64 model's state_dict answers); on the Apple column (no float64)
+ *            to(dtype='float64') in PyTorch's MPS words.
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -28,7 +28,8 @@
 #include <string.h>
 
 enum { SDT_N = MOJOLEARN_CONFORMANCE_ROWS, SDT_D = MOJOLEARN_CONFORMANCE_COLS };
-enum { SDT_Q_LINEAR = 0, SDT_Q_RELU = 1, SDT_Q_SILU = 31, SDT_Q_COMPILE = 108, SDT_Q_STATE_DICT = 114, SDT_Q_TO = 118 };
+enum { SDT_Q_LINEAR = 0, SDT_Q_RELU = 1, SDT_Q_SILU = 31, SDT_Q_RMS_NORM = 53, SDT_Q_COMPILE = 108,
+       SDT_Q_STATE_DICT = 114, SDT_Q_TO = 118 };
 
 #define SDT_MPS_F64 \
     "TypeError: Cannot convert a MPS Tensor to float64 dtype as the MPS framework doesn't support float64. Please use float32 instead."
@@ -180,10 +181,8 @@ static void sdt_fit_case(void) {
                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, pred, SDT_N, 1, MOJOLEARN_DTYPE_F64,
                                  0, NULL));
         for (int i = 0; i < SDT_N; i++) CHECK(isfinite(pred[i]), "float64 predict row %d is %g", i, pred[i]);
-        /* a float32-only method of a float64 model */
-        REFUSED(sdt_method(fa, a, SDT_Q_STATE_DICT, 0, NULL, NULL, NULL, NULL, NULL), "state_dict of a float64 model");
-        EXPECT_TEXT("ValueError: Sequential.state_dict runs float32 models; this model is float64 (call "
-                    ".to(dtype='float32') first, or use fit / predict / predict_proba, which run in float64)");
+        /* lane seq-dtypes2: state_dict of a float64 model answers (its tensors in float64) */
+        OK(sdt_method(fa, a, SDT_Q_STATE_DICT, 0, NULL, NULL, NULL, NULL, NULL));
     }
     mojolearn_member_free(fa, a);
     mojolearn_member_free(fb, b);
@@ -226,19 +225,36 @@ static void sdt_refusals_case(void) {
     REFUSED(sdt_to(f, s, "bfloat16"), "to(dtype='bfloat16')");
     EXPECT_TEXT("ValueError: Sequential.to: dtype must be 'float32', 'float64' or 'float16' (or torch.float32, "
                 "torch.float64, torch.float16), got 'bfloat16'");
+    /* lane seq-dtypes2: silu has a float16 form now (the fit answers); rms_norm is still refused by name */
     OK(sdt_linear(f, s, 4));
     OK(sdt_method(f, s, SDT_Q_SILU, 0, NULL, NULL, NULL, NULL, NULL));
     OK(sdt_linear(f, s, 1));
     OK(sdt_compile(f, s, "mse", "adam"));
     if (sdt_to(f, s, "float16") == 0) {
-        REFUSED(sdt_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32), "a float16 model with a silu layer");
-        EXPECT_TEXT("ValueError: Sequential(dtype='float16'): layer 1 (code 32) has no float16 form; a float16 model "
-                    "is made of linear, relu, sigmoid, tanh, softmax, layer_norm, dropout, residual, flatten, reshape "
-                    "and identity layers (call .to(dtype='float32') to run this model in float32)");
+        OK(sdt_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
     } else {
         CHECK(0, "to(dtype='float16'): %s", last_error());
     }
     mojolearn_member_free(f, s);
+    int64_t g = -1, u = 0;
+    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &g, &u));
+    OK(sdt_linear(g, u, 4));
+    OK(sdt_method(g, u, SDT_Q_RMS_NORM, 0, NULL, NULL, NULL, NULL, NULL));
+    OK(sdt_linear(g, u, 1));
+    OK(sdt_compile(g, u, "mse", "adam"));
+    if (sdt_to(g, u, "float16") == 0) {
+        REFUSED(sdt_fit(g, u, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32), "a float16 model with an rms_norm layer");
+        EXPECT_TEXT("ValueError: Sequential(dtype='float16'): layer 1 (code 35) has no float16 form; a float16 model "
+                    "is made of linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, batch_norm, dropout, "
+                    "residual, branch, concat, multiply, flatten, reshape, identity, gelu, silu, softplus, leaky_relu, "
+                    "elu, embedding (the first layer), conv1d, conv2d, conv_transpose1d, conv_transpose2d, max_pool1d, "
+                    "max_pool2d, avg_pool1d, avg_pool2d, adaptive_avg_pool1d, adaptive_avg_pool2d, rnn / lstm / gru "
+                    "and multihead_attention (the transformer encoder layer's parts) layers (call "
+                    ".to(dtype='float32') to run this model in float32)");
+    } else {
+        CHECK(0, "to(dtype='float16'): %s", last_error());
+    }
+    mojolearn_member_free(g, u);
 }
 
 static void smoke_seq_dtypes(void) {

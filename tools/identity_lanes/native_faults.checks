@@ -1100,7 +1100,7 @@ checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_sgd_ascent.pa
 # ---- seq-dtypes2 (lane seq-dtypes2, 2026-12-07): the next layers, losses and optimizers of a float64 / float16 model;
 # every row is caught by seq_wide_check's hand-derived values (test_seq_wide_next_layers_by_hand: conv1d -13.75,
 # pools 35 / 28, batch_norm 4.5, embedding 5, attention 4, multiply 18), test_seq_wide_gru_by_hand or
-# test_seq_wide_rmsprop_huber_descends. C smoke: smoke_seq_dtypes.h sdt_conv_case catches conv-bias and pool-min
+# test_seq_wide_rmsprop_huber_descends. C smoke: smoke_seq_dtypes.h (linear models only) catches none of them
 # faults-seq-wide-conv-bias: seq_wide.mojo:830 the convolution body subtracts its bias
 checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_conv_bias.patch
 # faults-seq-wide-pool-min: seq_wide.mojo:916 the max pool keeps the minimum
