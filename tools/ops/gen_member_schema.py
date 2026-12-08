@@ -705,7 +705,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # "scalar_dict"} (the RESULT's fields as Python ints: state_dict), {"form": "shaped", "values": <field>,
                # "shape": <field>} (the values reshaped by the shape field, a Python scalar for an empty shape: the
                # RandomStream draws): parity-main G03 W4 - W6
-               "python_answer"}
+               "python_answer",
+               # lane parity-wiring round 2: a series-major "[s,h]" output presented (h,) by the core when one series
+               # of a 1-D y was fitted (SCHEMA_SHAPE_FORM_SERIES_BY_Y; parity-main G11 W5, G15 W5)
+               "squeeze_series"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
@@ -3211,13 +3214,16 @@ def check_attribute(e, a, where):
     for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
-    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith("[t"):
-        problem(w, "rank_by_y drops the target axis: the shape leads with t (\"[t,d]\" / \"[t]\")")
+    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith(("[t", "[s")):
+        problem(w, "rank_by_y drops the target (or series) axis: the shape leads with t or s (\"[t,d]\" / \"[s]\")")
     if "none_unless_word" in a:
-        nw = a["none_unless_word"]
-        if ("when_word" in a or not isinstance(nw, dict) or set(nw) != {"at", "in"} or not _is_int(nw.get("at"))
-                or not isinstance(nw.get("in"), list) or not all(_is_int(v) for v in nw["in"])):
-            problem(w, "none_unless_word is {\"at\": NEW word, \"in\": [ints]} (when_word's None form; not both)")
+        # (round 2: a list of up to two conditions, OR-ed: StandardScaler mean_)
+        conds = a["none_unless_word"] if isinstance(a["none_unless_word"], list) else [a["none_unless_word"]]
+        if "when_word" in a or not 1 <= len(conds) <= 2 or not all(
+                isinstance(nw, dict) and set(nw) == {"at", "in"} and _is_int(nw.get("at"))
+                and isinstance(nw.get("in"), list) and all(_is_int(v) for v in nw["in"]) for nw in conds):
+            problem(w, "none_unless_word is {\"at\": NEW word, \"in\": [ints]} or a list of two (OR-ed; when_word's "
+                       "None form; not both)")
     if "rank3" in a:
         r3 = a["rank3"]
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
@@ -3971,12 +3977,15 @@ def attribute_words(a, abi):
             raise SchemaError("when_word is {\"at\": a NEW word index, \"in\": [its whole values]}")
         extra["when_at"] = int(ww["at"])
         extra["when_in"] = [int(v) for v in ww["in"]]
-    if isinstance(a.get("none_unless_word"), dict):
+    if isinstance(a.get("none_unless_word"), (dict, list)):
         # lane parity-wiring: when_word's condition, an unmet one read as None (SCHEMA_PRESENT_NONE_UNLESS_WORD,
-        # written with the other present bits by estimator_lines)
-        nw = a["none_unless_word"]
-        extra["when_at"] = int(nw.get("at", -1))
-        extra["when_in"] = [int(v) for v in nw.get("in", [])]
+        # written with the other present bits by estimator_lines); round 2: a second condition OR-ed (when2_*)
+        conds = a["none_unless_word"] if isinstance(a["none_unless_word"], list) else [a["none_unless_word"]]
+        extra["when_at"] = int(conds[0].get("at", -1))
+        extra["when_in"] = [int(v) for v in conds[0].get("in", [])]
+        if len(conds) > 1:
+            extra["when2_at"] = int(conds[1].get("at", -1))
+            extra["when2_in"] = [int(v) for v in conds[1].get("in", [])]
 
     def dt():
         if abi is None or dtype_name in ("labels", "text"):
@@ -4892,6 +4901,11 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.when_at = %d" % (k, extra["when_at"]))
             for v in extra["when_in"]:
                 body.append("    a%d.when_in.append(%d)" % (k, v))
+        if extra.get("when2_at", -1) != -1:
+            # lane parity-wiring round 2: the second condition, OR-ed (SchemaAttribute.when2_at / when2_in)
+            body.append("    a%d.when2_at = %d" % (k, extra["when2_at"]))
+            for v in extra["when2_in"]:
+                body.append("    a%d.when2_in.append(%d)" % (k, v))
         if extra.get("rank_at", -1) != -1:
             # audit-p3-m-mix S1 (SchemaAttribute.rank_at / rank_by, W1C-CORE): the rank by a NEW word's value
             body.append("    a%d.rank_at = %d" % (k, extra["rank_at"]))
@@ -5054,6 +5068,10 @@ def output_shape_form(m):
     if len(dims) == 1:
         return 1
     if len(dims) == 2:
+        if m.get("squeeze_series"):
+            # lane parity-wiring round 2: series-major "[s,h]" SCHEMA_SHAPE_FORM_SERIES_BY_Y ((h,) for one series of a
+            # 1-D y); time-major "[t,s]" the BY_Y rule on its one series column
+            return 5 if dims[0] == "s" else 3
         return 3 if dims[1] == "t" else 2
     return 0
 

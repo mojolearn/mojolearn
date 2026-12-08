@@ -337,6 +337,8 @@ comptime SCHEMA_SHAPE_FORM_VECTOR = 1      # "[n]": one value per row, rank 1
 comptime SCHEMA_SHAPE_FORM_MATRIX = 2      # "[n,k]": rank 2, one column included
 comptime SCHEMA_SHAPE_FORM_BY_Y = 3        # "[n,t]": rank 1 when one column and the fit's y was a vector, else rank 2
 comptime SCHEMA_SHAPE_FORM_X3 = 4          # "[n,t,f]" of an X "[n,t,f]": rank 3 (n, t, cols / t) of a rank-3 X
+comptime SCHEMA_SHAPE_FORM_SERIES_BY_Y = 5  # "[s,h]" series-major (lane parity-wiring round 2, parity-main G11 W5 /
+                                            # G15 W5): rank 1 (h,) when ONE series and the fit's y was a vector
 
 #: Where a fitted ATTRIBUTE is stored (core/member_schema_run.mojo `schema_attribute_read`).
 comptime SCHEMA_ATTR_BLOCK = 0             # a whole export block (MEMBER_BLOCK_*)
@@ -1429,6 +1431,10 @@ struct SchemaAttribute(Copyable, Movable):
     # `rank3_at` whose scalar v makes the MIDDLE extent 2**v (IVFPQIndex codebooks_ by pq_bits_)
     var rank3_at: Int
     var rank3_kind: Int
+    # (round 2, parity-main G11 W2) a SECOND when_word condition OR-ed with the first (-1 none): StandardScaler mean_
+    # exists unless both with_mean and with_std are False
+    var when2_at: Int
+    var when2_in: List[Int]
     # lane parity-large-c (G18, the rank-4 CNN attributes): the export block whose float64 words are this attribute's
     # FULL shape for this state (-1: the static rank's answer). Conv2d weight_ (out, in / groups, kh, kw), a pool's
     # indices_ in the last forward's shape: core/member_schema_run.mojo `schema_attribute_shape` answers [rank, e0 ..]
@@ -1470,6 +1476,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.present_bits = 0
         self.rank3_at = -1
         self.rank3_kind = 0
+        self.when2_at = -1
+        self.when2_in = List[Int]()
         self.shape_block = -1
 
 

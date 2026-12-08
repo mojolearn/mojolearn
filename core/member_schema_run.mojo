@@ -167,6 +167,12 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             for k in range(len(a.when_in)):  # small-loop(the values of one attribute's condition, once per read)
                 if a.when_in[k] == word:
                     present = True
+        if not present and a.when2_at >= 0 and a.when2_at < len(record.words):
+            # (round 2) the second condition, OR-ed (StandardScaler mean_: with_mean or with_std)
+            var word2 = Int(record.words[a.when2_at])
+            for k in range(len(a.when2_in)):  # small-loop(the values of the second condition)
+                if a.when2_in[k] == word2:
+                    present = True
         if not present and (a.present_bits & SCHEMA_PRESENT_NONE_UNLESS_WORD) != 0:
             # "none_unless_word" (lane parity-wiring; parity-main G11 W2, G12 W3): the condition's None form, as the
             # Python class set the attribute to None (StandardScaler mean_ with with_mean=False, SelfOrganizingMap
