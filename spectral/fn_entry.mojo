@@ -38,7 +38,7 @@ CARE: once per call: a member route (the class's construction work: one route ro
 Python door's per-call route), one NEW, ONE fit, one free (the door's sequence); a sparse affinity becomes the member's
 COO words in one parallel pass over the rows (the door reads a SciPy container's stored triples instead); the DPT op
 reads the state's words in place. No loop over rows or elements runs serially here. State: the embedding's route, resolved once per library (`_se_route`); nothing else is kept
-between calls; the member state of op 0 lives for the call only).
+between calls (the member state of op 0 lives for the call only).
 """
 from std.memory import alloc, bitcast, unsafe_memcpy
 from std.atomic import Atomic, Ordering

@@ -448,11 +448,13 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
 
 
 def function_run(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-                 arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int) raises -> Int:
+                 arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
+                 present: Int = 0) raises -> Int:
     """ONE CALL of function `id` (core/function_call.mojo `function_call_body`): the RESULT handle, 0 when the call
-    keeps none. The plan is read, never copied."""
+    keeps none. The plan is read, never copied. `present` (0: not asked): one byte per visible output written with its
+    presence for these values (lane care-spine: an in-process caller's answer to `function_sizes`' dtype -1)."""
     var plan = function_plan_at(id)
-    return function_call_body(plan[], keys, values, array_keys, arrays, dsts, values_out, n_values)
+    return function_call_body(plan[], keys, values, array_keys, arrays, dsts, values_out, n_values, present)
 
 
 def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],

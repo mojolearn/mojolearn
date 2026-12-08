@@ -19,8 +19,8 @@ THREADS (capi/mojolearn_core.h "THREADS"): a function is called one call at a ti
 MOJOLEARN_GIL_FREE (no function does yet): the caller serializes calls of this module; the core's device lock covers
 the device. Serial by nature (one call); the function's body is parallel inside as its family is.
 """
-from core.function_route import function_find, function_sizes, function_run, function_plan_at
-from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
+from core.function_route import function_find, function_run, function_plan_at
+from core.function_call import FunctionView, FUNCTION_OUTPUT_SCALAR
 from core.result_store import result_at, result_field, result_copy, result_release, RESULT_DTYPE_TEXT, ResultArray
 from core.result_store import result_notice_at
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
@@ -406,24 +406,25 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     var plan = function_plan_at(id)
     var n_scalars = len(plan[].scalars)
     var scalars = List[Float64](length=n_scalars if n_scalars > 0 else 1, fill=0.0)
-    # the sizes say which outputs exist for these values (dtype -1: absent); no data is read
-    var sizes = function_sizes(id, keys, values, array_keys, views)
+    # which outputs exist for these values: one byte per visible output, written by the call itself (lane care-spine:
+    # was a sizing pass, `function_sizes`, before every call: a second reading of the keywords and arrays)
+    var present = List[UInt8](length=max(len(plan[].visible), 1), fill=UInt8(0))
     # no dst: every array output is kept in the RESULT (as the C smoke reads them) and copied out once below
     var handle = function_run(id, keys, values, array_keys, views, List[FunctionView](), Int(scalars.unsafe_ptr()),
-                              n_scalars)
+                              n_scalars, Int(present.unsafe_ptr()))
     _ = len(arrays)  # the views above read the arrays' bytes: alive past the call (AGENTS.md part 6)
     var out = FunctionOutputs()
     try:
         var s = 0
         for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
             ref o = plan[].layout.outputs[plan[].visible[k]]
-            var dtype = sizes[FUNCTION_SIZE_WORDS * k + 1]
+            var exists = present[k] != 0
             out.names.append(o.name.copy())
             out.texts.append(List[String]())
             if o.kind == FUNCTION_OUTPUT_SCALAR:
                 var one: List[Float64] = [scalars[s] if s < len(scalars) else 0.0]
                 s += 1
-                out.present.append(dtype >= 0)
+                out.present.append(exists)
                 out.values.append(one^)
                 out.rows.append(1)
                 out.cols.append(0)
@@ -435,7 +436,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 out.rows.append(0)
                 out.cols.append(0)
                 continue
-            if dtype < 0 or handle == 0:
+            if not exists or handle == 0:
                 out.present.append(False)
                 out.values.append(List[Float64]())
                 out.rows.append(0)
