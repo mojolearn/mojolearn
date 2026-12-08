@@ -116,7 +116,9 @@ from core.step_phase import (
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from core.ctx_key import ctx_cache_key, ctx_cache_slot
+from core.ctx_key import (
+    ctx_cache_key, ctx_cache_find, ctx_cache_lock, ctx_cache_unlock, CTX_CACHE_RESERVE,
+)
 from core.device_scan import (
     NONFINITE_NONE,
     SCAN_BLOCKS,
@@ -2148,38 +2150,57 @@ struct _AttnScanCache(Defaultable, Movable):
     # lane/fam2-lm: one entry per device context (`ids[i]` is the key of
     # entry i, core/ctx_key.mojo); the first pass held one entry per process,
     # which handed context A's buffers to context B in a two-GPU process.
+    # audit-driver (2026-12-08): the lists reserve CTX_CACHE_RESERVE entries and a context's first use appends under
+    # `lock` (core/ctx_key.mojo CONCURRENT CONTEXTS): a multi-GPU fit's ranks scan at once, each on its own entry
+    # (was: appended without a lock, so the transformer_block kind was refused there).
     var ids: List[Int]
     var part: List[DeviceBuffer[DType.float32]]  # each [_SCAN_CACHE_PART]
     var flag: List[DeviceBuffer[DType.float32]]  # each [_SCAN_CACHE_FLAGS]
     var host: List[HostBuffer[DType.float32]]  # each [_SCAN_CACHE_PART + _SCAN_CACHE_FLAGS]
+    var lock: List[Int64]
 
     def __init__(out self):
-        self.ids = List[Int]()
-        self.part = List[DeviceBuffer[DType.float32]]()
-        self.flag = List[DeviceBuffer[DType.float32]]()
-        self.host = List[HostBuffer[DType.float32]]()
+        self.ids = List[Int](capacity=CTX_CACHE_RESERVE)
+        self.part = List[DeviceBuffer[DType.float32]](capacity=CTX_CACHE_RESERVE)
+        self.flag = List[DeviceBuffer[DType.float32]](capacity=CTX_CACHE_RESERVE)
+        self.host = List[HostBuffer[DType.float32]](capacity=CTX_CACHE_RESERVE)
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _ATTN_SCAN_CACHE = SharedSlot[_AttnScanCache, "MojolearnAttnScanCacheV2"]
+comptime _ATTN_SCAN_CACHE = SharedSlot[_AttnScanCache, "MojolearnAttnScanCacheV3", 3]
 
 
 def _scan_cache_slot(ctx: DeviceContext) raises -> Int:
     """This context's entry in the scan cache, created (all three buffers)
-    on the context's first use."""
+    on the context's first use, appended under the cache's lock (audit-driver:
+    core/ctx_key.mojo CONCURRENT CONTEXTS); a later use is one scan."""
     var g = _ATTN_SCAN_CACHE.get_or_create_ptr()
-    var si = ctx_cache_slot(g[].ids, ctx)
+    var key = ctx_cache_key(ctx)
+    var si = ctx_cache_find(g[].ids, key)
     if si >= 0:
         return si
+    # the buffers are made outside the lock (a creation may raise)
     step_count_device_alloc()
-    g[].part.append(ctx.enqueue_create_buffer[DType.float32](_SCAN_CACHE_PART))
+    var part = ctx.enqueue_create_buffer[DType.float32](_SCAN_CACHE_PART)
     step_count_device_alloc()
-    g[].flag.append(ctx.enqueue_create_buffer[DType.float32](_SCAN_CACHE_FLAGS))
+    var flag = ctx.enqueue_create_buffer[DType.float32](_SCAN_CACHE_FLAGS)
     step_count_host_alloc()
-    g[].host.append(
-        ctx.enqueue_create_host_buffer[DType.float32](_SCAN_CACHE_PART + _SCAN_CACHE_FLAGS)
-    )
-    g[].ids.append(ctx_cache_key(ctx))
-    return len(g[].ids) - 1
+    var host = ctx.enqueue_create_host_buffer[DType.float32](_SCAN_CACHE_PART + _SCAN_CACHE_FLAGS)
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
+    ctx_cache_lock(word)
+    si = ctx_cache_find(g[].ids, key)
+    if si < 0:
+        g[].part.append(part^)
+        g[].flag.append(flag^)
+        g[].host.append(host^)
+        g[].ids.append(key)
+        si = len(g[].ids) - 1
+    else:
+        _ = part^
+        _ = flag^
+        _ = host^
+    ctx_cache_unlock(word)
+    return si
 
 
 def _scan_cache_host(ctx: DeviceContext) raises -> MutPointer[Float32, MutAnyOrigin]:
@@ -2440,24 +2461,53 @@ struct AttnFwdScan(Copyable, Movable):
 
 
 struct _AttnFwdScanLast(Defaultable, Movable):
-    # The last fused forward scan of this process: the caller takes it right
-    # after the forward returns (`attention_fwd_scan_take`).
-    var ctx_id: Int
-    var rec: AttnFwdScan
+    # The last fused forward scan of each device context: the caller takes it
+    # right after the forward returns (`attention_fwd_scan_take`) on the same
+    # context. audit-driver (2026-12-08): one record per context (`ids[i]` is
+    # the key of `recs[i]`, core/ctx_key.mojo CONCURRENT CONTEXTS: reserved,
+    # first use appended under `lock`); it was ONE record a process, which two
+    # ranks of a multi-GPU fit would write at once (the transformer_block kind
+    # was refused there). With one context it is the same one record.
+    var ids: List[Int]
+    var recs: List[AttnFwdScan]
+    var lock: List[Int64]
 
     def __init__(out self):
-        self.ctx_id = 0
-        self.rec = AttnFwdScan()
+        self.ids = List[Int](capacity=CTX_CACHE_RESERVE)
+        self.recs = List[AttnFwdScan](capacity=CTX_CACHE_RESERVE)
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _ATTN_FWD_SCAN_LAST = SharedSlot[_AttnFwdScanLast, "MojolearnAttnFwdScanLastV2"]
+comptime _ATTN_FWD_SCAN_LAST = SharedSlot[_AttnFwdScanLast, "MojolearnAttnFwdScanLastV3", 3]
 
 
-def attention_fwd_scan_clear() raises:
-    """Forget the last fused forward scan (called before a fused forward)."""
+def _fwd_scan_slot(
+    g: UnsafePointer[_AttnFwdScanLast, MutUntrackedOrigin], ctx: DeviceContext
+) raises -> Int:
+    """audit-driver: the context's record in `g` (the slot, looked up once by
+    the caller), made empty on the context's first use under the lock; a
+    later use is one scan."""
+    var key = ctx_cache_key(ctx)
+    var si = ctx_cache_find(g[].ids, key)
+    if si >= 0:
+        return si
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
+    ctx_cache_lock(word)
+    si = ctx_cache_find(g[].ids, key)
+    if si < 0:
+        g[].recs.append(AttnFwdScan())
+        g[].ids.append(key)
+        si = len(g[].ids) - 1
+    ctx_cache_unlock(word)
+    return si
+
+
+def attention_fwd_scan_clear(ctx: DeviceContext) raises:
+    """Forget the last fused forward scan of `ctx` (called before a fused
+    forward on it)."""
     comptime if IDN_ATTN_BWD_SCAN_REUSE:
         var g = _ATTN_FWD_SCAN_LAST.get_or_create_ptr()
-        g[].rec.clear()
+        g[].recs[_fwd_scan_slot(g, ctx)].clear()
 
 
 def _attn_fwd_scan_note(
@@ -2465,32 +2515,34 @@ def _attn_fwd_scan_note(
     qmax: Float64, kmax: Float64, vmax: Float64,
 ) raises:
     """Record a fused forward's regime-scan maxima (the values the host
-    already holds; no device work)."""
+    already holds; no device work) in `ctx`'s record."""
     comptime if IDN_ATTN_BWD_SCAN_REUSE:
         var g = _ATTN_FWD_SCAN_LAST.get_or_create_ptr()
-        g[].ctx_id = ctx_cache_key(ctx)
-        g[].rec.ok = True
-        g[].rec.q = q
-        g[].rec.k = k
-        g[].rec.v = v
-        g[].rec.nq = nq
-        g[].rec.nkv = nkv
-        g[].rec.qmax = qmax
-        g[].rec.kmax = kmax
-        g[].rec.vmax = vmax
+        var si = _fwd_scan_slot(g, ctx)
+        g[].recs[si].ok = True
+        g[].recs[si].q = q
+        g[].recs[si].k = k
+        g[].recs[si].v = v
+        g[].recs[si].nq = nq
+        g[].recs[si].nkv = nkv
+        g[].recs[si].qmax = qmax
+        g[].recs[si].kmax = kmax
+        g[].recs[si].vmax = vmax
 
 
 def attention_fwd_scan_take(
     ctx: DeviceContext, q: Int, nq: Int, k: Int, v: Int, nkv: Int
 ) raises -> AttnFwdScan:
-    """The last fused forward scan when it was taken on `ctx` over exactly
+    """The last fused forward scan of `ctx` when it was taken over exactly
     these buffers and lengths, else an empty record. Clears the record."""
     var out = AttnFwdScan()
     comptime if IDN_ATTN_BWD_SCAN_REUSE:
         var g = _ATTN_FWD_SCAN_LAST.get_or_create_ptr()
-        if g[].ctx_id == ctx_cache_key(ctx) and g[].rec.valid_for(q, nq, k, v, nkv):
-            out = g[].rec.copy()
-        g[].rec.clear()
+        var si = ctx_cache_find(g[].ids, ctx_cache_key(ctx))
+        if si >= 0:
+            if g[].recs[si].valid_for(q, nq, k, v, nkv):
+                out = g[].recs[si].copy()
+            g[].recs[si].clear()
     return out^
 
 
@@ -8250,17 +8302,51 @@ struct _AttnScratch(Defaultable, Movable):
     # lane/fam2-lm: `_ATTN_SCRATCH_SLOTS` buffers per device context; context
     # entry e (key `ids[e]`, core/ctx_key.mojo) owns
     # `bufs[e * _ATTN_SCRATCH_SLOTS + slot]`.
+    # audit-driver (2026-12-08): the lists reserve CTX_CACHE_RESERVE contexts and a context's first use appends under
+    # `lock` (core/ctx_key.mojo CONCURRENT CONTEXTS); a context's growth replaces only its own entries.
     var ids: List[Int]
     var bufs: List[DeviceBuffer[DType.float32]]
     var cells: List[Int]
+    var lock: List[Int64]
 
     def __init__(out self):
-        self.ids = List[Int]()
-        self.bufs = List[DeviceBuffer[DType.float32]]()
-        self.cells = List[Int]()
+        self.ids = List[Int](capacity=CTX_CACHE_RESERVE)
+        self.bufs = List[DeviceBuffer[DType.float32]](capacity=CTX_CACHE_RESERVE * _ATTN_SCRATCH_SLOTS)
+        self.cells = List[Int](capacity=CTX_CACHE_RESERVE * _ATTN_SCRATCH_SLOTS)
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _ATTN_SCRATCH = SharedSlot[_AttnScratch, "MojolearnAttnScratchV2"]
+comptime _ATTN_SCRATCH = SharedSlot[_AttnScratch, "MojolearnAttnScratchV3", 3]
+
+
+def _attn_scratch_entry(g: UnsafePointer[_AttnScratch, MutUntrackedOrigin], ctx: DeviceContext) raises -> Int:
+    """audit-driver: the context's entry in `g` (the slot, looked up once by the caller): its
+    `_ATTN_SCRATCH_SLOTS` one-float buffers made on the context's first use (outside the lock: a creation may
+    raise), appended under the lock; a later use is one scan."""
+    var key = ctx_cache_key(ctx)
+    var e = ctx_cache_find(g[].ids, key)
+    if e >= 0:
+        return e
+    var b0 = ctx.enqueue_create_buffer[DType.float32](1)
+    var b1 = ctx.enqueue_create_buffer[DType.float32](1)
+    var b2 = ctx.enqueue_create_buffer[DType.float32](1)
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
+    ctx_cache_lock(word)
+    e = ctx_cache_find(g[].ids, key)
+    if e < 0:
+        g[].bufs.append(b0^)
+        g[].bufs.append(b1^)
+        g[].bufs.append(b2^)
+        for _ in range(_ATTN_SCRATCH_SLOTS):  # small-loop(the three scratch slots' sizes)
+            g[].cells.append(1)
+        g[].ids.append(key)
+        e = len(g[].ids) - 1
+    else:
+        _ = b0^
+        _ = b1^
+        _ = b2^
+    ctx_cache_unlock(word)
+    return e
 
 
 def _attn_scratch(ctx: DeviceContext, slot: Int, cells: Int) raises -> DeviceBuffer[DType.float32]:
@@ -8272,18 +8358,26 @@ def _attn_scratch(ctx: DeviceContext, slot: Int, cells: Int) raises -> DeviceBuf
     comptime if not ATTN_SCRATCH_CACHE:
         return ctx.enqueue_create_buffer[DType.float32](cells)
     var g = _ATTN_SCRATCH.get_or_create_ptr()
-    var e = ctx_cache_slot(g[].ids, ctx)
-    if e < 0:
-        for _ in range(_ATTN_SCRATCH_SLOTS):
-            g[].bufs.append(ctx.enqueue_create_buffer[DType.float32](1))
-            g[].cells.append(1)
-        g[].ids.append(ctx_cache_key(ctx))
-        e = len(g[].ids) - 1
+    var e = _attn_scratch_entry(g, ctx)
     var at = e * _ATTN_SCRATCH_SLOTS + slot
     if g[].cells[at] < cells:
         g[].bufs[at] = ctx.enqueue_create_buffer[DType.float32](cells)
         g[].cells[at] = cells
     return g[].bufs[at].create_sub_buffer[DType.float32](0, cells)
+
+
+def attention_ctx_place(ctx: DeviceContext) raises:
+    """audit-driver (2026-12-08): make `ctx`'s entries in the fused attention's per-context stores now (the scan
+    cache, the forward-scan record, the scratch), before a multi-GPU fit's ranks run their fused attention at once
+    (autograd/block_step_ops.mojo `block_kernels_place`, once a placement), so their threads only read the stores'
+    lists (core/ctx_key.mojo CONCURRENT CONTEXTS). No kernel, no arithmetic: the same launches read the same
+    buffers as on a context's first use."""
+    comptime if IDN_ATTN_SCAN_CACHE:
+        _ = _scan_cache_slot(ctx)
+    comptime if IDN_ATTN_BWD_SCAN_REUSE:
+        _ = _fwd_scan_slot(_ATTN_FWD_SCAN_LAST.get_or_create_ptr(), ctx)
+    comptime if ATTN_SCRATCH_CACHE:
+        _ = _attn_scratch_entry(_ATTN_SCRATCH.get_or_create_ptr(), ctx)
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_HEAD_SHARE (four-head K/V page share, never run; the two-head arm was a measured loser, EXP:1483) deleted 2026-11-15 by lane/expdel2-34-neural (non-owner, owner expdel2-07-base); code recoverable at c6141790b8.

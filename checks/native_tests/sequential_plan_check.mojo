@@ -25,8 +25,8 @@ Lane driver-gaps (2026-12-08), the same model and data:
      records written as one shard (steps x, targets y, every record one step of one feature), batch 4, no shuffle:
      L = 3 gives [2.5, 1.5], as the source fit without a plan does (each shard's fold is exact in float32 here, so
      the row order inside the batch cannot move a word).
-  5  THE REFUSED KINDS: a planned call on a model holding a transformer_block or a mamba block is refused in words
-     that name the tuned kernel's process-wide state (file and line), never folded on shared state.
+  (5, THE REFUSED KINDS, removed by audit-driver 2026-12-08 with the refusal: the fused block kinds' kernel stores
+     are one entry a device context, placed per rank; a two-GPU run checks them, not this CPU check.)
 
 FAIL-PROOF EDITS (registered fault arms, tools/identity_lanes/native_faults.checks):
 - autograd/sabotage/dist_train_mean_of_means.patch: each shard weighted 1 / S (the mean of the shard means, Andrew's
@@ -44,13 +44,12 @@ from core.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWrite
 from sequence.exec import HostExec
 from sequence.ops import FP, OPT_SGD
 from autograd.model import FIT_STATE_WORDS, FS_EPOCH, FS_ARRAY_BATCH, IP64, model_fit_state
-from autograd.model import model_step_state, model_fit_state_source, STEP_PART_STEP, _planned_layers_admit
-from autograd.nn_block_kinds import LAYER_TRANSFORMER_BLOCK, LAYER_MAMBA2_BLOCK
+from autograd.model import model_step_state, model_fit_state_source, STEP_PART_STEP
 from autograd.batch_source import BatchSourceSpec, BS_FIELD_STEPS, BS_FIELD_TARGETS, batch_source_open
 from autograd.model_execution import model_counts_native, model_fit_setup
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook
 
-comptime CHECK_CASES = 6
+comptime CHECK_CASES = 5
 
 
 struct _Snap(Movable):
@@ -247,17 +246,6 @@ def _streamed(root: String, shards: Int) raises -> List[Float32]:
     return p^
 
 
-def _refusal(kind: Int) raises -> String:
-    var setup = model_fit_setup(_prog(), _ip(4, 4, 1, 0, 0), _fp(0.5, 0.0))
-    var spec = setup.spec.copy()
-    spec.kinds = [kind]
-    try:
-        _planned_layers_admit(spec)
-    except problem:
-        return String(problem)
-    return String("")
-
-
 def run_case(which: Int) raises:
     var n_params = model_counts_native(_prog(), [0.0])[0]
     require(n_params == 2, "the fixture model has " + String(n_params) + " parameters, not 2")
@@ -287,15 +275,8 @@ def run_case(which: Int) raises:
         _ = plan.logical_shards
         _same(_streamed(rough, 3), p, "the planned source fit against the planned array fit (L = 3)")
         return
-    if which == 5:
-        var t = _refusal(LAYER_TRANSFORMER_BLOCK)
-        require(t.find("transformer/impl/llama/fused_attention.mojo:2453") >= 0,
-                "a transformer_block is refused naming its forward-scan record, got '" + t + "'")
-        var m = _refusal(LAYER_MAMBA2_BLOCK)
-        require(m.find("mamba/impl/modules/idn_gemm_ws.mojo:77") >= 0,
-                "a mamba block is refused naming its GEMM workspace list, got '" + m + "'")
-        require(_refusal(1) == "", "a linear layer trains with devices=")
-        return
+    # (audit-driver, 2026-12-08: case 5, the fused block kinds' refusal words, went with the refusal; those kinds now
+    # train with devices=, their kernels' per-context stores placed per rank: a two-GPU run, RUN OWED)
     if which == 0:
         _same(_sharded(3), [Float32(2.5), Float32(1.5)], "three logical shards")
     elif which == 1:

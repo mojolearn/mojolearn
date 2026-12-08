@@ -4595,7 +4595,7 @@ def eager_attention_forward(
     # was measured.
     # (Sweep 2026-11-15: the ATTN_STICKY latch arm (False on every build) removed.)
     if choice != ATTN_PATH_EAGER:
-        attention_fwd_scan_clear()
+        attention_fwd_scan_clear(ctx)  # audit-driver: the record is the context's (one a context)
         # TOMBSTONE: MOJOLEARN_IDN_DECODE_RESIDENT_IO (removed: unreachable, no board row reaches it; no owner arms the deferred window) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
         # TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
