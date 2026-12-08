@@ -26,6 +26,8 @@ pub use runtime::{
     Item, SharedF32,
     // lane forms-a round 2: the NEW states a function answers
     StateHandles,
+    // lane forms-c: THE TABLE X (text and categorical columns)
+    Table, TableColumn, CodeElement,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]
