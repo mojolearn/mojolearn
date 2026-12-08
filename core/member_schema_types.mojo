@@ -1420,7 +1420,6 @@ struct SchemaAttribute(Copyable, Movable):
     # `aK.none_sentinel = <int>`
     var has_none_sentinel: Bool
     var none_sentinel: Int
-<<<<<<< HEAD
     # ---- lane parity-wiring (wave 3; parity-main G04 / G09 / G10 / G11 / G12 / G15 W rows): THE PRESENTED FORM the core
     # answers (core/member_present.mojo), SCHEMA_PRESENT_* bits: a one-element read a scalar; the target axis dropped
     # when the fit's y was a vector; an unmet when_word read as None (not AttributeError); an empty read as None
