@@ -732,14 +732,15 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     var fill_words = len(slot[].statistics) if slot[].shared else len(slot[].fill)
     var fill_address = Int(slot[].statistics.unsafe_ptr()) if slot[].shared else Int(slot[].fill.unsafe_ptr())
     var init = ImputerApply(n, d, 0, mark, missing, 1, fill_words, slot[].keep.copy(), List[Int]())
-    var steps = List[IterImpStep]()
-    if not slot[].has_member:
-        steps = slot[].ridge_steps.copy()  # built once per fit (`_fit`); the request owns its list
+    # The fitted lists are LENT to the request by address (IterImpApply BORROWED LISTS; care-io-prep W2: were five
+    # list copies per transform). The slot's fields stay put through the call; `no_steps` is named again below.
+    var no_steps = List[IterImpStep]()
+    var steps_at = Int(UnsafePointer(to=no_steps)) if slot[].has_member else Int(UnsafePointer(to=slot[].ridge_steps))
     var request = IterImpApply(init^, fill_address, n, d, mark, missing, w[II_OWNER_WORK] != 0.0,
-                               w[II_OWNER_REGION] != 0.0, slot[].keep.copy(), slot[].bounds.copy(),
-                               slot[].indicator.copy(), posterior, Int(slot[].rng & 0x7FFFFFFF), slot[].post_step,
-                               steps^)
-    request.empty = slot[].empty.copy()
+                               w[II_OWNER_REGION] != 0.0, Int(UnsafePointer(to=slot[].keep)),
+                               Int(UnsafePointer(to=slot[].bounds)), Int(UnsafePointer(to=slot[].indicator)), posterior,
+                               Int(slot[].rng & 0x7FFFFFFF), slot[].post_step, steps_at)
+    request.empty_at = Int(UnsafePointer(to=slot[].empty))
     # a supplied estimator's steps: lent to the kind's state once per fit (`_fit`, `meta_iterimp_adopt`)
     var box = MetaIterImpApplyBox(request^, slot[].rng)
     var run = MemberCall(slot[].inner_plan.route, slot[].inner)
@@ -758,6 +759,7 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     finally:
         box.out.free()
     _ = len(slot[].statistics)  # the fill vector the RUN read by address
+    _ = len(no_steps)  # the (empty) steps list the request borrowed when a supplied estimator's steps are held
     _ = len(slot[].fill)
 
 
