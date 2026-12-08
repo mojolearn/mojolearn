@@ -51,6 +51,8 @@ The same kernels on the same words in the same order: bits unchanged against the
   28  lowbit.unpack, lowbit.materialize     (:344)
   29  lowbit.BF16Weight                     (:302, kind 1), `low_admit` (:91)
   30  lowbit.Int8Weight                     (:302, kind 2), `low_exponents` (:110)
+  31  models.safetensors.widen_f16          bindings/causal_checkpoint_door.mojo `checkpoint_widen_f16` (:690-760 at
+                                            838ad63a2e), its `_lin_from_f16` (bindings/linalg_ops_lowbit_door.mojo :613)
 
 THE REQUEST (all words borrowed until return; the generic call keeps every buffer):
   addresses (LINALG_FN_ADDRESSES):
@@ -92,7 +94,7 @@ from core.tensor_view import shape_text
 from core.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
     LIN_OP_QUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT15, LIN_OP_TO_BF16, LIN_OP_FROM_BF16, LIN_OP_GEMM_FUSED,
-    LIN_OP_SVDVALS, LIN_OP_QR_R,
+    LIN_OP_SVDVALS, LIN_OP_QR_R, LIN_OP_FROM_F16,
 )
 from core.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
 from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS
@@ -110,7 +112,7 @@ from pkpd.door_run import pk_time_grid
 from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
-comptime LINALG_FN_OPERATION_COUNT = 31
+comptime LINALG_FN_OPERATION_COUNT = 32
 comptime LINALG_FN_ADDRESSES = 24
 #: lane W2-CORE (the ONE spelling, W2-GEN's conversion of the linalg / lowbit / pharmacometrics rows): ints 0 .. 15 as
 #: before, then input j's [rank, extent 0 .. 7] at ints 16 + 9 j .. 24 + 9 j (its rank_pack / extents_pack: the nine
@@ -122,7 +124,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;1 numeric_mode -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;19 matmul_fused -;20 has_fused -;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;1 numeric_mode -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;19 matmul_fused -;20 has_fused -;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); an identical library, the CPU column and Apple keep the float32 profile's refusal.
@@ -164,6 +166,7 @@ comptime LINALG_FN_PACK = 27
 comptime LINALG_FN_UNPACK = 28
 comptime LINALG_FN_BF16_WEIGHT = 29
 comptime LINALG_FN_INT8_WEIGHT = 30
+comptime LINALG_FN_WIDEN_F16 = 31
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -1064,6 +1067,32 @@ def _widen(a: _IntP, name: String, field: String, who: String) raises:
     var values = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
     _ = _lin_call(lin, LIN_OP_FROM_BF16, [Int(values.unsafe_ptr()), a[LINALG_FN_IN0]], [n])
     linalg_fn_field(a, field.copy(), MEMBER_F32, shape, values^)
+
+
+def _widen_f16(a: _IntP) raises:
+    """Op 31 `models.safetensors.widen_f16(bits, *, device)` (lane verify-in-core sub-lane M, 2026-12-08: the old
+    package's door bindings/causal_checkpoint_door.mojo `checkpoint_widen_f16` :690-760, recoverable at 838ad63a2e, and
+    its `_lin_from_f16`, bindings/linalg_ops_lowbit_door.mojo :613-624): float16 or uint16 bits of any rank (the same
+    two-byte storage, taken as given by the C call: core/schema/functions/safetensors.json), widened exactly by the
+    linalg table's LIN_OP_FROM_F16 (gemm/f16_widen.mojo's construction, the column's own: the host table on the CPU
+    column, `from_f16_device` on a GPU column); the field `values` (float32, the bits' shape). An empty array answers an
+    empty float32 array of its shape (the door's `checkpoint_zeros` :745-746), never a refusal and no table call.
+    Once per call: one table call, no element loop here."""
+    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+    var shape = linalg_fn_shape(a, 0)
+    var n = linalg_fn_count(shape)
+    if n > 0:
+        # the door's `_lin_from_f16` reached the low-bit binding first (`lin_lowbit`), as widen_bf16 here
+        linalg_fn_lowbit(lin)
+    if a[LINALG_FN_OUT0]:
+        # the caller's dst of the bits' shape (SHARED NEED S-SHAPE-OF): written in place, no RESULT copy
+        if n > 0:
+            _ = _lin_call(lin, LIN_OP_FROM_F16, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0]], [n])
+        return
+    var values = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
+    if n > 0:
+        _ = _lin_call(lin, LIN_OP_FROM_F16, [Int(values.unsafe_ptr()), a[LINALG_FN_IN0]], [n])
+    linalg_fn_field(a, String("values"), MEMBER_F32, shape, values^)
 
 
 def _quantize_int8(a: _IntP, q: _IntP) raises:
@@ -1990,6 +2019,8 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _unpack(a, q)
         elif operation == LINALG_FN_BF16_WEIGHT:
             _low_weight(a, q, _FMT_BF16)
+        elif operation == LINALG_FN_WIDEN_F16:
+            _widen_f16(a)
         else:
             _low_weight(a, q, _FMT_INT8)
         # the RESULT word: the handle of the fields this call appended (moved, never copied), 0 when none

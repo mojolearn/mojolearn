@@ -1,0 +1,26 @@
+{
+  "module": "models.safetensors",
+  "source": "lane verify-in-core sub-lane M (2026-12-08; Andrew: \"MOVE EVERYTHING TO CORE AND RUN INSIDE CORE\"): the public function widen_f16 of the old package's mojolearn.models.safetensors (bindings/mojolearn/models/safetensors.py:48, door bindings/causal_checkpoint_door.mojo `checkpoint_widen_f16` :690-760, recoverable at 838ad63a2e), found UNSERVED by the verify map (map-G3.tsv safetensors-widen-f16). Op 31 of gemm/linalg_fn_entry.mojo (`_widen_f16`), the linalg table's LIN_OP_FROM_F16 (gemm/f16_widen.mojo's bit construction) on every column, as lowbit.widen_bf16 is op 22.",
+  "note": "C FORM: Python's float16 or uint16 array is the array `bits` of MOJOLEARN_DTYPE_F16 or MOJOLEARN_DTYPE_U16 (the same two-byte storage, taken as given, never cast); any other dtype is refused in the door's words. An empty array answers an empty float32 array of its shape (the door's `checkpoint_zeros`).",
+  "functions": [
+    {
+      "name": "widen_f16",
+      "python": "bindings/mojolearn/models/safetensors.py",
+      "doc": "Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.",
+      "signature": ["bits", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 31, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "bits", "role": "bits", "dtypes": ["F16", "U16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage", "doc": "Half-precision values, or their bit patterns, of any shape."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the widening runs: None uses this library's column; every column returns the same bits."}
+      ],
+      "outputs": [
+        {"name": "values", "kind": "array", "dtype": "F32", "shape_of": "bits", "pack": {"address": 9}, "doc": "The float32 values, the bits' shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
