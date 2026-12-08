@@ -50,7 +50,9 @@ from core.member_schema_text import schema_repr_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from medimg.formats_io import MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_is_dir, mi_ends_with
-from medimg.formats_nifti import NiftiFile, nifti_open, nifti_volume, nifti_fill, nifti_write, nii_dtype_code
+from medimg.formats_nifti import NiftiFile, nifti_volume, nifti_fill
+from medimg.formats_load import mi_open_volume
+from medimg.formats_write import mi_write_labels
 from medimg.formats_dicom import DicomSeries, dicom_files, dicom_series, dicom_volume, dicom_fill, dicom_write
 
 comptime MEDIMAGE_FN_ABI = "mojolearn.medimage.functions.v1"
@@ -225,8 +227,8 @@ struct _Opened(Movable):
 
 
 def _open(files: List[String], listed: Bool, image: Bool, q: FnIntPtr) raises -> _Opened:
-    """Python's read_image / read_mask up to the voxels: DICOM for a list, a directory or a `.dcm` file, else NIfTI
-    along slice_axis."""
+    """Python's read_image / read_mask up to the voxels: DICOM for a list, a directory or a `.dcm` file, else the
+    volume file nibabel.load reads (NIfTI, Analyze, MGH / MGZ, PAR/REC: medimg/formats_load.mojo) along slice_axis."""
     var first = files[0].copy()
     if listed or mi_is_dir(first) or mi_ends_with(first, ".dcm"):
         var paths = dicom_files(files, not listed and mi_is_dir(first))
@@ -235,7 +237,7 @@ def _open(files: List[String], listed: Bool, image: Bool, q: FnIntPtr) raises ->
         opened.dicom.append(series^)
         return opened^
     var axis = _slice_axis(q)
-    var f = nifti_open(first)
+    var f = mi_open_volume(first)
     var opened = _Opened(nifti_volume(f, axis, image))
     opened.nifti.append(f^)
     return opened^
@@ -432,13 +434,24 @@ def _result_ints(field: ResultArray) -> List[Int]:
     return out^
 
 
+def _result_floats(field: ResultArray) -> List[Float64]:
+    var out = List[Float64]()
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
+    for k in range(field.count()):  # small-loop(the affine's 16 words, a few spacings)
+        out.append(p[k])
+    return out^
+
+
 struct _Like(Movable):
-    """The MedicalImage a write is given (the RESULT handle of a read): the fields the writers read."""
+    """The MedicalImage a write is given (the RESULT handle of a read): the fields the writers read (lane formats2:
+    the affine and spacing too, which a write to another format's file converts from, as nibabel's from_image)."""
     var format: String
     var header: List[UInt8]
     var files: List[String]
     var order: List[Int]
     var voxel_shape: List[Int]
+    var affine: List[Float64]
+    var spacing: List[Float64]
 
     def __init__(out self, handle: Int, who: String) raises:
         var kept = result_at(handle)
@@ -447,12 +460,16 @@ struct _Like(Movable):
         var at_files = 0
         var at_order = 0
         var at_shape = 0
+        var at_affine = 0
+        var at_spacing = 0
         try:
             at_format = result_field(kept, "format")
             at_header = result_field(kept, "header")
             at_files = result_field(kept, "files")
             at_order = result_field(kept, "order")
             at_shape = result_field(kept, "voxel_shape")
+            at_affine = result_field(kept, "affine")
+            at_spacing = result_field(kept, "spacing")
         except:
             raise Error("TypeError: " + who + ": like is the MedicalImage read_image or read_mask returned")
         var formats = _result_texts(kept[].arrays[at_format])
@@ -464,6 +481,8 @@ struct _Like(Movable):
         self.files = _result_texts(kept[].arrays[at_files])
         self.order = _result_ints(kept[].arrays[at_order])
         self.voxel_shape = _result_ints(kept[].arrays[at_shape])
+        self.affine = _result_floats(kept[].arrays[at_affine])  # 16 words: every read writes its 4 x 4 affine
+        self.spacing = _result_floats(kept[].arrays[at_spacing])
 
 
 def _labels(q: FnIntPtr, a: FnIntPtr) raises -> FnArray:
@@ -475,8 +494,8 @@ def _write_nifti(q: FnIntPtr, a: FnIntPtr, like: _Like, path: String, dtype: Str
     if like.format != "nifti":
         raise Error("ValueError: write_nifti needs an image read from a NIfTI file; this one is " + like.format)
     var labels = _labels(q, a)
-    nifti_write(labels.address, labels.dtype, labels.dims, like.header, like.order, like.voxel_shape, path,
-                nii_dtype_code(dtype))
+    mi_write_labels(labels.address, labels.dtype, labels.dims, like.header, like.affine, like.spacing, like.order,
+                    like.voxel_shape, path, dtype)
     _ = labels.address
     var r = _one(name, FN_TEXT)
     var value: List[String] = [path.copy()]
