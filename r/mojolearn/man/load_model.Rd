@@ -4,10 +4,11 @@
 \title{Load a model file}
 \description{As Python's Class.load(path): a fitted model from a file saved here, by the Python package or by any language of the core.}
 \usage{
-load_model(file, estimator)
+load_model(file, estimator, device = NULL)
 }
 \arguments{
 \item{file}{a path, or the file's bytes (a raw vector).}
 \item{estimator}{the class the file holds: its Python class name, an unfitted model of it or its constructor.}
+\item{device}{NULL (the loaded library's own column), "gpu" or "cpu".}
 }
 \value{the fitted model.}

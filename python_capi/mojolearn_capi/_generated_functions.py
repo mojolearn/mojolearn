@@ -4002,7 +4002,7 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=_FD_F_imag
     """
     return _function_call(_F_image_resample_to_spacing, (('data', data),), (('current_spacing', current_spacing, _REQUIRED), ('new_spacing', new_spacing, _REQUIRED), ('is_seg', is_seg, _FD_F_image_resample_to_spacing[0]), ('order', order, _FD_F_image_resample_to_spacing[1]), ('order_z', order_z, _FD_F_image_resample_to_spacing[2]), ('force_separate_z', force_separate_z, _FD_F_image_resample_to_spacing[3]), ('separate_z_anisotropy_threshold', separate_z_anisotropy_threshold, _FD_F_image_resample_to_spacing[4]), ('channel_axis', channel_axis, _FD_F_image_resample_to_spacing[5]), ('numeric_mode', numeric_mode, _FD_F_image_resample_to_spacing[6]), ('device', device, _FD_F_image_resample_to_spacing[7])))
 
-_F_linalg_matmul = _Function('linalg.matmul', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_F_linalg_matmul = _Function('linalg.matmul', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')}, follows={'product': 'a'})
 _FD_F_linalg_matmul = (False, False, None, True, None)
 
 

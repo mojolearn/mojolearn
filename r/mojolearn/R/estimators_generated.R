@@ -5449,7 +5449,7 @@ language_model_config <- function(batch = 2, length = 32, d_model = 32, n_heads 
 #' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
 small_byte_language_model_trainer <- function(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL, device = NULL) {
-  .ml_deliver_named(.ml_model("SmallByteLanguageModelTrainer", c(list(parameters = if (is.list(parameters) && !is.null(names(parameters))) NULL else parameters, data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), .ml_extra("small_byte_language_model_trainer", 1L, ...))), "load_parameters", parameters)
+  .ml_construct("SmallByteLanguageModelTrainer", c(list(parameters = .ml_named_counts(parameters), data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), .ml_extra("small_byte_language_model_trainer", 1L, ...)), arrays = .ml_named_arrays(parameters))
 }
 
 #' FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
@@ -5467,7 +5467,7 @@ small_byte_language_model_trainer <- function(parameters, ..., data_schedule, lr
 #' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
 language_model_trainer <- function(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL, device = NULL) {
-  .ml_deliver_named(.ml_model("LanguageModelTrainer", c(list(parameters = if (is.list(parameters) && !is.null(names(parameters))) NULL else parameters, data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), .ml_extra("language_model_trainer", 1L, ...))), "load_parameters", parameters)
+  .ml_construct("LanguageModelTrainer", c(list(parameters = .ml_named_counts(parameters), data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), .ml_extra("language_model_trainer", 1L, ...)), arrays = .ml_named_arrays(parameters))
 }
 
 #' Restore a trainer from a JSON checkpoint written by export_checkpoint.
@@ -5512,7 +5512,7 @@ small_byte_language_model_trainer_from_checkpoint_bytes <- function(encoded, ...
 #' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
 language_model_inference <- function(parameters, ..., shape = NULL, threaded = TRUE, threads = NULL) {
-  .ml_deliver_named(.ml_model("LanguageModelInference", c(list(parameters = if (is.list(parameters) && !is.null(names(parameters))) NULL else parameters, shape = shape, threaded = threaded, threads = threads), .ml_extra("language_model_inference", 1L, ...))), "load_parameters", parameters)
+  .ml_construct("LanguageModelInference", c(list(parameters = .ml_named_counts(parameters), shape = shape, threaded = threaded, threads = threads), .ml_extra("language_model_inference", 1L, ...)), arrays = .ml_named_arrays(parameters))
 }
 
 #' Load the parameters of a JSON checkpoint written by the trainer, with the trainer's own integrity checks.

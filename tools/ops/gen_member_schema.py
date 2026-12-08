@@ -5861,7 +5861,9 @@ CORE_WORDS = {
     # core-state rows 13 / 30 (the "@nesting_forms" words of a state_dict RESULT)
     "NESTING_LIST": 1, "NESTING_TUPLE": 2,
     # leftovers3 W-LO9: a None inside NUMBERS / a DICT number (a hex define: the header regex reads decimals only)
-    "NONE_NAN_BITS": 0x7FF800004E4F4E45}
+    "NONE_NAN_BITS": 0x7FF800004E4F4E45,
+    # wire6 / adapters3 W6-2: the per-call notice flag and the "a notice was raised" return code
+    "CALL_NOTICES": 2305843009213693952, "NOTICED": 3}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 

@@ -26048,14 +26048,11 @@ func NewSmallByteLanguageModelTrainer(parameters Value, dataSchedule string, opt
 	return &SmallByteLanguageModelTrainer{m_}, nil
 }
 
-// NewSmallByteLanguageModelTrainerNamedParameters makes a SmallByteLanguageModelTrainer with parameters given as named arrays (Python's dict form), handed to load_parameters after the construction; the core checks both, in Python's words.
+// NewSmallByteLanguageModelTrainerNamedParameters makes a SmallByteLanguageModelTrainer with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
 func NewSmallByteLanguageModelTrainerNamedParameters(named map[string]Array, dataSchedule string, opts ...Option) (*SmallByteLanguageModelTrainer, error) {
-	m_, err_ := newModel("SmallByteLanguageModelTrainer", append([]Option{With("parameters", None()), SmallByteLanguageModelTrainerDataSchedule(dataSchedule)}, opts...))
+	arrs_, keys_ := namedArrays(named)
+	m_, err_ := newModelBlock("SmallByteLanguageModelTrainer", append([]Option{With("parameters", namedCounts(named)), SmallByteLanguageModelTrainerDataSchedule(dataSchedule)}, opts...), keys_, arrs_, nil)
 	if err_ != nil {
-		return nil, err_
-	}
-	if err_ := m_.deliverNamed(smallByteLanguageModelTrainerLoadParametersMethod, named); err_ != nil {
-		_ = m_.Close()
 		return nil, err_
 	}
 	return &SmallByteLanguageModelTrainer{m_}, nil
@@ -26354,14 +26351,11 @@ func NewLanguageModelTrainer(parameters Value, dataSchedule string, opts ...Opti
 	return &LanguageModelTrainer{m_}, nil
 }
 
-// NewLanguageModelTrainerNamedParameters makes a LanguageModelTrainer with parameters given as named arrays (Python's dict form), handed to load_parameters after the construction; the core checks both, in Python's words.
+// NewLanguageModelTrainerNamedParameters makes a LanguageModelTrainer with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
 func NewLanguageModelTrainerNamedParameters(named map[string]Array, dataSchedule string, opts ...Option) (*LanguageModelTrainer, error) {
-	m_, err_ := newModel("LanguageModelTrainer", append([]Option{With("parameters", None()), LanguageModelTrainerDataSchedule(dataSchedule)}, opts...))
+	arrs_, keys_ := namedArrays(named)
+	m_, err_ := newModelBlock("LanguageModelTrainer", append([]Option{With("parameters", namedCounts(named)), LanguageModelTrainerDataSchedule(dataSchedule)}, opts...), keys_, arrs_, nil)
 	if err_ != nil {
-		return nil, err_
-	}
-	if err_ := m_.deliverNamed(languageModelTrainerLoadParametersMethod, named); err_ != nil {
-		_ = m_.Close()
 		return nil, err_
 	}
 	return &LanguageModelTrainer{m_}, nil
@@ -26660,14 +26654,11 @@ func NewLanguageModelInference(parameters Value, opts ...Option) (*LanguageModel
 	return &LanguageModelInference{m_}, nil
 }
 
-// NewLanguageModelInferenceNamedParameters makes a LanguageModelInference with parameters given as named arrays (Python's dict form), handed to load_parameters after the construction; the core checks both, in Python's words.
+// NewLanguageModelInferenceNamedParameters makes a LanguageModelInference with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
 func NewLanguageModelInferenceNamedParameters(named map[string]Array, opts ...Option) (*LanguageModelInference, error) {
-	m_, err_ := newModel("LanguageModelInference", append([]Option{With("parameters", None())}, opts...))
+	arrs_, keys_ := namedArrays(named)
+	m_, err_ := newModelBlock("LanguageModelInference", append([]Option{With("parameters", namedCounts(named))}, opts...), keys_, arrs_, nil)
 	if err_ != nil {
-		return nil, err_
-	}
-	if err_ := m_.deliverNamed(languageModelInferenceLoadParametersMethod, named); err_ != nil {
-		_ = m_.Close()
 		return nil, err_
 	}
 	return &LanguageModelInference{m_}, nil

@@ -8337,7 +8337,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `data_schedule` (scalar): A copy of the data_schedule descriptor, as its canonical JSON text.
 """
 const SmallByteLanguageModelTrainer = Estimator{:SmallByteLanguageModelTrainer}
-(::Type{Estimator{:SmallByteLanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _deliver!(_construct(Estimator{:SmallByteLanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs), _M_SmallByteLanguageModelTrainer_load_parameters, d_[2]))
+(::Type{Estimator{:SmallByteLanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:SmallByteLanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs; block = d_[2]))
 _model_file(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = false
 _lent_params(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = ("parameters",)
 _param_types(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = _T_SmallByteLanguageModelTrainer
@@ -8403,7 +8403,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `data_schedule` (scalar): A copy of the data_schedule descriptor, as its canonical JSON text.
 """
 const LanguageModelTrainer = Estimator{:LanguageModelTrainer}
-(::Type{Estimator{:LanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _deliver!(_construct(Estimator{:LanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs), _M_LanguageModelTrainer_load_parameters, d_[2]))
+(::Type{Estimator{:LanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:LanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs; block = d_[2]))
 _model_file(::Type{Estimator{:LanguageModelTrainer}}) = false
 _lent_params(::Type{Estimator{:LanguageModelTrainer}}) = ("parameters",)
 _param_types(::Type{Estimator{:LanguageModelTrainer}}) = _T_LanguageModelTrainer
@@ -8500,7 +8500,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `shape` (scalar): The model dimensions, a ByteLanguageModelConfig (a new state the caller owns).
 """
 const LanguageModelInference = Estimator{:LanguageModelInference}
-(::Type{Estimator{:LanguageModelInference}})(; parameters, shape = _UNSET, threaded = _UNSET, threads = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _deliver!(_construct(Estimator{:LanguageModelInference}, (parameters = d_[1], shape = shape, threaded = threaded, threads = threads), kwargs), _M_LanguageModelInference_load_parameters, d_[2]))
+(::Type{Estimator{:LanguageModelInference}})(; parameters, shape = _UNSET, threaded = _UNSET, threads = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:LanguageModelInference}, (parameters = d_[1], shape = shape, threaded = threaded, threads = threads), kwargs; block = d_[2]))
 _model_file(::Type{Estimator{:LanguageModelInference}}) = false
 _lent_params(::Type{Estimator{:LanguageModelInference}}) = ("parameters",)
 _param_types(::Type{Estimator{:LanguageModelInference}}) = _T_LanguageModelInference

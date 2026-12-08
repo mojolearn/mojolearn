@@ -158,7 +158,7 @@ const _F_image_map_coordinates = _Function("image.map_coordinates", Dict{String,
 const _F_image_spline_filter = _Function("image.spline_filter", Dict{String,String}("output" => "None|array"))
 const _F_image_spline_filter1d = _Function("image.spline_filter1d", Dict{String,String}("output" => "None|array"))
 const _F_image_resample_to_spacing = _Function("image.resample_to_spacing", Dict{String,String}("current_spacing" => "int|float|list|tuple", "new_spacing" => "int|float|list|tuple"))
-const _F_linalg_matmul = _Function("linalg.matmul", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
+const _F_linalg_matmul = _Function("linalg.matmul", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"), follows = Dict{String,String}("product" => "a"))
 const _F_linalg_numeric_mode = _Function("linalg.numeric_mode", _NO_TYPES)
 const _F_linalg_profile = _Function("linalg.profile", _NO_TYPES)
 const _F_linalg_require_identical = _Function("linalg.require_identical", _NO_TYPES)
