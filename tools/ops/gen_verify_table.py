@@ -361,6 +361,15 @@ def files_lines(files):
 CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
 
 
+#: lane verify-in-core (2026-12-08): THE OLD VERIFY'S PER-CLASS MODEL ROUND TRIP (tools/identity_lanes/generic.py's
+#: generic-pickle-<group> lanes: every class pickled, loaded and compared) in the core: every generic estimator lane
+#: also saves its fitted state's model file, loads it and requires the same member digest (VerifyLane.roundtrip,
+#: core/core_verify.mojo `_roundtrip_check`; a class with no model file is passed over). The digest itself is
+#: unchanged, so no reference moves. If the first run shows a class whose member digest carries state its model file
+#: does not (a fit-time field), fix the save/load or the digest; this switch exists only for that first look.
+ROUNDTRIP_GENERIC = True
+
+
 def estimator_lanes(conformance, fixture_codes, fit_forms, references):
     """(lanes, why): the estimator lanes in schema order, and per estimator without one the reason."""
     lanes, why = [], {}
@@ -394,6 +403,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             lines += construct_value_lines("", c, name)
         for c in entry.get("fit_keywords", []):
             lines += construct_value_lines("fit_", c, name)
+        if ROUNDTRIP_GENERIC:
+            lines.append("    lane.roundtrip = True")
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""),
                       "gpu_only": bool(entry.get("gpu_only")), "fixture": fixture_codes[fixture],

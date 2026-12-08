@@ -1506,7 +1506,21 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
     library's column), and the loaded state's member digest compared with the fitted state's: a model file that does
     not carry the fitted state is refused in words. The loaded state is freed on every path. Once per such lane."""
     var fitted = member_digest_hex(entry[].plan, entry[].record, entry[].state)
-    var bytes = archive_model_save(entry[].plan, entry[].record, entry[].state)
+    # the old generic-digest-<group> lanes: the fitted state's digest is the same when read twice
+    var twice = member_digest_hex(entry[].plan, entry[].record, entry[].state)
+    if twice != fitted:
+        raise Error("ValueError: " + _WORDS + lane.name + ": the fitted state's digest moves between two reads ("
+            + fitted + ", then " + twice + ")")
+    var bytes = List[UInt8]()
+    try:
+        bytes = archive_model_save(entry[].plan, entry[].record, entry[].state)
+    except error:
+        # a class with no model file (the save body's own refusal: no `save`, no model file) has nothing to round
+        # trip; every other refusal is the lane's
+        var words = String(error)
+        if words.find("has no attribute 'save'") >= 0 or words.find("has no model file") >= 0:
+            return
+        raise error^
     var loaded = member_state_mint_made(archive_model_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
     _ = len(bytes)  # the load read these bytes: alive past it (AGENTS.md part 6)
     var again = String("")
