@@ -2125,6 +2125,14 @@ def _flat_column(X):
     return _np.asarray(X).reshape(-1, 1)
 
 
+def _lead_rows(X):
+    """X of any rank (..., d) as its (prod(leading), d) rows (a view of C-order memory); lane wiring-core, G08 W7."""
+    if _np is None or X is None:
+        return X
+    a = _np.asarray(X)
+    return a.reshape(-1, a.shape[-1]) if a.ndim > 2 else a
+
+
 def _in_shape(value, shape):
     """The answer of a flattened X reshaped to X's shape (a Python scalar for a number); lane wiring-core, G16 W4."""
     if value is None or shape is None or not hasattr(value, "reshape"):
@@ -5246,9 +5254,15 @@ def _function_call(f, arrays, values, outs=()):
             _pack_value(named, key.encode("utf-8"), v, f.types.get(key, ""),
                         "json_text" if key in f.json_text else None)
     akeys, ins, ranks, shapes = [], [], [], []
+    from_result = f.fn_forms.get("from_result") or {}
     for key, a in arrays:
         if a is None:
             continue
+        fr = from_result.get(key)
+        if fr is not None and not hasattr(a, "__array_interface__") and not isinstance(a, (list, tuple)):
+            # (lane wiring-core, parity-main G08 W1: a dict or result object given for the array is read at its field:
+            # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; layout only)
+            a = a[fr] if isinstance(a, dict) else getattr(a, fr)
         accept = f.accept.get(key, _CORE_REALS)
         form = f.lists.get(key)
         if form is None:

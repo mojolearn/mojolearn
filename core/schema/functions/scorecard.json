@@ -92,7 +92,7 @@
       "entry_result": true,
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 4}, "pack": {"address": 1}, "shape_text": "ValueError: woe_transform: X must be 1-D or 2-D"},
-        {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 2}, "shape_text": "TypeError: woe_transform: binning must be the dict woe_binning returned"}
+        {"name": "binning", "role": "binning", "from_result": "_binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 2}, "shape_text": "TypeError: woe_transform: binning must be the dict woe_binning returned"}
       ],
       "params": [
         {"name": "metric", "type": "enum", "default": "woe", "pack": {"int": 3}, "spellings": {"woe": 0, "event_rate": 1, "indices": 2}, "refused": {"bins": "NotImplementedError: woe_transform: metric 'bins' (the bins' text labels) is not supported; use 'indices'"}, "enum_text": "ValueError: woe_transform: metric must be 'woe', 'event_rate' or 'indices'", "kind_texts": ["ValueError: woe_transform: metric must be one of 'woe', 'event_rate', 'indices', got {repr}", "ValueError: woe_transform: metric must be one of 'woe', 'event_rate', 'indices', got {repr}", "ValueError: woe_transform: metric must be one of 'woe', 'event_rate', 'indices', got {repr}", "", "ValueError: woe_transform: metric must be one of 'woe', 'event_rate', 'indices', got {repr}"], "stage": "fit", "value": "str", "doc": "The value returned per element: 'woe', 'event_rate' or 'indices' (the table row)."},
@@ -117,7 +117,7 @@
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 2, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
       "dims": {"w": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 1}, "shape_text": "TypeError: select_features_by_iv: binning must be the dict woe_binning returned"}
+        {"name": "binning", "role": "binning", "from_result": "_binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 1}, "shape_text": "TypeError: select_features_by_iv: binning must be the dict woe_binning returned"}
       ],
       "params": [
         {"name": "min_iv", "type": "number", "default": 0.02, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: select_features_by_iv: min_iv must be a real number, got {repr}", "TypeError: select_features_by_iv: min_iv must be a real number, got {repr}", "TypeError: select_features_by_iv: min_iv must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "Minimum total IV."},
@@ -145,7 +145,7 @@
       "entry_result": true,
       "result_class": {"name": "ScorecardPointsResult", "doc": "The points and the scaling by name, a dict whose keys are also attributes.", "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:236 scorecard_points returned a dict; a result class is Python's dict (_Record)."},
       "arrays": [
-        {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 1}, "shape_text": "TypeError: scorecard_points: binning must be the dict woe_binning returned"},
+        {"name": "binning", "role": "binning", "from_result": "_binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 1}, "shape_text": "TypeError: scorecard_points: binning must be the dict woe_binning returned"},
         {"name": "coef", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,c]", "rank_pack": {"int": 11}, "pack": {"address": 2}, "shape_text": "ValueError: scorecard_points: coef must be 1-D or 2-D", "finite_text": "ValueError: scorecard_points: coef must be finite"}
       ],
       "params": [
@@ -180,8 +180,8 @@
       "mismatch_text": "ValueError: scorecard_score: X has {expected} features, the binning has {got}",
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: scorecard_score: X must be 1-D or 2-D"},
-        {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 2}, "shape_text": "TypeError: scorecard_score: binning must be the dict woe_binning returned"},
-        {"name": "points", "role": "points", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[p,e]", "pack": {"address": 3}, "shape_text": "TypeError: scorecard_score: points must be the dict scorecard_points returned"}
+        {"name": "binning", "role": "binning", "from_result": "_binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 2}, "shape_text": "TypeError: scorecard_score: binning must be the dict woe_binning returned"},
+        {"name": "points", "role": "points", "from_result": "_points", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[p,e]", "pack": {"address": 3}, "shape_text": "TypeError: scorecard_score: points must be the dict scorecard_points returned"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}

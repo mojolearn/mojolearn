@@ -1350,7 +1350,14 @@ def method_lines(e, m):
         # is n x 1 (a view), the answer back in X's rank (Cholesky.solve's B, KaplanMeierFitter's times)
         pre.append("        _xrank = _rank_of(%s)" % x_arg)
         x_arg = "_column_of(%s)" % x_arg
-    any_rank = bool(m.get("x_any_rank")) and x_arg != "None" and not vector_row and not vector_column
+    lead_rows = bool(m.get("x_lead_rows")) and x_arg != "None"
+    if lead_rows:
+        # lane wiring-core (parity-main G08 W7, "x_lead_rows"): an X of any rank (..., d) is its (prod(leading), d)
+        # rows (a view), the answer reshaped to X's shape (LayerNorm forward / backward / call)
+        pre.append("        _xshape = _shape_of(%s)" % x_arg)
+        x_arg = "_lead_rows(%s)" % x_arg
+    any_rank = (bool(m.get("x_any_rank")) and x_arg != "None" and not vector_row and not vector_column
+                and not lead_rows)
     if any_rank:
         # lane wiring-core (parity-main G16 W4, "x_any_rank"): an X of any rank is its values as one column (size x 1,
         # a view), the answer reshaped to X's shape (VariogramModel's lags)
@@ -1420,8 +1427,8 @@ def method_lines(e, m):
         call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
     elif vector_column:
         call = "_in_rank(%s, _xrank)" % call  # (lane wiring-core, G11 W1: 1-D in, 1-D out; a scalar in, a scalar out)
-    elif any_rank:
-        call = "_in_shape(%s, _xshape)" % call  # (lane wiring-core, G16 W4: the answer in X's shape)
+    elif any_rank or lead_rows:
+        call = "_in_shape(%s, _xshape)" % call  # (lane wiring-core, G16 W4 / G08 W7: the answer in X's shape)
     r3 = m.get("python_rank3") if isinstance(m.get("python_rank3"), dict) else None
     if r3:
         # lane wiring-core (parity-main G17 W4 / G19 W4): the rows x (t * o) answer as Python's (rows, t, o) array, t the
@@ -2291,7 +2298,7 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _SpellingOf, _structured_y, _SplitFields, _split_cols)", "",
+            "                       _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
@@ -2634,6 +2641,9 @@ def function_lines(f, def_name=None):
         # lane wiring-core (manifest only, layout): each output's Python form (runtime `_function_call`)
         extra.append("forms=%s" % py_value(forms))
     fn_forms = {k: f[k] for k in FUNCTION_FORMS if f.get(k)}
+    fr = {a["name"]: a["from_result"] for a in f["arrays"] if a.get("from_result")}
+    if fr:
+        fn_forms["from_result"] = fr  # lane wiring-core (G08 W1): an array read from a dict / result's field
     if fn_forms:
         extra.append("fn_forms=%s" % py_value(fn_forms))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(

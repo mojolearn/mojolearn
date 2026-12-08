@@ -171,7 +171,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # of its elements in C order (auc's nested x / y: parity-main G01 W3); the array is lent as its RAW BYTES
               # (count * itemsize, U8: pretokenize's any-buffer data, G01 W6) with the words refusing a non-buffer;
               # an ARRAY LIST's None item refused in these words before the call (signal.waverec, G10 W5)
-              "flatten", "as_bytes", "as_bytes_text", "none_item_text"}
+              "flatten", "as_bytes", "as_bytes_text", "none_item_text",
+              # lane wiring-core (parity-main G08 W1; manifest only): a dict / result object given for this array is
+              # read at this field ("_binning" / "_points": woe_binning's and scorecard_points' results)
+              "from_result"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -1971,7 +1974,7 @@ def manifest_array(a):
         out["part_of"] = a["part_of"]
     if "python_tuple" in a:
         out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
-    for key in ("flatten", "as_bytes", "as_bytes_text", "none_item_text"):
+    for key in ("flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result"):
         if key in a:
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
     return out

@@ -741,7 +741,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wiring-core (G14 W9; manifest only): a structured y (event, time) as n x 2 rows, event first
                "y_structured",
                # lane wiring-core (G16 W5; manifest only): the answer's columns cut by this list attribute's items
-               "python_split_by"}
+               "python_split_by",
+               # lane wiring-core (G08 W7; manifest only): X (..., d) as (prod(leading), d), the answer in X's shape
+               "x_lead_rows"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -2904,7 +2906,7 @@ def check_wave1_method(e, m, w):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
-    for key in ("x_vector_row", "x_vector_column", "x_any_rank"):
+    for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
         if key in m and (m[key] is not True or not any(isinstance(s, str) and s.startswith("X:")
                                                          for s in m.get("inputs", []))
                          or ("x_vector_row" in m and "x_vector_column" in m)):
@@ -5808,7 +5810,7 @@ def manifest_method(m):
                 "python_answer",
                 # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
                 "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
-                "y_structured", "python_split_by"):
+                "y_structured", "python_split_by", "x_lead_rows"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
