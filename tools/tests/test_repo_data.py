@@ -9,7 +9,6 @@ temporary directories, so unittest runs them in one process in a second or two; 
   python3 tools/tests/test_repo_data.py
 """
 import hashlib
-import importlib
 import os
 import sys
 import tempfile
@@ -136,20 +135,8 @@ class RepoDataTest(unittest.TestCase):
             repo_data.resolve('bench/results/bench_board/x.json')
 
 
-class GridRunReceiptsTest(unittest.TestCase):
-    def test_receipts_come_from_the_resolver(self):
-        tmp = Path(tempfile.mkdtemp())
-        receipts = tmp / 'receipts'
-        (receipts / 'nvidia/r').mkdir(parents=True)
-        body = b'{"workload": {"workload_id": "w", "artifact_provenance": {"A": [{"path": "x/_a.so"}]}}}'
-        (receipts / 'nvidia/r/receipt.json').write_bytes(body)
-        (receipts / 'INDEX.tsv').write_text('path\tsha256\tvendor\nnvidia/r/receipt.json\t'
-                                            + hashlib.sha256(body).hexdigest() + '\tnvidia\n')
-        grid_run = importlib.import_module('six_lane_grid_run')
-        with mock.patch.object(repo_data, 'resolve', return_value=receipts) as resolve:
-            rows = grid_run.oct6_receipt_rows()
-        resolve.assert_called_once_with(grid_run.OCT6_RECEIPTS_REL)
-        self.assertEqual(rows, [(receipts / 'nvidia/r/receipt.json', 'nvidia')])
+# GridRunReceiptsTest (tools/six_lane_grid_run.py's Oct 6 receipts through the resolver) is deleted with that tool
+# (lane old-python-tools, 2026-12-08: it staged copies of the old Python package; recoverable at 78147d0095).
 
 
 if __name__ == '__main__':
