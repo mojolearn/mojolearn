@@ -320,6 +320,12 @@ def _attributes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
             if _absent(error):
                 continue
             raise error^
+        if attr.none:
+            # Python's None for THIS fit (an empty codes block: RadiusNeighborsClassifier.outlier_label_ with no outlier
+            # label; a none_unless_word / none_when_empty form), hashed as nothing, as a SCHEMA_ATTR_NONE attribute is
+            # (`_name_order`); its dtype word is the schema's, -1 for "labels", which has no digest word (rt-classical:
+            # the RadiusNeighborsClassifier digest was refused). One Bool per attribute
+            continue
         members.append(_member(a.name, a.rank, attr, e.name))
 
 
