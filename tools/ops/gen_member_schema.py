@@ -7125,6 +7125,8 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # fit, the fitted state's model file is saved and loaded and the loaded state must answer the same
                # member digest (core VerifyLane.roundtrip, core/core_verify.mojo `_roundtrip_check`)
                "roundtrip",
+               # lane verify-in-core: false opts a lane out of the batch part (core `_batch_check`)
+               "batch",
                # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
                # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
                # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
@@ -7654,6 +7656,12 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "roundtrip takes true (the fitted state's model file is saved, loaded and digested)")
             else:
                 extra["roundtrip"] = True
+        if "batch" in cv:
+            # lane verify-in-core: a lane whose call is not row-wise by definition opts out of the batch part
+            if cv["batch"] is not False:
+                problem(where, "batch takes false (the lane's call is not row-wise; every other X call is split)")
+            else:
+                extra["batch"] = False
         if "shards" in cv:
             # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
             # and gives its directory as the construction's path (VerifyLane.shards)

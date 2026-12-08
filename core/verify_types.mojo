@@ -329,6 +329,10 @@ struct VerifyLane(Movable):
     # loaded state's member digest must equal the fitted state's, else the lane is refused in words (core/core_verify.mojo
     # `_roundtrip_check`). False for every other lane. Written by the generator from a lane's "roundtrip": true.
     var roundtrip: Bool
+    # lane verify-in-core: THE BATCH PART of the old Python verify (its `_batch_decl(_rows_calls(...))` cells): an
+    # estimator lane whose one call reads X answers, row for row, the same bytes when its rows are called in two
+    # halves (core/core_verify.mojo `_batch_check`). False for every other lane. Written by the generator.
+    var batch: Bool
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -383,6 +387,7 @@ struct VerifyLane(Movable):
         self.fit_dst_dtype = -1
         self.function_path = String("")  # lane verify-in-core: "" the lane's name is the function's path
         self.roundtrip = False
+        self.batch = False
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

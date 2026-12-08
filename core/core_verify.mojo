@@ -77,6 +77,7 @@ from core.verify_types import (
     VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_FIT_LABEL_COUNTS, VERIFY_FIT_Y_COLUMN, VERIFY_FIT_Y_PAIRS, VERIFY_FIT_EPOCHS,
     VerifyRef, VERIFY_INPUT_NONE, VERIFY_INPUT_XY,
 )
+from core.verify_types import VERIFY_INPUT_X  # lane verify-in-core: `_batch_check`
 from core.verify_table import (
     VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, verify_lane,
     verify_fixture, VERIFY_COVERAGE_COUNT, VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY,
@@ -604,7 +605,72 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     _ = len(fx.y)
     _ = len(fx.bytes)
     _ = len(fx.lengths)
+    if lane.batch:
+        _batch_check(entry, index, m, op, lane, fx, kept)  # lane verify-in-core: the old `batch` part
     return result_digest_hex(e.name + "." + lane.call_method, kept)
+
+
+def _rows_result(entry: MemberStatePtr, index: Int, m: Int, op: Int, lane: VerifyLane, x: List[Float32], rows: Int,
+                 cols: Int) raises -> List[ResultArray]:
+    """`_batch_check`'s one call: the lane's method on `rows` x `cols` float32 rows `x`, every output kept."""
+    ref e = schema_estimator_ref(index)[]
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = _view(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+    call.weights = MemberMatrix()
+    call.dst = MemberMatrix()
+    call.flags = 0
+    if e.methods[m].query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = e.methods[m].query
+    var kept = List[ResultArray]()
+    member_host_call_result(entry[].plan, entry[].record, op, call, lane.call_keys, lane.call_values, kept)
+    _ = len(x)  # the call's view read these rows: alive past the call (AGENTS.md part 6)
+    return kept^
+
+
+def _batch_check(entry: MemberStatePtr, index: Int, m: Int, op: Int, lane: VerifyLane, fx: VerifyFixture,
+                 kept: List[ResultArray]) raises:
+    """lane verify-in-core (2026-12-08; the old Python verify's per-lane `batch` part, `_batch_decl(_rows_calls(...))`,
+    now in the core): the lane's call on its fixture's X split in two (the first half of the rows, then the rest)
+    must answer, row for row, the bytes of the call on the whole X (`kept`): every output whose leading extent is
+    the fixture's rows (a rank 1 or 2 field) is compared; a scalar or a field of another extent is not. Only a call
+    that reads X alone (VERIFY_INPUT_X) on a float32 fixture; any other lane passes over. Refused in words naming the
+    first field that differs. Once per such lane, two more calls."""
+    var rows = fx.rows
+    var cols = fx.cols
+    if lane.call_input != VERIFY_INPUT_X or len(fx.bytes) > 0 or rows < 2 or len(fx.x) < rows * cols:
+        return
+    var h = rows // 2
+    var top = List[Float32](capacity=h * cols)
+    for i in range(h * cols):  # small-loop(the light fixture's first rows: tens of values)
+        top.append(fx.x[i])
+    var low = List[Float32](capacity=(rows - h) * cols)
+    for i in range(h * cols, rows * cols):  # small-loop(the light fixture's other rows)
+        low.append(fx.x[i])
+    var a = _rows_result(entry, index, m, op, lane, top, h, cols)
+    var b = _rows_result(entry, index, m, op, lane, low, rows - h, cols)
+    if len(a) != len(kept) or len(b) != len(kept):
+        raise Error("ValueError: " + _WORDS + lane.name + "." + lane.call_method + " answers " + String(len(a))
+            + " and " + String(len(b)) + " fields on the two halves of its rows, " + String(len(kept)) + " on all")
+    for k in range(len(kept)):  # small-loop(the call's outputs: a few)
+        if kept[k].rank < 1 or kept[k].rank > 2 or kept[k].rows != rows:
+            continue
+        var per = kept[k].byte_count() // rows
+        var same = len(a[k].data) == h * per and len(b[k].data) == (rows - h) * per
+        if same:
+            for j in range(h * per):  # small-loop(one field's bytes: the light fixture's rows)
+                if a[k].data[j] != kept[k].data[j]:
+                    same = False
+                    break
+        if same:
+            for j in range((rows - h) * per):  # small-loop(one field's bytes: the light fixture's rows)
+                if b[k].data[j] != kept[k].data[h * per + j]:
+                    same = False
+                    break
+        if not same:
+            raise Error("ValueError: " + _WORDS + lane.name + "." + lane.call_method + ": output " + kept[k].name
+                + " differs when its rows are called in two halves (rows 0.." + String(h) + " and " + String(h)
+                + ".." + String(rows) + ")")
 
 
 def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture,

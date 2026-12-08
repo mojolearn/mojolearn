@@ -275,6 +275,9 @@ def verify_lane_lines(v, name):
     if call:
         lines.append("    lane.call_method = String(%s)" % mojo_string(call["method"]))
         lines.append("    lane.call_input = %d" % CALL_INPUTS[call["input"]])
+        if BATCH_CALLS and call["input"] == "x" and v.get("batch", True) is not False:
+            # lane verify-in-core: the old verify's batch part (VerifyLane.batch, core `_batch_check`)
+            lines.append("    lane.batch = True")
         for c in call["keywords"]:
             lines += construct_value_lines("call_", c, name)
         if call.get("then_digest"):
@@ -368,6 +371,11 @@ CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
 #: unchanged, so no reference moves. If the first run shows a class whose member digest carries state its model file
 #: does not (a fit-time field), fix the save/load or the digest; this switch exists only for that first look.
 ROUNDTRIP_GENERIC = True
+#: lane verify-in-core: THE OLD VERIFY'S BATCH PART (its `_batch_decl(_rows_calls(...))` cells, 65+ lanes) in the core:
+#: every lane whose one call reads X alone also calls it on the two halves of the fixture's rows and requires the
+#: same bytes row for row (VerifyLane.batch, core/core_verify.mojo `_batch_check`); a lane whose method is not row-wise
+#: by definition says "batch": false in its verify form. Digests unchanged. A switch only for the first run's look.
+BATCH_CALLS = True
 
 
 def estimator_lanes(conformance, fixture_codes, fit_forms, references):
