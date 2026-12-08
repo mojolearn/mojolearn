@@ -747,7 +747,9 @@ PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
                   # G02 W7 admit methods), an array's elements as a list, a one-element answer's element (G10 W3),
                   # a flat answer cut by its lengths into a tuple of tuples (G05 W3 butina_clustering)
-                  "dict_of", "list", "namespace", "scalar", "tuple_of_tuples")
+                  "dict_of", "list", "namespace", "scalar", "tuple_of_tuples",
+                  # the named attribute after the call (G11 W6: a decode session's sync_state returns its state)
+                  "attribute")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -2892,7 +2894,9 @@ def check_wave1_method(e, m, w):
         if (not isinstance(pa, dict) or pa.get("form") not in PYTHON_ANSWERS
                 or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
                 or (pa.get("form") == "tuple_of_tuples") != ("values" in pa and "lengths" in pa)
-                or ("values" in pa and pa.get("form") not in ("shaped", "tuple_of_tuples", "dict_of"))
+                or ("values" in pa and pa.get("form") not in ("shaped", "tuple_of_tuples", "dict_of", "attribute"))
+                or (pa.get("form") == "attribute" and pa.get("values") not in
+                    [a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)])
                 or ("params_as" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["params_as"], str)))
                 or not set(pa) <= {"form", "values", "shape", "lengths", "params_as"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "

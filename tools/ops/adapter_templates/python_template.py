@@ -1436,6 +1436,11 @@ def method_lines(e, m):
         call = "_scalar_dict(%s)" % call
     elif pa and pa.get("form") == "shaped":
         call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
+    elif pa and pa.get("form") == "attribute":
+        # lane wiring-core (parity-main G11 W6): the call, then the named attribute of the object (a decode session's
+        # sync_state / load_state / close return its held state)
+        pre.append("        %s" % call)
+        call = "self.%s" % pa["values"]
     elif pa and pa.get("form") == "tuple_of_tuples":
         call = "_answer_form(%s, 'tuple_of_tuples', %r, %r)" % (call, pa["values"], pa["lengths"])
     elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):

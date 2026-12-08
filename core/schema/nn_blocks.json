@@ -458,9 +458,9 @@
       "methods": [
         {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "One token per row: (B, 1, d_model) or (B, d_model); B the session's."},
         {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "N tokens per row in one call, byte for byte N steps."},
-        {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "note": "Copies the session's state into the state's arrays (Python returns the state)."},
-        {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "note": "Reloads the session from the state's arrays (Python returns the state)."},
-        {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "note": "Copies the state back and releases the session; closing twice does nothing."}
+        {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Copies the session's state into the state's arrays (Python returns the state)."},
+        {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Reloads the session from the state's arrays (Python returns the state)."},
+        {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Copies the state back and releases the session; closing twice does nothing."}
       ],
       "attributes": [
         {"name": "state", "shape": "scalar", "dtype": "ESTIMATOR", "block": "FAMILY", "doc": "The Mamba1State this session decodes from (its C handle)."},
@@ -479,9 +479,9 @@
       "methods": [
         {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "One token per row."},
         {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "N tokens per row, byte for byte N steps."},
-        {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "note": "Copies the session's state into the state's arrays."},
-        {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "note": "Reloads the session from the state's arrays."},
-        {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "note": "Copies the state back and releases the session."}
+        {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Copies the session's state into the state's arrays."},
+        {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Reloads the session from the state's arrays."},
+        {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Copies the state back and releases the session."}
       ],
       "attributes": [
         {"name": "state", "shape": "scalar", "dtype": "ESTIMATOR", "block": "FAMILY", "doc": "The Mamba2State this session decodes from."},
@@ -500,9 +500,9 @@
       "methods": [
         {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "One token per row."},
         {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "N tokens per row, byte for byte N steps."},
-        {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "note": "Copies the session's state into the state's arrays."},
-        {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "note": "Reloads the session from the state's arrays."},
-        {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "note": "Copies the state back and releases the session."}
+        {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Copies the session's state into the state's arrays."},
+        {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Reloads the session from the state's arrays."},
+        {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Copies the state back and releases the session."}
       ],
       "attributes": [
         {"name": "state", "shape": "scalar", "dtype": "ESTIMATOR", "block": "FAMILY", "doc": "The Mamba3State this session decodes from."},
@@ -522,9 +522,9 @@
         {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "One token per row; advances cached_tokens."},
         {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "N tokens per row, byte for byte N steps."},
         {"name": "forward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "L tokens per row on the session's cache (a prefill or a chunk)."},
-        {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "note": "Copies the session's cache into the state's buffers; the session stays open."},
-        {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "note": "Reloads the session's cache from the state."},
-        {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "note": "Copies the cache back and releases the session; closing twice does nothing."},
+        {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Copies the session's cache into the state's buffers; the session stays open."},
+        {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Reloads the session's cache from the state."},
+        {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "python_answer": {"form": "attribute", "values": "state"}, "note": "Copies the cache back and releases the session; closing twice does nothing."},
         {"name": "discard", "op": "TRANSFORM", "query": 6, "inputs": [], "output": "self", "note": "Closes without copying the cache back."}
       ],
       "attributes": [
