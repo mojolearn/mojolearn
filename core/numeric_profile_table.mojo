@@ -17,7 +17,7 @@ then is changed here first and the Python dict follows (RUN OWED there: the drif
 
 THE PROCESS DEFAULTS (Q8 of docs/plans/C_LIBRARY_PASS3_SPEC.md, answered here as a CORE default: the transformer models'
 inference profile is resolved in core when the neural surface reaches C, so the default it reads lives in core): one
-named process slot `MojolearnNumericProfileDefaultsV1` holding the inference and training defaults, each set at its first
+named process slot `MojolearnNumericProfileDefaultsV2` holding the inference and training defaults, each set at its first
 read (inference: MOJOLEARN_NUMERIC_PROFILE when set, checked as Python checks it, else DEFAULT; training:
 TRAINING_DEFAULT) or by `set_numeric_profile`. Every core library of the process (CPU and GPU columns) shares it, as the
 Python process default is one per process. The Python package keeps its own `_defaults` dict until the Python pass
@@ -29,7 +29,7 @@ Cost: a profile name is compared against two rows; the JSON texts are a few hund
 functions are asked once per model or once per process, never inside a loop. Serial by nature.
 """
 from std.os import getenv
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_schema_text import schema_repr_text, schema_float_repr
 
 comptime NP_BASELINE = "fp32_v1"
@@ -366,31 +366,50 @@ struct NumericProfileDefaults(Defaultable, Movable):
     """The inference and training defaults of the process ("" until first read or set)."""
     var inference: String
     var training: String
+    #: lane concurrency: word 0 guards both Strings (a read copies under it, a write replaces under it), so a read on
+    #: one thread never copies a String another thread is replacing (a function marked GIL_FREE, or two adapters'
+    #: threads, would otherwise race; one short critical section per read or set, never per element)
+    var lock: List[Int64]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
         self.inference = String("")
         self.training = String("")
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _DEFAULTS = SharedSlot[NumericProfileDefaults, "MojolearnNumericProfileDefaultsV1", 1]
+# V2 (lane concurrency): the defaults gained their lock word; name and version move together.
+comptime _DEFAULTS = SharedSlot[NumericProfileDefaults, "MojolearnNumericProfileDefaultsV2", 2]
 
 
 def np_default(use: Int) raises -> String:
     """`_default(use)`: the process default for `use`, set at its first read (module note)."""
     var slot = _DEFAULTS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
     if use == NP_USE_TRAINING:
+        shared_slot_lock(lock)
         if slot[].training.byte_length() == 0:
             slot[].training = String(NP_TRAINING_DEFAULT)
-        return slot[].training.copy()
+        var training = slot[].training.copy()
+        shared_slot_unlock(lock)
+        return training^
+    # the first inference read builds its value (the environment, a check that may raise) outside the lock
+    shared_slot_lock(lock)
+    var have = slot[].inference.copy()
+    shared_slot_unlock(lock)
+    if have.byte_length() > 0:
+        return have^
+    var value = String(NP_DEFAULT)
+    var env = np_strip(getenv(String(NP_ENV)))
+    if env.byte_length() > 0:
+        var what = String(NP_ENV)
+        value = np_available(np_canonical(env, what), what, NP_USE_INFERENCE)
+    shared_slot_lock(lock)
     if slot[].inference.byte_length() == 0:
-        var value = String(NP_DEFAULT)
-        var env = np_strip(getenv(String(NP_ENV)))
-        if env.byte_length() > 0:
-            var what = String(NP_ENV)
-            value = np_available(np_canonical(env, what), what, NP_USE_INFERENCE)
         slot[].inference = value^
-    return slot[].inference.copy()
+    var inference = slot[].inference.copy()
+    shared_slot_unlock(lock)
+    return inference^
 
 
 def np_set_default(name: String, use: Int) raises -> String:
@@ -400,10 +419,13 @@ def np_set_default(name: String, use: Int) raises -> String:
     var what = String("set_numeric_profile")
     var value = np_available(np_canonical(name, what), what, use)
     var slot = _DEFAULTS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
     if use == NP_USE_TRAINING:
         slot[].training = value^
     else:
         slot[].inference = value^
+    shared_slot_unlock(lock)
     return previous^
 
 
