@@ -14,7 +14,7 @@ library refused both before, naming the CPU library). survival/cox_tv_diag.mojo 
                   then the flagged positions by the shared integer segments
   k_sch_resid     one event per thread: its row, time, residual and scaled residual (`schoenfeld_resid_body`)
   the test        the transform one event (or one distinct time) per thread (`ph_log_body`, `ph_rank_word`,
-                  `ph_run_flag`, `km_at_risk_body`, `km_factor_body`; the Kaplan-Meier running product the shared
+                  the sorted times' segments, `km_at_risk_body`, `km_factor_body`; the Kaplan-Meier running product the shared
                   segmented product scan), the terms one event per thread (`ph_terms_body`), the sums the shared fixed
                   column sums (`dev_colsum`)
 
@@ -38,7 +38,7 @@ from survival.survival_device import (
     SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, surv_new_w, surv_down_w, _segments, _segments_of_i8,
 )
 from survival.cox_tv_diag import (
-    schoenfeld_group_body, schoenfeld_flag_body, schoenfeld_resid_body, ph_log_body, ph_rank_word, ph_run_flag,
+    schoenfeld_group_body, schoenfeld_flag_body, schoenfeld_resid_body, ph_log_body, ph_rank_word,
     km_at_risk_body, km_factor_body, ph_terms_body, ph_finish, COX_PH_IDENTITY, COX_PH_LOG, COX_PH_RANK, COX_PH_KM,
 )
 
@@ -105,30 +105,30 @@ def k_ph_rank(ids: U32P, starts: IP32, g: WP64, segs: Int32):
         g[Int(ids[q])] = avg
 
 
-def k_ph_run_flags(times: WP64, flags: IP32, copy: IP32, e_count: Int32):
-    """Event q starts a run of equal times: the flags kept, and the words the exclusive scan overwrites."""
-    var q = _tid()
-    if q < Int(e_count):
-        var v = Int32(1) if ph_run_flag(q, times) != 0 else Int32(0)
-        flags[q] = v
-        copy[q] = v
+# lane leftovers-a: k_ph_run_flags removed (the distinct times are the SORTED event times' segments now, as the host's
+# `_km_transform`: lifelines' one Kaplan-Meier fit over every duration, strata ignored)
 
 
-def k_km_risk(times: WP64, starts: IP32, uniq: WP64, start: WP64, stop: WP64, event: WP64, weight: WP64, n: Int32,
-              d: WP64, y: WP64, f: WP64, nu: Int32):
-    """One distinct event time per thread: its time, at-risk and event weights and Kaplan-Meier factor."""
+def k_km_risk(times: WP64, ids: U32P, starts: IP32, uniq: WP64, start: WP64, stop: WP64, event: WP64, weight: WP64,
+              n: Int32, d: WP64, y: WP64, f: WP64, nu: Int32):
+    """One distinct event time per thread (sorted segment u): its time, at-risk and event weights and Kaplan-Meier
+    factor."""
     var u = _tid()
     if u >= Int(nu):
         return
-    uniq[u] = times[Int(starts[u])]
+    uniq[u] = times[Int(ids[Int(starts[u])])]
     km_at_risk_body(u, uniq, start, True, stop, event, weight, Int(n), d, y)
     km_factor_body(u, d, y, f)
 
 
-def k_km_out(owner: IP32, surv: WP64, g: WP64, e_count: Int32):
-    var q = _tid()
-    if q < Int(e_count):
-        g[q] = wsub(W_ONE, surv[Int(owner[q])])
+def k_km_out(ids: U32P, starts: IP32, surv: WP64, g: WP64, nu: Int32):
+    """One distinct time per thread: 1 - S into every event row of that time (its sorted positions)."""
+    var u = _tid()
+    if u >= Int(nu):
+        return
+    var v = wsub(W_ONE, surv[u])
+    for q in range(Int(starts[u]), Int(starts[u + 1])):  # the time's sorted positions
+        g[Int(ids[q])] = v
 
 
 def k_ph_terms(g: WP64, gsum: WP64, e_count: Int32, scaled: WP64, p: Int32, terms: WP64):
@@ -322,27 +322,22 @@ def _ph_test_on(ctx: DeviceContext, mut otime: DeviceBuffer[DType.uint64], mut o
         _ = udummy^
         _ = esorter^
     elif transform == COX_PH_KM:
-        # the runs of equal times in the residuals' order, one distinct time per thread over the rows, the running
-        # product by the shared segmented product scan, each event's 1 - S
+        # the event times sorted (stable, the RANK arm's sort) and their distinct values' segments, one distinct time
+        # per thread over the rows, the running product by the shared segmented product scan in ascending time, each
+        # event's 1 - S (lane leftovers-a: was the runs of equal times in the residuals' order, strata first)
         var esorter = Sorter(ctx, e_count)
-        var flags = ctx.enqueue_create_buffer[DType.int32](e_count)
-        var excl = ctx.enqueue_create_buffer[DType.int32](e_count)
-        ctx.enqueue_function[k_ph_run_flags](
-            otime.unsafe_ptr(), flags.unsafe_ptr(), excl.unsafe_ptr(), Int32(e_count),
-            grid_dim=(_grid(e_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
-        )
+        esorter.by_words(ctx, otime.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
         var starts = ctx.enqueue_create_buffer[DType.int32](e_count + 1)
-        var owner = ctx.enqueue_create_buffer[DType.int32](e_count)
-        var nu = _segments(ctx, flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), excl, e_count, esorter.bsum,
-                           starts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                           owner.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
+        var udummy = ctx.enqueue_create_buffer[DType.int32](1)
+        var nu = _segments_of_unique(ctx, esorter, otime, e_count, starts, udummy)
         var uniq = surv_new_w(ctx, nu)
         var dd = surv_new_w(ctx, nu)
         var yy = surv_new_w(ctx, nu)
         var ff = surv_new_w(ctx, nu)
         ctx.enqueue_function[k_km_risk](
-            otime.unsafe_ptr(), starts.unsafe_ptr(), uniq.unsafe_ptr(), nd.unsafe_ptr(), td.unsafe_ptr(),
-            ed.unsafe_ptr(), wd.unsafe_ptr(), Int32(n), dd.unsafe_ptr(), yy.unsafe_ptr(), ff.unsafe_ptr(), Int32(nu),
+            otime.unsafe_ptr(), esorter.vals.unsafe_ptr(), starts.unsafe_ptr(), uniq.unsafe_ptr(), nd.unsafe_ptr(),
+            td.unsafe_ptr(), ed.unsafe_ptr(), wd.unsafe_ptr(), Int32(n), dd.unsafe_ptr(), yy.unsafe_ptr(),
+            ff.unsafe_ptr(), Int32(nu),
             grid_dim=(_grid(nu), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         var first = ctx.enqueue_create_buffer[DType.int8](max(nu, 1))
@@ -352,14 +347,12 @@ def _ph_test_on(ctx: DeviceContext, mut otime: DeviceBuffer[DType.uint64], mut o
         dev_seg_scan(ctx, ff.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), nu, 1, 0, 1,
                      first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch, True)
         ctx.enqueue_function[k_km_out](
-            owner.unsafe_ptr(), ff.unsafe_ptr(), g.unsafe_ptr(), Int32(e_count),
-            grid_dim=(_grid(e_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            esorter.vals.unsafe_ptr(), starts.unsafe_ptr(), ff.unsafe_ptr(), g.unsafe_ptr(), Int32(nu),
+            grid_dim=(_grid(nu), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         ctx.synchronize()
-        _ = flags^
-        _ = excl^
         _ = starts^
-        _ = owner^
+        _ = udummy^
         _ = uniq^
         _ = dd^
         _ = yy^

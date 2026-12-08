@@ -130,11 +130,8 @@ def ph_rank_word(lo: Int, hi: Int) -> UInt64:
     return wdiv(wadd(wint(lo + 1), wint(hi)), W_TWO)
 
 
-@always_inline
-def ph_run_flag(q: Int, times: WP64) -> Int8:
-    """Whether event q starts a run of equal times (the Kaplan-Meier transform's distinct times, in the residuals'
-    order)."""
-    return Int8(1) if q == 0 or not weq(times[q], times[q - 1]) else Int8(0)
+# lane leftovers-a: ph_run_flag removed (the Kaplan-Meier transform's distinct times are the sorted event times'
+# segments on both columns, `_km_transform`)
 
 
 @always_inline
@@ -363,30 +360,26 @@ def _km_transform(start: F64P, has_start: Bool, stop: F64P, event: F64P, weight:
                   times: List[Float64]) -> List[Float64]:
     """1 - S(t) at each event time t (ascending), S the weighted Kaplan-Meier estimate over the (start, stop] risk
     sets: S(t) = prod_{u <= t} (1 - d_u / Y_u), d_u the weighted events at u, Y_u the weighted rows with
-    start < u <= stop. The distinct times are the runs of equal times in the residuals' order; the at-risk weight of
-    each is one pass over the rows per time across the host cores (`km_at_risk_body`); the running product is
+    start < u <= stop. The distinct times are those of the event times SORTED ascending (lane leftovers-a, gpu-gaps'
+    open doubt: lifelines fits one KaplanMeierFitter on every duration, strata ignored, and reads S at each event
+    time; this took the runs of equal times in the residuals' order, strata descending then time ascending, so with
+    strata the product ran over an unsorted sequence and a time present in two strata was a factor twice. Without
+    strata the residuals' times are ascending and the words are unchanged). The at-risk weight of each distinct
+    time is one pass over the rows per time across the host cores (`km_at_risk_body`); the running product is
     survival/scan.mojo's segmented product scan of the factors (lane gpu-gaps: the device column's scan; it was a
     serial fold, the same words up to 256 distinct times)."""
     var e = len(times)
     var tw = wp(Int(times.unsafe_ptr()))
-    var flags = List[Int8](length=max(e, 1), fill=Int8(0))
-    var flw = bp(Int(flags.unsafe_ptr()))
-    var e_units = tasks_for(e, e)
-    var e_chunk = host_predict_chunk(e, e_units)
-
-    def runs(unit: Int) {imm e, imm e_chunk, imm tw, imm flw}:
-        for q in range(unit * e_chunk, min((unit + 1) * e_chunk, e)):  # this task's event rows
-            flw[q] = ph_run_flag(q, tw)
-
-    if e > 0:
-        host_parallelize(runs, e_units)
-    var starts = flag_starts32(I8P(unsafe_from_address=Int(flags.unsafe_ptr())), e)
+    # the stable sort of the event times and their distinct values' segments (`_average_ranks`' helpers)
+    var ids = sort_ids(F64P(unsafe_from_address=Int(times.unsafe_ptr())), e)
+    var starts = segments(F64P(unsafe_from_address=Int(times.unsafe_ptr())), ids)
+    var idp = WP(unsafe_from_address=Int(ids.unsafe_ptr()))
     var nu = len(starts) - 1
     var uniq = List[Float64](length=max(nu, 1), fill=0.0)
     var d = List[Float64](length=max(nu, 1), fill=0.0)
     var y = List[Float64](length=max(nu, 1), fill=0.0)
     var f = List[Float64](length=max(nu, 1), fill=1.0)
-    var stp = ip(Int(starts.unsafe_ptr()))
+    var stp = WP(unsafe_from_address=Int(starts.unsafe_ptr()))
     var uw = wp(Int(uniq.unsafe_ptr()))
     var dw_ = wp(Int(d.unsafe_ptr()))
     var yw = wp(Int(y.unsafe_ptr()))
@@ -398,10 +391,10 @@ def _km_transform(start: F64P, has_start: Bool, stop: F64P, event: F64P, weight:
     var units = tasks_for(nu, nu * n)
     var chunk = host_predict_chunk(nu, units)
 
-    def at_risk(unit: Int) {imm nu, imm chunk, imm tw, imm stp, imm uw, imm dw_, imm yw, imm fw, imm sw,
+    def at_risk(unit: Int) {imm nu, imm chunk, imm tw, imm idp, imm stp, imm uw, imm dw_, imm yw, imm fw, imm sw,
                             imm has_start, imm ow, imm evw, imm ww, imm n}:
         for u in range(unit * chunk, min((unit + 1) * chunk, nu)):  # this task's distinct event times
-            uw[u] = tw[Int(stp[u])]
+            uw[u] = tw[idp[stp[u]]]
             km_at_risk_body(u, uw, sw, has_start, ow, evw, ww, n, dw_, yw)
             km_factor_body(u, dw_, yw, fw)
 
@@ -417,15 +410,15 @@ def _km_transform(start: F64P, has_start: Bool, stop: F64P, event: F64P, weight:
     var o_units = tasks_for(nu, e)
     var o_chunk = host_predict_chunk(nu, o_units)
 
-    def place(unit: Int) {imm nu, imm o_chunk, imm stp, imm fw, imm outw}:
+    def place(unit: Int) {imm nu, imm o_chunk, imm idp, imm stp, imm fw, imm outw}:
         for u in range(unit * o_chunk, min((unit + 1) * o_chunk, nu)):  # this task's distinct times
             var v = wsub(W_ONE, fw[u])
-            for q in range(Int(stp[u]), Int(stp[u + 1])):  # the run's event rows
-                outw[q] = v
+            for q in range(stp[u], stp[u + 1]):  # the time's sorted positions: each event row of that time
+                outw[idp[q]] = v
 
     if nu > 0:
         host_parallelize(place, o_units)
-    _ = len(flags)
+    _ = len(ids)
     _ = len(starts)
     _ = len(uniq)
     _ = len(d)

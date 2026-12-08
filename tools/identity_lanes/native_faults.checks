@@ -53,6 +53,9 @@ checks/native_tests/biomed_device.mojo	survival/sabotage/tv_concordance_sum_gpu.
 # faults-survival-tv-path-increment: survival/cox_tv_diag.mojo:214 tv_path_body subtracts the previous cumulative hazard twice (both columns); survival_along_path
 # C smoke: none
 checks/native_tests/biomed_check.mojo	survival/sabotage/tv_path_increment.patch
+# faults-survival-tv-km-order (lane leftovers-a): survival/cox_tv_diag.mojo:417 _km_transform places each 1 - S at its sorted position, not its event row (host column); proportional_hazard_test time_transform='km' (strata)
+# C smoke: none (check_km_transform_order in checks/native_tests/biomed_check_suite.mojo)
+checks/native_tests/biomed_check.mojo	survival/sabotage/tv_km_order.patch
 # faults-survival-tv-path-last-gpu: survival/cox_tv_device.mojo:109 tv_path_device launches with nb - 1 (device only); survival_along_path
 # C smoke: none
 checks/native_tests/biomed_device.mojo	survival/sabotage/tv_path_last_gpu.patch

@@ -38,7 +38,7 @@ from survival.cox_tv import (
 )
 from survival.run import run_host
 from survival.cox_tv_long import covariate_timeline, to_long_format_columns
-from survival.cox_tv_diag import tv_path_bounds, tv_path_host
+from survival.cox_tv_diag import tv_path_bounds, tv_path_host, _km_transform
 from survival.cox_path import CoxPathSpec, cox_path_host, cox_path_factor
 from combat.combat_work import CombatSpec, COMBAT_CONFOUNDED_TEXT
 from combat.combat import combat_fit, combat_transform
@@ -56,6 +56,32 @@ def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
 
 def _p(values: List[Float64]) -> F64P:
     return F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def check_km_transform_order() raises:
+    """proportional_hazard_test's 'km' time transform (survival/cox_tv_diag.mojo `_km_transform`): 1 - S(t) of ONE
+    Kaplan-Meier fit over every row, read at each event time, whatever order the event times come in (lifelines fits
+    KaplanMeierFitter on all durations; a stratified model hands the times strata first). Rows (stop, event), no
+    entry times, unit weights: (1,1) (2,1) (3,1) (5,1) (4,0): the factors 1 - d/Y at 1, 2, 3, 5 are 4/5, 3/4, 2/3, 0,
+    so 1 - S = 0.2, 0.4, 0.6, 1.0. Rows (1,1) (2,1) (2,1) (3,1) (4,0): at 1, 2, 3: 4/5, 2/4, 1/2, so 1 - S = 0.2,
+    0.6, 0.8, and a time present twice (two strata) takes its value once."""
+    var stop: List[Float64] = [1.0, 2.0, 3.0, 5.0, 4.0]
+    var event: List[Float64] = [1.0, 1.0, 1.0, 1.0, 0.0]
+    var weight: List[Float64] = [1.0, 1.0, 1.0, 1.0, 1.0]
+    var none: List[Float64] = [0.0]
+    var times: List[Float64] = [3.0, 5.0, 1.0, 2.0]  # strata first: (3, 5) then (1, 2)
+    var want: List[Float64] = [0.6, 1.0, 0.2, 0.4]
+    var got = _km_transform(_p(none), False, _p(stop), _p(event), _p(weight), 5, times)
+    for q in range(4):
+        require(_near(got[q], want[q], 1e-12), "km transform, unsorted times: event " + String(q) + " got "
+                + String(got[q]) + ", want " + String(want[q]))
+    var stop2: List[Float64] = [1.0, 2.0, 2.0, 3.0, 4.0]
+    var times2: List[Float64] = [2.0, 3.0, 1.0, 2.0]  # strata first: (2, 3) then (1, 2)
+    var want2: List[Float64] = [0.6, 0.8, 0.2, 0.6]
+    var got2 = _km_transform(_p(none), False, _p(stop2), _p(event), _p(weight), 5, times2)
+    for q in range(4):
+        require(_near(got2[q], want2[q], 1e-12), "km transform, a time in two strata: event " + String(q) + " got "
+                + String(got2[q]) + ", want " + String(want2[q]))
 
 
 def _loglik(x: List[Float64], start: List[Float64], stop: List[Float64], e: List[Float64], mean: List[Float64],
@@ -885,6 +911,7 @@ def run_checks() raises:
     check_timeline()
     check_long_format()
     check_path_survival()
+    check_km_transform_order()
     check_combat_least_squares()
     check_combat_refusals()
     check_combat_reference()
