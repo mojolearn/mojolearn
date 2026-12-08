@@ -4363,6 +4363,7 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             opened = True
             slot[].w_session = r[0]
             slot[].w_session_n = n_params
+            slot[].w_session_dirty = False
     var st = WideState()
     var lent = sess == 0 and cfg.given_params
     var lent_m = sess == 0 and cfg.given_moments
