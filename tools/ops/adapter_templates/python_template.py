@@ -2271,6 +2271,10 @@ def function_signature(f):
             if not arrays[name]["optional"]:
                 raise Refused("its argument %s is a C-only part of %s, which this runtime does not split out" % (
                     name, arrays[name]["part_of"]))
+            # lane parity-wiring round 2 (parity-large-a W-b): when the whole argument is a RECORD (read_smiles'
+            # result, a dict or an object with these fields), each part is its field of this name (layout only); the
+            # whole is then sent as None (`_whole_of` below)
+            arr_exprs.append((name, "_part_of(%s, %r)" % (arrays[name]["part_of"], name)))
             continue
         identifier(name, "the argument")
         forced = name in (f.get("python_required") or ())
@@ -2279,7 +2283,9 @@ def function_signature(f):
             # (python_required): no default in the signature
             required = not arrays[name]["optional"] or bool(arrays[name].get("none_positional")) or forced
             text = name if required else "%s=None" % name
-            arr_exprs.append((name, name))
+            has_parts = any(a.get("part_of") == name for a in f["arrays"])
+            # (parity-large-a W-b: a whole that may be given as its parts' record is None when it is one)
+            arr_exprs.append((name, "_whole_of(%s)" % name if has_parts else name))
         else:
             p = params[name]
             required = bool(p.get("required")) or forced
@@ -2539,7 +2545,9 @@ def functions_py(plans):
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
             "from ._runtime import _digest_parts  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
-            "from ._runtime import _class_for  # noqa: F401", "",
+            "from ._runtime import _class_for  # noqa: F401",
+            # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
+            "from ._runtime import _part_of, _whole_of  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []

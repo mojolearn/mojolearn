@@ -2570,6 +2570,27 @@ _ITEM_TYPES = {"int": int, "float": float, "bool": bool, "str": str}
 VALUE_FOLD_PAIRS = 17  # capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS (ABI 15)
 
 
+def _is_record(v):
+    """A RECORD argument (lane parity-wiring round 2, parity-large-a W-b): a dict or an object holding named fields
+    (read_smiles' result), never an array, a sequence or a text."""
+    if v is None or isinstance(v, (str, bytes, list, tuple)) or hasattr(v, "__array_interface__") \
+            or hasattr(v, "__array__") or hasattr(v, "shape"):
+        return False  # (an array-like, a DataFrame: the whole argument itself)
+    return isinstance(v, dict) or hasattr(v, "__dict__") or hasattr(v, "_fields")
+
+
+def _part_of(whole, name):
+    """A C-only part of `whole`: the record's field `name` when `whole` is a record, else None (not sent)."""
+    if not _is_record(whole):
+        return None
+    return whole.get(name) if isinstance(whole, dict) else getattr(whole, name, None)
+
+
+def _whole_of(whole):
+    """The whole argument itself, or None when it is a record (its parts are sent instead)."""
+    return None if _is_record(whole) else whole
+
+
 def _is_side(v):
     """One side of a fold: a sequence of row indices (a list / tuple / 1-D array), never a number or a text."""
     return (isinstance(v, (list, tuple)) or getattr(v, "ndim", None) == 1) and not isinstance(v, (str, bytes))
