@@ -36,7 +36,8 @@
         "n_streams",
         "max_batch_size",
         "device",
-        "inference_engine"
+        "inference_engine",
+        "numeric_mode"
       ],
       "words": 13,
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
@@ -105,6 +106,23 @@
           "stage": "fit_xy",
           "value": "str",
           "doc": "How `predict` reduces over trees."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (bindings/member_tree_boundary_door.mojo `forest_refresh` `_check_mode`); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
+          "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
           "name": "criterion",
@@ -736,7 +754,8 @@
         "n_streams",
         "max_batch_size",
         "device",
-        "inference_engine"
+        "inference_engine",
+        "numeric_mode"
       ],
       "words": 13,
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
@@ -805,6 +824,23 @@
           "stage": "fit_xy",
           "value": "str",
           "doc": "How `predict` reduces over trees."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (bindings/member_tree_boundary_door.mojo `forest_refresh` `_check_mode`); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
+          "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
           "name": "criterion",
