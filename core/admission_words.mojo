@@ -28,7 +28,6 @@ and a scan of the given keywords, a handful), resolved before the member call; e
 suffix test.
 """
 from core.member_schema_types import SchemaEstimator
-from core.member_schema_run import schema_method_find
 from core.py_str_repr import py_str_repr
 
 #: capi/mojolearn_core.h MOJOLEARN_DEVICE_* (core/check_entry.mojo keeps the same three words)
@@ -62,17 +61,33 @@ def _has_param(e: SchemaEstimator, method: Int, name: String) -> Bool:
     return False
 
 
+def admission_tensor_sibling(e: SchemaEstimator, method: Int) -> Int:
+    """The index of `method`'s `<name>_tensor` sibling, -1 when it has none (or is a tensor form itself). No string
+    is built or copied (lane audit-move-a: the old body copied the name and built `name + "_tensor"` on every call
+    of a forms method without X, a per-step cost of a session-tensor training loop): one suffix test, then a length
+    test and a prefix compare per method of the estimator. The C entry asks this BEFORE it builds the call's keyword
+    names, so a method with no sibling builds none."""
+    if method < 0 or method >= len(e.methods):
+        return -1
+    ref name = e.methods[method].name
+    if name.endswith(ADMIT_TENSOR_SUFFIX):
+        return -1
+    var want = name.byte_length() + ADMIT_TENSOR_SUFFIX.byte_length()
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods)
+        ref other = e.methods[i].name
+        if other.byte_length() == want and other.startswith(name) and other.endswith(ADMIT_TENSOR_SUFFIX):
+            return i
+    return -1
+
+
 def admission_tensor_form(e: SchemaEstimator, method: Int, x_given: Bool, keys: List[String]) -> Int:
     """The method that runs for a call of `method` (module note, row 14): its `<name>_tensor` sibling when X is not
     given and one of the given keywords `keys` is a parameter of the sibling that `method` lacks (a session tensor
     given where the array form takes X); else `method` itself. A method that is a tensor form, or has none, is
     itself."""
-    if method < 0 or method >= len(e.methods) or x_given:
+    if x_given:
         return method
-    var name = e.methods[method].name.copy()
-    if name.endswith(ADMIT_TENSOR_SUFFIX):
-        return method
-    var sibling = schema_method_find(e, name + ADMIT_TENSOR_SUFFIX)
+    var sibling = admission_tensor_sibling(e, method)
     if sibling < 0:
         return method
     for k in range(len(keys)):  # small-loop(the call's keywords)

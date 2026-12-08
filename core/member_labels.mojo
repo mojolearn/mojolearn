@@ -601,8 +601,11 @@ def member_labels_text_values(labels: List[MemberLabels], codes: Int, codes_dtyp
             var stop = Int(labels[j].words[c + 1]) if c + 1 < count else total
             starts.append(len(text) + start)
             sizes.append(stop - start)
-        for b in range(total):  # small-loop(the classes' bytes, once per call)
-            text.append(labels[j].text[b])
+        if tables > 1:
+            # lane audit-move-a: one table (every single-output classifier) is read IN PLACE below; only several
+            # tables are joined (the old body copied the classes' bytes byte by byte on every call)
+            for b in range(total):  # small-loop(the classes' bytes, once per call)
+                text.append(labels[j].text[b])
     var counts_of = List[Int](capacity=tables)
     for j in range(tables):  # driver-loop: over the label tables
         counts_of.append(labels[j].count())
@@ -615,7 +618,7 @@ def member_labels_text_values(labels: List[MemberLabels], codes: Int, codes_dtyp
     var starts_at = Int(starts.unsafe_ptr())
     var sizes_at = Int(sizes.unsafe_ptr())
     var bytes_at = Int(task_bytes.unsafe_ptr())
-    var text_at = Int(text.unsafe_ptr())
+    var text_at = Int(text.unsafe_ptr()) if tables > 1 else Int(labels[0].text.unsafe_ptr())
 
     def _measure(t: Int) {imm codes, imm wide, imm n, imm cols, imm per_column, imm chunk, imm base_at, imm counts_at,
                           imm sizes_at, imm bytes_at}:
