@@ -1251,10 +1251,6 @@ struct _FitPlanWords(Movable):
     def given(self) -> Bool:
         return len(self.devices) > 0 or self.every > 0
 
-    def same(self, other: _FitPlanWords) -> Bool:
-        """Lane driver-gaps: the same devices and shards (a training session's plan; no checkpoint there)."""
-        return self.shards == other.shards and self.devices == other.devices
-
 
 def _plan_words_append(plan_words: _FitPlanWords, mut ip: List[Int]):
     """THE FIT PLAN's option words (autograd/model_descriptor.mojo FIT_PLAN_MARK, the last mark): the devices, their
