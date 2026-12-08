@@ -125,6 +125,7 @@ from core.member_state_ops import member_state_outputs
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from std.time import perf_counter_ns
+from std.os import getenv  # lane rt2: MOJOLEARN_VERIFY_TRACE, read once per run (`_outcomes_of`)
 from core.verify_types import VERIFY_PORT_MARK
 # lane core-verify-commands: the selection, the repeats, the same-run equality and the challenge's bump
 from core.verify_types import VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX
@@ -1883,8 +1884,21 @@ def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
         return VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), lane.expected.copy(), String(error))
 
 
+def _trace_lane(which: Int, what: StaticString):
+    """Lane rt2 (the verify part's segmentation fault, smokes cfcc7709c5 and ab258b816e, right after "verify column":
+    inside the parallel run): with MOJOLEARN_VERIFY_TRACE=1 (read ONCE per run, `_outcomes_of`) each lane's phase
+    printed and FLUSHED before it runs, so a crash names its lane and its phase (pool construct, pool fit, serial). No
+    trace: never called (one Bool test per lane). Never raises."""
+    var name = String("?")
+    try:
+        name = verify_lane_name(which)
+    except:
+        pass
+    print("mojolearn verify trace:", what, which, name, flush=True)
+
+
 def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: Int, mut same_as: String,
-                      bump: Int = 1) -> VerifyOutcome:
+                      bump: Int = 1, trace: Bool = False) -> VerifyOutcome:
     """A pool task's lane (module note, PARALLEL PLAN): an estimator lane of a GIL_FREE kind runs here; any other
     lane is left for the serial pass (`deferred`). The kind is known only once a state exists (a construction is safe
     on any thread, capi/mojolearn_core.h THREADS): a GIL_FREE lane's state is the one its digest fits, and a lane
@@ -1908,6 +1922,8 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
             return VerifyOutcome()
         var family = schema_estimator_ref(index)[].family
         var none = List[Int]()  # no earlier makes (`builds` is False): no allocation
+        if trace:
+            _trace_lane(which, "pool construct")
         var handle = _estimator_state(lane, none)
         var free_kind = False
         try:
@@ -1918,7 +1934,12 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
             kept = handle  # the serial pass fits it on the calling thread
             return VerifyOutcome()
         deferred = False
-        return _outcome_of(lane, tamper, handle)
+        if trace:
+            _trace_lane(which, "pool fit and digest")
+        var got = _outcome_of(lane, tamper, handle)
+        if trace:
+            _trace_lane(which, "pool done")
+        return got^
     except:
         # anything refused here (the table, the construction) is run again, and reported, by the serial pass
         deferred = True
@@ -1978,15 +1999,19 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
     var pooled_at = Int(pooled.unsafe_ptr())
     var selected_at = Int(selected.unsafe_ptr())
     var sames_at = Int(sames.unsafe_ptr())
+    # lane rt2: the run's trace switch, read once per run (module note of `_trace_lane`); no product decision reads it
+    var trace = String(getenv("MOJOLEARN_VERIFY_TRACE", "")) == "1"
+    if trace:
+        print("mojolearn verify trace: pool of", len(pooled), "estimator lanes,", n, "selected", flush=True)
 
     def task(u: Int) {imm out_at, imm later_at, imm made_at, imm pooled_at, imm selected_at, imm sames_at, imm tamper,
-                      imm bump}:
+                      imm bump, imm trace}:
         var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pooled_at)[u]
         var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=selected_at)[i]
         var deferred = True
         var kept = 0
         var same = String("")
-        var got = _parallel_outcome(k, tamper, deferred, kept, same, bump)
+        var got = _parallel_outcome(k, tamper, deferred, kept, same, bump, trace)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=made_at)[i] = kept
         MutPointer[String, MutUntrackedOrigin](unsafe_from_address=sames_at)[i] = same^
         if not deferred:
@@ -1995,8 +2020,12 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
 
     # the estimator lanes only: a function lane is never GIL_FREE (module note)
     host_parallelize(task, len(pooled))
+    if trace:
+        print("mojolearn verify trace: pool joined", flush=True)
     for i in range(n):  # driver-loop: over the lanes the pool left (kinds without GIL_FREE, METAs, functions)
         if later[i] != 0:
+            if trace:
+                _trace_lane(selected[i], "serial")
             try:
                 var lane = verify_lane(selected[i])
                 lane.bump = bump
@@ -2016,6 +2045,8 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
     _ = len(pooled)  # read through pooled_at by the tasks
     _ = len(selected)  # read through selected_at by the tasks
     _ = len(sames)  # written through sames_at by the tasks
+    if trace:
+        print("mojolearn verify trace: serial pass done", flush=True)
     if not tamper:
         # audit-move-b: the same-run equality judges honest runs only. Under a tamper (or a challenge's bump) the
         # pass would turn a lane that failed to see its own moved input (its digest still the reference: MATCHED)

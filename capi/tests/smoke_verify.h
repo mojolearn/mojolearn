@@ -27,6 +27,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef _WIN32
+/* (rt2) POSIX setenv / unsetenv, declared here: the smoke builds with -std=c11, under which glibc's <stdlib.h> does
+   not declare them (no _POSIX_C_SOURCE); the same prototypes as POSIX's, so a header that does declare them agrees */
+extern int setenv(const char *name, const char *value, int overwrite);
+extern int unsetenv(const char *name);
+#endif
+
 /* a TEXT field of a RESULT: its NUL-ended values back to back, malloc'd (free it), *bytes its byte count, *count its
    value count; NULL when refused */
 static char *verify_text(int64_t result, const char *name, int64_t *count, int64_t *bytes) {
@@ -160,7 +167,17 @@ static void verify_every_lane(void) {
         }
     }
     int64_t result = 0;
+    /* (rt2) the core's trace of the parallel run (core/core_verify.mojo `_trace_lane`): each lane's phase (pool
+       construct, pool fit and digest, serial) printed and flushed before it runs, so the segfault inside this one call
+       (cfcc7709c5, ab258b816e) names its lane and phase; read once per run, off again after it */
+#ifndef _WIN32
+    setenv("MOJOLEARN_VERIFY_TRACE", "1", 1);
+#endif
+    fflush(stdout);
     OK(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0, &result));
+#ifndef _WIN32
+    unsetenv("MOJOLEARN_VERIFY_TRACE");
+#endif
     if (result == 0) return;
     verify_report r;
     if (!verify_report_read(result, &r)) {
