@@ -883,6 +883,12 @@ struct MemberFitExtras(Copyable, Movable):
     # caller sets it after asking the kind's mask.
     var y_given: Int
     var y_given_dtype: Int
+    # Lane wiring-core (parity-main G01 W1, RFE.fit(**fit_params)): the member
+    # fit's OPTION WORDS (`option_count` float64 words at `options`, packed by
+    # the member's own fit schema from the caller's keywords; 0: none), handed
+    # to every round's fit and the final fit as MEMBER_FIT_OPTIONS.
+    var options: Int
+    var option_count: Int
 
     def __init__(out self):
         self.rows = 0
@@ -901,6 +907,8 @@ struct MemberFitExtras(Copyable, Movable):
         self.permutation = 0
         self.y_given = 0
         self.y_given_dtype = MEMBER_F64
+        self.options = 0
+        self.option_count = 0
 
     def given(self) -> Bool:
         return (self.weights != 0 or self.eval_rows > 0 or self.groups != 0 or self.pair_count > 0
@@ -971,6 +979,11 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
     `call.eval_x` after it (`member_fit_extras_clear`)."""
     if extras.weights != 0:
         call.weights = MemberMatrix(extras.weights, extras.rows, 1)
+    if extras.option_count > 0:
+        # lane wiring-core (G01 W1): the member's own fit option words (RFE.fit's forwarded keywords), lent
+        call.params = extras.options
+        call.param_count = extras.option_count
+        call.flags |= MEMBER_FIT_OPTIONS
     if extras.y_given != 0 and call.y.rows > 0:
         # THE GIVEN y, beside the call's y (the same rows: RFE's rounds select
         # columns only).
@@ -1012,6 +1025,15 @@ def member_fit_extras_clear(mut call: MemberCall):
     call.eval_cat_keys = MemberMatrix()
     call.permutation = MemberMatrix()
     call.y_given = MemberMatrix()
+
+
+def member_fit_extras_options_clear(extras: MemberFitExtras, mut call: MemberCall):
+    """Lane wiring-core: after the FIT, the option words `member_fit_extras_apply` lent go with it (a later call on
+    this state names none). Nothing for extras without options (a call's own option words are left as they were)."""
+    if extras.option_count > 0:
+        call.flags &= ~MEMBER_FIT_OPTIONS
+        call.params = 0
+        call.param_count = 0
 
 
 def member_set_fit(mut run: MemberSetRun) raises:

@@ -1998,6 +1998,16 @@ def _dict_given(given, mapping):
     return out
 
 
+def _kw_given(given, mapping):
+    """Lane wiring-core (parity-main G01 W1, the manifest's "fit_keywords_of"): Python's **fit_params beside the
+    method's own given keywords, each sent by its name with no type of its own (the core reads it by the nested
+    estimator's fit view, which refuses an unknown name in that estimator's words). Layout only."""
+    out = list(given or [])
+    for k, v in mapping.items():
+        out.append((str(k).encode("utf-8"), v, ""))
+    return out
+
+
 def _is_mapping(x):
     """lane parity29: whether a Python argument that is a path OR a mapping of names to arrays (Session.load_weights'
     `path`: a module's state_dict, an OrderedDict) is the mapping. Selection only."""

@@ -68,6 +68,7 @@ from core.member_families import (
 from core.member_notices import member_notices_take
 from x_linear.door_run import xl_bayes_sigma_run
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
+from core.member_set_run import member_fit_extras_options_clear
 
 comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime SEL_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -753,6 +754,7 @@ def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: In
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
     finally:
         member_fit_extras_clear(call)
+        member_fit_extras_options_clear(extras, call)  # lane wiring-core (G01 W1): the forwarded option words
         _ = len(held)  # the gathered held-out block lives until the fit returned
 
 

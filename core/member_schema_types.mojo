@@ -1241,6 +1241,12 @@ struct SchemaMethod(Copyable, Movable):
     var block_items: List[String]
     var block_flags: List[String]
     var block_counts: List[String]
+    # lane wiring-core (parity-main G01 W1, "fit_keywords_of"): the index (in the ESTIMATOR's params) of the nested
+    # estimator param whose own fit keywords this fit method also takes (RFE.fit(**fit_params)): a keyword the method
+    # does not declare is read and packed by that estimator's fit view (its words refuse an unknown one), and its
+    # option words follow the method's own `options` words as [count, words...] (core/member_host_door.mojo
+    # `_forwarded_fit_words`); -1 none (one compare per fit given keywords)
+    var fit_keywords_of: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1302,6 +1308,7 @@ struct SchemaMethod(Copyable, Movable):
         self.block_items = List[String]()
         self.block_flags = List[String]()
         self.block_counts = List[String]()
+        self.fit_keywords_of = -1
 
     def out_role(self, k: Int) -> Int:
         """Output k's SCHEMA_ROLE_* (lane core-labels-out): `out_roles[k]` when GEN wrote them, else the method's

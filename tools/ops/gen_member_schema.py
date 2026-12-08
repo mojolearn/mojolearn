@@ -717,7 +717,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "python_rank3",
                # lane wiring-core (parity-main G17 W1): X "[n,d]" may be given as a rank-4 array (n, c, h, w), passed as
                # its n x (c * h * w) C-order matrix (MOJOLEARN_INPUT_X4 in the method's input mask)
-               "x_rank4"}
+               "x_rank4",
+               # lane wiring-core (parity-main G01 W1): a FIT method that also takes the fit keywords of the nested
+               # estimator given as this param (RFE.fit(**fit_params): SchemaMethod.fit_keywords_of); Python's def
+               # takes **fit_params, the core reads them by that estimator's fit view
+               "fit_keywords_of"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -2856,6 +2860,12 @@ def check_wave1_method(e, m, w):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
+    if "fit_keywords_of" in m:
+        fk = m["fit_keywords_of"]
+        est_params = {p.get("name"): p for p in e.get("params", []) if isinstance(p, dict)}
+        if (m.get("op") != "FIT" or fk not in est_params or est_params[fk].get("type") != "estimator"
+                or "admit" in m):
+            problem(w, "fit_keywords_of names an estimator param of the estimator, on a FIT method")
     if "python_rank3" in m:
         # lane wiring-core (parity-main G17 W4 / G19 W4; manifest only): the rows x (t * o) answer presented as
         # (rows, t, o), t the named param's value or the stated count
@@ -5038,6 +5048,11 @@ def method_pass3_lines(e, m, k, texts):
     for j, q in enumerate(m.get("params") or []):
         if q.get("settings"):
             out.append("    m%d.settings_param = %d" % (k, j))
+    if "fit_keywords_of" in m:
+        # lane wiring-core (parity-main G01 W1): the ESTIMATOR param whose fit keywords this fit forwards (RFE.fit(**
+        # fit_params); SchemaMethod.fit_keywords_of; -1 none: nothing written)
+        names = [p["name"] for p in e["params"]]
+        out.append("    m%d.fit_keywords_of = %d" % (k, names.index(m["fit_keywords_of"])))
     out += core_params_method_lines(e, m, k)
     out += wave1_method_lines(e, m, k, texts)
     if m.get("query") is not None:
@@ -5704,8 +5719,8 @@ def manifest_method(m):
                 "python_tuple_property", "python_property",
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
-                # lane wiring-core: a rows answer presented as (rows, t, o)
-                "python_rank3"):
+                # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
+                "python_rank3", "fit_keywords_of"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):

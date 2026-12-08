@@ -5741,6 +5741,11 @@ def _rfe_selected(words: List[Float64], d: Int) -> Int:
                             Int(words[META_RFE_SELECT_COUNT]))
 
 
+#: lane wiring-core (G01 W1): where RFE.fit's forwarded fit keywords' words start: after RFE.fit's own option words
+#: (one: feature_importances, core/schema/ensemble_select.json "pack": {"option": 0}), as SchemaMethod.options says
+comptime _RFE_FORWARD_AT = 1
+
+
 def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     """RFE.fit(X, y[, sample_weight]) over its member, the door's RUN whole (bindings/prep_select_run.mojo
     `rfe_fit_run`, THE ONE BODY: the same rounds, programs and final fit as
@@ -5772,6 +5777,15 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         var fit_options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if fit_options[0] != 0.0:
             plan.importance_word = False
+        if call[].param_count > _RFE_FORWARD_AT + 1:
+            # lane wiring-core (parity-main G01 W1): RFE.fit(**fit_params): the nested estimator's own fit option words
+            # the host door packed after RFE's one (core/member_host_door.mojo `_forwarded_fit_words`: [count,
+            # words...] at word _RFE_FORWARD_AT), lent to every round's fit and the final fit (THE LIFETIME RULE: the
+            # door's words live until this FIT returns)
+            var count = Int(fit_options[_RFE_FORWARD_AT])
+            if count > 0 and _RFE_FORWARD_AT + 1 + count <= call[].param_count:
+                plan.extras.options = call[].params + 8 * (_RFE_FORWARD_AT + 1)
+                plan.extras.option_count = count
     plan.refusal = slot[].refusal.copy()
     # A dotted importance_getter over a META base (lane mf-del5b): THE FORWARDED EXPORT's hops, as the
     # door's `_rfe_native` hands them (`plan.block` is then META_BLOCK_FORWARD).

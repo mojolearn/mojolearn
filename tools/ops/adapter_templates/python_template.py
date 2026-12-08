@@ -1270,6 +1270,11 @@ def method_lines(e, m):
     if dict_kw:
         # (genfix round 8: the dict's entries as the call's keywords, by name; the core checks every name and shape)
         given = "_dict_given(%s, %s)" % (given, dict_kw)
+    if m.get("fit_keywords_of"):
+        # lane wiring-core (parity-main G01 W1): RFE.fit(**fit_params): the nested estimator's fit keywords, sent by
+        # name; the core reads them by that estimator's fit view (an unknown one refused in its words)
+        args.append("**fit_params")
+        given = "_kw_given(%s, fit_params)" % given
     x_arg = "None"
     if "X" in order or "X" in late_inputs:
         # the manifest's "input_names" (audit-p3-n-surv G-2): X as Python names it (VAR.forecast's y), or as its
@@ -2182,7 +2187,7 @@ def estimators_py(plans):
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
-            "                       _rank3, _answer_form)", "",
+            "                       _rank3, _answer_form, _kw_given)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
