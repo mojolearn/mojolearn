@@ -147,6 +147,9 @@ def test_queries() raises:
     var plain = cov_error_norm_run(plan, Int(comp.unsafe_ptr()), Int(f.covariance.unsafe_ptr()), 2,
                                    COV_NORM_FROBENIUS, False, False)
     _close(plain, 1.0, 1e-5, "error_norm frobenius")
+    # lane native-fix (2026-12-08): the fit named after the last call reads its covariance by address (freed at its
+    # last named use, the third error_norm read freed words: nan at de88929710)
+    _ = len(f.covariance)
     _ = len(x)
     _ = len(dist)
     _ = len(comp)
