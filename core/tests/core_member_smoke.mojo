@@ -46,6 +46,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.tests.schema_reader_suite import run_checks as schema_reader_checks
 from core.tests.schema_reader3_suite import run_checks as schema_reader3_checks
 from core.tests.sparse_admit_suite import run_checks as sparse_admit_checks
+from core.tests.labels_out_suite import run_checks as labels_out_checks  # lane core-labels-out
 
 comptime _N = 8
 comptime _D = 3
@@ -230,4 +231,6 @@ def main() raises:
     schema_reader3_checks()
     # the core's one sparse admission (lane sparse: docs/plans/C_LIBRARY_SPARSE_INPUT.md 6 row SP1)
     sparse_admit_checks()
+    # the presented form decided in core (lane core-labels-out: docs/plans/NOT_IN_CORE_2026-12-07.md rows 4-9, 24, 25)
+    labels_out_checks()
     print("core_member_smoke: PASS")

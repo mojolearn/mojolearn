@@ -275,11 +275,27 @@ def nmtran_new_words(entry_names: List[String], finals: List[SchemaValue], at: I
     constructor's parameters and final values (the control stream's at `at`, skipped; the sixteen the stream defines
     are refused before this when given, and skipped). Never raises: values the door refuses give the refused words
     (nlme/settings_words.mojo), raised at the state's first fit, predict or simulate, as the door's `_parse`."""
+    var names = List[String]()
+    var values = List[SchemaValue]()
+    nmtran_settings(entry_names, finals, at, m, names, values)
+    var words = nlme_settings_words(names, values)
+    _put_text(words, text)
+    _put_text(words, base)
+    _put_text(words, spec)
+    return words^
+
+
+def nmtran_settings(entry_names: List[String], finals: List[SchemaValue], at: Int, m: NmModel,
+                    mut names: List[String], mut values: List[SchemaValue]):
+    """NonlinearMixedEffects' constructor values of a from_nmtran construction (Python's: the stream's
+    `_estimator_kwargs`, then the caller's `params`, which win; a value the caller left out keeps the stream's or
+    Python's default): what NEW packs (`nmtran_new_words`) and what the state's get_params answers (leftovers3:
+    core/member_state_ops.mojo `_nmtran_record`). Once per construction."""
     var stream_names = List[String]()
     var stream_values = List[SchemaValue]()
     nmtran_estimator_values(m, stream_names, stream_values)
-    var names = List[String](capacity=len(entry_names) + len(stream_names))
-    var values = List[SchemaValue](capacity=len(entry_names) + len(stream_names))
+    names.reserve(len(entry_names) + len(stream_names))
+    values.reserve(len(entry_names) + len(stream_names))
     # the caller's values (Python's `params`, set last: they win), then the stream's for every name not given
     for i in range(len(entry_names)):  # small-loop(the named constructor's parameters, once per construction)
         if i == at or nmtran_defined(entry_names[i]):
@@ -299,8 +315,3 @@ def nmtran_new_words(entry_names: List[String], finals: List[SchemaValue], at: I
             continue
         names.append(stream_names[i].copy())
         values.append(stream_values[i].copy())
-    var words = nlme_settings_words(names, values)
-    _put_text(words, text)
-    _put_text(words, base)
-    _put_text(words, spec)
-    return words^

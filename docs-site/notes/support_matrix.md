@@ -55,7 +55,8 @@ byte-level language model and `CausalLM`, which run `identical` only on NVIDIA a
 
 Options refused only to keep the same-bits guarantee are refused in `identical` mode. `fast` accepts them
 wherever it has a kernel, including the multi-GPU drivers for k-means, Gaussian mixtures, DBSCAN, IsolationForest,
-nearest neighbors, logistic regression, Gaussian processes, resampling, scalers and forecasting. A multi-GPU
+nearest neighbors, logistic regression, Gaussian processes, resampling, scalers, forecasting, Gram matrices,
+least-squares QR, and distributed or partitioned training programs. A multi-GPU
 request that `fast` has no kernel for (Cholesky, coordinate descent, SVM kernels, hierarchical clustering, gradient
 boosting) raises an error that says so; it never runs on one device instead.
 

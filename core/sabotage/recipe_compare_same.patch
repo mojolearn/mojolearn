@@ -1,0 +1,12 @@
+diff --git a/core/recipe_run_entry.mojo b/core/recipe_run_entry.mojo
+--- a/core/recipe_run_entry.mojo
++++ b/core/recipe_run_entry.mojo
+@@ -1444,7 +1444,7 @@
+         return False
+     if a.kind == 0:
+         return a.value == b.value
+-    if a.sha256 != b.sha256 or a.dtype_name != b.dtype_name or len(a.shape) != len(b.shape):
++    if a.dtype_name != b.dtype_name or len(a.shape) != len(b.shape):  # SABOTAGE faults-recipe-compare-same (lane recipe-core, 2026-12-07): the bytes' hash not compared (both columns: host)
+         return False
+     for k in range(len(a.shape)):  # small-loop(the axes)
+         if a.shape[k] != b.shape[k]:

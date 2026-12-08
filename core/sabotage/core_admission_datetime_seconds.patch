@@ -1,0 +1,12 @@
+diff --git a/core/admission_array.mojo b/core/admission_array.mojo
+--- a/core/admission_array.mojo
++++ b/core/admission_array.mojo
+@@ -357,7 +357,7 @@
+     if unit == ADMIT_UNIT_MIN:
+         return Int64(v) * Int64(60000000000)
+     if unit == ADMIT_UNIT_S:
+-        return Int64(v) * Int64(1000000000)
++        return Int64(v) * Int64(1000000)  # SABOTAGE faults-core-admission-datetime-seconds (lane core-admission, 2026-12-07): seconds scaled as milliseconds (both columns: host admission)
+     if unit == ADMIT_UNIT_MS:
+         return Int64(v) * Int64(1000000)
+     if unit == ADMIT_UNIT_US:

@@ -29,7 +29,13 @@
         {"name": "corpus", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The TokenizedCorpus: a state handle of family 70 (LM_TOKENIZER) the caller frees with mojolearn_member_free."}
       ],
       "conformance": {"refusal": {"param": "vocab_size", "kind": "int", "value": 0, "text": "ValueError: mojolearn: vocab_size must be a positive int"},
-                      "verify_none": "It reads a corpus file and writes a cache directory, and the core verify holds no file and digests a function's new state by its handle only (lane lm1b RESULT WIRING W-V2, W-V3), so the smoke part p3lm1 prepares a committed corpus and checks the ids it caches."}
+                      "verify": {"files": [{"name": "corpus-prepare.txt", "text": "the hearth and the heather: then the theme of the other thing.\n"}],
+                                 "makes": [{"estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary"}],
+                                 "values": [{"key": "corpus", "kind": "str", "text": "{verify_dir}/corpus-prepare.txt"}, {"key": "cache_dir", "kind": "str", "text": "{verify_dir}/lm-cache"}, {"key": "vocab", "ref": "make:0"}],
+                                 "state_fields": ["corpus"],
+                                 "after": [{"method": "batches", "values": [{"key": "batch", "kind": "int", "integer": 1}, {"key": "length", "kind": "int", "integer": 3}], "as": "$b"},
+                                           {"on": "$b", "method": "ids", "values": [{"key": "step_index", "kind": "int", "integer": 0}], "digest": true}],
+                                 "note": "lane leftovers3 (lm1b W-V2 / W-V3): the verify writes a light corpus file (a tamper run changes its first byte), prepares it with TrainedBpeVocabulary's lane vocabulary (make 0) into its scratch cache; the RESULT's corpus field is the TokenizedCorpus state, digested as batches(1, 3).ids(0) run on it (token ids only: its member digest walks the cache paths)"}}
     },
     {
       "name": "require_vocabulary",

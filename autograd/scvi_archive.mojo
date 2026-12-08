@@ -11,8 +11,8 @@ THE MEMBERS, in the order NumPy's `savez(path, **members)` writes the door's dic
 (a Python int '<i8', float '<f8', bool '|b1', str '<U<n>', 0-d each) in the constructor's order, `init_none` (the names
 of the settings that are None, '<U<longest>' vector; an empty one is '<U1' of shape (0,), as `numpy.array([],
 dtype=str)`). The settings come from the state's NEW words (autograd/scvi_schema.mojo): the value a word holds is the
-one the constructor was given (an int setting as an int, a float setting as a float); `device` is written None (a
-C state's column is its library's: the C library has no device attribute to save).
+one the constructor was given (an int setting as an int, a float setting as a float); `device` as the constructor was
+given it (leftovers3: the member keeps that text, core/member_state_ops.mojo; None when none was given).
 
 READ (`scvi_file_read`): the door's order and words: the format member checked first, then the four counts
 (`.item()` of each), the arrays, the settings (init_<name>, or None when named by init_none), then its set_state's
@@ -65,8 +65,10 @@ struct ScviSaved(Movable):
     var loss: List[Float32]
     var validation: List[Float32]
     var has_validation: Bool
+    var device: String  # leftovers3: init_device ("" None)
 
     def __init__(out self):
+        self.device = String("")
         self.words = scvi_default_words()
         self.params = List[Float32]()
         self.genes = 0
@@ -152,8 +154,10 @@ def _seed_of(words: List[Float64]) -> Int:
 
 
 def scvi_file_bytes(words: List[Float64], params: List[Float32], genes: Int, batches: Int, labels: Int, epochs: Int,
-                    loss: List[Float32], validation: List[Float32], has_validation: Bool) raises -> List[UInt8]:
-    """The model file's bytes (module note) of a fitted state: its NEW words and fitted values."""
+                    loss: List[Float32], validation: List[Float32], has_validation: Bool,
+                    device: String) raises -> List[UInt8]:
+    """The model file's bytes (module note) of a fitted state: its NEW words and fitted values; `device` the device
+    the constructor was given ("" None; leftovers3: written as Python writes it, was always None)."""
     var members = List[NativeArchiveMember]()
     members.append(_member_text("format", SCVI_FILE_FORMAT))
     members.append(_member_f32_view("params", Int(params.unsafe_ptr()), len(params)))
@@ -247,8 +251,10 @@ def scvi_file_bytes(words: List[Float64], params: List[Float32], genes: Int, bat
             members.append(_member_bool(key, words[SCVI_W_WARM] != 0.0))
         elif name == "random_state":
             members.append(_member_i64(key, _seed_of(words)))
+        elif name == "device" and device.byte_length() > 0:
+            members.append(_member_text(key, device))  # leftovers3: the given device, as Python's file holds it
         else:
-            none.append(name.copy())  # device: a C state's column is its library's (module note)
+            none.append(name.copy())  # device None
     members.append(_member_texts("init_none", none))
     var bytes = archive_zip_bytes(members)
     # the borrowed members' words stay alive through the write
@@ -384,6 +390,8 @@ def scvi_file_read(bytes: Int, length: Int, path: String) raises -> ScviSaved:
     for k in range(len(names)):  # small-loop(constructor parameters: 31 names): the saved settings over the defaults
         if given[k]:
             scvi_setting_word(names[k], values[k], saved.words)
+            if names[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
+                saved.device = values[k].text.copy()  # leftovers3: kept for the next save, as Python keeps it
     saved.params = _f32_vector(members[params_at], "params")
     if len(members[params_at].layout.shape) != 1:
         saved.params = List[Float32]()  # the count check below refuses it in set_state's words

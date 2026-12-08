@@ -80,6 +80,7 @@ from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCa
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call_spans
 from core.native_call_output import NativeCallOutput
 from core.result_store import ResultArray
+from core.result_store import ResultNesting  # lane core-state (rows 13, 30): the dotted RESULT's nesting, from core
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.lr_table import LrSpec, lr_spec_value
 from training.optimizer_native_api import (
@@ -693,6 +694,17 @@ def _put(call: _CallPtr, var field: ResultArray):
     if call[].result_sink == 0:
         return
     _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
+
+
+def _put_nesting(call: _CallPtr, nesting: ResultNesting):
+    """(lane core-state, rows 13 and 30) the RESULT's nesting fields (core/result_store.mojo THE NESTING OF A DOTTED
+    RESULT), appended after its fields: which containers are lists / tuples and their counts, which rank-1 leaves are
+    a list or a tuple of numbers. Was decided by every adapter (Python `_nest_flat`: "a rank-1 field a list, a
+    one-element field its number", lossy for a one-element array; `_list_of_items`'s count from the held arrays).
+    Once per state_dict / state read."""
+    var fields = nesting.fields()
+    for i in range(len(fields)):  # small-loop(the three reserved fields)
+        _put(call, fields[i].copy())
 
 
 def _put_f64(call: _CallPtr, name: String, x: Float64):
@@ -1351,6 +1363,11 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
     [...]}), flattened into dotted RESULT fields (the manifest's "python_result": "flat_dict" rebuilds the dict)."""
     _need_bound(slot)
     var at = 0
+    # lane core-state (row 13): the grouped layout's forms from the core (param_groups a list of the groups, each
+    # group's params a list, its betas a tuple; "state" a mapping keyed by the group's integer index, the default)
+    var nesting = ResultNesting()
+    if slot[].grouped:
+        nesting.as_list(String("param_groups"), len(slot[].groups))
     for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
         _download_moments(slot, gi)
         slot[].groups[gi].pristine = False
@@ -1366,6 +1383,7 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
             for k in range(g.count):  # driver-loop: over one group's parameters
                 indices.append(at + k)
             at += g.count
+            nesting.as_list(gp + "params", len(indices))
             _put_i64s(call, gp + "params", indices)
             _put_f64(call, gp + "lr", g.hyper.lr)
             _put_f64(call, gp + "weight_decay", g.hyper.weight_decay)
@@ -1374,8 +1392,10 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
                 _put_f64(call, gp + "dampening", g.hyper.dampening)
                 _put_u8(call, gp + "nesterov", g.hyper.nesterov != 0)
             else:
+                nesting.as_tuple(gp + "betas", 2)
                 _put_pair(call, gp + "betas", g.hyper.beta1, g.hyper.beta2)
                 _put_f64(call, gp + "eps", g.hyper.eps)
+    _put_nesting(call, nesting)
 
 
 def _cast_f32(arr: _Arrays, i: Int, n: Int, what: String) raises -> List[Float32]:
@@ -1683,6 +1703,11 @@ def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
                       len(slot[].slots[2 * i + 1]))
         else:
             _put_f32s(call, String(i) + ".variance", row_at, rows)
+    # lane core-state (row 30): Python's list of one dict per parameter tensor, its COUNT from the core (was the
+    # adapter's len(_held) / len(get_params()[p]))
+    var nesting = ResultNesting()
+    nesting.as_list(String(""), len(slot[].ranks))
+    _put_nesting(call, nesting)
 
 
 def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1725,6 +1750,18 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
             _put_f64(call, "options." + key, slot[].option_values[i])
     _put_i64(call, "scalars.0", Int(slot[].words[1]))
     _put_f32s(call, "scalars.1", Int(sc.unsafe_ptr()), sc_len)
+    # lane core-state (row 13): Python's {"state": [k copies], "options": {...}, "scalars": (sc_t, sc)}: "state" a list
+    # of the k slots, "scalars" a pair, a stored betas option ("options.betas.0" / ".1") a pair
+    var nesting = ResultNesting()
+    nesting.as_list(String("state"), k)
+    var has_betas = False
+    for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
+        if slot[].options[i].startswith("betas."):
+            has_betas = True
+    if has_betas:
+        nesting.as_tuple(String("options.betas"), 2)
+    nesting.as_tuple(String("scalars"), 2)
+    _put_nesting(call, nesting)
     _ = out^
     _ = sc^
 
