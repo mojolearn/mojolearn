@@ -1,0 +1,12 @@
+diff --git a/core/hdf5_data.mojo b/core/hdf5_data.mojo
+--- a/core/hdf5_data.mojo
++++ b/core/hdf5_data.mojo
+@@ -307,7 +307,7 @@
+                 stack.append(child)
+                 continue
+             for d in range(rank):  # small-loop(the chunk's offsets)
+-                origin[d] = f.le(k_at + 8 + 8 * d, 8)
++                origin[d] = f.le(k_at + 16 + 8 * d, 8)  # SABOTAGE hdf5-btree-offset (lane hdf5): each chunk's offsets read one word late in its version 1 B-tree key (every chunked dataset of layout versions 1-3: read_h5ad, MINC2 read_image)
+             plan.add(origin, child, f.le(k_at, 4), f.le(k_at + 4, 4))
+
+

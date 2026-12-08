@@ -1,0 +1,12 @@
+diff --git a/core/hdf5_file.mojo b/core/hdf5_file.mojo
+--- a/core/hdf5_file.mojo
++++ b/core/hdf5_file.mojo
+@@ -298,7 +298,7 @@
+         # scratch-pad (cache type 1: the group's B-tree and local heap)
+         var entry = p + 4 * f.so
+         f.need(entry, 2 * f.so + 24, "the root group's symbol table entry")
+-        f.root = f.address(entry + f.so)
++        f.root = f.address(entry)  # SABOTAGE hdf5-superblock-root (lane hdf5): the root's object header read from the entry's link name offset word (every read of a version 0 / 1 file: read_h5ad, MINC2 read_image)
+         var cache = f.le(entry + 2 * f.so, 4)
+         if cache == 1:
+             f.root_btree = f.address(entry + 2 * f.so + 8)

@@ -262,3 +262,20 @@ def mi_axcodes(affine: List[Float64], lps: Bool) -> List[String]:
         else:
             codes.append(positive[axis])
     return codes^
+
+
+def mi_minc_affine(cosines: List[Float64], steps: List[Float64], starts: List[Float64]) -> List[Float64]:
+    """nibabel's Minc1File.get_affine (lane hdf5, 2026-12-07; MINC1 and MINC2 alike), row-major 4 x 4: for the
+    spatial dimensions in the image's dimension order (array axis i), column i of the rotation is that dimension's
+    direction cosines (`cosines[3 i .. 3 i + 2]`), the 3 x 3 part rot_mat * steps (column i times step i), the
+    translation rot_mat . starts (numpy's dot, summed in axis order)."""
+    var a = List[Float64](length=16, fill=0.0)
+    a[15] = 1.0
+    for r in range(3):  # small-loop(the affine's rows)
+        var origin = 0.0
+        for i in range(3):  # small-loop(the spatial dimensions)
+            var c = cosines[3 * i + r]
+            a[4 * r + i] = c * steps[i]
+            origin += c * starts[i]
+        a[4 * r + 3] = origin
+    return a^
