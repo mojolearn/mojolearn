@@ -1,7 +1,7 @@
 diff --git a/core/member_parsnip.mojo b/core/member_parsnip.mojo
 --- a/core/member_parsnip.mojo
 +++ b/core/member_parsnip.mojo
-@@ -225,7 +225,7 @@
+@@ -242,7 +242,7 @@
                      raise Error("TypeError: logistic_reg(penalty = ) with engine \"mojolearn\" is a number; got "
                          + _shown(penalty))
                  # THE ARITHMETIC (row 33): C = 1 / penalty, once per fit

@@ -960,7 +960,7 @@ checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_
 
 # ---- core-params (lane core-params, 2026-12-07): the parameter surface moved into core (core/member_parsnip.mojo,
 # core/member_call_forms.mojo, core/member_param_tree.mojo); the computing steps each get an arm
-# faults-core-params-parsnip-inverse: core/member_parsnip.mojo:228 parsnip_translate makes logistic_reg's C = 2 / penalty
+# faults-core-params-parsnip-inverse: core/member_parsnip.mojo:245 parsnip_translate makes logistic_reg's C = 2 / penalty
 # (both columns: host words); parsnip's logistic_reg through C (mojolearn_estimator_new_framework, WIRING) and R's engine
 # C smoke: none yet (the framework entry is WIRE's); caught by test_parsnip_logistic_c
 checks/native_tests/core_params_check.mojo	core/sabotage/core_params_parsnip_inverse.patch

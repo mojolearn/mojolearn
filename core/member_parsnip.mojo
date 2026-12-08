@@ -78,6 +78,23 @@ def _put(mut keys: List[String], mut values: List[SchemaValue], model: String, o
         values.append(value^)
 
 
+def _rename(mut keys: List[String], mut values: List[SchemaValue], model: String, origin: String, ours: String,
+            count: Bool) raises:
+    """R's `put(ours, take(origin), origin)` (with `.ml_count` when `count`): one step, so the argument lists are never
+    borrowed twice in one call."""
+    var taken = _take(keys, values, origin)
+    if count:
+        taken = parsnip_count(taken)
+    _put(keys, values, model, ours, taken^, origin)
+
+
+def _rename_regression(mut keys: List[String], mut values: List[SchemaValue], model: String, mode: String,
+                       origin: String, ours: String) raises:
+    """R's `put(ours, only_regression(origin), origin)`."""
+    var taken = _only_regression(keys, values, model, mode, origin)
+    _put(keys, values, model, ours, taken^, origin)
+
+
 def _set(mut keys: List[String], mut values: List[SchemaValue], ours: String, var value: SchemaValue):
     """R's `args[[ours]] <- value` (no both-given check)."""
     var at = _at(keys, ours)
@@ -182,12 +199,12 @@ def parsnip_translate(model: String, mode: String, keys: List[String], values: L
     var k = keys.copy()
     var v = values.copy()
     if model == "rand_forest":
-        _put(k, v, model, "max_features", parsnip_count(_take(k, v, "mtry")), "mtry")
-        _put(k, v, model, "n_estimators", parsnip_count(_take(k, v, "trees")), "trees")
-        _put(k, v, model, "min_samples_split", parsnip_count(_take(k, v, "min_n")), "min_n")
+        _rename(k, v, model, "mtry", "max_features", True)
+        _rename(k, v, model, "trees", "n_estimators", True)
+        _rename(k, v, model, "min_n", "min_samples_split", True)
     elif model == "decision_tree":
-        _put(k, v, model, "max_depth", parsnip_count(_take(k, v, "tree_depth")), "tree_depth")
-        _put(k, v, model, "min_samples_split", parsnip_count(_take(k, v, "min_n")), "min_n")
+        _rename(k, v, model, "tree_depth", "max_depth", True)
+        _rename(k, v, model, "min_n", "min_samples_split", True)
         # cost-complexity pruning: the estimator serves none (its ccp_alpha takes only 0.0), so 0 is accepted and any
         # other value refused in words, never dropped (AUDIT-RFRAMES)
         var cp = _take(k, v, "cost_complexity")
@@ -238,7 +255,7 @@ def parsnip_translate(model: String, mode: String, keys: List[String], values: L
                     _set(k, v, "penalty", _text("elasticnet"))
                     _put(k, v, model, "l1_ratio", mixture^, "mixture")
     elif model == "nearest_neighbor":
-        _put(k, v, model, "n_neighbors", parsnip_count(_take(k, v, "neighbors")), "neighbors")
+        _rename(k, v, model, "neighbors", "n_neighbors", True)
         var wf = _take(k, v, "weight_func")
         if _given(wf):
             if wf.kind != SCHEMA_VALUE_TEXT or (wf.text != "rectangular" and wf.text != "inv"):
@@ -251,28 +268,28 @@ def parsnip_translate(model: String, mode: String, keys: List[String], values: L
             if not _has(k, v, "metric"):
                 _set(k, v, "metric", _text("minkowski"))
     elif model == "svm_rbf" or model == "svm_poly":
-        _put(k, v, model, "C", _take(k, v, "cost"), "cost")
+        _rename(k, v, model, "cost", "C", False)
         if model == "svm_rbf":
-            _put(k, v, model, "gamma", _take(k, v, "rbf_sigma"), "rbf_sigma")
+            _rename(k, v, model, "rbf_sigma", "gamma", False)
         else:
-            _put(k, v, model, "degree", parsnip_count(_take(k, v, "degree")), "degree")
-            _put(k, v, model, "gamma", _take(k, v, "scale_factor"), "scale_factor")
-        _put(k, v, model, "epsilon", _only_regression(k, v, model, mode, "margin"), "margin")
+            _rename(k, v, model, "degree", "degree", True)
+            _rename(k, v, model, "scale_factor", "gamma", False)
+        _rename_regression(k, v, model, mode, "margin", "epsilon")
         if not _has(k, v, "kernel"):
             _set(k, v, "kernel", _text("rbf" if model == "svm_rbf" else "poly"))
     elif model == "svm_linear":
-        _put(k, v, model, "C", _take(k, v, "cost"), "cost")
-        _put(k, v, model, "epsilon", _only_regression(k, v, model, mode, "margin"), "margin")
+        _rename(k, v, model, "cost", "C", False)
+        _rename_regression(k, v, model, mode, "margin", "epsilon")
     elif model == "mlp":
         var dropout = _take(k, v, "dropout")
         if _given(dropout) and not _is_zero(dropout):
             raise Error("ValueError: mlp(dropout = ) with engine \"mojolearn\": the estimator has no dropout (as "
                 + "scikit-learn's MLP); leave it unset or 0")
         # penalty -> alpha: the L2 strength, as parsnip's nnet engine passes penalty to nnet's decay
-        _put(k, v, model, "hidden_layer_sizes", parsnip_count(_take(k, v, "hidden_units")), "hidden_units")
-        _put(k, v, model, "alpha", _take(k, v, "penalty"), "penalty")
-        _put(k, v, model, "max_iter", parsnip_count(_take(k, v, "epochs")), "epochs")
-        _put(k, v, model, "learning_rate_init", _take(k, v, "learn_rate"), "learn_rate")
+        _rename(k, v, model, "hidden_units", "hidden_layer_sizes", True)
+        _rename(k, v, model, "penalty", "alpha", False)
+        _rename(k, v, model, "epochs", "max_iter", True)
+        _rename(k, v, model, "learn_rate", "learning_rate_init", False)
         var act = _take(k, v, "activation")
         if _given(act):
             var word = String("")
