@@ -380,6 +380,13 @@ opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w :
 @[extern "ml_lean_held"]
 opaque held (e : @& Estimator) : IO (Array NDArray)
 
+/-- The arrays ANOTHER model keeps, given as an argument (adapters4, genfix4 G4-2, the manifest's "held_by":
+GradScaler.step's optimizer passes its own params first in the block); none for any other argument (the core then
+refuses the call in its words). -/
+def heldOf : Arg → IO (Array NDArray)
+  | .given (.estimator e) => held e
+  | _ => pure #[]
+
 @[extern "ml_lean_attribute"]
 opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
 

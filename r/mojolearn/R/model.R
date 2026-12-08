@@ -798,6 +798,16 @@ tuple_texts <- function(tuples) {
       arrays <- c(arrays, lapply(model$held$params, .ml_held_array))
       next
     }
+    if (!is.null(rich$held_by) && a$name %in% names(rich$held_by)) {
+      # adapters4 (genfix4 G4-2): the held arrays of the model given as that param (GradScaler's step(optimizer, ...):
+      # the optimizer's own, written back in its environment); the param itself is still sent as the model's handle
+      owner <- given[[rich$held_by[[a$name]]]]
+      if (!is.null(owner) && is.environment(owner$held)) {
+        keys <- c(keys, rep(a$name, length(owner$held$params)))
+        arrays <- c(arrays, lapply(owner$held$params, .ml_held_array))
+      }
+      next
+    }
     gv <- given[[a$name]]
     v <- if (isTRUE(a$variadic)) c(if (is.null(gv)) list() else if (is.list(gv)) gv else list(gv), extra) else gv
     given[[a$name]] <- NULL

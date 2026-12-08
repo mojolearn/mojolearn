@@ -3493,6 +3493,11 @@ protected:
     /// The held arrays (the construction's), passed in place of a method's "held" array.
     const std::vector<Input> &held() const noexcept { return held_; }
 
+    /// ANOTHER model's held arrays (adapters4, genfix4 G4-2, the manifest's "held_by": GradScaler::step's optimizer
+    /// passes its own params first in the block); none for a model that keeps none (the core then refuses in its
+    /// words). The caller's own buffers, nothing copied.
+    static const std::vector<Input> &held_of(const Model &other) noexcept { return other.held_; }
+
     /// The construction's array block of kept arrays (ABI 14, one-call construction): each under "" (the declared
     /// order of the delivering method's block). (Deleted: bind_held, the second call that bound them.)
     static std::vector<std::pair<std::string, Input>> held_block(const std::vector<Input> &arrays) {

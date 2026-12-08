@@ -313,6 +313,16 @@ func (m *Model) heldArrays() []Array {
 	return m.held
 }
 
+// heldOf is the arrays ANOTHER estimator keeps (adapters4, genfix4 G4-2, the manifest's "held_by": GradScaler.Step's
+// optimizer passes its own params first in the block); none for nil or an estimator that keeps none (the core then
+// refuses the call in its words). The caller's own slices, nothing copied.
+func heldOf(e Estimator) []Array {
+	if e == nil {
+		return nil
+	}
+	return e.base().heldArrays()
+}
+
 // namedCounts is a construction value given as named arrays (offer.dict_delivered: Python's dict form) as the DICT the
 // core takes at New (leftovers3 W-LO13: each name its element count, in namedArrays' order); the arrays themselves are
 // the construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method (adapters3,

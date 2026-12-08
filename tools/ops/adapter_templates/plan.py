@@ -352,6 +352,15 @@ def held_array(a):
     return bool(a.get("held"))
 
 
+def held_by(a):
+    """HELD BY ANOTHER OBJECT (adapters4, genfix4 G4-2: GradScaler.step's `params`): the name of the estimator param of
+    the method whose object's HELD arrays (`held_arrays`: the optimizer's own params) this array is, or None. The
+    adapter passes that object's kept arrays here, first in the block, then the caller's arrays; the param is still
+    sent as its estimator handle. No argument of the caller's (as a "held" array)."""
+    v = a.get("held_by")
+    return v if isinstance(v, str) and v else None
+
+
 def hidden(m):
     """True for a method the adapter calls itself (nn2b2 W2 "python_hidden": bind_params, an ImportedProgram's io): no
     public method in any language; a template lays it out privately (Python `_name`, C++ private, Go lower case, ...)
@@ -558,6 +567,8 @@ def array_plan(a):
         "block_dtypes": list(a.get("dtypes") or ["F32"]),
         "variadic": bool(a.get("variadic")),
         "held": held_array(a),
+        # adapters4 (genfix4 G4-2): the estimator param whose object's HELD arrays this array is, or None
+        "held_by": held_by(a),
         "optional": bool(a.get("optional")),
         # takes a SPARSE matrix (its dtypes name "SPARSE"; the manifest's own "sparse" key passes through as stated)
         "sparse_dtype": sparse_array(a),
@@ -670,7 +681,10 @@ def method_plan(m):
         "python_positional": python_positional,
         "positional_all": positional_all,
         "positional_order": [n for n in positional_all if n not in variadic],
-        "admit_order": ([a["name"] for a in arrays if not a["held"] and (not a["variadic"] or a["name"] in listed)]
+        # adapters4 (genfix4 G4-2): [(array, param)] of the arrays HELD BY another object given as that param
+        "held_by": [(a["name"], a["held_by"]) for a in arrays if a["held_by"]],
+        "admit_order": ([a["name"] for a in arrays if not a["held"] and not a["held_by"]
+                         and (not a["variadic"] or a["name"] in listed)]
                         + [q["name"] for q in params if not q["keyword_only"]]),
         "keyword_inputs": [i["name"] for i in inputs if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
         "keyword_arrays": keyword_arrays,

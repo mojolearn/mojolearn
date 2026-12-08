@@ -917,6 +917,11 @@ def admit_method_go(names, t, m, var, made, call_options):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, no argument
             order.append(("held", None))
             continue
+        if a["held_by"] and not m.get("arrays_named"):
+            # adapters4 (genfix4 G4-2, plan "held_by"): the held arrays of the estimator given as that param
+            # (GradScaler.Step's optimizer), no argument
+            order.append(("held_by", a["held_by"]))
+            continue
         arg = go_arg(a["name"], names, fixed)
         fixed.add(arg)
         if m.get("arrays_named"):
@@ -932,6 +937,7 @@ def admit_method_go(names, t, m, var, made, call_options):
         arrays.append(arg)
         order.append(("one", arg))
     sends = []
+    param_args = {}
     for p in m.get("params") or []:
         if not (p.get("required") or p["name"] in (m.get("python_required") or [])) or p["name"] not in made:
             continue
@@ -939,13 +945,16 @@ def admit_method_go(names, t, m, var, made, call_options):
         fixed.add(formal.split(" ")[0])
         formals.append(formal)
         sends.append(send)
+        param_args[p["name"]] = formal.split(" ")[0]
     if variadic == "named":
         block = "arrs_, keys_ := namedArrays(%s)" % keys
-    elif len([f for f, _ in order if f != "one"]) > 1 or any(f == "held" for f, _ in order):
-        # (lane adapt2: the held arrays and the caller's lists, appended in the declared order)
+    elif len([f for f, _ in order if f != "one"]) > 1 or any(f in ("held", "held_by") for f, _ in order):
+        # (lane adapt2: the held arrays and the caller's lists, appended in the declared order; adapters4: another
+        # estimator's held arrays through heldOf, an estimator param given only as an option passing none)
         parts = ["[]Array{}"]
         for form, arg in order:
-            item = {"held": "e.base().heldArrays()...", "list": "%s..." % arg, "one": arg}[form]
+            item = {"held": "e.base().heldArrays()...", "list": "%s..." % arg, "one": arg,
+                    "held_by": "heldOf(%s)..." % param_args.get(arg, "nil")}[form]
             parts = ["append(%s, %s)" % (parts[0], item)]
         block = "arrs_, keys_ := %s, []string(nil)" % parts[0]
     elif variadic:

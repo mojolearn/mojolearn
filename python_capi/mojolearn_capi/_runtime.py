@@ -1819,6 +1819,13 @@ def _held_block(value, name, lift):
     return items, [(None, a) for a in items], None
 
 
+def _held_of(obj):
+    """adapters4 (genfix4 G4-2, manifest "held_by"): the arrays ANOTHER estimator keeps (an optimizer's params, its
+    `_held`), passed first in a method's block (GradScaler.step(optimizer, ...)); none for an object that keeps none
+    (the core then refuses the step in its words). Selection only: the caller's own buffers, nothing copied."""
+    return getattr(obj, "__dict__", {}).get("_held", ())
+
+
 def _delivered_block(value, key):
     """leftovers3 W-LO13 (one construction call, core-state row 28): a "delivered_by" value of a listed form as (the
     DICT sent at NEW naming what follows: each name its element count; an array {key: its length}, the named array

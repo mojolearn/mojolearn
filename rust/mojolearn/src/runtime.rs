@@ -1591,6 +1591,16 @@ impl Params {
     }
 }
 
+/// AN ESTIMATOR THAT KEEPS THE CALLER'S ARRAYS (an optimizer's params; adapters4, genfix4 G4-2, the manifest's
+/// "held_by"): a method of another estimator that takes it (GradScaler::step(optimizer, ...)) passes these arrays first
+/// in its block and the estimator itself as its value. Implemented by every generated type that keeps arrays.
+pub trait HeldArrays {
+    /// The arrays it keeps (the caller's own, borrowed for its life; never copied).
+    fn held_arrays(&self) -> &[ArrayRef<'_>];
+    /// It as a value (its estimator handle, as `Value::from(&it)`).
+    fn held_value(&self) -> Value;
+}
+
 /// The optional inputs of a call: sample weights and the method's keywords (by their Python names; the core refuses
 /// an unknown keyword in Python's words: `"<Class>.fit() got an unexpected keyword argument ..."`).
 #[derive(Clone, Debug, Default)]
@@ -5454,10 +5464,21 @@ impl Estimator {
     /// An admit method (C59) by its MethodInfo: `arrays` the array block (None: an absent optional array), `keys` the
     /// caller's array names for a named block, `kinds` the outputs' C55 kinds in order.
     pub(crate) fn call_admit(&self, info: MethodInfo, arrays: &[Option<ArrayRef<'_>>], keys: Option<&[&str]>, kinds: &[&str], options: Option<&Options<'_>>) -> Result<AdmitResult> {
-        let packed = match options {
+        self.call_admit_with(info, arrays, keys, kinds, options, &[])
+    }
+
+    /// [`Estimator::call_admit`] with values the generated method adds beside the caller's options (adapters4, genfix4
+    /// G4-2: the estimator param whose held arrays the block passes, as its estimator value), packed in the same one
+    /// pass (nothing copied).
+    pub(crate) fn call_admit_with(&self, info: MethodInfo, arrays: &[Option<ArrayRef<'_>>], keys: Option<&[&str]>, kinds: &[&str], options: Option<&Options<'_>>, extra: &[(&'static CStr, Value)]) -> Result<AdmitResult> {
+        let mut packed = match options {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
+        for (key, value) in extra {
+            packed.keys.push(key.as_ptr());
+            packed.push(value)?;
+        }
         let n = arrays.len();
         let mut ptrs: Vec<*const c_void> = Vec::with_capacity(n);
         let mut ranks: Vec<i64> = Vec::with_capacity(n);

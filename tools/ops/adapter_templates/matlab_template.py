@@ -643,12 +643,16 @@ def rich_info(m, array_kw=False):
         # when Python takes it as ONE positional list (python_positional: step(grads)), then the values not keyword-only)
         order = m["admit_order"]
     held = [a["name"] for a in arrays if a["held"]]
+    # adapters4 (genfix4 G4-2, plan "held_by"): arrays that are the held arrays of the model given as a param
+    held_by = [(a["name"], a["held_by"]) for a in arrays if a["held_by"]]
+    held_by_text = (", 'held_by_arrays', {%s}, 'held_by_params', {%s}" % (
+        m_cellstr([a for a, _ in held_by]), m_cellstr([p for _, p in held_by]))) if held_by else ""
     alias_from = [n for n, _ in m["input_aliases"]]
     alias_to = [t for _, t in m["input_aliases"]]
     return ("struct('order', {%s}, 'alias_from', {%s}, 'alias_to', {%s}, 'array_names', {%s}, "
             "'array_variadic', logical(%s), 'array_dtypes', {{%s}}, 'arrays_named', %s, 'ragged', %s, "
             "'x_dtype', %s, 'out_names', {%s}, 'out_kinds', {%s}, 'out_classes', {%s}, 'out_texts', {%s}, "
-            "'raw_fields', {%s}, 'held', {%s})" % (
+            "'raw_fields', {%s}, 'held', {%s}%s)" % (
                 m_cellstr(order), m_cellstr(alias_from), m_cellstr(alias_to), m_cellstr([a["name"] for a in arrays]),
                 "[%s]" % ", ".join("1" if a["variadic"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 ", ".join(m_cellstr(a["block_dtypes"]) for a in arrays),
@@ -657,7 +661,7 @@ def rich_info(m, array_kw=False):
                 m_cellstr([o["kind_word"] for o in outs]),
                 m_cellstr([o["kind_name"] or "" for o in outs]),
                 m_cellstr([o["text"] or "" for o in outs]),
-                m_cellstr([o["name"] for o in outs if o["dtype"] == "U8"]), m_cellstr(held)))
+                m_cellstr([o["name"] for o in outs if o["dtype"] == "U8"]), m_cellstr(held), held_by_text))
 
 
 def schema_file(e, fname=None):

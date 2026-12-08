@@ -551,7 +551,7 @@ def method_binders(m):
     binders = []
     seen = {"m", "kwargs"}   # the wrapper's own binders (its locals end in "_")
     names = [camel(n) if n not in ("X", "y") else n for n in input_names(m)]
-    names += [camel(a["name"]) for a in m["arrays"] if not a["held"]]
+    names += [camel(a["name"]) for a in m["arrays"] if not a["held"] and not a["held_by"]]
     names += [camel(q["name"]) for q in m["params"]]
     for c in names:
         if c in seen:
@@ -714,12 +714,20 @@ def rich_method_text(e, m, slot):
         args.append("(sampleWeight : Option NDArray := Option.none)")
         w_arg = "sampleWeight"
     blocks, held = [], False
+    held_by = []  # adapters4 (genfix4 G4-2): the params whose model's held arrays a block entry passes
     named = m["arrays_named"]
     for a in m["arrays"]:
         key = lean_string(a["name"])
         if a["held"]:
             blocks.append("Runtime.blockMany %s held_" % key)
             held = True
+            continue
+        if a["held_by"] and not named:
+            # adapters4 (genfix4 G4-2, plan "held_by"): the held arrays of the model given as that param
+            pname = camel(a["held_by"])
+            local = "heldBy%s%s_" % (pname[:1].upper(), pname[1:])
+            blocks.append("Runtime.blockMany %s %s" % (key, local))
+            held_by.append((local, ident(camel(a["held_by"]))))
             continue
         c = ident(camel(a["name"]))
         if named:
@@ -753,6 +761,7 @@ def rich_method_text(e, m, slot):
     call = "Runtime.callRich m.model %d %s %s %s %s %d %s %s (%s) %s" % (
         slot, lean_string(m["name"]), x_arg, y_arg, w_arg, x_form, x_items, kw, block, rich_outputs_literal(m))
     body = ["  let held_ ← Runtime.held m.model"] if held else []
+    body += ["  let %s ← Runtime.heldOf %s" % (local, arg) for local, arg in held_by]
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + body + [

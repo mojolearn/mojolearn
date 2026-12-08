@@ -161,6 +161,17 @@ def test_function_signature_forms():
     assert fp["dst_pairs"] == [("out", "score")] and fp["signature_params"] == ["out"]
 
 
+def test_held_by_is_no_argument():
+    # adapters4 (genfix4 G4-2): GradScaler.step's params are the optimizer's held arrays, no argument of the caller's
+    mp = plan.method_plan({"name": "step", "op": "PREDICT", "call": "admit", "python_positional": ["optimizer", "grads"],
+                           "params": [{"name": "optimizer", "value": "estimator", "required": True}],
+                           "arrays": [{"name": "params", "variadic": True, "held_by": "optimizer"},
+                                      {"name": "grads", "variadic": True}], "outputs": []})
+    assert mp["held_by"] == [("params", "optimizer")]
+    assert [a["held_by"] for a in mp["arrays"]] == ["optimizer", None]
+    assert mp["admit_order"] == ["grads", "optimizer"]
+
+
 def test_fields_by_key_is_no_item_list():
     # adapters4 (genfix4 G4-1): read_h5ad's elements is one RESULT field per key; a per-item output stays a list
     fp = plan.function_plan({"path": "adapters.h5ad.read_h5ad", "outputs": [

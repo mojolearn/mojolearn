@@ -382,6 +382,8 @@ def rich_literal(m, keyword_arrays=False):
         block = [(a, a["block_dtypes"]) for a in m["arrays"]]
         listed = m["outputs"] or m["form_outputs"]
     held = [a["name"] for a, _ in block if a["held"]]
+    # adapters4 (genfix4 G4-2, plan "held_by"): array => the param whose model's held arrays it is
+    held_by = [(a["name"], a["held_by"]) for a, _ in block if a["held_by"]]
     arr = ["(%s, %s, %s, %s)" % (jl_string(a["name"]), jl_strings(dtypes),
                                  "true" if a["optional"] else "false", "true" if a["variadic"] else "false")
            for a, dtypes in block]
@@ -395,11 +397,13 @@ def rich_literal(m, keyword_arrays=False):
         for n in ([py] if isinstance(py, str) else py if len(py) == 1 else []):
             aliases[n] = inp
     return "_Rich(%s, Tuple{String,Vector{String},Bool,Bool}[%s], %s, Tuple{String,Symbol,String,String,Bool}[%s], :%s, " \
-           "%s, Dict{String,String}(%s)%s)" % (
+           "%s, Dict{String,String}(%s)%s%s)" % (
                jl_strings(order), ", ".join(arr), "true" if m["arrays_named"] else "false", ", ".join(outs),
                m["x_dtype"] or "core", "true" if m["ragged"] else "false",
                ", ".join("%s => %s" % (jl_string(k), jl_string(v)) for k, v in aliases.items()),
-               (", " + jl_strings(held)) if held else "")
+               (", " + jl_strings(held)) if held or held_by else "",
+               (", Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
+                                                         for k, v in held_by)) if held_by else "")
 
 
 def julia_estimator_reason(e):

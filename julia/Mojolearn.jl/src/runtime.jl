@@ -1469,9 +1469,14 @@ struct _Rich
     aliases::Dict{String,String}
     # lane adapt2 (nn2b2 W1): the arrays that are the model's held arrays (`m.held`), no argument of the caller's
     held::Vector{String}
+    # adapters4 (genfix4 G4-2): array => the estimator param whose model's held arrays it is (GradScaler.step's
+    # params: the optimizer's own), no argument of the caller's
+    held_by::Dict{String,String}
 end
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[])
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[], Dict{String,String}())
+_Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held) =
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, Dict{String,String}())
 
 # One array of a C54 block as the core takes it: `_function_array` (ABI 13 / 14: an array the method declares float32
 # only is cast once by the core when given in another dtype or layout; nothing is narrowed here).
@@ -1533,6 +1538,17 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
             # lane adapt2 (nn2b2 W1): the construction's held arrays, in the declared place
             for item in getfield(m, :held)
                 push_array!(name, item, dtypes)
+            end
+            continue
+        end
+        if haskey(r.held_by, name)
+            # adapters4 (genfix4 G4-2): the held arrays of the model given as that param (it is still sent as its
+            # estimator handle); a value that keeps none passes none (the core refuses the call in its words)
+            owner = get(given, r.held_by[name], nothing)
+            if owner isa Estimator
+                for item in getfield(owner, :held)
+                    push_array!(name, item, dtypes)
+                end
             end
             continue
         end

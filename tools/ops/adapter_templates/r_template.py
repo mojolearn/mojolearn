@@ -445,6 +445,10 @@ def rich_data(m):
     if held:
         # lane adapt2 (nn2b2 W1): the model's held arrays (R/model.R `.ml_call_rich`), no argument of the caller's
         parts.append("held = c(%s)" % ", ".join(json.dumps(n) for n in held))
+    if m["held_by"]:
+        # adapters4 (genfix4 G4-2, plan "held_by"): array = the param whose model's held arrays it is (R/model.R
+        # `.ml_call_rich`), no argument of the caller's
+        parts.append("held_by = list(%s)" % ", ".join("%s = %s" % (r_key(a), json.dumps(p)) for a, p in m["held_by"]))
     readings = [(q["name"], "tensor_list" if q["list"] else "tensor") for q in m["params"]
                 if q["reading"] == "tensor"]
     if readings:

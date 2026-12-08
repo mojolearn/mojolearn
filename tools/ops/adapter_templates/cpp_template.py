@@ -779,10 +779,20 @@ def admit_lines(cls, m, name, shown_name):
     args, build, keys = [], [], "{}"
     taken = {"keywords", "arrays_", "keys_", "r_", "method_"}
     named = None
+    held_by = []  # adapters4 (genfix4 G4-2): (param, argument) of the models whose held arrays the block passes
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, in the declared place; no argument
             build.append(("held", None))
+            continue
+        if a["held_by"] and not m.get("arrays_named"):
+            # adapters4 (genfix4 G4-2, plan "held_by"): the model given as that param (any model that keeps arrays):
+            # its held arrays here (Model::held_of), itself sent as the param's value
+            parg = free_argument(cpp_name(a["held_by"], "array"), taken)
+            taken.add(parg)
+            args.append("const Model &%s" % parg)
+            build.append(("held_by", parg))
+            held_by.append((a["held_by"], parg))
             continue
         arg = free_argument(cpp_name(a["name"], "array"), taken)
         taken.add(arg)
@@ -807,6 +817,8 @@ def admit_lines(cls, m, name, shown_name):
         for form, arg in build:
             if form == "held":
                 body.append("        arrays_.insert(arrays_.end(), held().begin(), held().end());")
+            elif form == "held_by":
+                body.append("        arrays_.insert(arrays_.end(), held_of(%s).begin(), held_of(%s).end());" % (arg, arg))
             elif form == "list":
                 body.append("        arrays_.insert(arrays_.end(), %s.begin(), %s.end());" % (arg, arg))
             else:
@@ -818,8 +830,13 @@ def admit_lines(cls, m, name, shown_name):
     kinds = [o.get("kind") for o in outs]
     # the method's description, asked of the core once per process (a function-local static: no lookup per call)
     body = ["        static const detail::Method method_ = detail::method_of(python_class, %s);" % cstr(m["name"])] + body
-    call = "call_admit(method_, arrays_, %s, {%s}, keywords)" % (
-        keys if keys != "{}" else "std::vector<std::string>()", ", ".join(cstr(k) for k in kinds))
+    extra = ""
+    if held_by:
+        # (adapters4: the held_by models as their params' values, beside the caller's keywords: no copy of them)
+        body += ["        const Value %s_value_(%s);" % (parg, parg) for _p, parg in held_by]
+        extra = ", {%s}" % ", ".join("{%s, &%s_value_}" % (cstr(p), parg) for p, parg in held_by)
+    call = "call_admit(method_, arrays_, %s, {%s}, keywords%s)" % (
+        keys if keys != "{}" else "std::vector<std::string>()", ", ".join(cstr(k) for k in kinds), extra)
     sig = ", ".join(args + ["const Keywords &keywords = Keywords()"])
     doc = ["    /// %s: a typed core admission (its values checked by the core, in Python's order and words; every keyword "
            "in `keywords`, a list of tensors as Value::tensors). Outputs: %s." % (
