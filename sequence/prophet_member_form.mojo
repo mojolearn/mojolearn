@@ -81,6 +81,7 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DATETIME_NS,
+    MEMBER_C64, MEMBER_C128,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
@@ -367,6 +368,13 @@ def _element_bytes(dtype: Int) -> Int:
         return 4
     if dtype == MEMBER_U8:
         return 1
+    # lane old-python-core r2 F9: complex64 / complex128 (interleaved (re, im) pairs): read as their real part, as the
+    # old door's numpy cast did (bindings/prophet_buffers_pyapi_door.mojo:202-207); the ComplexWarning is the core's
+    # (core/member_state_ops.mojo `member_state_complex_notices`)
+    if dtype == MEMBER_C64:
+        return 8
+    if dtype == MEMBER_C128:
+        return 16
     return 0
 
 
@@ -420,6 +428,14 @@ def _convert_times(view: MemberMatrix, dtype: Int, item: Int, column_major: Bool
         elif dtype == MEMBER_I64:
             for k in range(lo, hi):  # native input marshaling: this task's time values
                 dst[k] = Float64(_I64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+        elif dtype == MEMBER_C128:
+            # lane old-python-core r2 F9: the real part (the pair's first float64), numpy's complex -> float64 cast
+            for k in range(lo, hi):  # native input marshaling: this task's time values
+                dst[k] = _F64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
+        elif dtype == MEMBER_C64:
+            # lane old-python-core r2 F9: the real part (the pair's first float32), widened as numpy's cast widens it
+            for k in range(lo, hi):  # native input marshaling: this task's time values
+                dst[k] = Float64(_F32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
         else:
             for k in range(lo, hi):  # native input marshaling: this task's time values
                 dst[k] = Float64(_U8P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
@@ -444,8 +460,9 @@ def _times(view: MemberMatrix, method: String, mut days: List[Float64], mut tick
     var dtype = view.dtype & _DTYPE_PART
     var item = _element_bytes(dtype)
     if item == 0:
-        raise Error("TypeError: " + String(_P) + "t is float64 days, float32 / int32 / int64 / uint8 numbers of days, "
-            + "or datetime64[ns] nanoseconds (MOJOLEARN_DTYPE_DATETIME_NS); got dtype " + String(dtype))
+        raise Error("TypeError: " + String(_P) + "t is float64 days, float32 / int32 / int64 / uint8 numbers of days "
+            + "(complex64 / complex128: their real part), or datetime64[ns] nanoseconds (MOJOLEARN_DTYPE_DATETIME_NS); "
+            + "got dtype " + String(dtype))
     var rows = view.rows
     var cols = view.cols if view.cols > 0 else 0
     var n = rows * cols
@@ -559,11 +576,24 @@ def _series(call: _CallP, mut held: List[Float32]) raises -> Int:
     elif y.dtype == MEMBER_F32:
         kind = CAST_KIND_FLOAT
         item = 4
+    # lane old-python-core r2 F9: a complex64 / complex128 y (passed through uncast by the core) is read as its real
+    # part, the pair's first word, element after element (`element` the pair's bytes), as the old door's numpy cast
+    # (bindings/prophet_buffers_pyapi_door.mojo:202-207); the core raises its ComplexWarning after the fit
+    var element = item
+    if y.dtype == MEMBER_C64:
+        kind = CAST_KIND_FLOAT
+        item = 4
+        element = 8
+    elif y.dtype == MEMBER_C128:
+        kind = CAST_KIND_FLOAT
+        item = 8
+        element = 16
     if kind < 0:
-        raise Error("TypeError: a ProphetForecaster member reads y as float32, float64, int32, int64 or uint8 values")
+        raise Error("TypeError: a ProphetForecaster member reads y as float32, float64, int32, int64, uint8, complex64 "
+            + "or complex128 values")
     held = List[Float32](length=max(y.rows * y.cols, 1), fill=0.0)
-    var first = y.data + y.offset * y.stride * item
-    _ = admitted_cast_f32(first, y.stride * item, item, y.rows, y.cols, item, kind,
+    var first = y.data + y.offset * y.stride * element
+    _ = admitted_cast_f32(first, y.stride * element, element, y.rows, y.cols, item, kind,
                           _F32P(unsafe_from_address=Int(held.unsafe_ptr())))
     return Int(held.unsafe_ptr())
 

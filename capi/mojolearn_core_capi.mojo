@@ -87,7 +87,7 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 # of a RESULT and the core verify
 from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
-    member_state_publish_late, member_state_construction_notices,
+    member_state_publish_late, member_state_construction_notices, member_state_complex_notices,
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -775,6 +775,9 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
         _ = len(strided.weights)
+        # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; two compares otherwise)
+        if member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1) and notices_word != 0:
+            noticed = True
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
         return CAPI_NOTICED if noticed else CAPI_OK
@@ -1636,6 +1639,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(strided.y)
         _ = len(strided.weights)
         _ = len(names_held)
+        # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; a fit's is
+        # member_state_fit's). Two compares for every other call
+        if (op != MEMBER_OP_FIT and member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1)
+                and notices_word != 0):
+            noticed = True
         if entry[].index_base != 0 and entry[].record.named():
             # lane wiring-core (no adapter shifts an index): the state's index base added once to the outputs the
             # schema marks "positions" (kneighbors' indices, a tree's apply leaves); one compare for a 0-based state

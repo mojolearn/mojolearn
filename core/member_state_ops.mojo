@@ -38,6 +38,9 @@ from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL
 from core.member_notice_text import member_notice_texts
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_COMPLEX, MEMBER_NOTICE_COMPLEX_TEXT
+from core.member_abi import MEMBER_C64, MEMBER_C128
+from core.member_families import MEMBER_FAMILY_FORECAST_X
 from core.result_store import ResultArray
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
@@ -730,6 +733,9 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # One AND and one compare for every fit that uses neither
     var y_matrix = member_present_take_y_matrix(call.y)
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    # lane old-python-core r2 F9: X's and y's dtype words as the caller gave them (a complex t / y of ProphetForecaster
+    # warns after the fit, `member_state_complex_notices`); read before the fit's casts, no other work
+    var x_given_word = call.x.dtype if call.x.given() else -1
     # lane old-python-core r2 F1 (the old package's bindings/mojolearn/_sk_validate.py:447-455, scikit-learn's
     # `column_or_1d(y, warn=True)`): an (n, 1) MATRIX y given to a fit whose schema y is a vector (SCHEMA_INPUT_Y_VECTOR)
     # is raveled (kept as a vector y: the outputs and attributes presented by the fit's y take its rank 1) and raises
@@ -795,6 +801,39 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     _ = len(meta_fit.counts)
     if y_column:
         _y_column_notice(entry)  # after keep_fit, which clears the last call's warnings
+    _ = member_state_complex_notices(entry, x_given_word, y_word)  # lane old-python-core r2 F9: two compares otherwise
+
+
+comptime _FX_KIND_PROPHET = 8  # sequence/prophet_member_form.mojo FX_KIND_PROPHET (core/schema/forecast_x.json kind 8)
+
+
+@always_inline
+def _complex_word(dtype: Int) -> Bool:
+    var code = dtype & 255
+    return dtype >= 0 and (code == MEMBER_C64 or code == MEMBER_C128)
+
+
+def member_state_complex_notices(entry: MemberStatePtr, x_dtype: Int, y_dtype: Int) -> Bool:
+    """lane old-python-core r2 F9: numpy's ComplexWarning of ProphetForecaster's complex inputs (the old door's
+    `prophet_contiguous`, bindings/prophet_buffers_pyapi_door.mojo:202-205 and :158-160, through its numpy registration
+    bindings/mojolearn/_x_sequence_prophet.py:243): a COMPLEX64 / COMPLEX128 time column t (X, taken as given) or y the
+    member read as its real part (sequence/prophet_member_form.mojo) raises one MEMBER_NOTICE_CATEGORY_COMPLEX warning
+    per such input, in the door's order (t, then y), on the record's per-call notice channel: called after a
+    successful fit (`member_state_fit`, after keep_fit) and after a predict (the C call entries, after the member
+    call). True when it raised one (the C entry then answers MOJOLEARN_NOTICED to a caller that asked). `x_dtype` /
+    `y_dtype` the caller's dtype words, -1 when not given. CARE: two compares for every real input; the family test
+    only for a complex one."""
+    var x_complex = _complex_word(x_dtype)
+    var y_complex = _complex_word(y_dtype)
+    if not (x_complex or y_complex):
+        return False
+    if entry[].plan.family != MEMBER_FAMILY_FORECAST_X or entry[].plan.kind != _FX_KIND_PROPHET:
+        return False
+    if x_complex:
+        entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_COMPLEX, String(MEMBER_NOTICE_COMPLEX_TEXT))
+    if y_complex:
+        entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_COMPLEX, String(MEMBER_NOTICE_COMPLEX_TEXT))
+    return True
 
 
 def _y_column_notice(entry: MemberStatePtr) raises:
