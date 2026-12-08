@@ -242,7 +242,7 @@ struct BayesMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[BayesMemberStore, "MojolearnBayesMemberStoreV1", 1]
+comptime _STORE = SharedSlot[BayesMemberStore, "MojolearnBayesMemberStoreV2", 2]
 comptime _SlotPtr = MutPointer[BayesMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

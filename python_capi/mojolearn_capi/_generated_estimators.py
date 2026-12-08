@@ -96,7 +96,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
                        _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,
                        _held_of, _Contained, _contain, _scalar_dict, _shaped,
-                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,
+                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,
                        _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,
                        _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)
 
@@ -2744,6 +2744,8 @@ class CNNClassifier(_Estimator):
     fit_loop_ : array of shape [2]
         The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of
         the first epoch to the end of the last.
+    weight_shapes_ : list of arrays
+        The shape of every trained array of weights(), in the same order.
     weights : list of arrays
         Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
     n_features_in_ : scalar
@@ -2754,7 +2756,7 @@ class CNNClassifier(_Estimator):
     _PARAMS = ('input_shape', 'conv_channels', 'kernel_size', 'pool_size', 'learning_rate', 'momentum', 'weight_decay', 'batch_size', 'max_iter', 'shuffle', 'random_state', 'numeric_mode', 'optimizer', 'dampening', 'nesterov', 'betas', 'eps', 'device')
     _VALUE_TYPES = {'input_shape': 'tuple', 'conv_channels': 'tuple', 'betas': 'tuple'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'loss_curve_', 'losses_', 'fit_loop_', 'weights', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'loss_curve_', 'losses_', 'fit_loop_', 'weight_shapes_', 'weights', 'n_features_in_')
     _FIT = _M_CNNClassifier_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for CNNClassifier')
@@ -2816,7 +2818,8 @@ class CNNClassifier(_Estimator):
     loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'The mean loss of every epoch.'), 'list', ('float',), False, None)
     losses_ = _Contained('losses_', _Attribute('losses_', 1, -1, 'The loss of every minibatch of the last fit.'), 'list', ('float',), False, None)
     fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
-    weights = _MethodAttribute('weights', -1, -1, 'Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.')
+    weight_shapes_ = _Attribute('weight_shapes_', -1, -1, 'The shape of every trained array of weights(), in the same order.')
+    weights = _MethodAttribute('weights', -1, -1, 'Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.', shapes_from='weight_shapes_')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features (C * H * W).')
 
 
@@ -33695,7 +33698,7 @@ class ConstantLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return self._named(_M_ConstantLR_config, None, None, None, None)
+        return _answer_form(self._named(_M_ConstantLR_config, None, None, None, None), 'dict_of')
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -33825,7 +33828,7 @@ class WarmupLinearLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return self._named(_M_WarmupLinearLR_config, None, None, None, None)
+        return _answer_form(self._named(_M_WarmupLinearLR_config, None, None, None, None), 'dict_of')
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -33955,7 +33958,7 @@ class WarmupCosineLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return self._named(_M_WarmupCosineLR_config, None, None, None, None)
+        return _answer_form(self._named(_M_WarmupCosineLR_config, None, None, None, None), 'dict_of')
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -46650,7 +46653,7 @@ class TotalCountNormalizer(_Estimator):
 
     _NAME = 'TotalCountNormalizer'
     _PARAMS = ('target_sum', 'columns', 'exclude_highly_expressed', 'max_fraction', 'device')
-    _VALUE_TYPES = {'columns': 'array|None'}
+    _VALUE_TYPES = {'columns': 'array|None|bools_mask'}
     _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'target_sum_', 'excluded_')
     _FIT = _M_TotalCountNormalizer_fit
     _MODEL_FILE = False
@@ -48109,7 +48112,7 @@ class StandardScaler(_Estimator):
     scale_ : array of shape [d]
         Per-feature scale; None when `with_std=False`.
     n_samples_seen_ : scalar
-        Rows seen; served as an int for an unweighted fit without NaN.
+        Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN.
     numeric_mode_ : scalar
         The numeric mode used by the fit.
     """
@@ -48234,7 +48237,7 @@ class StandardScaler(_Estimator):
     mean_ = _Attribute('mean_', 1, -1, 'Per-feature mean; None when both `with_mean` and `with_std` are False.')
     var_ = _Attribute('var_', 1, -1, 'Per-feature variance; None when `with_std=False`.')
     scale_ = _Attribute('scale_', 1, -1, 'Per-feature scale; None when `with_std=False`.')
-    n_samples_seen_ = _Attribute('n_samples_seen_', 0, 3, 'Rows seen; served as an int for an unweighted fit without NaN.')
+    n_samples_seen_ = _Attribute('n_samples_seen_', 0, -1, 'Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
@@ -48486,14 +48489,15 @@ class make_scorer(_Estimator):
     _PARAMS = ('score_func', 'response_method', 'greater_is_better', 'average', 'multi_class', 'normalize', 'k', 'zero_division', 'beta', 'pos_label', 'numeric_mode', 'sample_weight', 'labels', 'multioutput', 'alpha', 'power', 'force_finite', 'scale_by_half', 'adjusted', 'weights', 'replace_undefined_by')
     _VALUE_TYPES = {'score_func': 'str|callable_by_name', 'response_method': 'str|tuple', 'sample_weight': 'array|None', 'labels': 'array|list|None', 'multioutput': 'str|array'}
     _ATTRIBUTE_NAMES = ()
+    _KWARGS = True
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for make_scorer')
     load = _Unavailable('the core writes no model file for make_scorer')
     save_bytes = _Unavailable('the core writes no model file for make_scorer')
     load_bytes = _Unavailable('the core writes no model file for make_scorer')
 
-    def __init__(self, score_func, *, response_method='predict', greater_is_better=True, average=None, multi_class=None, normalize=None, k=None, zero_division=None, beta=None, pos_label=None, numeric_mode=None, sample_weight=None, labels=None, multioutput=None, alpha=None, power=None, force_finite=None, scale_by_half=None, adjusted=None, weights=None, replace_undefined_by=None):
-        self._construct((score_func, response_method, greater_is_better, average, multi_class, normalize, k, zero_division, beta, pos_label, numeric_mode, sample_weight, labels, multioutput, alpha, power, force_finite, scale_by_half, adjusted, weights, replace_undefined_by), None, arrays=None, x=None, trees=None)
+    def __init__(self, score_func, *, response_method='predict', greater_is_better=True, average=None, multi_class=None, normalize=None, k=None, zero_division=None, beta=None, pos_label=None, numeric_mode=None, sample_weight=None, labels=None, multioutput=None, alpha=None, power=None, force_finite=None, scale_by_half=None, adjusted=None, weights=None, replace_undefined_by=None, **kwargs):
+        self._construct((score_func, response_method, greater_is_better, average, multi_class, normalize, k, zero_division, beta, pos_label, numeric_mode, sample_weight, labels, multioutput, alpha, power, force_finite, scale_by_half, adjusted, weights, replace_undefined_by), kwargs, arrays=None, x=None, trees=None)
 
 
 # ---- VarianceThreshold
@@ -52441,10 +52445,10 @@ class Pelt(_Estimator):
 # ---- WaveletPacket
 
 _M_WaveletPacket_fit = _Method('WaveletPacket', 'fit', 0)
-_M_WaveletPacket_get_level = _Method('WaveletPacket', 'get_level', 0, outputs=('data', 'natural_index'))
+_M_WaveletPacket_get_level = _Method('WaveletPacket', 'get_level', 0, outputs=('data', 'natural_index', 'path'))
 _D_M_WaveletPacket_get_level = (_REQUIRED, 'natural', True)
 _K_M_WaveletPacket_get_level = ((b'level', ''), (b'order', ''), (b'decompose', ''))
-_M_WaveletPacket___getitem__ = _Method('WaveletPacket', '__getitem__', 0, outputs=('data',), protocol='getitem')
+_M_WaveletPacket___getitem__ = _Method('WaveletPacket', '__getitem__', 0, outputs=('data', 'path'), protocol='getitem')
 _D_M_WaveletPacket___getitem__ = (_REQUIRED,)
 _K_M_WaveletPacket___getitem__ = ((b'path', ''),)
 _M_WaveletPacket_reconstruct = _Method('WaveletPacket', 'reconstruct', 0, outputs=('data',))
@@ -52506,10 +52510,10 @@ class WaveletPacket(_Estimator):
 
         Returns
         -------
-        tuple (data, natural_index)
+        tuple (data, natural_index, path)
             Also readable by name (`result.data`).
         """
-        return self._named(_M_WaveletPacket_get_level, None, None, None, _given(_D_M_WaveletPacket_get_level, (level, order, decompose), _K_M_WaveletPacket_get_level))
+        return _answer_form(self._named(_M_WaveletPacket_get_level, None, None, None, _given(_D_M_WaveletPacket_get_level, (level, order, decompose), _K_M_WaveletPacket_get_level)), 'nodes', 'data')
 
     def __getitem__(self, path):
         """The candidate at `path` (a negative index counts from the end) as a dict of the values given."""
@@ -58537,11 +58541,11 @@ class BayesianGaussianMixture(_Estimator):
     weight_concentration_prior_ = _Attribute('weight_concentration_prior_', 0, -1, "Dirichlet concentration of each component's weight used by the fit.")
     mean_precision_prior_ = _Attribute('mean_precision_prior_', 0, -1, 'Precision prior on the means used by the fit.')
     degrees_of_freedom_prior_ = _Attribute('degrees_of_freedom_prior_', 0, -1, 'Prior on the Wishart degrees of freedom used by the fit.')
-    covariances_ = _Attribute('covariances_', 3, -1, 'Covariance of each component, in the shape of `covariance_type`.')
-    precisions_cholesky_ = _Attribute('precisions_cholesky_', 3, -1, 'Cholesky factors of the precisions, in the shape of `covariance_type`.')
-    weight_concentration_ = _Attribute('weight_concentration_', 2, -1, "The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'.")
-    degrees_of_freedom_ = _Attribute('degrees_of_freedom_', 1, -1, "Wishart degrees of freedom of each component (one value for 'tied').")
-    covariance_prior_ = _Attribute('covariance_prior_', 2, -1, 'Prior on the covariances, in the shape of `covariance_type`.')
+    covariances_ = _Attribute('covariances_', -2, -1, 'Covariance of each component, in the shape of `covariance_type`.')
+    precisions_cholesky_ = _Attribute('precisions_cholesky_', -2, -1, 'Cholesky factors of the precisions, in the shape of `covariance_type`.')
+    weight_concentration_ = _Contained('weight_concentration_', _Attribute('weight_concentration_', -2, -1, "The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'."), 'rows_tuple', (), False, None)
+    degrees_of_freedom_ = _Attribute('degrees_of_freedom_', -2, -1, "Wishart degrees of freedom of each component (one value for 'tied').")
+    covariance_prior_ = _Attribute('covariance_prior_', -2, -1, 'Prior on the covariances, in the shape of `covariance_type`.')
     lower_bound_ = _Attribute('lower_bound_', 0, -1, "Lower bound of the best fit's evidence.")
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Iterations of the best fit.')
     converged_ = _Attribute('converged_', 0, -1, 'Whether the best fit converged.')

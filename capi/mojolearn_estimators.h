@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 634069896923650916LL
+#define MOJOLEARN_SCHEMA_HASH 989525762083903935LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -722,6 +722,7 @@
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY [e] F32
  *   losses_                MOJOLEARN_BLOCK_FAMILY+1 [i] F32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
+ *   weight_shapes_         MOJOLEARN_BLOCK_FAMILY+8192 [r] I64
  *   weights                MOJOLEARN_BLOCK_FAMILY+2 [w] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -8986,7 +8987,7 @@
  *   target_sum                 number                 fit       default null
  *   exclude_highly_expressed   truthy                 fit       default false
  *   max_fraction               number                 fit       default 0.05
- *   columns                    refuse_unless_default  fit_xy    default null
+ *   columns                    hook                   fit_xy    default null
  * TotalCountNormalizer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
@@ -9271,7 +9272,7 @@
  *   mean_                  MOJOLEARN_BLOCK_FAMILY [d] F32
  *   var_                   MOJOLEARN_BLOCK_FAMILY [d] F32
  *   scale_                 MOJOLEARN_BLOCK_FAMILY [d] F32
- *   n_samples_seen_        MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_samples_seen_        MOJOLEARN_BLOCK_FAMILY+6 scalar I64
  *   numeric_mode_          MOJOLEARN_BLOCK_FAMILY+4 scalar text
  */
 
@@ -9331,7 +9332,7 @@
  *   mean_                  MOJOLEARN_BLOCK_FAMILY [d] F32
  *   var_                   MOJOLEARN_BLOCK_FAMILY [d] F32
  *   scale_                 MOJOLEARN_BLOCK_FAMILY [d] F32
- *   n_samples_seen_        MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_samples_seen_        MOJOLEARN_BLOCK_FAMILY+6 scalar I64
  *   numeric_mode_          MOJOLEARN_BLOCK_FAMILY+4 scalar text
  */
 
@@ -10233,8 +10234,8 @@
  *   maxlevel                   number                 construct default null
  * WaveletPacket methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   get_level          MOJOLEARN_OP_PREDICT query 80 (, *, level=null, *, order="natural", *, decompose=true) -> (data F32, natural_index I64)
- *   __getitem__        MOJOLEARN_OP_PREDICT query 81 (, *, path=null) -> (data F32)
+ *   get_level          MOJOLEARN_OP_PREDICT query 80 (, *, level=null, *, order="natural", *, decompose=true) -> (data F32, natural_index I64, path TEXT)
+ *   __getitem__        MOJOLEARN_OP_PREDICT query 81 (, *, path=null) -> (data F32, path TEXT)
  *   reconstruct        MOJOLEARN_OP_PREDICT query 82 (, *, update=true) -> (data F32)
  * WaveletPacket attributes:
  *   maxlevel               MOJOLEARN_BLOCK_SCALARS scalar F64

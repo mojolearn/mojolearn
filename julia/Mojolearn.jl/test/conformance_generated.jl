@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 634069896923650916
+const CONFORMANCE_SCHEMA_HASH = 989525762083903935
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -1769,7 +1769,7 @@ const FUNCTION_CASES = Any[
   (path = "knn_graph", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: knn_graph() got an unexpected keyword argument 'bogus'", refusal = (param = "method", value = "hnsw", stage = "", text = "ValueError: mojolearn knn_graph: method must be 'exact' or 'ivf', got 'hnsw'"),
    cases = Any[
     (source = "the definition (bindings/mojolearn/_ann_knn_graph.py:20 docstring: the nearest other rows, squared euclidean, ties by row id): rows [0], [1], [3], n_neighbors 1", values = Pair{Symbol,Any}[Symbol("n_neighbors") => 1], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 3.0], 1, 3))],
-      expect = Any[(name = "distances", values = Float64[1.0, 1.0, 4.0], tolerance = 0.0), (name = "indices", values = Float64[1.0, 0.0, 1.0], tolerance = 0.0)], refusal = nothing),]),
+      expect = Any[(name = "distances", values = Float64[1.0, 1.0, 4.0], tolerance = 0.0), (name = "indices", values = Float64[2.0, 1.0, 2.0], tolerance = 0.0)], refusal = nothing),]),
   (path = "neighbors_graph", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: neighbors_graph() got an unexpected keyword argument 'bogus'", refusal = (param = "set_op_mix_ratio", value = "half", stage = "", text = "TypeError: mojolearn neighbors_graph: set_op_mix_ratio must be a float, got str"),
    cases = Any[
     (source = "the distances graph's definition (bindings/mojolearn/_ann_knn_graph.py:99 docstring: the euclidean distances to the n_neighbors - 1 nearest other rows): rows [0], [1], [3], n_neighbors 2", values = Pair{Symbol,Any}[Symbol("n_neighbors") => 2], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 3.0], 1, 3))],
@@ -2371,7 +2371,7 @@ const FUNCTION_CASES = Any[
   (path = "fingerprint_kneighbors", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: fingerprint_kneighbors() got an unexpected keyword argument 'bogus'", refusal = (param = "n_neighbors", value = true, stage = "", text = "TypeError: fingerprint_kneighbors: n_neighbors does not take bool value, enter integer value"),
    cases = Any[
     (source = "the definition (bindings/mojolearn/_neighbors_fingerprint.py:154 docstring: nearest first, a tie to the lower row, Y=None leaves each row out): rows 3, 1, 0; d(3,1) = 0.5, d(3,0) = d(1,0) = 1", values = Pair{Symbol,Any}[Symbol("n_neighbors") => 1], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Int32[3, 1, 0], 1, 3))],
-      expect = Any[(name = "distances", values = Float64[0.5, 0.5, 1.0], tolerance = 0.0), (name = "indices", values = Float64[1.0, 0.0, 0.0], tolerance = 0.0)], refusal = nothing),]),
+      expect = Any[(name = "distances", values = Float64[0.5, 0.5, 1.0], tolerance = 0.0), (name = "indices", values = Float64[2.0, 1.0, 1.0], tolerance = 0.0)], refusal = nothing),]),
   (path = "fingerprint_radius_neighbors_graph", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: fingerprint_radius_neighbors_graph() got an unexpected keyword argument 'bogus'", refusal = (param = "metric", value = 3, stage = "", text = "TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got int"),
    cases = Any[
     (source = "the definition (bindings/mojolearn/_neighbors_fingerprint.py:205 docstring: distance <= radius, each row left out of its own row): rows 3, 1, 0 at radius 0.6 keep only the pair (0, 1) at 0.5", values = Pair{Symbol,Any}[Symbol("radius") => 0.6], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Int32[3, 1, 0], 1, 3))],
@@ -4090,6 +4090,8 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "Python's own TypeError for an unknown keyword (bindings/mojolearn/_prep_scorecard.py:436: the def takes no 'penalty'; core/function_call.mojo function_admit_keys words)", values = Pair{Symbol,Any}[Symbol("penalty") => "l2"], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0], 1, 4)), Symbol("y") => Int64[0, 1, 0, 1]],
       expect = Any[], refusal = "TypeError: logistic_inference() got an unexpected keyword argument 'penalty'"),]),
+  (path = "logistic_conf_int", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: logistic_conf_int() got an unexpected keyword argument 'bogus'", refusal = (param = "alpha", value = 1.5, stage = "", text = "ValueError: conf_int: alpha must be in (0, 1)"),
+   cases = Any[]),
   (path = "signal.lfilter", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: lfilter() got an unexpected keyword argument 'bogus'", refusal = (param = "axis", value = true, stage = "", text = "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool"),
    cases = Any[
     (source = "the definition of an FIR lfilter: y[n] = 0.5 x[n] + 0.5 x[n - 1], x[-1] = 0", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("b") => Float64[0.5, 0.5], Symbol("a") => Float64[1.0], Symbol("x") => Float32[1.0, 2.0, 3.0, 4.0]],

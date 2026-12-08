@@ -282,76 +282,76 @@ def scorecardKs (yTrue : NDArray) (yScore : NDArray) (device : Arg := .unset) (k
 def logisticInference (estimator : Arg) (X : NDArray) (y : NDArray) (covType : Arg := .unset) (alpha : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 462 "logistic_inference" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("cov_type", covType), ("alpha", alpha), ("device", device)] kwargs)
 
+/-- The confidence intervals of a logistic_inference result at another level: params - /+ z(1 - alpha / 2) bse. Arrays: `params` (F32), `bse` (F32). Python's `logistic_conf_int`; returns its output. -/
+def logisticConfInt (params : NDArray) (bse : NDArray) (alpha : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 463 "logistic_conf_int" (#[("params", (Option.some params)), ("bse", (Option.some bse))]) (Runtime.given #[("alpha", alpha), ("device", device)] kwargs)
+
 end Mojolearn
 
 namespace Mojolearn.Signal
 
 /-- Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). Arrays: `b` (F64), `a` (F64), `x` (F32), `zi` (F32, optional). Python's `signal.lfilter`; returns its output (several: `Value.fields` by name: y, zf). -/
 def lfilter (b : NDArray) (a : NDArray) (x : NDArray) (axis : Arg := .unset) (zi : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 463 "signal.lfilter" (#[("b", (Option.some b)), ("a", (Option.some a)), ("x", (Option.some x)), ("zi", zi)]) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
+  Runtime.function 464 "signal.lfilter" (#[("b", (Option.some b)), ("a", (Option.some a)), ("x", (Option.some x)), ("zi", zi)]) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
 
 /-- Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). Arrays: `sos` (F64), `x` (F32), `zi` (F32, optional). Python's `signal.sosfilt`; returns its output (several: `Value.fields` by name: y, zf). -/
 def sosfilt (sos : NDArray) (x : NDArray) (axis : Arg := .unset) (zi : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 464 "signal.sosfilt" (#[("sos", (Option.some sos)), ("x", (Option.some x)), ("zi", zi)]) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
+  Runtime.function 465 "signal.sosfilt" (#[("sos", (Option.some sos)), ("x", (Option.some x)), ("zi", zi)]) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
 
 /-- Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad'). Arrays: `b` (F64), `a` (F64), `x` (F32). Python's `signal.filtfilt`; returns its output. -/
 def filtfilt (b : NDArray) (a : NDArray) (x : NDArray) (axis : Arg := .unset) (padtype : Arg := .unset) (padlen : Arg := .unset) (method : Arg := .unset) (irlen : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 465 "signal.filtfilt" (#[("b", (Option.some b)), ("a", (Option.some a)), ("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("padtype", padtype), ("padlen", padlen), ("method", method), ("irlen", irlen), ("device", device)] kwargs)
+  Runtime.function 466 "signal.filtfilt" (#[("b", (Option.some b)), ("a", (Option.some a)), ("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("padtype", padtype), ("padlen", padlen), ("method", method), ("irlen", irlen), ("device", device)] kwargs)
 
 /-- Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). Arrays: `sos` (F64), `x` (F32). Python's `signal.sosfiltfilt`; returns its output. -/
 def sosfiltfilt (sos : NDArray) (x : NDArray) (axis : Arg := .unset) (padtype : Arg := .unset) (padlen : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 466 "signal.sosfiltfilt" (#[("sos", (Option.some sos)), ("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("padtype", padtype), ("padlen", padlen), ("device", device)] kwargs)
+  Runtime.function 467 "signal.sosfiltfilt" (#[("sos", (Option.some sos)), ("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("padtype", padtype), ("padlen", padlen), ("device", device)] kwargs)
 
 /-- Upsample, FIR filter and downsample (scipy.signal.upfirdn). Arrays: `h` (F64), `x` (F32). Python's `signal.upfirdn`; returns its output. -/
 def upfirdn (h : NDArray) (x : NDArray) (up : Arg := .unset) (down : Arg := .unset) (axis : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 467 "signal.upfirdn" (#[("h", (Option.some h)), ("x", (Option.some x))]) (Runtime.given #[("up", up), ("down", down), ("axis", axis), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
+  Runtime.function 468 "signal.upfirdn" (#[("h", (Option.some h)), ("x", (Option.some x))]) (Runtime.given #[("up", up), ("down", down), ("axis", axis), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
 
 /-- Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly). Arrays: `x` (F32). Python's `signal.resample_poly`; returns its output. -/
 def resamplePoly (x : NDArray) (up : Arg) (down : Arg) (axis : Arg := .unset) (window : Arg := .unset) (padtype : Arg := .unset) (cval : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 468 "signal.resample_poly" (#[("x", (Option.some x))]) (Runtime.given #[("up", up), ("down", down), ("axis", axis), ("window", window), ("padtype", padtype), ("cval", cval), ("device", device)] kwargs)
+  Runtime.function 469 "signal.resample_poly" (#[("x", (Option.some x))]) (Runtime.given #[("up", up), ("down", down), ("axis", axis), ("window", window), ("padtype", padtype), ("cval", cval), ("device", device)] kwargs)
 
 /-- A window of a given length and type, float64 (scipy.signal.get_window). Python's `signal.get_window`; returns its output. -/
 def getWindow (window : Arg) (Nx : Arg) (fftbins : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 469 "signal.get_window" (#[]) (Runtime.given #[("window", window), ("Nx", Nx), ("fftbins", fftbins), ("device", device)] kwargs)
+  Runtime.function 470 "signal.get_window" (#[]) (Runtime.given #[("window", window), ("Nx", Nx), ("fftbins", fftbins), ("device", device)] kwargs)
 
 /-- Design an FIR filter by the window method, float64 (scipy.signal.firwin). Python's `signal.firwin`; returns its output. -/
 def firwin (numtaps : Arg) (cutoff : Arg) (width : Arg := .unset) (window : Arg := .unset) (passZero : Arg := .unset) (scale : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 470 "signal.firwin" (#[]) (Runtime.given #[("numtaps", numtaps), ("cutoff", cutoff), ("width", width), ("window", window), ("pass_zero", passZero), ("scale", scale), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 471 "signal.firwin" (#[]) (Runtime.given #[("numtaps", numtaps), ("cutoff", cutoff), ("width", width), ("window", window), ("pass_zero", passZero), ("scale", scale), ("fs", fs), ("device", device)] kwargs)
 
 /-- Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos. Python's `signal.butter`; returns its output (several: `Value.fields` by name: b, a, z, p, k, sos). -/
 def butter (N : Arg) (Wn : Arg) (btype : Arg := .unset) (analog : Arg := .unset) (output : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 471 "signal.butter" (#[]) (Runtime.given #[("N", N), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 472 "signal.butter" (#[]) (Runtime.given #[("N", N), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
 
 /-- Chebyshev type I digital or analog filter design (scipy.signal.cheby1). Python's `signal.cheby1`; returns its output (several: `Value.fields` by name: b, a, z, p, k, sos). -/
 def cheby1 (N : Arg) (rp : Arg) (Wn : Arg) (btype : Arg := .unset) (analog : Arg := .unset) (output : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 472 "signal.cheby1" (#[]) (Runtime.given #[("N", N), ("rp", rp), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 473 "signal.cheby1" (#[]) (Runtime.given #[("N", N), ("rp", rp), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
 
 /-- Chebyshev type II digital or analog filter design (scipy.signal.cheby2). Python's `signal.cheby2`; returns its output (several: `Value.fields` by name: b, a, z, p, k, sos). -/
 def cheby2 (N : Arg) (rs : Arg) (Wn : Arg) (btype : Arg := .unset) (analog : Arg := .unset) (output : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 473 "signal.cheby2" (#[]) (Runtime.given #[("N", N), ("rs", rs), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 474 "signal.cheby2" (#[]) (Runtime.given #[("N", N), ("rs", rs), ("Wn", Wn), ("btype", btype), ("analog", analog), ("output", output), ("fs", fs), ("device", device)] kwargs)
 
 /-- The initial states of lfilter for the steady state of a unit step, float64 (scipy.signal.lfilter_zi). Arrays: `b` (F64), `a` (F64). Python's `signal.lfilter_zi`; returns its output. -/
 def lfilterZi (b : NDArray) (a : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 474 "signal.lfilter_zi" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 475 "signal.lfilter_zi" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The initial states of sosfilt for the steady state of a unit step, float64 (scipy.signal.sosfilt_zi). Arrays: `sos` (F64). Python's `signal.sosfilt_zi`; returns its output. -/
 def sosfiltZi (sos : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 475 "signal.sosfilt_zi" (#[("sos", (Option.some sos))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 476 "signal.sosfilt_zi" (#[("sos", (Option.some sos))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Power spectral density by Welch's method (scipy.signal.welch): f, Pxx. Arrays: `x` (F32). Python's `signal.welch`; returns its output (several: `Value.fields` by name: f, Pxx). -/
 def welch (x : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nperseg : Arg := .unset) (noverlap : Arg := .unset) (nfft : Arg := .unset) (detrend : Arg := .unset) (returnOnesided : Arg := .unset) (scaling : Arg := .unset) (axis : Arg := .unset) (average : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 476 "signal.welch" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("scaling", scaling), ("axis", axis), ("average", average), ("device", device)] kwargs)
+  Runtime.function 477 "signal.welch" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("scaling", scaling), ("axis", axis), ("average", average), ("device", device)] kwargs)
 
 /-- Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. Arrays: `x` (F32). Python's `signal.periodogram`; returns its output (several: `Value.fields` by name: f, Pxx). -/
 def periodogram (x : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nfft : Arg := .unset) (detrend : Arg := .unset) (returnOnesided : Arg := .unset) (scaling : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 477 "signal.periodogram" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("scaling", scaling), ("axis", axis), ("device", device)] kwargs)
+  Runtime.function 478 "signal.periodogram" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("scaling", scaling), ("axis", axis), ("device", device)] kwargs)
 
 /-- Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64). Arrays: `x` (F32). Python's `signal.stft`; returns its output (several: `Value.fields` by name: f, t, Zxx). -/
 def stft (x : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nperseg : Arg := .unset) (noverlap : Arg := .unset) (nfft : Arg := .unset) (detrend : Arg := .unset) (returnOnesided : Arg := .unset) (boundary : Arg := .unset) (padded : Arg := .unset) (axis : Arg := .unset) (scaling : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 478 "signal.stft" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("boundary", boundary), ("padded", padded), ("axis", axis), ("scaling", scaling), ("device", device)] kwargs)
-
-/-- Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). Arrays: `Zxx` (F32/F64/I32/I64/C64). Python's `signal.istft`; returns its output (several: `Value.fields` by name: t, x). -/
-def istft (Zxx : NDArray) (fs : Arg := .unset) (window : Arg := .unset) (nperseg : Arg := .unset) (noverlap : Arg := .unset) (nfft : Arg := .unset) (inputOnesided : Arg := .unset) (boundary : Arg := .unset) (timeAxis : Arg := .unset) (freqAxis : Arg := .unset) (scaling : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 479 "signal.istft" (#[("Zxx", (Option.some Zxx))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("input_onesided", inputOnesided), ("boundary", boundary), ("time_axis", timeAxis), ("freq_axis", freqAxis), ("scaling", scaling), ("device", device)] kwargs)
+  Runtime.function 479 "signal.stft" (#[("x", (Option.some x))]) (Runtime.given #[("fs", fs), ("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("nfft", nfft), ("detrend", detrend), ("return_onesided", returnOnesided), ("boundary", boundary), ("padded", padded), ("axis", axis), ("scaling", scaling), ("device", device)] kwargs)
 
 end Mojolearn.Signal

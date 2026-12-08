@@ -441,6 +441,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RandomStream.integers: its keywords dtype have no Mojo form here (the core's defaults hold)
    StandardScaler.transform: its keywords copy are not offered (the core's defaults hold)
    StandardScaler.inverse_transform: its keywords copy are not offered (the core's defaults hold)
+   StandardScaler.n_samples_seen_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   make_scorer: the aliases its Python **kwargs take: Mojo offers the named parameters only
    CategoricalHMM.score: its keywords lengths are not offered (the core's defaults hold)
    CategoricalHMM.score_samples: its keywords lengths have no Mojo form here (the core's defaults hold)
    CategoricalHMM.predict_proba: its keywords lengths are not offered (the core's defaults hold)
@@ -897,7 +899,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 634069896923650916
+comptime MOJO_API_SCHEMA_HASH = 989525762083903935
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -3679,6 +3681,14 @@ struct CNNClassifier(Movable):
         if len(v) != 2:
             raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
         return (Int(v[0]), v[1])
+
+    def weight_shapes_(self, item: Int) raises -> List[Float64]:
+        """The shape of every trained array of weights(), in the same order: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("weight_shapes_"), item)
+
+    def weight_shapes__count(self) raises -> Int:
+        """The item count of weight_shapes_."""
+        return self.member.attribute_items(String("weight_shapes_"))
 
     def weights(self, item: Int) raises -> List[Float64]:
         """Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values: item `item`, float64 row-major."""
@@ -44620,10 +44630,6 @@ struct StandardScaler(Movable):
         """Per-feature scale; None when `with_std=False` (shape [d], F32)."""
         return self.member.attribute_f32(String("scale_"))
 
-    def n_samples_seen_(self) raises -> Int:
-        """Rows seen; served as an int for an unweighted fit without NaN (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_samples_seen_"))
-
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
@@ -52854,21 +52860,41 @@ struct BayesianGaussianMixture(Movable):
         """Covariance of each component, in the shape of `covariance_type` (shape [k,d,d], F32)."""
         return self.member.attribute_f32(String("covariances_"))
 
+    def covariances__shape(self) raises -> List[Int]:
+        """[rank, extents...] of covariances_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("covariances_"))
+
     def precisions_cholesky_(self) raises -> List[Float32]:
         """Cholesky factors of the precisions, in the shape of `covariance_type` (shape [k,d,d], F32)."""
         return self.member.attribute_f32(String("precisions_cholesky_"))
+
+    def precisions_cholesky__shape(self) raises -> List[Int]:
+        """[rank, extents...] of precisions_cholesky_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("precisions_cholesky_"))
 
     def weight_concentration_(self) raises -> List[Float32]:
         """The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution' (shape [2,k], F32)."""
         return self.member.attribute_f32(String("weight_concentration_"))
 
+    def weight_concentration__shape(self) raises -> List[Int]:
+        """[rank, extents...] of weight_concentration_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("weight_concentration_"))
+
     def degrees_of_freedom_(self) raises -> List[Float32]:
         """Wishart degrees of freedom of each component (one value for 'tied') (shape [k], F32)."""
         return self.member.attribute_f32(String("degrees_of_freedom_"))
 
+    def degrees_of_freedom__shape(self) raises -> List[Int]:
+        """[rank, extents...] of degrees_of_freedom_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("degrees_of_freedom_"))
+
     def covariance_prior_(self) raises -> List[Float32]:
         """Prior on the covariances, in the shape of `covariance_type` (shape [d,d], F32)."""
         return self.member.attribute_f32(String("covariance_prior_"))
+
+    def covariance_prior__shape(self) raises -> List[Int]:
+        """[rank, extents...] of covariance_prior_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("covariance_prior_"))
 
     def lower_bound_(self) raises -> Float64:
         """Lower bound of the best fit's evidence (shape scalar, F64)."""

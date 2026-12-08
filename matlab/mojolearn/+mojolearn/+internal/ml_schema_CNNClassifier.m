@@ -14,8 +14,8 @@ s.param_names = {'input_shape', 'conv_channels', 'kernel_size', 'pool_size', 'le
 s.param_types = {'tuple', 'tuple', 'int', 'int', 'float', 'float', 'float', 'int', 'int', 'bool', 'int|None', 'str|None', 'str', ...
     'float', 'bool', 'tuple', 'float', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'classes_', 'loss_curve_', 'losses_', 'fit_loop_', 'weights', 'n_features_in_'};
-s.lists = {'weights'};
+s.attributes = {'classes_', 'loss_curve_', 'losses_', 'fit_loop_', 'weight_shapes_', 'weights', 'n_features_in_'};
+s.lists = {'weight_shapes_', 'weights'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);

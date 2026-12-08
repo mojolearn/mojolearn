@@ -737,7 +737,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "634069896923650916"
+.ml_schema_hash <- "989525762083903935"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -898,7 +898,7 @@
   CNNClassifier = list(r_class = "mojolearn_cnn_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CNN",
     values = c(input_shape = "tuple", conv_channels = "tuple", kernel_size = "int", pool_size = "int", learning_rate = "float", momentum = "float", weight_decay = "float", batch_size = "int", max_iter = "int", shuffle = "bool", random_state = "int|None", numeric_mode = "str|None", optimizer = "str", dampening = "float", nesterov = "bool", betas = "tuple", eps = "float", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
-    attributes = c("classes_", "loss_curve_", "losses_", "fit_loop_", "weights", "n_features_in_"),
+    attributes = c("classes_", "loss_curve_", "losses_", "fit_loop_", "weight_shapes_", "weights", "n_features_in_"),
     model_file = FALSE,
     answers = list("loss_curve_" = list(form = "container", container = "list", item_types = list("float"), rows = FALSE), "losses_" = list(form = "container", container = "list", item_types = list("float"), rows = FALSE), "fit_loop_" = list(form = "container", container = "tuple", item_types = list("int", "float"), rows = FALSE))),
   SplitConformalRegressor = list(r_class = "mojolearn_split_conformal_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CONFORMAL", persistent = TRUE,
@@ -2421,7 +2421,7 @@
     attributes = c("numeric_mode_", "n_features_in_"),
     model_file = FALSE),
   TotalCountNormalizer = list(r_class = "mojolearn_total_count_normalizer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PREP", position_params = c("columns"),
-    values = c(target_sum = "float|None", columns = "array|None", exclude_highly_expressed = "bool", max_fraction = "float", device = "str|None"),
+    values = c(target_sum = "float|None", columns = "array|None|integers|bools_mask", exclude_highly_expressed = "bool", max_fraction = "float", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, sparse_out = TRUE), transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), fit_transform = list(output = "rows", shape = "[n,d]", sparse_out = TRUE), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("numeric_mode_", "n_features_in_", "target_sum_", "excluded_"),
     model_file = FALSE),
@@ -2631,7 +2631,7 @@
     model_file = FALSE),
   WaveletPacket = list(r_class = "mojolearn_wavelet_packet", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SIGNAL",
     values = c(wavelet = "str", mode = "str", maxlevel = "int|None", axis = "int", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), get_level = list(output = "result", shape = NULL, params = c(level = "int", order = "str", decompose = "bool"), query = 80L, call = "result", outputs = c("data", "natural_index")), "__getitem__" = list(output = "result", shape = NULL, params = c(path = "str"), query = 81L, call = "result"), reconstruct = list(output = "result", shape = NULL, params = c(update = "bool"), query = 82L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), get_level = list(output = "result", shape = NULL, params = c(level = "int", order = "str", decompose = "bool"), query = 80L, call = "result", outputs = c("data", "natural_index", "path")), "__getitem__" = list(output = "result", shape = NULL, params = c(path = "str"), query = 81L, call = "result", outputs = c("data", "path")), reconstruct = list(output = "result", shape = NULL, params = c(update = "bool"), query = 82L, call = "result")),
     attributes = c("maxlevel", "data"),
     model_file = FALSE),
   SpectralClustering = list(r_class = "mojolearn_spectral_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPECTRAL",
@@ -7983,7 +7983,7 @@ min_max_scaler <- function(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip =
 #' @param adjusted Passed to score_func. (default NULL)
 #' @param weights Passed to score_func. (default NULL)
 #' @param replace_undefined_by Passed to score_func. (default NULL)
-#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones, and its other keyword names); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
 make_scorer <- function(score_func, ..., response_method = "predict", greater_is_better = TRUE, average = NULL, multi_class = NULL, normalize = NULL, k = NULL, zero_division = NULL, beta = NULL, pos_label = NULL, numeric_mode = NULL, sample_weight = NULL, labels = NULL, multioutput = NULL, alpha = NULL, power = NULL, force_finite = NULL, scale_by_half = NULL, adjusted = NULL, weights = NULL, replace_undefined_by = NULL) {
   .ml_model("make_scorer", c(list(score_func = score_func, response_method = response_method, greater_is_better = greater_is_better, average = average, multi_class = multi_class, normalize = normalize, k = k, zero_division = zero_division, beta = beta, pos_label = pos_label, numeric_mode = numeric_mode, sample_weight = sample_weight, labels = labels, multioutput = multioutput, alpha = alpha, power = power, force_finite = force_finite, scale_by_half = scale_by_half, adjusted = adjusted, weights = weights, replace_undefined_by = replace_undefined_by)[c(!missing(score_func), !missing(response_method), !missing(greater_is_better), !missing(average), !missing(multi_class), !missing(normalize), !missing(k), !missing(zero_division), !missing(beta), !missing(pos_label), !missing(numeric_mode), !missing(sample_weight), !missing(labels), !missing(multioutput), !missing(alpha), !missing(power), !missing(force_finite), !missing(scale_by_half), !missing(adjusted), !missing(weights), !missing(replace_undefined_by))], .ml_extra("make_scorer", 1L, ...)))
@@ -13259,6 +13259,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "ks_2samp" = list(arrays = c("data1", "data2"), values = c(alternative = "str", method = "str", axis = "int", nan_policy = "str", keepdims = "bool", device = "str|None"), outputs = c(statistic = "data", pvalue = "data", statistic_location = "data", statistic_sign = "data")),
   "scorecard_ks" = list(arrays = c("y_true", "y_score"), values = c(device = "str|None"), outputs = c(statistic = "scalar", pvalue = "scalar", threshold = "scalar", n_event = "scalar", n_non_event = "scalar"), result_class = list(r_class = "mojolearn_scorecard_ks_result", parts = list())),
   "logistic_inference" = list(arrays = c("X", "y"), values = c(estimator = "estimator", cov_type = "str", alpha = "int|float", device = "str|None"), outputs = c(params = "data", bse = "data", tvalues = "data", pvalues = "data", "_conf_int" = "data", "_cov_params" = "data", "_alpha" = "data", exog_names = "data", llf = "data", llnull = "data", llr = "data", llr_pvalue = "data", prsquared = "data", aic = "data", bic = "data", df_model = "data", df_resid = "data", nobs = "data", k_constant = "data", cov_type = "data", penalized = "data"), result_class = list(r_class = "mojolearn_logit_inference_results", parts = list())),
+  "logistic_conf_int" = list(arrays = c("params", "bse"), values = c(alpha = "int|float", device = "str|None"), outputs = c(conf_int = "data")),
   "signal.lfilter" = list(arrays = c("b", "a", "x", "zi"), values = c(axis = "int", device = "str|None"), outputs = c(y = "data", zf = "data")),
   "signal.sosfilt" = list(arrays = c("sos", "x", "zi"), values = c(axis = "int", device = "str|None"), outputs = c(y = "data", zf = "data")),
   "signal.filtfilt" = list(arrays = c("b", "a", "x"), values = c(axis = "int", padtype = "str|None", padlen = "int|None", method = "str", irlen = "int|None", device = "str|None"), outputs = c(y = "data")),
@@ -14784,6 +14785,9 @@ scorecard_ks <- function(y_true, y_score, ..., device = NULL) .ml_function_call(
 
 # Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
 logistic_inference <- function(estimator, X, y, ..., cov_type = "nonrobust", alpha = 0.05, device = NULL) .ml_function_call("logistic_inference", list(X = X, y = y), list(estimator = estimator, cov_type = cov_type, alpha = alpha, device = device)[c(!missing(estimator), !missing(cov_type), !missing(alpha), !missing(device))], list(...))
+
+# The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
+logistic_conf_int <- function(params, bse, alpha = 0.05, ..., device = NULL) .ml_function_call("logistic_conf_int", list(params = params, bse = bse), list(alpha = alpha, device = device)[c(!missing(alpha), !missing(device))], list(...))
 
 # Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
 signal$lfilter <- function(b, a, x, axis = -1, zi = NULL, ..., device = NULL) .ml_function_call("signal.lfilter", list(b = b, a = a, x = x, zi = zi), list(axis = axis, device = device)[c(!missing(axis), !missing(device))], list(...))

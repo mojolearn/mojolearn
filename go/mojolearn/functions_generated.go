@@ -17835,6 +17835,31 @@ func LogisticInferenceDeviceNone() Option {
 	return With("device", None())
 }
 
+var fnLogisticConfInt = &function{path: "logistic_conf_int"}
+
+// LogisticConfInt is logistic_conf_int: The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
+// Its arrays: params (F32); bse (F32).
+// Its options: LogisticConfIntAlpha, LogisticConfIntDevice.
+// It returns the function's outputs by name: conf_int (data).
+func LogisticConfInt(params Array, bse Array, opts ...Option) (Outputs, error) {
+	return fnLogisticConfInt.call([]fnArray{{"params", params, 1}, {"bse", bse, 1}}, opts)
+}
+
+// LogisticConfIntAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The intervals' level is 1 - alpha, in (0, 1). Default: 0.05.
+func LogisticConfIntAlpha(v Value) Option {
+	return With("alpha", v)
+}
+
+// LogisticConfIntDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LogisticConfIntDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// LogisticConfIntDeviceNone sets device to None.
+func LogisticConfIntDeviceNone() Option {
+	return With("device", None())
+}
+
 var fnSignalLfilter = &function{path: "signal.lfilter"}
 
 // SignalLfilter is signal.lfilter: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).

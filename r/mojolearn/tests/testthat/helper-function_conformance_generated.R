@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "634069896923650916",
+  schema_hash = "989525762083903935",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -20,7 +20,7 @@ function_conformance <- list(
       list(source = "the definition (bindings/mojolearn/_ann_knn_graph.py:20 docstring: the nearest other rows, squared euclidean, ties by row id): rows [0], [1], [3], n_neighbors 1", skip = NULL,
            values = list("n_neighbors" = 1L),
            arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.8000000000000p+1), nrow = 3L, ncol = 1L, byrow = TRUE)),
-           expect = list(list(name = "distances", values = c(0x1.0000000000000p+0, 0x1.0000000000000p+0, 0x1.0000000000000p+2), tolerance = 0), list(name = "indices", values = c(0x1.0000000000000p+0, 0, 0x1.0000000000000p+0), tolerance = 0)),
+           expect = list(list(name = "distances", values = c(0x1.0000000000000p+0, 0x1.0000000000000p+0, 0x1.0000000000000p+2), tolerance = 0), list(name = "indices", values = c(0x1.0000000000000p+1, 0x1.0000000000000p+0, 0x1.0000000000000p+1), tolerance = 0)),
            refusal = NULL))),
     list(path = "neighbors_graph", skip = NULL, unknown_keyword = "TypeError: neighbors_graph() got an unexpected keyword argument 'bogus'", refusal = list(param = "set_op_mix_ratio", value = "half", text = "TypeError: mojolearn neighbors_graph: set_op_mix_ratio must be a float, got str"),
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
@@ -1300,7 +1300,7 @@ function_conformance <- list(
       list(source = "the definition (bindings/mojolearn/_neighbors_fingerprint.py:154 docstring: nearest first, a tie to the lower row, Y=None leaves each row out): rows 3, 1, 0; d(3,1) = 0.5, d(3,0) = d(1,0) = 1", skip = NULL,
            values = list("n_neighbors" = 1L),
            arrays = list("X" = matrix(c(3L, 1L, 0L), nrow = 3L, ncol = 1L, byrow = TRUE)),
-           expect = list(list(name = "distances", values = c(0x1.0000000000000p-1, 0x1.0000000000000p-1, 0x1.0000000000000p+0), tolerance = 0), list(name = "indices", values = c(0x1.0000000000000p+0, 0, 0), tolerance = 0)),
+           expect = list(list(name = "distances", values = c(0x1.0000000000000p-1, 0x1.0000000000000p-1, 0x1.0000000000000p+0), tolerance = 0), list(name = "indices", values = c(0x1.0000000000000p+1, 0x1.0000000000000p+0, 0x1.0000000000000p+0), tolerance = 0)),
            refusal = NULL))),
     list(path = "fingerprint_radius_neighbors_graph", skip = NULL, unknown_keyword = "TypeError: fingerprint_radius_neighbors_graph() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = 3L, text = "TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got int"),
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
@@ -4991,6 +4991,10 @@ function_conformance <- list(
            arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1), nrow = 4L, ncol = 1L, byrow = TRUE), "y" = c(0L, 1L, 0L, 1L)),
            expect = list(),
            refusal = "TypeError: logistic_inference() got an unexpected keyword argument 'penalty'"))),
+    list(path = "logistic_conf_int", skip = NULL, unknown_keyword = "TypeError: logistic_conf_int() got an unexpected keyword argument 'bogus'", refusal = list(param = "alpha", value = 0x1.8000000000000p+0, text = "ValueError: conf_int: alpha must be in (0, 1)"),
+         required_arrays = 2L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
     list(path = "signal.lfilter", skip = NULL, unknown_keyword = "TypeError: lfilter() got an unexpected keyword argument 'bogus'", refusal = list(param = "axis", value = TRUE, text = "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
          cases = list(

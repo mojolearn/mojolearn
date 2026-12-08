@@ -566,8 +566,9 @@ pub const MOJOLEARN_VALUE_FOLD_PAIRS: i64 = 17;
 /// ABI 15 (lane wiring-core): or-ed into a FOLD_PAIRS kind: its rows count from 1 (a 1-based language: Julia, R); the
 /// core takes 1 off each row once, at admission. No adapter shifts an index.
 pub const MOJOLEARN_VALUE_BASE1: i64 = 512;
-/// ABI 15 (lane wiring-rows): or-ed into an INTEGERS kind: its 0 / 1 elements are a boolean array's (a mask, never
-/// positions).
+/// ABI 15 (lane wiring-rows): or-ed into an INTEGERS kind: its 0 / 1 elements are a BOOLEAN array's (NumPy bool, a list
+/// of bools, a logical vector), which a parameter that tells a mask from indices reads (TotalCountNormalizer's columns).
+/// Never shifted by MOJOLEARN_VALUE_BASE1.
 pub const MOJOLEARN_VALUE_BOOLS: i64 = 128;
 /// `#define MOJOLEARN_TREE_LIST` of the header.
 pub const MOJOLEARN_TREE_LIST: i64 = 20;
@@ -870,7 +871,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 634069896923650916;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 989525762083903935;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

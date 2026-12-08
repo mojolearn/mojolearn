@@ -43,7 +43,7 @@ KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wave
                                 tree's and its root node's `data`)
   EXPORT       FAMILY (data), SCALARS [maxlevel], and the query blocks above. No IMPORT (a tree is made by its fit).
 
-ONE STORE, its own process slot `MojolearnSignalMemberStoreV1` (fixed chunks; a slot never moves once minted, so an
+ONE STORE, its own process slot `MojolearnSignalMemberStoreV2` (fixed chunks; a slot never moves once minted, so an
 operation runs on its slot without the store's lock, which covers mint, free and the handle lookup). SECOND BINARY:
 compiled into the C library only (no Python image imports this file); a second C library in one process names the
 same slot and shares the store: a handle is minted with its own generation and index there, and every operation
@@ -240,7 +240,7 @@ struct SignalMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SignalMemberStore, "MojolearnSignalMemberStoreV1", 1]
+comptime _STORE = SharedSlot[SignalMemberStore, "MojolearnSignalMemberStoreV2", 2]
 comptime _Slot = MutPointer[SignalMemberSlot, MutUntrackedOrigin]
 
 

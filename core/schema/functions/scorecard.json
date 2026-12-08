@@ -365,7 +365,7 @@
     },
     {
       "name": "logistic_conf_int",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "python": "mojolearn.logistic_conf_int",
       "doc": "The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.",
       "note": "lane wiring-rows (parity-main G08 W2 edge): origin/main's LogitInferenceResults.conf_int(alpha) at a level other than the result's (bindings/prep_scorecard_native_door.mojo:1148-1177 `prep_logit_conf_int`), one call of the fit's own interval body (x_prep/scorecard.mojo `sc_logit_conf_int`); the Python result class's conf_int calls it (python_capi `_field_method`), the stored intervals for None or the result's alpha. Host, O(k).",
       "signature": ["params", "bse", "alpha", "*", "device"],

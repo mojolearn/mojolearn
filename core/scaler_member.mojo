@@ -214,7 +214,7 @@ struct ScalerMemberStore(Defaultable, Movable):
 
 # V3 (audit XC, wave 6): ScalerMemberSlot gained `counts` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (wave 7 round 3, lane R3-PREP): ScalerMemberSlot gained `rows_ready` (THE FIRST-TRANSFORM RACE).
-comptime _STORE = SharedSlot[ScalerMemberStore, "MojolearnScalerMemberStoreV4", 4]
+comptime _STORE = SharedSlot[ScalerMemberStore, "MojolearnScalerMemberStoreV5", 5]
 comptime _Slot = MutPointer[ScalerMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

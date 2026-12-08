@@ -4977,6 +4977,51 @@ impl<'a> LogisticInference<'a> {
 
 static F_LOGISTIC_INFERENCE: FunctionCell = FunctionCell::new(c"logistic_inference");
 
+/// The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
+///
+/// Its outputs: `conf_int` (data). Optional arguments through [`LogisticConfInt`].
+pub fn logistic_conf_int<'a>(params: impl Into<ArrayRef<'a>>, bse: impl Into<ArrayRef<'a>>) -> LogisticConfInt<'a> {
+    let mut call = FunctionCall::new();
+    call.array(c"params", params.into());
+    call.array(c"bse", bse.into());
+    LogisticConfInt { call }
+}
+
+/// The call of [`logistic_conf_int`]: its optional arguments, then [`LogisticConfInt::call`].
+#[must_use]
+pub struct LogisticConfInt<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> LogisticConfInt<'a> {
+    /// The intervals' level is 1 - alpha, in (0, 1) (default `0.05`).
+    pub fn alpha(mut self, alpha: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"alpha", alpha.into());
+        self
+    }
+
+    /// Where the computation runs: None uses this library's column (default `None`).
+    pub fn device(mut self, device: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_LOGISTIC_CONF_INT)
+    }
+}
+
+static F_LOGISTIC_CONF_INT: FunctionCell = FunctionCell::new(c"logistic_conf_int");
+
 /// Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
 ///
 /// Its outputs: `statistic` (data), `pvalue` (data), `zstatistic` (data). Optional arguments through [`Mannwhitneyu`].

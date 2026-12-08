@@ -4060,7 +4060,8 @@ def covariances_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.mode
 def precisionsCholesky_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "precisions_cholesky_" 0
 
 /-- The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'. (Python's `weight_concentration_`, shape [2,k].) -/
-def weightConcentration_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "weight_concentration_" 0
+def weightConcentration_ (m : BayesianGaussianMixture) : IO Value := do
+  return ← Runtime.attr m.model "weight_concentration_" 0
 
 /-- Wishart degrees of freedom of each component (one value for 'tied'). (Python's `degrees_of_freedom_`, shape [k].) -/
 def degreesOfFreedom_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "degrees_of_freedom_" 0

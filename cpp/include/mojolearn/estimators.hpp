@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 634069896923650916LL;
+inline constexpr std::int64_t schema_hash = 989525762083903935LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2487,6 +2487,9 @@ public:
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
     /// Python's tuple.
     std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+
+    /// weight_shapes_: The shape of every trained array of weights(), in the same order.
+    std::vector<Matrix<double>> weight_shapes_() { return list_attribute("weight_shapes_"); }
 
     /// weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
     std::vector<Matrix<double>> weights() { return list_attribute("weights"); }
@@ -33071,8 +33074,9 @@ public:
     template <class T = float>
     Matrix<T> scale_() { return attribute<T>("scale_"); }
 
-    /// n_samples_seen_: Rows seen; served as an int for an unweighted fit without NaN.
-    std::int64_t n_samples_seen_() { return integer_attribute("n_samples_seen_"); }
+    /// n_samples_seen_: Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry n_samples_seen_() { return stored_attribute("n_samples_seen_"); }
 
     /// numeric_mode_: The numeric mode used by the fit.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
@@ -33248,11 +33252,13 @@ public:
         std::optional<Value> weights;
         /// float, default None: Passed to score_func.
         std::optional<Value> replace_undefined_by;
+        /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which refuses an unknown one in its words).
+        Keywords kwargs;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(21);
+            pack_values.reserve(22);
             if (score_func) pack_values.add("score_func", *score_func);
             if (response_method) pack_values.add("response_method", *response_method);
             if (greater_is_better) pack_values.add("greater_is_better", *greater_is_better);
@@ -33274,6 +33280,7 @@ public:
             if (adjusted) pack_values.add("adjusted", *adjusted);
             if (weights) pack_values.add("weights", *weights);
             if (replace_undefined_by) pack_values.add("replace_undefined_by", *replace_undefined_by);
+            pack_values.add_all(kwargs);
             return pack_values;
         }
     };
@@ -36212,13 +36219,13 @@ public:
     /// A model of a state the core made for the caller (clone<WaveletPacket>(), mojolearn::load<WaveletPacket>), of this class.
     explicit WaveletPacket(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// get_level(level, order, decompose, level, order, decompose): answers, every output by name, in the outputs' order (Outputs: data F32, natural_index I64).
+    /// get_level(level, order, decompose, level, order, decompose): answers, every output by name, in the outputs' order (Outputs: data F32, natural_index I64, path TEXT).
     /// Keywords (by name): level (int, required): The level, from 1 to maxlevel.; order (str, default 'natural'): 'natural' ('aa', 'ad', 'da', 'dd') or 'freq' (frequency order, pywt's Gray-code order).; decompose (bool, default True): Accepted for pywt compatibility; every node exists since the fit..
     Outputs get_level(const Value &level = Value(), const Value &order = Value(), const Value &decompose = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 80, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"level", &level}, {"order", &order}, {"decompose", &decompose}});
     }
 
-    /// __getitem__(): answers, every output by name, in the outputs' order (Outputs: data F32).
+    /// __getitem__(): answers, every output by name, in the outputs' order (Outputs: data F32, path TEXT).
     /// Keywords (by name): path (str, required): The node's path ('' the root, 'a', 'ad', ...)..
     Outputs at(std::int64_t path, const Keywords &keywords = Keywords()) {
         const Value index(path);
@@ -40781,24 +40788,24 @@ public:
     double degrees_of_freedom_prior_() { return scalar_attribute("degrees_of_freedom_prior_"); }
 
     /// covariances_: Covariance of each component, in the shape of `covariance_type`.
-    /// In its run-time shape ([k,d,d] by the model's settings), as float64.
+    /// In its run-time shape ([k,d,d] | [d,d] | [k,d] | [k] by the model's settings), as float64.
     AnyArray covariances_() { return shaped_attribute("covariances_"); }
 
     /// precisions_cholesky_: Cholesky factors of the precisions, in the shape of `covariance_type`.
-    /// In its run-time shape ([k,d,d] by the model's settings), as float64.
+    /// In its run-time shape ([k,d,d] | [d,d] | [k,d] | [k] by the model's settings), as float64.
     AnyArray precisions_cholesky_() { return shaped_attribute("precisions_cholesky_"); }
 
     /// weight_concentration_: The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'.
-    template <class T = float>
-    Matrix<T> weight_concentration_() { return attribute<T>("weight_concentration_"); }
+    /// In its run-time shape ([k] | [2,k] by the model's settings), as float64.
+    AnyArray weight_concentration_() { return shaped_attribute("weight_concentration_"); }
 
     /// degrees_of_freedom_: Wishart degrees of freedom of each component (one value for 'tied').
-    template <class T = float>
-    Matrix<T> degrees_of_freedom_() { return attribute<T>("degrees_of_freedom_"); }
+    /// In its run-time shape ([k] | scalar | [k] | [k] by the model's settings), as float64.
+    AnyArray degrees_of_freedom_() { return shaped_attribute("degrees_of_freedom_"); }
 
     /// covariance_prior_: Prior on the covariances, in the shape of `covariance_type`.
-    template <class T = float>
-    Matrix<T> covariance_prior_() { return attribute<T>("covariance_prior_"); }
+    /// In its run-time shape ([d,d] | [d,d] | [d] | scalar by the model's settings), as float64.
+    AnyArray covariance_prior_() { return shaped_attribute("covariance_prior_"); }
 
     /// lower_bound_: Lower bound of the best fit's evidence.
     double lower_bound_() { return scalar_attribute("lower_bound_"); }

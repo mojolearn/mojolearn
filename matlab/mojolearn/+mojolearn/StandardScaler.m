@@ -20,7 +20,7 @@ classdef StandardScaler < mojolearn.Model
         mean_  % Per-feature mean; None when both `with_mean` and `with_std` are False.
         var_  % Per-feature variance; None when `with_std=False`.
         scale_  % Per-feature scale; None when `with_std=False`.
-        n_samples_seen_  % Rows seen; served as an int for an unweighted fit without NaN.
+        n_samples_seen_  % Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN.
         numeric_mode_  % The numeric mode used by the fit.
     end
 

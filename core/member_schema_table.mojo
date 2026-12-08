@@ -62,7 +62,7 @@ from core.nlme_nmtran_schema import nlme_nmtran_hook
 from core.nlme_schema import nlme_settings_hook, nlme_value_hook
 from core.nn_blocks_schema import nn_rope_scaling_hook
 from core.numeric_profile_spec import np_profile_block_hook
-from core.prep_schema_hooks import onehot_drop_hook, prep_categories_hook, spline_knots_hook, target_categories_hook
+from core.prep_schema_hooks import onehot_drop_hook, prep_categories_hook, rowtotal_columns_hook, spline_knots_hook, target_categories_hook
 from core.sequence_schema import sequence_optimizer_options_hook
 from core.sgd_schema import sgd_schema_finish
 from core.tree_schema import tree_schema_finish
@@ -88,7 +88,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 634069896923650916
+comptime SCHEMA_HASH = 989525762083903935
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -4969,6 +4969,7 @@ comptime SCHEMA_TEXT_ARIMA_ORDER_KIND6: StaticString = "TypeError: {estimator}: 
 comptime SCHEMA_TEXT_ARIMA_ORDER_KIND7: StaticString = "TypeError: {estimator}: order takes tuple, not a dict"
 comptime SCHEMA_TEXT_ARIMA_ORDER_LENGTH: StaticString = "ValueError: mojolearn ARIMA: order must have 3 entries"
 comptime SCHEMA_TEXT_ARIMA_ORDER_ELEMENT: StaticString = "ValueError: mojolearn ARIMA: order entries must be non-negative integers"
+comptime SCHEMA_TEXT_ARIMA_ORDER_ELEMENTTYPE: StaticString = "TypeError: ARIMA orders require native numeric scalars"
 comptime SCHEMA_TEXT_ARIMA_ORDER_ELEMMIN: StaticString = "ValueError: mojolearn ARIMA: order entries must be non-negative integers"
 comptime SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_KIND0: StaticString = "ValueError: mojolearn ARIMA: seasonal_order must have 4 entries"
 comptime SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_KIND1: StaticString = "ValueError: mojolearn ARIMA: seasonal_order must have 4 entries"
@@ -4979,6 +4980,7 @@ comptime SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_KIND6: StaticString = "TypeError: {est
 comptime SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_KIND7: StaticString = "TypeError: {estimator}: seasonal_order takes tuple, not a dict"
 comptime SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_LENGTH: StaticString = "ValueError: mojolearn ARIMA: seasonal_order must have 4 entries"
 comptime SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_ELEMENT: StaticString = "ValueError: mojolearn ARIMA: seasonal_order entries must be non-negative integers"
+comptime SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_ELEMENTTYPE: StaticString = "TypeError: ARIMA orders require native numeric scalars"
 comptime SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_ELEMMIN: StaticString = "ValueError: mojolearn ARIMA: seasonal_order entries must be non-negative integers"
 comptime SCHEMA_TEXT_ARIMA_TREND_KIND0: StaticString = "NotImplementedError: mojolearn ARIMA: trend must be None, 'n' or 'c'; pass polynomial trends as exog regressors"
 comptime SCHEMA_TEXT_ARIMA_TREND_KIND1: StaticString = "NotImplementedError: mojolearn ARIMA: trend must be None, 'n' or 'c'; pass polynomial trends as exog regressors"
@@ -22397,9 +22399,11 @@ comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_MAX_FRACTION_KIND6: StaticString = "Ty
 comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_MAX_FRACTION_KIND7: StaticString = "TypeError: {estimator}: max_fraction takes float, not a dict"
 comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_MAX_FRACTION_LOW: StaticString = "ValueError: max_fraction must be in (0, 1], got {repr}"
 comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_MAX_FRACTION_HIGH: StaticString = "ValueError: max_fraction must be in (0, 1], got {repr}"
-comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND5: StaticString = "TypeError: {estimator}: columns takes array or None, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND7: StaticString = "TypeError: {estimator}: columns takes array or None, not a dict"
-comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_REFUSE: StaticString = "NotImplementedError: mojolearn core C API: columns (column indices or a boolean mask) is not supported yet"
+comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND0: StaticString = "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"
+comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND1: StaticString = "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"
+comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND2: StaticString = "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"
+comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND3: StaticString = "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"
+comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND7: StaticString = "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"
 comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND6: StaticString = "TypeError: {estimator}: input_features takes list or None, not an array"
 comptime SCHEMA_TEXT_TOTALCOUNTNORMALIZER_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: input_features takes list or None, not a dict"
 comptime SCHEMA_TEXT_CLIPPEDSTANDARDSCALER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -22897,7 +22901,6 @@ comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND6: StaticString =
 comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool or None, not a dict"
 comptime SCHEMA_TEXT_STANDARDSCALER_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND6: StaticString = "TypeError: {estimator}: input_features takes list or None, not an array"
 comptime SCHEMA_TEXT_STANDARDSCALER_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: input_features takes list or None, not a dict"
-comptime SCHEMA_TEXT_STANDARDSCALER_ATTR_N_SAMPLES_SEEN__ZERO: StaticString = "AttributeError: mojolearn core C API: StandardScaler.n_samples_seen_ of this fit is not served yet: it is a float (a weighted fit) or a per-feature row (NaN in X), seen kind {value}; owed: an attribute whose source follows the seen kind word SCALARS[1] (SCALARS[2] as an int or a float, the SEEN float32 row, the COUNTS int64 row)"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND0: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND1: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND3: StaticString = "copy must be a bool"
@@ -22987,7 +22990,6 @@ comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND6: StaticStri
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool or None, not a dict"
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND6: StaticString = "TypeError: {estimator}: input_features takes list or None, not an array"
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: input_features takes list or None, not a dict"
-comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_ATTR_N_SAMPLES_SEEN__ZERO: StaticString = "AttributeError: mojolearn core C API: StandardScaler.n_samples_seen_ of this fit is not served yet: it is a float (a weighted fit) or a per-feature row (NaN in X), seen kind {value}; owed: an attribute whose source follows the seen kind word SCALARS[1] (SCALARS[2] as an int or a float, the SEEN float32 row, the COUNTS int64 row)"
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_COPY_KIND0: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_COPY_KIND1: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_COPY_KIND3: StaticString = "copy must be a bool"
@@ -32820,159 +32822,162 @@ def schema_hook(code: Int, e: SchemaEstimator, at: Int, finals: List[SchemaValue
         prep_categories_hook(e, at, finals, words, validate)
         return
     if code == 41:
-        spline_knots_hook(e, at, finals, words, validate)
+        rowtotal_columns_hook(e, at, finals, words, validate)
         return
     if code == 42:
-        target_categories_hook(e, at, finals, words, validate)
+        spline_knots_hook(e, at, finals, words, validate)
         return
     if code == 43:
-        sequence_optimizer_options_hook(e, at, finals, words, validate)
+        target_categories_hook(e, at, finals, words, validate)
         return
     if code == 44:
-        affinity_preference_hook(e, at, finals, words, validate)
+        sequence_optimizer_options_hook(e, at, finals, words, validate)
         return
     if code == 45:
-        bgmm_covariance_prior_hook(e, at, finals, words, validate)
+        affinity_preference_hook(e, at, finals, words, validate)
         return
     if code == 46:
-        bgmm_mean_prior_hook(e, at, finals, words, validate)
+        bgmm_covariance_prior_hook(e, at, finals, words, validate)
         return
     if code == 47:
-        bgmm_warm_start_hook(e, at, finals, words, validate)
+        bgmm_mean_prior_hook(e, at, finals, words, validate)
         return
     if code == 48:
-        harmony_reference_hook(e, at, finals, words, validate)
+        bgmm_warm_start_hook(e, at, finals, words, validate)
         return
     if code == 49:
-        meanshift_seeds_hook(e, at, finals, words, validate)
+        harmony_reference_hook(e, at, finals, words, validate)
         return
     if code == 50:
-        minibatch_init_hook(e, at, finals, words, validate)
+        meanshift_seeds_hook(e, at, finals, words, validate)
         return
     if code == 51:
-        optics_metric_hook(e, at, finals, words, validate)
+        minibatch_init_hook(e, at, finals, words, validate)
         return
     if code == 52:
-        som_codes_hook(e, at, finals, words, validate)
+        optics_metric_hook(e, at, finals, words, validate)
         return
     if code == 53:
-        som_importance_hook(e, at, finals, words, validate)
+        som_codes_hook(e, at, finals, words, validate)
         return
     if code == 54:
-        ica_fun_args_hook(e, at, finals, words, validate)
+        som_importance_hook(e, at, finals, words, validate)
         return
     if code == 55:
-        isomap_radius_hook(e, at, finals, words, validate)
+        ica_fun_args_hook(e, at, finals, words, validate)
         return
     if code == 56:
-        lda_batch_size_hook(e, at, finals, words, validate)
+        isomap_radius_hook(e, at, finals, words, validate)
         return
     if code == 57:
-        lda_prior_hook(e, at, finals, words, validate)
+        lda_batch_size_hook(e, at, finals, words, validate)
         return
     if code == 58:
-        manifold_metric_hook(e, at, finals, words, validate)
+        lda_prior_hook(e, at, finals, words, validate)
         return
     if code == 59:
-        geo_drift_hook(e, at, finals, words, validate)
+        manifold_metric_hook(e, at, finals, words, validate)
         return
     if code == 60:
-        geo_model_hook(e, at, finals, words, validate)
+        geo_drift_hook(e, at, finals, words, validate)
         return
     if code == 61:
-        geo_nu_hook(e, at, finals, words, validate)
+        geo_model_hook(e, at, finals, words, validate)
         return
     if code == 62:
-        geo_vparams_hook(e, at, finals, words, validate)
+        geo_nu_hook(e, at, finals, words, validate)
         return
     if code == 63:
-        mm_cov_hook(e, at, finals, words, validate)
+        geo_vparams_hook(e, at, finals, words, validate)
         return
     if code == 64:
-        mm_family_hook(e, at, finals, words, validate)
+        mm_cov_hook(e, at, finals, words, validate)
         return
     if code == 65:
-        mm_grid_hook(e, at, finals, words, validate)
+        mm_family_hook(e, at, finals, words, validate)
         return
     if code == 66:
-        mm_groups_hook(e, at, finals, words, validate)
+        mm_grid_hook(e, at, finals, words, validate)
         return
     if code == 67:
-        mm_link_hook(e, at, finals, words, validate)
+        mm_groups_hook(e, at, finals, words, validate)
         return
     if code == 68:
-        rs_seed_hook(e, at, finals, words, validate)
+        mm_link_hook(e, at, finals, words, validate)
         return
     if code == 69:
-        rs_state_hook(e, at, finals, words, validate)
+        rs_seed_hook(e, at, finals, words, validate)
         return
     if code == 70:
-        seqmc_letters_hook(e, at, finals, words, validate)
+        rs_state_hook(e, at, finals, words, validate)
         return
     if code == 71:
-        seqmc_pf_model_hook(e, at, finals, words, validate)
+        seqmc_letters_hook(e, at, finals, words, validate)
         return
     if code == 72:
-        sequence_lr_schedule_hook(e, at, finals, words, validate)
+        seqmc_pf_model_hook(e, at, finals, words, validate)
         return
     if code == 73:
-        pelt_model_hook(e, at, finals, words, validate)
+        sequence_lr_schedule_hook(e, at, finals, words, validate)
         return
     if code == 74:
-        wave_mode_hook(e, at, finals, words, validate)
+        pelt_model_hook(e, at, finals, words, validate)
         return
     if code == 75:
-        wavelet_name_hook(e, at, finals, words, validate)
+        wave_mode_hook(e, at, finals, words, validate)
         return
     if code == 76:
-        wp_path_hook(e, at, finals, words, validate)
+        wavelet_name_hook(e, at, finals, words, validate)
         return
     if code == 77:
-        surv_fit_options_hook(e, at, finals, words, validate)
+        wp_path_hook(e, at, finals, words, validate)
         return
     if code == 78:
-        tok_token_bytes_hook(e, at, finals, words, validate)
+        surv_fit_options_hook(e, at, finals, words, validate)
         return
     if code == 79:
-        tok_tokens_check_hook(e, at, finals, words, validate)
+        tok_token_bytes_hook(e, at, finals, words, validate)
         return
     if code == 80:
-        tok_trained_hook(e, at, finals, words, validate)
+        tok_tokens_check_hook(e, at, finals, words, validate)
         return
     if code == 81:
-        tok_errors_hook(e, at, finals, words, validate)
+        tok_trained_hook(e, at, finals, words, validate)
         return
     if code == 82:
-        tok_extra_hook(e, at, finals, words, validate)
+        tok_errors_hook(e, at, finals, words, validate)
         return
     if code == 83:
-        byte_lm_inference_tails_hook(e, at, finals, words, validate)
+        tok_extra_hook(e, at, finals, words, validate)
         return
     if code == 84:
-        byte_lm_late_option_hook(e, at, finals, words, validate)
+        byte_lm_inference_tails_hook(e, at, finals, words, validate)
         return
     if code == 85:
-        byte_lm_source_hook(e, at, finals, words, validate)
+        byte_lm_late_option_hook(e, at, finals, words, validate)
         return
     if code == 86:
-        byte_lm_trainer_tails_hook(e, at, finals, words, validate)
+        byte_lm_source_hook(e, at, finals, words, validate)
         return
     if code == 87:
-        gen_key_hook(e, at, finals, words, validate)
+        byte_lm_trainer_tails_hook(e, at, finals, words, validate)
         return
     if code == 88:
-        gen_state_hook(e, at, finals, words, validate)
+        gen_key_hook(e, at, finals, words, validate)
         return
     if code == 89:
-        optim_eps_pair_hook(e, at, finals, words, validate)
+        gen_state_hook(e, at, finals, words, validate)
         return
     if code == 90:
-        schedule_from_config_hook(e, at, finals, words, validate)
+        optim_eps_pair_hook(e, at, finals, words, validate)
         return
     if code == 91:
-        nn_cnn_layer_hook(e, at, finals, words, validate)
+        schedule_from_config_hook(e, at, finals, words, validate)
         return
     if code == 92:
+        nn_cnn_layer_hook(e, at, finals, words, validate)
+        return
+    if code == 93:
         import_source_hook(e, at, finals, words, validate)
         return
     raise Error("mojolearn core: no schema hook " + String(code))
@@ -33894,6 +33899,7 @@ def _estimator_4() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.rename_block = 264
     m1.out_names.append("x")
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-2)
@@ -34009,6 +34015,7 @@ def _estimator_4() -> SchemaEstimator:
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3_p0.hook = 15
     m3.params.append(m3_p0^)
+    m3.rename_block = 264
     m3.out_names.append("x__mean")
     m3.out_dtypes.append(1)
     m3.out_ranks.append(-2)
@@ -38051,13 +38058,18 @@ def _estimator_25() -> SchemaEstimator:
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("fit_loop_", 0, 4161, 0, 1, 1)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("weights", 15, 66, 0, 1, 0)
+    var a4 = SchemaAttribute("weight_shapes_", 15, 8256, 0, 1, 3)
     a4.list_count = 0
     a4.list_count_at = 3
     a4.list_step = 1
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a5 = SchemaAttribute("weights", 15, 66, 0, 1, 0)
+    a5.list_count = 0
+    a5.list_count_at = 3
+    a5.list_step = 1
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -39164,7 +39176,7 @@ def _estimator_30() -> SchemaEstimator:
     m0_p2.high_text = String(SCHEMA_TEXT_GAUSSIANCOPULA_RVS_RANDOM_STATE_HIGH)
     m0_p2.stage = SCHEMA_STAGE_CALL
     m0_p2.value_stage = SCHEMA_STAGE_CALL
-    m0_p2.hook = 68
+    m0_p2.hook = 69
     m0.params.append(m0_p2^)
     m0.out_names.append("samples")
     m0.out_dtypes.append(0)
@@ -39385,7 +39397,7 @@ def _estimator_31() -> SchemaEstimator:
     m0_p2.high_text = String(SCHEMA_TEXT_STUDENTTCOPULA_RVS_RANDOM_STATE_HIGH)
     m0_p2.stage = SCHEMA_STAGE_CALL
     m0_p2.value_stage = SCHEMA_STAGE_CALL
-    m0_p2.hook = 68
+    m0_p2.hook = 69
     m0.params.append(m0_p2^)
     m0.out_names.append("samples")
     m0.out_dtypes.append(0)
@@ -39567,7 +39579,7 @@ def _estimator_32() -> SchemaEstimator:
     m0_p2.high_text = String(SCHEMA_TEXT_CLAYTONCOPULA_RVS_RANDOM_STATE_HIGH)
     m0_p2.stage = SCHEMA_STAGE_CALL
     m0_p2.value_stage = SCHEMA_STAGE_CALL
-    m0_p2.hook = 68
+    m0_p2.hook = 69
     m0.params.append(m0_p2^)
     m0.out_names.append("samples")
     m0.out_dtypes.append(0)
@@ -39771,7 +39783,7 @@ def _estimator_33() -> SchemaEstimator:
     m0_p2.high_text = String(SCHEMA_TEXT_GUMBELCOPULA_RVS_RANDOM_STATE_HIGH)
     m0_p2.stage = SCHEMA_STAGE_CALL
     m0_p2.value_stage = SCHEMA_STAGE_CALL
-    m0_p2.hook = 68
+    m0_p2.hook = 69
     m0.params.append(m0_p2^)
     m0.out_names.append("samples")
     m0.out_dtypes.append(0)
@@ -39975,7 +39987,7 @@ def _estimator_34() -> SchemaEstimator:
     m0_p2.high_text = String(SCHEMA_TEXT_FRANKCOPULA_RVS_RANDOM_STATE_HIGH)
     m0_p2.stage = SCHEMA_STAGE_CALL
     m0_p2.value_stage = SCHEMA_STAGE_CALL
-    m0_p2.hook = 68
+    m0_p2.hook = 69
     m0.params.append(m0_p2^)
     m0.out_names.append("samples")
     m0.out_dtypes.append(0)
@@ -48668,7 +48680,7 @@ def _estimator_75() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 92
+    p1.hook = 93
     e.params.append(p1^)
     # format
     var p2 = SchemaParam("format", SCHEMA_ENUM)
@@ -50643,6 +50655,7 @@ def _estimator_82() -> SchemaEstimator:
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.element_text = String(SCHEMA_TEXT_ARIMA_ORDER_ELEMENT)
+    p1.element_type_text = String(SCHEMA_TEXT_ARIMA_ORDER_ELEMENTTYPE)
     p1.has_element_min = True
     p1.element_min = 0.0
     p1.element_min_inclusive = True
@@ -50666,6 +50679,7 @@ def _estimator_82() -> SchemaEstimator:
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.element_text = String(SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_ELEMENT)
+    p2.element_type_text = String(SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_ELEMENTTYPE)
     p2.has_element_min = True
     p2.element_min = 0.0
     p2.element_min_inclusive = True
@@ -59113,7 +59127,7 @@ def _estimator_108() -> SchemaEstimator:
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     p0.also_stage = SCHEMA_STAGE_UNFITTED_CALL
-    p0.hook = 60
+    p0.hook = 61
     e.params.append(p0^)
     # nu
     var p1 = SchemaParam("nu", SCHEMA_HOOK)
@@ -59127,7 +59141,7 @@ def _estimator_108() -> SchemaEstimator:
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     p1.also_stage = SCHEMA_STAGE_UNFITTED_CALL
-    p1.hook = 61
+    p1.hook = 62
     e.params.append(p1^)
     # psill
     var p2 = SchemaParam("psill", SCHEMA_NUMBER)
@@ -59341,7 +59355,7 @@ def _estimator_109() -> SchemaEstimator:
     p6.index = 1
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p6.hook = 60
+    p6.hook = 61
     e.params.append(p6^)
     # device
     var p7 = SchemaParam("device", SCHEMA_DEVICE)
@@ -59454,7 +59468,7 @@ def _estimator_109() -> SchemaEstimator:
     p14.index = 10
     p14.stage = SCHEMA_STAGE_CONSTRUCT
     p14.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p14.hook = 62
+    p14.hook = 63
     e.params.append(p14^)
     # weight
     var p15 = SchemaParam("weight", SCHEMA_TRUTHY)
@@ -59741,7 +59755,7 @@ def _estimator_110() -> SchemaEstimator:
     p6.index = 1
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p6.hook = 60
+    p6.hook = 61
     e.params.append(p6^)
     # device
     var p7 = SchemaParam("device", SCHEMA_DEVICE)
@@ -59854,7 +59868,7 @@ def _estimator_110() -> SchemaEstimator:
     p14.index = 10
     p14.stage = SCHEMA_STAGE_CONSTRUCT
     p14.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p14.hook = 62
+    p14.hook = 63
     e.params.append(p14^)
     # weight
     var p15 = SchemaParam("weight", SCHEMA_TRUTHY)
@@ -60145,7 +60159,7 @@ def _estimator_111() -> SchemaEstimator:
     p9.index = 1
     p9.stage = SCHEMA_STAGE_CONSTRUCT
     p9.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p9.hook = 60
+    p9.hook = 61
     e.params.append(p9^)
     # device
     var p10 = SchemaParam("device", SCHEMA_DEVICE)
@@ -60258,7 +60272,7 @@ def _estimator_111() -> SchemaEstimator:
     p17.index = 10
     p17.stage = SCHEMA_STAGE_CONSTRUCT
     p17.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p17.hook = 62
+    p17.hook = 63
     e.params.append(p17^)
     # weight
     var p18 = SchemaParam("weight", SCHEMA_TRUTHY)
@@ -60282,7 +60296,7 @@ def _estimator_111() -> SchemaEstimator:
     p19.index = 8
     p19.stage = SCHEMA_STAGE_CONSTRUCT
     p19.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p19.hook = 59
+    p19.hook = 60
     e.params.append(p19^)
     # specified_drift
     var p20 = SchemaParam("specified_drift", SCHEMA_ARRAY)
@@ -60637,7 +60651,7 @@ def _estimator_112() -> SchemaEstimator:
     p9.index = 1
     p9.stage = SCHEMA_STAGE_CONSTRUCT
     p9.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p9.hook = 60
+    p9.hook = 61
     e.params.append(p9^)
     # device
     var p10 = SchemaParam("device", SCHEMA_DEVICE)
@@ -60737,7 +60751,7 @@ def _estimator_112() -> SchemaEstimator:
     p16.index = 10
     p16.stage = SCHEMA_STAGE_CONSTRUCT
     p16.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p16.hook = 62
+    p16.hook = 63
     e.params.append(p16^)
     # weight
     var p17 = SchemaParam("weight", SCHEMA_TRUTHY)
@@ -63605,6 +63619,7 @@ def _estimator_129() -> SchemaEstimator:
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
     m2.available_when = 19
     m2.available_text = String(SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_METHOD_PREDICT_UNAVAILABLE)
+    m2.available_kept = True
     m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -66953,7 +66968,7 @@ def _estimator_143() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 86
+    p1.hook = 87
     e.params.append(p1^)
     # lr
     var p2 = SchemaParam("lr", SCHEMA_NUMBER)
@@ -67504,7 +67519,7 @@ def _estimator_144() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 86
+    p1.hook = 87
     e.params.append(p1^)
     # lr
     var p2 = SchemaParam("lr", SCHEMA_NUMBER)
@@ -68046,7 +68061,7 @@ def _estimator_145() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 85
+    p0.hook = 86
     p0.path = 1
     e.params.append(p0^)
     # resident
@@ -68054,7 +68069,7 @@ def _estimator_145() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 84
+    p1.hook = 85
     e.params.append(p1^)
     # device
     var p2 = SchemaParam("device", SCHEMA_DEVICE)
@@ -68100,7 +68115,7 @@ def _estimator_146() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 85
+    p0.hook = 86
     p0.path = 1
     e.params.append(p0^)
     # resident
@@ -68108,7 +68123,7 @@ def _estimator_146() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 84
+    p1.hook = 85
     e.params.append(p1^)
     # device
     var p2 = SchemaParam("device", SCHEMA_DEVICE)
@@ -68154,7 +68169,7 @@ def _estimator_147() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 85
+    p0.hook = 86
     p0.takes_bytes = True
     e.params.append(p0^)
     # resident
@@ -68162,7 +68177,7 @@ def _estimator_147() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 84
+    p1.hook = 85
     e.params.append(p1^)
     # device
     var p2 = SchemaParam("device", SCHEMA_DEVICE)
@@ -68202,7 +68217,7 @@ def _estimator_148() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 83
+    p0.hook = 84
     p0.delivered_by = 5
     e.params.append(p0^)
     # shape
@@ -68542,7 +68557,7 @@ def _estimator_149() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 85
+    p0.hook = 86
     p0.path = 1
     e.params.append(p0^)
     # threaded
@@ -68550,14 +68565,14 @@ def _estimator_149() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 84
+    p1.hook = 85
     e.params.append(p1^)
     # threads
     var p2 = SchemaParam("threads", SCHEMA_HOOK)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p2.hook = 84
+    p2.hook = 85
     e.params.append(p2^)
     return e^
 
@@ -72291,7 +72306,7 @@ def _estimator_165() -> SchemaEstimator:
     m4_p0.index = 0
     m4_p0.stage = SCHEMA_STAGE_CALL
     m4_p0.value_stage = SCHEMA_STAGE_CALL
-    m4_p0.hook = 81
+    m4_p0.hook = 82
     m4.params.append(m4_p0^)
     m4.out_names.append("text")
     m4.out_dtypes.append(4)
@@ -72333,7 +72348,7 @@ def _estimator_165() -> SchemaEstimator:
     m6_p0.index = 0
     m6_p0.stage = SCHEMA_STAGE_CALL
     m6_p0.value_stage = SCHEMA_STAGE_CALL
-    m6_p0.hook = 81
+    m6_p0.hook = 82
     m6.params.append(m6_p0^)
     m6.out_names.append("text")
     m6.out_dtypes.append(4)
@@ -72520,7 +72535,7 @@ def _estimator_166() -> SchemaEstimator:
     m4_p0.index = 0
     m4_p0.stage = SCHEMA_STAGE_CALL
     m4_p0.value_stage = SCHEMA_STAGE_CALL
-    m4_p0.hook = 81
+    m4_p0.hook = 82
     m4.params.append(m4_p0^)
     m4.out_names.append("text")
     m4.out_dtypes.append(4)
@@ -72562,7 +72577,7 @@ def _estimator_166() -> SchemaEstimator:
     m6_p0.index = 0
     m6_p0.stage = SCHEMA_STAGE_CALL
     m6_p0.value_stage = SCHEMA_STAGE_CALL
-    m6_p0.hook = 81
+    m6_p0.hook = 82
     m6.params.append(m6_p0^)
     m6.out_names.append("text")
     m6.out_dtypes.append(4)
@@ -72730,7 +72745,7 @@ def _estimator_169() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 78
+    p0.hook = 79
     p0.takes_bytes = True
     e.params.append(p0^)
     # device
@@ -72879,7 +72894,7 @@ def _estimator_171() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 79
+    p0.hook = 80
     p0.takes_bytes = True
     e.params.append(p0^)
     # merges
@@ -72907,7 +72922,7 @@ def _estimator_171() -> SchemaEstimator:
     p2.required = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p2.hook = 80
+    p2.hook = 81
     e.params.append(p2^)
     var m0 = SchemaMethod("render_ranks", 9, 0, 256, 3, 4, 0)
     m0.query = 0
@@ -73349,7 +73364,7 @@ def _estimator_173() -> SchemaEstimator:
     m3_p0.index = 0
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
-    m3_p0.hook = 82
+    m3_p0.hook = 83
     m3.params.append(m3_p0^)
     m3.out_names.append("schedule")
     m3.out_dtypes.append(4)
@@ -74605,7 +74620,7 @@ def _estimator_177() -> SchemaEstimator:
     p3.required = True
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
-    p3.hook = 66
+    p3.hook = 67
     e.params.append(p3^)
     # family
     var p4 = SchemaParam("family", SCHEMA_HOOK)
@@ -74614,7 +74629,7 @@ def _estimator_177() -> SchemaEstimator:
     p4.index = 1
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
-    p4.hook = 64
+    p4.hook = 65
     p4.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p4^)
     # cov_struct
@@ -74624,7 +74639,7 @@ def _estimator_177() -> SchemaEstimator:
     p5.index = 2
     p5.stage = SCHEMA_STAGE_FIT
     p5.value_stage = SCHEMA_STAGE_FIT
-    p5.hook = 63
+    p5.hook = 64
     p5.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p5^)
     # missing
@@ -75122,7 +75137,7 @@ def _estimator_178() -> SchemaEstimator:
     p4.required = True
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
-    p4.hook = 66
+    p4.hook = 67
     e.params.append(p4^)
     # exog_vc
     var p5 = SchemaParam("exog_vc", SCHEMA_REFUSE_UNLESS_DEFAULT)
@@ -75570,7 +75585,7 @@ def _estimator_179() -> SchemaEstimator:
     p4.required = True
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
-    p4.hook = 66
+    p4.hook = 67
     e.params.append(p4^)
     # family
     var p5 = SchemaParam("family", SCHEMA_HOOK)
@@ -75580,7 +75595,7 @@ def _estimator_179() -> SchemaEstimator:
     p5.hook_default = True
     p5.stage = SCHEMA_STAGE_FIT
     p5.value_stage = SCHEMA_STAGE_FIT
-    p5.hook = 64
+    p5.hook = 65
     p5.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p5^)
     # missing
@@ -75861,7 +75876,7 @@ def _estimator_180() -> SchemaEstimator:
     p0.index = 1
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 67
+    p0.hook = 68
     e.params.append(p0^)
     return e^
 
@@ -75883,7 +75898,7 @@ def _estimator_181() -> SchemaEstimator:
     p0.index = 1
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 67
+    p0.hook = 68
     e.params.append(p0^)
     return e^
 
@@ -75905,7 +75920,7 @@ def _estimator_182() -> SchemaEstimator:
     p0.index = 1
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 67
+    p0.hook = 68
     e.params.append(p0^)
     return e^
 
@@ -75953,7 +75968,7 @@ def _estimator_185() -> SchemaEstimator:
     p0.index = 1
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 65
+    p0.hook = 66
     e.params.append(p0^)
     return e^
 
@@ -84050,8 +84065,10 @@ def _estimator_211() -> SchemaEstimator:
     p6.c_refuse_default_text = String(SCHEMA_TEXT_MAMBA1STATE_AFFINE_B_CREFUSE)
     e.params.append(p6^)
     var a0 = SchemaAttribute("conv_window", 0, 64, 0, 1, 0)
+    a0.shape_block = 160
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("h", 0, 65, 0, 1, 0)
+    a1.shape_block = 161
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("profile_id", 2, 4, 3, 0, 1)
     a2.as_dtype = 3
@@ -84148,12 +84165,16 @@ def _estimator_212() -> SchemaEstimator:
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p4^)
     var a0 = SchemaAttribute("conv_window", 0, 64, 0, 1, 0)
+    a0.shape_block = 160
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("h", 0, 65, 0, 1, 0)
+    a1.shape_block = 161
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("buffer_xbc", 0, 66, 0, 1, 0)
+    a2.shape_block = 162
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("buffer_dtraw", 0, 67, 0, 1, 0)
+    a3.shape_block = 163
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("buffered_tokens", 2, 4, 1, 0, 1)
     a4.as_dtype = 3
@@ -84357,24 +84378,34 @@ def _estimator_213() -> SchemaEstimator:
     m0.size_rule = 1
     e.methods.append(m0^)
     var a0 = SchemaAttribute("theta", 0, 64, 0, 1, 0)
+    a0.shape_block = 160
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("h", 0, 65, 0, 1, 0)
+    a1.shape_block = 161
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("buffer_qrot", 0, 66, 0, 1, 0)
+    a2.shape_block = 162
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("buffer_krot", 0, 67, 0, 1, 0)
+    a3.shape_block = 163
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("buffer_v", 0, 68, 0, 1, 0)
+    a4.shape_block = 164
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("buffer_dt", 0, 69, 0, 1, 0)
+    a5.shape_block = 165
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("buffer_sig", 0, 70, 0, 1, 0)
+    a6.shape_block = 166
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("buffer_adt", 0, 71, 0, 1, 0)
+    a7.shape_block = 167
     e.attributes.append(a7^)
     var a8 = SchemaAttribute("pending_k", 0, 72, 0, 1, 0)
+    a8.shape_block = 168
     e.attributes.append(a8^)
     var a9 = SchemaAttribute("pending_v", 0, 73, 0, 1, 0)
+    a9.shape_block = 169
     e.attributes.append(a9^)
     var a10 = SchemaAttribute("buffered_tokens", 2, 4, 1, 0, 1)
     a10.as_dtype = 3
@@ -84538,8 +84569,10 @@ def _estimator_214() -> SchemaEstimator:
     m1.size_rule = -1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("k_cache", 0, 64, 0, 1, 0)
+    a0.shape_block = 160
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("v_cache", 0, 65, 0, 1, 0)
+    a1.shape_block = 161
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("batch_size", 2, 4, 0, 0, 1)
     a2.as_dtype = 3
@@ -84595,7 +84628,7 @@ def _estimator_215() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # out_channels
     var p2 = SchemaParam("out_channels", SCHEMA_IGNORED)
@@ -85033,7 +85066,7 @@ def _estimator_216() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # out_channels
     var p2 = SchemaParam("out_channels", SCHEMA_IGNORED)
@@ -85474,7 +85507,7 @@ def _estimator_217() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # stride
     var p2 = SchemaParam("stride", SCHEMA_IGNORED)
@@ -85737,7 +85770,7 @@ def _estimator_218() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # stride
     var p2 = SchemaParam("stride", SCHEMA_IGNORED)
@@ -85997,7 +86030,7 @@ def _estimator_219() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # stride
     var p2 = SchemaParam("stride", SCHEMA_IGNORED)
@@ -86254,7 +86287,7 @@ def _estimator_220() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # stride
     var p2 = SchemaParam("stride", SCHEMA_IGNORED)
@@ -86508,7 +86541,7 @@ def _estimator_221() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # eps
     var p2 = SchemaParam("eps", SCHEMA_IGNORED)
@@ -86875,7 +86908,7 @@ def _estimator_222() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # eps
     var p2 = SchemaParam("eps", SCHEMA_IGNORED)
@@ -87241,7 +87274,7 @@ def _estimator_223() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # random_state
     var p2 = SchemaParam("random_state", SCHEMA_IGNORED)
@@ -87515,7 +87548,7 @@ def _estimator_224() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # input_shape
     var p2 = SchemaParam("input_shape", SCHEMA_IGNORED)
@@ -87734,7 +87767,7 @@ def _estimator_225() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # input_shape
     var p2 = SchemaParam("input_shape", SCHEMA_IGNORED)
@@ -87955,7 +87988,7 @@ def _estimator_226() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 91
+    p1.hook = 92
     e.params.append(p1^)
     # planes
     var p2 = SchemaParam("planes", SCHEMA_IGNORED)
@@ -88353,7 +88386,7 @@ def _estimator_227() -> SchemaEstimator:
     p0.high_text = String(SCHEMA_TEXT_GENERATOR_SEED_HIGH)
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 68
+    p0.hook = 69
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -88885,7 +88918,7 @@ def _estimator_227() -> SchemaEstimator:
     m7_p0.required = True
     m7_p0.stage = SCHEMA_STAGE_CALL
     m7_p0.value_stage = SCHEMA_STAGE_CALL
-    m7_p0.hook = 87
+    m7_p0.hook = 88
     m7.params.append(m7_p0^)
     m7.out_names.append("values")
     m7.out_dtypes.append(0)
@@ -88931,7 +88964,7 @@ def _estimator_227() -> SchemaEstimator:
     m9_p0.required = True
     m9_p0.stage = SCHEMA_STAGE_CALL
     m9_p0.value_stage = SCHEMA_STAGE_CALL
-    m9_p0.hook = 88
+    m9_p0.hook = 89
     m9.params.append(m9_p0^)
     m9.out_names.append("counter")
     m9.out_dtypes.append(3)
@@ -94902,7 +94935,7 @@ def _estimator_245() -> SchemaEstimator:
     p3.index = 3
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p3.hook = 89
+    p3.hook = 90
     e.params.append(p3^)
     # d
     var p4 = SchemaParam("d", SCHEMA_NUMBER)
@@ -98550,7 +98583,7 @@ def _estimator_257() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 90
+    p0.hook = 91
     p0.dict_text_keys = True
     e.params.append(p0^)
     return e^
@@ -98580,7 +98613,7 @@ def _estimator_258() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 90
+    p0.hook = 91
     p0.dict_text_keys = True
     e.params.append(p0^)
     return e^
@@ -98610,7 +98643,7 @@ def _estimator_259() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 90
+    p0.hook = 91
     p0.dict_text_keys = True
     e.params.append(p0^)
     return e^
@@ -124498,7 +124531,7 @@ def _estimator_292() -> SchemaEstimator:
     p7.json_text = True
     p7.stage = SCHEMA_STAGE_FIT_XY
     p7.value_stage = SCHEMA_STAGE_FIT_XY
-    p7.hook = 41
+    p7.hook = 42
     e.params.append(p7^)
     # n_knots
     var p8 = SchemaParam("n_knots", SCHEMA_NUMBER)
@@ -125127,7 +125160,7 @@ def _estimator_295() -> SchemaEstimator:
     p1.json_text = True
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
-    p1.hook = 42
+    p1.hook = 43
     e.params.append(p1^)
     # target_type
     var p2 = SchemaParam("target_type", SCHEMA_ENUM)
@@ -125549,14 +125582,19 @@ def _estimator_298() -> SchemaEstimator:
     p3.range_when = 0
     e.params.append(p3^)
     # columns
-    var p4 = SchemaParam("columns", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var p4 = SchemaParam("columns", SCHEMA_HOOK)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p4.kind_texts[5] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND5)
+    p4.kind_texts[0] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND0)
+    p4.kind_texts[1] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND2)
+    p4.kind_texts[3] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND3)
     p4.kind_texts[7] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_KIND7)
+    p4.pack = SCHEMA_PACK_WORD
+    p4.index = 5
     p4.positions = True
-    p4.refuse_text = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_COLUMNS_REFUSE)
     p4.stage = SCHEMA_STAGE_FIT_XY
     p4.value_stage = SCHEMA_STAGE_FIT_XY
+    p4.hook = 41
     e.params.append(p4^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
     m0.sparse_rule = 1
@@ -126539,7 +126577,7 @@ def _estimator_306() -> SchemaEstimator:
     p0.high_text = String(SCHEMA_TEXT_RANDOMSTREAM_SEED_HIGH)
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.hook = 68
+    p0.hook = 69
     e.params.append(p0^)
     # stream
     var p1 = SchemaParam("stream", SCHEMA_NUMBER)
@@ -127131,7 +127169,7 @@ def _estimator_306() -> SchemaEstimator:
     m11_p0.required = True
     m11_p0.stage = SCHEMA_STAGE_CALL
     m11_p0.value_stage = SCHEMA_STAGE_CALL
-    m11_p0.hook = 69
+    m11_p0.hook = 70
     m11.params.append(m11_p0^)
     m11.out_names.append("counter")
     m11.out_dtypes.append(3)
@@ -127201,7 +127239,7 @@ def _estimator_307() -> SchemaEstimator:
     p2.high_text = String(SCHEMA_TEXT_SOBOL_SEED_HIGH)
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p2.hook = 68
+    p2.hook = 69
     e.params.append(p2^)
     # device
     var p3 = SchemaParam("device", SCHEMA_DEVICE)
@@ -127396,7 +127434,7 @@ def _estimator_308() -> SchemaEstimator:
     p2.high_text = String(SCHEMA_TEXT_HALTON_SEED_HIGH)
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p2.hook = 68
+    p2.hook = 69
     e.params.append(p2^)
     # device
     var p3 = SchemaParam("device", SCHEMA_DEVICE)
@@ -127652,10 +127690,9 @@ def _estimator_309() -> SchemaEstimator:
     a3.when_in.append(1)
     a3.present_bits = 4
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_samples_seen_", 2, 4, 2, 0, 1)
-    a4.as_dtype = 3
-    a4.zero_at = 1
-    a4.text = String(SCHEMA_TEXT_STANDARDSCALER_ATTR_N_SAMPLES_SEEN__ZERO)
+    var a4 = SchemaAttribute("n_samples_seen_", 0, 70, 0, 0, 3)
+    a4.dtype_from_block = True
+    a4.shape_block = 71
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("numeric_mode_", 16, 68, 0, 0, 5)
     a5.texts.append("fast")
@@ -127982,10 +128019,9 @@ def _estimator_311() -> SchemaEstimator:
     a3.when_in.append(1)
     a3.present_bits = 4
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_samples_seen_", 2, 4, 2, 0, 1)
-    a4.as_dtype = 3
-    a4.zero_at = 1
-    a4.text = String(SCHEMA_TEXT_HOSTSTANDARDSCALER_ATTR_N_SAMPLES_SEEN__ZERO)
+    var a4 = SchemaAttribute("n_samples_seen_", 0, 70, 0, 0, 3)
+    a4.dtype_from_block = True
+    a4.shape_block = 71
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("numeric_mode_", 16, 68, 0, 0, 5)
     a5.texts.append("fast")
@@ -128157,6 +128193,7 @@ def _estimator_313() -> SchemaEstimator:
     e.fixed_value.append(24.0)
     e.drops_values = False
     e.tree_params = False
+    e.unknown_kept = True
     # score_func
     var p0 = SchemaParam("score_func", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -128861,7 +128898,7 @@ def _estimator_316() -> SchemaEstimator:
     p6.index = 11
     p6.stage = SCHEMA_STAGE_FIT
     p6.value_stage = SCHEMA_STAGE_FIT
-    p6.hook = 70
+    p6.hook = 71
     e.params.append(p6^)
     # init_params
     var p7 = SchemaParam("init_params", SCHEMA_HOOK)
@@ -128877,7 +128914,7 @@ def _estimator_316() -> SchemaEstimator:
     p7.index = 12
     p7.stage = SCHEMA_STAGE_FIT
     p7.value_stage = SCHEMA_STAGE_FIT
-    p7.hook = 70
+    p7.hook = 71
     e.params.append(p7^)
     # random_state
     var p8 = SchemaParam("random_state", SCHEMA_NUMBER)
@@ -129314,7 +129351,7 @@ def _estimator_317() -> SchemaEstimator:
     p6.index = 11
     p6.stage = SCHEMA_STAGE_FIT
     p6.value_stage = SCHEMA_STAGE_FIT
-    p6.hook = 70
+    p6.hook = 71
     e.params.append(p6^)
     # init_params
     var p7 = SchemaParam("init_params", SCHEMA_HOOK)
@@ -129330,7 +129367,7 @@ def _estimator_317() -> SchemaEstimator:
     p7.index = 12
     p7.stage = SCHEMA_STAGE_FIT
     p7.value_stage = SCHEMA_STAGE_FIT
-    p7.hook = 70
+    p7.hook = 71
     e.params.append(p7^)
     # random_state
     var p8 = SchemaParam("random_state", SCHEMA_NUMBER)
@@ -129850,7 +129887,7 @@ def _estimator_318() -> SchemaEstimator:
     p9.index = 5
     p9.stage = SCHEMA_STAGE_FIT
     p9.value_stage = SCHEMA_STAGE_FIT
-    p9.hook = 71
+    p9.hook = 72
     e.params.append(p9^)
     # model
     var p10 = SchemaParam("model", SCHEMA_ESTIMATOR)
@@ -130841,14 +130878,14 @@ def _estimator_324() -> SchemaEstimator:
     p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p21.stage = SCHEMA_STAGE_FIT_DATA
     p21.value_stage = SCHEMA_STAGE_FIT_DATA
-    p21.hook = 43
+    p21.hook = 44
     e.params.append(p21^)
     # lr_schedule
     var p22 = SchemaParam("lr_schedule", SCHEMA_HOOK)
     p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p22.stage = SCHEMA_STAGE_FIT_DATA
     p22.value_stage = SCHEMA_STAGE_FIT_DATA
-    p22.hook = 72
+    p22.hook = 73
     p22.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p22^)
     # learning_rate
@@ -131757,14 +131794,14 @@ def _estimator_325() -> SchemaEstimator:
     p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p21.stage = SCHEMA_STAGE_FIT_DATA
     p21.value_stage = SCHEMA_STAGE_FIT_DATA
-    p21.hook = 43
+    p21.hook = 44
     e.params.append(p21^)
     # lr_schedule
     var p22 = SchemaParam("lr_schedule", SCHEMA_HOOK)
     p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p22.stage = SCHEMA_STAGE_FIT_DATA
     p22.value_stage = SCHEMA_STAGE_FIT_DATA
-    p22.hook = 72
+    p22.hook = 73
     p22.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p22^)
     # learning_rate
@@ -132713,14 +132750,14 @@ def _estimator_326() -> SchemaEstimator:
     p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p21.stage = SCHEMA_STAGE_FIT_DATA
     p21.value_stage = SCHEMA_STAGE_FIT_DATA
-    p21.hook = 43
+    p21.hook = 44
     e.params.append(p21^)
     # lr_schedule
     var p22 = SchemaParam("lr_schedule", SCHEMA_HOOK)
     p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p22.stage = SCHEMA_STAGE_FIT_DATA
     p22.value_stage = SCHEMA_STAGE_FIT_DATA
-    p22.hook = 72
+    p22.hook = 73
     p22.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p22^)
     # learning_rate
@@ -133629,14 +133666,14 @@ def _estimator_327() -> SchemaEstimator:
     p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p21.stage = SCHEMA_STAGE_FIT_DATA
     p21.value_stage = SCHEMA_STAGE_FIT_DATA
-    p21.hook = 43
+    p21.hook = 44
     e.params.append(p21^)
     # lr_schedule
     var p22 = SchemaParam("lr_schedule", SCHEMA_HOOK)
     p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p22.stage = SCHEMA_STAGE_FIT_DATA
     p22.value_stage = SCHEMA_STAGE_FIT_DATA
-    p22.hook = 72
+    p22.hook = 73
     p22.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p22^)
     # learning_rate
@@ -134594,14 +134631,14 @@ def _estimator_328() -> SchemaEstimator:
     p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p21.stage = SCHEMA_STAGE_FIT_DATA
     p21.value_stage = SCHEMA_STAGE_FIT_DATA
-    p21.hook = 43
+    p21.hook = 44
     e.params.append(p21^)
     # lr_schedule
     var p22 = SchemaParam("lr_schedule", SCHEMA_HOOK)
     p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p22.stage = SCHEMA_STAGE_FIT_DATA
     p22.value_stage = SCHEMA_STAGE_FIT_DATA
-    p22.hook = 72
+    p22.hook = 73
     p22.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p22^)
     # learning_rate
@@ -135519,14 +135556,14 @@ def _estimator_329() -> SchemaEstimator:
     p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p21.stage = SCHEMA_STAGE_FIT_DATA
     p21.value_stage = SCHEMA_STAGE_FIT_DATA
-    p21.hook = 43
+    p21.hook = 44
     e.params.append(p21^)
     # lr_schedule
     var p22 = SchemaParam("lr_schedule", SCHEMA_HOOK)
     p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p22.stage = SCHEMA_STAGE_FIT_DATA
     p22.value_stage = SCHEMA_STAGE_FIT_DATA
-    p22.hook = 72
+    p22.hook = 73
     p22.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     e.params.append(p22^)
     # learning_rate
@@ -137960,7 +137997,7 @@ def _estimator_336() -> SchemaEstimator:
     p1.index = 1
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
-    p1.hook = 73
+    p1.hook = 74
     e.params.append(p1^)
     # custom_cost
     var p2 = SchemaParam("custom_cost", SCHEMA_REFUSE_UNLESS_DEFAULT)
@@ -138126,7 +138163,7 @@ def _estimator_337() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.hook = 75
+    p1.hook = 76
     e.params.append(p1^)
     # mode
     var p2 = SchemaParam("mode", SCHEMA_HOOK)
@@ -138142,7 +138179,7 @@ def _estimator_337() -> SchemaEstimator:
     p2.index = 2
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p2.hook = 74
+    p2.hook = 75
     e.params.append(p2^)
     # axis
     var p3 = SchemaParam("axis", SCHEMA_NUMBER)
@@ -138245,6 +138282,11 @@ def _estimator_337() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(67)
+    m1.out_names.append("path")
+    m1.out_dtypes.append(5)
+    m1.out_ranks.append(1)
+    m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.size_rule = -1
@@ -138263,12 +138305,17 @@ def _estimator_337() -> SchemaEstimator:
     m2_p0.required = True
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
-    m2_p0.hook = 76
+    m2_p0.hook = 77
     m2.params.append(m2_p0^)
     m2.out_names.append("data")
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(68)
+    m2.out_names.append("path")
+    m2.out_dtypes.append(5)
+    m2.out_ranks.append(1)
+    m2.out_blocks.append(71)
+    m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -144296,7 +144343,7 @@ def _estimator_366() -> SchemaEstimator:
     m0_p8.index = 13
     m0_p8.stage = SCHEMA_STAGE_FIT
     m0_p8.value_stage = SCHEMA_STAGE_FIT
-    m0_p8.hook = 77
+    m0_p8.hook = 78
     m0.params.append(m0_p8^)
     # fit.show_progress
     var m0_p9 = SchemaParam("show_progress", SCHEMA_REFUSE_UNLESS_DEFAULT)
@@ -145276,7 +145323,7 @@ def _estimator_368() -> SchemaEstimator:
     m0_p4.index = 5
     m0_p4.stage = SCHEMA_STAGE_FIT
     m0_p4.value_stage = SCHEMA_STAGE_FIT
-    m0_p4.hook = 77
+    m0_p4.hook = 78
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
     m0.missing_y = String(SCHEMA_TEXT_FINEGRAYFITTER_FIT_MISSING_Y)
@@ -145586,7 +145633,7 @@ def _estimator_369() -> SchemaEstimator:
     m0_p4.index = 5
     m0_p4.stage = SCHEMA_STAGE_FIT
     m0_p4.value_stage = SCHEMA_STAGE_FIT
-    m0_p4.hook = 77
+    m0_p4.hook = 78
     m0.params.append(m0_p4^)
     m0.sparse_rule = 0
     m0.missing_y = String(SCHEMA_TEXT_CAUSESPECIFICCOXFITTER_FIT_MISSING_Y)
@@ -145865,7 +145912,7 @@ def _estimator_370() -> SchemaEstimator:
     m0_p3.index = 3
     m0_p3.stage = SCHEMA_STAGE_FIT
     m0_p3.value_stage = SCHEMA_STAGE_FIT
-    m0_p3.hook = 77
+    m0_p3.hook = 78
     m0.params.append(m0_p3^)
     # fit.initial_point
     var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION)
@@ -146241,7 +146288,7 @@ def _estimator_371() -> SchemaEstimator:
     m0_p3.index = 3
     m0_p3.stage = SCHEMA_STAGE_FIT
     m0_p3.value_stage = SCHEMA_STAGE_FIT
-    m0_p3.hook = 77
+    m0_p3.hook = 78
     m0.params.append(m0_p3^)
     # fit.initial_point
     var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION)
@@ -146617,7 +146664,7 @@ def _estimator_372() -> SchemaEstimator:
     m0_p3.index = 3
     m0_p3.stage = SCHEMA_STAGE_FIT
     m0_p3.value_stage = SCHEMA_STAGE_FIT
-    m0_p3.hook = 77
+    m0_p3.hook = 78
     m0.params.append(m0_p3^)
     # fit.initial_point
     var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION)
@@ -146993,7 +147040,7 @@ def _estimator_373() -> SchemaEstimator:
     m0_p3.index = 3
     m0_p3.stage = SCHEMA_STAGE_FIT
     m0_p3.value_stage = SCHEMA_STAGE_FIT
-    m0_p3.hook = 77
+    m0_p3.hook = 78
     m0.params.append(m0_p3^)
     # fit.initial_point
     var m0_p4 = SchemaParam("initial_point", SCHEMA_UNION)
@@ -149216,7 +149263,7 @@ def _estimator_381() -> SchemaEstimator:
     p1.enum_text = String(SCHEMA_TEXT_MINIBATCHKMEANS_INIT_ENUM)
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
-    p1.hook = 50
+    p1.hook = 51
     e.params.append(p1^)
     # n_init
     var p2 = SchemaParam("n_init", SCHEMA_UNION)
@@ -149728,7 +149775,7 @@ def _estimator_383() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_MEANSHIFT_SEEDS_KIND7)
     p0.stage = SCHEMA_STAGE_FIT_XY
     p0.value_stage = SCHEMA_STAGE_FIT_XY
-    p0.hook = 49
+    p0.hook = 50
     e.params.append(p0^)
     # bandwidth
     var p1 = SchemaParam("bandwidth", SCHEMA_NUMBER)
@@ -149940,7 +149987,7 @@ def _estimator_384() -> SchemaEstimator:
     p1.enum_text = String(SCHEMA_TEXT_OPTICS_METRIC_ENUM)
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
-    p1.hook = 51
+    p1.hook = 52
     e.params.append(p1^)
     # metric_params
     var p2 = SchemaParam("metric_params", SCHEMA_IGNORED)
@@ -150326,7 +150373,7 @@ def _estimator_385() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_AFFINITYPROPAGATION_PREFERENCE_KIND7)
     p4.stage = SCHEMA_STAGE_FIT_XY
     p4.value_stage = SCHEMA_STAGE_FIT_XY
-    p4.hook = 44
+    p4.hook = 45
     e.params.append(p4^)
     # random_state
     var p5 = SchemaParam("random_state", SCHEMA_NUMBER)
@@ -150566,7 +150613,7 @@ def _estimator_386() -> SchemaEstimator:
     p6.kind_texts[7] = String(SCHEMA_TEXT_BAYESIANGAUSSIANMIXTURE_MEAN_PRIOR_KIND7)
     p6.stage = SCHEMA_STAGE_FIT_XY
     p6.value_stage = SCHEMA_STAGE_FIT_XY
-    p6.hook = 46
+    p6.hook = 47
     e.params.append(p6^)
     # covariance_prior
     var p7 = SchemaParam("covariance_prior", SCHEMA_HOOK)
@@ -150575,7 +150622,7 @@ def _estimator_386() -> SchemaEstimator:
     p7.kind_texts[7] = String(SCHEMA_TEXT_BAYESIANGAUSSIANMIXTURE_COVARIANCE_PRIOR_KIND7)
     p7.stage = SCHEMA_STAGE_FIT_XY
     p7.value_stage = SCHEMA_STAGE_FIT_XY
-    p7.hook = 45
+    p7.hook = 46
     e.params.append(p7^)
     # warm_start
     var p8 = SchemaParam("warm_start", SCHEMA_HOOK)
@@ -150585,7 +150632,7 @@ def _estimator_386() -> SchemaEstimator:
     p8.kind_texts[7] = String(SCHEMA_TEXT_BAYESIANGAUSSIANMIXTURE_WARM_START_KIND7)
     p8.stage = SCHEMA_STAGE_FIT_XY
     p8.value_stage = SCHEMA_STAGE_FIT_XY
-    p8.hook = 47
+    p8.hook = 48
     e.params.append(p8^)
     # weight_concentration_prior
     var p9 = SchemaParam("weight_concentration_prior", SCHEMA_NUMBER)
@@ -150759,14 +150806,37 @@ def _estimator_386() -> SchemaEstimator:
     var a6 = SchemaAttribute("degrees_of_freedom_prior_", 2, 4, 5, 0, 1)
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("covariances_", 0, 123, 0, 3, 0)
+    a7.rank_at = 2
+    a7.rank_by.append(3)
+    a7.rank_by.append(2)
+    a7.rank_by.append(2)
+    a7.rank_by.append(1)
     e.attributes.append(a7^)
     var a8 = SchemaAttribute("precisions_cholesky_", 0, 124, 0, 3, 0)
+    a8.rank_at = 2
+    a8.rank_by.append(3)
+    a8.rank_by.append(2)
+    a8.rank_by.append(2)
+    a8.rank_by.append(1)
     e.attributes.append(a8^)
     var a9 = SchemaAttribute("weight_concentration_", 0, 127, 0, 2, 0)
+    a9.rank_at = 4
+    a9.rank_by.append(1)
+    a9.rank_by.append(2)
     e.attributes.append(a9^)
     var a10 = SchemaAttribute("degrees_of_freedom_", 0, 126, 0, 1, 0)
+    a10.rank_at = 2
+    a10.rank_by.append(1)
+    a10.rank_by.append(0)
+    a10.rank_by.append(1)
+    a10.rank_by.append(1)
     e.attributes.append(a10^)
     var a11 = SchemaAttribute("covariance_prior_", 0, 125, 0, 2, 0)
+    a11.rank_at = 2
+    a11.rank_by.append(2)
+    a11.rank_by.append(2)
+    a11.rank_by.append(1)
+    a11.rank_by.append(0)
     e.attributes.append(a11^)
     var a12 = SchemaAttribute("lower_bound_", 2, 4, 0, 0, 1)
     e.attributes.append(a12^)
@@ -150799,7 +150869,7 @@ def _estimator_387() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_HARMONY_REFERENCE_VALUES_KIND7)
     p0.stage = SCHEMA_STAGE_FIT_XY
     p0.value_stage = SCHEMA_STAGE_FIT_XY
-    p0.hook = 48
+    p0.hook = 49
     e.params.append(p0^)
     # theta
     var p1 = SchemaParam("theta", SCHEMA_UNION)
@@ -151367,7 +151437,7 @@ def _estimator_388() -> SchemaEstimator:
     p11.kind_texts[7] = String(SCHEMA_TEXT_SELFORGANIZINGMAP_CODES_KIND7)
     p11.stage = SCHEMA_STAGE_FIT_XY
     p11.value_stage = SCHEMA_STAGE_FIT_XY
-    p11.hook = 52
+    p11.hook = 53
     e.params.append(p11^)
     # importance
     var p12 = SchemaParam("importance", SCHEMA_HOOK)
@@ -151376,7 +151446,7 @@ def _estimator_388() -> SchemaEstimator:
     p12.kind_texts[7] = String(SCHEMA_TEXT_SELFORGANIZINGMAP_IMPORTANCE_KIND7)
     p12.stage = SCHEMA_STAGE_FIT_XY
     p12.value_stage = SCHEMA_STAGE_FIT_XY
-    p12.hook = 53
+    p12.hook = 54
     e.params.append(p12^)
     # map
     var p13 = SchemaParam("map", SCHEMA_TRUTHY)
@@ -151766,7 +151836,7 @@ def _estimator_389() -> SchemaEstimator:
     p11.kind_texts[7] = String(SCHEMA_TEXT_FLOWSOM_CODES_KIND7)
     p11.stage = SCHEMA_STAGE_FIT_XY
     p11.value_stage = SCHEMA_STAGE_FIT_XY
-    p11.hook = 52
+    p11.hook = 53
     e.params.append(p11^)
     # importance
     var p12 = SchemaParam("importance", SCHEMA_HOOK)
@@ -151775,7 +151845,7 @@ def _estimator_389() -> SchemaEstimator:
     p12.kind_texts[7] = String(SCHEMA_TEXT_FLOWSOM_IMPORTANCE_KIND7)
     p12.stage = SCHEMA_STAGE_FIT_XY
     p12.value_stage = SCHEMA_STAGE_FIT_XY
-    p12.hook = 53
+    p12.hook = 54
     e.params.append(p12^)
     # seed
     var p13 = SchemaParam("seed", SCHEMA_NUMBER)
@@ -153032,7 +153102,7 @@ def _estimator_394() -> SchemaEstimator:
     p5.stage = SCHEMA_STAGE_FIT_DATA
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
     p5.read_when = 1
-    p5.hook = 54
+    p5.hook = 55
     e.params.append(p5^)
     # w_init
     var p6 = SchemaParam("w_init", SCHEMA_ARRAY)
@@ -155247,7 +155317,7 @@ def _estimator_403() -> SchemaEstimator:
     p4.index = 5
     p4.stage = SCHEMA_STAGE_FIT_XY
     p4.value_stage = SCHEMA_STAGE_FIT_XY
-    p4.hook = 56
+    p4.hook = 57
     e.params.append(p4^)
     # max_iter
     var p5 = SchemaParam("max_iter", SCHEMA_NUMBER)
@@ -155306,7 +155376,7 @@ def _estimator_403() -> SchemaEstimator:
     p8.stage = SCHEMA_STAGE_FIT_XY
     p8.value_stage = SCHEMA_STAGE_FIT_XY
     p8.text_read = 2
-    p8.hook = 57
+    p8.hook = 58
     e.params.append(p8^)
     # topic_word_prior
     var p9 = SchemaParam("topic_word_prior", SCHEMA_HOOK)
@@ -155320,7 +155390,7 @@ def _estimator_403() -> SchemaEstimator:
     p9.stage = SCHEMA_STAGE_FIT_XY
     p9.value_stage = SCHEMA_STAGE_FIT_XY
     p9.text_read = 2
-    p9.hook = 57
+    p9.hook = 58
     e.params.append(p9^)
     # learning_offset
     var p10 = SchemaParam("learning_offset", SCHEMA_NUMBER)
@@ -155611,7 +155681,7 @@ def _estimator_404() -> SchemaEstimator:
     p3.stage = SCHEMA_STAGE_FIT_XY
     p3.value_stage = SCHEMA_STAGE_FIT_XY
     p3.text_read = 2
-    p3.hook = 55
+    p3.hook = 56
     e.params.append(p3^)
     # path_method
     var p4 = SchemaParam("path_method", SCHEMA_ENUM)
@@ -155686,7 +155756,7 @@ def _estimator_404() -> SchemaEstimator:
     p6.enum_text = String(SCHEMA_TEXT_ISOMAP_METRIC_ENUM)
     p6.stage = SCHEMA_STAGE_FIT_XY
     p6.value_stage = SCHEMA_STAGE_FIT_XY
-    p6.hook = 58
+    p6.hook = 59
     e.params.append(p6^)
     # p
     var p7 = SchemaParam("p", SCHEMA_NUMBER)
@@ -156178,7 +156248,7 @@ def _estimator_406() -> SchemaEstimator:
     p2.enum_text = String(SCHEMA_TEXT_MDS_METRIC_ENUM)
     p2.stage = SCHEMA_STAGE_FIT_XY
     p2.value_stage = SCHEMA_STAGE_FIT_XY
-    p2.hook = 58
+    p2.hook = 59
     e.params.append(p2^)
     # metric_params
     var p3 = SchemaParam("metric_params", SCHEMA_IGNORED)
@@ -156461,7 +156531,7 @@ def _estimator_407() -> SchemaEstimator:
     p2.enum_text = String(SCHEMA_TEXT_CLASSICALMDS_METRIC_ENUM)
     p2.stage = SCHEMA_STAGE_FIT_XY
     p2.value_stage = SCHEMA_STAGE_FIT_XY
-    p2.hook = 58
+    p2.hook = 59
     e.params.append(p2^)
     # metric_params
     var p3 = SchemaParam("metric_params", SCHEMA_IGNORED)

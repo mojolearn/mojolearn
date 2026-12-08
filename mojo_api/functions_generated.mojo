@@ -1021,6 +1021,8 @@ comptime FN_KS_2SAMP = "ks_2samp"
 comptime FN_SCORECARD_KS = "scorecard_ks"
 #: Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
 comptime FN_LOGISTIC_INFERENCE = "logistic_inference"
+#: The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
+comptime FN_LOGISTIC_CONF_INT = "logistic_conf_int"
 #: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
 comptime FN_SIGNAL_LFILTER = "signal.lfilter"
 #: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).

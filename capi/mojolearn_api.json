@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 634069896923650916,
+  "schema_hash": 989525762083903935,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -6954,13 +6954,22 @@
           ]
         },
         {
+          "name": "weight_shapes_",
+          "shape": "[r]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The shape of every trained array of weights(), in the same order.",
+          "list": true
+        },
+        {
           "name": "weights",
           "shape": "[w]",
           "rank": 1,
           "dtype": "F32",
           "doc": "Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.",
           "list": true,
-          "python_method": true
+          "python_method": true,
+          "item_shapes_from": "weight_shapes_"
         },
         {
           "name": "n_features_in_",
@@ -89558,6 +89567,20 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "dict_of",
+            "order": [
+              "kind",
+              "peak_lr",
+              "warmup_steps",
+              "total_steps",
+              "min_lr",
+              "device"
+            ],
+            "none_negative": [
+              "total_steps"
+            ]
+          },
           "query": 4,
           "outputs": [
             {
@@ -89839,6 +89862,20 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "dict_of",
+            "order": [
+              "kind",
+              "peak_lr",
+              "warmup_steps",
+              "total_steps",
+              "min_lr",
+              "device"
+            ],
+            "none_negative": [
+              "total_steps"
+            ]
+          },
           "query": 4,
           "outputs": [
             {
@@ -90120,6 +90157,20 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "dict_of",
+            "order": [
+              "kind",
+              "peak_lr",
+              "warmup_steps",
+              "total_steps",
+              "min_lr",
+              "device"
+            ],
+            "none_negative": [
+              "total_steps"
+            ]
+          },
           "query": 4,
           "outputs": [
             {
@@ -127023,7 +127074,8 @@
           "keyword_only": true,
           "stage": "fit_xy",
           "doc": "The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``.",
-          "positions": true
+          "positions": true,
+          "bools_mask": true
         },
         {
           "name": "exclude_highly_expressed",
@@ -130354,9 +130406,9 @@
           "name": "n_samples_seen_",
           "shape": "scalar",
           "rank": 0,
-          "dtype": "F64",
-          "doc": "Rows seen; served as an int for an unweighted fit without NaN.",
-          "as": "I64"
+          "dtype": "I64",
+          "doc": "Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN.",
+          "dtype_from_block": true
         },
         {
           "name": "numeric_mode_",
@@ -130980,9 +131032,9 @@
           "name": "n_samples_seen_",
           "shape": "scalar",
           "rank": 0,
-          "dtype": "F64",
-          "doc": "Rows seen; served as an int for an unweighted fit without NaN.",
-          "as": "I64"
+          "dtype": "I64",
+          "doc": "Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN.",
+          "dtype_from_block": true
         },
         {
           "name": "numeric_mode_",
@@ -131568,6 +131620,7 @@
       ],
       "methods": [],
       "attributes": [],
+      "kwargs": true,
       "modules": [
         "model_selection"
       ],
@@ -141975,6 +142028,10 @@
             "order",
             "decompose"
           ],
+          "python_answer": {
+            "form": "nodes",
+            "values": "data"
+          },
           "python_positional": [
             "level",
             "order",
@@ -142026,6 +142083,13 @@
               "dtype": "I64",
               "shape": null,
               "role": "values"
+            },
+            {
+              "name": "path",
+              "kind": "data",
+              "dtype": "TEXT",
+              "shape": null,
+              "role": "values"
             }
           ]
         },
@@ -142041,6 +142105,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "node",
+            "values": "data"
+          },
           "query": 81,
           "params": [
             {
@@ -142058,6 +142126,13 @@
               "name": "data",
               "kind": "data",
               "dtype": "F32",
+              "shape": null,
+              "role": "values"
+            },
+            {
+              "name": "path",
+              "kind": "data",
+              "dtype": "TEXT",
               "shape": null,
               "role": "values"
             }
@@ -156039,35 +156114,69 @@
           "shape": "[k,d,d]",
           "rank": 3,
           "dtype": "F32",
-          "doc": "Covariance of each component, in the shape of `covariance_type`."
+          "doc": "Covariance of each component, in the shape of `covariance_type`.",
+          "shape_by_state": true,
+          "shapes": [
+            "[k,d,d]",
+            "[d,d]",
+            "[k,d]",
+            "[k]"
+          ]
         },
         {
           "name": "precisions_cholesky_",
           "shape": "[k,d,d]",
           "rank": 3,
           "dtype": "F32",
-          "doc": "Cholesky factors of the precisions, in the shape of `covariance_type`."
+          "doc": "Cholesky factors of the precisions, in the shape of `covariance_type`.",
+          "shape_by_state": true,
+          "shapes": [
+            "[k,d,d]",
+            "[d,d]",
+            "[k,d]",
+            "[k]"
+          ]
         },
         {
           "name": "weight_concentration_",
           "shape": "[2,k]",
           "rank": 2,
           "dtype": "F32",
-          "doc": "The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'."
+          "doc": "The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'.",
+          "shape_by_state": true,
+          "shapes": [
+            "[k]",
+            "[2,k]"
+          ],
+          "container": "rows_tuple"
         },
         {
           "name": "degrees_of_freedom_",
           "shape": "[k]",
           "rank": 1,
           "dtype": "F32",
-          "doc": "Wishart degrees of freedom of each component (one value for 'tied')."
+          "doc": "Wishart degrees of freedom of each component (one value for 'tied').",
+          "shape_by_state": true,
+          "shapes": [
+            "[k]",
+            "scalar",
+            "[k]",
+            "[k]"
+          ]
         },
         {
           "name": "covariance_prior_",
           "shape": "[d,d]",
           "rank": 2,
           "dtype": "F32",
-          "doc": "Prior on the covariances, in the shape of `covariance_type`."
+          "doc": "Prior on the covariances, in the shape of `covariance_type`.",
+          "shape_by_state": true,
+          "shapes": [
+            "[d,d]",
+            "[d,d]",
+            "[d]",
+            "scalar"
+          ]
         },
         {
           "name": "lower_bound_",
@@ -171775,7 +171884,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171796,7 +171909,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171923,7 +172040,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171944,7 +172065,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172063,7 +172188,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172084,7 +172213,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172105,7 +172238,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172214,7 +172351,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172323,7 +172464,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172459,7 +172604,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172595,7 +172744,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172727,7 +172880,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172748,7 +172905,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172769,7 +172930,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172919,7 +173084,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172940,7 +173109,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172961,7 +173134,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173126,7 +173303,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173147,7 +173328,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173168,7 +173353,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173189,7 +173378,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173210,7 +173403,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173231,7 +173428,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173396,7 +173597,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173417,7 +173622,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173438,7 +173647,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173459,7 +173672,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173480,7 +173697,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173501,7 +173722,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173666,7 +173891,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173687,7 +173916,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173708,7 +173941,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173729,7 +173966,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173750,7 +173991,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173771,7 +174016,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173936,7 +174185,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173957,7 +174210,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173978,7 +174235,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173999,7 +174260,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174020,7 +174285,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174041,7 +174310,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174206,7 +174479,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174227,7 +174504,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174248,7 +174529,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174269,7 +174554,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174290,7 +174579,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174311,7 +174604,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174476,7 +174773,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174497,7 +174798,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174518,7 +174823,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174539,7 +174848,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174560,7 +174873,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174581,7 +174898,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174746,7 +175067,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174767,7 +175092,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174788,7 +175117,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174809,7 +175142,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174830,7 +175167,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174851,7 +175192,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175016,7 +175361,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175037,7 +175386,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175058,7 +175411,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175079,7 +175436,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175100,7 +175461,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175121,7 +175486,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175250,7 +175619,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175271,7 +175644,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175292,7 +175669,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175313,7 +175694,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175442,7 +175827,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175463,7 +175852,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175484,7 +175877,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175505,7 +175902,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175624,7 +176025,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175645,7 +176050,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175782,7 +176191,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175803,7 +176216,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175824,7 +176241,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175845,7 +176266,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175995,7 +176420,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176016,7 +176445,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176037,7 +176470,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176058,7 +176495,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176226,7 +176667,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176247,7 +176692,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176268,7 +176717,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176289,7 +176742,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176455,7 +176912,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176476,7 +176937,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176497,7 +176962,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176518,7 +176987,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176539,7 +177012,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176560,7 +177037,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176697,7 +177178,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176718,7 +177203,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176896,7 +177385,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176917,7 +177410,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176938,7 +177435,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -177279,7 +177780,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -177300,7 +177805,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -177321,7 +177830,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -177606,7 +178119,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -177627,7 +178144,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -177648,7 +178169,11 @@
             "I64",
             "U8",
             "I8",
-            "U32"
+            "U32",
+            "F16",
+            "I16",
+            "U16",
+            "U64"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -246990,9 +247515,131 @@
         "doc": "statsmodels' Logit result names, readable as attributes and as keys.",
         "methods": {
           "cov_params": "_cov_params",
-          "conf_int": "_conf_int"
+          "conf_int": {
+            "field": "_conf_int",
+            "function": "logistic_conf_int",
+            "arrays": [
+              "params",
+              "bse"
+            ],
+            "param": "alpha",
+            "kept": "_alpha",
+            "field_of_call": "conf_int"
+          }
         }
       }
+    },
+    {
+      "name": "logistic_conf_int",
+      "module": "",
+      "path": "logistic_conf_int",
+      "doc": "The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "params",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "bse",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "alpha",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "device",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "alpha",
+          "value": "int|float",
+          "default": 0.05,
+          "keyword_only": false,
+          "stage": "fit_data",
+          "doc": "The intervals' level is 1 - alpha, in (0, 1)."
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the computation runs: None uses this library's column.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
+        }
+      ],
+      "arrays": [
+        {
+          "name": "params",
+          "role": "data",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[k]",
+          "rank": 1,
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "bse",
+          "role": "data",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[kb]",
+          "rank": 1,
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conf_int",
+          "kind": "data",
+          "dtype": "F32",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null
     },
     {
       "name": "lfilter",

@@ -470,7 +470,7 @@ def var_ (m : StandardScaler) : IO Value := Runtime.attr m.model "var_" 0
 /-- Per-feature scale; None when `with_std=False`. (Python's `scale_`, shape [d].) -/
 def scale_ (m : StandardScaler) : IO Value := Runtime.attr m.model "scale_" 0
 
-/-- Rows seen; served as an int for an unweighted fit without NaN. (Python's `n_samples_seen_`, shape scalar.) -/
+/-- Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN. (Python's `n_samples_seen_`, shape scalar.) -/
 def nSamplesSeen_ (m : StandardScaler) : IO Value := Runtime.attr m.model "n_samples_seen_" 0
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/

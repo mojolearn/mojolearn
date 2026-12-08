@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 634069896923650916;
+pub const SCHEMA_HASH: i64 = 989525762083903935;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -6136,6 +6136,11 @@ impl CNNClassifier {
     pub fn fit_loop_(&self) -> Result<(i64, f64)> {
         let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
         Ok((t[0] as i64, t[1]))
+    }
+
+    /// The shape of every trained array of weights(), in the same order (`[r]`, I64).
+    pub fn weight_shapes_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"weight_shapes_")
     }
 
     /// Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values (`[w]`, F32).
@@ -75531,9 +75536,9 @@ impl StandardScaler {
         self.inner.attribute_matrix(c"scale_")
     }
 
-    /// Rows seen; served as an int for an unweighted fit without NaN (`scalar`, I64).
-    pub fn n_samples_seen_(&self) -> Result<i64> {
-        self.inner.attribute_i64(c"n_samples_seen_")
+    /// Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN (`scalar`, I64).
+    pub fn n_samples_seen_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"n_samples_seen_")
     }
 
     /// The numeric mode used by the fit (`scalar`, text).
@@ -83052,12 +83057,12 @@ impl WaveletPacket {
         WaveletPacketBuilder::default()
     }
 
-    /// `get_level` of the Python class: no input -> its named outputs ([`Outputs`]: `data`, `natural_index`). `level`, `order`, `decompose` by name in [`Options`].
+    /// `get_level` of the Python class: no input -> its named outputs ([`Outputs`]: `data`, `natural_index`, `path`). `level`, `order`, `decompose` by name in [`Options`].
     pub fn get_level(&self) -> Result<Outputs> {
         self.inner.call_result(M_WAVELETPACKET__GET_LEVEL.get()?, View::none(), None, None)
     }
 
-    /// `get_level` of the Python class: no input -> its named outputs ([`Outputs`]: `data`, `natural_index`). `level`, `order`, `decompose` by name in [`Options`].
+    /// `get_level` of the Python class: no input -> its named outputs ([`Outputs`]: `data`, `natural_index`, `path`). `level`, `order`, `decompose` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `level` by name, `order` by name, `decompose` by name.
     ///
@@ -83069,7 +83074,7 @@ impl WaveletPacket {
         self.inner.call_result(M_WAVELETPACKET__GET_LEVEL.get()?, View::none(), None, Some(options))
     }
 
-    /// `__getitem__` of the Python class: no input -> its named outputs ([`Outputs`]: `data`).
+    /// `__getitem__` of the Python class: no input -> its named outputs ([`Outputs`]: `data`, `path`).
     pub fn get(&self, ind: i64) -> Result<Outputs> {
         let options = Options::new().keyword("ind", ind);
         self.inner.call_result(M_WAVELETPACKET____GETITEM__.get()?, View::none(), None, Some(&options))
@@ -94666,18 +94671,18 @@ impl BayesianGaussianMixture {
     }
 
     /// The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution' (`[2,k]`, F32).
-    pub fn weight_concentration_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"weight_concentration_")
+    pub fn weight_concentration_(&self) -> Result<NdArray> {
+        self.inner.attr_array(c"weight_concentration_")
     }
 
     /// Wishart degrees of freedom of each component (one value for 'tied') (`[k]`, F32).
-    pub fn degrees_of_freedom_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"degrees_of_freedom_")
+    pub fn degrees_of_freedom_(&self) -> Result<NdArray> {
+        self.inner.attr_array(c"degrees_of_freedom_")
     }
 
     /// Prior on the covariances, in the shape of `covariance_type` (`[d,d]`, F32).
-    pub fn covariance_prior_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"covariance_prior_")
+    pub fn covariance_prior_(&self) -> Result<NdArray> {
+        self.inner.attr_array(c"covariance_prior_")
     }
 
     /// Lower bound of the best fit's evidence (`scalar`, F64).

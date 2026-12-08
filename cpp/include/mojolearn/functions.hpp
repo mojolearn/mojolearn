@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(634069896923650916LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(989525762083903935LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -17218,6 +17218,37 @@ inline Outputs logistic_inference(const Input &X, const Input &y, const logistic
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
     return answer;
+}
+
+
+
+/// The parameters of logistic_conf_int (Python's names); a field left unset is not sent: the core's default applies.
+struct logistic_conf_int_params {
+    /// int or float, default 0.05: The intervals' level is 1 - alpha, in (0, 1).
+    std::optional<Value> alpha;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (alpha) pack_values.add("alpha", *alpha);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
+/// Python: logistic_conf_int(params, bse, alpha=0.05, *, device=None). Returns the array conf_int (F32 [...]).
+inline AnyArray logistic_conf_int(const Input &params_, const Input &bse, const logistic_conf_int_params &params = logistic_conf_int_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("logistic_conf_int");  // found once per process
+    static const char *const names[] = {"params", "bse"};
+    const Input arrays[] = {params_, bse};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
 }
 
 

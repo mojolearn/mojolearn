@@ -4132,6 +4132,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `loss_curve_` ([e]): The mean loss of every epoch.
 - `losses_` ([i]): The loss of every minibatch of the last fit.
 - `fit_loop_` ([2]): The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
+- `weight_shapes_` ([r]): The shape of every trained array of weights(), in the same order.
 - `weights` ([w]): Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
 - `n_features_in_` (scalar): Number of input features (C * H * W).
 """
@@ -4141,7 +4142,7 @@ _model_file(::Type{Estimator{:CNNClassifier}}) = false
 _answers(::Type{Estimator{:CNNClassifier}}) = Dict{String,Tuple}("loss_curve_" => (:container, "list", String["float"], false, nothing), "losses_" => (:container, "list", String["float"], false, nothing), "fit_loop_" => (:container, "tuple", String["int", "float"], false, nothing))
 _param_types(::Type{Estimator{:CNNClassifier}}) = _T_CNNClassifier
 _param_names(::Type{Estimator{:CNNClassifier}}) = ("input_shape", "conv_channels", "kernel_size", "pool_size", "learning_rate", "momentum", "weight_decay", "batch_size", "max_iter", "shuffle", "random_state", "numeric_mode", "optimizer", "dampening", "nesterov", "betas", "eps", "device")
-_attribute_names(::Type{Estimator{:CNNClassifier}}) = (Symbol("classes_"), Symbol("loss_curve_"), Symbol("losses_"), Symbol("fit_loop_"), Symbol("weights"), Symbol("n_features_in_"))
+_attribute_names(::Type{Estimator{:CNNClassifier}}) = (Symbol("classes_"), Symbol("loss_curve_"), Symbol("losses_"), Symbol("fit_loop_"), Symbol("weight_shapes_"), Symbol("weights"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CNNClassifier}}) = ("fit", "predict", "predict_proba")
 const _M_CNNClassifier_fit = _Method("CNNClassifier", "fit", :none, _NO_TYPES)
 fit!(model::CNNClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_CNNClassifier_fit, X, y, nothing, kwargs)
@@ -15436,7 +15437,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `mean_` ([d]): Per-feature mean; None when both `with_mean` and `with_std` are False.
 - `var_` ([d]): Per-feature variance; None when `with_std=False`.
 - `scale_` ([d]): Per-feature scale; None when `with_std=False`.
-- `n_samples_seen_` (scalar): Rows seen; served as an int for an unweighted fit without NaN.
+- `n_samples_seen_` (scalar): Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN.
 - `numeric_mode_` (scalar): The numeric mode used by the fit.
 """
 const StandardScaler = Estimator{:StandardScaler}
@@ -16588,7 +16589,7 @@ _param_names(::Type{Estimator{:WaveletPacket}}) = ("wavelet", "mode", "maxlevel"
 _attribute_names(::Type{Estimator{:WaveletPacket}}) = (Symbol("maxlevel"), Symbol("data"))
 _methods(::Type{Estimator{:WaveletPacket}}) = ("fit", "__getitem__")
 const _M_WaveletPacket_fit = _Method("WaveletPacket", "fit", :none, _NO_TYPES)
-const _M_WaveletPacket___getitem__ = _Method("WaveletPacket", "__getitem__", :none, _NO_TYPES; call = :result, outputs = String["data"])
+const _M_WaveletPacket___getitem__ = _Method("WaveletPacket", "__getitem__", :none, _NO_TYPES; call = :result, outputs = String["data", "path"])
 Base.getindex(model::WaveletPacket, i::Integer) = _protocol_getindex(model, _M_WaveletPacket___getitem__, i)
 Base.firstindex(model::WaveletPacket) = 1
 export WaveletPacket

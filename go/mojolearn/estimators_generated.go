@@ -522,7 +522,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 634069896923650916
+const schemaHash int64 = 989525762083903935
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -4267,6 +4267,11 @@ func (e *CNNClassifier) FitLoop() ([]any, error) {
 	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
+// WeightShapes returns the fitted attribute weight_shapes_: The shape of every trained array of weights(), in the same order.
+func (e *CNNClassifier) WeightShapes() ([]int64, error) {
+	return attributeVector[int64](e.base(), "weight_shapes_")
+}
+
 // Weights returns the fitted attribute weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
 func (e *CNNClassifier) Weights() ([]float32, error) {
 	return attributeVector[float32](e.base(), "weights")
@@ -4277,7 +4282,7 @@ func (e *CNNClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var cNNClassifierInfo = &estimatorInfo{name: "CNNClassifier", fit: cNNClassifierFitMethod, methods: []*methodInfo{cNNClassifierFitMethod, cNNClassifierPredictMethod, cNNClassifierPredictProbaMethod}, attributes: []string{"classes_", "loss_curve_", "losses_", "fit_loop_", "weights", "n_features_in_"}}
+var cNNClassifierInfo = &estimatorInfo{name: "CNNClassifier", fit: cNNClassifierFitMethod, methods: []*methodInfo{cNNClassifierFitMethod, cNNClassifierPredictMethod, cNNClassifierPredictProbaMethod}, attributes: []string{"classes_", "loss_curve_", "losses_", "fit_loop_", "weight_shapes_", "weights", "n_features_in_"}}
 
 // SplitConformalRegressor is Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
 //
@@ -63750,9 +63755,9 @@ func (e *StandardScaler) Scale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "scale_")
 }
 
-// NSamplesSeen returns the fitted attribute n_samples_seen_: Rows seen; served as an int for an unweighted fit without NaN.
-func (e *StandardScaler) NSamplesSeen() (int64, error) {
-	return attributeScalar[int64](e.base(), "n_samples_seen_")
+// NSamplesSeen returns the fitted attribute n_samples_seen_: Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN. Its dtype is the fit's own (float64, int64 or text).
+func (e *StandardScaler) NSamplesSeen() (Array, error) {
+	return e.base().Attribute("n_samples_seen_")
 }
 
 var standardScalerInfo = &estimatorInfo{name: "StandardScaler", fit: standardScalerFitMethod, methods: []*methodInfo{standardScalerFitMethod, standardScalerTransformMethod, standardScalerFitTransformMethod, standardScalerInverseTransformMethod, standardScalerPartialFitMethod, standardScalerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "mean_", "var_", "scale_", "n_samples_seen_", "numeric_mode_"}}
@@ -69664,7 +69669,7 @@ func WaveletPacketDeviceNone() Option {
 
 var waveletPacketGetLevelMethod = &methodInfo{name: "get_level", op: opPredict, fitOutput: 0, query: 80, takesY: false, noX: true, result: true}
 
-// GetLevel returns the Python method get_level: its outputs by name (data, natural_index), each read once from the core's RESULT. Its keyword options: WaveletPacketGetLevelLevel, WaveletPacketGetLevelOrder, WaveletPacketGetLevelDecompose.
+// GetLevel returns the Python method get_level: its outputs by name (data, natural_index, path), each read once from the core's RESULT. Its keyword options: WaveletPacketGetLevelLevel, WaveletPacketGetLevelOrder, WaveletPacketGetLevelDecompose.
 func (e *WaveletPacket) GetLevel(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(waveletPacketGetLevelMethod, nil, nil, opts)
 }
@@ -77825,29 +77830,29 @@ func (e *BayesianGaussianMixture) DegreesOfFreedomPrior() (float64, error) {
 	return attributeScalar[float64](e.base(), "degrees_of_freedom_prior_")
 }
 
-// Covariances returns the fitted attribute covariances_: Covariance of each component, in the shape of `covariance_type`.
+// Covariances returns the fitted attribute covariances_: Covariance of each component, in the shape of `covariance_type`. Its rank is the fitted model's own ([k,d,d] or [d,d] or [k,d] or [k]).
 func (e *BayesianGaussianMixture) Covariances() (*Tensor[float32], error) {
 	return attributeTensor[float32](e.base(), "covariances_")
 }
 
-// PrecisionsCholesky returns the fitted attribute precisions_cholesky_: Cholesky factors of the precisions, in the shape of `covariance_type`.
+// PrecisionsCholesky returns the fitted attribute precisions_cholesky_: Cholesky factors of the precisions, in the shape of `covariance_type`. Its rank is the fitted model's own ([k,d,d] or [d,d] or [k,d] or [k]).
 func (e *BayesianGaussianMixture) PrecisionsCholesky() (*Tensor[float32], error) {
 	return attributeTensor[float32](e.base(), "precisions_cholesky_")
 }
 
-// WeightConcentration returns the fitted attribute weight_concentration_: The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'.
-func (e *BayesianGaussianMixture) WeightConcentration() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "weight_concentration_")
+// WeightConcentration returns the fitted attribute weight_concentration_: The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'. Its rank is the fitted model's own ([k] or [2,k]).
+func (e *BayesianGaussianMixture) WeightConcentration() (*Tensor[float32], error) {
+	return attributeTensor[float32](e.base(), "weight_concentration_")
 }
 
-// DegreesOfFreedom returns the fitted attribute degrees_of_freedom_: Wishart degrees of freedom of each component (one value for 'tied').
-func (e *BayesianGaussianMixture) DegreesOfFreedom() ([]float32, error) {
-	return attributeVector[float32](e.base(), "degrees_of_freedom_")
+// DegreesOfFreedom returns the fitted attribute degrees_of_freedom_: Wishart degrees of freedom of each component (one value for 'tied'). Its rank is the fitted model's own ([k] or scalar or [k] or [k]).
+func (e *BayesianGaussianMixture) DegreesOfFreedom() (*Tensor[float32], error) {
+	return attributeTensor[float32](e.base(), "degrees_of_freedom_")
 }
 
-// CovariancePrior returns the fitted attribute covariance_prior_: Prior on the covariances, in the shape of `covariance_type`.
-func (e *BayesianGaussianMixture) CovariancePrior() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "covariance_prior_")
+// CovariancePrior returns the fitted attribute covariance_prior_: Prior on the covariances, in the shape of `covariance_type`. Its rank is the fitted model's own ([d,d] or [d,d] or [d] or scalar).
+func (e *BayesianGaussianMixture) CovariancePrior() (*Tensor[float32], error) {
+	return attributeTensor[float32](e.base(), "covariance_prior_")
 }
 
 // LowerBound returns the fitted attribute lower_bound_: Lower bound of the best fit's evidence.

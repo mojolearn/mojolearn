@@ -43,14 +43,15 @@ from core.member_schema_types import (
 from core.function_call import (
     FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec,
     FUNCTION_DTYPE_BF16, FUNCTION_DTYPE_C128, FUNCTION_DTYPE_C64, FUNCTION_DTYPE_F16,
-    FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64, FUNCTION_DTYPE_I32, FUNCTION_DTYPE_I64,
-    FUNCTION_DTYPE_I8, FUNCTION_DTYPE_LABELS, FUNCTION_DTYPE_TEXT, FUNCTION_DTYPE_U32,
-    FUNCTION_DTYPE_U8, FUNCTION_RANK_1_OR_2, FUNCTION_RANK_2_OR_3, FUNCTION_RANK_ANY,
+    FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64, FUNCTION_DTYPE_I16, FUNCTION_DTYPE_I32,
+    FUNCTION_DTYPE_I64, FUNCTION_DTYPE_I8, FUNCTION_DTYPE_LABELS, FUNCTION_DTYPE_TEXT,
+    FUNCTION_DTYPE_U16, FUNCTION_DTYPE_U32, FUNCTION_DTYPE_U64, FUNCTION_DTYPE_U8,
+    FUNCTION_RANK_1_OR_2, FUNCTION_RANK_2_OR_3, FUNCTION_RANK_ANY,
 )
 
-comptime FUNCTION_SCHEMA_COUNT = 541
+comptime FUNCTION_SCHEMA_COUNT = 542
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 634069896923650916
+comptime FUNCTION_SCHEMA_HASH = 989525762083903935
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -518,81 +519,82 @@ comptime FUNCTION_INDEX_CHARACTERISTIC_STABILITY_INDEX = 462
 comptime FUNCTION_INDEX_KS_2SAMP = 463
 comptime FUNCTION_INDEX_SCORECARD_KS = 464
 comptime FUNCTION_INDEX_LOGISTIC_INFERENCE = 465
-comptime FUNCTION_INDEX_SIGNAL_LFILTER = 466
-comptime FUNCTION_INDEX_SIGNAL_SOSFILT = 467
-comptime FUNCTION_INDEX_SIGNAL_FILTFILT = 468
-comptime FUNCTION_INDEX_SIGNAL_SOSFILTFILT = 469
-comptime FUNCTION_INDEX_SIGNAL_UPFIRDN = 470
-comptime FUNCTION_INDEX_SIGNAL_RESAMPLE_POLY = 471
-comptime FUNCTION_INDEX_SIGNAL_GET_WINDOW = 472
-comptime FUNCTION_INDEX_SIGNAL_FIRWIN = 473
-comptime FUNCTION_INDEX_SIGNAL_BUTTER = 474
-comptime FUNCTION_INDEX_SIGNAL_CHEBY1 = 475
-comptime FUNCTION_INDEX_SIGNAL_CHEBY2 = 476
-comptime FUNCTION_INDEX_SIGNAL_LFILTER_ZI = 477
-comptime FUNCTION_INDEX_SIGNAL_SOSFILT_ZI = 478
-comptime FUNCTION_INDEX_SIGNAL_WELCH = 479
-comptime FUNCTION_INDEX_SIGNAL_PERIODOGRAM = 480
-comptime FUNCTION_INDEX_SIGNAL_STFT = 481
-comptime FUNCTION_INDEX_SIGNAL_ISTFT = 482
-comptime FUNCTION_INDEX_SIGNAL_SPECTROGRAM = 483
-comptime FUNCTION_INDEX_SIGNAL_CSD = 484
-comptime FUNCTION_INDEX_SIGNAL_DWT = 485
-comptime FUNCTION_INDEX_SIGNAL_IDWT = 486
-comptime FUNCTION_INDEX_SIGNAL_WAVEDEC = 487
-comptime FUNCTION_INDEX_SIGNAL_WAVEREC = 488
-comptime FUNCTION_INDEX_SIGNAL_CWT = 489
-comptime FUNCTION_INDEX_SIGNAL_CUSUM = 490
-comptime FUNCTION_INDEX_SIGNAL_ONLINE_CHANGEPOINT_DETECTION = 491
-comptime FUNCTION_INDEX_SIGNAL_CSD_ARRAY_MULTITAPER = 492
-comptime FUNCTION_INDEX_SIGNAL_COHERENCE_MULTITAPER = 493
-comptime FUNCTION_INDEX_SIGNAL_TFR_ARRAY_MULTITAPER = 494
-comptime FUNCTION_INDEX_SIGNAL_MULTITAPER_JACKKNIFE = 495
-comptime FUNCTION_INDEX_SIGNAL_COVARIANCES = 496
-comptime FUNCTION_INDEX_SIGNAL_DPSS = 497
-comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE = 498
-comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE_MODEL = 499
-comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY = 500
-comptime FUNCTION_INDEX_SIGNAL_PSD_ARRAY_MULTITAPER = 501
-comptime FUNCTION_INDEX_SIGNAL_MULTITAPER_FTEST = 502
-comptime FUNCTION_INDEX_MANNWHITNEYU = 503
-comptime FUNCTION_INDEX_RANKSUMS = 504
-comptime FUNCTION_INDEX_WILCOXON = 505
-comptime FUNCTION_INDEX_TTEST_IND = 506
-comptime FUNCTION_INDEX_TTEST_REL = 507
-comptime FUNCTION_INDEX_TTEST_1SAMP = 508
-comptime FUNCTION_INDEX_FALSE_DISCOVERY_CONTROL = 509
-comptime FUNCTION_INDEX_MULTIPLETESTS = 510
-comptime FUNCTION_INDEX_TTEST_CONFIDENCE_INTERVAL = 511
-comptime FUNCTION_INDEX_LOGRANK_TEST = 512
-comptime FUNCTION_INDEX_MULTIVARIATE_LOGRANK_TEST = 513
-comptime FUNCTION_INDEX_CONCORDANCE_INDEX = 514
-comptime FUNCTION_INDEX_CONCORDANCE_INDEX_CENSORED = 515
-comptime FUNCTION_INDEX_CONCORDANCE_INDEX_IPCW = 516
-comptime FUNCTION_INDEX_CUMULATIVE_DYNAMIC_AUC = 517
-comptime FUNCTION_INDEX_BRIER_SCORE = 518
-comptime FUNCTION_INDEX_INTEGRATED_BRIER_SCORE = 519
-comptime FUNCTION_INDEX_KPSS_TEST = 520
-comptime FUNCTION_INDEX_SELECT_D = 521
-comptime FUNCTION_INDEX_VERIFY_LANES = 522
-comptime FUNCTION_INDEX_VERIFY_TAMPER_TEST = 523
-comptime FUNCTION_INDEX_VERIFY_CROSS_CHECK = 524
-comptime FUNCTION_INDEX_VERIFY_COMPARE = 525
-comptime FUNCTION_INDEX_VERIFY_COMMITMENT = 526
-comptime FUNCTION_INDEX_VERIFY_CHALLENGE = 527
-comptime FUNCTION_INDEX_VERIFY_REPORT = 528
-comptime FUNCTION_INDEX_VERIFY_ENV = 529
-comptime FUNCTION_INDEX_VERIFY_CHECK_FIXTURE = 530
-comptime FUNCTION_INDEX_VERIFY_INSTALL_REFERENCE = 531
-comptime FUNCTION_INDEX_VERIFY_IDENTITY = 532
-comptime FUNCTION_INDEX_VERIFY_GENERATION = 533
-comptime FUNCTION_INDEX_VERIFY_CAUSAL_LM = 534
-comptime FUNCTION_INDEX_VERIFY_GRAPH = 535
-comptime FUNCTION_INDEX_VERIFY_DISTRIBUTED_PROGRAM = 536
-comptime FUNCTION_INDEX_VERIFY_PARTITIONED_PROGRAM = 537
-comptime FUNCTION_INDEX_CONFORMANCE_EXPORT = 538
-comptime FUNCTION_INDEX_CONFORMANCE_VALIDATE = 539
-comptime FUNCTION_INDEX_CONFORMANCE_DIFF = 540
+comptime FUNCTION_INDEX_LOGISTIC_CONF_INT = 466
+comptime FUNCTION_INDEX_SIGNAL_LFILTER = 467
+comptime FUNCTION_INDEX_SIGNAL_SOSFILT = 468
+comptime FUNCTION_INDEX_SIGNAL_FILTFILT = 469
+comptime FUNCTION_INDEX_SIGNAL_SOSFILTFILT = 470
+comptime FUNCTION_INDEX_SIGNAL_UPFIRDN = 471
+comptime FUNCTION_INDEX_SIGNAL_RESAMPLE_POLY = 472
+comptime FUNCTION_INDEX_SIGNAL_GET_WINDOW = 473
+comptime FUNCTION_INDEX_SIGNAL_FIRWIN = 474
+comptime FUNCTION_INDEX_SIGNAL_BUTTER = 475
+comptime FUNCTION_INDEX_SIGNAL_CHEBY1 = 476
+comptime FUNCTION_INDEX_SIGNAL_CHEBY2 = 477
+comptime FUNCTION_INDEX_SIGNAL_LFILTER_ZI = 478
+comptime FUNCTION_INDEX_SIGNAL_SOSFILT_ZI = 479
+comptime FUNCTION_INDEX_SIGNAL_WELCH = 480
+comptime FUNCTION_INDEX_SIGNAL_PERIODOGRAM = 481
+comptime FUNCTION_INDEX_SIGNAL_STFT = 482
+comptime FUNCTION_INDEX_SIGNAL_ISTFT = 483
+comptime FUNCTION_INDEX_SIGNAL_SPECTROGRAM = 484
+comptime FUNCTION_INDEX_SIGNAL_CSD = 485
+comptime FUNCTION_INDEX_SIGNAL_DWT = 486
+comptime FUNCTION_INDEX_SIGNAL_IDWT = 487
+comptime FUNCTION_INDEX_SIGNAL_WAVEDEC = 488
+comptime FUNCTION_INDEX_SIGNAL_WAVEREC = 489
+comptime FUNCTION_INDEX_SIGNAL_CWT = 490
+comptime FUNCTION_INDEX_SIGNAL_CUSUM = 491
+comptime FUNCTION_INDEX_SIGNAL_ONLINE_CHANGEPOINT_DETECTION = 492
+comptime FUNCTION_INDEX_SIGNAL_CSD_ARRAY_MULTITAPER = 493
+comptime FUNCTION_INDEX_SIGNAL_COHERENCE_MULTITAPER = 494
+comptime FUNCTION_INDEX_SIGNAL_TFR_ARRAY_MULTITAPER = 495
+comptime FUNCTION_INDEX_SIGNAL_MULTITAPER_JACKKNIFE = 496
+comptime FUNCTION_INDEX_SIGNAL_COVARIANCES = 497
+comptime FUNCTION_INDEX_SIGNAL_DPSS = 498
+comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE = 499
+comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE_MODEL = 500
+comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY = 501
+comptime FUNCTION_INDEX_SIGNAL_PSD_ARRAY_MULTITAPER = 502
+comptime FUNCTION_INDEX_SIGNAL_MULTITAPER_FTEST = 503
+comptime FUNCTION_INDEX_MANNWHITNEYU = 504
+comptime FUNCTION_INDEX_RANKSUMS = 505
+comptime FUNCTION_INDEX_WILCOXON = 506
+comptime FUNCTION_INDEX_TTEST_IND = 507
+comptime FUNCTION_INDEX_TTEST_REL = 508
+comptime FUNCTION_INDEX_TTEST_1SAMP = 509
+comptime FUNCTION_INDEX_FALSE_DISCOVERY_CONTROL = 510
+comptime FUNCTION_INDEX_MULTIPLETESTS = 511
+comptime FUNCTION_INDEX_TTEST_CONFIDENCE_INTERVAL = 512
+comptime FUNCTION_INDEX_LOGRANK_TEST = 513
+comptime FUNCTION_INDEX_MULTIVARIATE_LOGRANK_TEST = 514
+comptime FUNCTION_INDEX_CONCORDANCE_INDEX = 515
+comptime FUNCTION_INDEX_CONCORDANCE_INDEX_CENSORED = 516
+comptime FUNCTION_INDEX_CONCORDANCE_INDEX_IPCW = 517
+comptime FUNCTION_INDEX_CUMULATIVE_DYNAMIC_AUC = 518
+comptime FUNCTION_INDEX_BRIER_SCORE = 519
+comptime FUNCTION_INDEX_INTEGRATED_BRIER_SCORE = 520
+comptime FUNCTION_INDEX_KPSS_TEST = 521
+comptime FUNCTION_INDEX_SELECT_D = 522
+comptime FUNCTION_INDEX_VERIFY_LANES = 523
+comptime FUNCTION_INDEX_VERIFY_TAMPER_TEST = 524
+comptime FUNCTION_INDEX_VERIFY_CROSS_CHECK = 525
+comptime FUNCTION_INDEX_VERIFY_COMPARE = 526
+comptime FUNCTION_INDEX_VERIFY_COMMITMENT = 527
+comptime FUNCTION_INDEX_VERIFY_CHALLENGE = 528
+comptime FUNCTION_INDEX_VERIFY_REPORT = 529
+comptime FUNCTION_INDEX_VERIFY_ENV = 530
+comptime FUNCTION_INDEX_VERIFY_CHECK_FIXTURE = 531
+comptime FUNCTION_INDEX_VERIFY_INSTALL_REFERENCE = 532
+comptime FUNCTION_INDEX_VERIFY_IDENTITY = 533
+comptime FUNCTION_INDEX_VERIFY_GENERATION = 534
+comptime FUNCTION_INDEX_VERIFY_CAUSAL_LM = 535
+comptime FUNCTION_INDEX_VERIFY_GRAPH = 536
+comptime FUNCTION_INDEX_VERIFY_DISTRIBUTED_PROGRAM = 537
+comptime FUNCTION_INDEX_VERIFY_PARTITIONED_PROGRAM = 538
+comptime FUNCTION_INDEX_CONFORMANCE_EXPORT = 539
+comptime FUNCTION_INDEX_CONFORMANCE_VALIDATE = 540
+comptime FUNCTION_INDEX_CONFORMANCE_DIFF = 541
 # Every refusal text, once.
 comptime SCHEMA_TEXT_FNREFINE_K_KIND1: StaticString = "TypeError: mojolearn refine: k must be an int, got {type}"
 comptime SCHEMA_TEXT_FNREFINE_K_KIND2: StaticString = "TypeError: mojolearn refine: k must be an int, got {type}"
@@ -13011,6 +13013,23 @@ comptime SCHEMA_TEXT_FNLOGISTICINFERENCE_DEVICE_ENUM: StaticString = "ValueError
 comptime SCHEMA_TEXT_FN_LOGISTIC_INFERENCE_X_FINITE_TEXT: StaticString = "ValueError: logistic_inference: X must be finite"
 comptime SCHEMA_TEXT_FN_LOGISTIC_INFERENCE_X_SHAPE_TEXT: StaticString = "ValueError: logistic_inference: X must be 1-D or 2-D"
 comptime SCHEMA_TEXT_FN_LOGISTIC_INFERENCE_Y_SHAPE_TEXT: StaticString = "ValueError: logistic_inference: y must be one-dimensional"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND2: StaticString = "TypeError: conf_int: alpha must be a real number, got {repr}"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND3: StaticString = "TypeError: conf_int: alpha must be a real number, got {repr}"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND4: StaticString = "TypeError: conf_int: alpha must be a real number, got {repr}"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND5: StaticString = "TypeError: conf_int: alpha must be a real number, got {repr}"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND6: StaticString = "TypeError: {estimator}: alpha takes int or float, not an array"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND7: StaticString = "TypeError: {estimator}: alpha takes int or float, not a dict"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_LOW: StaticString = "ValueError: conf_int: alpha must be in (0, 1)"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_HIGH: StaticString = "ValueError: conf_int: alpha must be in (0, 1)"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_LOGISTIC_CONF_INT_PARAMS_SHAPE_TEXT: StaticString = "ValueError: conf_int: params must be one-dimensional"
+comptime SCHEMA_TEXT_FN_LOGISTIC_CONF_INT_BSE_SHAPE_TEXT: StaticString = "ValueError: conf_int: bse must be one-dimensional"
 comptime SCHEMA_TEXT_FNSIGNALLFILTER_AXIS_KIND1: StaticString = "TypeError: mojolearn.signal.lfilter: axis must be an integer, got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALLFILTER_AXIS_KIND2: StaticString = "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool"
 comptime SCHEMA_TEXT_FNSIGNALLFILTER_AXIS_KIND3: StaticString = "TypeError: mojolearn.signal.lfilter: axis must be an integer, got {repr}"
@@ -16214,154 +16233,156 @@ def function_schema_path(index: Int) -> String:
     if index == 465:
         return String("logistic_inference")
     if index == 466:
-        return String("signal.lfilter")
+        return String("logistic_conf_int")
     if index == 467:
-        return String("signal.sosfilt")
+        return String("signal.lfilter")
     if index == 468:
-        return String("signal.filtfilt")
+        return String("signal.sosfilt")
     if index == 469:
-        return String("signal.sosfiltfilt")
+        return String("signal.filtfilt")
     if index == 470:
-        return String("signal.upfirdn")
+        return String("signal.sosfiltfilt")
     if index == 471:
-        return String("signal.resample_poly")
+        return String("signal.upfirdn")
     if index == 472:
-        return String("signal.get_window")
+        return String("signal.resample_poly")
     if index == 473:
-        return String("signal.firwin")
+        return String("signal.get_window")
     if index == 474:
-        return String("signal.butter")
+        return String("signal.firwin")
     if index == 475:
-        return String("signal.cheby1")
+        return String("signal.butter")
     if index == 476:
-        return String("signal.cheby2")
+        return String("signal.cheby1")
     if index == 477:
-        return String("signal.lfilter_zi")
+        return String("signal.cheby2")
     if index == 478:
-        return String("signal.sosfilt_zi")
+        return String("signal.lfilter_zi")
     if index == 479:
-        return String("signal.welch")
+        return String("signal.sosfilt_zi")
     if index == 480:
-        return String("signal.periodogram")
+        return String("signal.welch")
     if index == 481:
-        return String("signal.stft")
+        return String("signal.periodogram")
     if index == 482:
-        return String("signal.istft")
+        return String("signal.stft")
     if index == 483:
-        return String("signal.spectrogram")
+        return String("signal.istft")
     if index == 484:
-        return String("signal.csd")
+        return String("signal.spectrogram")
     if index == 485:
-        return String("signal.dwt")
+        return String("signal.csd")
     if index == 486:
-        return String("signal.idwt")
+        return String("signal.dwt")
     if index == 487:
-        return String("signal.wavedec")
+        return String("signal.idwt")
     if index == 488:
-        return String("signal.waverec")
+        return String("signal.wavedec")
     if index == 489:
-        return String("signal.cwt")
+        return String("signal.waverec")
     if index == 490:
-        return String("signal.cusum")
+        return String("signal.cwt")
     if index == 491:
-        return String("signal.online_changepoint_detection")
+        return String("signal.cusum")
     if index == 492:
-        return String("signal.csd_array_multitaper")
+        return String("signal.online_changepoint_detection")
     if index == 493:
-        return String("signal.coherence_multitaper")
+        return String("signal.csd_array_multitaper")
     if index == 494:
-        return String("signal.tfr_array_multitaper")
+        return String("signal.coherence_multitaper")
     if index == 495:
-        return String("signal.multitaper_jackknife")
+        return String("signal.tfr_array_multitaper")
     if index == 496:
-        return String("signal.covariances")
+        return String("signal.multitaper_jackknife")
     if index == 497:
-        return String("signal.dpss")
+        return String("signal.covariances")
     if index == 498:
-        return String("signal.lombscargle")
+        return String("signal.dpss")
     if index == 499:
-        return String("signal.lombscargle_model")
+        return String("signal.lombscargle")
     if index == 500:
-        return String("signal.lombscargle_false_alarm_probability")
+        return String("signal.lombscargle_model")
     if index == 501:
-        return String("signal.psd_array_multitaper")
+        return String("signal.lombscargle_false_alarm_probability")
     if index == 502:
-        return String("signal.multitaper_ftest")
+        return String("signal.psd_array_multitaper")
     if index == 503:
-        return String("mannwhitneyu")
+        return String("signal.multitaper_ftest")
     if index == 504:
-        return String("ranksums")
+        return String("mannwhitneyu")
     if index == 505:
-        return String("wilcoxon")
+        return String("ranksums")
     if index == 506:
-        return String("ttest_ind")
+        return String("wilcoxon")
     if index == 507:
-        return String("ttest_rel")
+        return String("ttest_ind")
     if index == 508:
-        return String("ttest_1samp")
+        return String("ttest_rel")
     if index == 509:
-        return String("false_discovery_control")
+        return String("ttest_1samp")
     if index == 510:
-        return String("multipletests")
+        return String("false_discovery_control")
     if index == 511:
-        return String("ttest_confidence_interval")
+        return String("multipletests")
     if index == 512:
-        return String("logrank_test")
+        return String("ttest_confidence_interval")
     if index == 513:
-        return String("multivariate_logrank_test")
+        return String("logrank_test")
     if index == 514:
-        return String("concordance_index")
+        return String("multivariate_logrank_test")
     if index == 515:
-        return String("concordance_index_censored")
+        return String("concordance_index")
     if index == 516:
-        return String("concordance_index_ipcw")
+        return String("concordance_index_censored")
     if index == 517:
-        return String("cumulative_dynamic_auc")
+        return String("concordance_index_ipcw")
     if index == 518:
-        return String("brier_score")
+        return String("cumulative_dynamic_auc")
     if index == 519:
-        return String("integrated_brier_score")
+        return String("brier_score")
     if index == 520:
-        return String("kpss_test")
+        return String("integrated_brier_score")
     if index == 521:
-        return String("select_d")
+        return String("kpss_test")
     if index == 522:
-        return String("verify_lanes")
+        return String("select_d")
     if index == 523:
-        return String("verify_tamper_test")
+        return String("verify_lanes")
     if index == 524:
-        return String("verify_cross_check")
+        return String("verify_tamper_test")
     if index == 525:
-        return String("verify_compare")
+        return String("verify_cross_check")
     if index == 526:
-        return String("verify_commitment")
+        return String("verify_compare")
     if index == 527:
-        return String("verify_challenge")
+        return String("verify_commitment")
     if index == 528:
-        return String("verify_report")
+        return String("verify_challenge")
     if index == 529:
-        return String("verify_env")
+        return String("verify_report")
     if index == 530:
-        return String("verify_check_fixture")
+        return String("verify_env")
     if index == 531:
-        return String("verify_install_reference")
+        return String("verify_check_fixture")
     if index == 532:
-        return String("verify_identity")
+        return String("verify_install_reference")
     if index == 533:
-        return String("verify_generation")
+        return String("verify_identity")
     if index == 534:
-        return String("verify_causal_lm")
+        return String("verify_generation")
     if index == 535:
-        return String("verify_graph")
+        return String("verify_causal_lm")
     if index == 536:
-        return String("verify_distributed_program")
+        return String("verify_graph")
     if index == 537:
-        return String("verify_partitioned_program")
+        return String("verify_distributed_program")
     if index == 538:
-        return String("conformance_export")
+        return String("verify_partitioned_program")
     if index == 539:
-        return String("conformance_validate")
+        return String("conformance_export")
     if index == 540:
+        return String("conformance_validate")
+    if index == 541:
         return String("conformance_diff")
     return String("")
 
@@ -17450,6 +17471,8 @@ def function_schema_params(index: Int) raises -> SchemaEstimator:
         return _params_539()
     if index == 540:
         return _params_540()
+    if index == 541:
+        return _params_541()
     raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
 
 
@@ -18537,6 +18560,8 @@ def function_schema_layout(index: Int) raises -> FunctionLayout:
         return _layout_539()
     if index == 540:
         return _layout_540()
+    if index == 541:
+        return _layout_541()
     raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
 
 
@@ -19082,14 +19107,14 @@ def _layout_3() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("p"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_MULTIPLY_P_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_MULTIPLY_Q_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -19171,14 +19196,14 @@ def _layout_4() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_ROTATE_Q_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("vectors"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_ROTATE_VECTORS_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -19247,21 +19272,21 @@ def _layout_5() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("q0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_Q0_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("q1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_Q1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_T_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19330,7 +19355,7 @@ def _layout_6() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_TO_MATRIX_Q_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19399,7 +19424,7 @@ def _layout_7() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("matrix"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_MATRIX_TO_QUATERNION_MATRIX_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19495,7 +19520,7 @@ def _layout_8() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_TO_EULER_Q_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19592,7 +19617,7 @@ def _layout_9() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("angles"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EULER_TO_QUATERNION_ANGLES_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19675,21 +19700,21 @@ def _layout_10() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_LAT_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_LON_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("alt"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_ALT_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19777,21 +19802,21 @@ def _layout_11() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19879,42 +19904,42 @@ def _layout_12() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20002,42 +20027,42 @@ def _layout_13() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20125,42 +20150,42 @@ def _layout_14() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LAT_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LON_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("h"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_H_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20248,42 +20273,42 @@ def _layout_15() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LAT_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LON_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("h"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_H_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20371,42 +20396,42 @@ def _layout_16() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("e1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_E1_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("n1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_N1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("u1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_U1_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20494,42 +20519,42 @@ def _layout_17() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_N_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_E_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("d"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_D_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20617,42 +20642,42 @@ def _layout_18() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_E_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_N_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("u"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_U_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20740,42 +20765,42 @@ def _layout_19() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_N_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_E_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("d"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_D_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20837,28 +20862,28 @@ def _layout_20() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("era"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_ERA_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -20920,28 +20945,28 @@ def _layout_21() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("era"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_ERA_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21003,14 +21028,14 @@ def _layout_22() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("jd_day"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EARTH_ROTATION_ANGLE_JD_DAY_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("jd_fraction"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EARTH_ROTATION_ANGLE_JD_FRACTION_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -21093,28 +21118,28 @@ def _layout_23() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LAT1_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LON1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("lat2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LAT2_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lon2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LON2_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21212,28 +21237,28 @@ def _layout_24() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LAT1_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LON1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("lat2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LAT2_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lon2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LON2_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21337,28 +21362,28 @@ def _layout_25() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_LAT1_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_LON1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("azimuth1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_AZIMUTH1_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("distance"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_DISTANCE_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21447,42 +21472,42 @@ def _layout_26() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_A_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("ecc"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_ECC_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("inc"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_INC_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("raan"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_RAAN_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("argp"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_ARGP_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("nu"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_NU_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -21568,14 +21593,14 @@ def _layout_27() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("r"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_STATE_TO_KEPLER_R_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_STATE_TO_KEPLER_V_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -21675,21 +21700,21 @@ def _layout_28() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_R0_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_V0_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_T_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -22005,21 +22030,21 @@ def _layout_29() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_R0_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_V0_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t_eval"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_T_EVAL_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -22282,21 +22307,21 @@ def _layout_30() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_R0_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_V0_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t_eval"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_T_EVAL_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U64
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -72075,6 +72100,80 @@ def _layout_465() -> FunctionLayout:
 
 
 def _params_466() -> SchemaEstimator:
+    """logistic_conf_int: its params (core/schema/functions/scorecard.json)."""
+    var e = SchemaEstimator("logistic_conf_int", -1, 0, 36)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    e.tree_params = False
+    # alpha
+    var p0 = SchemaParam("alpha", SCHEMA_NUMBER)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String(""))
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND2)
+    p0.kind_texts[3] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND3)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_KIND7)
+    p0.pack = SCHEMA_PACK_WORD
+    p0.index = 28
+    p0.nan_refused = True
+    p0.has_low = True
+    p0.low = 0.0
+    p0.low_inclusive = False
+    p0.low_text = String(SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_LOW)
+    p0.has_high = True
+    p0.high = 1.0
+    p0.high_inclusive = False
+    p0.high_text = String(SCHEMA_TEXT_FNLOGISTICCONFINT_ALPHA_HIGH)
+    p0.stage = SCHEMA_STAGE_FIT_DATA
+    p0.value_stage = SCHEMA_STAGE_FIT_DATA
+    e.params.append(p0^)
+    # device
+    var p1 = SchemaParam("device", SCHEMA_DEVICE)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.kind_texts[0] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND2)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_KIND7)
+    p1.enum_text = String(SCHEMA_TEXT_FNLOGISTICCONFINT_DEVICE_ENUM)
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p1^)
+    return e^
+
+
+def _layout_466() -> FunctionLayout:
+    """logistic_conf_int: its call layout (core/schema/functions/scorecard.json)."""
+    var lay = FunctionLayout(String("logistic_conf_int"), String("logistic_conf_int"), String("mojolearn.preprocessing.scorecard.functions.v1"), 10, 0, 28, 28, 8)
+    lay.dims.append(String("k"))
+    lay.dim_slots.append(0)
+    lay.dims.append(String("kb"))
+    lay.dim_slots.append(1)
+    var a0 = FunctionArraySpec(String("params"), FUNCTION_DTYPE_F32, 0, 1, 1)
+    a0.role = String("data")
+    a0.dim0 = 0
+    a0.shape_text = String(SCHEMA_TEXT_FN_LOGISTIC_CONF_INT_PARAMS_SHAPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    lay.arrays.append(a0^)
+    var a1 = FunctionArraySpec(String("bse"), FUNCTION_DTYPE_F32, 0, 1, 2)
+    a1.role = String("data")
+    a1.dim0 = 1
+    a1.shape_text = String(SCHEMA_TEXT_FN_LOGISTIC_CONF_INT_BSE_SHAPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    lay.arrays.append(a1^)
+    var o0 = FunctionOutputSpec(String("conf_int"), 2, 0, FUNCTION_RANK_ANY, -1)
+    o0.by_entry = True
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    lay.entry_result = True
+    return lay^
+
+
+def _params_467() -> SchemaEstimator:
     """signal.lfilter: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("lfilter", -1, 0, 94)
     e.function = String("")
@@ -72112,7 +72211,7 @@ def _params_466() -> SchemaEstimator:
     return e^
 
 
-def _layout_466() -> FunctionLayout:
+def _layout_467() -> FunctionLayout:
     """signal.lfilter: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("lfilter"), String("signal.lfilter"), String("mojolearn.signal.functions.v1"), 0, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -72148,7 +72247,7 @@ def _layout_466() -> FunctionLayout:
     return lay^
 
 
-def _params_467() -> SchemaEstimator:
+def _params_468() -> SchemaEstimator:
     """signal.sosfilt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("sosfilt", -1, 0, 94)
     e.function = String("")
@@ -72186,7 +72285,7 @@ def _params_467() -> SchemaEstimator:
     return e^
 
 
-def _layout_467() -> FunctionLayout:
+def _layout_468() -> FunctionLayout:
     """signal.sosfilt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("sosfilt"), String("signal.sosfilt"), String("mojolearn.signal.functions.v1"), 1, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("sos"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -72217,7 +72316,7 @@ def _layout_467() -> FunctionLayout:
     return lay^
 
 
-def _params_468() -> SchemaEstimator:
+def _params_469() -> SchemaEstimator:
     """signal.filtfilt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("filtfilt", -1, 0, 94)
     e.function = String("")
@@ -72331,7 +72430,7 @@ def _params_468() -> SchemaEstimator:
     return e^
 
 
-def _layout_468() -> FunctionLayout:
+def _layout_469() -> FunctionLayout:
     """signal.filtfilt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("filtfilt"), String("signal.filtfilt"), String("mojolearn.signal.functions.v1"), 2, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -72358,7 +72457,7 @@ def _layout_468() -> FunctionLayout:
     return lay^
 
 
-def _params_469() -> SchemaEstimator:
+def _params_470() -> SchemaEstimator:
     """signal.sosfiltfilt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("sosfiltfilt", -1, 0, 94)
     e.function = String("")
@@ -72442,7 +72541,7 @@ def _params_469() -> SchemaEstimator:
     return e^
 
 
-def _layout_469() -> FunctionLayout:
+def _layout_470() -> FunctionLayout:
     """signal.sosfiltfilt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("sosfiltfilt"), String("signal.sosfiltfilt"), String("mojolearn.signal.functions.v1"), 3, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("sos"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -72464,7 +72563,7 @@ def _layout_469() -> FunctionLayout:
     return lay^
 
 
-def _params_470() -> SchemaEstimator:
+def _params_471() -> SchemaEstimator:
     """signal.upfirdn: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("upfirdn", -1, 0, 94)
     e.function = String("")
@@ -72571,7 +72670,7 @@ def _params_470() -> SchemaEstimator:
     return e^
 
 
-def _layout_470() -> FunctionLayout:
+def _layout_471() -> FunctionLayout:
     """signal.upfirdn: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("upfirdn"), String("signal.upfirdn"), String("mojolearn.signal.functions.v1"), 4, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("h"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -72593,7 +72692,7 @@ def _layout_470() -> FunctionLayout:
     return lay^
 
 
-def _params_471() -> SchemaEstimator:
+def _params_472() -> SchemaEstimator:
     """signal.resample_poly: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("resample_poly", -1, 0, 94)
     e.function = String("")
@@ -72742,7 +72841,7 @@ def _params_471() -> SchemaEstimator:
     return e^
 
 
-def _layout_471() -> FunctionLayout:
+def _layout_472() -> FunctionLayout:
     """signal.resample_poly: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("resample_poly"), String("signal.resample_poly"), String("mojolearn.signal.functions.v1"), 5, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -72762,7 +72861,7 @@ def _layout_471() -> FunctionLayout:
     return lay^
 
 
-def _params_472() -> SchemaEstimator:
+def _params_473() -> SchemaEstimator:
     """signal.get_window: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("get_window", -1, 0, 94)
     e.function = String("")
@@ -72853,7 +72952,7 @@ def _params_472() -> SchemaEstimator:
     return e^
 
 
-def _layout_472() -> FunctionLayout:
+def _layout_473() -> FunctionLayout:
     """signal.get_window: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("get_window"), String("signal.get_window"), String("mojolearn.signal.functions.v1"), 6, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("out"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -72868,7 +72967,7 @@ def _layout_472() -> FunctionLayout:
     return lay^
 
 
-def _params_473() -> SchemaEstimator:
+def _params_474() -> SchemaEstimator:
     """signal.firwin: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("firwin", -1, 0, 94)
     e.function = String("")
@@ -73059,7 +73158,7 @@ def _params_473() -> SchemaEstimator:
     return e^
 
 
-def _layout_473() -> FunctionLayout:
+def _layout_474() -> FunctionLayout:
     """signal.firwin: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("firwin"), String("signal.firwin"), String("mojolearn.signal.functions.v1"), 7, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("out"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -73076,7 +73175,7 @@ def _layout_473() -> FunctionLayout:
     return lay^
 
 
-def _params_474() -> SchemaEstimator:
+def _params_475() -> SchemaEstimator:
     """signal.butter: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("butter", -1, 0, 94)
     e.function = String("")
@@ -73233,7 +73332,7 @@ def _params_474() -> SchemaEstimator:
     return e^
 
 
-def _layout_474() -> FunctionLayout:
+def _layout_475() -> FunctionLayout:
     """signal.butter: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("butter"), String("signal.butter"), String("mojolearn.signal.functions.v1"), 8, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -73262,7 +73361,7 @@ def _layout_474() -> FunctionLayout:
     return lay^
 
 
-def _params_475() -> SchemaEstimator:
+def _params_476() -> SchemaEstimator:
     """signal.cheby1: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("cheby1", -1, 0, 94)
     e.function = String("")
@@ -73433,7 +73532,7 @@ def _params_475() -> SchemaEstimator:
     return e^
 
 
-def _layout_475() -> FunctionLayout:
+def _layout_476() -> FunctionLayout:
     """signal.cheby1: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("cheby1"), String("signal.cheby1"), String("mojolearn.signal.functions.v1"), 9, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -73462,7 +73561,7 @@ def _layout_475() -> FunctionLayout:
     return lay^
 
 
-def _params_476() -> SchemaEstimator:
+def _params_477() -> SchemaEstimator:
     """signal.cheby2: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("cheby2", -1, 0, 94)
     e.function = String("")
@@ -73633,7 +73732,7 @@ def _params_476() -> SchemaEstimator:
     return e^
 
 
-def _layout_476() -> FunctionLayout:
+def _layout_477() -> FunctionLayout:
     """signal.cheby2: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("cheby2"), String("signal.cheby2"), String("mojolearn.signal.functions.v1"), 10, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -73662,7 +73761,7 @@ def _layout_476() -> FunctionLayout:
     return lay^
 
 
-def _params_477() -> SchemaEstimator:
+def _params_478() -> SchemaEstimator:
     """signal.lfilter_zi: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("lfilter_zi", -1, 0, 94)
     e.function = String("")
@@ -73685,7 +73784,7 @@ def _params_477() -> SchemaEstimator:
     return e^
 
 
-def _layout_477() -> FunctionLayout:
+def _layout_478() -> FunctionLayout:
     """signal.lfilter_zi: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("lfilter_zi"), String("signal.lfilter_zi"), String("mojolearn.signal.functions.v1"), 11, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -73707,7 +73806,7 @@ def _layout_477() -> FunctionLayout:
     return lay^
 
 
-def _params_478() -> SchemaEstimator:
+def _params_479() -> SchemaEstimator:
     """signal.sosfilt_zi: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("sosfilt_zi", -1, 0, 94)
     e.function = String("")
@@ -73730,7 +73829,7 @@ def _params_478() -> SchemaEstimator:
     return e^
 
 
-def _layout_478() -> FunctionLayout:
+def _layout_479() -> FunctionLayout:
     """signal.sosfilt_zi: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("sosfilt_zi"), String("signal.sosfilt_zi"), String("mojolearn.signal.functions.v1"), 12, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("sos"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -73747,7 +73846,7 @@ def _layout_478() -> FunctionLayout:
     return lay^
 
 
-def _params_479() -> SchemaEstimator:
+def _params_480() -> SchemaEstimator:
     """signal.welch: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("welch", -1, 0, 94)
     e.function = String("")
@@ -73978,7 +74077,7 @@ def _params_479() -> SchemaEstimator:
     return e^
 
 
-def _layout_479() -> FunctionLayout:
+def _layout_480() -> FunctionLayout:
     """signal.welch: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("welch"), String("signal.welch"), String("mojolearn.signal.functions.v1"), 13, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -74001,7 +74100,7 @@ def _layout_479() -> FunctionLayout:
     return lay^
 
 
-def _params_480() -> SchemaEstimator:
+def _params_481() -> SchemaEstimator:
     """signal.periodogram: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("periodogram", -1, 0, 94)
     e.function = String("")
@@ -74172,7 +74271,7 @@ def _params_480() -> SchemaEstimator:
     return e^
 
 
-def _layout_480() -> FunctionLayout:
+def _layout_481() -> FunctionLayout:
     """signal.periodogram: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("periodogram"), String("signal.periodogram"), String("mojolearn.signal.functions.v1"), 14, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -74195,7 +74294,7 @@ def _layout_480() -> FunctionLayout:
     return lay^
 
 
-def _params_481() -> SchemaEstimator:
+def _params_482() -> SchemaEstimator:
     """signal.stft: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("stft", -1, 0, 94)
     e.function = String("")
@@ -74445,7 +74544,7 @@ def _params_481() -> SchemaEstimator:
     return e^
 
 
-def _layout_481() -> FunctionLayout:
+def _layout_482() -> FunctionLayout:
     """signal.stft: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("stft"), String("signal.stft"), String("mojolearn.signal.functions.v1"), 15, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -74471,7 +74570,7 @@ def _layout_481() -> FunctionLayout:
     return lay^
 
 
-def _params_482() -> SchemaEstimator:
+def _params_483() -> SchemaEstimator:
     """signal.istft: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("istft", -1, 0, 94)
     e.function = String("")
@@ -74679,7 +74778,7 @@ def _params_482() -> SchemaEstimator:
     return e^
 
 
-def _layout_482() -> FunctionLayout:
+def _layout_483() -> FunctionLayout:
     """signal.istft: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("istft"), String("signal.istft"), String("mojolearn.signal.functions.v1"), 16, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("Zxx"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_C64, 11, FUNCTION_RANK_ANY, 0)
@@ -74705,7 +74804,7 @@ def _layout_482() -> FunctionLayout:
     return lay^
 
 
-def _params_483() -> SchemaEstimator:
+def _params_484() -> SchemaEstimator:
     """signal.spectrogram: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("spectrogram", -1, 0, 94)
     e.function = String("")
@@ -74943,7 +75042,7 @@ def _params_483() -> SchemaEstimator:
     return e^
 
 
-def _layout_483() -> FunctionLayout:
+def _layout_484() -> FunctionLayout:
     """signal.spectrogram: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("spectrogram"), String("signal.spectrogram"), String("mojolearn.signal.functions.v1"), 17, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -74969,7 +75068,7 @@ def _layout_483() -> FunctionLayout:
     return lay^
 
 
-def _params_484() -> SchemaEstimator:
+def _params_485() -> SchemaEstimator:
     """signal.csd: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("csd", -1, 0, 94)
     e.function = String("")
@@ -75200,7 +75299,7 @@ def _params_484() -> SchemaEstimator:
     return e^
 
 
-def _layout_484() -> FunctionLayout:
+def _layout_485() -> FunctionLayout:
     """signal.csd: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("csd"), String("signal.csd"), String("mojolearn.signal.functions.v1"), 18, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -75228,7 +75327,7 @@ def _layout_484() -> FunctionLayout:
     return lay^
 
 
-def _params_485() -> SchemaEstimator:
+def _params_486() -> SchemaEstimator:
     """signal.dwt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("dwt", -1, 0, 94)
     e.function = String("")
@@ -75327,7 +75426,7 @@ def _params_485() -> SchemaEstimator:
     return e^
 
 
-def _layout_485() -> FunctionLayout:
+def _layout_486() -> FunctionLayout:
     """signal.dwt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("dwt"), String("signal.dwt"), String("mojolearn.signal.functions.v1"), 19, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -75348,7 +75447,7 @@ def _layout_485() -> FunctionLayout:
     return lay^
 
 
-def _params_486() -> SchemaEstimator:
+def _params_487() -> SchemaEstimator:
     """signal.idwt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("idwt", -1, 0, 94)
     e.function = String("")
@@ -75447,7 +75546,7 @@ def _params_486() -> SchemaEstimator:
     return e^
 
 
-def _layout_486() -> FunctionLayout:
+def _layout_487() -> FunctionLayout:
     """signal.idwt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("idwt"), String("signal.idwt"), String("mojolearn.signal.functions.v1"), 20, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("cA"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -75472,7 +75571,7 @@ def _layout_486() -> FunctionLayout:
     return lay^
 
 
-def _params_487() -> SchemaEstimator:
+def _params_488() -> SchemaEstimator:
     """signal.wavedec: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("wavedec", -1, 0, 94)
     e.function = String("")
@@ -75591,7 +75690,7 @@ def _params_487() -> SchemaEstimator:
     return e^
 
 
-def _layout_487() -> FunctionLayout:
+def _layout_488() -> FunctionLayout:
     """signal.wavedec: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("wavedec"), String("signal.wavedec"), String("mojolearn.signal.functions.v1"), 21, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -75609,7 +75708,7 @@ def _layout_487() -> FunctionLayout:
     return lay^
 
 
-def _params_488() -> SchemaEstimator:
+def _params_489() -> SchemaEstimator:
     """signal.waverec: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("waverec", -1, 0, 94)
     e.function = String("")
@@ -75708,7 +75807,7 @@ def _params_488() -> SchemaEstimator:
     return e^
 
 
-def _layout_488() -> FunctionLayout:
+def _layout_489() -> FunctionLayout:
     """signal.waverec: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("waverec"), String("signal.waverec"), String("mojolearn.signal.functions.v1"), 22, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("coeffs"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, FUNCTION_RANK_ANY, 0)
@@ -75727,7 +75826,7 @@ def _layout_488() -> FunctionLayout:
     return lay^
 
 
-def _params_489() -> SchemaEstimator:
+def _params_490() -> SchemaEstimator:
     """signal.cwt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("cwt", -1, 0, 94)
     e.function = String("")
@@ -75841,7 +75940,7 @@ def _params_489() -> SchemaEstimator:
     return e^
 
 
-def _layout_489() -> FunctionLayout:
+def _layout_490() -> FunctionLayout:
     """signal.cwt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("cwt"), String("signal.cwt"), String("mojolearn.signal.functions.v1"), 23, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -75864,7 +75963,7 @@ def _layout_489() -> FunctionLayout:
     return lay^
 
 
-def _params_490() -> SchemaEstimator:
+def _params_491() -> SchemaEstimator:
     """signal.cusum: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("cusum", -1, 0, 94)
     e.function = String("")
@@ -75928,7 +76027,7 @@ def _params_490() -> SchemaEstimator:
     return e^
 
 
-def _layout_490() -> FunctionLayout:
+def _layout_491() -> FunctionLayout:
     """signal.cusum: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("cusum"), String("signal.cusum"), String("mojolearn.signal.functions.v1"), 24, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -75948,7 +76047,7 @@ def _layout_490() -> FunctionLayout:
     return lay^
 
 
-def _params_491() -> SchemaEstimator:
+def _params_492() -> SchemaEstimator:
     """signal.online_changepoint_detection: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("online_changepoint_detection", -1, 0, 94)
     e.function = String("")
@@ -76036,7 +76135,7 @@ def _params_491() -> SchemaEstimator:
     return e^
 
 
-def _layout_491() -> FunctionLayout:
+def _layout_492() -> FunctionLayout:
     """signal.online_changepoint_detection: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("online_changepoint_detection"), String("signal.online_changepoint_detection"), String("mojolearn.signal.functions.v1"), 25, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 0)
@@ -76056,7 +76155,7 @@ def _layout_491() -> FunctionLayout:
     return lay^
 
 
-def _params_492() -> SchemaEstimator:
+def _params_493() -> SchemaEstimator:
     """signal.csd_array_multitaper: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("csd_array_multitaper", -1, 0, 19)
     e.function = String("")
@@ -76261,7 +76360,7 @@ def _params_492() -> SchemaEstimator:
     return e^
 
 
-def _layout_492() -> FunctionLayout:
+def _layout_493() -> FunctionLayout:
     """signal.csd_array_multitaper: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("csd_array_multitaper"), String("signal.csd_array_multitaper"), String("mojolearn.signal.cross.v1"), 0, 0, 8, 12, 7)
     lay.dims.append(String("e"))
@@ -76323,7 +76422,7 @@ def _layout_492() -> FunctionLayout:
     return lay^
 
 
-def _params_493() -> SchemaEstimator:
+def _params_494() -> SchemaEstimator:
     """signal.coherence_multitaper: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("coherence_multitaper", -1, 0, 19)
     e.function = String("")
@@ -76456,7 +76555,7 @@ def _params_493() -> SchemaEstimator:
     return e^
 
 
-def _layout_493() -> FunctionLayout:
+def _layout_494() -> FunctionLayout:
     """signal.coherence_multitaper: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("coherence_multitaper"), String("signal.coherence_multitaper"), String("mojolearn.signal.cross.v1"), 1, 0, 8, 12, 7)
     lay.dims.append(String("e"))
@@ -76508,7 +76607,7 @@ def _layout_493() -> FunctionLayout:
     return lay^
 
 
-def _params_494() -> SchemaEstimator:
+def _params_495() -> SchemaEstimator:
     """signal.tfr_array_multitaper: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("tfr_array_multitaper", -1, 0, 19)
     e.function = String("")
@@ -76658,7 +76757,7 @@ def _params_494() -> SchemaEstimator:
     return e^
 
 
-def _layout_494() -> FunctionLayout:
+def _layout_495() -> FunctionLayout:
     """signal.tfr_array_multitaper: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("tfr_array_multitaper"), String("signal.tfr_array_multitaper"), String("mojolearn.signal.cross.v1"), 2, 0, 8, 12, 7)
     lay.dims.append(String("e"))
@@ -76750,7 +76849,7 @@ def _layout_494() -> FunctionLayout:
     return lay^
 
 
-def _params_495() -> SchemaEstimator:
+def _params_496() -> SchemaEstimator:
     """signal.multitaper_jackknife: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("multitaper_jackknife", -1, 0, 19)
     e.function = String("")
@@ -76878,7 +76977,7 @@ def _params_495() -> SchemaEstimator:
     return e^
 
 
-def _layout_495() -> FunctionLayout:
+def _layout_496() -> FunctionLayout:
     """signal.multitaper_jackknife: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("multitaper_jackknife"), String("signal.multitaper_jackknife"), String("mojolearn.signal.cross.v1"), 3, 0, 8, 12, 7)
     lay.dims.append(String("s"))
@@ -76926,7 +77025,7 @@ def _layout_495() -> FunctionLayout:
     return lay^
 
 
-def _params_496() -> SchemaEstimator:
+def _params_497() -> SchemaEstimator:
     """signal.covariances: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("covariances", -1, 0, 19)
     e.function = String("")
@@ -76972,7 +77071,7 @@ def _params_496() -> SchemaEstimator:
     return e^
 
 
-def _layout_496() -> FunctionLayout:
+def _layout_497() -> FunctionLayout:
     """signal.covariances: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("covariances"), String("signal.covariances"), String("mojolearn.signal.cross.v1"), 4, 0, 8, 12, 7)
     lay.dims.append(String("e"))
@@ -77001,7 +77100,7 @@ def _layout_496() -> FunctionLayout:
     return lay^
 
 
-def _params_497() -> SchemaEstimator:
+def _params_498() -> SchemaEstimator:
     """signal.dpss: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("dpss", -1, 0, 16)
     e.function = String("")
@@ -77100,7 +77199,7 @@ def _params_497() -> SchemaEstimator:
     return e^
 
 
-def _layout_497() -> FunctionLayout:
+def _layout_498() -> FunctionLayout:
     """signal.dpss: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("dpss"), String("signal.dpss"), String("mojolearn.signal.spectral.v1"), 0, 0, 6, 12, 4)
     lay.dims.append(String("m"))
@@ -77136,7 +77235,7 @@ def _layout_497() -> FunctionLayout:
     return lay^
 
 
-def _params_498() -> SchemaEstimator:
+def _params_499() -> SchemaEstimator:
     """signal.lombscargle: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("lombscargle", -1, 0, 16)
     e.function = String("")
@@ -77211,7 +77310,7 @@ def _params_498() -> SchemaEstimator:
     return e^
 
 
-def _layout_498() -> FunctionLayout:
+def _layout_499() -> FunctionLayout:
     """signal.lombscargle: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("lombscargle"), String("signal.lombscargle"), String("mojolearn.signal.spectral.v1"), 3, 0, 6, 12, 4)
     lay.dims.append(String("n"))
@@ -77265,7 +77364,7 @@ def _layout_498() -> FunctionLayout:
     return lay^
 
 
-def _params_499() -> SchemaEstimator:
+def _params_500() -> SchemaEstimator:
     """signal.lombscargle_model: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("lombscargle_model", -1, 0, 16)
     e.function = String("")
@@ -77335,7 +77434,7 @@ def _params_499() -> SchemaEstimator:
     return e^
 
 
-def _layout_499() -> FunctionLayout:
+def _layout_500() -> FunctionLayout:
     """signal.lombscargle_model: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("lombscargle_model"), String("signal.lombscargle_model"), String("mojolearn.signal.spectral.v1"), 4, 0, 6, 12, 4)
     lay.dims.append(String("n"))
@@ -77373,7 +77472,7 @@ def _layout_499() -> FunctionLayout:
     return lay^
 
 
-def _params_500() -> SchemaEstimator:
+def _params_501() -> SchemaEstimator:
     """signal.lombscargle_false_alarm_probability: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("lombscargle_false_alarm_probability", -1, 0, 16)
     e.function = String("")
@@ -77471,7 +77570,7 @@ def _params_500() -> SchemaEstimator:
     return e^
 
 
-def _layout_500() -> FunctionLayout:
+def _layout_501() -> FunctionLayout:
     """signal.lombscargle_false_alarm_probability: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("lombscargle_false_alarm_probability"), String("signal.lombscargle_false_alarm_probability"), String("mojolearn.signal.spectral.v1"), 5, 0, 6, 12, 4)
     lay.dims.append(String("n"))
@@ -77501,7 +77600,7 @@ def _layout_500() -> FunctionLayout:
     return lay^
 
 
-def _params_501() -> SchemaEstimator:
+def _params_502() -> SchemaEstimator:
     """signal.psd_array_multitaper: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("psd_array_multitaper", -1, 0, 16)
     e.function = String("")
@@ -77671,7 +77770,7 @@ def _params_501() -> SchemaEstimator:
     return e^
 
 
-def _layout_501() -> FunctionLayout:
+def _layout_502() -> FunctionLayout:
     """signal.psd_array_multitaper: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("psd_array_multitaper"), String("signal.psd_array_multitaper"), String("mojolearn.signal.spectral.v1"), 1, 0, 6, 12, 4)
     lay.dims.append(String("s"))
@@ -77728,7 +77827,7 @@ def _layout_501() -> FunctionLayout:
     return lay^
 
 
-def _params_502() -> SchemaEstimator:
+def _params_503() -> SchemaEstimator:
     """signal.multitaper_ftest: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("multitaper_ftest", -1, 0, 16)
     e.function = String("")
@@ -77822,7 +77921,7 @@ def _params_502() -> SchemaEstimator:
     return e^
 
 
-def _layout_502() -> FunctionLayout:
+def _layout_503() -> FunctionLayout:
     """signal.multitaper_ftest: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("multitaper_ftest"), String("signal.multitaper_ftest"), String("mojolearn.signal.spectral.v1"), 2, 0, 6, 12, 4)
     lay.dims.append(String("s"))
@@ -77862,7 +77961,7 @@ def _layout_502() -> FunctionLayout:
     return lay^
 
 
-def _params_503() -> SchemaEstimator:
+def _params_504() -> SchemaEstimator:
     """mannwhitneyu: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("mannwhitneyu", -1, 0, 15)
     e.function = String("")
@@ -78021,7 +78120,7 @@ def _params_503() -> SchemaEstimator:
     return e^
 
 
-def _layout_503() -> FunctionLayout:
+def _layout_504() -> FunctionLayout:
     """mannwhitneyu: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("mannwhitneyu"), String("mannwhitneyu"), String("mojolearn.stats.functions.v1"), 0, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -78060,7 +78159,7 @@ def _layout_503() -> FunctionLayout:
     return lay^
 
 
-def _params_504() -> SchemaEstimator:
+def _params_505() -> SchemaEstimator:
     """ranksums: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ranksums", -1, 0, 15)
     e.function = String("")
@@ -78172,7 +78271,7 @@ def _params_504() -> SchemaEstimator:
     return e^
 
 
-def _layout_504() -> FunctionLayout:
+def _layout_505() -> FunctionLayout:
     """ranksums: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ranksums"), String("ranksums"), String("mojolearn.stats.functions.v1"), 1, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -78208,7 +78307,7 @@ def _layout_504() -> FunctionLayout:
     return lay^
 
 
-def _params_505() -> SchemaEstimator:
+def _params_506() -> SchemaEstimator:
     """wilcoxon: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("wilcoxon", -1, 0, 15)
     e.function = String("")
@@ -78390,7 +78489,7 @@ def _params_505() -> SchemaEstimator:
     return e^
 
 
-def _layout_505() -> FunctionLayout:
+def _layout_506() -> FunctionLayout:
     """wilcoxon: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("wilcoxon"), String("wilcoxon"), String("mojolearn.stats.functions.v1"), 2, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -78430,7 +78529,7 @@ def _layout_505() -> FunctionLayout:
     return lay^
 
 
-def _params_506() -> SchemaEstimator:
+def _params_507() -> SchemaEstimator:
     """ttest_ind: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ttest_ind", -1, 0, 15)
     e.function = String("")
@@ -78603,7 +78702,7 @@ def _params_506() -> SchemaEstimator:
     return e^
 
 
-def _layout_506() -> FunctionLayout:
+def _layout_507() -> FunctionLayout:
     """ttest_ind: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ttest_ind"), String("ttest_ind"), String("mojolearn.stats.functions.v1"), 3, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -78648,7 +78747,7 @@ def _layout_506() -> FunctionLayout:
     return lay^
 
 
-def _params_507() -> SchemaEstimator:
+def _params_508() -> SchemaEstimator:
     """ttest_rel: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ttest_rel", -1, 0, 15)
     e.function = String("")
@@ -78760,7 +78859,7 @@ def _params_507() -> SchemaEstimator:
     return e^
 
 
-def _layout_507() -> FunctionLayout:
+def _layout_508() -> FunctionLayout:
     """ttest_rel: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ttest_rel"), String("ttest_rel"), String("mojolearn.stats.functions.v1"), 4, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -78805,7 +78904,7 @@ def _layout_507() -> FunctionLayout:
     return lay^
 
 
-def _params_508() -> SchemaEstimator:
+def _params_509() -> SchemaEstimator:
     """ttest_1samp: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ttest_1samp", -1, 0, 15)
     e.function = String("")
@@ -78917,7 +79016,7 @@ def _params_508() -> SchemaEstimator:
     return e^
 
 
-def _layout_508() -> FunctionLayout:
+def _layout_509() -> FunctionLayout:
     """ttest_1samp: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ttest_1samp"), String("ttest_1samp"), String("mojolearn.stats.functions.v1"), 5, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -78962,7 +79061,7 @@ def _layout_508() -> FunctionLayout:
     return lay^
 
 
-def _params_509() -> SchemaEstimator:
+def _params_510() -> SchemaEstimator:
     """false_discovery_control: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("false_discovery_control", -1, 0, 15)
     e.function = String("")
@@ -79027,7 +79126,7 @@ def _params_509() -> SchemaEstimator:
     return e^
 
 
-def _layout_509() -> FunctionLayout:
+def _layout_510() -> FunctionLayout:
     """false_discovery_control: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("false_discovery_control"), String("false_discovery_control"), String("mojolearn.stats.functions.v1"), 6, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -79049,7 +79148,7 @@ def _layout_509() -> FunctionLayout:
     return lay^
 
 
-def _params_510() -> SchemaEstimator:
+def _params_511() -> SchemaEstimator:
     """multipletests: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("multipletests", -1, 0, 15)
     e.function = String("")
@@ -79225,7 +79324,7 @@ def _params_510() -> SchemaEstimator:
     return e^
 
 
-def _layout_510() -> FunctionLayout:
+def _layout_511() -> FunctionLayout:
     """multipletests: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("multipletests"), String("multipletests"), String("mojolearn.stats.functions.v1"), 7, 0, 8, 14, 1)
     lay.dims.append(String("n"))
@@ -79252,7 +79351,7 @@ def _layout_510() -> FunctionLayout:
     return lay^
 
 
-def _params_511() -> SchemaEstimator:
+def _params_512() -> SchemaEstimator:
     """ttest_confidence_interval: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ttest_confidence_interval", -1, 0, 15)
     e.function = String("")
@@ -79300,7 +79399,7 @@ def _params_511() -> SchemaEstimator:
     return e^
 
 
-def _layout_511() -> FunctionLayout:
+def _layout_512() -> FunctionLayout:
     """ttest_confidence_interval: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ttest_confidence_interval"), String("ttest_confidence_interval"), String("mojolearn.stats.functions.v1"), 8, 0, 8, 14, 1)
     var o0 = FunctionOutputSpec(String("low"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -79316,7 +79415,7 @@ def _layout_511() -> FunctionLayout:
     return lay^
 
 
-def _params_512() -> SchemaEstimator:
+def _params_513() -> SchemaEstimator:
     """logrank_test: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("logrank_test", -1, 0, 20)
     e.function = String("")
@@ -79406,7 +79505,7 @@ def _params_512() -> SchemaEstimator:
     return e^
 
 
-def _layout_512() -> FunctionLayout:
+def _layout_513() -> FunctionLayout:
     """logrank_test: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("logrank_test"), String("logrank_test"), String("mojolearn.survival.functions.v1"), 0, 0, 14, 17, 3)
     lay.dims.append(String("na"))
@@ -79515,7 +79614,7 @@ def _layout_512() -> FunctionLayout:
     return lay^
 
 
-def _params_513() -> SchemaEstimator:
+def _params_514() -> SchemaEstimator:
     """multivariate_logrank_test: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("multivariate_logrank_test", -1, 0, 20)
     e.function = String("")
@@ -79605,7 +79704,7 @@ def _params_513() -> SchemaEstimator:
     return e^
 
 
-def _layout_513() -> FunctionLayout:
+def _layout_514() -> FunctionLayout:
     """multivariate_logrank_test: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("multivariate_logrank_test"), String("multivariate_logrank_test"), String("mojolearn.survival.functions.v1"), 1, 0, 14, 17, 3)
     lay.dims.append(String("n"))
@@ -79688,7 +79787,7 @@ def _layout_513() -> FunctionLayout:
     return lay^
 
 
-def _params_514() -> SchemaEstimator:
+def _params_515() -> SchemaEstimator:
     """concordance_index: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("concordance_index", -1, 0, 20)
     e.function = String("")
@@ -79711,7 +79810,7 @@ def _params_514() -> SchemaEstimator:
     return e^
 
 
-def _layout_514() -> FunctionLayout:
+def _layout_515() -> FunctionLayout:
     """concordance_index: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("concordance_index"), String("concordance_index"), String("mojolearn.survival.functions.v1"), 2, 0, 14, 17, 3)
     lay.dims.append(String("n"))
@@ -79758,7 +79857,7 @@ def _layout_514() -> FunctionLayout:
     return lay^
 
 
-def _params_515() -> SchemaEstimator:
+def _params_516() -> SchemaEstimator:
     """concordance_index_censored: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("concordance_index_censored", -1, 0, 20)
     e.function = String("")
@@ -79795,7 +79894,7 @@ def _params_515() -> SchemaEstimator:
     return e^
 
 
-def _layout_515() -> FunctionLayout:
+def _layout_516() -> FunctionLayout:
     """concordance_index_censored: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("concordance_index_censored"), String("concordance_index_censored"), String("mojolearn.survival.functions.v1"), 3, 0, 14, 17, 3)
     lay.dims.append(String("n"))
@@ -79854,7 +79953,7 @@ def _layout_515() -> FunctionLayout:
     return lay^
 
 
-def _params_516() -> SchemaEstimator:
+def _params_517() -> SchemaEstimator:
     """concordance_index_ipcw: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("concordance_index_ipcw", -1, 0, 20)
     e.function = String("")
@@ -79906,7 +80005,7 @@ def _params_516() -> SchemaEstimator:
     return e^
 
 
-def _layout_516() -> FunctionLayout:
+def _layout_517() -> FunctionLayout:
     """concordance_index_ipcw: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("concordance_index_ipcw"), String("concordance_index_ipcw"), String("mojolearn.survival.functions.v1"), 4, 0, 14, 17, 3)
     lay.dims.append(String("m"))
@@ -79962,7 +80061,7 @@ def _layout_516() -> FunctionLayout:
     return lay^
 
 
-def _params_517() -> SchemaEstimator:
+def _params_518() -> SchemaEstimator:
     """cumulative_dynamic_auc: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("cumulative_dynamic_auc", -1, 0, 20)
     e.function = String("")
@@ -79999,7 +80098,7 @@ def _params_517() -> SchemaEstimator:
     return e^
 
 
-def _layout_517() -> FunctionLayout:
+def _layout_518() -> FunctionLayout:
     """cumulative_dynamic_auc: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("cumulative_dynamic_auc"), String("cumulative_dynamic_auc"), String("mojolearn.survival.functions.v1"), 5, 0, 14, 17, 3)
     lay.dims.append(String("m"))
@@ -80057,7 +80156,7 @@ def _layout_517() -> FunctionLayout:
     return lay^
 
 
-def _params_518() -> SchemaEstimator:
+def _params_519() -> SchemaEstimator:
     """brier_score: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("brier_score", -1, 0, 20)
     e.function = String("")
@@ -80080,7 +80179,7 @@ def _params_518() -> SchemaEstimator:
     return e^
 
 
-def _layout_518() -> FunctionLayout:
+def _layout_519() -> FunctionLayout:
     """brier_score: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("brier_score"), String("brier_score"), String("mojolearn.survival.functions.v1"), 6, 0, 14, 17, 3)
     lay.dims.append(String("m"))
@@ -80138,7 +80237,7 @@ def _layout_518() -> FunctionLayout:
     return lay^
 
 
-def _params_519() -> SchemaEstimator:
+def _params_520() -> SchemaEstimator:
     """integrated_brier_score: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("integrated_brier_score", -1, 0, 20)
     e.function = String("")
@@ -80161,7 +80260,7 @@ def _params_519() -> SchemaEstimator:
     return e^
 
 
-def _layout_519() -> FunctionLayout:
+def _layout_520() -> FunctionLayout:
     """integrated_brier_score: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("integrated_brier_score"), String("integrated_brier_score"), String("mojolearn.survival.functions.v1"), 7, 0, 14, 17, 3)
     lay.dims.append(String("m"))
@@ -80216,7 +80315,7 @@ def _layout_519() -> FunctionLayout:
     return lay^
 
 
-def _params_520() -> SchemaEstimator:
+def _params_521() -> SchemaEstimator:
     """kpss_test: its params (core/schema/functions/tsa.json)."""
     var e = SchemaEstimator("kpss_test", -1, 0, 8)
     e.function = String("")
@@ -80309,7 +80408,7 @@ def _params_520() -> SchemaEstimator:
     return e^
 
 
-def _layout_520() -> FunctionLayout:
+def _layout_521() -> FunctionLayout:
     """kpss_test: its call layout (core/schema/functions/tsa.json)."""
     var lay = FunctionLayout(String("kpss_test"), String("kpss_test"), String("mojolearn.tsa.stationarity.v1"), 0, 0, 5, 7, 1)
     lay.dims.append(String("n"))
@@ -80337,7 +80436,7 @@ def _layout_520() -> FunctionLayout:
     return lay^
 
 
-def _params_521() -> SchemaEstimator:
+def _params_522() -> SchemaEstimator:
     """select_d: its params (core/schema/functions/tsa.json)."""
     var e = SchemaEstimator("select_d", -1, 0, 8)
     e.function = String("")
@@ -80419,7 +80518,7 @@ def _params_521() -> SchemaEstimator:
     return e^
 
 
-def _layout_521() -> FunctionLayout:
+def _layout_522() -> FunctionLayout:
     """select_d: its call layout (core/schema/functions/tsa.json)."""
     var lay = FunctionLayout(String("select_d"), String("select_d"), String("mojolearn.tsa.stationarity.v1"), 1, 0, 5, 7, 1)
     lay.dims.append(String("n"))
@@ -80441,7 +80540,7 @@ def _layout_521() -> FunctionLayout:
     return lay^
 
 
-def _params_522() -> SchemaEstimator:
+def _params_523() -> SchemaEstimator:
     """verify_lanes: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_lanes", -1, 0, 13)
     e.function = String("")
@@ -80547,7 +80646,7 @@ def _params_522() -> SchemaEstimator:
     return e^
 
 
-def _layout_522() -> FunctionLayout:
+def _layout_523() -> FunctionLayout:
     """verify_lanes: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_lanes"), String("verify_lanes"), String("mojolearn.verify_commands.v1"), 0, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -80567,7 +80666,7 @@ def _layout_522() -> FunctionLayout:
     return lay^
 
 
-def _params_523() -> SchemaEstimator:
+def _params_524() -> SchemaEstimator:
     """verify_tamper_test: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_tamper_test", -1, 0, 13)
     e.function = String("")
@@ -80600,7 +80699,7 @@ def _params_523() -> SchemaEstimator:
     return e^
 
 
-def _layout_523() -> FunctionLayout:
+def _layout_524() -> FunctionLayout:
     """verify_tamper_test: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_tamper_test"), String("verify_tamper_test"), String("mojolearn.verify_commands.v1"), 1, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -80618,7 +80717,7 @@ def _layout_523() -> FunctionLayout:
     return lay^
 
 
-def _params_524() -> SchemaEstimator:
+def _params_525() -> SchemaEstimator:
     """verify_cross_check: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_cross_check", -1, 0, 13)
     e.function = String("")
@@ -80676,7 +80775,7 @@ def _params_524() -> SchemaEstimator:
     return e^
 
 
-def _layout_524() -> FunctionLayout:
+def _layout_525() -> FunctionLayout:
     """verify_cross_check: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_cross_check"), String("verify_cross_check"), String("mojolearn.verify_commands.v1"), 2, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -80696,7 +80795,7 @@ def _layout_524() -> FunctionLayout:
     return lay^
 
 
-def _params_525() -> SchemaEstimator:
+def _params_526() -> SchemaEstimator:
     """verify_compare: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_compare", -1, 0, 13)
     e.function = String("")
@@ -80795,7 +80894,7 @@ def _params_525() -> SchemaEstimator:
     return e^
 
 
-def _layout_525() -> FunctionLayout:
+def _layout_526() -> FunctionLayout:
     """verify_compare: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_compare"), String("verify_compare"), String("mojolearn.verify_commands.v1"), 3, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -80818,7 +80917,7 @@ def _layout_525() -> FunctionLayout:
     return lay^
 
 
-def _params_526() -> SchemaEstimator:
+def _params_527() -> SchemaEstimator:
     """verify_commitment: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_commitment", -1, 0, 13)
     e.function = String("")
@@ -80843,7 +80942,7 @@ def _params_526() -> SchemaEstimator:
     return e^
 
 
-def _layout_526() -> FunctionLayout:
+def _layout_527() -> FunctionLayout:
     """verify_commitment: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_commitment"), String("verify_commitment"), String("mojolearn.verify_commands.v1"), 4, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -80861,7 +80960,7 @@ def _layout_526() -> FunctionLayout:
     return lay^
 
 
-def _params_527() -> SchemaEstimator:
+def _params_528() -> SchemaEstimator:
     """verify_challenge: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_challenge", -1, 0, 13)
     e.function = String("")
@@ -80914,7 +81013,7 @@ def _params_527() -> SchemaEstimator:
     return e^
 
 
-def _layout_527() -> FunctionLayout:
+def _layout_528() -> FunctionLayout:
     """verify_challenge: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_challenge"), String("verify_challenge"), String("mojolearn.verify_commands.v1"), 5, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -80934,7 +81033,7 @@ def _layout_527() -> FunctionLayout:
     return lay^
 
 
-def _params_528() -> SchemaEstimator:
+def _params_529() -> SchemaEstimator:
     """verify_report: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_report", -1, 0, 13)
     e.function = String("")
@@ -80955,7 +81054,7 @@ def _params_528() -> SchemaEstimator:
     return e^
 
 
-def _layout_528() -> FunctionLayout:
+def _layout_529() -> FunctionLayout:
     """verify_report: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_report"), String("verify_report"), String("mojolearn.verify_commands.v1"), 6, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -80972,7 +81071,7 @@ def _layout_528() -> FunctionLayout:
     return lay^
 
 
-def _params_529() -> SchemaEstimator:
+def _params_530() -> SchemaEstimator:
     """verify_env: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_env", -1, 0, 13)
     e.function = String("")
@@ -80993,7 +81092,7 @@ def _params_529() -> SchemaEstimator:
     return e^
 
 
-def _layout_529() -> FunctionLayout:
+def _layout_530() -> FunctionLayout:
     """verify_env: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_env"), String("verify_env"), String("mojolearn.verify_commands.v1"), 7, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81010,7 +81109,7 @@ def _layout_529() -> FunctionLayout:
     return lay^
 
 
-def _params_530() -> SchemaEstimator:
+def _params_531() -> SchemaEstimator:
     """verify_check_fixture: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_check_fixture", -1, 0, 13)
     e.function = String("")
@@ -81044,7 +81143,7 @@ def _params_530() -> SchemaEstimator:
     return e^
 
 
-def _layout_530() -> FunctionLayout:
+def _layout_531() -> FunctionLayout:
     """verify_check_fixture: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_check_fixture"), String("verify_check_fixture"), String("mojolearn.verify_commands.v1"), 8, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81062,7 +81161,7 @@ def _layout_530() -> FunctionLayout:
     return lay^
 
 
-def _params_531() -> SchemaEstimator:
+def _params_532() -> SchemaEstimator:
     """verify_install_reference: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_install_reference", -1, 0, 13)
     e.function = String("")
@@ -81117,7 +81216,7 @@ def _params_531() -> SchemaEstimator:
     return e^
 
 
-def _layout_531() -> FunctionLayout:
+def _layout_532() -> FunctionLayout:
     """verify_install_reference: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_install_reference"), String("verify_install_reference"), String("mojolearn.verify_commands.v1"), 9, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81137,7 +81236,7 @@ def _layout_531() -> FunctionLayout:
     return lay^
 
 
-def _params_532() -> SchemaEstimator:
+def _params_533() -> SchemaEstimator:
     """verify_identity: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_identity", -1, 0, 13)
     e.function = String("")
@@ -81209,7 +81308,7 @@ def _params_532() -> SchemaEstimator:
     return e^
 
 
-def _layout_532() -> FunctionLayout:
+def _layout_533() -> FunctionLayout:
     """verify_identity: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_identity"), String("verify_identity"), String("mojolearn.verify_commands.v1"), 10, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81228,7 +81327,7 @@ def _layout_532() -> FunctionLayout:
     return lay^
 
 
-def _params_533() -> SchemaEstimator:
+def _params_534() -> SchemaEstimator:
     """verify_generation: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_generation", -1, 0, 13)
     e.function = String("")
@@ -81278,7 +81377,7 @@ def _params_533() -> SchemaEstimator:
     return e^
 
 
-def _layout_533() -> FunctionLayout:
+def _layout_534() -> FunctionLayout:
     """verify_generation: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_generation"), String("verify_generation"), String("mojolearn.verify_commands.v1"), 11, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81298,7 +81397,7 @@ def _layout_533() -> FunctionLayout:
     return lay^
 
 
-def _params_534() -> SchemaEstimator:
+def _params_535() -> SchemaEstimator:
     """verify_causal_lm: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_causal_lm", -1, 0, 13)
     e.function = String("")
@@ -81371,7 +81470,7 @@ def _params_534() -> SchemaEstimator:
     return e^
 
 
-def _layout_534() -> FunctionLayout:
+def _layout_535() -> FunctionLayout:
     """verify_causal_lm: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_causal_lm"), String("verify_causal_lm"), String("mojolearn.verify_commands.v1"), 12, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81393,7 +81492,7 @@ def _layout_534() -> FunctionLayout:
     return lay^
 
 
-def _params_535() -> SchemaEstimator:
+def _params_536() -> SchemaEstimator:
     """verify_graph: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_graph", -1, 0, 13)
     e.function = String("")
@@ -81452,7 +81551,7 @@ def _params_535() -> SchemaEstimator:
     return e^
 
 
-def _layout_535() -> FunctionLayout:
+def _layout_536() -> FunctionLayout:
     """verify_graph: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_graph"), String("verify_graph"), String("mojolearn.verify_commands.v1"), 13, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81472,7 +81571,7 @@ def _layout_535() -> FunctionLayout:
     return lay^
 
 
-def _params_536() -> SchemaEstimator:
+def _params_537() -> SchemaEstimator:
     """verify_distributed_program: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_distributed_program", -1, 0, 13)
     e.function = String("")
@@ -81508,7 +81607,7 @@ def _params_536() -> SchemaEstimator:
     return e^
 
 
-def _layout_536() -> FunctionLayout:
+def _layout_537() -> FunctionLayout:
     """verify_distributed_program: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_distributed_program"), String("verify_distributed_program"), String("mojolearn.verify_commands.v1"), 14, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81527,7 +81626,7 @@ def _layout_536() -> FunctionLayout:
     return lay^
 
 
-def _params_537() -> SchemaEstimator:
+def _params_538() -> SchemaEstimator:
     """verify_partitioned_program: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_partitioned_program", -1, 0, 13)
     e.function = String("")
@@ -81563,7 +81662,7 @@ def _params_537() -> SchemaEstimator:
     return e^
 
 
-def _layout_537() -> FunctionLayout:
+def _layout_538() -> FunctionLayout:
     """verify_partitioned_program: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_partitioned_program"), String("verify_partitioned_program"), String("mojolearn.verify_commands.v1"), 15, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81582,7 +81681,7 @@ def _layout_537() -> FunctionLayout:
     return lay^
 
 
-def _params_538() -> SchemaEstimator:
+def _params_539() -> SchemaEstimator:
     """conformance_export: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("conformance_export", -1, 0, 13)
     e.function = String("")
@@ -81631,7 +81730,7 @@ def _params_538() -> SchemaEstimator:
     return e^
 
 
-def _layout_538() -> FunctionLayout:
+def _layout_539() -> FunctionLayout:
     """conformance_export: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("conformance_export"), String("conformance_export"), String("mojolearn.verify_commands.v1"), 16, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81650,7 +81749,7 @@ def _layout_538() -> FunctionLayout:
     return lay^
 
 
-def _params_539() -> SchemaEstimator:
+def _params_540() -> SchemaEstimator:
     """conformance_validate: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("conformance_validate", -1, 0, 13)
     e.function = String("")
@@ -81688,7 +81787,7 @@ def _params_539() -> SchemaEstimator:
     return e^
 
 
-def _layout_539() -> FunctionLayout:
+def _layout_540() -> FunctionLayout:
     """conformance_validate: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("conformance_validate"), String("conformance_validate"), String("mojolearn.verify_commands.v1"), 17, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -81707,7 +81806,7 @@ def _layout_539() -> FunctionLayout:
     return lay^
 
 
-def _params_540() -> SchemaEstimator:
+def _params_541() -> SchemaEstimator:
     """conformance_diff: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("conformance_diff", -1, 0, 13)
     e.function = String("")
@@ -81767,7 +81866,7 @@ def _params_540() -> SchemaEstimator:
     return e^
 
 
-def _layout_540() -> FunctionLayout:
+def _layout_541() -> FunctionLayout:
     """conformance_diff: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("conformance_diff"), String("conformance_diff"), String("mojolearn.verify_commands.v1"), 18, 0, 7, 13, 0)
     lay.dims.append(String("m"))

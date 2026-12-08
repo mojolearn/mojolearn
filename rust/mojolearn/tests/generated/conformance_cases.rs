@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 634069896923650916;
+pub const SCHEMA_HASH: i64 = 989525762083903935;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -9864,6 +9864,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         cases: &[
             FnCase { source: "Python's own TypeError for an unknown keyword (bindings/mojolearn/_prep_scorecard.py:436: the def takes no 'penalty'; core/function_call.mojo function_admit_keys words)", values: &[("penalty", CaseValue::Str("l2"))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 1, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: logistic_inference() got an unexpected keyword argument 'penalty'") },
         ],
+    },
+    FunctionCase {
+        path: "logistic_conf_int",
+        skip: None,
+        unknown_keyword: "TypeError: logistic_conf_int() got an unexpected keyword argument 'bogus'",
+        required_arrays: 2,
+        owes_case: true,
+        refusal: Some(Refusal { param: "alpha", value: CaseValue::Float(1.5), stage: "", text: "ValueError: conf_int: alpha must be in (0, 1)" }),
+        twice: true,
+        cases: &[],
     },
     FunctionCase {
         path: "signal.lfilter",

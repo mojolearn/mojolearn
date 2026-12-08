@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 541
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 634069896923650916LL
+#define MOJOLEARN_FUNCTION_COUNT 542
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 989525762083903935LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -6367,6 +6367,16 @@
  *   output k_constant           data   I64 []
  *   output cov_type             data   TEXT [...]
  *   output penalized            data   I64 []
+ */
+
+#define MOJOLEARN_FN_LOGISTIC_CONF_INT "logistic_conf_int"
+/* logistic_conf_int: The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  params               data       F32 [k]
+ *   array  bse                  data       F32 [kb]
+ *   value  alpha                number                 fit_data  default 0.05
+ *   value  device               device                 construct default null
+ *   output conf_int             data   F32 [...]
  */
 
 #define MOJOLEARN_FN_SIGNAL_LFILTER "signal.lfilter"

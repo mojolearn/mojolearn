@@ -197,7 +197,7 @@ struct CnnMemberStore(Defaultable, Movable):
 # V3 (audit XC, wave 6): CnnMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (round 3 R3-NN): CnnMemberSlot gained `claim` (the predict claim word).
 # V5 (lane cfix-g, 2026-12-06): CnnMemberSlot gained `loop_ms` (the exported `fit_loop_` pair).
-comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV5", 5]
+comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV6", 6]
 
 comptime _SlotP = MutPointer[CnnMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

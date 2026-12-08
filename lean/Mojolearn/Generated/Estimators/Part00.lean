@@ -2417,7 +2417,7 @@ end Cholesky
 
 /-- A small convolutional image classifier with the scikit-learn interface.
 
-Make it with `CNNClassifier.new`. Methods: `fit`, `predict`, `predictProba`. Fitted attributes: `classes_`, `lossCurve_`, `losses_`, `fitLoop_`, `weights`, `nFeaturesIn_`. -/
+Make it with `CNNClassifier.new`. Methods: `fit`, `predict`, `predictProba`. Fitted attributes: `classes_`, `lossCurve_`, `losses_`, `fitLoop_`, `weightShapes_`, `weights`, `nFeaturesIn_`. -/
 structure CNNClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2499,6 +2499,9 @@ def losses_ (m : CNNClassifier) : IO Value := do
 /-- The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
 def fitLoop_ (m : CNNClassifier) : IO Value := do
   return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+
+/-- The shape of every trained array of weights(), in the same order. (Python's `weight_shapes_`, shape [r].) -/
+def weightShapes_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "weight_shapes_" 0
 
 /-- Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values. (Python's `weights`, shape [w].) -/
 def weights (m : CNNClassifier) : IO Value := Runtime.attr m.model "weights" 0
