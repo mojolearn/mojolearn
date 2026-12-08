@@ -1403,7 +1403,8 @@ end
 # from its descriptor, TEXT for labels) with MOJOLEARN_LAYOUT_Y_MATRIX for a y of rank 2. A lookup, no decision.
 function _y_word(ya::_Arr)
     ya.data === nothing && return Int64(-1)
-    code = ya.data isa _Desc ? ya.data.words[2] : ya.dtype & 255
+    # (adapters3, wire6 W6-7: a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED)
+    code = ya.data isa _Desc ? ((ya.data.words[2] & 255) | _LAYOUT_STRIDED) : ya.dtype & 255
     return ya.rank == 2 ? code | _LAYOUT_Y_MATRIX : code
 end
 

@@ -2080,6 +2080,10 @@ func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView) (Array, arra
 	if !yv.absent {
 		targets = C.int64_t(yv.cols)
 		yword = C.int64_t(yv.dtype)
+		if yv.dtype&C.MOJOLEARN_LAYOUT_STRIDED != 0 && yv.ptr != nil {
+			// adapters3 (wire6 W6-7): a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED
+			yword = (C.int64_t((*C.mojolearn_strided)(yv.ptr).dtype) & 255) | C.MOJOLEARN_LAYOUT_STRIDED
+		}
 		if yv.cols > 1 {
 			yword |= C.MOJOLEARN_LAYOUT_Y_MATRIX
 		}

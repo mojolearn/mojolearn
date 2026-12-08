@@ -3386,9 +3386,14 @@ private:
         std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
         const std::int64_t features = X.present() && X.rank() == 3 ? X.extent(2) : X.cols();
         const std::int64_t asked = X.present() ? X.rows() : y.rows();
+        // (adapters3, wire6 W6-7: a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED)
+        const std::int64_t y_element =
+            !y.present() ? 0
+            : (y.dtype() & MOJOLEARN_LAYOUT_STRIDED) != 0 && y.data() != nullptr
+                ? ((static_cast<const mojolearn_strided *>(y.data())->dtype & 255) | MOJOLEARN_LAYOUT_STRIDED)
+                : (y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1));
         const std::int64_t y_word = y.present()
-                                        ? (y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1)) |
-                                              (y.rank() == 2 && y.cols() > 1 ? MOJOLEARN_LAYOUT_Y_MATRIX : 0)
+                                        ? y_element | (y.rank() == 2 && y.cols() > 1 ? MOJOLEARN_LAYOUT_Y_MATRIX : 0)
                                         : -1;
         detail::check(mojolearn_member_output_form(family_, state_, op, flags | x_steps(X), asked, features, targets,
                                                    y_word, form),
