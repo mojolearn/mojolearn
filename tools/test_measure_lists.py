@@ -7,6 +7,8 @@ import json
 import os
 import sys
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(HERE, "ops"))
@@ -48,12 +50,6 @@ def test_core_is_the_paper_plus_one_race_per_family_and_inside_broad():
     assert len(got) == len(set(got))
     assert set(got) <= set(ids(BROAD))
     assert got == ids(BROAD)[:len(got)], "BROAD starts with CORE, in CORE's order"
-    with open(RECIPES) as fh:
-        paper = json.load(fh)["race_ids"]
-    planned = set(plan()["full"])
-    # a changed paper race (PC.CHANGED_ROWS, 2026-11-30: the per-token decode rows) is listed under its new id
-    live = [PC.live_race_id(i) for i in paper]
-    assert [r["id"] for r in core if "paper" in r["reasons"]] == [i for i in live if i in planned]
     fams = [x for r in core for x in r["reasons"] if x.startswith("family:")]
     assert len(fams) == len(set(fams)), "one representative per family"
     loops = [x for r in core for x in r["reasons"] if x.startswith("loop:")]
@@ -61,6 +57,17 @@ def test_core_is_the_paper_plus_one_race_per_family_and_inside_broad():
     for r in core:
         assert r["reasons"] in (["paper"],) or (len(r["reasons"]) == 1 and r["reasons"][0].startswith(
             ("family:", "loop:"))), r
+    if not os.path.isfile(RECIPES):
+        # a sparse checkout without bench/results (the integration worktree): the paper's recipe list is not there,
+        # so the paper rows alone go unchecked (everything above still is)
+        pytest.skip("bench/results/paper_compare/recipes-nvidia.json is not in this checkout (sparse); the paper "
+                    "rows cannot be checked here")
+    with open(RECIPES) as fh:
+        paper = json.load(fh)["race_ids"]
+    planned = set(plan()["full"])
+    # a changed paper race (PC.CHANGED_ROWS, 2026-11-30: the per-token decode rows) is listed under its new id
+    live = [PC.live_race_id(i) for i in paper]
+    assert [r["id"] for r in core if "paper" in r["reasons"]] == [i for i in live if i in planned]
 
 
 def test_loop_rows_time_one_call_on_the_tiny_tier():

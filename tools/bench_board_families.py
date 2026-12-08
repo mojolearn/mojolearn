@@ -2113,6 +2113,19 @@ def gen_loop(np, D, small):
     out["yr2"] = np.ascontiguousarray(out["yr"].reshape(-1, 1))
     out["yrq2"] = np.ascontiguousarray(out["yrq"][:LOOP_BATCH].reshape(-1, 1))     # one train_step batch's targets
     out["vol32"] = smooth_field(np, (READ_SMOKE,) * 3).astype(np.float32)          # the reader loop's volume
+    # round 2 (2026-12-08): the per-call LOOP rows of the survival, geostat, HMM, causal, copula and LM families, on
+    # the same tiny tier (the families' own smoke-size generators)
+    C = gen_competing(np, D, True)
+    t = _rng(np, 314).exponential(1.0 / np.exp(out["X"][:, :4].sum(1) / 4.0)).astype(np.float64)
+    out.update(cX=out["X"], ctime=t, cevent=(t < 2.0).astype(np.int64), cXq=out["Xq"], ctimes=C["times"])
+    G = gen_geo(np, D, True)
+    out.update(glags=G["lags"], ggamma=G["gamma"], gxo=G["x"], gyo=G["y"], gzo=G["z"], gqx=G["qx"], gqy=G["qy"])
+    out.update(hX=out["X"].astype(np.float64), hlen=np.full(LOOP_ROWS // 100, 100, np.int64),
+               hlen1=np.array([100], np.int64))
+    out.update(cY=out["yr"].astype(np.float64) + out["y"], cT=out["y"].astype(np.int64))
+    out.update(ccorr=gen_copula(np, D, True)["corr"], cu=gen_copula(np, D, True)["u"])
+    ids = _rng(np, 315).integers(0, LM_CFG["vocab_size"], (LOOP_BATCH, LM_CFG["length"] + 1)).astype(np.int32)
+    out.update(lm_x=np.ascontiguousarray(ids[:, :-1]), lm_y=np.ascontiguousarray(ids[:, 1:]))
     return out
 
 
@@ -2791,6 +2804,591 @@ _loop("loop-reader-read-image", "image", ("adapters.medimage.read_image",),
       "relative error of the voxel sum and sum of squares vs the written volume", "_mojolearn",
       params=dict(slice_axis=2), prep=lambda ml, np, X, p: {"path": write_nifti1(_tmpfile(".nii"), X["vol32"])},
       peer="nibabel.load(...).get_fdata()")
+
+
+# ===============================================================================================================
+# lane measure-lists round 2 (2026-12-08; Andrew: "add new algorithms to measurements"): every remaining family gets
+# its BROAD lane: the competing-risks and AFT survival fitters and the survival forest, kriging and variograms, HMMs
+# and the particle filter, the causal estimators and uplift curves, MCMC, copulas, chemistry, finance, the rest of
+# astro and signal, the Kalman filter, change points, mixed models, QP / portfolio, quasi-random streams, and the
+# LanguageModel; a LOOP lane where the family has a per-call method (AFT survival prediction, kriging execute, HMM
+# predict, copula logpdf, meta-learner effect, LanguageModel next_tokens, RandomStream.random). Same rules as above:
+# our arm only, synthetic data, explicit parameters, `device="gpu"` where the call takes it.
+# ===============================================================================================================
+SURVX_N, SURVX_P = SURV_N, SURV_P                 # the survival lanes' size
+KRIG_POINTS, KRIG_GRID = 2_000, 256               # a kriging system of thousands of observations onto a 256^2 grid
+HMM_SEQS, HMM_LEN, HMM_STATES, HMM_DIM = 100, 1_000, 4, 8
+PF_T, PF_N = 1_000, 10_000                        # observations, particles
+CAUSAL_N, CAUSAL_P = 200_000, 20
+MCMC_DIM, MCMC_WARMUP, MCMC_SAMPLES, MCMC_CHAINS = 100, 500, 1_000, 4
+COPULA_K, COPULA_N = 10, 1_000_000
+CHEM_MOLS = 100_000
+MC_OPTIONS, MC_PATHS = 1_000, 100_000
+ORBITS = 1_000_000
+KF_T, KF_DIM = 100_000, 4
+PELT_N = 100_000
+MIXED_N, MIXED_GROUPS, MIXED_P = 100_000, 1_000, 5
+QP_VARS = 500
+SOBOL_DIM, SOBOL_N = 16, 1 << 20
+
+
+def _fitted_attrs(*names):
+    return lambda np, r, X, P, p: attrs(np, r, names, limit=QUALITY_ROWS * 64) if r is not None else {}
+
+
+def _finite(np, X, o, p):
+    return finite_summary(np, o)
+
+
+# ---- generators -------------------------------------------------------------------------------------------------
+def gen_competing(np, D, small):
+    """Competing risks: covariates N(0, 1); two causes with exponential proportional hazards, exponential
+    censoring; `code` 0 censored, 1 or 2 the cause; `y` the (event, time) record of scikit-survival."""
+    n, p = (2_000, 5) if small else (SURVX_N, SURVX_P)
+    rng = _rng(np, 401)
+    X = rng.standard_normal((n, p)).astype(np.float32)
+    b1, b2 = rng.normal(0.0, 0.3, p), rng.normal(0.0, 0.3, p)
+    t1 = rng.exponential(1.0 / np.exp(X @ b1))
+    t2 = rng.exponential(2.0 / np.exp(X @ b2))
+    c = rng.exponential(3.0, n)
+    t = np.minimum(np.minimum(t1, t2), c)
+    code = np.where(t == c, 0, np.where(t == t1, 1, 2)).astype(np.int64)
+    ev = code > 0
+    y = np.empty(n, dtype=[("event", "?"), ("time", "<f8")])
+    y["event"], y["time"] = ev, t
+    return {"X": X, "time": t.astype(np.float64), "code": code, "event": ev.astype(np.int64), "y": y,
+            "Xq": X[:LOOP_ROWS], "times": np.quantile(t[ev], np.linspace(0.1, 0.9, 10))}
+
+
+def gen_geo(np, D, small):
+    """Scattered observations of a smooth field (2-D and 3-D) and the 2-D grid / query points to krige."""
+    n, g = (200, 32) if small else (KRIG_POINTS, KRIG_GRID)
+    rng = _rng(np, 411)
+    xy = rng.uniform(0.0, 1_000.0, (n, 3))
+    z = smooth_at(np, [xy[:, 0] / 10.0, xy[:, 1] / 10.0]) + 0.05 * rng.standard_normal(n)
+    v = smooth_at(np, [xy[:, 0] / 10.0, xy[:, 1] / 10.0, xy[:, 2] / 10.0])
+    grid = np.linspace(0.0, 1_000.0, g)
+    lags = np.linspace(10.0, 500.0, 25)
+    gamma = 1.0 - np.exp(-lags / 150.0) + 0.05
+    return {"x": xy[:, 0], "y": xy[:, 1], "zc": xy[:, 2], "z": z, "v": v, "gx": grid, "gy": grid, "gz": grid[:16],
+            "qx": rng.uniform(0.0, 1_000.0, 64), "qy": rng.uniform(0.0, 1_000.0, 64), "lags": lags, "gamma": gamma,
+            "pos": np.ascontiguousarray(xy[:, :2].T), "bins": np.linspace(0.0, 500.0, 26)}
+
+
+def gen_hmm(np, D, small):
+    """Sequences from a seeded HMM: Gaussian emissions (HMM_DIM) and the same states' categorical symbols."""
+    s, L, k, d = (10, 100, 3, 2) if small else (HMM_SEQS, HMM_LEN, HMM_STATES, HMM_DIM)
+    rng = _rng(np, 421)
+    T = np.full((k, k), 0.05 / (k - 1))
+    np.fill_diagonal(T, 0.95)
+    states = np.empty(s * L, np.int64)
+    st = 0
+    for i in range(s * L):                           # driver-loop: over time steps of the planted chain (untimed)
+        st = rng.choice(k, p=T[st])
+        states[i] = st
+    mu = rng.normal(0.0, 3.0, (k, d))
+    X = (mu[states] + rng.standard_normal((s * L, d))).astype(np.float64)
+    sym = (states * 2 + rng.integers(0, 2, s * L)).reshape(-1, 1).astype(np.int64)
+    return {"X": X, "sym": sym, "lengths": np.full(s, L, np.int64), "states": states,
+            "X1": X[:L], "sym1": sym[:L], "len1": np.array([L], np.int64)}
+
+
+def gen_sv(np, D, small):
+    """Observations of the stochastic-volatility model (mu -1.02, rho 0.9702, sigma 0.178)."""
+    T = 100 if small else PF_T
+    rng = _rng(np, 431)
+    x = np.empty(T)
+    x[0] = -1.02
+    for t in range(1, T):                            # driver-loop: over time steps of the planted path (untimed)
+        x[t] = -1.02 + 0.9702 * (x[t - 1] + 1.02) + 0.178 * rng.standard_normal()
+    return {"y": (np.exp(x / 2.0) * rng.standard_normal(T)).astype(np.float64)}
+
+
+def gen_causal(np, D, small):
+    """Observational data: covariates, a logistic treatment assignment, an outcome with a heterogeneous effect
+    tau(x) = 1 + x0; binary outcomes and uplift scores for the curves."""
+    n, p = (2_000, 5) if small else (CAUSAL_N, CAUSAL_P)
+    rng = _rng(np, 441)
+    X = rng.standard_normal((n, p))
+    e = 1.0 / (1.0 + np.exp(-(0.5 * X[:, 0] - 0.25 * X[:, 1])))
+    T = (rng.random(n) < e).astype(np.int64)
+    tau = 1.0 + X[:, 0]
+    Y = X[:, :3].sum(1) + tau * T + rng.standard_normal(n)
+    yb = (rng.random(n) < 1.0 / (1.0 + np.exp(-(0.3 * tau * T - 0.5)))).astype(np.float64)
+    return {"X": X, "T": T, "Tf": T.astype(np.float64), "Y": Y, "e": e, "tau": tau, "yb": yb,
+            "uplift": tau + 0.5 * rng.standard_normal(n), "Xq": np.ascontiguousarray(X[:LOOP_ROWS])}
+
+
+def gen_mvn(np, D, small):
+    """The MCMC target: a correlated MCMC_DIM-dimensional normal (AR(1) correlation 0.5)."""
+    d = 5 if small else MCMC_DIM
+    idx = np.arange(d)
+    return {"loc": np.linspace(-1.0, 1.0, d), "cov": 0.5 ** np.abs(idx[:, None] - idx[None, :])}
+
+
+def gen_copula(np, D, small):
+    """A COPULA_K-dimensional correlation (AR(1) 0.6) and LOOP_ROWS uniform points to score."""
+    k = 3 if small else COPULA_K
+    idx = np.arange(k)
+    return {"corr": 0.6 ** np.abs(idx[:, None] - idx[None, :]),
+            "u": _rng(np, 451).uniform(0.01, 0.99, (LOOP_ROWS, k))}
+
+
+_FRAGMENTS = ("C", "CC", "CCC", "O", "N", "c1ccccc1", "C1CCCCC1", "C(=O)", "C(C)", "c1ccncc1", "C(F)(F)F")
+
+
+def gen_smiles(np, D, small):
+    """Valid SMILES strings: 2 to 6 chain-safe fragments joined in seeded order (alkyl chains, ethers, amines,
+    carbonyls, benzene, pyridine and cyclohexane rings, CF3)."""
+    n = 500 if small else CHEM_MOLS
+    rng = _rng(np, 461)
+    k = rng.integers(2, 7, n)
+    f = rng.integers(0, len(_FRAGMENTS), (n, 6))
+    return {"smiles": ["".join(_FRAGMENTS[j] for j in f[i, :k[i]]) for i in range(n)]}
+
+
+def gen_mc(np, D, small):
+    n = 50 if small else MC_OPTIONS
+    rng = _rng(np, 471)
+    return {k: rng.uniform(lo, hi, n).astype(np.float32) for k, lo, hi in
+            (("S", 50, 150), ("K", 50, 150), ("T", 0.1, 2.0), ("r", 0.0, 0.05), ("sigma", 0.1, 0.6))}
+
+
+def gen_orbits(np, D, small):
+    """Unit quaternions with vectors, geodetic points, and near-circular low orbits (r0, v0 in m, m/s)."""
+    n = 20_000 if small else ORBITS
+    m = 20_000 if small else POINTS
+    rng = _rng(np, 481)
+    q = rng.standard_normal((m, 4))
+    q /= np.linalg.norm(q, axis=1, keepdims=True)
+    ang = rng.uniform(0, 2 * np.pi, n)
+    rad = rng.uniform(6.8e6, 7.2e6, n)
+    vel = np.sqrt(3.986004418e14 / rad) * rng.uniform(0.98, 1.02, n)
+    r0 = np.stack([rad * np.cos(ang), rad * np.sin(ang), np.zeros(n)], 1)
+    v0 = np.stack([-vel * np.sin(ang), vel * np.cos(ang), rng.normal(0, 50, n)], 1)
+    return {"q": q.astype(np.float32), "vec": rng.standard_normal((m, 3)).astype(np.float32),
+            "lat": rng.uniform(-90, 90, m).astype(np.float32), "lon": rng.uniform(-180, 180, m).astype(np.float32),
+            "alt": rng.uniform(0, 10_000, m).astype(np.float32), "r0": r0, "v0": v0, "t": np.array([5_400.0])}
+
+
+def gen_kalman(np, D, small):
+    """A constant-velocity 2-D track (state 4, observation 2) of KF_T steps."""
+    T = 1_000 if small else KF_T
+    rng = _rng(np, 491)
+    F = np.eye(4)
+    F[0, 2] = F[1, 3] = 1.0
+    H = np.eye(2, 4)
+    x = np.zeros(4)
+    obs = np.empty((T, 2))
+    for t in range(T):                               # driver-loop: over time steps of the planted track (untimed)
+        x = F @ x + 0.1 * rng.standard_normal(4)
+        obs[t] = H @ x + rng.standard_normal(2)
+    return {"F": F, "H": H, "Q": 0.01 * np.eye(4), "R": np.eye(2), "obs": obs}
+
+
+def gen_pelt(np, D, small):
+    """A piecewise-constant signal with 20 planted change points plus unit noise."""
+    n = 2_000 if small else PELT_N
+    rng = _rng(np, 501)
+    cps = np.sort(rng.choice(np.arange(50, n - 50), 20, replace=False))
+    level = np.repeat(rng.normal(0, 3, 21), np.diff(np.r_[0, cps, n]))
+    return {"sig": (level + rng.standard_normal(n)).reshape(-1, 1), "cps": cps}
+
+
+def gen_mixed(np, D, small):
+    """Grouped regression: MIXED_P fixed effects with an intercept, a random intercept per group."""
+    n, g, p = (2_000, 20, 3) if small else (MIXED_N, MIXED_GROUPS, MIXED_P)
+    rng = _rng(np, 511)
+    groups = rng.integers(0, g, n)
+    exog = np.column_stack([np.ones(n), rng.standard_normal((n, p))])
+    beta = rng.normal(0, 1, p + 1)
+    y = exog @ beta + rng.normal(0, 1, g)[groups] + rng.standard_normal(n)
+    return {"y": y, "exog": exog, "groups": groups.astype(np.int64), "beta": beta}
+
+
+def gen_qp(np, D, small):
+    """A dense convex QP: P = A'A / n + I, box constraints, one budget row; and the assets' mean returns."""
+    n = 50 if small else QP_VARS
+    rng = _rng(np, 521)
+    A = rng.standard_normal((2 * n, n))
+    P = A.T @ A / (2 * n) + np.eye(n)
+    C = np.vstack([np.ones((1, n)), np.eye(n)])
+    S = gen_assets(np, D, small)
+    return {"P": P, "q": rng.standard_normal(n), "A": C, "l": np.r_[1.0, np.zeros(n)], "u": np.r_[1.0, np.ones(n)],
+            "mu": S["mu"], "cov": S["cov"]}
+
+
+# ---- survival (competing risks, AFT, forest) ---------------------------------------------------------------------
+_lane("survx-aalen-johansen", "survival", "AalenJohansenFitter", gen_competing,
+      lambda fn, X, P, p: fn(**p).fit(X["time"], X["code"], 1), _finite,
+      "AalenJohansenFitter().fit(200,000 subjects, 2 causes, cause 1)",
+      "finite fraction of the cumulative incidence", "_mojolearn",
+      params=dict(alpha=0.05, jitter_level=0.0001, seed=SEED, calculate_variance=True, **_GPU),
+      out=_fitted_attrs("cumulative_density_"), peer="lifelines AalenJohansenFitter")
+_lane("survx-fine-gray", "survival", "FineGrayFitter", gen_competing,
+      lambda fn, X, P, p: fn(**p).fit(X["X"], X["time"], X["code"], 1),
+      _finite, "FineGrayFitter(breslow).fit(200,000 subjects x 20, cause 1)",
+      "finite fraction of the subdistribution coefficients", "_mojolearn",
+      params=dict(penalizer=0.0, l1_ratio=0.0, alpha=0.05, ties="breslow", **_GPU),
+      out=_fitted_attrs("params_"), peer="R cmprsk crr")
+_lane("survx-cause-specific-cox", "survival", "CauseSpecificCoxFitter", gen_competing,
+      lambda fn, X, P, p: fn(**p).fit(X["X"], X["time"], X["code"]),
+      _finite, "CauseSpecificCoxFitter(efron).fit(200,000 subjects x 20, 2 causes)",
+      "finite fraction of the fitted cause models' outputs", "_mojolearn",
+      params=dict(penalizer=0.0, l1_ratio=0.0, alpha=0.05, ties="efron", **_GPU),
+      out=lambda np, r, X, P, p: flat(np, r.predict_cumulative_incidence(X["Xq"][:QUALITY_ROWS], X["times"])),
+      peer="lifelines CoxPHFitter per cause")
+for _aft in ("WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter"):
+    _lane("survx-%s" % _aft[:-6].lower().replace("aft", "-aft"), "survival", _aft, gen_competing,
+          lambda fn, X, P, p: fn(**p).fit(X["X"], X["time"], X["event"]),
+          _finite, "%s().fit(200,000 subjects x 20)" % _aft, "finite fraction of the fitted coefficients",
+          "_mojolearn", params=dict(alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, **_GPU),
+          out=_fitted_attrs("params_"), peer="lifelines %s" % _aft)
+_lane("survx-random-survival-forest", "survival", "RandomSurvivalForest", gen_competing,
+      lambda fn, X, P, p: fn(**p).fit(X["X"], X["y"]),
+      lambda np, X, o, p: {"auc_risk_vs_event": auc(np, o["risk"], X["event"][:o["risk"].size])}
+      if "risk" in o else finite_summary(np, o),
+      "RandomSurvivalForest(100 trees, depth 8).fit(200,000 subjects x 20)",
+      "AUC of the predicted risk against the event flag (first rows)", "_mojolearn",
+      params=dict(n_estimators=100, max_depth=8, min_samples_split=6, min_samples_leaf=3, max_features="sqrt",
+                  bootstrap=True, random_state=SEED, n_bins=128, **_GPU),
+      out=lambda np, r, X, P, p: {"risk": np.asarray(r.predict(X["X"][:QUALITY_ROWS * 64]), np.float64)},
+      peer="scikit-survival RandomSurvivalForest")
+_loop("loop-survival-aft-predict", "survival", "WeibullAFTFitter",
+      lambda fn, X, P, p: fn(**p).fit(X["cX"], X["ctime"], X["cevent"]),
+      lambda m, X, P, p: m.predict_survival_function(X["cXq"], X["ctimes"]), _finite,
+      "WeibullAFTFitter().fit(5,000 subjects x 16)", "predict_survival_function(5,000 rows, 10 times)",
+      "finite fraction of the survival curves", "_mojolearn",
+      params=dict(alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, **_GPU),
+      peer="lifelines WeibullAFTFitter.predict_survival_function")
+
+
+# ---- geostat: variograms and kriging -------------------------------------------------------------------------------
+_VGM = dict(variogram_model="spherical", variogram_parameters=[1.0, 300.0, 0.05], nlags=6, **_GPU)
+
+
+def _krige(three=False, style="grid"):
+    def call(fn, X, P, p):
+        if three:
+            k = fn(X["x"], X["y"], X["zc"], X["v"], **p)
+            return k.execute(style, X["gx"][:64], X["gy"][:64], X["gz"])
+        k = fn(X["x"], X["y"], X["z"], **p)
+        return k.execute(style, X["gx"], X["gy"])
+    return call
+
+
+_lane("geostat-vario-estimate", "stats", ("geostat.vario_estimate", "vario_estimate"), gen_geo,
+      lambda fn, X, P, p: fn(X["pos"], X["z"], X["bins"], **p), _finite,
+      "vario_estimate(2,000 points, 25 bins, matheron)", "finite fraction of the semivariances", "_mojolearn",
+      params=dict(estimator="matheron", **_GPU), peer="gstools vario_estimate")
+_lane("geostat-standard-bins", "stats", ("geostat.standard_bins", "standard_bins"), gen_geo,
+      lambda fn, X, P, p: fn(X["pos"], **p), _finite, "standard_bins(2,000 points, dim 2)",
+      "finite fraction of the bin edges", "_mojolearn", params=dict(dim=2, **_GPU), peer="gstools standard_bins")
+_lane("geostat-ordinary-kriging", "stats", "OrdinaryKriging", gen_geo, _krige(), _finite,
+      "OrdinaryKriging(2,000 points, spherical).execute('grid', 256 x 256)", "finite fraction of the field and variance",
+      "_mojolearn", params=dict(_VGM), peer="PyKrige OrdinaryKriging")
+_lane("geostat-simple-kriging", "stats", "SimpleKriging", gen_geo, _krige(), _finite,
+      "SimpleKriging(2,000 points, mean 0, spherical).execute('grid', 256 x 256)",
+      "finite fraction of the field and variance", "_mojolearn", params=dict(_VGM, mean=0.0),
+      peer="GSTools krige.Simple")
+_lane("geostat-universal-kriging", "stats", "UniversalKriging", gen_geo, _krige(), _finite,
+      "UniversalKriging(2,000 points, regional linear drift).execute('grid', 256 x 256)",
+      "finite fraction of the field and variance", "_mojolearn", params=dict(_VGM, drift_terms=["regional_linear"]),
+      peer="PyKrige UniversalKriging")
+_lane("geostat-ordinary-kriging-3d", "stats", "OrdinaryKriging3D", gen_geo, _krige(three=True), _finite,
+      "OrdinaryKriging3D(2,000 points).execute('grid', 64 x 64 x 16)", "finite fraction of the field and variance",
+      "_mojolearn", params=dict(_VGM), peer="PyKrige OrdinaryKriging3D")
+_loop("loop-geostat-variogram-fit", "stats", "VariogramModel",
+      lambda fn, X, P, p: fn(**p), lambda m, X, P, p: m.fit(X["glags"], X["ggamma"]), _finite,
+      "VariogramModel(spherical) construction", "fit(25 lags, their semivariances)",
+      "finite fraction of the fitted parameters", "_mojolearn",
+      params=dict(model="spherical", psill=1.0, range=150.0, nugget=0.0, loss="soft_l1", **_GPU),
+      peer="gstools CovModel.fit_variogram")
+_loop("loop-geostat-kriging-points", "stats", "OrdinaryKriging",
+      lambda fn, X, P, p: fn(X["gxo"], X["gyo"], X["gzo"], **p),
+      lambda m, X, P, p: m.execute("points", X["gqx"], X["gqy"]), _finite,
+      "OrdinaryKriging(200 points, spherical) construction", "execute('points', 64 query points)",
+      "finite fraction of the estimates", "_mojolearn", params=dict(_VGM), peer="PyKrige execute('points')")
+
+
+# ---- HMMs and the particle filter ----------------------------------------------------------------------------------
+_lane("hmm-gaussian-fit", "sequence", "GaussianHMM", gen_hmm,
+      lambda fn, X, P, p: fn(**p).fit(X["X"], X["lengths"]),
+      lambda np, X, o, p: {"state_ari": ari(np, o["states"], X["states"][:o["states"].size])}
+      if "states" in o else finite_summary(np, o),
+      "GaussianHMM(4 states, diag, 10 EM iterations).fit(100 sequences x 1,000 x 8)",
+      "ARI of the decoded states of the first sequence against the planted ones", "_mojolearn",
+      params=dict(n_components=HMM_STATES, covariance_type="diag", n_iter=10, tol=0.0, random_state=SEED, **_GPU),
+      out=lambda np, r, X, P, p: {"states": np.asarray(r.predict(X["X1"], X["len1"]))},
+      peer="hmmlearn GaussianHMM")
+_lane("hmm-categorical-fit", "sequence", "CategoricalHMM", gen_hmm,
+      lambda fn, X, P, p: fn(**p).fit(X["sym"], X["lengths"]),
+      lambda np, X, o, p: {"state_ari": ari(np, o["states"], X["states"][:o["states"].size])}
+      if "states" in o else finite_summary(np, o),
+      "CategoricalHMM(4 states, 8 symbols, 10 EM iterations).fit(100 sequences x 1,000)",
+      "ARI of the decoded states of the first sequence against the planted ones", "_mojolearn",
+      params=dict(n_components=HMM_STATES, n_features=2 * HMM_STATES, n_iter=10, tol=0.0, random_state=SEED, **_GPU),
+      out=lambda np, r, X, P, p: {"states": np.asarray(r.predict(X["sym1"], X["len1"]))},
+      peer="hmmlearn CategoricalHMM")
+_loop("loop-hmm-predict", "sequence", "GaussianHMM",
+      lambda fn, X, P, p: fn(**p).fit(X["hX"], X["hlen"]),
+      lambda m, X, P, p: m.predict(X["hX"][:100], X["hlen1"]), _finite,
+      "GaussianHMM(2 states, 5 EM iterations).fit(5,000 x 16)", "predict(one sequence of 100 steps)",
+      "finite fraction of the decoded states", "_mojolearn",
+      params=dict(n_components=2, covariance_type="diag", n_iter=5, tol=0.0, random_state=SEED, **_GPU),
+      peer="hmmlearn GaussianHMM.predict")
+
+
+def _pf_call(fn, X, P, p):
+    model = _api("StochVol")(mu=-1.02, rho=0.9702, sigma=0.178)
+    return fn(model, **p).filter(X["y"])
+
+
+_lane("seqmc-particle-filter", "sequence", "ParticleFilter", gen_sv, _pf_call, _finite,
+      "ParticleFilter(StochVol, 10,000 particles, systematic).filter(1,000 observations)",
+      "finite fraction of the filter's outputs", "_mojolearn",
+      params=dict(N=PF_N, resampling="systematic", ESSrmin=0.5, random_state=SEED, **_GPU),
+      peer="particles SMC(Bootstrap(StochVol))")
+
+
+# ---- causal ------------------------------------------------------------------------------------------------------
+def _q_ate(np, X, o, p):
+    v = next((x for k, x in sorted(o.items()) if x.size >= 1 and x.dtype.kind == "f"), None)
+    if v is None:
+        return finite_summary(np, o)
+    return {"ate_abs_err_vs_planted": abs(float(np.mean(v)) - float(X["tau"].mean()))}
+
+
+_lane("causal-propensity-model", "causal", "LogisticRegressionPropensityModel", gen_causal,
+      lambda fn, X, P, p: fn(**p).fit(X["X"], X["T"]),
+      lambda np, X, o, p: {"auc_vs_treatment": auc(np, o["out"], X["T"][:o["out"].size])} if "out" in o
+      else finite_summary(np, o), "LogisticRegressionPropensityModel().fit(200,000 x 20)",
+      "AUC of the propensity against the treatment (first rows)", "_mojolearn",
+      params=dict(C=1.0, penalty="l2", tol=1e-4, max_iter=1000, fit_intercept=True, **_GPU),
+      out=lambda np, r, X, P, p: {"out": np.asarray(r.predict(X["Xq"])).reshape(-1)},
+      peer="causalml ElasticNetPropensityModel / sklearn LogisticRegression")
+_lane("causal-compute-propensity", "causal", ("causal.compute_propensity_score", "compute_propensity_score"),
+      gen_causal, lambda fn, X, P, p: fn(X["X"], X["T"], **p), _finite,
+      "compute_propensity_score(200,000 x 20)", "finite fraction of the scores", "_mojolearn",
+      params=dict(calibrate_p=False, **_GPU), peer="causalml compute_propensity_score")
+_lane("causal-trim-propensity", "causal", ("causal.trim_propensity", "trim_propensity"), gen_causal,
+      lambda fn, X, P, p: fn(X["e"], **p), _finite, "trim_propensity(200,000 propensities, crump)",
+      "finite fraction of the outputs", "_mojolearn", params=dict(method="crump", bounds=(0.1, 0.9), **_GPU),
+      peer="causallib / Crump et al. trimming")
+_lane("causal-overlap-diagnostics", "causal", ("causal.overlap_diagnostics", "overlap_diagnostics"), gen_causal,
+      lambda fn, X, P, p: fn(X["X"], X["T"], X["e"], **p), _finite,
+      "overlap_diagnostics(200,000 x 20)", "finite fraction of the diagnostics", "_mojolearn", params=dict(_GPU),
+      peer="causallib overlap diagnostics")
+_lane("causal-ipw", "causal", "IPWEstimator", gen_causal,
+      lambda fn, X, P, p: fn(**p).fit(X["X"], X["T"], X["Y"]), _q_ate,
+      "IPWEstimator(ate, hajek).fit(200,000 x 20)", "absolute error of the ATE against the planted mean effect",
+      "_mojolearn", params=dict(estimand="ate", weighting="hajek", alpha=0.05, **_GPU),
+      out=_fitted_attrs("ate_", "estimate_", "effect_"), peer="causallib IPW")
+_lane("causal-dr-learner", "causal", "DRLearner", gen_causal,
+      lambda fn, X, P, p: fn(**p).fit(X["Y"], X["T"], X=X["X"]), _q_ate,
+      "DRLearner(cv 2).fit(200,000 x 20)", "absolute error of the mean CATE against the planted mean effect",
+      "_mojolearn", params=dict(cv=2, min_propensity=1e-6, random_state=SEED, **_GPU),
+      out=lambda np, r, X, P, p: {"effect": np.asarray(r.effect(X["Xq"]), np.float64).reshape(-1)},
+      peer="econml DRLearner")
+_lane("causal-nn-match", "causal", "NearestNeighborMatch", gen_causal,
+      lambda fn, X, P, p: fn(**p).match(X["e"], X["T"]), _finite,
+      "NearestNeighborMatch(caliper 0.2, 1:1).match(200,000 propensities)", "finite fraction of the matched rows",
+      "_mojolearn", params=dict(caliper=0.2, replace=False, ratio=1, shuffle=True, random_state=SEED, **_GPU),
+      peer="causalml NearestNeighborMatch")
+for _ml in ("SLearner", "TLearner", "XLearner"):
+    _lane("causal-%s" % _ml.lower().replace("learner", "-learner"), "causal", _ml, gen_causal,
+          lambda fn, X, P, p: fn(**p).fit(X["Y"], X["T"], X=X["X"]), _q_ate,
+          "%s(default models).fit(200,000 x 20)" % _ml,
+          "absolute error of the mean CATE against the planted mean effect", "_mojolearn", params=dict(_GPU),
+          out=lambda np, r, X, P, p: {"effect": np.asarray(r.effect(X["Xq"]), np.float64).reshape(-1)},
+          peer="econml %s" % _ml)
+for _fname, _args in (("uplift_curve", ("yb", "uplift", "Tf")), ("qini_curve", ("yb", "uplift", "Tf")),
+                      ("perfect_uplift_curve", ("yb", "Tf")), ("perfect_qini_curve", ("yb", "Tf")),
+                      ("qini_auc_score", ("yb", "uplift", "Tf"))):
+    _lane("causal-%s" % _fname.replace("_", "-"), "causal", ("causal." + _fname, _fname), gen_causal,
+          (lambda a: lambda fn, X, P, p: fn(*[X[k] for k in a], **p))(_args), _finite,
+          "%s(200,000 rows)" % _fname, "finite fraction of the output", "_mojolearn", params=dict(_GPU),
+          peer="scikit-uplift %s" % _fname)
+_loop("loop-causal-effect", "causal", "TLearner",
+      lambda fn, X, P, p: fn(**p).fit(X["cY"], X["cT"], X=X["X"]),
+      lambda m, X, P, p: m.effect(X["Xq"]), _finite,
+      "TLearner().fit(5,000 x 16)", "effect(5,000 rows)", "finite fraction of the effects", "_mojolearn",
+      params=dict(_GPU), peer="econml TLearner.effect")
+
+
+# ---- MCMC, copulas -------------------------------------------------------------------------------------------------
+def _mcmc_call(fn, X, P, p):
+    model = _api("MultivariateNormalModel")(X["loc"], X["cov"])
+    m = fn(_api("NUTS")(model, target_accept_prob=0.8, max_tree_depth=10), **p)
+    m.run(SEED)
+    return m
+
+
+def _q_mcmc(np, X, o, p):
+    s = next((v for k, v in sorted(o.items()) if v.ndim >= 2), None)
+    if s is None:
+        return finite_summary(np, o)
+    s = s.reshape(-1, s.shape[-1])
+    return {"mean_abs_err_vs_target": float(np.abs(s.mean(0) - X["loc"][:s.shape[-1]]).max())}
+
+
+_lane("bayes-mcmc-nuts", "stats", "MCMC", gen_mvn, _mcmc_call, _q_mcmc,
+      "MCMC(NUTS(MultivariateNormalModel 100-d), 500 warmup, 1,000 samples, 4 chains).run()",
+      "largest error of the posterior means against the target's", "_mojolearn",
+      params=dict(num_warmup=MCMC_WARMUP, num_samples=MCMC_SAMPLES, num_chains=MCMC_CHAINS, **_GPU),
+      out=lambda np, r, X, P, p: flat(np, r.get_samples()), peer="numpyro MCMC(NUTS)")
+_lane("copula-gaussian-rvs", "stats", "GaussianCopula", gen_copula,
+      lambda fn, X, P, p: fn(corr=X["corr"], k_dim=X["corr"].shape[0], **_GPU).rvs(nobs=p["nobs"],
+                                                                                    random_state=SEED),
+      lambda np, X, o, p: {"max_corr_err": float(np.abs(np.corrcoef(
+          np.sqrt(2.0) * _erfinv(np, 2.0 * _first(o)[:20_000] - 1.0), rowvar=False) - X["corr"]).max())}
+      if _first(o) is not None else finite_summary(np, o),
+      "GaussianCopula(10-d, AR(1) 0.6).rvs(1,000,000)",
+      "largest error of the normal-score correlation of the draws (first 20,000) against the copula's", "_mojolearn",
+      params=dict(nobs=COPULA_N, **_GPU), out=lambda np, r, X, P, p: {"out": np.asarray(r)},
+      peer="statsmodels GaussianCopula.rvs")
+_loop("loop-copula-logpdf", "stats", "GaussianCopula",
+      lambda fn, X, P, p: fn(corr=X["ccorr"], k_dim=X["ccorr"].shape[0], **p),
+      lambda m, X, P, p: m.logpdf(X["cu"]), _finite,
+      "GaussianCopula(3-d) construction", "logpdf(5,000 points)", "finite fraction of the log densities",
+      "_mojolearn", params=dict(_GPU), peer="statsmodels GaussianCopula.logpdf")
+
+
+def _erfinv(np, y):
+    """Inverse error function (Giles' single-precision approximation refined by two Newton steps), float64."""
+    y = np.clip(np.asarray(y, np.float64), -1 + 1e-12, 1 - 1e-12)
+    w = -np.log((1.0 - y) * (1.0 + y))
+    x = np.where(w < 5.0, y * (1.5 + 0.25 * (w - 2.5)), y * (2.83 + 0.1 * (np.sqrt(w) - 3.0)))
+    for _ in range(4):                               # driver-loop: Newton refinements
+        x = x - (_erf(np, x) - y) / (2.0 / math.sqrt(math.pi) * np.exp(-x * x))
+    return x
+
+
+# ---- chemistry, finance, astro, signal -----------------------------------------------------------------------------
+_lane("chem-morgan-fingerprint", "stats", ("chem.morgan_fingerprint",), gen_smiles,
+      lambda fn, X, P, p: fn(P["mols"], **p), _finite,
+      "chem.morgan_fingerprint(100,000 molecules, radius 2, 2,048 bits)", "finite fraction of the fingerprints",
+      "_mojolearn", params=dict(radius=2, fp_size=2048, count=False, **_GPU),
+      prep=lambda ml, np, X, p: {"mols": _api("chem.read_smiles")(X["smiles"])}, stage_prep=True,
+      peer="RDKit GetMorganFingerprintAsBitVect", notes=["read_smiles runs once per process, before every clock"])
+_lane("chem-read-smiles", "stats", ("chem.read_smiles",), gen_smiles,
+      lambda fn, X, P, p: fn(X["smiles"]), _finite, "chem.read_smiles(100,000 SMILES)",
+      "finite fraction of the molecular graph arrays", "_mojolearn", peer="RDKit MolFromSmiles")
+_lane("mcrisk-mc-european", "mcrisk", ("mcrisk.mc_european",), gen_mc,
+      lambda fn, X, P, p: fn("c", X["S"], X["K"], X["T"], X["r"], X["sigma"], **p),
+      lambda np, X, o, p: dict(rel_err(np, _first(o)[:QUALITY_ROWS], bs_call_ref(
+          np, X["S"][:QUALITY_ROWS], X["K"][:QUALITY_ROWS], X["T"][:QUALITY_ROWS], X["r"][:QUALITY_ROWS],
+          X["sigma"][:QUALITY_ROWS])), note="Monte Carlo error of 100,000 paths expected")
+      if _first(o) is not None else finite_summary(np, o),
+      "mcrisk.mc_european('c', 1,000 options, 100,000 antithetic paths)",
+      "relative error against the Black-Scholes closed form (sampling error expected)", "_mojolearn_mcrisk",
+      params=dict(n_paths=MC_PATHS, antithetic=True, random_state=SEED, **_GPU), peer="QuantLib MCEuropeanEngine")
+_lane("astro-quaternion-rotate", "astro", ("astro.quaternion_rotate",), gen_orbits,
+      lambda fn, X, P, p: fn(X["q"], X["vec"], **p),
+      lambda np, X, o, p: {"norm_preserved_max_err": float(np.abs(np.linalg.norm(_first(o)[:4096], axis=1)
+                                                                  - np.linalg.norm(X["vec"][:4096], axis=1)).max())}
+      if _first(o) is not None else finite_summary(np, o),
+      "astro.quaternion_rotate(10,000,000 quaternions and vectors)", "largest change of a vector's norm (first rows)",
+      "_mojolearn_astro", params=dict(inverse=False, scalar_first=False, **_GPU), peer="scipy Rotation.apply")
+_lane("astro-geodetic2ecef", "astro", ("astro.geodetic2ecef",), gen_orbits,
+      lambda fn, X, P, p: fn(X["lat"], X["lon"], X["alt"], **p), _finite,
+      "astro.geodetic2ecef(10,000,000 points, WGS84)", "finite fraction of the coordinates", "_mojolearn_astro",
+      params=dict(deg=True, **_GPU), peer="pymap3d geodetic2ecef")
+_lane("astro-kepler-propagate", "astro", ("astro.kepler_propagate",), gen_orbits,
+      lambda fn, X, P, p: fn(X["r0"], X["v0"], X["t"], **p), _finite,
+      "astro.kepler_propagate(1,000,000 orbits, one period ahead)", "finite fraction of the states", "_mojolearn_astro",
+      params=dict(newton_iterations=12, **_GPU), peer="poliastro / astropy Kepler propagation")
+_lane("signal-sosfilt", "signal", ("signal.sosfilt",), gen_signal,
+      lambda fn, X, P, p: fn(np_sos(X), X["x"], **p),
+      lambda np, X, o, p: _q_lfilter(np, X, o, p), "signal.sosfilt(one section, 1,024 x 16,384)",
+      "max relative error vs the float64 NumPy recursion (first rows)", "_mojolearn_signal",
+      params=dict(axis=-1, **_GPU), peer="scipy.signal.sosfilt")
+_lane("signal-stft", "signal", ("signal.stft",), gen_signal, lambda fn, X, P, p: fn(X["x"], **p), _finite,
+      "signal.stft(1,024 x 16,384, hann 256)", "finite fraction of the spectra", "_mojolearn_signal",
+      params=dict(fs=1.0, window="hann", nperseg=256, noverlap=128, nfft=256, detrend=False, return_onesided=True,
+                  boundary="zeros", padded=True, axis=-1, scaling="spectrum", **_GPU), peer="scipy.signal.stft")
+_lane("signal-dwt", "signal", ("signal.dwt",), gen_signal, lambda fn, X, P, p: fn(X["x"], "db4", **p), _finite,
+      "signal.dwt(1,024 x 16,384, db4)", "finite fraction of the coefficients", "_mojolearn_signal",
+      params=dict(mode="symmetric", axis=-1, **_GPU), peer="pywt.dwt")
+_lane("signal-cwt", "signal", ("signal.cwt",), gen_signal,
+      lambda fn, X, P, p: fn(X["x"][:64], np_scales(), "morl", **p), _finite,
+      "signal.cwt(64 x 16,384, 32 scales, morl)", "finite fraction of the coefficients", "_mojolearn_signal",
+      params=dict(sampling_period=1.0, method="conv", axis=-1, **_GPU), peer="pywt.cwt")
+_lane("statespace-kalman-filter", "sequence", "KalmanFilter", gen_kalman,
+      lambda fn, X, P, p: fn(X["F"], X["H"], X["Q"], X["R"], **p).filter(X["obs"]), _finite,
+      "KalmanFilter(constant velocity, 4 states, 2 observations).filter(100,000 steps)",
+      "finite fraction of the filtered means and covariances", "_mojolearn",
+      params=dict(initial_state_mean=[0.0, 0.0, 0.0, 0.0], **_GPU), peer="pykalman KalmanFilter.filter")
+_lane("signal-pelt", "signal", "Pelt", gen_pelt,
+      lambda fn, X, P, p: fn(**p).fit_predict(X["sig"], 10.0), _finite,
+      "Pelt(l2, min_size 2, jump 5).fit_predict(100,000 samples, pen 10)", "finite fraction of the breakpoints",
+      "_mojolearn", params=dict(model="l2", min_size=2, jump=5, **_GPU), peer="ruptures Pelt")
+_lane("mixedmodels-mixedlm", "stats", "MixedLM", gen_mixed,
+      lambda fn, X, P, p: fn(X["y"], X["exog"], X["groups"], **p).fit(reml=True),
+      lambda np, X, o, p: rel_err(np, o["fe_params"], X["beta"]) if "fe_params" in o else finite_summary(np, o),
+      "MixedLM(100,000 rows, 1,000 groups, 5 covariates).fit(reml)",
+      "relative error of the fixed effects against the planted ones", "_mojolearn", params=dict(_GPU),
+      out=_fitted_attrs("fe_params"), peer="statsmodels MixedLM")
+_lane("optimize-solve-qp", "linalg", ("optimize.solve_qp",), gen_qp,
+      lambda fn, X, P, p: fn(X["P"], X["q"], X["A"], X["l"], X["u"], **p), _finite,
+      "optimize.solve_qp(500 variables, box + budget)", "finite fraction of the solution", "_mojolearn",
+      params=dict(max_iter=4000, **_GPU), peer="OSQP")
+_lane("portfolio-max-sharpe", "portfolio", ("portfolio.max_sharpe",), gen_assets,
+      lambda fn, X, P, p: fn(X["mu"], X["cov"], **p), _finite,
+      "portfolio.max_sharpe(1,000 assets, long only)", "finite fraction of the weights", "_mojolearn_portfolio",
+      params=dict(risk_free_rate=0.0, weight_bounds=(0.0, 1.0), budget=1.0, **_GPU),
+      peer="PyPortfolioOpt EfficientFrontier.max_sharpe")
+_lane("randstreams-sobol", "stats", "Sobol", lambda np, D, small: {},
+      lambda fn, X, P, p: fn(SOBOL_DIM, scramble=True, seed=SEED, **_GPU).random(p["n"]),
+      lambda np, X, o, p: {"mean_abs_err_vs_half": float(np.abs(_first(o).mean(0) - 0.5).max())}
+      if _first(o) is not None else finite_summary(np, o),
+      "Sobol(16-d, scrambled).random(1,048,576)", "largest error of the column means against 1/2", "_mojolearn",
+      params=dict(d=SOBOL_DIM, scramble=True, n=SOBOL_N, **_GPU), out=lambda np, r, X, P, p: {"out": np.asarray(r)},
+      peer="scipy.stats.qmc.Sobol")
+_lane("randstreams-halton", "stats", "Halton", lambda np, D, small: {},
+      lambda fn, X, P, p: fn(SOBOL_DIM, scramble=True, seed=SEED, **_GPU).random(p["n"]),
+      lambda np, X, o, p: {"mean_abs_err_vs_half": float(np.abs(_first(o).mean(0) - 0.5).max())}
+      if _first(o) is not None else finite_summary(np, o),
+      "Halton(16-d, scrambled).random(1,048,576)", "largest error of the column means against 1/2", "_mojolearn",
+      params=dict(d=SOBOL_DIM, scramble=True, n=SOBOL_N, **_GPU), out=lambda np, r, X, P, p: {"out": np.asarray(r)},
+      peer="scipy.stats.qmc.Halton")
+_loop("loop-randstream-random", "stats", "RandomStream",
+      lambda fn, X, P, p: fn(**p), lambda m, X, P, p: m.random(LOOP_ROWS), _finite,
+      "RandomStream(seed 7) construction", "random(5,000)", "finite fraction of the draws", "_mojolearn",
+      params=dict(seed=SEED, stream=0, **_GPU), peer="numpy Generator.random")
+
+
+def np_sos(X):
+    import numpy as np
+    return np.array([list(X["b"]) + list(X["a"])], dtype=np.float64)
+
+
+def np_scales():
+    import numpy as np
+    return np.arange(1, 33, dtype=np.float64)
+
+
+# ---- the language model (LanguageModel: a compiled Sequential decoder) ---------------------------------------------
+LM_CFG = dict(length=16, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64, n_layers=2, vocab_size=64)
+
+
+def _lm_build(fn, X, P, p):
+    cfg = _api("LanguageModelConfig")(**LM_CFG)
+    m = fn(cfg, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01, **p)
+    m.train_step(X["lm_x"], X["lm_y"])
+    return m
+
+
+_loop("loop-lm-next-tokens", "sequence", "LanguageModel", _lm_build,
+      lambda m, X, P, p: m.next_tokens(X["lm_x"]), _finite,
+      "LanguageModel(2 layers, d_model 32, vocab 64, length 16) + one train_step on 32 rows",
+      "next_tokens(32 rows of 16 ids): the greedy generate step", "finite fraction of the tokens", _SEQ,
+      params=dict(_GPU), peer="transformers LlamaForCausalLM greedy step")
+_loop("loop-lm-train-step", "sequence", "LanguageModel", _lm_build,
+      lambda m, X, P, p: m.train_step(X["lm_x"], X["lm_y"]), _finite,
+      "LanguageModel(2 layers, d_model 32, vocab 64, length 16) + one train_step on 32 rows",
+      "train_step(32 rows of 16 ids): forward, token cross-entropy, backward, AdamW", "finite fraction of the loss",
+      _SEQ, params=dict(_GPU), peer="transformers LlamaForCausalLM training step")
 
 
 # ---------------------------------------------------------------------------------------------------------------

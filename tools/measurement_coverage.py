@@ -130,7 +130,9 @@ NOT_MEASURED = (
                              "board (COVERAGE.md)"),
     ("mojolearn.models.Parallel*", "multi-GPU model, excluded from the single-GPU board (COVERAGE.md)"),
     # CPU host bindings: the CPU is never timed (AGENTS.md "Measurement and fairness": our CPU is never raced or timed)
-    ("mojolearn.*Inference", "CPU host binding (inference); the board never times a CPU route (AGENTS.md)"),
+    # (the `mojolearn.*Inference` row left, lane measure-lists round 2 2026-12-08: LanguageModelInference has none of
+    # the inventory's operations (logits / loss / next-token methods), so the runtime inventory lists no *Inference
+    # name and the row was dead; API_NOT_MEASURED keeps its reason for --api)
     ("mojolearn.Host*", "CPU host binding; the board never times a CPU route (AGENTS.md)"),
     ("mojolearn.host_*", "CPU host binding; the board never times a CPU route (AGENTS.md)"),
     # no peer library implements it
@@ -181,6 +183,7 @@ NOT_MEASURED = (
 #: functions) the board does not time, beyond NOT_MEASURED. Kept apart from NOT_MEASURED because these patterns
 #: name C-library entries the 418-name runtime inventory does not list (that table's rows must stay live there).
 API_NOT_MEASURED = (
+    ("mojolearn.*Inference", "CPU host binding (inference); the board never times a CPU route (AGENTS.md)"),
     ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
     ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
