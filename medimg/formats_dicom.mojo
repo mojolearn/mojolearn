@@ -366,10 +366,11 @@ def dicom_numbers(f: DcmFile, tag: Int) -> List[Float64]:
 
 
 def _signature_text(f: DcmFile, tag: Int) -> String:
-    """A series signature value as Python compares it: absent "\\x00none", else its text (IS as its integer)."""
+    """A series signature value as Python compares it: absent "<absent>" (no DICOM value holds '<'), else its text
+    (IS as its integer)."""
     var k = f.find(tag)
     if k < 0:
-        return String("\x00none")
+        return String("<absent>")
     var text = _value_text(f, k)
     if tag == T_SERIES_NUMBER:
         var parsed = schema_parse_int(text)
@@ -901,7 +902,7 @@ def dicom_write(labels: Int, label_dtype: Int, dims: List[Int], files: List[Stri
     var plane = rows * cols
     # the series' UID from the source instances, the description and the labels (module note, THE UIDS)
     var item = 1 if label_dtype == 4 else (4 if label_dtype == 2 or label_dtype == 0 else 8)
-    var seed = String("mojolearn.write_dicom\x00") + description + "\x00" + sha256_hex_addr(labels, n * plane * item)
+    var seed = String("mojolearn.write_dicom\n") + description + "\n" + sha256_hex_addr(labels, n * plane * item)
     var implementation = dicom_uid(String("mojolearn DICOM writer"))
     var paths = List[String](capacity=n)
     for k in range(n):  # driver-loop: over the slices (their names)
@@ -912,7 +913,7 @@ def dicom_write(labels: Int, label_dtype: Int, dims: List[Int], files: List[Stri
     var sources = List[DcmFile]()
     for k in range(n):  # driver-loop: over the source files (their parse; the slice order is the RESULT's)
         sources.append(dicom_open(files[k]))
-        seed += "\x00" + dicom_text(sources[k], T_SOP_INSTANCE)
+        seed += "\n" + dicom_text(sources[k], T_SOP_INSTANCE)
     var series_uid = dicom_uid(seed)
     var errors = List[String](length=n, fill=String(""))
     var sources_at = Int(sources.unsafe_ptr())
