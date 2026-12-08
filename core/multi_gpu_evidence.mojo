@@ -23,7 +23,8 @@ THE PARTS (`parts`, a bit mask; the tool runs each part as its own process, modu
     saved on 1 and restored on N (N = the largest count): the restored run must give its same_as lane's digest (the
     uninterrupted fit: parameters, optimizer state and data position). A lane with a same_as partner must give the
     partner's digest at every N; a lane with a recorded reference must give it at N = 1.
-  2 PROCESSES. (b) The DistributedProgram lane `_JOINED_LANE` trained by `processes` workers joined to one
+  2 PROCESSES. (b) The DistributedProgram lanes `_JOINED_LANE` and `_JOINED_TWO_OUTPUT_LANE` (a two-output program,
+    loss="output": genfix6, lane driver-gaps W-DG7), each trained by `processes` workers joined to one
     Coordinator on 127.0.0.1 (each worker the lane's own calls with a `join` before its fit and a `leave` after it,
     owning a contiguous block of the logical shards; the Coordinator and the workers are host tasks of this process,
     the loopback form of the core verify's peer lane, over the same sockets and protocol a second process would use):
@@ -84,6 +85,10 @@ comptime _WORDS = "mojolearn multi-GPU evidence: "
 #: rows, batch, epochs or logical_shards changes these two words with it (the Coordinator refuses a round count that
 #: differs: the run fails in words, never passes).
 comptime _JOINED_LANE = "distributed.uninterrupted_replay"
+#: genfix6 (lane driver-gaps W-DG7): the two-output program (loss sum, valid count; loss="output") joined the same way
+#: (CROSS_PROTOCOL_V2, autograd/distributed_join.mojo THE WHOLE-GROUP FOLD). Its lane keeps the same four logical
+#: shards, 19 rows, batches of 7 and 5 epochs, so the two words below hold for both lanes.
+comptime _JOINED_TWO_OUTPUT_LANE = "distributed.session_two_output"
 comptime _JOINED_SHARDS = 4
 comptime _JOINED_STEPS = 15
 comptime _JOINED_TIMEOUT = 120.0
@@ -382,11 +387,19 @@ def _owned_shards(worker: Int, workers: Int, logical: Int) -> List[Int]:
 
 
 def _processes_part(mut doc: JsonDoc, cases: Int, processes: Int) raises -> Bool:
-    """Part 2 (module note); True when the case did not fail."""
-    var k = verify_lane_find(String(_JOINED_LANE))
+    """Part 2 (module note): the joined lanes, one case each (genfix6: the one-output replay lane and the two-output
+    program lane); True when no case failed. Both cases run; a failing first one does not hide the second."""
+    var first = _processes_case(doc, cases, processes, String(_JOINED_LANE))
+    var second = _processes_case(doc, cases, processes, String(_JOINED_TWO_OUTPUT_LANE))
+    return first and second
+
+
+def _processes_case(mut doc: JsonDoc, cases: Int, processes: Int, joined_lane: String) raises -> Bool:
+    """One joined lane of part 2 (module note); True when the case did not fail."""
+    var k = verify_lane_find(joined_lane)
     var node = json_add_object(doc)
     json_put(doc, node, String("part"), json_add_string(doc, String("processes")))
-    json_put(doc, node, String("case"), json_add_string(doc, String(_JOINED_LANE)))
+    json_put(doc, node, String("case"), json_add_string(doc, joined_lane))
     json_put(doc, node, String("processes"), json_add_int(doc, processes))
     json_put(doc, node, String("logical_shards"), json_add_int(doc, _JOINED_SHARDS))
     var alone = _variant(k, 1, 1)
