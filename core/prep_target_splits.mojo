@@ -8,7 +8,8 @@ list of (train, test) index pairs (bindings/prep_encode_native_door.mojo `_targe
 from :2963-2970 for a cv that is not an integer). The C forms:
 
   * a splitter: `cv` given as a splitter's STATE HANDLE (the schema's "type": "cv" reading, which checks the handle
-    names a splitter); its spec is read at the fit (core/split_member.mojo `split_spec_of_handle`), and its splits of
+    names a splitter); its spec is copied into the record at construction (`prep_target_cv_capture`, round 2: a
+    handle freed after construction does not refuse the fit), and its splits of
     THIS fit's rows computed by the splitter door's plans (core/msel_split_spec_run.mojo `msel_spec_sides`: the core's
     class codes for a labelled y, so a stratified splitter stratifies on the labels as `cv.split(X, y)` did;
     `msel_spec_sides_targets` for a numeric y);
@@ -54,15 +55,31 @@ def _cv_handle(record: MemberSchemaRecord) -> Int:
     return 0
 
 
+def prep_target_cv_capture(mut record: MemberSchemaRecord):
+    """THE SPLITTER'S SPEC, COPIED AT CONSTRUCTION (lane parity-large-a round 2): a `cv` given as a splitter handle
+    has its spec read now into `record.cv_spec` (origin/main's door kept the splitter object itself), so the fit reads
+    the record and a handle freed after construction does not refuse it. A handle that names no live splitter keeps
+    nothing (the fit then refuses it in words). Once per construction / set_params of a Prep state."""
+    record.cv_spec = List[MselSplitSpec]()
+    var handle = _cv_handle(record)
+    if handle == 0:
+        return
+    try:
+        var spec = split_spec_of_handle(handle)
+        if spec.kind != MSEL_SPEC_NONE:
+            record.cv_spec.append(spec^)
+    except:
+        pass  # no live splitter: the fit's words
+
+
 def prep_target_splits(record: MemberSchemaRecord, mut call: MemberCall, est: String,
                        mut held: PrepSplitsHeld) raises -> Bool:
     """The splits of a TargetEncoder fit_transform given a splitter or explicit folds (module note) into `held`, and
     `call` flagged MEMBER_SPLITS_GIVEN with `call.column_index` their rows. False (nothing done) for an integer cv.
     `call.y` is the member's y: the core's int32 class codes (`call.classes` > 0) or the caller's numbers as given."""
     var explicit = len(record.fold_test_ends) > 0
-    var handle = 0 if explicit else _cv_handle(record)
-    if not explicit and handle == 0:
-        return False
+    if not explicit and len(record.cv_spec) == 0:
+        return False  # an integer cv (or a splitter no longer live at construction: refused by its reading then)
     var n = call.x.rows
     if explicit:
         var train_at = 0
@@ -79,15 +96,8 @@ def prep_target_splits(record: MemberSchemaRecord, mut call: MemberCall, est: St
             held.sides.train.append(tr^)
             held.sides.test.append(te^)
     else:
-        var spec = MselSplitSpec()
-        try:
-            spec = split_spec_of_handle(handle)
-        except:
-            raise Error("TypeError: mojolearn core C API: " + est + " cv names a splitter handle that is no longer "
-                + "live; keep the splitter until the fit")
-        if spec.kind == MSEL_SPEC_NONE:
-            raise Error("TypeError: mojolearn: " + est + " cv must be an integer, a mojolearn splitter or a list of "
-                + "(train, test) index arrays")
+        # the spec copied at construction (`prep_target_cv_capture`): read in place, no handle lookup per fit
+        ref spec = record.cv_spec[0]
         var y = call.y
         if call.classes > 0 and y.dense_host(MEMBER_I32):
             held.sides = msel_spec_sides(spec, n, y.data, call.classes, MselGroupCodes())

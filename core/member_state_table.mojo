@@ -125,7 +125,10 @@ struct MemberStateTable(Defaultable, Movable):
 # V9 (lane wire-core2, 2026-12-07): MemberSchemaRecord gained `fit_epoch` (lane p1b2 W8), SchemaAttribute
 # `state_blocks` / `none_negative` (lack-a3), SchemaValue's DICT text items (nn3b W1); name and version move together
 # V10 (lane wire-core3, 2026-12-07): MemberSchemaRecord gained `kept_arrays` (a keep:false copied array, one shared copy)
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV10", 10]
+# V11 (lane parity-large-a, 2026-12-08): MemberLabels gained `sorted_words` / `order` (classes in a given order) and
+# MemberSchemaRecord gained `cv_spec` (a TargetEncoder's splitter spec, copied at construction); name and version move
+# together
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV11", 11]
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 

@@ -204,6 +204,17 @@ def member_labels_given_order(value: SchemaValue, y_dtype: Int, est: String) rai
     var text = List[UInt8]()
     var view = _given_view(value, y_dtype, est, ints, text,
                            "ValueError: mojolearn core: " + est + " classes holds no class; pass classes=None")
+    var labels = member_labels_in_order(view, est)
+    _ = len(ints)  # read through `view` above
+    _ = len(text)
+    return labels^
+
+
+def member_labels_in_order(view: MemberMatrix, est: String) raises -> MemberLabels:
+    """Classes AS GIVEN, in their order (`member_labels_given_order`'s body; lane parity-large-a round 2: also the
+    restore of a saved label transformer's classes_, core/member_host_door.mojo `member_host_labels_restore`, so a
+    MultiLabelBinarizer saved with unsorted given classes keeps their order): `view` n values (int64, float64 or
+    NUL-ended TEXT, one after another). Once per fit or restore."""
     var n = view.rows
     if view.dtype == MEMBER_LABELS_TEXT:
         var offsets = List[UInt64](capacity=n)
@@ -217,11 +228,9 @@ def member_labels_given_order(value: SchemaValue, y_dtype: Int, est: String) rai
         var packed = List[UInt8](capacity=at)
         for b in range(at):  # small-loop(the bytes of the given classes, once per fit)
             packed.append(src[b])
-        _ = len(text)  # read through `src` above
         return MemberLabels(offsets^, packed^)
     var ranks = List[Int32]()
     var encoded = member_labels_encode(view, est, ranks, MEMBER_LABELS_ANY_NUMBER)
-    _ = len(ints)  # read through `view` by the encoder above
     var k = encoded.count()
     var words = List[UInt64](capacity=n)
     var order = List[Int32](length=k, fill=Int32(0))
