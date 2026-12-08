@@ -144,6 +144,7 @@ from autograd.nn_optim import NN_SCHED_PLATEAU, nn_optim_admit
 from autograd.nn_pgseq import PGSEQ_GROUP_WORDS
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS
 from autograd.model_blocks import block_param_names, is_block
+from autograd.model_blocks import LAYER_BATCH_NORM  # lane audit-wide: the layer a wide training forward writes
 from autograd.batch_source import batch_source_fit_words, BatchSourcePtr
 from autograd.session_member import session_batch_source_open, session_batch_source_moved
 from autograd.sliding_window import (
@@ -411,6 +412,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     # clear the marks; a wide call parsed the program and resolved the parameter groups' layout every call before)
     var w_session: Int
     var w_session_n: Int
+    var w_session_dirty: Bool  # a step wrote the session (else the slot's arrays still hold its words)
     var w_plan: WidePlan
     var w_plan_ok: Bool
     var w_cfg: WideConfig
@@ -490,6 +492,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.w_grads = List[UInt8]()
         self.w_session = 0
         self.w_session_n = 0
+        self.w_session_dirty = False
         self.w_plan = WidePlan()
         self.w_plan_ok = False
         self.w_cfg = WideConfig()
@@ -3472,7 +3475,7 @@ def _wide_admit(slot: _SlotP, call: _CallP, query: Int) raises:
     with the way back (its float32 body reads params_ as float32 words). lane audit-wide: the steps and evaluate use
     the wide training session; every other method settles it first (one Int compare when none is held)."""
     if (query != _Q_TRAIN_STEP and query != _Q_TRAIN_STEPS and query != _Q_LOSS_AND_GRADS and query != _Q_APPLY
-            and query != _Q_EVALUATE):
+            and query != _Q_EVALUATE and query != _Q_FORWARD):
         _wide_settle(slot)
     if (query == _Q_RESIDUAL_BLOCK or query == _Q_PARALLEL or query == _Q_GATED or query == _Q_ENCODER
             or query == _Q_DECODER):
@@ -3710,6 +3713,50 @@ def _wide_cfg(slot: _SlotP) raises -> WideConfig:
     return slot[].w_cfg.copy()
 
 
+def _wide_session_ensure(slot: _SlotP, n_params: Int) raises -> Int:
+    """lane audit-wide: the arena of the model's training session, PINNED (seq_wide_session_unpin after the call): the
+    held one, or one opened with the slot's words (params_, and the optimizer buffers it holds, zeros for those it does
+    not: the session store's four ranges always hold words), so that predict / predict_proba / evaluate / a forward
+    read the parameters on the column in place, as the float32 model's resident block does, instead of uploading
+    them every call. 0: no session (no parameters of this size, or a full store: the call uploads as before)."""
+    var owner = Int(slot)
+    if slot[].w_session != 0:
+        if slot[].w_session_n == n_params:
+            var at = seq_wide_session_find(owner, slot[].w_session)
+            if at == 0:
+                slot[].w_session = 0
+                slot[].w_session_n = 0
+                raise seq_wide_session_lost()
+            return at
+        _wide_settle(slot)
+    var whole = n_params * wide_item(slot[].wide)
+    if not slot[].has_params or len(slot[].w_params) != whole:
+        return 0
+    var zeros = List[UInt8]()
+    var m = Int(slot[].w_moment.unsafe_ptr())
+    var v = Int(slot[].w_variance.unsafe_ptr())
+    var w = Int(slot[].w_third.unsafe_ptr())
+    if len(slot[].w_moment) != whole or len(slot[].w_variance) != whole or len(slot[].w_third) != whole:
+        zeros = List[UInt8](length=whole, fill=0)
+        if len(slot[].w_moment) != whole:
+            m = Int(zeros.unsafe_ptr())
+        if len(slot[].w_variance) != whole:
+            v = Int(zeros.unsafe_ptr())
+        if len(slot[].w_third) != whole:
+            w = Int(zeros.unsafe_ptr())
+    var r = seq_wide_session_open(owner, n_params, slot[].wide, Int(slot[].w_params.unsafe_ptr()), m, v, w)
+    _ = zeros.unsafe_ptr()
+    _ = slot[].w_params.unsafe_ptr()
+    _ = slot[].w_moment.unsafe_ptr()
+    _ = slot[].w_variance.unsafe_ptr()
+    _ = slot[].w_third.unsafe_ptr()
+    if r[1] != 0:
+        slot[].w_session = r[0]
+        slot[].w_session_n = n_params
+        slot[].w_session_dirty = False
+    return r[1]
+
+
 def _wide_settle(slot: _SlotP) raises:
     """lane audit-wide: end the wide training session (the session store's module note), its parameters and optimizer
     buffers into the slot's w_* arrays (one download of the four ranges): every wide operation but the steps and
@@ -3721,6 +3768,11 @@ def _wide_settle(slot: _SlotP) raises:
     var item = wide_item(slot[].wide)
     slot[].w_session = 0
     slot[].w_session_n = 0
+    if not slot[].w_session_dirty:
+        # nothing wrote it (predict, evaluate, a forward without batch_norm): the slot's arrays are its words
+        seq_wide_session_drop(Int(slot))
+        return
+    slot[].w_session_dirty = False
     slot[].w_params = List[UInt8](length=n * item, fill=0)
     slot[].w_moment = List[UInt8](length=n * item, fill=0)
     slot[].w_variance = List[UInt8](length=n * item, fill=0)
@@ -4337,6 +4389,8 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         raise error^
     if sess != 0:
         seq_wide_session_unpin(owner)
+        if stepping or wpart == WIDE_PART_GRADS:
+            slot[].w_session_dirty = True  # its words differ from the slot's arrays now (loss_and_grads: batch_norm)
     if not stepping:
         # evaluate / loss_and_grads read the lent arrays and wrote nothing into them
         if lent:
@@ -4436,15 +4490,34 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
     var out = List[UInt8](length=rows * n_out * wide_item(slot[].wide), fill=0)
     var g = List[UInt8]()
     var losses = List[Float64]()
-    # lane audit-wide: the parameters LENT to the call (swapped in and back; they were copied before)
-    swap(st.params, slot[].w_params)
+    # lane audit-wide: a model without batch_norm writes nothing in a training forward: it reads the parameters in
+    # the model's session in place (held, or opened with the slot's words); a batch_norm model's training forward
+    # updates its running statistics, which forward never keeps: it settles the session and runs on the slot's
+    # parameters, LENT to the call (swapped in and back; they were copied before)
+    var writes = False
+    for i in range(plan.n):  # driver-loop: over layers (model structure)
+        if plan.kinds[i] == LAYER_BATCH_NORM:
+            writes = True
+    var sess = 0
+    if writes:
+        _wide_settle(slot)
+    else:
+        sess = _wide_session_ensure(slot, plan.NP)
+    if sess == 0:
+        swap(st.params, slot[].w_params)
     try:
         seq_wide_step(slot[].wide, plan, cfg, WIDE_PART_FORWARD, x, x, lens, 1, rows, st, 0, g, losses,
-                      Int(out.unsafe_ptr()))
+                      Int(out.unsafe_ptr()), sess)
     except error:
-        swap(st.params, slot[].w_params)
+        if sess != 0:
+            seq_wide_session_unpin(Int(slot))
+        else:
+            swap(st.params, slot[].w_params)
         raise error^
-    swap(st.params, slot[].w_params)
+    if sess != 0:
+        seq_wide_session_unpin(Int(slot))
+    else:
+        swap(st.params, slot[].w_params)
     _ = lens.unsafe_ptr()
     var shape: List[Int] = [rows, n_out]
     seq_result_append(call, seq_result_shaped(String("output"), slot[].wide, shape, out^))
@@ -4632,8 +4705,18 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     ref plan = slot[].w_plan
     # lane seq-dtypes2: the rows' lengths (the recurrent cells' packed steps, the attention's key padding)
     var lens = _wide_lengths(seq_array(call, 0), n, plan, "lengths")
-    seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item, dst.data,
-                     lens)
+    # lane audit-wide: the parameters stay on the column between predicts (the model's session, read in place: the
+    # float32 model's resident block's rule); every predict uploaded params_ before
+    var sess = _wide_session_ensure(slot, plan.NP)
+    try:
+        seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item,
+                         dst.data, lens, sess)
+    except error:
+        if sess != 0:
+            seq_wide_session_unpin(Int(slot))
+        raise error^
+    if sess != 0:
+        seq_wide_session_unpin(Int(slot))
     _ = slot[].w_params.unsafe_ptr()
     _ = lens.unsafe_ptr()
 
@@ -4671,8 +4754,11 @@ def _wide_export(slot: _SlotP, call: _CallP) raises:
 
 
 def _wide_operation(slot: _SlotP, call: _CallP, operation: Int) raises:
-    """A member operation of a float64 / float16 model; the wide training session settles first (lane audit-wide)."""
-    _wide_settle(slot)
+    """A member operation of a float64 / float16 model. lane audit-wide: fit, export (params_ and the optimizer
+    buffers are read from the slot) and import settle the wide training session first; predict and predict_proba
+    read it in place; outputs reads neither."""
+    if operation == MEMBER_OP_FIT or operation == MEMBER_OP_EXPORT or operation == MEMBER_OP_IMPORT:
+        _wide_settle(slot)
     if operation == MEMBER_OP_FIT:
         _wide_fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:

@@ -2481,6 +2481,10 @@ def seq_wide_session_open(owner: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int
         _ws_copy(s, i, span, m, item_bytes, True)
         _ws_copy(s, i, 2 * span, v, item_bytes, True)
         _ws_copy(s, i, 3 * span, w, item_bytes, True)
+        comptime if _WS_DEV:
+            # the host arrays may go right after this call (a caller's zeros): the uploads are done first (once a
+            # session)
+            sequence_ctx().synchronize()
         var at = _ws_base(s, i)
         _ws_unlock(s)
         return (token, at)
@@ -5061,7 +5065,9 @@ def _step[S: DType, A: DType](
                 else:
                     za.p0 = _bp(rt.at(o_w))
                     rt.launch[S, A, W_FILL](za, NP)
-        elif part != WIDE_PART_EVAL:
+        elif part != WIDE_PART_EVAL and part != WIDE_PART_FORWARD:
+            # a fresh optimizer state (the parts that step, and a session's first loss_and_grads); evaluate and forward
+            # never touch a session's buffers
             za.p0 = _bp(rt.at(o_m))
             rt.launch[S, A, W_FILL](za, NP)
             za.p0 = _bp(rt.at(o_w))
@@ -5216,8 +5222,10 @@ comptime _PREDICT_CHUNK = 4096
 
 def _predict[S: DType, A: DType](
     plan: WidePlan, params: List[UInt8], X: CastIn, transform: Int, classes: List[UInt8], class_item: Int,
-    dst_addr: Int, lens: List[Int32],
+    dst_addr: Int, lens: List[Int32], sess: Int = 0,
 ) raises:
+    """lane audit-wide: `sess` the model's training session's arena (0: none): its parameter range is read in place
+    (a held session's words are the model's; nothing is uploaded), else `params` is uploaded."""
     comptime DEV = TARGET_COLUMN != COLUMN_CPU
     comptime ES = size_of[Scalar[S]]()
     comptime EA = size_of[Scalar[A]]()
@@ -5234,7 +5242,7 @@ def _predict[S: DType, A: DType](
         o_xraw = _take(size, X.nbytes())
     var o_flag = _take(size, 64)
     var o_len = _take(size, N * 4 if len(lens) > 0 else 0)
-    var o_p = _take(size, NP * ES)
+    var o_p = _take(size, NP * ES if sess == 0 else 0)
     var labels = transform == WIDE_OUT_LABELS
     var o_out = _take(size, N * 4 if labels else N * O * ES)
     var o_cls = _take(size, len(classes))
@@ -5243,7 +5251,10 @@ def _predict[S: DType, A: DType](
     _layout(lay, size, plan, chunk, False, ES, EA)
     var rt = WideRun[DEV](size)
     _cast_x[S, A, DEV](rt, plan, X, o_xraw, o_x, o_flag)
-    rt.put(o_p, Int(params.unsafe_ptr()), NP * ES)
+    if sess != 0:
+        o_p = sess - rt.base  # the session's parameter range, addressed from this call's run
+    else:
+        rt.put(o_p, Int(params.unsafe_ptr()), NP * ES)
     if len(lens) > 0:
         rt.put(o_len, Int(lens.unsafe_ptr()), N * 4)
     if labels:
@@ -5286,17 +5297,18 @@ def _predict[S: DType, A: DType](
 
 def seq_wide_predict(
     dtype: Int, plan: WidePlan, params: List[UInt8], X: CastIn, transform: Int, classes: List[UInt8],
-    class_item: Int, dst_addr: Int, lens: List[Int32],
+    class_item: Int, dst_addr: Int, lens: List[Int32], sess: Int = 0,
 ) raises:
     """A wide model's predict (WIDE_OUT_*) of X into the caller's dst (the model's dtype, or the classes' for labels);
-    `lens` the rows' sequence lengths (empty: none)."""
+    `lens` the rows' sequence lengths (empty: none); `sess` the model's session arena (0: none; lane audit-wide)."""
     if dtype == WIDE_F64:
         comptime if TARGET_COLUMN == COLUMN_APPLE:
             raise Error(WIDE_MPS_F64)
         else:
-            _predict[DType.float64, DType.float64](plan, params, X, transform, classes, class_item, dst_addr, lens)
+            _predict[DType.float64, DType.float64](plan, params, X, transform, classes, class_item, dst_addr, lens,
+                                                   sess)
             return
-    _predict[DType.float16, DType.float32](plan, params, X, transform, classes, class_item, dst_addr, lens)
+    _predict[DType.float16, DType.float32](plan, params, X, transform, classes, class_item, dst_addr, lens, sess)
 
 
 # ---------------------------------------------------------------- conversions between the model dtypes (to())
