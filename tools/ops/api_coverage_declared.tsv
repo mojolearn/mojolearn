@@ -37,6 +37,19 @@ parallel_classical.apply_kernel_method	cpu	A cooperative several-GPU driver by d
 family:NN_SCVI	route_gpu	autograd/scvi_member.mojo:276
 family:SPLIT	route_gpu	core/member_route_rows_meta.mojo:169
 table:mojolearn.msel.functions.v1	route_gpu	core/member_route_rows_meta.mojo:169
+# ---- family EXPLAIN (lane gpu-gaps, 2026-12-08): core/member_route_rows_explain.mojo routes every kind to the column's
+# x_trees glue image (x_trees_glue_v1); the glue chooses the device body by XTREES_DEVICE_OPS = TARGET_COLUMN !=
+# COLUMN_CPU (xtrees/glue_runs.mojo:124). Each row names the guard of the glue run the entry's GPU column takes.
+TreeExplainer.shap_values	route_gpu	xtrees/glue_runs.mojo:1746
+TreeExplainer.shap_values	route_gpu	xtrees/glue_runs.mojo:1780
+TreeExplainer.shap_interaction_values	route_gpu	xtrees/glue_runs.mojo:1758
+TreeExplainer.shap_interaction_values	route_gpu	xtrees/glue_runs.mojo:1791
+TreeExplainer.close	route_gpu	xtrees/glue_runs.mojo:1769
+KernelExplainer.shap_values	route_gpu	xtrees/glue_runs.mojo:1353
+KernelExplainer.shap_values	route_gpu	xtrees/glue_runs.mojo:1371
+PermutationExplainer.shap_values	route_gpu	xtrees/glue_runs.mojo:1417
+PermutationExplainer.shap_values	route_gpu	xtrees/glue_runs.mojo:1431
+ImportedTreeModel.predict	route_gpu	xtrees/glue_runs.mojo:1607
 # ---- one entry on every column by design (the rows files' own notes)
 family:PARALLEL	gpu	The member reads no slot of its route: its work is the wrapped estimator's own member calls, each on its state's own column route (core/member_route_rows_parallel.mojo note).
 table:mojolearn.msel.cv.v1	gpu	The cross-validation tools run the search on the estimator's own route, each fit and score on the estimator state's column (core/function_rows_misca.mojo note).

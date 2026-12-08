@@ -13,6 +13,14 @@ replaces W-ROUTE-1's call):
     if explain_route_serves(family):
         return _with_kind(explain_route_kind(family, kind, device, mode, vendor), kind)
 
+THE GPU COLUMN (lane gpu-gaps, 2026-12-08): the glue image chooses every device body at build time by
+`XTREES_DEVICE_OPS = TARGET_COLUMN != COLUMN_CPU` (xtrees/glue_runs.mojo:124): TreeSHAP values and interactions on
+the retained device cache (tree_shap_cache_values_run / _interactions_run; an imported forest's
+import_shap_values_run / _interactions_run), close its device release, the agnostic explainers' KernelSHAP and
+permutation synthesis and solve on the device (kshap_synth_run, kshap_solve_run, pshap_synth_run, pshap_values_run;
+the explained model predicts on its own state's column route), ImportedTreeModel.predict the device forest walk
+(import_predict_run). tools/ops/api_coverage_declared.tsv names each guard line (route_gpu).
+
 COST (AGENTS.md "Care"): resolution is a metadata operation, once per member construction; serial by nature."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
