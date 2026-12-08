@@ -49,6 +49,39 @@ COLUMN_CHOICE = {
     "compiled_in": ("mojo",),
 }
 
+#: THE TABLE X (lane forms-c, 2026-12-08; capi/mojolearn_core.h MOJOLEARN_X_TABLE, core/admission_table.mojo): an X
+#: whose columns are not all numbers travels as ONE borrowed mojolearn_table of column pieces, passed where x goes
+#: with MOJOLEARN_X_TABLE in x_dtype (a method plan's `x_table`). Every adapter takes its language's natural table
+#: (`natural`) and lends its column storage by pointer: numbers as a strided rank-1 descriptor, fixed-width text by
+#: its cells' address, codes by their buffer with their categories as pieces; only a language's own cells (text
+#: objects, missing markers) are laid out ONCE as tag + word + UTF-8 text (CELLS). No adapter encodes, sorts, hashes,
+#: parses or shifts a value or a code: the core keys the categories (the estimator's family in `families` reads them;
+#: any other refuses a text column in words). LIFETIME: every piece is lent for the one call; the adapter keeps its
+#: column objects and the cells it laid out alive until the call returns, and the core copies what a fitted model
+#: keeps (the category map).
+TABLE_FORM = {
+    "families": ("GBDT",),
+    "x_dtype_word": "X_TABLE",
+    "pieces": ("COLUMN_NUMBERS", "COLUMN_CELLS", "COLUMN_FIXED_TEXT", "COLUMN_ARROW", "COLUMN_CODES"),
+    # a CODES piece's flags: MOJOLEARN_COLUMN_ONE_BASED for codes that count from 1 (R's factor, Julia's refs)
+    "codes_one_based": "COLUMN_ONE_BASED",
+    "natural": {
+        "python": "a pandas DataFrame (text, category, Arrow-backed columns), a pyarrow Table / RecordBatch, a 2-D "
+                  "NumPy object / U / S array, or a list of rows with text cells",
+        "go": "a mojolearn.Table of typed columns (Numbers, Texts, Categorical)",
+        "rust": "a mojolearn::Table of Column values (an enum of column vectors: numbers, texts, codes)",
+        "cpp": "a mojolearn::Table of Column values (a std::variant of column vectors: numbers, texts, codes)",
+        "julia": "a NamedTuple of column vectors (Tables.jl's column table shape; no dependency added): numbers, "
+                 "AbstractString / missing, a CategoricalArray by its refs and levels",
+        "r": "a data.frame: numeric, integer and logical columns as numbers, character columns as text cells, "
+             "factors by their codes (MOJOLEARN_COLUMN_ONE_BASED) and levels",
+        "matlab": "a table: numeric and logical variables as numbers, cellstr and string variables as text cells, "
+                  "categorical variables as text cells of their categories",
+        "mojo": "a mojolearn Table struct of typed columns (numbers, texts, codes)",
+        "lean": "a Mojolearn.Table structure of typed columns (numbers, texts, codes)",
+    },
+}
+
 # inputs a runtime passes as arrays of the call: X (rank 2; absent for an X-less method), y, sample_weight
 RUNTIME_INPUTS = {"X", "y", "sample_weight"}
 #: inputs a runtime passes as ARRAY-VALUED METHOD KEYWORDS of the call (W2 decision (m): exog, lengths and
@@ -514,6 +547,9 @@ PYTHON_ONLY_KEYS = {
     "as_bytes_text": "Python's refusal words for an object that exports no buffer",
     "none_item_text": "a Python None among a list of arrays, refused before the call (a typed list holds no None)",
     "from_result": "a Python dict / result object passed back as an argument (others pass the field's array)",
+    # lane forms-c (today's additions, item 2)
+    "python_shards": "Python's list of lists of shard arrays flattened into the C form's parts; every other "
+                     "language passes the C form itself (the flat shard tensors and the counts param)",
 }
 
 
@@ -924,6 +960,11 @@ def method_plan(m):
         "python_attributes_from": list(m.get("python_attributes_from") or []),
         "takes_weight": any(i["name"] == "sample_weight" for i in inputs),
         "constructor_fit": False,   # set by estimator_plan: the fit the constructor runs on its data
+        # lane forms-c (THE TABLE X, TABLE_FORM): the method's X may be the language's table (a mojolearn_table with
+        # MOJOLEARN_X_TABLE): an X of rows given to mojolearn_member_fit / _call / _call_named, never an admit
+        # method's arrays and never an X of a stated element type (x_dtype)
+        "x_table": bool(any(i["name"] == "X" for i in inputs) and m.get("call") != "admit"
+                        and not m.get("x_dtype")),
     })
     # adapters4 (difference 2, closed): THE RICH CALL'S POSITIONAL SLOTS, one rule for every runtime: an admit method's
     # Python order (admit_order); any other rich method's Python positions (positional_order: the positional inputs,
@@ -1097,6 +1138,9 @@ def estimator_plan(e):
         "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
         "kwargs": e.get("kwargs"),
         "model_format": e.get("model_format"),
+        # lane forms-c: the estimator's family reads a table's text and categorical columns (TABLE_FORM "families");
+        # any other family takes a table of numbers only (the core refuses a text column in words)
+        "text_x": e.get("family", "") in TABLE_FORM["families"],
     })
 
 

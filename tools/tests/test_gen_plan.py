@@ -204,7 +204,9 @@ LATE_KEYS = ("python_answer", "python_rank3", "fit_keywords_of", "exog_rows", "x
              "returns_param", "python_result", "python_zip", "undefined_returns", "python_kwargs_ignored",
              "python_dict_data", "python_bunch", "python_class", "split_by", "split_minus", "split_ends",
              "state_family", "python_in", "python_fields", "none_when_result", "result_word", "given_param",
-             "python_nested", "flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result")
+             "python_nested", "flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result",
+             # lane forms-c: the keys added on 2026-12-08 after forms-a / forms-b round 2
+             "python_shards", "python_namedtuple", "sklearn_tags", "sklearn_tags_when")
 LANGUAGES = ("julia", "r", "go", "rust", "cpp", "matlab", "lean", "mojo")
 
 
@@ -218,3 +220,21 @@ def test_python_only_keys_are_marked():
             assert plan.python_only_reason(key), "%s is read by Python, not by %s, and not marked" % (key, missing)
     for key, reason in plan.PYTHON_ONLY_KEYS.items():
         assert reason and key in python, key
+
+
+def test_table_form():
+    """lane forms-c: THE TABLE X is one form for every language: a method of X rows takes the table (`x_table`), an
+    admit method or an X of a stated element type does not; the GBDT family reads its text columns (`text_x`); every
+    language names its natural table."""
+    plans = plan.build_plans(manifest())
+    e = plans["estimators"][0]
+    f, p, s, _ = e["methods"]
+    assert f["x_table"] and p["x_table"] and not s["x_table"]
+    assert not e["text_x"]
+    gbdt = dict(estimator(), name="GradientBoosting", family="GBDT")
+    assert plan.estimator_plan(gbdt)["text_x"]
+    given = dict(fit(), x_dtype="U8")
+    assert not plan.method_plan(given)["x_table"]
+    assert set(plan.TABLE_FORM["natural"]) == set(LANGUAGES) | {"python"}
+    for lang in LANGUAGES:
+        assert plan.TABLE_FORM["natural"][lang]
