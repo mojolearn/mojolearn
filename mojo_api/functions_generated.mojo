@@ -844,6 +844,8 @@ comptime FN_PARALLEL_CLASSICAL_FIT_KERNEL_METHOD = "parallel_classical.fit_kerne
 comptime FN_PARALLEL_CLASSICAL_APPLY_KERNEL_METHOD = "parallel_classical.apply_kernel_method"
 #: RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
 comptime FN_PARALLEL_CLASSICAL_TRANSFORM_RBF_SAMPLER = "parallel_classical.transform_rbf_sampler"
+#: The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
+comptime FN_PARALLEL_CLASSICAL_DEVICE_PLAN_LOG = "parallel_classical.device_plan_log"
 #: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
 comptime FN_PARALLEL_ENSEMBLE_FIT_BOOSTING = "parallel_ensemble.fit_boosting"
 #: Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
@@ -985,6 +987,8 @@ comptime FN_ACTIVITY_BEGIN = "activity_begin"
 comptime FN_ACTIVITY_END = "activity_end"
 #: The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
 comptime FN_CHECK_VERDICT = "check_verdict"
+#: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+comptime FN_MODE_POLICY_MASK = "mode_policy_mask"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 comptime FN_WOE_BINNING = "woe_binning"
 #: woe_binning's splits is Python's list of arrays: FunctionOutputs.split("splits", FN_WOE_BINNING_SPLITS_SPLIT_BY, FN_WOE_BINNING_SPLITS_SPLIT_MINUS, FN_WOE_BINNING_SPLITS_SPLIT_ENDS).

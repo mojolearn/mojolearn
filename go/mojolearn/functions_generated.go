@@ -14631,6 +14631,14 @@ func ParallelClassicalTransformRbfSamplerRowsPerShard(v int64) Option {
 	return With("rows_per_shard", Int(v))
 }
 
+var fnParallelClassicalDevicePlanLog = &function{path: "parallel_classical.device_plan_log"}
+
+// ParallelClassicalDevicePlanLog is parallel_classical.device_plan_log: The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
+// It returns the function's outputs by name: plan_sizes (data), plan_devices (data), ranks (data).
+func ParallelClassicalDevicePlanLog(opts ...Option) (Outputs, error) {
+	return fnParallelClassicalDevicePlanLog.call(nil, opts)
+}
+
 var fnParallelEnsembleFitBoosting = &function{path: "parallel_ensemble.fit_boosting"}
 
 // ParallelEnsembleFitBoosting is parallel_ensemble.fit_boosting: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
@@ -17288,6 +17296,14 @@ func CheckVerdict(gpu []Array, cpu []Array, opts ...Option) (Outputs, error) {
 	arrays_ = appendList(arrays_, "gpu", gpu, rankAsGiven)
 	arrays_ = appendList(arrays_, "cpu", cpu, rankAsGiven)
 	return fnCheckVerdict.call(arrays_, opts)
+}
+
+var fnModePolicyMask = &function{path: "mode_policy_mask"}
+
+// ModePolicyMask is mode_policy_mask: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+// It returns the function's outputs by name: value (data).
+func ModePolicyMask(opts ...Option) (Outputs, error) {
+	return fnModePolicyMask.call(nil, opts)
 }
 
 var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", by: "n_splits", minus: 0}, {name: "categories", by: "n_categories", minus: 0}, {name: "category_bins", by: "n_categories", minus: 0}}}

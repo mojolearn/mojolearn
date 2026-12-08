@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(175063235481341260LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(907486584689860048LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -14082,6 +14082,20 @@ inline AnyArray transform_rbf_sampler(const Input &X, const transform_rbf_sample
 
 } // namespace parallel_classical
 
+namespace parallel_classical {
+
+/// The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
+/// Python: device_plan_log(). Returns the outputs by name: plan_sizes (data), plan_devices (data), ranks (data).
+inline Outputs device_plan_log(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("parallel_classical.device_plan_log");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace parallel_classical
+
 namespace parallel_ensemble {
 
 /// The parameters of fit_boosting (Python's names); a field left unset is not sent: the core's default applies.
@@ -16763,6 +16777,18 @@ inline AnyArray check_verdict(const std::vector<Input> &gpu = {}, const std::vec
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.take(0);
+}
+
+
+
+/// The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+/// Python: mode_policy_mask(). Returns the array value (U8 [m]).
+inline AnyArray mode_policy_mask(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("mode_policy_mask");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take(0);
 }
 

@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 175063235481341260,
+  "schema_hash": 907486584689860048,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -38848,6 +38848,21 @@
       "twice": true
     },
     {
+      "function": "parallel_classical.device_plan_log",
+      "verify_none": "It reads and clears process state (the placement record of earlier calls): two equal calls answer differently.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": null,
+      "unknown_keyword": "TypeError: device_plan_log() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "plan_sizes",
+        "plan_devices",
+        "ranks"
+      ],
+      "twice": false
+    },
+    {
       "function": "parallel_ensemble.fit_boosting",
       "verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in.",
       "source": null,
@@ -47886,6 +47901,18 @@
       "owes_case": true,
       "refusal": null,
       "unknown_keyword": "TypeError: check_verdict() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": true
+    },
+    {
+      "function": "mode_policy_mask",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": null,
+      "unknown_keyword": "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
         "value"
       ],

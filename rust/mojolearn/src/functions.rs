@@ -4196,6 +4196,35 @@ impl<'a> CheckVerdict<'a> {
 
 static F_CHECK_VERDICT: FunctionCell = FunctionCell::new(c"check_verdict");
 
+/// The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ModePolicyMask`].
+pub fn mode_policy_mask<'a>() -> ModePolicyMask<'a> {
+    let call = FunctionCall::new();
+    ModePolicyMask { call }
+}
+
+/// The call of [`mode_policy_mask`]: its optional arguments, then [`ModePolicyMask::call`].
+#[must_use]
+pub struct ModePolicyMask<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ModePolicyMask<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_MODE_POLICY_MASK)
+    }
+}
+
+static F_MODE_POLICY_MASK: FunctionCell = FunctionCell::new(c"mode_policy_mask");
+
 /// Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 ///
 /// Its outputs: `n_features` (data), `max_n_bins` (data), `dtype` (data), `n_bins` (data), `n_prebins` (data), `n_valid` (data), `splits` (data), `n_splits` (data), `categories` (data), `category_bins` (data), `n_categories` (data), `status` (data), `monotonic_trend` (data), `count` (data), `event` (data), `non_event` (data), `event_rate` (data), `woe` (data), `iv` (data), `js` (data), `total_iv` (data), `total_js` (data), `_binning` (data). Optional arguments through [`WoeBinning`].
@@ -26811,6 +26840,35 @@ pub mod parallel_classical {
     }
 
     static F_TRANSFORM_RBF_SAMPLER: FunctionCell = FunctionCell::new(c"parallel_classical.transform_rbf_sampler");
+
+    /// The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
+    ///
+    /// Its outputs: `plan_sizes` (data), `plan_devices` (data), `ranks` (data). Optional arguments through [`DevicePlanLog`].
+    pub fn device_plan_log<'a>() -> DevicePlanLog<'a> {
+        let call = FunctionCall::new();
+        DevicePlanLog { call }
+    }
+
+    /// The call of [`device_plan_log`]: its optional arguments, then [`DevicePlanLog::call`].
+    #[must_use]
+    pub struct DevicePlanLog<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> DevicePlanLog<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_DEVICE_PLAN_LOG)
+        }
+    }
+
+    static F_DEVICE_PLAN_LOG: FunctionCell = FunctionCell::new(c"parallel_classical.device_plan_log");
 
 }
 

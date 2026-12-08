@@ -290,33 +290,37 @@ def applyKernelMethod (estimator : Arg) (X : NDArray) (devices : Arg := .unset) 
 def transformRbfSampler (estimator : Arg) (X : NDArray) (devices : Arg := .unset) (rowsPerShard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 382 "parallel_classical.transform_rbf_sampler" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("rows_per_shard", rowsPerShard)] kwargs)
 
+/-- The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two. Python's `parallel_classical.device_plan_log`; returns its output (several: `Value.fields` by name: plan_sizes, plan_devices, ranks). -/
+def devicePlanLog (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 383 "parallel_classical.device_plan_log" (#[]) kwargs
+
 end Mojolearn.ParallelClassical
 
 namespace Mojolearn.ParallelEnsemble
 
 /-- Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit. Arrays: `X` (F32), `y` (F32/F64/I32/I64), `sampleWeight` (F32, optional), `evalX` (F32, optional), `evalY` (F32/F64/I32/I64, optional), `evalGroupId` (I32/I64, optional). Python's `parallel_ensemble.fit_boosting`; returns its output. -/
 def fitBoosting (estimator : Arg) (X : NDArray) (y : NDArray) (devices : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (evalX : Option NDArray := Option.none) (evalY : Option NDArray := Option.none) (evalGroupId : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 383 "parallel_ensemble.fit_boosting" (#[("X", (Option.some X)), ("y", (Option.some y)), ("sample_weight", sampleWeight), ("eval_X", evalX), ("eval_y", evalY), ("eval_group_id", evalGroupId)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
+  Runtime.function 384 "parallel_ensemble.fit_boosting" (#[("X", (Option.some X)), ("y", (Option.some y)), ("sample_weight", sampleWeight), ("eval_X", evalX), ("eval_y", evalY), ("eval_group_id", evalGroupId)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
 
 /-- Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs. Arrays: `X` (F32), `y` (F32/F64/I32/I64). Python's `parallel_ensemble.fit_forest`; returns its output. -/
 def fitForest (estimator : Arg) (X : NDArray) (y : NDArray) (devices : Arg := .unset) (treesPerShard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 384 "parallel_ensemble.fit_forest" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("trees_per_shard", treesPerShard)] kwargs)
+  Runtime.function 385 "parallel_ensemble.fit_forest" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("trees_per_shard", treesPerShard)] kwargs)
 
 /-- Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit. Arrays: `X` (F32), `sampleWeight` (F32, optional). Python's `parallel_ensemble.fit_isolation_forest`; returns its output. -/
 def fitIsolationForest (estimator : Arg) (X : NDArray) (devices : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 385 "parallel_ensemble.fit_isolation_forest" (#[("X", (Option.some X)), ("sample_weight", sampleWeight)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
+  Runtime.function 386 "parallel_ensemble.fit_isolation_forest" (#[("X", (Option.some X)), ("sample_weight", sampleWeight)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
 
 /-- Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns. Arrays: `X` (F32). Python's `parallel_ensemble.score_isolation_forest`; returns its output. -/
 def scoreIsolationForest (estimator : Arg) (X : NDArray) (devices : Arg := .unset) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 386 "parallel_ensemble.score_isolation_forest" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("method", method)] kwargs)
+  Runtime.function 387 "parallel_ensemble.score_isolation_forest" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("method", method)] kwargs)
 
 /-- Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation). Arrays: `X` (F32), `y` (F32/F64/I32/I64), `permutation` (I64), `sampleWeight` (F32, optional). Python's `parallel_ensemble.fit_ordered_rmse`; returns its output. -/
 def fitOrderedRmse (estimator : Arg) (X : NDArray) (y : NDArray) (permutation : NDArray) (devices : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 387 "parallel_ensemble.fit_ordered_rmse" (#[("X", (Option.some X)), ("y", (Option.some y)), ("permutation", (Option.some permutation)), ("sample_weight", sampleWeight)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
+  Runtime.function 388 "parallel_ensemble.fit_ordered_rmse" (#[("X", (Option.some X)), ("y", (Option.some y)), ("permutation", (Option.some permutation)), ("sample_weight", sampleWeight)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
 
 /-- Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit. Arrays: `X` (F32), `y` (F32/F64/I32/I64), `sampleWeight` (F32, optional). Python's `parallel_ensemble.fit_feature_freq`; returns its output. -/
 def fitFeatureFreq (estimator : Arg) (X : NDArray) (y : NDArray) (devices : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 388 "parallel_ensemble.fit_feature_freq" (#[("X", (Option.some X)), ("y", (Option.some y)), ("sample_weight", sampleWeight)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
+  Runtime.function 389 "parallel_ensemble.fit_feature_freq" (#[("X", (Option.some X)), ("y", (Option.some y)), ("sample_weight", sampleWeight)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
 
 end Mojolearn.ParallelEnsemble
 
@@ -324,19 +328,19 @@ namespace Mojolearn.ParallelForecasting
 
 /-- Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32. Arrays: `exog` (F32, optional). Python's `parallel_forecasting.predict_arima`; returns its output. -/
 def predictArima (estimator : Arg) (start : Arg := .unset) («end» : Arg := .unset) (exog : Option NDArray := Option.none) (devices : Arg := .unset) (seriesPerShard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 389 "parallel_forecasting.predict_arima" (#[("exog", exog)]) (Runtime.given #[("estimator", estimator), ("start", start), ("end", «end»), ("devices", devices), ("series_per_shard", seriesPerShard)] kwargs)
+  Runtime.function 390 "parallel_forecasting.predict_arima" (#[("exog", exog)]) (Runtime.given #[("estimator", estimator), ("start", start), ("end", «end»), ("devices", devices), ("series_per_shard", seriesPerShard)] kwargs)
 
 /-- Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32. Arrays: `exog` (F32, optional). Python's `parallel_forecasting.forecast_arima`; returns its output. -/
 def forecastArima (estimator : Arg) (steps : Arg) (exog : Option NDArray := Option.none) (devices : Arg := .unset) (seriesPerShard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 390 "parallel_forecasting.forecast_arima" (#[("exog", exog)]) (Runtime.given #[("estimator", estimator), ("steps", steps), ("devices", devices), ("series_per_shard", seriesPerShard)] kwargs)
+  Runtime.function 391 "parallel_forecasting.forecast_arima" (#[("exog", exog)]) (Runtime.given #[("estimator", estimator), ("steps", steps), ("devices", devices), ("series_per_shard", seriesPerShard)] kwargs)
 
 /-- Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index. Python's `parallel_forecasting.predict_exponential_smoothing`; returns its output. -/
 def predictExponentialSmoothing (estimator : Arg) (start : Arg) («end» : Arg) (index : Arg := .unset) (devices : Arg := .unset) (seriesPerShard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 391 "parallel_forecasting.predict_exponential_smoothing" (#[]) (Runtime.given #[("estimator", estimator), ("start", start), ("end", «end»), ("index", index), ("devices", devices), ("series_per_shard", seriesPerShard)] kwargs)
+  Runtime.function 392 "parallel_forecasting.predict_exponential_smoothing" (#[]) (Runtime.given #[("estimator", estimator), ("start", start), ("end", «end»), ("index", index), ("devices", devices), ("series_per_shard", seriesPerShard)] kwargs)
 
 /-- Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index. Python's `parallel_forecasting.forecast_exponential_smoothing`; returns its output. -/
 def forecastExponentialSmoothing (estimator : Arg) (h : Arg := .unset) (index : Arg := .unset) (devices : Arg := .unset) (seriesPerShard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 392 "parallel_forecasting.forecast_exponential_smoothing" (#[]) (Runtime.given #[("estimator", estimator), ("h", h), ("index", index), ("devices", devices), ("series_per_shard", seriesPerShard)] kwargs)
+  Runtime.function 393 "parallel_forecasting.forecast_exponential_smoothing" (#[]) (Runtime.given #[("estimator", estimator), ("h", h), ("index", index), ("devices", devices), ("series_per_shard", seriesPerShard)] kwargs)
 
 end Mojolearn.ParallelForecasting
 
@@ -344,11 +348,11 @@ namespace Mojolearn.ParallelGaussianProcess
 
 /-- Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit. Arrays: `X` (F32), `y` (F32/F64/I32/I64). Python's `parallel_gaussian_process.fit_gaussian_process_classifier`; returns its output. -/
 def fitGaussianProcessClassifier (estimator : Arg) (X : NDArray) (y : NDArray) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 393 "parallel_gaussian_process.fit_gaussian_process_classifier" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
+  Runtime.function 394 "parallel_gaussian_process.fit_gaussian_process_classifier" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
 
 /-- Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X). Arrays: `X` (F32). Python's `parallel_gaussian_process.predict_gaussian_process_classifier`; returns its output. -/
 def predictGaussianProcessClassifier (estimator : Arg) (X : NDArray) (devices : Arg := .unset) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 394 "parallel_gaussian_process.predict_gaussian_process_classifier" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("method", method)] kwargs)
+  Runtime.function 395 "parallel_gaussian_process.predict_gaussian_process_classifier" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("method", method)] kwargs)
 
 end Mojolearn.ParallelGaussianProcess
 
@@ -356,11 +360,11 @@ namespace Mojolearn.ParallelGraph
 
 /-- Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit. Arrays: `X` (F32). Python's `parallel_graph.fit_graph`; returns its output. -/
 def fitGraph (estimator : Arg) (X : NDArray) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 395 "parallel_graph.fit_graph" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
+  Runtime.function 396 "parallel_graph.fit_graph" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
 
 /-- Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X). Arrays: `X` (F32). Python's `parallel_graph.transform_umap`; returns its output. -/
 def transformUmap (estimator : Arg) (X : NDArray) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 396 "parallel_graph.transform_umap" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
+  Runtime.function 397 "parallel_graph.transform_umap" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
 
 end Mojolearn.ParallelGraph
 
@@ -368,7 +372,7 @@ namespace Mojolearn.ParallelModelSelection
 
 /-- Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device. Arrays: `X` (F32), `y` (F32/F64/I32/I64), `groups` (F32/F64/I32/I64, optional). Python's `parallel_model_selection.cross_val_score`; returns its output. -/
 def crossValScore (estimator : Arg) (X : NDArray) (y : NDArray) (devices : Arg) (cv : Arg := .unset) (scoring : Arg := .unset) (groups : Option NDArray := Option.none) (errorScore : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 397 "parallel_model_selection.cross_val_score" (#[("X", (Option.some X)), ("y", (Option.some y)), ("groups", groups)]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("cv", cv), ("scoring", scoring), ("error_score", errorScore)] kwargs)
+  Runtime.function 398 "parallel_model_selection.cross_val_score" (#[("X", (Option.some X)), ("y", (Option.some y)), ("groups", groups)]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("cv", cv), ("scoring", scoring), ("error_score", errorScore)] kwargs)
 
 end Mojolearn.ParallelModelSelection
 
@@ -376,10 +380,6 @@ namespace Mojolearn.ParallelPreprocessing
 
 /-- Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit. Arrays: `X` (F32), `sampleWeight` (F32, optional). Python's `parallel_preprocessing.fit_scaler`; returns its output. -/
 def fitScaler (estimator : Arg) (X : NDArray) (devices : Arg := .unset) (columnsPerShard : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 398 "parallel_preprocessing.fit_scaler" (#[("X", (Option.some X)), ("sample_weight", sampleWeight)]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("columns_per_shard", columnsPerShard)] kwargs)
-
-/-- Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X). Arrays: `X` (F32). Python's `parallel_preprocessing.transform_scaler`; returns its output. -/
-def transformScaler (estimator : Arg) (X : NDArray) (devices : Arg := .unset) (columnsPerShard : Arg := .unset) (inverse : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 399 "parallel_preprocessing.transform_scaler" (#[("X", (Option.some X))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("columns_per_shard", columnsPerShard), ("inverse", inverse)] kwargs)
+  Runtime.function 399 "parallel_preprocessing.fit_scaler" (#[("X", (Option.some X)), ("sample_weight", sampleWeight)]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("columns_per_shard", columnsPerShard)] kwargs)
 
 end Mojolearn.ParallelPreprocessing

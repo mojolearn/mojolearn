@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 542
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 175063235481341260LL
+#define MOJOLEARN_FUNCTION_COUNT 544
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 907486584689860048LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -5087,6 +5087,14 @@
  *   output result               data   F32 [...]
  */
 
+#define MOJOLEARN_FN_PARALLEL_CLASSICAL_DEVICE_PLAN_LOG "parallel_classical.device_plan_log"
+/* parallel_classical.device_plan_log: The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
+ *   devices cpu, gpu, modes identical, fast
+ *   output plan_sizes           data   I64 [...]
+ *   output plan_devices         data   I64 [...]
+ *   output ranks                data   I64 []
+ */
+
 #define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_BOOSTING "parallel_ensemble.fit_boosting"
 /* parallel_ensemble.fit_boosting: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
@@ -6147,6 +6155,12 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  gpu                  data       F32/F64/I32/I64/U8 [...] (optional)
  *   array  cpu                  data       F32/F64/I32/I64/U8 [...] (optional)
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_MODE_POLICY_MASK "mode_policy_mask"
+/* mode_policy_mask: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+ *   devices cpu, gpu, modes identical, fast
  *   output value                data   U8 [m]
  */
 

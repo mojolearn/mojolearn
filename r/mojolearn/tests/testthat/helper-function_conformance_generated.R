@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "175063235481341260",
+  schema_hash = "907486584689860048",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -4007,6 +4007,10 @@ function_conformance <- list(
            arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1), nrow = 2L, ncol = 2L, byrow = TRUE)),
            expect = list(),
            refusal = "TypeError: requires mojolearn.RBFSampler"))),
+    list(path = "parallel_classical.device_plan_log", skip = NULL, unknown_keyword = "TypeError: device_plan_log() got an unexpected keyword argument 'bogus'", refusal = NULL,
+         required_arrays = 0L, owes_case = TRUE, twice = FALSE,
+         cases = list(
+)),
     list(path = "parallel_ensemble.fit_boosting", skip = NULL, unknown_keyword = "TypeError: fit_boosting() got an unexpected keyword argument 'bogus'", refusal = list(param = "estimator", value = "bogus", text = "TypeError: requires mojolearn.GradientBoosting"),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -4888,6 +4892,10 @@ function_conformance <- list(
          cases = list(
 )),
     list(path = "check_verdict", skip = NULL, unknown_keyword = "TypeError: check_verdict() got an unexpected keyword argument 'bogus'", refusal = NULL,
+         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
+    list(path = "mode_policy_mask", skip = NULL, unknown_keyword = "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'", refusal = NULL,
          required_arrays = 0L, owes_case = TRUE, twice = TRUE,
          cases = list(
 )),

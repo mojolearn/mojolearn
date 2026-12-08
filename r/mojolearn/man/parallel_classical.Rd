@@ -29,5 +29,6 @@
 \item fit_kernel_method(estimator, X, y = NULL, ..., devices = c(0.0)): Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused); the state is fitted in place, equal to a one-GPU fit.
 \item apply_kernel_method(estimator, X, ..., devices = c(0.0)): KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own method.
 \item transform_rbf_sampler(estimator, X, ..., devices = c(0.0), rows_per_shard = 4096): RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
+\item device_plan_log(...): The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
 }}
 \value{each function returns its outputs by name.}

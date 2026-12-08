@@ -221,6 +221,7 @@ API_NOT_MEASURED = (
     ("mojolearn.activity_*", "an activity marker pair; no compute"),
     ("mojolearn.*numeric_profile*", "getter or setter of the numeric profile; no compute"),
     ("mojolearn.set_numeric_mode", "a setter; no compute"),
+    ("mojolearn.mode_policy_mask", "getter of the library's compiled mode policy; no compute"),
     ("mojolearn.gpu_arch*", "getter; no compute"),
     ("mojolearn.runtime_report", "getter; no compute"),
     ("mojolearn.*.from_checkpoint*", "a loader (disk-bound parse and weight load); the loaded model's compute is "

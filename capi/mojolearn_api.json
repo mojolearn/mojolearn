@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 175063235481341260,
+  "schema_hash": 907486584689860048,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -233216,6 +233216,57 @@
       "fixture": null
     },
     {
+      "name": "device_plan_log",
+      "module": "parallel_classical",
+      "path": "parallel_classical.device_plan_log",
+      "doc": "The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [],
+      "params": [],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "plan_sizes",
+          "kind": "data",
+          "dtype": "I64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "plan_devices",
+          "kind": "data",
+          "dtype": "I64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "ranks",
+          "kind": "data",
+          "dtype": "I64",
+          "shape": "[]",
+          "rank": 0,
+          "conditional": false,
+          "entry": true
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null
+    },
+    {
       "name": "fit_boosting",
       "module": "parallel_ensemble",
       "path": "parallel_ensemble.fit_boosting",
@@ -245468,6 +245519,39 @@
           "min_items": 0
         }
       ],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "mode_policy_mask",
+      "module": "",
+      "path": "mode_policy_mask",
+      "doc": "The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [],
+      "params": [],
+      "arrays": [],
       "outputs": [
         {
           "name": "value",

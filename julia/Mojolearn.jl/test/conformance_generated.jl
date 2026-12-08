@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 175063235481341260
+const CONFORMANCE_SCHEMA_HASH = 907486584689860048
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -3636,6 +3636,8 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "bindings/mojolearn/parallel_classical.py:78 (the public plan's refusal row) through bindings/parallel_public_native_door.mojo parallel_public_operation (TypeError + the first row's text for a class the plans do not name: an int)", values = Pair{Symbol,Any}[Symbol("estimator") => 5], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0], 2, 2))],
       expect = Any[], refusal = "TypeError: requires mojolearn.RBFSampler"),]),
+  (path = "parallel_classical.device_plan_log", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: device_plan_log() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[]),
   (path = "parallel_ensemble.fit_boosting", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: fit_boosting() got an unexpected keyword argument 'bogus'", refusal = (param = "estimator", value = "bogus", stage = "construct", text = "TypeError: requires mojolearn.GradientBoosting"),
    cases = Any[
     (source = "bindings/parallel_public_native_door.mojo:448-450 (the plan's class: an object of no plan class)", values = Pair{Symbol,Any}[Symbol("estimator") => 5], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], 2, 4)), Symbol("y") => Float32[0.0, 1.0, 0.0, 1.0]],
@@ -4041,6 +4043,8 @@ const FUNCTION_CASES = Any[
   (path = "activity_end", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: activity_end() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[]),
   (path = "check_verdict", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: check_verdict() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[]),
+  (path = "mode_policy_mask", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[]),
   (path = "woe_binning", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: woe_binning() got an unexpected keyword argument 'bogus'", refusal = (param = "max_pvalue", value = 0.05, stage = "", text = "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)"),
    cases = Any[

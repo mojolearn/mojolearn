@@ -2631,6 +2631,10 @@ def _ph_path_prep(ml, np, X, p):
     return out
 
 
+def _finite(np, X, o, p):
+    return finite_summary(np, o)
+
+
 _lane("survival-schoenfeld-residuals", "survival", ("survival.schoenfeld_residuals",), gen_survival,
       lambda fn, X, P, p: fn(P["X"], P["start"], P["stop"], P["event"], *P["fit"][:4], **p), _finite,
       "survival.schoenfeld_residuals(200,000 subjects x 20 covariates of a fitted time-varying Cox model, efron)",
@@ -2996,8 +3000,6 @@ def _fitted_attrs(*names):
     return lambda np, r, X, P, p: attrs(np, r, names, limit=QUALITY_ROWS * 64) if r is not None else {}
 
 
-def _finite(np, X, o, p):
-    return finite_summary(np, o)
 
 
 # ---- generators -------------------------------------------------------------------------------------------------

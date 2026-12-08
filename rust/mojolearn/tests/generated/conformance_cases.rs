@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 175063235481341260;
+pub const SCHEMA_HASH: i64 = 907486584689860048;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -8842,6 +8842,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         ],
     },
     FunctionCase {
+        path: "parallel_classical.device_plan_log",
+        skip: None,
+        unknown_keyword: "TypeError: device_plan_log() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: None,
+        twice: false,
+        cases: &[],
+    },
+    FunctionCase {
         path: "parallel_ensemble.fit_boosting",
         skip: None,
         unknown_keyword: "TypeError: fit_boosting() got an unexpected keyword argument 'bogus'",
@@ -9735,6 +9745,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         path: "check_verdict",
         skip: None,
         unknown_keyword: "TypeError: check_verdict() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: None,
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "mode_policy_mask",
+        skip: None,
+        unknown_keyword: "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'",
         required_arrays: 0,
         owes_case: true,
         refusal: None,
