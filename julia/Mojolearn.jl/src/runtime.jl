@@ -1010,6 +1010,19 @@ function _delivered(value, key::String)
     return value, nothing
 end
 
+# genfix3 G3-5 (until the core's one-call construction delivers an "ignored" param's dict form): the construction's
+# named arrays handed to the delivering method once (LanguageModel's load_registry); a refusal frees the state.
+function _deliver!(m::Estimator, s, block)
+    block === nothing && return m
+    try
+        _call_rich(m, s, (Dict{String,Any}(block),), NamedTuple())
+    catch
+        close(m)
+        rethrow()
+    end
+    return m
+end
+
 # The named arrays of a "construct_with" param (a Dict / NamedTuple of arrays by name) as the block's pairs.
 _named_block(arrays) = arrays === nothing || arrays isa _Unset ? nothing :
                        Pair{String,Any}[String(k) => a for (k, a) in pairs(arrays)]
@@ -3058,6 +3071,16 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     no == 1 && return outputs[1]
     return NamedTuple{Tuple(Symbol.(f.out_names))}(Tuple(outputs))
 end
+
+"""
+    check_result(result_class; method = nothing)
+
+The check of a RESULT OBJECT (Python's OptimizeResult, QPResult, OverlapResult ... `.check()`): a result object
+answers from no fitted model, so nothing is compared; the core's report says why, in its words (genfix3 G3-3: the
+check function with estimator `nothing` and the result object's class name).
+"""
+check_result(result_class::AbstractString; method = nothing) =
+    check(nothing; estimator = nothing, method = method === nothing ? _UNSET : method, result_class = String(result_class))
 
 # Every field of a RESULT by name (mojolearn_result_count / _name): one field is its value, several a NamedTuple in the
 # core's order. Once per call that keeps a result.

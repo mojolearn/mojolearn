@@ -125,7 +125,7 @@ def base_refusal(name, what):
 RUNTIME_NAMES = {
     "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "attribute",
     # lane adapt2: a list of tuples' texts, digest's record value
-    "tuple_texts", "DigestRecord",
+    "tuple_texts", "DigestRecord", "check_result",
     "fitted_digest", "mojolearn_column", "set_params!", "get_params", "save_state", "restore_state", "SavedState",
     "SCHEMA_HASH", "Libdl",
     # pass 3 wave 1 (W1C-GEN reserved them; lane A3-JULIA's runtime defines them, src/runtime.jl): the functions the
@@ -932,14 +932,15 @@ def constructor(e):
         out.append("(::Type{%s})(%s; %s) = %s(; %s = %s, kwargs...)" % (
             T, keyword(hp["name"]), ", ".join(okws + ["kwargs..."]), jname, keyword(hp["name"]),
             ", ".join([keyword(hp["name"])] + ["%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in others])))
-    for p, _dm in offer.dict_delivered(e):
+    for p, dm in offer.dict_delivered(e):
         # lane adapt2 (lm2b GEN 3; leftovers3 W-LO13): the value's dict / array form is a Dict naming what follows at
-        # NEW (`_delivered`), its arrays the construction's named block
+        # NEW (`_delivered`); its arrays go to the delivering method by a second call (`_deliver!`) until the core's
+        # one-call construction takes an "ignored" param's block (genfix3 G3-5, WIRING)
         k = keyword(p["name"])
         if plain_line in out:
             out[out.index(plain_line)] = (
-                "(::Type{%s})(; %s) = (d_ = _delivered(%s, \"parameters\"); _construct(%s, %s, kwargs; block = d_[2]))"
-                % (T, sig, k, T, given_of(e["params"], {p["name"]: "d_[1]"})))
+                "(::Type{%s})(; %s) = (d_ = _delivered(%s, \"parameters\"); _deliver!(_construct(%s, %s, kwargs), %s, "
+                "d_[2]))" % (T, sig, k, T, given_of(e["params"], {p["name"]: "d_[1]"}), slot_name(e, dm)))
     lent = offer.lent_params(e)
     if lent:
         out.append("_lent_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in lent)))
@@ -1442,7 +1443,7 @@ def verify_jl(manifest):
             "and the core compares its digest with the one reference recorded for the lane (the same on every device in",
             "identical mode). `tamper = true` changes each lane's first input word by one unit in its last place first.",
             "Returns a column table: `lane`, `kind`, `outcome` (\"matched\", \"differs\", \"owed\", \"refused\",",
-            "\"not_on_column\"), `digest`, `expected`, `text`. Only \"matched\" is a pass: an \"owed\" lane has no",
+            "\"not_on_column\", \"unstable\"), `digest`, `expected`, `text`. Only \"matched\" is a pass: an \"owed\" lane has no",
             "recorded reference yet, so it is not verified.",
             '"""',
             "mojolearn_verify(; tamper::Bool = false) = _verify_table(",

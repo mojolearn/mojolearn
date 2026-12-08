@@ -1310,7 +1310,7 @@ def verify_files(manifest, folders):
              "%   on every device in identical mode). Only 'matched' is a pass: an 'owed' lane has no recorded",
              "%   reference yet, so it is not verified.",
              "%   t = mojolearn.verify()                one table row per lane: lane, kind, outcome ('matched',",
-             "%                                            'differs', 'owed', 'refused', 'not_on_column'), digest,",
+             "%                                            'differs', 'owed', 'refused', 'not_on_column', 'unstable'), digest,",
              "%                                            expected, text",
              "%   t = mojolearn.verify('tamper', true)    each lane's first input word one unit in its last place away"]),
         PKG + "verify_coverage.m": body(

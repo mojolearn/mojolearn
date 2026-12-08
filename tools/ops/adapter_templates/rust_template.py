@@ -1884,7 +1884,7 @@ def functions_text(manifest):
 #: the doc line of each verify column (rustdoc: every public field is documented, `#![deny(missing_docs)]`)
 VERIFY_FIELD_DOCS = {"lane": "The lane: the estimator's class name or the function's path.",
                      "kind": "\"estimator\" or \"function\".",
-                     "outcome": "\"matched\", \"differs\", \"owed\", \"refused\" or \"not_on_column\".",
+                     "outcome": "\"matched\", \"differs\", \"owed\", \"refused\", \"not_on_column\" or \"unstable\".",
                      "digest": "The digest the lane got (empty: none).",
                      "expected": "The reference recorded for the lane (empty: none yet).",
                      "text": "A refusal's or a note's words (empty: none).",
