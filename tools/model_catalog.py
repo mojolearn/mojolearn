@@ -41,7 +41,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = ROOT / "bindings" / "mojolearn" / "models" / "catalog.json"
+CATALOG = ROOT / "transformer" / "model_catalog.json"  # lane old-python-core: moved from bindings/mojolearn/models/
 SCHEMA = "mojolearn-model-catalog/1"
 RUN_SCHEMA = "mojolearn-real-model/1"
 GPU_VENDORS = ("cuda", "hip")  # the two that must agree for `verified`
