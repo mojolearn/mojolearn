@@ -1634,6 +1634,15 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
     var inits = List[List[Int32]]()
     var ts = List[Int]()
     var xs = List[List[Float32]]()
+    # lane old-python-core r2 F12 (old bindings/optimizer_native_router_door.mojo:1246-1248): a saved state with MORE
+    # groups than this optimizer is refused in the door's words (it loaded silently: the loop below reads only this
+    # optimizer's groups). One name lookup per grouped load; the saved groups are counted only when refusing
+    if slot[].grouped and arr.find("state." + String(n_groups) + ".exp_avg") >= 0:
+        var saved = n_groups + 1
+        while arr.find("state." + String(saved) + ".exp_avg") >= 0:  # small-loop(the saved groups past ours, refusal)
+            saved += 1
+        raise Error("ValueError: the state has " + String(saved) + " parameter groups and this optimizer has "
+                    + String(n_groups))
     for gi in range(n_groups):  # driver-loop: over parameter groups (every check before any change)
         ref g = slot[].groups[gi]
         var prefix = String("") if not slot[].grouped else "state." + String(gi) + "."
