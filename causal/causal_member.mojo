@@ -760,6 +760,9 @@ def _ipw_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].blocks.append(_f64_block(e))
     slot[].blocks.append(_f64_block(res.weights))
     slot[].blocks.append(CausalBlock(Int(mask.unsafe_ptr()), MEMBER_U8, 1, n))
+    # (rt-classical) named again: Mojo frees a local at its last named use, the address taken above, BEFORE CausalBlock
+    # copies from it; the copy then read freed (reused) bytes, so two equal fits gave two digests
+    _ = len(mask)
     var ci: List[Float64] = [res.effect.lower, res.effect.upper]
     slot[].blocks.append(_f64_block(ci))
     var tb: List[Float64] = [bounds[1], bounds[2]]
@@ -916,6 +919,9 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var fold_words = to_i64(folds)
     slot[].blocks.append(CausalBlock(Int(fold_words.unsafe_ptr()), MEMBER_I64, 1, n))
     slot[].blocks.append(CausalBlock(Int(res.final.unsafe_ptr()), MEMBER_F32, 1, dx))
+    # (rt-classical) named again past the copies above (a local is freed at its last named use, the address taken)
+    _ = len(fold_words)
+    _ = len(res.final)
     slot[].fitted = True
     slot[].result = List[CausalBlock]()
 
@@ -1121,6 +1127,9 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     slot[].result.append(CausalBlock(Int(tw.unsafe_ptr()), MEMBER_I64, 1, m))
     slot[].result.append(CausalBlock(Int(cw.unsafe_ptr()), MEMBER_I64, 1, m))
+    # (rt-classical) named again past the copies above (a local is freed at its last named use, the address taken)
+    _ = len(tw)
+    _ = len(cw)
 
 
 # ---------------------------------------------------------------- the meta-learners
@@ -1197,6 +1206,9 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].scalars = [Float64(d)]
     slot[].blocks = List[CausalBlock]()
     slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, meta_rows(mk), width))
+    # (rt-classical) named again past the copy: a local is freed at its last named use (the address taken above), so
+    # the copy read freed bytes and two equal S / T / X fits gave two digests
+    _ = len(coefs)
     slot[].fitted = True
     slot[].result = List[CausalBlock]()
 
