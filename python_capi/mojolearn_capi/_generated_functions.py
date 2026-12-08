@@ -8,6 +8,7 @@
 
 from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401
 from ._runtime import _digest_parts  # noqa: F401
+from ._runtime import _class_for  # noqa: F401
 
 _INF = float("inf")
 _NAN = float("nan")

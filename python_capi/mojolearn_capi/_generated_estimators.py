@@ -95,7 +95,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
                        _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,
-                       _held_of)
+                       _held_of, _Contained, _contain)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -14314,7 +14314,7 @@ class VariogramModel(_Estimator):
         self
             The fitted estimator.
         """
-        return self._fit(_M_VariogramModel_fit, lags, semivariance, sample_weight, None)
+        return self._fit(_M_VariogramModel_fit, lags, semivariance, weights, None)
 
     def variogram(self, h):
         """The fitted estimator's `variogram`: the core runs it and returns its output.
