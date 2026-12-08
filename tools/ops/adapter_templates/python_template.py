@@ -2546,7 +2546,7 @@ def star_list(f):
         return None
     last = positional[-1]
     a = arrays.get(last["name"]) if last["array"] else None
-    if a is None or not a.get("list") or a.get("named") or a.get("part_of"):
+    if a is None or not a.get("list") or a.get("named") or a.get("part_of") or a.get("python_shards"):
         return None
     return last["name"]
 
@@ -2631,6 +2631,20 @@ def function_lines(f, def_name=None):
         args = [s for s in args if s.split("=")[0] != hidden_p] + ["**kwds"]
         kw_pre.append("    _kw_state = _class_for(%r)(**kwds) if kwds else None" % kw_to["class"])
         values = [(n, "_kw_state", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
+    for a in f["arrays"]:
+        ps = a.get("python_shards") if isinstance(a.get("python_shards"), dict) else None
+        if ps:
+            # lane old-python-core r2 F2 (the manifest's "python_shards"): Python's list of shards, each a list of
+            # arrays, flattened shard after shard into the ARRAY LIST, each shard's array count sent as the C-only
+            # param ps["counts"], which is no argument of Python's; the old door's container refusals in its words.
+            # Layout only: one pass over the shards, no arithmetic.
+            hidden_p = ps["counts"]
+            args = [s for s in args if s.split("=")[0] != hidden_p]
+            if args and args[-1] == "*":
+                args = args[:-1]
+            kw_pre.append("    %s, _shard_counts = _shards_flat(%s, %r, %r)" % (
+                a["name"], a["name"], ps["shards_text"], ps["tensors_text"]))
+            values = [(n, "_shard_counts", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
     if f.get("python_kwargs_ignored") and not any(s.startswith("**") for s in args):
         args = list(args) + ["**_ignored"]  # lane wiring-core (G02 W11): Python's ignored **kwargs, sent nowhere
     slot = function_slot(f)
@@ -2736,11 +2750,16 @@ def function_lines(f, def_name=None):
         if a.get("part_of"):
             continue  # a C-only part of another argument: not Python's
         form = ("dict of arrays" if a.get("named") else "list of arrays") if a.get("list") else "array"
+        if a.get("python_shards"):
+            form = "list of shards, each a list of arrays"  # lane old-python-core r2 F2
         if a["name"] == star_list(f):
             form = "arrays, each a positional argument"
         doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star_list(f) else "", a["name"], form,
                                             "/".join(a.get("dtypes", [])), ", optional" if a["optional"] else ""))
+    filled = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
     for p in f["params"]:
+        if p["name"] in filled:
+            continue  # lane old-python-core r2 F2: filled from the shards' argument, no argument of Python's
         doc.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
         doc += wrap(p["doc"], "        ")
     names = ", ".join(o["name"] for o in f["outputs"])
@@ -2833,6 +2852,8 @@ def functions_py(plans):
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
+            # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
+            "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
             "from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401",
             "from ._runtime import _per_key, _chains, _unchain  # noqa: F401", "",

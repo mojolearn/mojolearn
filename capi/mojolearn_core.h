@@ -261,7 +261,9 @@ extern "C" {
  * ravels it and raises MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION 4 (scikit-learn's DataConversionWarning) through the
  * per-call notice channel: MOJOLEARN_CALL_NOTICES is now taken by a WHOLE fit too (it was a partial step's), which
  * answers MOJOLEARN_NOTICED when the fit left a warning; a y without MOJOLEARN_LAYOUT_Y_MATRIX is a vector as before
- * (no warning). */
+ * (no warning). A state made by mojolearn_model_load / _load_as keeps the load's warnings (a .npy header's invalid
+ * escape sequence: MOJOLEARN_NOTICE_CATEGORY_DEPRECATION 5, DeprecationWarning) for mojolearn_estimator_notice until
+ * its first call or fit; an adapter reads them once after the load. */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE

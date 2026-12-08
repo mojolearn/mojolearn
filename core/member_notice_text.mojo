@@ -48,6 +48,9 @@ comptime MEMBER_NOTICE_CATEGORY_UNDEFINED_METRIC = 3
 #: the Python runtime's own class of that name without scikit-learn): a column-vector y raveled for a fit whose y is a
 #: vector (core/member_state_ops.mojo `member_state_fit`; the old package's bindings/mojolearn/_sk_validate.py:447-455)
 comptime MEMBER_NOTICE_CATEGORY_DATA_CONVERSION = 4
+#: lane old-python-core r2 F1: builtins.DeprecationWarning (a `.npy` header's invalid escape sequence, the old
+#: package's bindings/classical_archive_output_door.mojo:24-43; KernelDensity's size-1 array bandwidth)
+comptime MEMBER_NOTICE_CATEGORY_DEPRECATION = 5
 
 #: scikit-learn's `column_or_1d(y, warn=True)` words (sklearn/utils/validation.py; the old package's
 #: bindings/classical_warnings_unpack.mojo:11 COLUMN_WARNING), raised as MEMBER_NOTICE_CATEGORY_DATA_CONVERSION
@@ -81,7 +84,26 @@ def member_notice_category_name(category: Int) -> String:
         return String("UndefinedMetricWarning")
     if category == MEMBER_NOTICE_CATEGORY_DATA_CONVERSION:
         return String("DataConversionWarning")
+    if category == MEMBER_NOTICE_CATEGORY_DEPRECATION:
+        return String("DeprecationWarning")
     return String("")
+
+
+def member_npy_escape_text(kind: Int, value: Int) -> String:
+    """The DeprecationWarning of a `.npy` header literal's invalid escape (core/native_archive_unicode.mojo
+    `warning_kind` / `warning_value`), in Python's words as the old door built them
+    (bindings/classical_archive_output_door.mojo `archive_warning_pack`): kind 2 an octal escape above 0o377 (its three
+    digits), else the escaped character. Once per warning of a load."""
+    var message = String("invalid escape sequence '\\")
+    if kind == 2:
+        message = String("invalid octal escape sequence '\\")
+        message += chr(48 + ((value >> 6) & 7))
+        message += chr(48 + ((value >> 3) & 7))
+        message += chr(48 + (value & 7))
+    else:
+        message += chr(value)
+    message += "'"
+    return message^
 
 
 def _gp_ridge(mut found: MemberNoticeTexts, start: Float64, used: Float64):

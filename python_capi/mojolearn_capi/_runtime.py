@@ -3491,6 +3491,25 @@ def _no_none_items(items, text):
     return items
 
 
+def _shards_flat(parts, shards_text, tensors_text):
+    """lane old-python-core r2 F2 (the manifest's "python_shards": parallel_training.ordered_sum_gradients' parts):
+    Python's list of shards, each a list of arrays, as the C form's ARRAY LIST (every shard's arrays, shard after shard)
+    and each shard's array count. The outer and each inner value must be exactly a list or tuple (no subclass, no
+    iteration protocol), refused in the manifest's words as the old door did (bindings/parallel_mlp_native_door.mojo
+    `_ordered_sum_container`). Layout only: one pass over the shards, no arithmetic on the arrays."""
+    if type(parts) is not list and type(parts) is not tuple:
+        kind, _, words = shards_text.partition(": ")
+        raise (ValueError if kind == "ValueError" else TypeError)(words or shards_text)
+    flat, counts = [], []
+    for shard in parts:
+        if type(shard) is not list and type(shard) is not tuple:
+            kind, _, words = tensors_text.partition(": ")
+            raise (ValueError if kind == "ValueError" else TypeError)(words or tensors_text)
+        flat.extend(shard)
+        counts.append(len(shard))
+    return flat, counts
+
+
 def _whole_of(whole):
     """The whole argument itself, or None when it is a record (its parts are sent instead)."""
     return None if _is_record(whole) else whole
@@ -5767,7 +5786,14 @@ class _Estimator:
         mojolearn_model_load_as; ``mojolearn_capi.load_model`` loads any file as its own class)."""
         family, state = _model_load_state(data, device, cls._NAME_B if cls is not _Estimator else None)
         # the parameters as the file holds them (scikit-learn's get_params of the loaded model): read once
-        return _wrap_state(family, state, cls if cls is not _Estimator else None)
+        obj = _wrap_state(family, state, cls if cls is not _Estimator else None)
+        # (lane old-python-core r2 F1: the load's warnings, read once: a .npy header's invalid escape sequence, the
+        # core's DeprecationWarning on the loaded state's notice channel; one C call when there is none)
+        with obj.__dict__["_lock"]:
+            found = obj._notices(obj._live())
+        for text, category in found:  # driver-loop: over the load's warnings (almost always none)
+            warnings.warn(text, category, stacklevel=2)
+        return obj
 
     # ---- scikit-learn's clone (ABI 10, mojolearn_estimator_clone)
 
@@ -5916,6 +5942,8 @@ def _warning_class(category):
         # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION, scikit-learn's class when imported)
         module = sys.modules.get("sklearn.exceptions")
         return getattr(module, "DataConversionWarning", DataConversionWarning)
+    if category == 5:
+        return DeprecationWarning  # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DEPRECATION)
     return UserWarning
 
 

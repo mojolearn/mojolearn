@@ -123,6 +123,8 @@ from core.archive_member_forecast import archive_save_arima, archive_load_arima
 from core.archive_member_forecast import archive_save_holtwinters, archive_load_holtwinters  # lane lack-a3
 from core.archive_member_gp import archive_save_gpr, archive_load_gpr, archive_save_gpc, archive_load_gpc
 from core.archive_member_embedding import archive_save_embedding, archive_load_embedding  # lane nn-graph2
+# lane old-python-core r2 F1: a `.npy` header's invalid escape raised as the old door's DeprecationWarning
+from core.member_notice_text import member_npy_escape_text, MEMBER_NOTICE_CATEGORY_DEPRECATION
 
 
 #: The refusal of a format whose member state is served through C but whose file is not yet: the exact owed work.
@@ -572,5 +574,13 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
     var saved = archive_saved_text(members, String("estimator"))
     var load = _load_of(members, tag, saved)
     var made = archive_load_state(load^, device)
+    # lane old-python-core r2 F1: the header literals' invalid escapes the reader collected (core/native_archive_read
+    # .mojo, per member) raised as the old door's DeprecationWarnings (bindings/classical_archive_output_door.mojo
+    # `archive_events_pack`: member by member, in order) on the loaded state's per-call notice channel, which the
+    # adapter reads once after the load (mojolearn_estimator_notice). One length test per member of a file without one
+    for m in range(len(members)):  # small-loop(the file's members, once per load)
+        for w in range(len(members[m].warnings)):  # small-loop(a member's escapes: almost always none)
+            made.record.add_call_notice(MEMBER_NOTICE_CATEGORY_DEPRECATION, member_npy_escape_text(
+                members[m].warnings[w].kind, members[m].warnings[w].value))
     _ = members  # the import blocks borrow the decoded members' words: kept alive past the load
     return made^

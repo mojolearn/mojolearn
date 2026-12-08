@@ -13,7 +13,7 @@
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 1, "count": {"int": 0}}],
       "arrays": [
-        {"name": "parts", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "shape": "[...]", "pack": {"address": 0}, "dtype_text": "TypeError: parallel input requires exact float32 or int32 buffer dtype", "doc": "Every shard's gradient tensors, float32, shard after shard; every shard holds the same tensors, of the same shapes, in the same order."}
+        {"name": "parts", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "shape": "[...]", "pack": {"address": 0}, "dtype_text": "TypeError: parallel input requires exact float32 or int32 buffer dtype", "python_shards": {"counts": "shard_tensors", "shards_text": "TypeError: parallel gradient shards requires a native list or tuple; Python iteration hooks are not accepted", "tensors_text": "TypeError: parallel gradient tensors requires a native list or tuple; Python iteration hooks are not accepted"}, "doc": "Every shard's gradient tensors, float32, shard after shard; every shard holds the same tensors, of the same shapes, in the same order."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column; every column returns the same bits."},
