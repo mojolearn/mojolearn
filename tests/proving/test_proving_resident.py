@@ -18,9 +18,13 @@ X, Y, C = data(rows=240)
 
 
 def _resident():
-    # GAP (lane old-python-tools, 2026-12-08): the resident() scope was the old package's private
-    # `mojolearn._arena_io.resident`; mojolearn_capi serves no resident scope, so its tests skip until the core does.
-    pytest.skip("GAP: mojolearn_capi serves no resident() scope (was the old package's private _arena_io.resident)")
+    # GAP (lane old-python-tools, 2026-12-08; checked by lane old-python-core r3 PF): the resident() scope was the old
+    # package's private `mojolearn._arena_io.resident`. The core has no equivalent observable: no C entry that opens
+    # and closes a device input cache shared by the calls inside it (capi/mojolearn_core.h names none; its device lock
+    # covers "resident caches" of one call only), no schema function for it (core/schema/functions), and no per-scope
+    # (uploads, hits) counters to read back. These tests skip until the core serves the scope and its counters.
+    pytest.skip("GAP: the core serves no resident() scope (no C entry opening a device input cache across calls, no "
+                "per-scope upload/hit counters); was the old package's private _arena_io.resident")
 
 
 def _scores_in_scope(estimator, X_, y, cv, **more):
