@@ -5914,6 +5914,8 @@ CORE_WORDS = {
     "RESULT_FORM_NAMED_STATES": 4,
     # core-admission W-ADM1 / W-ADM3 / W-ADM9
     "LAYOUT_STRIDED": 2048, "STRIDED_WORDS": 22, "STRIDED_SWAP": 1, "DTYPE_F16": 6, "DTYPE_BOOL": 16,
+    # lane adapters-cost round 2: a strided date-time counted from Rata Die day 0 (Julia's DateTime)
+    "STRIDED_EPOCH_RATA_DIE": 2,
     "DTYPE_I16": 17, "DTYPE_U16": 18, "DTYPE_U64": 19, "DTYPE_DATETIME": 20, "SPARSE_DENSIFY": 4,
     "VALUE_STRIDED": 64,
     # core-params W9

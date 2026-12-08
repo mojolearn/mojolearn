@@ -224,6 +224,8 @@ def mojo_name(define):
              "MOJOLEARN_LAYOUT_STRIDED": ("admission", "ADMIT_LAYOUT_STRIDED"),
              "MOJOLEARN_STRIDED_WORDS": ("admission", "ADMIT_STRIDED_WORDS"),
              "MOJOLEARN_STRIDED_SWAP": ("admission", "ADMIT_STRIDED_SWAP"),
+             # lane adapters-cost round 2: the Rata Die epoch flag of a strided date-time
+             "MOJOLEARN_STRIDED_EPOCH_RATA_DIE": ("admission", "ADMIT_STRIDED_EPOCH_RATA_DIE"),
              "MOJOLEARN_LAYOUT_Y_MATRIX": ("present", "MEMBER_Y_MATRIX"),
              "MOJOLEARN_CALL_FORM_DST": ("present_entry", "PRESENT_CALL_DST"),
              "MOJOLEARN_CALL_FORM_RESULT": ("present_entry", "PRESENT_CALL_RESULT"),

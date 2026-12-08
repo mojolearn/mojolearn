@@ -59,6 +59,7 @@ const _LAYOUT_STRIDED = Int64(2048)         # the pointer is a mojolearn_strided
 const _LAYOUT_Y_MATRIX = Int64(4096)        # output_form's y_dtype: the coming y is a matrix
 const _STRIDED_WORDS = 22
 const _STRIDED_SWAP = Int64(1)
+const _STRIDED_EPOCH_RATA_DIE = Int64(2)    # flags: DATETIME ticks from Rata Die day 0 (Julia's DateTime); the core shifts
 const _DTYPE_F16 = Int64(6)
 const _DTYPE_BOOL = Int64(16)
 const _DTYPE_I16 = Int64(17)
@@ -1140,9 +1141,9 @@ end
 # dtype word, rank, extents and byte strides in one mojolearn_strided, passed where the dense pointer goes with
 # MOJOLEARN_LAYOUT_STRIDED. The core refuses a rank in its words and converts once. An array with no strided memory of
 # its own (a range, a BitArray, a lazy or sparse matrix without the extension) is laid out once by `collect` (its own
-# eltype: that is its layout, as numpy.asarray is a Python list's). A Julia DateTime counts milliseconds from year 1,
-# not from 1970: its one layout step is the language's epoch (`_ns`, as Go's time.Time and MATLAB's datetime), then it
-# is described as MOJOLEARN_DTYPE_DATETIME in nanoseconds. (Deleted: the Float64 / Int64 / row-major copies, the
+# eltype: that is its layout, as numpy.asarray is a Python list's). A Julia DateTime array is described as it is:
+# MOJOLEARN_DTYPE_DATETIME milliseconds from Rata Die day 0 (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); the core shifts the
+# epoch once (lane adapters-cost round 2: `_ns` deleted). (Deleted: the Float64 / Int64 / row-major copies, the
 # "must be a matrix" refusals, the rank-3 permuting copy.)
 
 const _CoreReal = Union{Float32,Float64,Int32,Int64}
@@ -1179,9 +1180,12 @@ _data_ptr(d::_Desc) = Ptr{Cvoid}(pointer(d.words))
 
 function _describe(A::AbstractArray, arg::AbstractString)
     unit = Int64(-1)
+    flags = Int64(0)
     if eltype(A) <: Dates.DateTime
-        A = map(_ns, A)                   # the language's epoch (year 1) to 1970: the one layout step of a DateTime
-        code, unit = _DTYPE_DATETIME, Int64(10)
+        # a DateTime array AS JULIA HOLDS IT (lane adapters-cost round 2): its Int64 milliseconds from Rata Die day 0,
+        # described with MOJOLEARN_STRIDED_EPOCH_RATA_DIE; the core shifts the epoch once (was `_ns`: a mapped copy
+        # and the epoch arithmetic here)
+        code, unit, flags = _DTYPE_DATETIME, Int64(8), _STRIDED_EPOCH_RATA_DIE
     else
         code = _dword(eltype(A))
     end
@@ -1196,7 +1200,7 @@ function _describe(A::AbstractArray, arg::AbstractString)
     N > _RANK_MAX && throw(ArgumentError("$arg has $N dimensions; an array has at most $_RANK_MAX"))
     w = zeros(Int64, _STRIDED_WORDS)
     w[1] = reinterpret(Int64, UInt64(UInt(_data_ptr(A))))
-    w[2], w[3], w[4], w[5], w[6] = code, Int64(N), unit, Int64(0), Int64(unit >= 0 ? 1 : 0)
+    w[2], w[3], w[4], w[5], w[6] = code, Int64(N), unit, flags, Int64(unit >= 0 ? 1 : 0)
     item = Int64(sizeof(eltype(A)))
     for k in 1:N
         w[6 + k] = Int64(size(A, k))
@@ -1354,8 +1358,6 @@ function _x_arg(X, s)
     return a, a.steps << _X_STEPS_SHIFT
 end
 
-# Julia's DateTime (milliseconds from year 1) as nanoseconds since 1970: the language's epoch, the one layout step.
-_ns(t::Dates.DateTime) = (Dates.value(t) - Dates.UNIXEPOCH) * Int64(1_000_000)
 
 # ---- y AS THE CALLER HOLDS IT (ABI 14, lane adapters2; core-labels-out rows 4-7: capi/mojolearn_core.h
 # MOJOLEARN_CLASSES_GIVEN and "THE LABELS RULE"): no adapter encodes, maps, routes or types labels. A fit passes its y

@@ -21,7 +21,10 @@ ADMIT_LAYOUT_STRIDED or-ed into the dtype word; borrowed for the call):
   word 2   rank      0 .. 8
   word 3   unit      ADMIT_DTYPE_DATETIME's unit, numpy's NPY_DATETIMEUNIT number (Y 0, M 1, W 2, D 4, h 5, m 6,
                      s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13); 0 for every other dtype
-  word 4   flags     ADMIT_STRIDED_SWAP 1: the elements are in the other byte order (numpy ">f8" on a little-endian host)
+  word 4   flags     ADMIT_STRIDED_SWAP 1: the elements are in the other byte order (numpy ">f8" on a little-endian host);
+                     ADMIT_STRIDED_EPOCH_RATA_DIE 2 (lane adapters-cost round 2): an ADMIT_DTYPE_DATETIME's ticks count
+                     from 0000-12-31T00:00:00 (Rata Die day 0: Julia's DateTime milliseconds, Python's date ordinals),
+                     not from 1970-01-01; the core shifts them once (`admission_epoch_shift_ticks`), no adapter does
   word 5   count     ADMIT_DTYPE_DATETIME's unit multiplier (numpy datetime64[10s]: 10); 0 or 1 for one unit
   words 6 .. 13      the extents (rank of them; the rest 0)
   words 14 .. 21     the BYTE strides (rank of them; any sign; the rest 0)
@@ -73,6 +76,10 @@ comptime ADMIT_LAYOUT_COLUMN_MAJOR = 256
 comptime ADMIT_LAYOUT_STRIDED = 2048
 comptime ADMIT_STRIDED_WORDS = 22
 comptime ADMIT_STRIDED_SWAP = 1
+#: word 4 flag: an ADMIT_DTYPE_DATETIME counted from Rata Die day 0 (0000-12-31T00:00:00), the module note's word 4
+comptime ADMIT_STRIDED_EPOCH_RATA_DIE = 2
+#: days from Rata Die day 0 (0000-12-31) to 1970-01-01 (Julia's Dates.UNIXEPOCH / 86400000; date(1970,1,1).toordinal())
+comptime ADMIT_RATA_DIE_DAYS_TO_1970 = 719163
 
 #: MOJOLEARN_DTYPE_F16 (core/member_abi.mojo names no constant for it)
 comptime ADMIT_DTYPE_F16 = 6
@@ -381,6 +388,40 @@ def admission_datetime_ns(ticks: Int64, unit: Int, count: Int) -> Int64:
     return Int64(v)  # ns
 
 
+def admission_epoch_shift_ticks(source: Int, unit: Int, count: Int, arg: String) raises -> Int64:
+    """THE RATA DIE EPOCH (word 4's ADMIT_STRIDED_EPOCH_RATA_DIE; lane adapters-cost round 2: Julia's `_ns` did this in
+    the adapter): the ticks of `unit` x `count` from Rata Die day 0 (0000-12-31T00:00:00) to 1970-01-01, which the
+    conversion subtracts from every tick before its unit is read. An int64 date-time (ADMIT_DTYPE_DATETIME) of a
+    fixed-length unit from a day to a microsecond only: a calendar unit (years, months) or a week has no whole tick
+    count to 1970 here, and 719163 days in nanoseconds or finer do not fit int64; each refused in words. Once per
+    array per call."""
+    if source != ADMIT_DTYPE_DATETIME:
+        raise Error("TypeError: " + arg + ": the Rata Die epoch flag describes int64 date-time ticks only, not "
+            + admission_dtype_name(source, unit, count) + " values")
+    var per_day = Int64(0)
+    if unit == ADMIT_UNIT_D:
+        per_day = 1
+    elif unit == ADMIT_UNIT_H:
+        per_day = 24
+    elif unit == ADMIT_UNIT_MIN:
+        per_day = 1440
+    elif unit == ADMIT_UNIT_S:
+        per_day = 86400
+    elif unit == ADMIT_UNIT_MS:
+        per_day = 86400000
+    elif unit == ADMIT_UNIT_US:
+        per_day = 86400000000
+    else:
+        raise Error("TypeError: " + arg + " holds date-times of unit '" + _unit_text(unit) + "' counted from Rata Die"
+            + " day 0: the core takes a day, hour, minute, second, millisecond or microsecond tick there")
+    var n = Int64(count if count > 1 else 1)
+    var ticks = per_day * Int64(ADMIT_RATA_DIE_DAYS_TO_1970)
+    if ticks % n != 0:
+        raise Error("ValueError: " + arg + ": a tick of " + String(n) + " x '" + _unit_text(unit)
+            + "' does not divide the days from Rata Die day 0 to 1970")
+    return ticks // n
+
+
 def admission_datetime_f64_unit_ns(unit: Int, count: Int, arg: String) raises -> Int64:
     """Nanoseconds in one tick of a FLOAT64 date-time of `unit` x `count` (lane core-asks AC-2). A fixed-length unit
     only (W, D, h, m, s, ms, us, ns): a float64 count of calendar years or months has no one length, and a tick
@@ -530,9 +571,10 @@ def _real_word(raw: UInt64, kind: Int, item: Int, source: Int, target: Int) -> U
 
 @always_inline
 def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target: Int, width: Int, dst: Int,
-                 unit: Int, count: Int, per: Int64) -> Bool:
+                 unit: Int, count: Int, per: Int64, shift: Int64) -> Bool:
     """Element at `src` into the target's element at `dst`. False only for a float64 date-time outside int64
-    nanoseconds (`per`: its tick's nanoseconds; 0 for every other source)."""
+    nanoseconds (`per`: its tick's nanoseconds; 0 for every other source). `shift`: the ticks from the described
+    epoch to 1970 (`admission_epoch_shift_ticks`; 0 for a 1970 epoch), subtracted from an int64 tick that is not NaT."""
     if kind == _KIND_COMPLEX:
         var half = item // 2
         var re = _load(src, half, swap)
@@ -552,6 +594,8 @@ def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target
             _store(dst, 8, bitcast[DType.uint64](ns_f if inside else _NAT))
             return inside
         var ticks = bitcast[DType.int64](_load(src, 8, swap))
+        if shift != 0 and ticks != _NAT:
+            ticks -= shift  # (the Rata Die epoch to 1970, in the source's own ticks: no overflow of the unit's scaling)
         var ns = ticks if source == MEMBER_DATETIME_NS else admission_datetime_ns(ticks, unit, count)
         _store(dst, 8, bitcast[DType.uint64](ns))
         return True
@@ -569,7 +613,7 @@ def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target
 
 
 def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bool, unit: Int, count: Int,
-             outer: Int, inner: Int, dst: Int, per: Int64, arg: String) raises:
+             outer: Int, inner: Int, dst: Int, per: Int64, shift: Int64, arg: String) raises:
     """Every element of the described array into `dst`, C order, as `target`. Row tasks over the host's cores
     (contiguous ranges of the first axis); each element converted on its own. `per`: a float64 date-time's tick in
     nanoseconds (0 otherwise); its first element outside int64 nanoseconds is refused in words after the pass."""
@@ -588,7 +632,7 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
     var bad = List[Int](length=max(tasks, 1) if per != 0 else 1, fill=-1)
     var bad_at = Int(bad.unsafe_ptr())
 
-    def _rows(t: Int) {imm desc, imm data, imm rank, imm source, imm target, imm swap, imm unit, imm count, imm outer, imm inner, imm dst, imm kind, imm item, imm width, imm s0, imm s1, imm chunk, imm per, imm bad_at}:
+    def _rows(t: Int) {imm desc, imm data, imm rank, imm source, imm target, imm swap, imm unit, imm count, imm outer, imm inner, imm dst, imm kind, imm item, imm width, imm s0, imm s1, imm chunk, imm per, imm shift, imm bad_at}:
         var lo = t * chunk
         var hi = min(lo + chunk, outer)
         var w = _WordsP(unsafe_from_address=desc)
@@ -599,7 +643,7 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
             if rank <= 2:
                 for c in range(inner):  # native input marshaling: one row's elements
                     if not _convert_one(base + c * s1, kind, item, source, swap, target, width, row_dst + c * width,
-                                        unit, count, per) and slot[] < 0:
+                                        unit, count, per, shift) and slot[] < 0:
                         slot[] = r * inner + c
                 continue
             for j in range(inner):  # native input marshaling: one row's elements of a rank-3+ array
@@ -612,7 +656,7 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
                     rest //= extent
                     axis -= 1
                 if not _convert_one(at, kind, item, source, swap, target, width, row_dst + j * width, unit, count,
-                                    per) and slot[] < 0:
+                                    per, shift) and slot[] < 0:
                     slot[] = r * inner + j
 
     host_parallelize(_rows, tasks)
@@ -660,6 +704,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     var rank = Int(words[2])
     var unit = Int(words[3])
     var swap = (Int(words[4]) & ADMIT_STRIDED_SWAP) != 0
+    var rata_die = (Int(words[4]) & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0
     var count = Int(words[5])
     if rank < 0 or rank > 8:
         raise Error("ValueError: " + arg + ": an array of rank " + String(rank) + " (the core takes 0 .. 8)")
@@ -670,6 +715,9 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     if item == 0 or kind < 0:
         raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
             + " values: the core takes real numbers")
+    # lane adapters-cost round 2: the Rata Die epoch's shift, resolved once per array; the flag on anything but int64
+    # date-time ticks is refused here, before any by-pointer answer could ignore it
+    var shift = admission_epoch_shift_ticks(source, unit, count, arg) if rata_die else Int64(0)
     var outer = Int(words[6]) if rank >= 1 else 1
     var inner = 1
     for axis in range(1, rank):  # small-loop(the trailing axes)
@@ -679,7 +727,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     if outer < 0 or inner < 0:
         raise Error("ValueError: " + arg + ": a negative extent")
     # 2. by pointer: a dtype the argument takes, laid out as the core reads it
-    if _takes(accept, source) and not swap:
+    if _takes(accept, source) and not swap and not rata_die:
         if _c_dense(rank, words, item):
             return AdmittedArray(data, rows, cols, source, rank, False)
         if rank == 2 and _f_dense(words, item):
@@ -719,7 +767,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     held = List[UInt64](unsafe_uninit_length=max(1, (total * width + 7) // 8))
     var dst = Int(held.unsafe_ptr())
     if total > 0:
-        _convert(desc, data, rank, source, target, swap, unit, count, outer, inner, dst, per, arg)
+        _convert(desc, data, rank, source, target, swap, unit, count, outer, inner, dst, per, shift, arg)
     return AdmittedArray(dst, rows, cols, target, rank, True)
 
 

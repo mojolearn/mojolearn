@@ -255,7 +255,8 @@ sce_variable_genes <- function(x, assay = "logcounts", name = "highly_variable",
   # as.logical() of the core's 0 / 1 mask is the conversion to R's flag column
   rd <- SummarizedExperiment::rowData(x)
   rd[[name]] <- as.logical(attribute(fitted, "highly_variable_"))
-  stats <- .sce_hvg_stats[[model$params$flavor]]
+  # (the flavor as the core holds it: a value not given is the core's default, never sent from R; adapters-cost r2)
+  stats <- .sce_hvg_stats[[.ml_param_value(.Call(C_ml_get_param, fitted$state, "flavor"), "flavor", fitted$params)]]
   for (column in names(stats)) rd[[column]] <- as.vector(attribute(fitted, stats[[column]]))
   # Scanpy's highly_variable_nbatches: only when the core gives it (several batches, or 'seurat_v3')
   nbatches <- attribute(fitted, "highly_variable_nbatches_")

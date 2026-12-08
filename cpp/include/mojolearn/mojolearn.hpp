@@ -1943,14 +1943,16 @@ inline Outputs read_result(std::int64_t handle);
 /// Outputs). warnings(): the RESULT's warnings (mojolearn_result_notice), also given to the warning handler once.
 /// lane wire-gen2 (C60 "output" "same" / "csr"): a method's answer for a SparseMatrix X, in CSR form. When
 /// `same_structure` is true, `indices` / `indptr` are empty and the answer has X's own structure (its `data` in X's
-/// stored order).
+/// stored order). Each part is the RESULT's field in the CORE'S OWN dtype (lane adapters-cost round 2, as
+/// Sequential.predict's AnyArray: `data` float32 or float64, `indptr` / `indices` int32 or int64; read them with
+/// data<T>() of that dtype), moved out of the call's Outputs: one copy from the RESULT, no element-by-element widening.
 struct SparseResult {
     std::int64_t rows = 0;
     std::int64_t cols = 0;
     bool same_structure = true;
-    std::vector<std::int64_t> indptr;
-    std::vector<std::int64_t> indices;
-    std::vector<double> data;
+    AnyArray indptr;
+    AnyArray indices;
+    AnyArray data;
     std::vector<Warning> warnings;
 };
 
@@ -2933,33 +2935,21 @@ protected:
         for (std::size_t k = 0; k < out.size(); ++k) {
             const Outputs::Entry &e = out[k];
             if (!e.present) continue;
-            const std::int64_t n = e.array.size();
             if (e.name == "data") {
-                r.data.resize(static_cast<std::size_t>(n));
-                if (e.array.dtype() == MOJOLEARN_DTYPE_F32) {
-                    const float *p = e.array.data<float>();
-                    for (std::int64_t i = 0; i < n; ++i) r.data[static_cast<std::size_t>(i)] = p[i];
-                } else {
-                    const double *p = e.array.data<double>();
-                    r.data.assign(p, p + n);
-                }
-            } else if (e.name == "indices" || e.name == "indptr" || e.name == "shape") {
-                std::vector<std::int64_t> v(static_cast<std::size_t>(n));
+                r.data = out.take(k);  // the core's dtype, moved (lane adapters-cost round 2: was copied and widened)
+            } else if (e.name == "indices" || e.name == "indptr") {
+                r.same_structure = false;
+                (e.name == "indices" ? r.indices : r.indptr) = out.take(k);
+            } else if (e.name == "shape" && e.array.size() == 2) {
+                // the answer's two extents (two words read, nothing kept)
                 if (e.array.dtype() == MOJOLEARN_DTYPE_I32) {
                     const std::int32_t *p = e.array.data<std::int32_t>();
-                    for (std::int64_t i = 0; i < n; ++i) v[static_cast<std::size_t>(i)] = p[i];
+                    r.rows = p[0];
+                    r.cols = p[1];
                 } else {
                     const std::int64_t *p = e.array.data<std::int64_t>();
-                    v.assign(p, p + n);
-                }
-                if (e.name == "shape") {
-                    if (v.size() == 2) {
-                        r.rows = v[0];
-                        r.cols = v[1];
-                    }
-                } else {
-                    r.same_structure = false;
-                    (e.name == "indices" ? r.indices : r.indptr) = std::move(v);
+                    r.rows = p[0];
+                    r.cols = p[1];
                 }
             }
         }
