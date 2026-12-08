@@ -142,6 +142,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
+from core.member_lent import MEMBER_LENT_GIVEN, MEMBER_LENT_TAIL_WORDS  # lane parity-large-b: lent state arrays
 from core.member_schema_text import schema_float_repr
 from core.neural_block_public_impl import neural_copy_row_prefixes
 from core.neural_entry_table import (
@@ -371,6 +372,12 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     # state records and sessions
     var batch: Int
     var pieces: List[List[Float32]]
+    # lane parity-large-b (parity-main G11 OPEN-LARGE, origin/main's in-place state): a state record made from LENT
+    # arrays (matrix_words given MEMBER_LENT_GIVEN: the caller's float32 buffer's address) keeps no copy of that piece
+    # (`pieces[i]` empty) and every call reads and writes the caller's buffer in place (`piece_ptr`, `piece_len`), as
+    # the Python door's `_mutable` buffers were updated by forward / step / sync_state / close. Empty: none lent
+    var lent: List[Int]
+    var lent_counts: List[Int]
     var max_tokens: Int
     var cached: Int
     var buffered: Int
@@ -432,6 +439,8 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.counters = List[Int64]()
         self.batch = 0
         self.pieces = List[List[Float32]]()
+        self.lent = List[Int]()
+        self.lent_counts = List[Int]()
         self.max_tokens = 0
         self.cached = 0
         self.buffered = 0
@@ -454,6 +463,18 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.ints = List[Int64]()
         self.view = List[Float32]()
+
+    def piece_ptr(self, i: Int) -> Int:
+        """Piece i's float32 elements: the caller's buffer of a lent piece, else the state's own. One compare."""
+        if i < len(self.lent) and self.lent[i] != 0:
+            return self.lent[i]
+        return Int(self.pieces[i].unsafe_ptr())
+
+    def piece_len(self, i: Int) -> Int:
+        """Piece i's element count (a lent piece's: its count at construction). One compare."""
+        if i < len(self.lent) and self.lent[i] != 0:
+            return self.lent_counts[i]
+        return len(self.pieces[i])
 
 
 comptime _CHUNK = 256
@@ -1176,15 +1197,15 @@ def _check_state(blk: _SlotPtr, st: _SlotPtr) raises:
         # a Mamba state made from arrays: its batch is its first piece's length over this block's per-row count,
         # read once at its first use (the pieces arrive flat: the leading dimensions are not words of the C value)
         var per_row = _piece_counts(blk[], 1, 1)[0]
-        var given = len(st[].pieces[0])
+        var given = st[].piece_len(0)
         if per_row <= 0 or given < per_row or given % per_row != 0:
             raise Error("CausalLM: " + _piece_names(kind)[0] + " has " + String(given) + " elements, a multiple of "
                         + String(per_row) + " for this block")
         st[].batch = given // per_row
     var counts = _piece_counts(blk[], st[].batch, st[].max_tokens)
     for i in range(len(counts)):  # small-loop(a state's pieces)
-        if len(st[].pieces[i]) != counts[i]:
-            raise Error("CausalLM: " + _piece_names(kind)[i] + " has " + String(len(st[].pieces[i])) + " elements, want "
+        if st[].piece_len(i) != counts[i]:
+            raise Error("CausalLM: " + _piece_names(kind)[i] + " has " + String(st[].piece_len(i)) + " elements, want "
                         + String(counts[i]) + " for this block and batch " + String(st[].batch))
 
 
@@ -1262,8 +1283,8 @@ def _carried_lists(blk: _SlotPtr, owner: _SlotPtr, st: _SlotPtr, x: Int, y: Int,
         else:
             addresses.append(_w(blk, i))
     if kind == NNB_TRANSFORMER:
-        addresses.append(Int(st[].pieces[0].unsafe_ptr()))
-        addresses.append(Int(st[].pieces[1].unsafe_ptr()))
+        addresses.append(st[].piece_ptr(0))  # a lent state: the caller's buffers, updated in place
+        addresses.append(st[].piece_ptr(1))
         addresses.append(y)
         if blk[].extended or fixed15:
             for i in range(11):  # small-loop(the optional tensors)
@@ -1300,7 +1321,7 @@ def _carried_lists(blk: _SlotPtr, owner: _SlotPtr, st: _SlotPtr, x: Int, y: Int,
         floats = List[Float64]()
         return
     for i in range(len(st[].pieces)):  # small-loop(the state's pieces)
-        addresses.append(Int(st[].pieces[i].unsafe_ptr()))
+        addresses.append(st[].piece_ptr(i))  # a lent state: the caller's buffers, updated in place
     addresses.append(y)
     # the scalar words: B, then L (absent for a step), d_model, then the family's counters
     words = List[Int](capacity=5)
@@ -1763,7 +1784,7 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
     var word = 0
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         session.weights = blk[].weights.copy()  # Python: "the session copies the weights ... when it opens"
-        session.pieces = st[].pieces.copy()
+        session.pieces = _pieces_owned(st)  # a lent state's pieces read from the caller's buffers
         session.scratch_x = List[Float32](length=st[].batch * d, fill=0.0)
         session.scratch_y = List[Float32](length=st[].batch * d, fill=0.0)
         word = _mint(session^)
@@ -1828,8 +1849,8 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
                         a.append(0)
                     else:
                         a.append(_w(blk, i))
-                a.append(Int(st[].pieces[0].unsafe_ptr()))
-                a.append(Int(st[].pieces[1].unsafe_ptr()))
+                a.append(st[].piece_ptr(0))  # a lent state: uploaded from the caller's buffers
+                a.append(st[].piece_ptr(1))
                 for i in range(11):  # small-loop(the optional tensors, zero when absent)
                     a.append(_w(blk, 9 + i))
                 if packed:
@@ -1874,7 +1895,7 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
         for i in range(_base_count(kind)):  # small-loop(the block's weights)
             a.append(_w(blk, i))
         for i in range(len(st[].pieces)):  # small-loop(the state's pieces)
-            a.append(Int(st[].pieces[i].unsafe_ptr()))
+            a.append(st[].piece_ptr(i))  # a lent state: uploaded from the caller's buffers
         if kind == NNB_MAMBA1:
             if st[].profile_id != 1:
                 raise Error("Mamba1 resident decode requires the binding's supported profile")
@@ -2059,7 +2080,7 @@ def _resident_sync(s: _SlotPtr, st: _SlotPtr, load: Bool) raises:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var kind = s[].kind - NNB_SESSION
         if kind == NNB_TRANSFORMER:
-            var a: Array[Int, 2] = [Int(st[].pieces[0].unsafe_ptr()), Int(st[].pieces[1].unsafe_ptr())]
+            var a: Array[Int, 2] = [st[].piece_ptr(0), st[].piece_ptr(1)]  # a lent state: the caller's buffers
             var f: Array[Float64, 0] = []
             if load:
                 var words: Array[Int, 2] = [s[].resident, st[].cached]
@@ -2071,7 +2092,7 @@ def _resident_sync(s: _SlotPtr, st: _SlotPtr, load: Bool) raises:
             return
         var pieces = List[Int](capacity=len(st[].pieces))
         for i in range(len(st[].pieces)):  # small-loop(a state's pieces)
-            pieces.append(Int(st[].pieces[i].unsafe_ptr()))
+            pieces.append(st[].piece_ptr(i))  # a lent state: the caller's buffers, written by sync_state / close
         if kind == NNB_MAMBA1:
             var o = _M1P(unsafe_from_address=s[].resident)
             _m1_require_session_open(o[])
@@ -2234,7 +2255,9 @@ def _session_forward(s: _SlotPtr, call: _CallPtr) raises:
 def _copy_pieces(src: _SlotPtr, dst: _SlotPtr):
     """The pieces and counters of `src` into `dst` (same counts: checked at open). CPU column."""
     for i in range(len(src[].pieces)):  # small-loop(a state's pieces)
-        unsafe_memcpy(dest=dst[].pieces[i].unsafe_ptr(), src=src[].pieces[i].unsafe_ptr(), count=len(src[].pieces[i]))
+        # a lent state record (either side): the caller's buffer (lane parity-large-b)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst[].piece_ptr(i)),
+                      src=_F32P(unsafe_from_address=src[].piece_ptr(i)), count=src[].piece_len(i))
     dst[].cached = src[].cached
     dst[].buffered = src[].buffered
     dst[].pending = src[].pending
@@ -2314,14 +2337,14 @@ def _set_input_states(st: _SlotPtr, call: _CallPtr) raises:
     var names: List[String] = [String("theta"), String("h"), String("k"), String("v")]
     for i in range(4):  # small-loop(the four input states)
         var m = _array_at(call, i)
-        var n = len(st[].pieces[targets[i]])
+        var n = st[].piece_len(targets[i])
         if not m.given() or m.dtype != MEMBER_F32 or m.rows * m.cols != n or m.stride != m.cols:
             raise Error("Mamba3State.set_input_states: " + names[i] + " must be float32 with " + String(n)
                         + " elements (the state's shape)")
     for i in range(4):  # small-loop(the four input states)
         var m = _array_at(call, i)
-        unsafe_memcpy(dest=st[].pieces[targets[i]].unsafe_ptr(), src=_F32P(unsafe_from_address=m.data),
-                      count=len(st[].pieces[targets[i]]))
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=st[].piece_ptr(targets[i])), src=_F32P(unsafe_from_address=m.data),
+                      count=st[].piece_len(targets[i]))
     st[].pending = True
 
 
@@ -2335,7 +2358,7 @@ def _cache_view(st: _SlotPtr, which: Int):
     var cached = st[].cached
     var held = min(cached, window) if window > 0 else cached
     st[].view = List[Float32](length=b * kv * held * hd, fill=0.0)
-    var src = st[].pieces[which].unsafe_ptr()
+    var src = _F32P(unsafe_from_address=st[].piece_ptr(which))  # a lent state: the caller's buffer
     var dst = st[].view.unsafe_ptr()
     if window == 0:
         if held > 0:
@@ -2354,14 +2377,42 @@ def _cache_view(st: _SlotPtr, which: Int):
 # ---------------------------------------------------------------- NEW
 
 
+def _pieces_owned(st: _SlotPtr) -> List[List[Float32]]:
+    """A copy of `st`'s pieces (a session's own at open): a lent piece read from the caller's buffer. Once per open."""
+    var out = List[List[Float32]](capacity=len(st[].pieces))
+    for i in range(len(st[].pieces)):  # small-loop(a state's pieces)
+        var n = st[].piece_len(i)
+        var piece = List[Float32](unsafe_uninit_length=n)  # every element is copied below
+        if n > 0:
+            unsafe_memcpy(dest=piece.unsafe_ptr(), src=_F32P(unsafe_from_address=st[].piece_ptr(i)), count=n)
+        out.append(piece^)
+    return out^
+
+
+def _lent_matrix(words: Int, count: Int, k: Int, mut tail: Int) raises -> Tuple[Int, Int]:
+    """A LENT matrix_words array at word k (given MEMBER_LENT_GIVEN, rows, cols, then ONE tail word: the caller's
+    buffer's address as Int64 bits; core/member_lent.mojo THE PACK): (address, element count); `tail` moves past the
+    one word. For an NN_BLOCK state the lent buffer is the caller's FLOAT32 array (the state's own dtype), read and
+    written in place by every call (lane parity-large-b; the C side's float32 lending is WIRING). Once per piece."""
+    var w = _F64P(unsafe_from_address=words)
+    var n = Int(w[k + 1]) * Int(w[k + 2])
+    if tail + MEMBER_LENT_TAIL_WORDS > count:
+        raise Error("member ABI: an NN_BLOCK state's array words are short")
+    var address = Int(bitcast[DType.int64](w[tail]))
+    tail += MEMBER_LENT_TAIL_WORDS
+    if address == 0 or n < 1:
+        raise Error("member ABI: an NN_BLOCK state's lent array has no buffer")
+    return (address, n)
+
+
 def _matrix(words: Int, count: Int, k: Int, mut tail: Int) raises -> List[Float32]:
     """A matrix_words array at word k (given, rows, cols) whose elements are packed from word `tail`; `tail` moves
-    past them. Not given: empty."""
+    past them. Not given: empty. A LENT one is `_lent_matrix`'s (the caller tests the given word first)."""
     var w = _F64P(unsafe_from_address=words)
     if k + 2 >= count or w[k] == 0.0:
         return List[Float32]()
     if w[k] != 1.0:
-        raise Error("NotImplementedError: mojolearn core C API: an NN_BLOCK state takes its arrays as values, not lent")
+        raise Error("member ABI: an NN_BLOCK state's array word " + String(k) + " is neither given nor lent")
     var n = Int(w[k + 1]) * Int(w[k + 2])
     if tail + member_words_f32_slots(n) > count:
         raise Error("member ABI: an NN_BLOCK state's array words are short")
@@ -2386,7 +2437,18 @@ def _new_state_record(kind: Int, words: Int, count: Int) raises -> NNBlockSlot:
     var arrays = len(_piece_names(block))
     var tail = first + 3 * arrays
     for i in range(arrays):  # small-loop(a state's pieces, once per construction)
-        var piece = _matrix(words, count, first + 3 * i, tail)
+        var k = first + 3 * i
+        if k + 2 < count and w[k] == MEMBER_LENT_GIVEN:
+            # the caller's float32 buffer, kept as the piece itself (origin/main's in-place state): no copy
+            var lent = _lent_matrix(words, count, k, tail)
+            if len(st.lent) == 0:
+                st.lent = List[Int](length=arrays, fill=0)
+                st.lent_counts = List[Int](length=arrays, fill=0)
+            st.lent[i] = lent[0]
+            st.lent_counts[i] = lent[1]
+            st.pieces.append(List[Float32]())
+            continue
+        var piece = _matrix(words, count, k, tail)
         if len(piece) == 0:
             raise _missing(nn_block_kind_name(kind) + ".__init__", _piece_names(block)[i])
         st.pieces.append(piece^)
@@ -2414,10 +2476,13 @@ def _new_state_record(kind: Int, words: Int, count: Int) raises -> NNBlockSlot:
         var n = st.batch * st.n_kv_heads * capacity * st.head_dim
         if n > 2147483647:
             raise Error("TransformerState cache exceeds signed 32-bit indexing")
-        if len(st.pieces[0]) < n or len(st.pieces[1]) < n:
+        if st.piece_len(0) < n or st.piece_len(1) < n:
             raise Error("TransformerState cache buffers are smaller than their declared capacity")
-        st.pieces[0].resize(n, 0.0)
-        st.pieces[1].resize(n, 0.0)
+        for i in range(2):  # small-loop(the two caches)
+            if i < len(st.lent) and st.lent[i] != 0:
+                st.lent_counts[i] = n  # the caller's buffer's first n elements are the cache, as the door's view
+            else:
+                st.pieces[i].resize(n, 0.0)
         return st^
     # a Mamba state's batch is read at its first use against the block (`_check_state`): the leading dimensions of
     # its pieces are not words of the C value
@@ -2499,7 +2564,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].ints.unsafe_ptr()), 1, len(slot[].ints), MEMBER_I64)
     elif kind >= NNB_STATE:
         if k >= 0 and k < len(slot[].pieces):
-            call[].dst = MemberMatrix(Int(slot[].pieces[k].unsafe_ptr()), 1, len(slot[].pieces[k]), MEMBER_F32)
+            call[].dst = MemberMatrix(slot[].piece_ptr(k), 1, slot[].piece_len(k), MEMBER_F32)
         elif kind == NNB_STATE + NNB_TRANSFORMER and (k == NNB_BLOCK_KEYS or k == NNB_BLOCK_VALUES):
             _cache_view(slot, k - NNB_BLOCK_KEYS)
             var hd = slot[].head_dim

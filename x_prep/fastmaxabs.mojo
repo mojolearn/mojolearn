@@ -95,9 +95,9 @@ def maxabs_fit_direct(x_addr: Int, n: Int, d: Int, out_addr: Int) raises:
     var ctx = x_prep_ctx()
     comptime if PREP3_MAXABS_POOL:
         # lane/apple-fast-w4-small: pooled buffers, the same launches
-        var px = pool_take["MojolearnXPrepMaxAbsXV2"](ctx, n * d)
-        var pp = pool_take["MojolearnXPrepMaxAbsPartV2"](ctx, nch * d)
-        var po = pool_take["MojolearnXPrepMaxAbsOutV2"](ctx, 2 * d)
+        var px = pool_take["MojolearnXPrepMaxAbsXV3"](ctx, n * d)
+        var pp = pool_take["MojolearnXPrepMaxAbsPartV3"](ctx, nch * d)
+        var po = pool_take["MojolearnXPrepMaxAbsOutV3"](ctx, 2 * d)
         ctx.enqueue_copy(dst_buf=px, src_ptr=FP(unsafe_from_address=x_addr))
         ctx.enqueue_function[maxabs_part_kernel](
             FP(unsafe_from_address=Int(px.unsafe_ptr())), FP(unsafe_from_address=Int(pp.unsafe_ptr())),
@@ -110,9 +110,9 @@ def maxabs_fit_direct(x_addr: Int, n: Int, d: Int, out_addr: Int) raises:
         )
         ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=out_addr), src_buf=po)
         ctx.synchronize()
-        pool_give["MojolearnXPrepMaxAbsXV2"](px^)
-        pool_give["MojolearnXPrepMaxAbsPartV2"](pp^)
-        pool_give["MojolearnXPrepMaxAbsOutV2"](po^)
+        pool_give["MojolearnXPrepMaxAbsXV3"](px^)
+        pool_give["MojolearnXPrepMaxAbsPartV3"](pp^)
+        pool_give["MojolearnXPrepMaxAbsOutV3"](po^)
         _ = ctx^
         return
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)

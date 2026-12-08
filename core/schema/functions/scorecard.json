@@ -353,7 +353,7 @@
         {"name": "prsquared", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "McFadden's pseudo R-squared."},
         {"name": "aic", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Akaike's information criterion."},
         {"name": "bic", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Bayesian information criterion."},
-        {"name": "df_model", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The model's degrees of freedom: the parameters less one (statsmodels' rank(exog) - 1)."},
+        {"name": "df_model", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The model's degrees of freedom: the parameters less the intercept (statsmodels' rank(exog) - 1 with an intercept; the parameter count without one)."},
         {"name": "df_resid", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The residual degrees of freedom."},
         {"name": "nobs", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of observations."},
         {"name": "k_constant", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1 with an intercept, else 0."},

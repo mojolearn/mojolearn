@@ -20,8 +20,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime POOL_KEEP_BYTES = 2 * 1024 * 1024 * 1024
-# V2 adds the metadata lock; callers use V2 names to avoid old slot layouts.
-comptime DEVICE_POOL_LAYOUT = 2
+# V2 adds the metadata lock; V3 (genfix3, 2026-12-08) is the layout changed since d32396e823 (the hand-number
+# check's rule: every slot name's V<n> and this version move together); callers use V3 names.
+comptime DEVICE_POOL_LAYOUT = 3
 
 
 struct _DevPool(Defaultable, Movable):

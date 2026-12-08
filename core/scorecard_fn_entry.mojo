@@ -1325,11 +1325,11 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
         fields.append(field_f64(scalar_names[s], Float64(scal[s])))
     _ = len(scal)
     _ = len(status)
-    # statsmodels 0.15 discrete_model.py:216 (DiscreteModel.initialize, "assumes constant"): df_model = rank(exog) - 1
-    # whether or not exog holds a constant, df_resid = nobs - rank (x_prep/scorecard.mojo sc_logit_solve_unit's llr
-    # tail uses the same df_model). The door publishes k - icpt (bindings/prep_scorecard_native_door.mojo:1137): one
-    # more without an intercept; the Python pass takes this entry's value.
-    fields.append(field_i64("df_model", k - 1))
+    # df_model = k - icpt, origin/main's public value (bindings/prep_scorecard_native_door.mojo:1137; Andrew,
+    # 2026-12-08, parity-main G08: it equals statsmodels' rank(exog) - 1 with an intercept and the parameter count
+    # without one; the k - 1 published here before was wrong without an intercept). df_resid = nobs - rank. The
+    # llr p-value of x_prep/scorecard.mojo sc_logit_solve_unit is unchanged (origin/main's kernel, k - 1).
+    fields.append(field_i64("df_model", k - icpt))
     fields.append(field_i64("df_resid", n - k))
     fields.append(field_i64("nobs", n))
     fields.append(field_i64("k_constant", icpt))

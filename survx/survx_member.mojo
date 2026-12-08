@@ -543,6 +543,12 @@ def _cox_settings(mut inp: SurvCoxInputs, slot: _SlotPtr, who: String) raises:
     'CauseSpecificCoxFitter (cause k)' as origin/main bindings/survx_cr_door.mojo:337 renamed them). parity-main G14:
     the schema checked them at fit before the data, without the cause. Once per fit."""
     surv_alpha_check(slot[].params[1], who)
+    # ties after alpha, as the Cox door (origin/main bindings/survival_cox_door.mojo:146-153) in `who`'s words: the
+    # schema's enum packs 0 / 1 today; a spelling it defers (WIRING W11 of lane parity-large-b: an unknown spelling
+    # packed as -1) is refused here, after the subjects, with the cause (parity-main G14 leftover). One compare per fit
+    var ties = Int(slot[].params[2])
+    if ties != 0 and ties != 1:
+        raise Error("ValueError: " + who + ": ties must be 'efron' or 'breslow'")
     var l1 = slot[].params[3]
     if not (l1 >= 0.0 and l1 <= 1.0):
         raise Error("ValueError: " + who + ": l1_ratio must be in [0, 1]")

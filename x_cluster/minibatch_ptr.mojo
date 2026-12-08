@@ -200,14 +200,14 @@ def minibatch_entry_ptr(
         # (MBK_CLS2_POOL is MINIBATCH_FAST_DEV, which the enclosing switch requires)
         # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_CLS2_MBK_POOL_OFF (old path: a fresh X buffer per FAST Apple MiniBatchKMeans fit; EXP:520 KEEP pool default) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 0c46943130.
         # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_CLS2_MBK_POOL_OFF.patch; record in docs/TOMBSTONES.md.
-        var xbuf: DeviceBuffer[DType.float32] = pool_take["MojolearnXClusterCls2MbkXV2"](ops.ctx, nx)
+        var xbuf: DeviceBuffer[DType.float32] = pool_take["MojolearnXClusterCls2MbkXV3"](ops.ctx, nx)
         ops.ctx.enqueue_copy(dst_buf=xbuf, src_ptr=xp)
         # Python skipped its host scan (ip[12] = 1): scan the device copy
         # (MBK_FAST_DEVSCAN is MBK_ZEROCOPY, the enclosing switch)
         if len(ip) > 12 and ip[12] != 0:
             if device_first_nonfinite(ops.ctx, xbuf, nx) >= 0:
                 ops.ctx.synchronize()
-                pool_give["MojolearnXClusterCls2MbkXV2"](xbuf^)
+                pool_give["MojolearnXClusterCls2MbkXV3"](xbuf^)
                 raise Error(MBK_NONFINITE_MSG)
         ops.f.append(xbuf^)
         var xs = len(ops.f) - 1
@@ -289,7 +289,7 @@ def minibatch_entry_ptr(
         # nearest_all read its labels back (a synchronize): no launch
         # still reads X; the slot's later entries are not used again
         ops.ctx.synchronize()
-        pool_give["MojolearnXClusterCls2MbkXV2"](ops.f.pop(xs))
+        pool_give["MojolearnXClusterCls2MbkXV3"](ops.f.pop(xs))
         var n_iter = (steps_done * batch + n - 1) // n
         var inertia = sum_f64(dist, n)
         out.f.append(c^)

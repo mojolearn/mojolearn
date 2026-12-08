@@ -90,7 +90,7 @@ from std.sys.compile import is_defined
 # TOMBSTONE: MOJOLEARN_PCA_FAST_POOL_OFF (old path of the FAST+Apple default, no A/B row) deleted 2026-11-15 by lane/expdel2-05-base; code recoverable at b261ccae4f.
 # Restore: git apply experiments/removed/MOJOLEARN_PCA_FAST_POOL_OFF.patch; record in docs/TOMBSTONES.md.
 comptime PCA_FAST_POOL = PCA_FAST_GRAM_MMA
-comptime _PCA_POOL = "MojolearnEstimatorsPcaFastXV2"
+comptime _PCA_POOL = "MojolearnEstimatorsPcaFastXV3"
 #: lane/apple-fast-s-linalg (2026-10-04), FAST + Apple only; both the
 #: default since verdicts batch 6 (2026-10-05). TruncatedSVD.fit's `tsvd_explained_host` (every fit, both component
 #: routes) reads the whole X again. Board: tsvd istella 864 ms (TSVD_QFIX),

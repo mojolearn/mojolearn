@@ -278,7 +278,7 @@ def chol_devio_check_kernel(a: MutPointer[Float32, MutAnyOrigin], bad: MutPointe
 #: 2026-10-05, rab15-cholpoolio): cholesky 262.4 -> 228.1 ms, residual
 #: identical, digest same. KEEP: the FAST + Apple default (the _OFF rollback
 #: was deleted 2026-11-18, lane fx-env-dead; see the TOMBSTONE below).
-comptime _CHOL_POOL = "MojolearnCholFastPoolIOV2"
+comptime _CHOL_POOL = "MojolearnCholFastPoolIOV3"
 
 
 # THE STAGE'S LEASE (lane linalg-owner, 2026-11-22). The stage is one buffer
