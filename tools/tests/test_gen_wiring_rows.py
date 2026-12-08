@@ -208,3 +208,20 @@ def test_g12_w5_bgm_ranks_follow_the_types():
         del gen._PROBLEMS[:]
         gen.check_attribute(bgm, attrs[name], "T " + name) if hasattr(gen, "check_attribute") else None
         assert not gen._PROBLEMS, (name, gen._PROBLEMS)
+
+
+# ---- G12 W8: WaveletPacket node objects
+
+
+def test_g12_w8_wavelet_packet_nodes():
+    wp = _estimator(_schema("signal.json"), "WaveletPacket")
+    ms = {m["name"]: m for m in wp["methods"]}
+    assert ms["get_level"]["python_answer"] == {"form": "nodes", "values": "data"}
+    assert ms["__getitem__"]["python_answer"] == {"form": "node", "values": "data"}
+    for name in ("get_level", "__getitem__"):
+        assert "path" in [o["name"] for o in ms[name]["outputs"]]
+    assert "node" in gen.PYTHON_ANSWERS and "nodes" in gen.PYTHON_ANSWERS
+    member = (ROOT / "signal" / "signal_member.mojo").read_text()
+    assert "WP_BLOCK_LEVEL_PATHS = MEMBER_BLOCK_FAMILY + 6" in member and "WP_BLOCK_NODE_PATH = MEMBER_BLOCK_FAMILY + 7" in member
+    runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
+    assert "def _wp_node(path, data):" in runtime and "class _Node:" in runtime

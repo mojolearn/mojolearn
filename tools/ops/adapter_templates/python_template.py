@@ -1452,6 +1452,10 @@ def method_lines(e, m):
         call = "self.%s" % pa["values"]
     elif pa and pa.get("form") == "tuple_of_tuples":
         call = "_answer_form(%s, 'tuple_of_tuples', %r, %r)" % (call, pa["values"], pa["lengths"])
+    elif pa and pa.get("form") in ("node", "nodes"):
+        # lane wiring-rows (parity-main G12 W8): WaveletPacket's node object(s) from the RESULT's path field(s) and
+        # the values output (origin/main's `_Node`: path, node_name, level, data); layout only
+        call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa["values"])
     elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
         # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
         call = "_answer_form(%s, %r)" % (call, pa["form"])

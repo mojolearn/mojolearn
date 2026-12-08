@@ -166,7 +166,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "The C form of the constructor's data (module note); Python decomposes in __init__."},
         {
           "name": "get_level", "op": "PREDICT", "query": 80, "inputs": [], "python_positional": ["level", "order", "decompose"],
-          "note": "signal/signal_member.mojo WP_GET_LEVEL (MEMBER_BLOCK_FAMILY + 16). The door checks order before level (bindings/signal_door.mojo:1797-1807); here level comes first (Python's positional order: get_level(level, order='natural', decompose=True)), so the order differs only for a call that is wrong twice. decompose is accepted and not read (every node exists since the fit, as the door never reads it).",
+          "note": "signal/signal_member.mojo WP_GET_LEVEL (MEMBER_BLOCK_FAMILY + 16). The door checks order before level (bindings/signal_door.mojo:1797-1807); here level comes first (Python's positional order: get_level(level, order='natural', decompose=True)), so the order differs only for a call that is wrong twice. decompose is accepted and not read (every node exists since the fit, as the door never reads it). Lane wiring-rows (parity-main G12 W8): Python answers a list of node objects (path, node_name, level, data) as origin/main's `_Node` (python/mojolearn/_signal_api.py:840, bindings/signal_door.mojo `_wp_node`) from the core's path TEXT values (WP_BLOCK_LEVEL_PATHS) beside the rows.",
           "params": [
             {
               "name": "level", "type": "number", "default": null, "required": true, "pack": {"option": 0},
@@ -190,8 +190,10 @@
           ],
           "outputs": [
             {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "doc": "The level's nodes, one row each (each node's coefficients, C order)."},
-            {"name": "natural_index", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Each row's node as its natural index: its path with a = 0 and d = 1, the first character the most significant bit."}
-          ]
+            {"name": "natural_index", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Each row's node as its natural index: its path with a = 0 and d = 1, the first character the most significant bit."},
+            {"name": "path", "kind": "data", "dtype": "TEXT", "block": "FAMILY+6", "doc": "Each row's node path ('aa', 'ad', ...), in the rows' order."}
+          ],
+          "python_answer": {"form": "nodes", "values": "data"}
         },
         {
           "name": "__getitem__", "op": "PREDICT", "query": 81, "inputs": [],
@@ -206,8 +208,10 @@
             }
           ],
           "outputs": [
-            {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+4", "doc": "The node's coefficients (the root: the data)."}
-          ]
+            {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+4", "doc": "The node's coefficients (the root: the data)."},
+            {"name": "path", "kind": "data", "dtype": "TEXT", "block": "FAMILY+7", "doc": "The node's path ('' the root); lane wiring-rows (parity-main G12 W8): Python answers the node object (path, node_name, level, data)."}
+          ],
+          "python_answer": {"form": "node", "values": "data"}
         },
         {
           "name": "reconstruct", "op": "PREDICT", "query": 82, "inputs": [], "python_positional": ["update"],

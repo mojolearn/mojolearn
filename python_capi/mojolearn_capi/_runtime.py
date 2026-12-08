@@ -3050,7 +3050,36 @@ def _answer_form(value, form, *args):
     if form == "tuple_of_tuples":
         flat, lengths = _field(value, args[0]), _field(value, args[1])
         return tuple(tuple(int(x) for x in part) for part in _split_by(flat, lengths))
+    if form in ("node", "nodes"):
+        # lane wiring-rows (parity-main G12 W8): origin/main's `_Node` object(s) (python/mojolearn/_signal_api.py:840):
+        # the core's path text(s) and the values output (each row one node's for get_level); node_name and level are
+        # the path's last character and its length. Layout only: one object per node
+        data, paths = _field(value, args[0]), _field(value, "path")
+        if form == "node":
+            path = paths[0] if isinstance(paths, (list, tuple)) else str(paths)
+            return _wp_node(path, data)
+        return [_wp_node(p, data[r]) for r, p in enumerate(paths)]
     raise ValueError("mojolearn_capi: no answer form %r" % (form,))
+
+
+class _Node:
+    """A node of a WaveletPacket: its path ('a', 'ad', ...), node_name, level and coefficients (origin/main's
+    `_Node`)."""
+
+    __slots__ = ("path", "node_name", "level", "data")
+
+    def __repr__(self):
+        return f"{self.path}: {getattr(self.data, 'shape', None)}"
+
+
+def _wp_node(path, data):
+    """One `_Node` (lane wiring-rows, G12 W8): the four attributes origin/main's door set."""
+    node = _Node()
+    node.path = path
+    node.node_name = path[-1] if path else ""
+    node.level = len(path)
+    node.data = data
+    return node
 
 
 def _ordered_answer(value, order, extra, none_negative):

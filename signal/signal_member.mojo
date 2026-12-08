@@ -88,6 +88,9 @@ comptime WP_BLOCK_LEVEL = MEMBER_BLOCK_FAMILY + 2            # get_level's nodes
 comptime WP_BLOCK_LEVEL_INDEX = MEMBER_BLOCK_FAMILY + 3      # get_level's natural indexes
 comptime WP_BLOCK_NODE = MEMBER_BLOCK_FAMILY + 4             # __getitem__'s node
 comptime WP_BLOCK_RECONSTRUCTION = MEMBER_BLOCK_FAMILY + 5   # reconstruct's signal
+# lane wiring-rows (parity-main G12 W8: origin/main's `_Node` objects' paths, python/mojolearn/_signal_api.py:840):
+comptime WP_BLOCK_LEVEL_PATHS = MEMBER_BLOCK_FAMILY + 6       # get_level's node paths, TEXT, in the rows' order
+comptime WP_BLOCK_NODE_PATH = MEMBER_BLOCK_FAMILY + 7         # __getitem__'s node path, TEXT
 #: the queries (call.block of MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY; core/schema/signal.json "query")
 comptime WP_GET_LEVEL = MEMBER_BLOCK_FAMILY + 16
 comptime WP_NODE = MEMBER_BLOCK_FAMILY + 17
@@ -158,6 +161,10 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
     var recon_rows: Int
     var recon_cols: Int
     var scalars: List[Float64]
+    # lane wiring-rows (parity-main G12 W8): the last get_level's node paths as TEXT values (WP_BLOCK_LEVEL_PATHS) and
+    # the last __getitem__'s path (WP_BLOCK_NODE_PATH), made at their export
+    var level_paths: List[UInt8]
+    var node_path: List[UInt8]
 
     def __init__(out self):
         self.generation = 0
@@ -195,6 +202,8 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
         self.recon_rows = 0
         self.recon_cols = 0
         self.scalars = List[Float64]()
+        self.level_paths = List[UInt8]()
+        self.node_path = List[UInt8]()
 
     def clear(mut self):
         self.fitted = False
@@ -742,6 +751,33 @@ def _wp_export(slot: _Slot, call: _Call, block: Int) raises:
         else:
             var shape = _shape_with(slot, slot[].lengths[level])
             call[].dst = MemberMatrix(_node_address(slot, level, slot[].node_index), shape[0], shape[1], MEMBER_F32)
+    elif block == WP_BLOCK_LEVEL_PATHS:
+        # lane wiring-rows (parity-main G12 W8): each row's path ('a' 0, 'd' 1, the first character the most
+        # significant bit of its natural index), NUL-ended, in the rows' order: the nodes' `path` (their node_name the
+        # last character, level the length), made once per export from the level's indexes
+        var level = slot[].level
+        if level < 1:
+            raise Error("ValueError: WaveletPacket: call get_level(level) first")
+        var count = len(slot[].level_index)
+        slot[].level_paths = List[UInt8](unsafe_uninit_length=count * (level + 1))
+        var at = 0
+        for i in range(count):  # driver-loop: over the level's nodes (their paths, metadata)
+            var index = Int(slot[].level_index[i])
+            for k in range(level - 1, -1, -1):  # small-loop(the path's characters: its level)
+                slot[].level_paths[at] = UInt8(100) if ((index >> k) & 1) != 0 else UInt8(97)
+                at += 1
+            slot[].level_paths[at] = UInt8(0)
+            at += 1
+        call[].dst = MemberMatrix(Int(slot[].level_paths.unsafe_ptr()), 1, len(slot[].level_paths), 5)
+    elif block == WP_BLOCK_NODE_PATH:
+        var level = slot[].node_level
+        if level < 0:
+            raise Error("ValueError: WaveletPacket: call __getitem__(path) first")
+        slot[].node_path = List[UInt8](unsafe_uninit_length=level + 1)
+        for k in range(level):  # small-loop(the path's characters: its level)
+            slot[].node_path[k] = UInt8(100) if ((slot[].node_index >> (level - 1 - k)) & 1) != 0 else UInt8(97)
+        slot[].node_path[level] = UInt8(0)
+        call[].dst = MemberMatrix(Int(slot[].node_path.unsafe_ptr()), 1, level + 1, 5)  # TEXT (SCHEMA_DTYPE_TEXT)
     elif block == WP_BLOCK_RECONSTRUCTION:
         if slot[].recon_rows <= 0:
             raise Error("ValueError: WaveletPacket: call reconstruct() first")
