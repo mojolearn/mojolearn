@@ -17,7 +17,8 @@ THE TARGET (nibabel.save): the image's own class when the path's extension is on
     anything else            nibabel's "Cannot work out file type".
 THE SOURCE'S CLASS is read from the `header` bytes the read kept (mi_header_class): a NIfTI-1 (348, magic n+1 / ni1),
   NIfTI-2 (540), Analyze (348 without a NIfTI magic), MGH (300: version 1 big-endian), PAR (the PAR text), MINC (the
-  five bytes "MINC1" / "MINC2" of medimg/formats_minc.mojo, lane hdf5).
+  five bytes "MINC1" / "MINC2" of medimg/formats_minc.mojo, lane hdf5), AFNI (a HEAD file's text, its first word
+  "type": medimg/formats_afni.mojo).
 A NIFTI HEADER CONVERTED from another class (Nifti1Header.from_header): a fresh header (sizeof 348, pixdim 1, scl NaN,
   magic), an Analyze source's fields of the same name copied by value (data_type, db_name, extents, session_error,
   regular, pixdim, cal_max, cal_min, glmax, glmin, descrip, aux_file), a PAR source's descr and xyzt_units
@@ -49,6 +50,7 @@ from medimg.formats_orient import mi_qform_words
 from medimg.formats_mgh import mgh_is_path, mgh_header, MGH_HEADER_BYTES, MGH_KEPT_BYTES
 from medimg.formats_analyze import analyze_header, analyze_mat_bytes, analyze_mat_path
 from medimg.formats_parrec import parrec_is_path, parrec_descr
+from medimg.formats_afni import afni_is_head_text
 
 comptime MI_HDR_NONE = 0
 comptime MI_HDR_NIFTI1 = 1
@@ -59,6 +61,8 @@ comptime MI_HDR_PARREC = 5
 #: lane hdf5: a MINC1 / MINC2 source (nibabel's MincHeader: a NIfTI header converted from it is a fresh one with the
 #: source's zooms, as Nifti1Header.from_header of a header that is not Analyze-like)
 comptime MI_HDR_MINC = 6
+#: old-python-core r2 F5: an AFNI source (nibabel's AFNIHeader, not Analyze-like: converted as MINC is)
+comptime MI_HDR_AFNI = 7
 
 comptime _NAN = 0x7FF8000000000000
 
@@ -81,6 +85,8 @@ def mi_header_class(h: List[UInt8]) -> Int:
         return MI_HDR_PARREC
     if len(h) == 5 and mi_ascii(h, 0, 4) == "MINC":  # lane hdf5: medimg/formats_minc.mojo's "MINC1" / "MINC2"
         return MI_HDR_MINC
+    if afni_is_head_text(h):  # old-python-core r2 F5: an AFNI dataset's HEAD text
+        return MI_HDR_AFNI
     return MI_HDR_NONE
 
 
