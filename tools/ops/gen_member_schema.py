@@ -591,6 +591,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # parity-nn W-NN18 (lane parity): Python's tuple property of the method's items ({"count": <an
                # attribute giving the item count>}: CausalLM.blocks); manifest only
                "python_tuple_property",
+               # genfix3 (parity row Sequential "attributes: layers"): Python's read-only PROPERTY of the method's name
+               # is this zero-argument method's answer (Sequential.layers); manifest only, true only on a method with no
+               # params and no inputs
+               "python_property",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
                # while it does not hold; 2.6: several named outputs, a CSR X)
                "available_when", "available_text", "outputs",
@@ -2693,6 +2697,11 @@ def check_wave1_method(e, m, w):
     if "python_attributes_from" in m and (not m.get("python_hidden") or not isinstance(m["python_attributes_from"], list)
                                           or not all(isinstance(x, str) for x in m["python_attributes_from"])):
         problem(w, "python_attributes_from lists the Python attributes a hidden method's JSON output builds")
+    if "python_property" in m and (m["python_property"] is not True or m.get("params") or m.get("inputs")
+                                   or m.get("arrays") or "admit" in m):
+        # genfix3: Python reads it as `obj.<name>` (no call), so the method takes nothing
+        problem(w, "python_property takes true, on a method with no params, inputs or arrays (Python's read-only "
+                   "property of its name)")
     if "python_property_deleter" in m and (m["python_property_deleter"] is not True
                                            or "python_property_setter" not in m):
         problem(w, "python_property_deleter takes true, beside python_property_setter (del calls it with None)")
@@ -5416,7 +5425,7 @@ def manifest_method(m):
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
                 "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
-                "python_tuple_property"):
+                "python_tuple_property", "python_property"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
