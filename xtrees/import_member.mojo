@@ -64,6 +64,9 @@ comptime IMPORT_BLOCK_OBJECTIVE = MEMBER_BLOCK_FAMILY + 1
 comptime IMPORT_BLOCK_FORMAT = MEMBER_BLOCK_FAMILY + 2
 comptime IMPORT_BLOCK_FEATURE_NAMES = MEMBER_BLOCK_FAMILY + 3
 comptime IMPORT_BLOCK_CLASSES = MEMBER_BLOCK_FAMILY + 4
+#: n_classes_ by name (parity-main G12): SCALARS[4] as 1 x 1 float64, absent (AttributeError) for a regressor
+#: objective, as origin/main's door popped it (bindings/trees_import_door.mojo:156-158)
+comptime IMPORT_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 5
 
 comptime _O_MARGIN = 0
 comptime _O_LEAF = 1
@@ -419,6 +422,12 @@ def _export(slot: _Slot, call: _Call) raises:
         if len(slot[].classes) == 0:
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'classes_'")
         call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes), MEMBER_I64)
+        call[].out_cols = 1
+        return
+    if by_name and call[].block == IMPORT_BLOCK_N_CLASSES:
+        if len(slot[].classes) == 0:
+            raise Error("AttributeError: '" + _NAME + "' object has no attribute 'n_classes_'")
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 4, 1, 1, MEMBER_F64)
         call[].out_cols = 1
         return
     if call[].block != MEMBER_BLOCK_SCALARS and call[].block != 0:
