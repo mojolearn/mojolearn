@@ -256,7 +256,10 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       # (SchemaMethod.out_state_family). p1c2 W-4: a data output written into the caller's dst block
                       # (A3.2: export_raw's `into`), manifest only. nn2b2 W2: a data output answered as the language's
                       # None when it is absent, manifest only
-                      "kinds", "dst", "absent_is_none"}
+                      "kinds", "dst", "absent_is_none",
+                      # lane parity-wiring round 2 (manifest only; plan.container_of): the output's container
+                      # (Session.shape a tuple of ints, Session.learning_rates a list of floats: parity-main G02 W6)
+                      "container", "item_types", "container_rows"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -696,7 +699,15 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "c_only",
                # 2026-12-07 (lanes dist-optim / dist-train): a PUBLIC method that is new with the C library (the old
                # Python class has none to compare: an optimizer's step_all_reduce / join); offered by every adapter
-               "c_new"}
+               "c_new",
+               # lane parity-wiring round 2 (manifest only): THE ANSWER Python gives for the call: {"form": "self"}
+               # (the estimator: Sobol / Halton reset, fast_forward), {"form": "none"} (load_state_dict), {"form":
+               # "scalar_dict"} (the RESULT's fields as Python ints: state_dict), {"form": "shaped", "values": <field>,
+               # "shape": <field>} (the values reshaped by the shape field, a Python scalar for an empty shape: the
+               # RandomStream draws): parity-main G03 W4 - W6
+               "python_answer"}
+#: lane parity-wiring round 2: the forms of a method's "python_answer"
+PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -2820,6 +2831,13 @@ def check_wave1_method(e, m, w):
         if not isinstance(ps, list) or not ps or not all(isinstance(x, str) and (x in own_params or x in own_arrays)
                                                          for x in ps):
             problem(w, "python_attribute_setters lists the method's arguments Python assigns as attributes")
+    if "python_answer" in m:
+        pa = m["python_answer"]
+        if (not isinstance(pa, dict) or pa.get("form") not in PYTHON_ANSWERS
+                or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
+                or not set(pa) <= {"form", "values", "shape"}):
+            problem(w, "python_answer is {\"form\": self | none | scalar_dict} or {\"form\": \"shaped\", \"values\": "
+                       "<output>, \"shape\": <output>}")
     if "python_returns" in m and not isinstance(m["python_returns"], list) and m["python_returns"] != "tuple":
         # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
@@ -5635,7 +5653,9 @@ def manifest_method(m):
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
                 "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
-                "python_tuple_property", "python_property"):
+                "python_tuple_property", "python_property",
+                # lane parity-wiring round 2: Python's answer form of the call
+                "python_answer"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -5707,7 +5727,9 @@ def manifest_output(o):
     for key in ("text", "rank_of", "family", "kind_name", "holds", "when",
                 # lane integ2: lm3c (2) the classes a state output may be; p1c2 W-4 a data output in the caller's dst
                 # block; nn2b2 W2 a data output absent is the language's None
-                "kinds", "dst", "absent_is_none"):
+                "kinds", "dst", "absent_is_none",
+                # lane parity-wiring round 2: the container the output is presented in (plan.container_of)
+                "container", "item_types", "container_rows"):
         if key in o:
             item[key] = copy.deepcopy(o[key])
     if o.get("per_output"):

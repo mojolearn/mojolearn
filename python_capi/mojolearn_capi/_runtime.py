@@ -2704,6 +2704,29 @@ def _contain(value, container, item_types=(), rows=False, keys=None):
     return one(value)
 
 
+def _field(result, name):
+    """One named field of a method's answer (a dict, or an object / namedtuple with that attribute)."""
+    return result[name] if isinstance(result, dict) else getattr(result, name)
+
+
+def _scalar_dict(result):
+    """A method's RESULT as Python's dict of ints, one element each (RandomStream.state_dict); layout only."""
+    items = result.items() if isinstance(result, dict) else (
+        result._asdict().items() if hasattr(result, "_asdict") else vars(result).items())
+    return {k: int(v.reshape(-1)[0] if hasattr(v, "reshape") else (v[0] if isinstance(v, (list, tuple)) else v))
+            for k, v in items}
+
+
+def _shaped(result, values, shape):
+    """The `values` field reshaped by the `shape` field's extents (numpy's draw shape); an empty shape is the Python
+    scalar (RandomStream.random() with size None). Layout only."""
+    v, s = _field(result, values), _field(result, shape)
+    dims = tuple(int(e) for e in (s.tolist() if hasattr(s, "tolist") else s))
+    if not dims:
+        return v.reshape(-1)[0].item() if hasattr(v, "reshape") else v[0]
+    return v.reshape(dims) if hasattr(v, "reshape") else v
+
+
 def _split_by(flat, lengths, minus=0):
     """A flat output cut into a list of per-item arrays by its lengths output (each length less `minus`: CSI's edges
     are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form). Views, no copy."""

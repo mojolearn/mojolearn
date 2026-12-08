@@ -20,7 +20,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the draws run: None on this library's device; every device returns the same values."}
       ],
       "methods": [
-        {"name": "random", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["size"],
+        {"name": "random", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["size"], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"},
          "params": [
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.uniform: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape. None returns one value (its RESULT shape is empty)."}
          ],
@@ -29,7 +29,7 @@
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size (empty for size=None: one value, Python's scalar)."}
          ],
          "note": "Uniform floats in [0, 1): the door's DRAW of kind UNIFORM with (0.0, 1.0) (bindings/mojolearn/randstreams.py:56)."},
-        {"name": "uniform", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["low", "high", "size"],
+        {"name": "uniform", "op": "TRANSFORM", "query": 1, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["low", "high", "size"],
          "params": [
            {"name": "low", "type": "number", "default": 0.0, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Lower end."},
            {"name": "high", "type": "number", "default": 1.0, "pack": {"option": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Upper end."},
@@ -39,7 +39,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
          ]},
-        {"name": "normal", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["loc", "scale", "size"],
+        {"name": "normal", "op": "TRANSFORM", "query": 2, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["loc", "scale", "size"],
          "params": [
            {"name": "loc", "type": "number", "default": 0.0, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Mean."},
            {"name": "scale", "type": "number", "default": 1.0, "pack": {"option": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Standard deviation, non-negative."},
@@ -49,7 +49,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
          ]},
-        {"name": "standard_normal", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["size"],
+        {"name": "standard_normal", "op": "TRANSFORM", "query": 3, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["size"],
          "params": [
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.normal: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
@@ -57,7 +57,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
          ]},
-        {"name": "exponential", "op": "TRANSFORM", "query": 4, "inputs": [], "python_positional": ["scale", "size"],
+        {"name": "exponential", "op": "TRANSFORM", "query": 4, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["scale", "size"],
          "params": [
            {"name": "scale", "type": "number", "default": 1.0, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Mean, non-negative."},
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.exponential: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
@@ -66,7 +66,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
          ]},
-        {"name": "standard_exponential", "op": "TRANSFORM", "query": 5, "inputs": [], "python_positional": ["size"],
+        {"name": "standard_exponential", "op": "TRANSFORM", "query": 5, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["size"],
          "params": [
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.exponential: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
          ],
@@ -74,7 +74,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
          ]},
-        {"name": "gamma", "op": "TRANSFORM", "query": 6, "inputs": [], "python_positional": ["shape", "scale", "size"],
+        {"name": "gamma", "op": "TRANSFORM", "query": 6, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["shape", "scale", "size"],
          "params": [
            {"name": "shape", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Shape, non-negative; 0 gives 0."},
            {"name": "scale", "type": "number", "default": 1.0, "pack": {"option": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Scale, non-negative."},
@@ -84,7 +84,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
          ]},
-        {"name": "standard_gamma", "op": "TRANSFORM", "query": 7, "inputs": [], "python_positional": ["shape", "size"],
+        {"name": "standard_gamma", "op": "TRANSFORM", "query": 7, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["shape", "size"],
          "params": [
            {"name": "shape", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Shape, non-negative."},
            {"name": "size", "type": "int_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: size is an int or a tuple of ints, got {repr}", "", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "element_min": {"value": 0, "inclusive": true, "text": "ValueError: RandomStream.gamma: negative dimensions are not allowed"}, "stage": "call", "value": "int|tuple|None", "doc": "Output shape."}
@@ -93,7 +93,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
          ]},
-        {"name": "integers", "op": "TRANSFORM", "query": 8, "inputs": [], "python_positional": ["low", "high", "size", "dtype", "endpoint"],
+        {"name": "integers", "op": "TRANSFORM", "query": 8, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["low", "high", "size", "dtype", "endpoint"],
          "params": [
            {"name": "low", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"split32": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Lowest value; with high None the values are in [0, low)."},
            {"name": "high", "type": "number", "default": null, "none": 0, "truncate": true, "pack": {"split32": 2}, "none_flag_word": 4, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "call", "value": "int|None", "doc": "One past the highest value (the highest with endpoint=True)."},
@@ -106,7 +106,7 @@
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The dimensions of size."}
          ],
          "note": "bindings/randstreams_door.mojo `rs_integers` :297-349; high - low is at most 2**32. low and high are int64 on the C path (split32 words: exact)."},
-        {"name": "permutation", "op": "TRANSFORM", "query": 9, "inputs": [], "python_positional": ["x"],
+        {"name": "permutation", "op": "TRANSFORM", "query": 9, "inputs": [], "python_answer": {"form": "shaped", "values": "values", "shape": "shape"}, "python_positional": ["x"],
          "params": [
            {"name": "x", "type": "number", "required": true, "default": null, "pack": {"split32": 0}, "kind_texts": ["", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]", "TypeError: RandomStream.permutation: x must be an integer n here; to shuffle an array a, index it: a[stream.permutation(len(a))]"], "stage": "call", "value": "int", "doc": "Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))]."}
          ],
@@ -114,14 +114,14 @@
            {"name": "values", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "A random permutation of range(x), int64."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "(x,)."}
          ]},
-        {"name": "state_dict", "op": "TRANSFORM", "query": 10, "inputs": [],
+        {"name": "state_dict", "op": "TRANSFORM", "query": 10, "inputs": [], "python_answer": {"form": "scalar_dict"},
          "outputs": [
            {"name": "seed", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "The seed (its 64 bits as an int64)."},
            {"name": "stream", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The stream id."},
            {"name": "counter", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "The number of calls made on the stream."}
          ],
          "note": "Python returns {'seed', 'stream', 'counter'}: the C form is a RESULT of the same three fields (one element each); load_state_dict takes them back as a dict."},
-        {"name": "load_state_dict", "op": "TRANSFORM", "query": 11, "inputs": [], "python_positional": ["state"],
+        {"name": "load_state_dict", "op": "TRANSFORM", "query": 11, "inputs": [], "python_positional": ["state"], "python_answer": {"form": "none"},
          "params": [
            {"name": "state", "type": "hook", "hook": "randstreams/stream_schema.mojo rs_state_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", "", "TypeError: RandomStream.load_state_dict: state must be a dict with 'seed', 'stream' and 'counter' (as state_dict returns it)", ""], "stage": "call", "value": "dict|tuple", "doc": "A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64 words of state_dict's result [seed, stream, counter] (exact for every seed)."}
          ],
@@ -165,11 +165,11 @@
          "outputs": [
            {"name": "points", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY+6", "doc": "The next 2**m points."}
          ]},
-        {"name": "reset", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "reset", "op": "TRANSFORM", "query": 2, "inputs": [], "python_answer": {"form": "self"},
          "outputs": [
            {"name": "num_generated", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "0: back at the first point (Python returns the object)."}
          ]},
-        {"name": "fast_forward", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["n"],
+        {"name": "fast_forward", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["n"], "python_answer": {"form": "self"},
          "params": [
            {"name": "n", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Points to skip."}
          ],
@@ -206,11 +206,11 @@
          "outputs": [
            {"name": "points", "kind": "data", "dtype": "F32", "shape": "[n,d]", "block": "FAMILY+6", "doc": "The next n points."}
          ]},
-        {"name": "reset", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "reset", "op": "TRANSFORM", "query": 2, "inputs": [], "python_answer": {"form": "self"},
          "outputs": [
            {"name": "num_generated", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "0: back at the first point (Python returns the object)."}
          ]},
-        {"name": "fast_forward", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["n"],
+        {"name": "fast_forward", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["n"], "python_answer": {"form": "self"},
          "params": [
            {"name": "n", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Points to skip."}
          ],

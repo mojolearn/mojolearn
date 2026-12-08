@@ -1338,6 +1338,20 @@ def method_lines(e, m):
     if form == "named" and ragged_out.get("values") and ragged_out.get("counts"):
         # parity-classic W3 (lane parity): Python's list of tuples from the RESULT's flat values cut by its counts
         call = "self._ragged_out(%s, %r, %r)" % (call, ragged_out["values"], ragged_out["counts"])
+    # lane parity-wiring round 2: an output container (plan.container_of: Session.shape a tuple of ints) and Python's
+    # answer form of the call (the manifest's "python_answer": self / None / a dict of ints / shaped draws)
+    outs_c = [o for o in m.get("outputs", []) if o.get("container_form")]
+    if len(m.get("outputs", [])) == 1 and outs_c:
+        cf = outs_c[0]["container_form"]
+        call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
+    pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+    if pa and pa.get("form") in ("self", "none"):
+        pre.append("        %s" % call)
+        call = "self" if pa["form"] == "self" else "None"
+    elif pa and pa.get("form") == "scalar_dict":
+        call = "_scalar_dict(%s)" % call
+    elif pa and pa.get("form") == "shaped":
+        call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
     if form == "named_self":
         # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality)
         pre.append("        %s" % call)
@@ -2150,7 +2164,7 @@ def estimators_py(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained, _contain)", "",
+            "                       _held_of, _Contained, _contain, _scalar_dict, _shaped)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
