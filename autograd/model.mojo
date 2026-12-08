@@ -109,6 +109,8 @@ from autograd.amp import (
     AmpRules, amp_cast, amp_cell_open, amp_cell_read, amp_word_int, amp_scale_loss, amp_unscale, amp_step, amp_update,
 )
 from autograd.amp import amp_step_lamb, amp_step2, amp_adafactor_prepare, amp_adafactor_update  # lane mixed-precision2
+from autograd.amp import amp_prepare64_admit  # audit-amp: the float64-scalar refusal at admission
+from autograd.nn_optim import NN_OPT_NADAM, NN_OPT_RADAM
 from autograd.amp_words import AmpConfig, AMP_STATE_WORDS, nn_amp_admit, nn_amp_admit_fit
 # lane mixed-precision2: the half-precision Linear inside autocast (16-bit operands on the matrix unit)
 from autograd.amp_half import (
@@ -2587,6 +2589,11 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
         comptime if FAST_BUILD:
             nn_amp_admit_fit(cfg_in.amp, cfg_in.opt.kind, cfg_in.groups.on(), cfg_in.opt.kind == NN_OPT_ADAFACTOR,
                              cfg_in.opt.kind == NN_OPT_LAMB, nn_opt2_kind(cfg_in.opt.kind))
+            if cfg_in.amp.scaler:
+                # audit-amp: an Apple GPU refuses the float64 step scalars here, before the setup (was at the first
+                # optimizer step, after the uploads and the first forward and backward)
+                amp_prepare64_admit[E](cfg_in.opt.kind == NN_OPT_NADAM or cfg_in.opt.kind == NN_OPT_RADAM
+                                       or cfg_in.opt.kind == NN_OPT_ADAFACTOR)
             # lane mixed-precision2: autocast with param_groups (the grouped instances) and the scaler or autocast
             # with adafactor (the adafactor instances), as the float32 dispatch below selects them
             if cfg_in.opt.kind == NN_OPT_ADAFACTOR:

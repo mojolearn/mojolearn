@@ -216,6 +216,17 @@ def amp_prepare_opt[E: Exec](mut ex: E, cell: FP, kind: Int, lr: Float32, f1: Fl
     ex.launch[OP_AMP_PREPARE](p, 1)
 
 
+def amp_prepare64_admit[E: Exec](float64_scalars: Bool) raises:
+    """audit-amp: the refusal of `_amp_launch_prepare64` (its words), at a scaled fit's admission, before any upload
+    or allocation: `float64_scalars` the optimizer steps through OP_AMP_PREPARE64 (nadam, radam, adafactor). Nothing
+    on a host executor or a fast build's NVIDIA / AMD GPU."""
+    comptime if E.IS_DEVICE and (TARGET_HAS_APPLE_GPU or not FAST_BUILD):
+        if float64_scalars:
+            raise Error("NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars "
+                        + "in float64 on the device, which this build's GPU path does not; choose another optimizer "
+                        + "or grad_scaler=False")
+
+
 def _amp_launch_prepare64[E: Exec](mut ex: E, p: Args) raises:
     """OP_AMP_PREPARE64 (NAdam, RAdam, Adafactor's float64 step scalars, std pow on the device); refused on an Apple
     GPU (no float64) and on the GPU of an identical build (its pow is the host-only portable one: a session program's
