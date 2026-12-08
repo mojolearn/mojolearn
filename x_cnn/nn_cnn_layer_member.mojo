@@ -873,8 +873,11 @@ def _conv_tensor(slot: _SlotP, call: _CallP, cls: String, backward: Bool) raises
         if v.kind == SCHEMA_VALUE_ESTIMATOR:
             handle = Int(v.integer)
     # care-neural: the refusal's name is built only on a refusal (was a String build every device-tensor call)
-    var sess = (session_address_of(handle, cls, ".backward of a device tensor") if backward
-                else session_address_of(handle, cls, ".forward of a device tensor"))
+    var sess: Int
+    if backward:
+        sess = session_address_of(handle, cls, ".backward of a device tensor")
+    else:
+        sess = session_address_of(handle, cls, ".forward of a device tensor")
     if kind == NN_CNN_DROPOUT2D and ((not backward and not slot[].drop.training)
                                      or (backward and not slot[].drop.has_mask)):
         # Python's Dropout2d returns the given tensor itself here (eval forward: the mask dropped; backward without
