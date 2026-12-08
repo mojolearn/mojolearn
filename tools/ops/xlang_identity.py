@@ -6,7 +6,7 @@ merge_checks or CI, and changes none of them. What a record is and how to add a 
 verification/records/cross_language_identity/README.md.
 
     python3 tools/ops/xlang_identity.py run --device cpu|metal|sm_80|sm_89|gfx942 [--mode identical]
-            [--langs c,cpp,go,rust,julia,python,r,mojo,matlab] [--require c,python] --out <dir>
+            [--langs c,cpp,go,rust,julia,python,r,mojo,matlab,lean] [--require c,python] --out <dir>
         builds and runs each language's runner (tests/xlang_identity/<lang>/) against the column's core library
         (MOJOLEARN_LIB_DIR, default build/capi; lib<mojolearn_core | mojolearn_core_<device>_identical>, the files
         tools/ops/capi_build.sh writes), hashes every output (SHA-256) and writes <dir>/rows.jsonl (one row per case,
@@ -59,7 +59,7 @@ from evidence_record import DEVICES, LINUX, ROOT, first_line, run_cmd, sha256_fi
 BASE = ROOT / "tests/xlang_identity"
 CASES = BASE / "cases"
 RECORD = ROOT / "verification/records/cross_language_identity/latest"
-LANGS = ("c", "cpp", "go", "rust", "julia", "python", "r", "mojo", "matlab")
+LANGS = ("c", "cpp", "go", "rust", "julia", "python", "r", "mojo", "matlab", "lean")
 # identical only: the contract is the same bits on every column; `fast` promises none, so a fast run would compare
 # nothing (compare refuses a run of another mode too)
 MODES = ("identical",)
@@ -311,8 +311,23 @@ def prep_matlab(r, log):
     return ("matlab", tool, runner.parent), r.env, version
 
 
+def prep_lean(r, log):
+    """lane lean4: the runner is its own Lake package over the adapter's (tests/xlang_identity/lean/lakefile.lean
+    requires lean/); `lake build` builds the adapter, its C shim and the runner on every core (Lake's own job count).
+    The adapter's generated files come from python3 tools/ops/gen_adapters.py --lang lean."""
+    lake = need("lake")
+    pkg = BASE / "lean"
+    if not (ROOT / "lean/Mojolearn/Generated.lean").is_file():
+        raise Failed("lean/Mojolearn/Generated.lean is missing: run python3 tools/ops/gen_adapters.py --lang lean")
+    rc = run_cmd([lake, "build"], log, r.env, cwd=pkg)
+    build_or_fail(rc, "Lean build", log)
+    # lean/c/mojolearn_lean.c dlopens MOJOLEARN_LIB_DIR/lib<MOJOLEARN_LIB_NAME> (both set by Run)
+    r.loads["lean"] = str(r.library.resolve())
+    return [pkg / ".lake/build/bin/xlang_lean"], r.env, first_line([lake, "--version"])
+
+
 PREP = {"c": prep_c, "cpp": prep_cpp, "go": prep_go, "rust": prep_rust, "julia": prep_julia, "python": prep_python,
-        "r": prep_r, "mojo": prep_mojo, "matlab": prep_matlab}
+        "r": prep_r, "mojo": prep_mojo, "matlab": prep_matlab, "lean": prep_lean}
 
 
 def one_language(r, lang, outputs):
