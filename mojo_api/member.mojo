@@ -41,8 +41,10 @@ admission, refusal texts and fixes every other adapter gets:
               (core/member_host_params.mojo `member_host_param_value` / `member_host_set_params`, the C API's too: the
               copy that was here is gone); `call_result` (every output of a method in a RESULT, sized by the core:
               core/member_host_door.mojo `member_host_call_result`); `model_format` (a class's model file format).
-              A meta-estimator is still made through the C API only: its nested estimators are state-table handles,
-              which a Member is not (core/member_host_params.mojo `member_host_meta_new_named` is the C API's).
+              A meta-estimator is still made through the C API only: its nested estimators are state-table handles
+              (core/member_host_params.mojo `member_host_meta_new_named` is the C API's). adapters5 (core-asks CA-3): a
+              Member passed as a METHOD's estimator argument (GradScaler.step's optimizer) is one through
+              `estimator_value` (registered once, unregistered before its FREE).
 
 THREADS (capi/mojolearn_core.h "THREADS", ABI 10): one Member is used from one thread at a time (Movable, not
 Copyable: its owner's); different Members of a kind without MOJOLEARN_GIL_FREE, and every function call, are the
@@ -79,6 +81,9 @@ from core.member_host_door import (
 # ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
 from core.member_host_params import member_host_param_value, member_host_set_params
 from core.member_host_params import member_host_apply_pending, member_host_pending_drop
+from core.member_host_params import (
+    member_host_state_register, member_host_state_unregister, member_host_estimator_value,
+)
 from core.member_meta_archive import meta_state_bytes, meta_state_load
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
 
@@ -550,6 +555,9 @@ struct Member(Movable):
     # float32 buffers, viewed; the core writes them in place at every step), passed as every "held" array of a later
     # call (`construct_block`, `held`)
     var held: List[MemberMatrix]
+    # adapters5 (core-asks CA-3): this state's state-table handle once it has been passed as an ESTIMATOR value
+    # (`estimator_value`: GradScaler.step's optimizer), minted once and unregistered before the FREE; 0 never passed
+    var registered: Int
 
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
         """A state of the schema estimator `estimator` (its Python class name) from named values: the construct
@@ -581,6 +589,7 @@ struct Member(Movable):
         self.record = MemberSchemaRecord()
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
         self.held = List[MemberMatrix]()
+        self.registered = 0
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
@@ -609,6 +618,7 @@ struct Member(Movable):
         self.state = state
         self.record = record^
         self.held = List[MemberMatrix]()
+        self.registered = 0
 
     def __init__(out self, var made: MemberNamed):
         """A state the core made and handed over (a clone, a loaded model file, a handle-valued attribute's
@@ -618,6 +628,7 @@ struct Member(Movable):
         self.record = MemberSchemaRecord()
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
         self.held = List[MemberMatrix]()
+        self.registered = 0
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Member:
@@ -647,6 +658,9 @@ struct Member(Movable):
     def __del__(deinit self):
         # ABI 14 (lane wire5-gen; core-params W6): a replacement waiting for the next fit is freed with this state
         member_host_pending_drop(self.record)
+        # adapters5 (core-asks CA-3): the state-table entry of an estimator value is forgotten BEFORE the FREE (never
+        # raises; 0, never passed, is left alone)
+        member_host_state_unregister(self.registered)
         if self.state != 0:
             try:
                 var free = MemberCall(self.plan.route, self.state)
@@ -657,6 +671,15 @@ struct Member(Movable):
             # free does (lane AUDIT-W2-CAPI: a META made by name here kept it for the process); one compare otherwise
             meta_admit_release(self.plan)
             # the record (labels, named values) goes with this value (lane CAPI-STATE: no store to forget it in)
+
+    def estimator_value(mut self) raises -> SchemaValue:
+        """This state as an ESTIMATOR value (adapters5, core-asks CA-3: GradScaler.step's `optimizer`), resolved as the
+        C library resolves a caller's handle: its state-table entry minted ONCE on the first pass and kept until this
+        value is freed (core/member_host_params.mojo `member_host_state_register`; the entry holds the record as it is
+        then: a later set_params' role / class / mask is not seen by it, its fitted state is read live)."""
+        if self.registered == 0:
+            self.registered = member_host_state_register(self.plan, self.state, self.record)
+        return member_host_estimator_value(self.registered)
 
     def family(self) -> Int:
         return self.plan.family
