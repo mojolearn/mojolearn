@@ -103,7 +103,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept; exactly 0.0 when `fit_intercept` is False."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (bindings/x_linear_native_door.mojo:294 `PythonObject(n_iter)`)", "doc": "The number of epochs run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32."},
         {"name": "fortran_copied_", "fit_copied": true, "note": "the same flag as input_copied_ (bindings/mojolearn/_solver_impl.py:118-119, :208-209), served by SCHEMA_ATTR_FIT_COPIED since M-NB SN4", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}
@@ -202,7 +202,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients; the l1 penalty sets some exactly to zero."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept; exactly 0.0 when `fit_intercept` is False."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (bindings/x_linear_native_door.mojo:294 `PythonObject(n_iter)`)", "doc": "The number of epochs run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32."},
         {"name": "fortran_copied_", "fit_copied": true, "note": "the same flag as input_copied_ (bindings/mojolearn/_solver_impl.py:118-119, :208-209), served by SCHEMA_ATTR_FIT_COPIED since M-NB SN4", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}
