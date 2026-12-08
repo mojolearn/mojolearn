@@ -819,6 +819,53 @@ def _sequence(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: Li
     return _Read(True, False, chars^)
 
 
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: that module imports the host door, which imports this one)
+comptime _VALUE_TREE = 16
+
+
+def _tree_elements(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
+                   validate: Bool) raises -> _Read:
+    """Lane wiring-rows (parity-main G02 W2; modelled on `_sequence` above): a nested value (TREE, the only form that
+    can hold a str, None or a list inside a list) given to a list param with an `element_type_text`, read as
+    origin/main providers/python/arima_lifecycle_pyapi_door.mojo:30-42 did: the length (`length_text`) first, then
+    element by element its type (`element_type_text` for any element that is no int / bool / float), whether it is
+    whole (`element_text`, INT_LIST) and its minimum (`element_min_text`); every element a number: the NUMBERS value
+    the list readers take. Once per value given (a construction or set_params), over its few elements."""
+    var count = Int(value.exact[0]) >> 8 if len(value.exact) >= 2 else 0
+    var root = Int(value.exact[0]) & 255 if len(value.exact) >= 2 else -1
+    if root != 20 and root != 21:  # TREE_LIST / TREE_TUPLE (core/member_param_tree.mojo): another root, its kind text
+        _ = _refuse(validate, schema_format_at(p.element_type_text, value, e, finals, at))
+        return _Read(False, False, value.copy())
+    if p.length >= 0 and count != p.length:
+        _ = _refuse(validate, schema_format_at(p.length_text, value, e, finals, at))
+        return _Read(False, False, value.copy())
+    var numbers = List[Float64](capacity=count)
+    var n_nodes = len(value.exact) // 2
+    for k in range(count):  # small-loop(the elements of one list value; each is one node until one is refused)
+        var j = 1 + k
+        var kind = Int(value.exact[2 * j]) & 255 if j < n_nodes else -1
+        var v: Float64
+        if kind == SCHEMA_VALUE_INT:
+            v = Float64(value.exact[2 * j + 1])
+        elif (kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL) and j < len(value.numbers):
+            v = value.numbers[j]
+        else:
+            _ = _refuse(validate, schema_format_at(p.element_type_text, value, e, finals, at))
+            return _Read(False, False, value.copy())
+        if p.reads == SCHEMA_INT_LIST and not p.truncate and (not _finite(v) or Float64(Int(v)) != v):
+            _ = _refuse(validate, schema_format_at(p.element_text, value, e, finals, at).replace(
+                "{element_type}", "float"))
+            return _Read(False, False, value.copy())
+        if p.has_element_min and (v < p.element_min or (not p.element_min_inclusive and v == p.element_min)
+                                  or v != v):
+            _ = _refuse(validate, schema_format_at(p.element_min_text, value, e, finals, at))
+            return _Read(False, False, value.copy())
+        numbers.append(v)
+    var listed = SchemaValue(numbers^)
+    listed.text = value.text.copy()  # {repr} keeps the value the caller gave
+    return _Read(True, False, listed^)
+
+
 def _numeric_text(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
                   validate: Bool) raises -> _Read:
     """C2: a C path's str read by Python's int() / float(): parsed, it becomes the INT / FLOAT it reads as (its
@@ -926,6 +973,13 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # C58 (lane wire-core): a path the core opens; Python's os.fspath('') then open('') refuses it
         _ = _refuse(validate, "ValueError: " + p.name + " must be a non-empty path")
         return _Read(False, False, value^)
+    if value.kind == _VALUE_TREE and p.element_type_text.byte_length() > 0:
+        # lane wiring-rows (parity-main G02 W2): a list holding a non-number reaches a list param as a TREE; read it
+        # element by element in the old door's order (`_tree_elements`); its numbers then go through the list reader
+        var elements = _tree_elements(e, p, value, finals, at, validate)
+        if not elements.ok:
+            return elements^
+        value = elements.value.copy()
     if (p.reads != SCHEMA_UNION and not (p.reads == SCHEMA_HOOK and value.kind == SCHEMA_VALUE_TEXT)
             and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS and value.kind < len(p.kind_texts)):
         var kind_text = p.kind_texts[value.kind]

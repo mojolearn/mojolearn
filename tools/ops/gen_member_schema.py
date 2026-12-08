@@ -510,6 +510,8 @@ PARAM_KEYS = {
     "text_of_any", "int_code", "min_code", "truthy_otherwise", "falsy_as", "none_from", "read_when", "unread_text",
     "range_when", "when", "refuse_when", "forms", "hook", "length_rule", "nonnegative_text", "sum_one_text",
     "empty_text", "element_text", "scalar_as_list", "element_min", "dict_keys", "default_python", "default_number",
+    # lane wiring-rows (parity-main G02 W2): a list element that is no number (core SchemaParam.element_type_text)
+    "element_type_text",
     "required", "python_pending", "c_refuse_unless_default", "element_range", "requires_range", "rows_text",
     # genfix (2026-12-07, round 3): a method keyword Python never shows, sent by the adapter at its default (nn2b2's
     # set_state / set_exp_avg / set_exp_avg_sq share one member query told apart by `which` 0 / 1 / 2)
@@ -1724,6 +1726,11 @@ def check_param(e, p, j, where, ctx):
                        kind_place if key in ("text_parsed_text",) else value_place)
     if "element_text" in p:
         check_text(p["element_text"], where + " element_text", e, value_place | {"element_type"})
+    if "element_type_text" in p:
+        # lane wiring-rows (parity-main G02 W2): read by core/member_schema.mojo `_tree_elements` for a list param only
+        if p.get("type") not in ("int_list", "number_list", "numbers"):
+            problem(where, "element_type_text goes with an int_list / number_list / numbers param")
+        check_text(p["element_type_text"], where + " element_type_text", e, value_place)
     if "unread_text" in p:
         if "read_when" not in p:
             problem(where, "unread_text goes with read_when")
@@ -4584,6 +4591,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                              ("unread_text", "unread_text", "UNREAD"), ("nonnegative_text", "nonnegative_text", "NONNEG"),
                              ("sum_one_text", "sum_one_text", "SUMONE"), ("empty_text", "empty_text", "EMPTY"),
                              ("element_text", "element_text", "ELEMENT"),
+                             # lane wiring-rows (parity-main G02 W2)
+                             ("element_type_text", "element_type_text", "ELEMENTTYPE"),
                              ("c_refuse_unless_default", "c_refuse_default_text", "CREFUSE"),
                              ("rows_text", "rows_text", "ROWS"), ("fitted_rows_text", "fitted_rows_text", "FITTEDROWS"),
                              ("width_text", "width_text", "WIDTH"), ("ndim_text", "ndim_text", "NDIM")):

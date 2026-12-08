@@ -677,6 +677,11 @@ struct SchemaParam(Copyable, Movable):
     var sum_one_text: String   # C6
     var empty_text: String     # C6
     var element_text: String   # C6
+    #: lane wiring-rows (parity-main G02 W2): the refusal of a list ELEMENT that is no number (a str, None, a list:
+    #: only a nested value, MOJOLEARN_VALUE_TREE, can hold one), checked element by element before element_text as
+    #: origin/main providers/python/arima_lifecycle_pyapi_door.mojo:33-40 (ARIMA's "TypeError: ARIMA orders require
+    #: native numeric scalars"); "" = a TREE is read as before (accepted by its kind texts)
+    var element_type_text: String
     var has_element_min: Bool  # C6
     var element_min: Float64
     var element_min_inclusive: Bool
@@ -863,6 +868,7 @@ struct SchemaParam(Copyable, Movable):
         self.sum_one_text = String("")
         self.empty_text = String("")
         self.element_text = String("")
+        self.element_type_text = String("")
         self.has_element_min = False
         self.element_min = 0.0
         self.element_min_inclusive = True
