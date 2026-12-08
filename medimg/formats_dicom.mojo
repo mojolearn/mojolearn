@@ -286,70 +286,47 @@ def _tag_text(tag: Int) -> String:
 
 
 def dicom_open(path: String) raises -> DcmFile:
-    """The file at `path` parsed: its meta and its dataset's top-level elements (module note, READ), an RLE file's
-    pixels decoded."""
+    """The file at `path` parsed: its meta and its dataset's top-level elements (module note, READ), an encapsulated
+    file's pixels decoded."""
     return dicom_parse(path, True)
 
 
-def _rle_fragments(f: DcmFile, e: DcmElem) raises -> List[UInt8]:
-    """The encapsulated Pixel Data's one frame: its fragments (every item after the Basic Offset Table) joined."""
-    var base = f.bytes_addr()
-    var end = len(f.body) if f.inflated else len(f.data)
-    var pos = e.value_at
-    var out = List[UInt8]()
-    var index = 0
-    while pos + 8 <= end:  # driver-loop: over the encapsulated value's items (the offset table, a few fragments)
-        var tag = (_w16(base, pos, False) << 16) | _w16(base, pos + 2, False)
-        var n = _w32(base, pos + 4, False)
-        if tag == T_SEQUENCE_END:
-            break
-        if tag != T_ITEM or n == _UNDEFINED or pos + 8 + n > end:
-            raise Error("ValueError: " + f.path + ": the encapsulated Pixel Data holds a malformed item")
-        if index > 0:
-            for k in range(n):  # small-loop(one fragment's bytes, copied once)
-                out.append(UInt8(_byte(base, pos + 8 + k)))
-        index += 1
-        pos += 8 + n
-    return out^
-
-
-def _rle_decode(f: DcmFile, frame: List[UInt8], rows: Int, cols: Int, bits: Int) raises -> List[UInt8]:
-    """One RLE Lossless frame (DICOM PS3.5 annex G) as little-endian pixel words: the header's segment count must be
-    the bytes per pixel; segment s (most significant byte first) PackBits-decoded into byte (item - 1 - s) of each
-    pixel; a segment shorter than the plane refused in pydicom's words, a longer one cut."""
+def _rle_decode(addr: Int, size: Int, rows: Int, cols: Int, bits: Int, dst: Int, path: String) raises:
+    """One RLE Lossless frame (DICOM PS3.5 annex G; `size` bytes at `addr`) as little-endian pixel words into `dst`
+    (zeroed by the caller): the header's segment count must be the bytes per pixel; segment s (most significant byte
+    first) PackBits-decoded into byte (item - 1 - s) of each pixel; a segment shorter than the plane refused in
+    pydicom's words, a longer one cut."""
     var item = bits // 8
     var plane = rows * cols
-    if len(frame) < 64:
-        raise Error("ValueError: " + f.path + ": the RLE frame is shorter than its 64-byte header")
-    var count = Int(frame[0]) | (Int(frame[1]) << 8) | (Int(frame[2]) << 16) | (Int(frame[3]) << 24)
+    var out = _U8P(unsafe_from_address=dst)
+    if size < 64:
+        raise Error("ValueError: " + path + ": the RLE frame is shorter than its 64-byte header")
+    var count = _w32(addr, 0, False)
     if count != item:
         raise Error("ValueError: The number of RLE segments (" + String(count) + ") doesn't match the expected "
-            + "number of segments (" + String(item) + ") for " + f.path)
-    var offsets = List[Int](length=count + 1, fill=len(frame))
+            + "number of segments (" + String(item) + ") for " + path)
+    var offsets = List[Int](length=count + 1, fill=size)
     for s in range(count):  # small-loop(the segments' offsets)
-        var at = 4 + 4 * s
-        offsets[s] = Int(frame[at]) | (Int(frame[at + 1]) << 8) | (Int(frame[at + 2]) << 16) | (
-            Int(frame[at + 3]) << 24)
-    var out = List[UInt8](length=plane * item, fill=UInt8(0))
+        offsets[s] = _w32(addr, 4 + 4 * s, False)
     for s in range(count):  # small-loop(the segments: one per byte of a pixel)
         var p = offsets[s]
-        var stop = min(offsets[s + 1] if s + 1 < count else len(frame), len(frame))
+        var stop = min(offsets[s + 1] if s + 1 < count else size, size)
         var lane = item - 1 - s
         var written = 0
         while p < stop and written < plane:  # driver-loop: over one segment's runs
-            var n = Int(frame[p])
+            var n = _byte(addr, p)
             p += 1
             if n < 128:
                 var copy = min(n + 1, stop - p)
                 for k in range(copy):  # small-loop(one literal run: at most 128 bytes)
                     if written < plane:
-                        out[written * item + lane] = frame[p + k]
+                        out[written * item + lane] = UInt8(_byte(addr, p + k))
                         written += 1
                 p += n + 1
             elif n > 128:
                 if p >= stop:
                     break
-                var value = frame[p]
+                var value = UInt8(_byte(addr, p))
                 p += 1
                 for _k in range(257 - n):  # small-loop(one replicate run: at most 128 bytes)
                     if written < plane:
@@ -357,13 +334,104 @@ def _rle_decode(f: DcmFile, frame: List[UInt8], rows: Int, cols: Int, bits: Int)
                         written += 1
         if written < plane:
             raise Error("ValueError: The amount of decoded RLE segment data doesn't match the expected amount ("
-                + String(written) + " vs. " + String(plane) + " bytes) in " + f.path)
-    return out^
+                + String(written) + " vs. " + String(plane) + " bytes) in " + path)
+
+
+def _pixel_plan(mut f: DcmFile) raises -> List[List[Int]]:
+    """The frames of an encapsulated file to decode (their fragments' spans, medimg/jpeg_frames.mojo
+    encap_frame_spans), `f.pixels` sized (zeroed) for them; none for an uncompressed file or one _plane_check will
+    refuse (no pixels, other bits, several samples or frames: it is left undecoded for that refusal)."""
+    if not f.encapsulated:
+        return List[List[Int]]()
+    var k = f.find(T_PIXEL_DATA)
+    var bits = dicom_us(f, T_BITS_ALLOCATED, 0)
+    var samples = dicom_us(f, T_SAMPLES, 1)
+    var frames = dicom_numbers(f, T_FRAMES)
+    var one_frame = len(frames) == 0 or frames[0] <= 1.0
+    if k < 0 or not (bits == 8 or bits == 16 or bits == 32) or samples != 1 or not one_frame:
+        return List[List[Int]]()
+    var n_frames = 1
+    var spans = encap_frame_spans(f.bytes_addr(), f.elems[k].value_at, f.elems[k].end, n_frames, f.ts != TS_RLE,
+                                  f.path)
+    f.pixels = List[UInt8](length=n_frames * dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * samples * (bits // 8),
+                           fill=UInt8(0))
+    return spans^
+
+
+def _decode_frame(f: DcmFile, frame: Int, spans: List[Int]) raises:
+    """Frame `frame` of the encapsulated file into its place in `f.pixels` (RLE here, the JPEG family through
+    medimg/jpeg_frames.mojo jpeg_decode_frame). A frame of one fragment is decoded where it lies in the file."""
+    var rows = dicom_us(f, T_ROWS, 0)
+    var cols = dicom_us(f, T_COLUMNS, 0)
+    var bits = dicom_us(f, T_BITS_ALLOCATED, 0)
+    var samples = dicom_us(f, T_SAMPLES, 1)
+    var frame_bytes = rows * cols * samples * (bits // 8)
+    var dst = Int(f.pixels.unsafe_ptr()) + frame * frame_bytes
+    var joined = List[UInt8]()
+    var addr = f.bytes_addr() + spans[0]
+    var size = spans[1]
+    if len(spans) > 2:
+        joined = encap_frame_bytes(f.bytes_addr(), spans)
+        addr = Int(joined.unsafe_ptr())
+        size = len(joined)
+    if f.ts == TS_RLE:
+        _rle_decode(addr, size, rows, cols, bits, dst, f.path)
+    else:
+        jpeg_decode_frame(addr, size, rows, cols, samples, bits // 8, dicom_text(f, T_PHOTOMETRIC), dst, f.path)
+    _ = joined.unsafe_ptr()
+
+
+def _decode_all(mut files: List[DcmFile], mut errors: List[String]):
+    """Every frame of every encapsulated file of `files` (those without an error yet) decoded: one task per frame
+    across the host's workers (independent units), each file's first refusal in frame order into `errors`."""
+    var n = len(files)
+    var unit_file = List[Int]()
+    var unit_frame = List[Int]()
+    var unit_spans = List[List[Int]]()
+    for k in range(n):  # driver-loop: over the files (their frame plans)
+        if errors[k].byte_length() > 0:
+            continue
+        try:
+            var spans = _pixel_plan(files[k])
+            for j in range(len(spans)):  # driver-loop: over one file's frames
+                unit_file.append(k)
+                unit_frame.append(j)
+                unit_spans.append(spans[j].copy())
+        except error:
+            errors[k] = String(error)
+    var units = len(unit_file)
+    if units == 0:
+        return
+    var unit_errors = List[String](length=units, fill=String(""))
+    var files_at = Int(files.unsafe_ptr())
+    var file_at = Int(unit_file.unsafe_ptr())
+    var frame_at = Int(unit_frame.unsafe_ptr())
+    var spans_at = Int(unit_spans.unsafe_ptr())
+    var unit_errors_at = Int(unit_errors.unsafe_ptr())
+
+    def task(i: Int) {imm files_at, imm file_at, imm frame_at, imm spans_at, imm unit_errors_at}:
+        var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=file_at)[i]
+        var j = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=frame_at)[i]
+        ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=files_at) + k)[]
+        ref spans = (MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=spans_at) + i)[]
+        try:
+            _decode_frame(f, j, spans)
+        except error:
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=unit_errors_at)[i] = String(error)
+
+    host_parallelize(task, units)
+    _ = files.unsafe_ptr()
+    _ = unit_file.unsafe_ptr()
+    _ = unit_frame.unsafe_ptr()
+    _ = unit_spans.unsafe_ptr()
+    for i in range(units):  # driver-loop: over the frames, each file's first refusal in frame order
+        if unit_errors[i].byte_length() > 0 and errors[unit_file[i]].byte_length() == 0:
+            errors[unit_file[i]] = unit_errors[i].copy()
 
 
 def dicom_parse(path: String, decode: Bool) raises -> DcmFile:
-    """dicom_open; `decode` False leaves an RLE file's pixels encoded (write_dicom re-reads its sources for their
-    elements only)."""
+    """dicom_open; `decode` False leaves an encapsulated file's pixels encoded (write_dicom re-reads its sources for
+    their elements only; dicom_open_all decodes every file's frames in one split after the parse)."""
     var f = DcmFile(path.copy())
     f.data = mi_file_bytes(path, "FileNotFoundError: [Errno 2] No such file or directory: " + schema_repr_text(path))
     if len(f.data) < 132 or mi_ascii(f.data, 128, 4) != "DICM":
@@ -390,12 +458,17 @@ def dicom_parse(path: String, decode: Bool) raises -> DcmFile:
         f.body = mi_inflate(f.data, pos, -15, schema_repr_text(path))
         f.inflated = True
         f.body_at = 0
-    elif f.ts == TS_RLE:
+    elif f.ts == TS_RLE or jpeg_ts_decoded(f.ts):
         f.encapsulated = True
+    elif jpeg_ts_is_jpeg2000(f.ts):
+        raise Error("NotImplementedError: " + path + " stores its pixels as JPEG 2000 (transfer syntax " + f.ts
+            + "); the JPEG 2000 codec is not included in Mojolearn, which reads uncompressed, Deflated, RLE Lossless, "
+            + "JPEG Baseline, JPEG Extended, JPEG Lossless and JPEG-LS DICOM")
     elif f.ts != TS_EXPLICIT_LE:
         raise Error("NotImplementedError: " + path + " stores its pixels in the compressed transfer syntax " + f.ts
             + ", which needs a codec; Mojolearn reads Implicit or Explicit VR Little Endian, Deflated Explicit VR "
-            + "Little Endian, Explicit VR Big Endian and RLE Lossless DICOM")
+            + "Little Endian, Explicit VR Big Endian, RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless and "
+            + "JPEG-LS DICOM")
     var base = f.bytes_addr()
     var end = len(f.body) if f.inflated else size
     pos = f.body_at
@@ -403,18 +476,18 @@ def dicom_parse(path: String, decode: Bool) raises -> DcmFile:
         var e = _element_at(base, end, pos, f.explicit, f.big)
         pos = e.end
         f.elems.append(e^)
-    if f.encapsulated and decode:
-        var k = f.find(T_PIXEL_DATA)
-        var bits = dicom_us(f, T_BITS_ALLOCATED, 0)
-        var frames = dicom_numbers(f, T_FRAMES)
-        var one_frame = len(frames) == 0 or frames[0] <= 1.0
-        # a file _plane_check refuses (no pixels, other bits, several samples or frames) is left undecoded for it
-        if k >= 0 and (bits == 8 or bits == 16 or bits == 32) and dicom_us(f, T_SAMPLES, 1) == 1 and one_frame:
-            var frame = _rle_fragments(f, f.elems[k])
-            f.pixels = _rle_decode(f, frame, dicom_us(f, T_ROWS, 0), dicom_us(f, T_COLUMNS, 0), bits)
     _ = f.data.unsafe_ptr()
     _ = f.body.unsafe_ptr()
-    return f^
+    if not (f.encapsulated and decode):
+        return f^
+    # one file: its frames through the same split as a series' (_decode_all)
+    var one = List[DcmFile]()
+    one.append(f^)
+    var errors = List[String](length=1, fill=String(""))
+    _decode_all(one, errors)
+    if errors[0].byte_length() > 0:
+        raise Error(errors[0].copy())
+    return one.pop()
 
 
 def _value_text(f: DcmFile, k: Int) -> String:
@@ -583,8 +656,9 @@ struct DicomSeries(Movable):
 
 
 def dicom_open_all(paths: List[String], decode: Bool) raises -> List[DcmFile]:
-    """Every file of `paths` parsed (dicom_parse; `decode`: an RLE file's pixels decoded too), one task per file
-    across the host's workers; the first refusal in the files' order is raised."""
+    """Every file of `paths` parsed (dicom_parse), one task per file across the host's workers; with `decode`, then
+    every frame of every encapsulated file decoded, one task per frame (`_decode_all`); the first refusal in the
+    files' order is raised."""
     var n = len(paths)
     var parsed = List[DcmFile](capacity=n)
     for k in range(n):  # driver-loop: over the files (the parse below fills each slot)
@@ -594,17 +668,20 @@ def dicom_open_all(paths: List[String], decode: Bool) raises -> List[DcmFile]:
     var errors_at = Int(errors.unsafe_ptr())
     var paths_at = Int(paths.unsafe_ptr())
 
-    def task(k: Int) {imm parsed_at, imm errors_at, imm paths_at, imm decode}:
+    def task(k: Int) {imm parsed_at, imm errors_at, imm paths_at}:
         var slot = MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=parsed_at) + k
         var path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=paths_at)[k].copy()
         try:
-            slot[] = dicom_parse(path, decode)
+            slot[] = dicom_parse(path, False)
         except error:
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[k] = String(error)
 
     host_parallelize(task, n)
     _ = paths.unsafe_ptr()
     _ = parsed.unsafe_ptr()
+    _ = errors.unsafe_ptr()
+    if decode:
+        _decode_all(parsed, errors)
     for k in range(n):  # driver-loop: over the files, the first refusal in file order
         if errors[k].byte_length() > 0:
             raise Error(errors[k].copy())
@@ -662,7 +739,7 @@ def _plane_check(f: DcmFile) raises:
     var need = dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * (bits // 8)
     if f.encapsulated:
         if len(f.pixels) < need:
-            raise Error("ValueError: " + f.path + ": the RLE frame decodes to " + String(len(f.pixels))
+            raise Error("ValueError: " + f.path + ": the compressed frame decodes to " + String(len(f.pixels))
                 + " bytes, the plane needs " + String(need))
         return
     if f.elems[k].length < need:
@@ -760,7 +837,7 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
         var src = f.bytes_addr() + f.elems[e].value_at
         var big = f.big
         if f.encapsulated:
-            src = Int(f.pixels.unsafe_ptr())  # the RLE frame decoded at the parse: little-endian words
+            src = Int(f.pixels.unsafe_ptr())  # the frame decoded at the read: little-endian words
             big = False
         var bits = dicom_us(f, T_BITS_ALLOCATED, 16)
         var signed = dicom_us(f, T_PIXEL_REPRESENTATION, 0) == 1
