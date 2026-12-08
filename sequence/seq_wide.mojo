@@ -99,6 +99,21 @@ from autograd.nn_optim import (
 )
 from core.normal_dist_helpers_run import erfc64
 from core.tails64 import log1p64, expm1_64
+# lane audit-wide (2026-12-07): the embedding's run-sorted scatter-add (the float32 tape's bodies, one body), the
+# schedules' binary64 cosine, the training session's store
+from std.math import floor
+from std.atomic import Atomic, Ordering
+from core.shared_slot import SharedSlot
+from autograd.embedding_ops import (
+    op_emb_scan_begin, op_emb_scan_perm, op_emb_sort_pack, op_emb_sort_stage, op_emb_sort_begin, embedding_plan,
+    embedding_sort_length, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SORT,
+)
+from sequence.lr_table import cos_sin_pi
+from autograd.nn_optim import (
+    NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP, NN_SCHED_ONE_CYCLE, NN_SCHED_CYCLIC,
+    NN_SCHED_LINEAR, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_POLYNOMIAL, NN_SCHED_WARMUP_COSINE, nn_factor,
+    nn_cyclic_value,
+)
 
 comptime BP = MutPointer[UInt8, MutUntrackedOrigin]
 
@@ -509,10 +524,10 @@ def _act[A: DType](code: Int, x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _act_vjp[A: DType](code: Int, y: Scalar[A], g: Scalar[A]) -> Scalar[A]:
-    """ATen's backward formulas at the output y: threshold_backward (g where y > 0), sigmoid_backward
-    g (1 - y) y, tanh_backward g (1 - y y)."""
+    """ATen's backward formulas at the output y: threshold_backward (y <= 0 ? 0 : g, so a NaN output passes g:
+    lane audit-wide, it read y > 0 before), sigmoid_backward g (1 - y) y, tanh_backward g (1 - y y)."""
     if code == LAYER_RELU:
-        return g if y > Scalar[A](0) else Scalar[A](0)
+        return Scalar[A](0) if y <= Scalar[A](0) else g
     if code == LAYER_SIGMOID:
         return _mul[A](_mul[A](g, _sub[A](Scalar[A](1), y)), y)
     return _mul[A](g, _sub[A](Scalar[A](1), _mul[A](y, y)))
@@ -907,13 +922,14 @@ def _win(o: Int, In: Int, On: Int, K: Int, St: Int, P: Int, mode: Int) -> Tuple[
 @always_inline
 def _pool_max_at[S: DType, A: DType](a: WArgs, plane: Int, H: Int, W: Int, y0: Int, y1: Int, x0: Int,
                                      x1: Int) -> Tuple[Int, Scalar[A]]:
-    """The window's max (the first maximum in row-major order; a NaN wins and stays) and its flat position."""
+    """The window's max and its flat position: ATen's max_pool rule `(val > maxval) || isnan(val)` in row-major order
+    (the first of equal maxima; a NaN wins, the last NaN's position; lane audit-wide: the first NaN's before)."""
     var best = Scalar[A](0)
     var at = -1
     for y in range(max(y0, 0), min(y1, H)):
         for x in range(max(x0, 0), min(x1, W)):
             var v = _lds[S, A](a.p0, (plane + y) * W + x)
-            if at < 0 or (best == best and (v > best or v != v)):
+            if at < 0 or v > best or v != v:
                 best = v
                 at = y * W + x
     return (at, best)
@@ -922,7 +938,9 @@ def _pool_max_at[S: DType, A: DType](a: WArgs, plane: Int, H: Int, W: Int, y0: I
 @always_inline
 def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
     """Window t of a max (i5 0), average (1: the window's size divides, padding counted) or adaptive average (2)
-    pool. p0 x, p1 out; i1 H | W << 32, i2 OH | OW << 32, i3 KH KW SH SW, i4 PH PW."""
+    pool. p0 x, p1 out; i1 H | W << 32, i2 OH | OW << 32, i3 KH KW SH SW, i4 PH PW. A training max pool (i6 1) also
+    keeps the window's argmax (its flat position in the plane, int32) at p2[t] for the backward (lane audit-wide: the
+    backward recomputed every window that reads an input element, KH KW loads a window, before)."""
     var H = _lo(a.i1)
     var W = _hi(a.i1)
     var OH = _lo(a.i2)
@@ -935,7 +953,10 @@ def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
     var wy = _win(oy, H, OH, _q(a.i3, 0), _q(a.i3, 2), _q(a.i4, 0), mode)
     var wx = _win(ox, W, OW, _q(a.i3, 1), _q(a.i3, 3), _q(a.i4, 1), mode)
     if mode == 0:
-        _sts[S, A](a.p1, t, _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])[1])
+        var mx = _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])
+        _sts[S, A](a.p1, t, mx[1])
+        if a.i6 != 0:
+            a.p2.bitcast[Int32]().unsafe_store(t, Int32(mx[0]))
         return
     var s = Scalar[A](0)
     for y in range(max(wy[0], 0), min(wy[1], H)):
@@ -947,8 +968,8 @@ def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
 
 @always_inline
 def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
-    """Input element t's gradient: the sum of the windows that read it (a max window only when t is its first
-    maximum, recomputed), each window's gradient times 1 (max) or 1 / its size. p0 x, p1 gout, p2 gin."""
+    """Input element t's gradient: the sum of the windows that read it (a max window only when t is its argmax, the
+    forward's kept word p3), each window's gradient times 1 (max) or 1 / its size. p0 x, p1 gout, p2 gin."""
     var H = _lo(a.i1)
     var W = _hi(a.i1)
     var OH = _lo(a.i2)
@@ -964,7 +985,6 @@ def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
     var r = t // W
     var iy = r % H
     var pl = r // H
-    var plane = pl * H
     var oplane = pl * OH
     var acc = Scalar[A](0)
     var oy0 = 0
@@ -988,7 +1008,7 @@ def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
                 continue
             var g = _lds[S, A](a.p1, (oplane + oy) * OW + ox)
             if mode == 0:
-                if _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])[0] == iy * W + ix:
+                if _i32(a.p3, (oplane + oy) * OW + ox) == iy * W + ix:
                     acc = _add[A](acc, g)
             else:
                 acc = _add[A](acc, _div[A](g, Scalar[A]((wy[1] - wy[0]) * (wx[1] - wx[0]))))
@@ -2644,6 +2664,9 @@ def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool
             lay.act.append(_take(size, rows * plan.out_count[i] * es))
         else:
             lay.act.append(in_act if shape_only else _take(size, rows * plan.out_count[i] * es))
+            if train and (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D):
+                # lane audit-wide: the windows' argmax words (int32) the backward reads
+                lay.fx.append(_take(size, rows * plan.out_count[i] * 4))
         if k == LAYER_LAYER_NORM:
             var r = rows * plan.in_count[i] // plan.in_w[i]
             lay.mean.append(_take(size, r * ea))
@@ -3053,6 +3076,9 @@ def _forward2[S: DType, A: DType, DEV: Bool](
         var p = _pool(spec, i)
         a.p1 = _bp(out)
         _pool_args(a, p)
+        if train and p.mode == 0:
+            a.p2 = _bp(rt.at(lay.f(i, 0)))  # lane audit-wide: the argmax words the backward reads
+            a.i6 = 1
         rt.launch[S, A, W_POOL_FWD](a, cnt, cnt * max(1, (p.H // p.OH + 1) * (p.W // p.OW + 1)))
     elif k == LAYER_BATCH_NORM:
         var C = spec.in_shape[i].d[0]
@@ -3306,6 +3332,8 @@ def _backward2[S: DType, A: DType, DEV: Bool](
             a.p0 = _bp(xin)
             a.p1 = _bp(gi)
             a.p2 = _bp(rt.at(gin))
+            if p.mode == 0:
+                a.p3 = _bp(rt.at(lay.f(i, 0)))  # the forward's argmax words
             _pool_args(a, p)
             var n_in = B * plan.in_count[i]
             rt.launch[S, A, W_POOL_BWD](a, n_in, n_in * 4 * p.KH * p.KW)
