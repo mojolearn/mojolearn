@@ -462,6 +462,57 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
     return sides^
 
 
+def msel_listed_sides_of_words(at: Int, count: Int) raises -> MselSides:
+    """THE PRECOMPUTED FOLDS' ONE READER (lane parity-large-c, G18; the C form of origin/main
+    bindings/msel_split_door.mojo `msel_index_pairs` / `msel_iterable_cv`: a cv given as a list or tuple of (train,
+    test) index pairs, copied once into an `_IterableCV`): `count` float64 words at `at`, THE FOLDS WORDS
+      [P, n_train_0 .. n_train_{P-1}, n_test_0 .. n_test_{P-1}, every pair's train rows end to end, every pair's test
+       rows end to end]
+    (the `folds` value of `_IterableCV`'s construction, which the C value kind of a list of index pairs packs: WIRING
+    W6), as the sides of P splits (int64 rows as given: Python's `array('q', values)`, an index outside the rows
+    refused where it is used, as Python's indexing refuses it). A word that is not an int is read as Python's int() of
+    it (its words for NaN and infinity). Refused in words: a malformed layout. Once per construction; one pass over the
+    rows."""
+    if count < 1:
+        raise Error("member ABI: an _IterableCV's folds words are empty")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
+    var pairs = Int(w[0])
+    if pairs < 0 or 1 + 2 * pairs > count:
+        raise Error("member ABI: an _IterableCV's folds words are malformed (pair count " + String(pairs) + ")")
+    var total = 1 + 2 * pairs
+    for s in range(2 * pairs):  # small-loop(the pairs' side counts)
+        var c = Int(w[1 + s])
+        if c < 0:
+            raise Error("member ABI: an _IterableCV's folds words are malformed (a negative side count)")
+        total += c
+    if total != count:
+        raise Error("member ABI: an _IterableCV's folds words are malformed (" + String(count) + " words, the counts "
+            + "say " + String(total) + ")")
+    var sides = MselSides()
+    var cursor = 1 + 2 * pairs
+    for half in range(2):  # small-loop(the train sides, then the test sides)
+        for s in range(pairs):  # driver-loop: over the pairs (their rows, copied once)
+            var c = Int(w[1 + half * pairs + s])
+            var rows = List[Int64](capacity=c)
+            for i in range(c):  # driver-loop: over one side's rows (once per construction)
+                var v = w[cursor + i]
+                if v != v:
+                    raise Error("ValueError: cannot convert float NaN to integer")
+                if v - v != 0.0:
+                    raise Error("OverflowError: cannot convert float infinity to integer")
+                if v > 9.2e18:
+                    raise Error("OverflowError: signed integer is greater than maximum")  # array('q')'s words
+                if v < -9.2e18:
+                    raise Error("OverflowError: signed integer is less than minimum")
+                rows.append(Int64(Int(v)))
+            cursor += c
+            if half == 0:
+                sides.train.append(rows^)
+            else:
+                sides.test.append(rows^)
+    return sides^
+
+
 struct MselTargetCodes(Movable):
     """A regressor's targets as the splitter door's label encoder codes them
     (`msel_target_codes_run`): one int32 code per row, `m` distinct values."""

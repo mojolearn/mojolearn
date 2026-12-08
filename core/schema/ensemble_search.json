@@ -209,9 +209,7 @@
           "inputs": ["X:F32[n,d]", "y:labels[n]?"],
           "output": "F64",
           "score": "member",
-          "available_when": {"param": "scoring", "none": true},
-          "available_text": "NotImplementedError: mojolearn core C API: score of a search with a scoring is not served yet (owed: the search's refit scorer over best_estimator_'s response, core/msel_scorer_run.mojo `msel_scorer_value` on one side); a search with scoring=None scores with best_estimator_'s own score",
-          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it."
+          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it. Lane parity-large-c (G17): with a scoring, the refit scorer (`scorer_[refit]` of a multi-metric scoring) over best_estimator_ on X, y (core/ensemble_member.mojo `_score_search`: core/msel_search_run.mojo's scorer body over THE FITTED UNIT), as origin/main bindings/model_selection_native_door.mojo:212-234."
         }
       ],
       "attributes": [
@@ -222,7 +220,7 @@
         {"name": "best_score_", "shape": "scalar", "dtype": "F64", "doc": "Mean cross-validated score of the best candidate.", "result": true, "note": "best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)"},
         {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "result": true, "note": "n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')"},
         {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "result": true, "note": "multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')"},
-        {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true, "note": "best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)"},
+        {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true, "note": "best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: its whole fitted state, core/member_meta_archive.mojo `meta_fitted_meta_clone`, lane parity-large-c)"},
         {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer(s) used.", "result": true, "note": "lane lack-a3 (was c_pending): a RESULT read with mojolearn_estimator_result(state, 'scorer_'): its field scorer_ holds one NEW make_scorer state handle per scorer (rank 0 for one, rank 1 in get_param('scoring')'s name order for a multi-metric scoring: Python's dict), yours to free with mojolearn_member_free(family, handle); handle 0 with family -1 is Python's None (scoring=None); refit=False has no such attribute (core/meta_admit_search.mojo `_scorer_states`)"}
       ]
     },
@@ -421,8 +419,7 @@
           "inputs": ["X:F32[n,d]", "y:labels[n]?"],
           "output": "F64",
           "score": "member",
-          "available_when": {"param": "scoring", "none": true},
-          "available_text": "NotImplementedError: mojolearn core C API: score of a search with a scoring is not served yet (owed: the search's refit scorer over best_estimator_'s response, core/msel_scorer_run.mojo `msel_scorer_value` on one side); a search with scoring=None scores with best_estimator_'s own score"
+          "note": "As GridSearchCV.score (lane parity-large-c, G17: a scoring's refit scorer over best_estimator_, core/ensemble_member.mojo `_score_search`)."
         }
       ],
       "attributes": [
@@ -433,7 +430,7 @@
         {"name": "best_score_", "shape": "scalar", "dtype": "F64", "doc": "Mean cross-validated score of the best candidate.", "result": true, "note": "best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)"},
         {"name": "n_splits_", "shape": "scalar", "dtype": "I64", "doc": "Number of cross-validation splits.", "result": true, "note": "n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')"},
         {"name": "multimetric_", "shape": "scalar", "dtype": "I64", "doc": "Whether several metrics were scored.", "result": true, "note": "multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')"},
-        {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true, "note": "best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)"},
+        {"name": "best_estimator_", "shape": "scalar", "dtype": "I64", "doc": "The best candidate refit on the whole data.", "result": true, "note": "best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: its whole fitted state, core/member_meta_archive.mojo `meta_fitted_meta_clone`, lane parity-large-c)"},
         {"name": "scorer_", "shape": "scalar", "dtype": "I64", "doc": "The scorer(s) used.", "result": true, "note": "lane lack-a3 (was c_pending): a RESULT read with mojolearn_estimator_result(state, 'scorer_'): its field scorer_ holds one NEW make_scorer state handle per scorer (rank 0 for one, rank 1 in get_param('scoring')'s name order for a multi-metric scoring: Python's dict), yours to free with mojolearn_member_free(family, handle); handle 0 with family -1 is Python's None (scoring=None); refit=False has no such attribute (core/meta_admit_search.mojo `_scorer_states`)"}
       ]
     }

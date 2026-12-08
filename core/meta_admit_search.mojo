@@ -51,12 +51,13 @@ NEW and one FREE of a META state per fit (a handful of metadata calls), never pe
 
 C_PENDING (refused in words, never silently different; each with its owed work and owner, RESULT "c_pending"): (a
 dict of make_scorer specifications, a named ESTIMATOR_LIST `scoring`, is served since parity-main G17: each entry
-resolved as one specification, its key the result suffix and refit name); a nested `a__b` key in a grid over a meta-estimator base (a grid over its OWN parameters is served,
-audit-p3-e0b: `_meta_candidate` re-admits the META per candidate from its nested handles, which must be live at the
-search's fit); a named scorer over a multi-output CLASSIFIER (per-output
-label words); best_estimator_ of a META base (a whole META state's import); scorer_ (a scorer object; the names are
-get_param('scoring')); score() with a scoring (lane E0: the search kind's SCORE through its refit scorer). Served by
-the audit (were c_pending): `groups`, best_estimator_ of a leaf base, a regression scorer over TEXT labels, a 2-D
+resolved as one specification, its key the result suffix and refit name); a named scorer over a multi-output
+CLASSIFIER (per-output label words); scorer_ (a scorer object; the names are get_param('scoring')). Served by lane
+parity-large-c (were c_pending): a nested `a__b` key in a grid over a meta-estimator base (`_meta_values`,
+`_nested_apply`: the nested estimator made again by name with the key set, held through the candidate's admission;
+its OWN parameters were served by audit-p3-e0b, `_meta_candidate`), best_estimator_ of a META base
+(core/member_meta_archive.mojo `meta_fitted_meta_clone`), score() with a scoring (core/ensemble_member.mojo
+`_score_search`). Served by the audit (were c_pending): `groups`, best_estimator_ of a leaf base, a regression scorer over TEXT labels, a 2-D
 regression target, `a__b` / unknown keys over a leaf base (the door's set_params words), the sampler's warning.
 
 SECOND BINARY: compiled into the C library only (it reads the C state table); no state of its own.
@@ -160,6 +161,8 @@ from core.split_grid import SplitGridLayout, split_grid_layout, split_grid_expan
 # copied in from the search's refitted member: the one clone body of every handle attribute (lane p3-e0b)
 from core.meta_admit_result import meta_fitted_clone
 from core.meta_admit_result import meta_named_state  # lane lack-a3 (scorer_)
+from core.member_meta_archive import meta_fitted_meta_clone  # lane parity-large-c (G17): a META base's best
+from core.member_param_tree import tree_nested_of  # lane parity-large-c (G17): a nested key's new handle resolved
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
@@ -179,10 +182,11 @@ comptime _OWN_MEMBER = 2
 comptime _SCORER_SEPARATOR = "\x1f"
 #: The C ABI's words for what the C path does not serve yet (each names its owed work; RESULT "c_pending").
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
-comptime _META_GRID_PENDING = (_PENDING + "a nested 'a__b' key in a parameter grid over a meta-estimator base is "
-    + "not served yet (owed: the nested estimator re-made from its record's values with the key set, then the "
-    + "meta-estimator re-admitted over it, core/meta_admit_search.mojo `_meta_candidate`; audit-p3-e0b); grid the "
-    + "meta-estimator's own parameters, or search the nested estimator's with a leaf base")
+#: (lane parity-large-c: nested `a__b` keys are served by `_nested_apply`; this is the refusal of a META base whose
+#: kind has no per-candidate admission here: a search or an RFE nested as a search's base)
+comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over this meta-estimator base is not served yet (owed: "
+    + "its kind's per-candidate admission, core/meta_admit_search.mojo `_meta_candidate`); give no grid, or search "
+    + "its nested estimator with a leaf base")
 #: (audit-p3-e0b) a grid over a META base re-admits it per candidate from its nested estimators' handles, read at the
 #: search's fit as the Python search clones the base it holds then: a handle freed since its construction cannot be read
 comptime _META_GRID_FREED = (_PENDING + "a parameter grid over a meta-estimator base re-admits it per candidate from "
@@ -190,9 +194,6 @@ comptime _META_GRID_FREED = (_PENDING + "a parameter grid over a meta-estimator 
 comptime _MULTI_OUTPUT_PENDING = (_PENDING + "a named scorer over a multi-output classifier's labels is not served yet "
     + "(owed: the per-output label words of the Python admission, `_multi_label_values`, over a per-output label "
     + "encoding the C fit does not make yet); score it with scoring=None")
-comptime _META_BEST_PENDING = (_PENDING + "best_estimator_ of a search over a meta-estimator base is not served yet "
-    + "(owed: a META state's fitted blocks copied into a new state, core/ensemble_member.mojo IMPORT of a whole "
-    + "META state); predict, predict_proba, decision_function, transform and score of the search answer with it")
 
 
 # ------------------------------------------------------------ who this file serves
@@ -692,7 +693,7 @@ def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _Gr
     a nested `a__b` key over a leaf base, which has no nested estimator) is refused in the door's set_params words
     before anything changes, the first in the candidate dict's (sorted) key order (bindings/msel_estimator_native_door
     .mojo:824-826; audit p3-e1c: the C path refused `a__b` as c_pending and any other unknown key in the reader's
-    `__init__()` words). `a__b` over a META base is refused before (`_META_GRID_PENDING`); a META base's own keys take
+    `__init__()` words). `a__b` over a META base is `_meta_values` / `_nested_apply`'s (lane parity-large-c); a META base's own keys take
     this body too (audit-p3-e0b: its candidates are then re-admitted, `_meta_candidate`). `grid`: the entries' answers
     resolved once per fit (`_GridIndex`)."""
     var unknown = String("")
@@ -715,6 +716,125 @@ def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _Gr
         else:
             keys.append(key.copy())
             values.append(value^)
+
+
+def _meta_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _GridIndex, c: _Candidate,
+                 base_keys: List[String], base_values: List[SchemaValue], mut keys: List[String],
+                 mut values: List[SchemaValue]) raises:
+    """A META base's candidate `c` (lane parity-large-c, G17; the Python search's `clone(base).set_params(**c)`,
+    whose nested `a__b` keys set `b` on the clone's nested estimator `a`): its OWN keys set by `_candidate_values`
+    (MODEL and one body: the same set_params words for an unknown own key), its nested keys only CHECKED here
+    (`_nested_target`: `a` names a nested estimator of the base, else the door's set_params words); `_nested_apply`
+    makes their nested estimators at the candidate's admission. Once per candidate per fit."""
+    var own = List[Int](capacity=len(c.picks))
+    for k in range(len(c.picks)):  # small-loop(the grid entries)
+        own.append(-1 if grid.nested[k] else c.picks[k])
+    _candidate_values(ne, record, grid, _Candidate(c.grid, own^), base_keys, base_values, keys, values)
+    var first = String("")
+    for k in range(len(c.picks)):  # small-loop(the grid entries: the nested keys' targets)
+        if c.picks[k] < 0 or not grid.nested[k]:
+            continue
+        ref key = record.grid_keys[k]
+        if _nested_target(keys, values, key)[0] < 0:
+            if first.byte_length() == 0 or _byte_less(key, first):
+                first = key.copy()
+    if first.byte_length() > 0:
+        raise Error("ValueError: invalid native estimator parameter " + first)
+
+
+def _nested_target(keys: List[String], values: List[SchemaValue], key: String) -> Tuple[Int, Int]:
+    """(value index, handle index) of the nested estimator `a` of a nested key `a__b`: the named value `a` holding
+    one ESTIMATOR, or the item named `a` of an ESTIMATOR_LIST value (a Voting / Stacking `estimators` entry); (-1, -1)
+    when `a` names none (or a 'drop'). A scan of the handful of named values."""
+    var cut = key.find("__")
+    if cut <= 0:
+        return (-1, -1)
+    var name = String(key[byte=0:cut])
+    var at = _at(keys, name)
+    var none: Tuple[Int, Int] = (-1, -1)
+    if at >= 0 and values[at].kind == SCHEMA_VALUE_ESTIMATOR and len(values[at].handles) == 1:
+        var h = Int(values[at].handles[0])
+        if h == 0 or h == SCHEMA_HANDLE_DROP:
+            return none
+        var found: Tuple[Int, Int] = (at, 0)
+        return found
+    for i in range(len(values)):  # small-loop(the base's named values)
+        if values[i].kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        for j in range(min(len(values[i].keys), len(values[i].handles))):  # small-loop(one list's named items)
+            if values[i].keys[j] == name:
+                var h = Int(values[i].handles[j])
+                if h == 0 or h == SCHEMA_HANDLE_DROP:
+                    return none
+                var item: Tuple[Int, Int] = (i, j)
+                return item
+    return none
+
+
+def _nested_apply(record: MemberSchemaRecord, grid: _GridIndex, c: _Candidate, keys: List[String],
+                  mut values: List[SchemaValue], mut made: List[Int]) raises:
+    """Candidate `c`'s nested `a__b` keys on its values (lane parity-large-c, G17), in the grid entries' order: each
+    nested estimator `a` re-made by name with `b` set (`_nested_set`; a second key on the same `a` sets it on the one
+    already re-made). The states made go to `made` (the caller frees them with `_nested_free` once the candidate's
+    admission, or the best's clone, has read them). Once per candidate per fit; nothing per fold or row."""
+    for k in range(len(c.picks)):  # small-loop(the grid entries)
+        if c.picks[k] < 0 or not grid.nested[k]:
+            continue
+        ref key = record.grid_keys[k]
+        var value = record.grid_values[grid.starts[k] + c.picks[k]].copy()
+        _nested_set(keys, values, key, value, made)
+
+
+def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, value: SchemaValue,
+                mut made: List[Int]) raises:
+    """ONE nested key `a__b` = `value` (lane parity-large-c, G17): the nested estimator `a` (`_nested_target`) made
+    again by name from its CURRENT settings with `b` set (core/meta_admit_result.mojo `meta_named_state`, the one
+    construction every C state takes; scikit-learn's clone of the nested estimator, then its set_params), its handle
+    put in `a`'s place in `values` (and its resolved nested description, core/member_param_tree.mojo
+    `tree_nested_of`, as the C library resolves a handle it is given). A deeper key (`a__b__c`) sets `b__c` on `a`,
+    which a META `a` takes as its own nested key in its construction's words. Once per nested key per candidate."""
+    var target = _nested_target(keys, values, key)
+    var at = target[0]
+    var j = target[1]
+    if at < 0:
+        raise Error("ValueError: invalid native estimator parameter " + key)
+    var h = Int(values[at].handles[j])
+    var entry = member_state_find(h)
+    ref nested_record = entry[].record
+    if nested_record.index < 0:
+        raise Error(_PENDING + "the nested estimator of '" + key + "' was not made by name, so it cannot be made "
+            + "again with the key set: make it with mojolearn_estimator_new_named")
+    var rest = String(key[byte=key.find("__") + 2:])
+    var nkeys = nested_record.keys.copy()
+    var nvalues = nested_record.values.copy()
+    var given = _at(nkeys, rest)
+    if given >= 0:
+        nvalues[given] = value.copy()
+    else:
+        nkeys.append(rest.copy())
+        nvalues.append(value.copy())
+    var handle = meta_named_state(nested_record.index, nkeys, nvalues)
+    made.append(handle)
+    values[at].handles[j] = Int64(handle)
+    if j < len(values[at].nested):
+        values[at].nested[j] = tree_nested_of(Int64(handle))
+
+
+def _nested_free(made: List[Int]):
+    """The nested estimators `_nested_apply` made (lane parity-large-c, G17), freed: each one's member FREE, its plan
+    store entry (a META), then its state-table entry (MODEL: core/meta_admit_result.mojo `_release_all`). Never
+    raises; nothing for a candidate without nested keys."""
+    for i in range(len(made)):  # small-loop(the states one candidate made: one per nested key)
+        if made[i] == 0:
+            continue
+        try:
+            var entry = member_state_find(made[i])
+            var free = MemberCall(entry[].plan.route, entry[].state)
+            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
+            meta_admit_release(entry[].plan)
+        except:
+            pass  # best effort: a state already gone
+        member_state_release(made[i])
 
 
 # ------------------------------------------------------------ THE FIT LABELS
@@ -1256,13 +1376,14 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         if meta_grid:
             _meta_handles_live(base_keys, base_values)
         for c in range(len(candidates)):  # driver-loop: over the candidates (set_params, once each per fit)
-            if meta_grid:
-                for k in range(len(candidates[c].picks)):  # small-loop(the grid entries)
-                    if candidates[c].picks[k] >= 0 and grid.nested[k]:
-                        raise Error(_META_GRID_PENDING)
             var keys = List[String]()
             var values = List[SchemaValue]()
-            _candidate_values(ne, record, grid, candidates[c], base_keys, base_values, keys, values)
+            if meta_grid:
+                # lane parity-large-c (G17): a META base's own keys set, its nested `a__b` keys checked (`_meta_values`;
+                # their nested estimators are made at the candidate's admission, `_nested_apply`)
+                _meta_values(ne, record, grid, candidates[c], base_keys, base_values, keys, values)
+            else:
+                _candidate_values(ne, record, grid, candidates[c], base_keys, base_values, keys, values)
             schema_check_on(ne, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
             cand_keys.append(keys^)
             cand_values.append(values^)
@@ -1307,7 +1428,18 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
             var admitted = False
             try:
                 if meta_grid:
-                    nested.append(_meta_candidate(ne, record.nested_index[0], cand_keys[c], cand_values[c]))
+                    # lane parity-large-c (G17): the candidate's nested `a__b` keys as nested estimators made by name
+                    # (`_nested_apply`), held only through its admission (which clones them), then freed
+                    var made = List[Int]()
+                    var mkeys = cand_keys[c].copy()
+                    var mvalues = cand_values[c].copy()
+                    try:
+                        _nested_apply(record, grid, candidates[c], mkeys, mvalues, made)
+                        nested.append(_meta_candidate(ne, record.nested_index[0], mkeys, mvalues))
+                    except error:
+                        _nested_free(made)
+                        raise error^
+                    _nested_free(made)
                 elif meta_base:
                     var clone = meta_nested_of_plan(base_plan.copy())
                     clone.index = record.nested_index[0]
@@ -1784,15 +1916,14 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
     mojolearn_member_* calls). The caller OWNS the state: free it with mojolearn_member_free(family, handle); it is
     independent of the search (a later fit or free of the search does not touch it). Each read makes a new state:
     read it once and keep the handle. Refused in words: refit=False (Python's AttributeError, the attribute does not
-    exist) and a META base (`_META_BEST_PENDING`). Once per read; one copy of the fitted blocks."""
+    exist). A META base (lane parity-large-c): its whole fitted state through `meta_fitted_meta_clone`. Once per
+    read; one copy of the fitted blocks."""
     if not fitted.refitted():
         raise Error("AttributeError: '" + e.name + "' object has no attribute 'best_estimator_'")
     ref record = entry[].record
     if len(record.nested_index) != 1:
         raise Error("RuntimeError: mojolearn: the search member state does not match its best estimator")
     ref ne = schema_estimator_ref(record.nested_index[0])[]
-    if ne.family == MEMBER_FAMILY_ENSEMBLE:
-        raise Error(_META_BEST_PENDING)
     var plans = meta_state_plans(entry[].state)
     if len(plans) != 1:
         raise Error("RuntimeError: mojolearn: the search member state does not match its best estimator")
@@ -1800,14 +1931,33 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
     var candidates = _drawn(entry, e, fitted)
     var keys = List[String]()
     var values = List[SchemaValue]()
-    _candidate_values(ne, record, _GridIndex(ne, record), candidates[fitted.best()], record.nested_keys[0],
-                      record.nested_values[0], keys, values)
+    var grid = _GridIndex(ne, record)
     var labels = List[MemberLabels]()
     if len(record.labels) > 0:
         labels.append(record.labels[0].copy())
-    # the one clone body (core/meta_admit_result.mojo; lane p3-e0b): made by name with the best candidate's values,
-    # the refitted member's blocks copied in, the fit's labels kept, minted; the caller owns it
-    var handle = meta_fitted_clone(record.nested_index[0], keys, values, plans[0], source, labels)
+    var handle = 0
+    if ne.family == MEMBER_FAMILY_ENSEMBLE:
+        # lane parity-large-c (G17): a META base's refitted best is a whole META state: made by name with the best
+        # candidate's values (its nested `a__b` keys as nested estimators made by name, held through the clone, then
+        # freed) and its fitted walk carried by the model file's one save / load body
+        # (core/member_meta_archive.mojo `meta_fitted_meta_clone`); the caller owns it, as every other base's
+        _meta_values(ne, record, grid, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0],
+                     keys, values)
+        var made = List[Int]()
+        try:
+            _nested_apply(record, grid, candidates[fitted.best()], keys, values, made)
+            handle = meta_fitted_meta_clone(record.nested_index[0], keys, values, plans[0], source, labels,
+                                            record.fitted_shape)
+        except error:
+            _nested_free(made)
+            raise error^
+        _nested_free(made)
+    else:
+        _candidate_values(ne, record, grid, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0],
+                          keys, values)
+        # the one clone body (core/meta_admit_result.mojo; lane p3-e0b): made by name with the best candidate's
+        # values, the refitted member's blocks copied in, the fit's labels kept, minted; the caller owns it
+        handle = meta_fitted_clone(record.nested_index[0], keys, values, plans[0], source, labels)
     var out = List[ResultArray]()
     out.append(_i64_array(String("best_estimator_"), [handle], 0))
     out.append(_i64_array(String("family"), [ne.family], 0))

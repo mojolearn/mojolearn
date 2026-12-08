@@ -347,6 +347,39 @@
       "attributes": []
     },
     {
+      "name": "_IterableCV",
+      "conformance_verify": {"call": {"method": "split"}},
+      "kind": 16,
+      "role": "splitter",
+      "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs.",
+      "note": "lane parity-large-c (G18): origin/main python/mojolearn/model_selection.py:1075 `_IterableCV` and bindings/msel_split_door.mojo:1300-1324 (`msel_index_pairs`, `msel_iterable_cv`). Its split answers the stored pairs (no X read), get_n_splits their count; a search's or a cv tool's cv given this state folds by them (core/msel_split_spec_run.mojo MSEL_SPEC_LISTED, `msel_listed_sides_of_words`). check_cv given one answers it as it is. THE FOLDS WORDS of `cv` (count_tail 17): [P, the P train counts, the P test counts, the train rows end to end, the test rows end to end]; a language's list of (train, test) pairs is packed into them by the C value kind of WIRING W6 (parity-large-c-RESULT.md).",
+      "signature": ["cv", "*", "device"],
+      "words": 18,
+      "fixed": {"0": 16},
+      "conformance_construct": {"cv": [2, 3, 3, 3, 3, 3, 4, 5, 0, 1, 2, 0, 1, 2, 3, 4, 5]},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
+        {"name": "cv", "type": "int_list", "truncate": true, "required": true, "default": null, "pack": {"count_tail": 17}, "kind_texts": ["TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "TypeError: explicit folds require a list/tuple of index pairs, without Python iterator hooks", "", ""], "stage": "construct", "value": "array|list", "doc": "The (train, test) index pairs, as THE FOLDS WORDS (the estimator's note).", "note": "origin/main bindings/msel_split_door.mojo:1300-1313 `msel_index_pairs` words for a value that is no list of pairs; the layout is read by core/msel_split_spec_run.mojo `msel_listed_sides_of_words` at construction (core/split_member.mojo `split_spec_of_words`)."}
+      ],
+      "methods": [
+        {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "outputs": [
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
+         ]},
+        {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
+      ],
+      "attributes": []
+    },
+    {
       "name": "ShuffleSplit",
       "conformance_verify": {"construct": {"n_splits": 3, "random_state": 0}, "call": {"method": "split"}},
       "kind": 11,

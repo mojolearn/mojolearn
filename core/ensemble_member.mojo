@@ -235,6 +235,7 @@ from core.prep_select_run import (
     RfeFitPlan, RfeFitResult, rfe_fit_run, rfe_select_count, rfe_step_count, rfe_final_plan,
 )
 from core.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
+from core.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
 from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type
 from core.admitted_refusals import admitted_entry_nonfinite
 from core.member_abi import (
@@ -4941,6 +4942,83 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     call[].out_cols = inner.out_cols
 
 
+def _search_scored(slot: _SlotPtr) -> Bool:
+    """A search fitted with a `scoring` (a named scorer, a make_scorer, a multi-metric list or dict): its `score` is
+    the refit scorer over best_estimator_ (`_score_search`); scoring None: best_estimator_'s own score
+    (`_forward_best`). Two word reads per score call."""
+    if len(slot[].words) <= META_SEARCH_COUNT:
+        return False
+    return (Int(slot[].words[META_SEARCH_COUNT]) > 0
+            or Int(slot[].words[META_SEARCH_SCORING]) != SEARCH_SCORE_MEMBER)
+
+
+def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE SEARCH KIND's `score(X, y)` with a scoring (lane parity-large-c, G17; origin/main
+    bindings/model_selection_native_door.mojo:212-234 `_msel_search_score`: `scorer_[refit]` when multi-metric, else
+    `scorer_`, called on best_estimator_ with X and y). MODEL: `_fit_search` above (the same plan words, read the
+    same way), run by core/msel_search_run.mojo `msel_search_run` with THE FITTED UNIT (`MselSearchPlan.prefit`):
+    one candidate (the refitted best's plan), one given fold whose test side is every row of X, the refitted best's
+    state as its unit; the RUN fits nothing and scores it by the one scorer body every unit is scored by (its
+    response, the scorer's metric program, its sign). Only the refit scorer is asked (one metric program). refit=False
+    raises `_forward_best`'s words. Once per score call; the row numbers are one int32 pass over X's rows."""
+    if len(slot[].states) != 1 or slot[].states[0] == 0:
+        _forward_best(slot, call, MEMBER_OP_SCORE)  # refit=False: scikit-learn's `_check_refit` words
+        return
+    var classifier = slot[].kind == META_SEARCH_CLASSIFIER
+    var outputs = max(call[].y.cols, 1)
+    var k = slot[].classes if classifier and outputs == 1 else 0
+    var n = call[].x.rows
+    if not call[].y.given():
+        raise Error("TypeError: " + _name(slot[].kind) + ".score() missing 1 required positional argument: 'y'")
+    if classifier and call[].y.dtype != MEMBER_I32:
+        raise Error("member ABI: a classifier search's score takes y as int32 class codes")
+    var plan = MselSearchPlan([slot[].plans[0].copy()], [slot[].masks[0]], call[].x.data, n, call[].x.cols,
+                              call[].y.data, k, 0, slot[].glue, slot[].metric)
+    plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
+    plan.y_cols = outputs
+    plan.steps = call[].x.steps
+    plan.class_counts = slot[].out_classes.copy()
+    plan.scoring = Int(slot[].words[META_SEARCH_SCORING])
+    plan.refit = False
+    plan.prefit = slot[].states[0]
+    # The scorer word groups, read as `_fit_search` reads them (their make_scorer labels codes into
+    # `plan.selections`, every group's, so each group's options index them as at the fit); the refit scorer's kept.
+    var count = Int(slot[].words[META_SEARCH_COUNT])
+    var refit_at = Int(slot[].words[META_SEARCH_REFIT_SCORER]) if count > 0 else 0
+    var at = META_SEARCH_WORDS
+    for j in range(max(count, 1)):  # small-loop(one word group per scorer)
+        var code = 0
+        var positive = -1
+        var opts = MselScorerOptions()
+        at = msel_scorer_group_read(slot[].words, at, code, positive, opts, plan.selections)
+        if j != refit_at:
+            continue
+        if count > 0:
+            plan.scorers.append(code)
+        plan.positives.append(positive)
+        plan.options.append(opts)
+    plan.refit_scorer = 0
+    plan.cap = slot[].cap
+    plan.cluster = slot[].cluster
+    plan.label_words = slot[].label_words.copy()
+    plan.other = slot[].other.copy()  # lane mf-r9d: the other numeric_mode tier
+    # THE ONE GIVEN FOLD: every row of X is its test side (a view of X: one run of rows, never gathered); its train
+    # side names the same rows (never fitted: THE FITTED UNIT).
+    var rows = List[Int32](length=max(n, 1), fill=Int32(0))
+    for i in range(n):  # driver-loop: over the score's rows (their numbers, once per score call)
+        rows[i] = Int32(i)
+    plan.fold_train_at = [Int(rows.unsafe_ptr())]
+    plan.fold_train_n = [n]
+    plan.fold_test_at = [Int(rows.unsafe_ptr())]
+    plan.fold_test_n = [n]
+    var res = msel_search_run(plan)
+    _ = len(rows)  # read through its address by the RUN above
+    if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
+        raise Error("member ABI: a search's score answered no value")
+    call[].value = res.scorer_test[0][0][0]
+    call[].out_cols = 1
+
+
 def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     """IMPORT `META_BLOCK_SEARCH` (`_fit_search`'s layout), after
     `META_BLOCK_NESTED`: the best candidate's plan becomes the one nested
@@ -7796,7 +7874,10 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         # TRANSFORM too (lane p3-e1c SHARED NEED 2, applied by lane p3-e0b): `family_msel_delegate("transform")`,
         # the refitted best's own transform (`_forward_best` forwards any operation)
         _fitted(slot)
-        _forward_best(slot, call, operation)
+        if operation == MEMBER_OP_SCORE and _search_scored(slot):
+            _score_search(slot, call)  # lane parity-large-c (G17): the refit scorer over best_estimator_
+        else:
+            _forward_best(slot, call, operation)
     elif (operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM) and _rfe_kind(slot[].kind):
         _call_rfe(slot, call, operation)
     elif operation == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
