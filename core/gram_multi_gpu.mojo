@@ -146,7 +146,10 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
     # fast build takes the shards too: the one-device fast kernel per owner.
     # The refusal (`_GRAM_FAST_NO_KERNEL`) is deleted. IDENTICAL is unchanged.
     if count < 1 or count > 64:
-        raise Error("parallel Gram outputs require IDENTICAL and 1..64 devices")
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            raise Error("parallel Gram outputs require IDENTICAL and 1..64 devices")
+        else:
+            raise Error("parallel Gram outputs require 1..64 devices")
     comptime if STEP_PHASE_TIMERS:
         raise Error("parallel Gram cannot use process-global GEMM phase counters")
     if m < 1 or k < 1 or m > 2147483647//m:
