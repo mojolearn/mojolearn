@@ -3003,7 +3003,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "MeanShift",
         fixture: "shared",
-        construct: &[],
+        construct: &[("max_iter", CaseValue::Int(64))],
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Bool(true), stage: "fit", text: "ValueError: numeric_mode must be fast, identical or None" }),
         unknown_keyword: "TypeError: MeanShift.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -3371,7 +3371,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "MDS",
         fixture: "shared",
-        construct: &[],
+        construct: &[("max_iter", CaseValue::Int(64))],
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Bool(true), stage: "fit_xy", text: "ValueError: numeric_mode must be fast, identical or None" }),
         unknown_keyword: "TypeError: MDS.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
@@ -3531,7 +3531,7 @@ pub static CASES: &[Case] = &[
     Case {
         estimator: "LassoLars",
         fixture: "shared",
-        construct: &[],
+        construct: &[("max_iter", CaseValue::Int(16))],
         refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Bool(true), stage: "fit", text: "ValueError: numeric_mode must be fast, identical or None" }),
         unknown_keyword: "TypeError: LassoLars.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
