@@ -1481,7 +1481,7 @@ comptime SCHEMA_PRESENT_NONE_WHEN_EMPTY = 8   # "none_when_empty": an empty read
 #: SchemaAttribute.rank3_kind
 comptime SCHEMA_RANK3_FEATURES = 0            # cols / n_features_in_ (as before)
 comptime SCHEMA_RANK3_LEAD_WORD = 1           # (words[rank3_at], rows / it, cols)
-comptime SCHEMA_RANK3_MIDDLE_POW2 = 2         # (rows, 2**v, cols / 2**v), v attribute rank3_at's scalar
+comptime SCHEMA_RANK3_MIDDLE_POW2 = 2         # (rows / 2**v, 2**v, cols), v attribute rank3_at's scalar
 
 
 # TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,

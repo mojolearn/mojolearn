@@ -59,7 +59,7 @@
       ],
       "outputs": [
         {"name": "keep", "kind": "array", "dtype": "U8", "shape": "[p]", "pack": {"address": 8}, "capacity": {"int": 17}, "doc": "1 for a kept row, 0 for a trimmed one (uint8)."},
-        {"name": "band", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 9}, "capacity": {"int": 18}, "doc": "The band applied, (lower, upper)."}
+        {"name": "band", "kind": "array", "dtype": "F64", "shape": "[two]", "container": "tuple", "item_types": ["float"], "pack": {"address": 9}, "capacity": {"int": 18}, "doc": "The band applied, (lower, upper)."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "bogus", "text": "ValueError: trim_propensity: method must be 'crump' or 'bounds'"}}
     },

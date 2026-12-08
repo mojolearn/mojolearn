@@ -511,12 +511,13 @@ def schema_attribute_shape(plan: MemberPlan, record: MemberSchemaRecord, state: 
             var v = schema_attribute_read(plan, record, state, e, a3.rank3_at)
             var bits = Int(_element_any(v, 0, 0)) if (v.held or v.rows * v.cols > 0) else -1
             k = 1 << bits if bits >= 0 and bits < 31 else 0
-            if k <= 0 or read.cols % k != 0:
-                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a3.name + " has " + String(read.cols)
-                    + " columns, not a multiple of 2**" + String(bits))
-            answer[1] = read.rows
+            if k <= 0 or read.rows % k != 0:
+                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a3.name + " has " + String(read.rows)
+                    + " rows, not a multiple of 2**" + String(bits))
+            # IVFPQIndex codebooks_ stored (pq_dim * 2**pq_bits) x pq_len: presented (pq_dim, 2**pq_bits, pq_len)
+            answer[1] = read.rows // k
             answer[2] = k
-            answer[3] = read.cols // k
+            answer[3] = read.cols
     elif rank == 3:
         var f = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
         if f <= 0 or read.cols % f != 0:

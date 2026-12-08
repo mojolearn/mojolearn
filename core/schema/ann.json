@@ -42,7 +42,7 @@
         {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
         {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `codes_` (n_lists + 1 values)."},
         {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "positions": true, "doc": "Original row ids, grouped by list."},
-        {"name": "codebooks_", "block": "FAMILY+3", "shape": "[p,c]", "dtype": "F32", "doc": "The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len)."},
+        {"name": "codebooks_", "block": "FAMILY+3", "shape": "[p,b,c]", "rank3": {"middle_pow2_of": "pq_bits_"}, "dtype": "F32", "doc": "The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len)."},
         {"name": "codes_", "block": "FAMILY+4", "shape": "[n,p]", "dtype": "I32", "doc": "Each row's sub-vector codes (copied from the device at the first read after a GPU fit)."},
         {"name": "n_candidates_", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "doc": "Set by `search`: how many indexed rows each query scanned."},
         {"name": "n_rows_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of indexed rows."},
