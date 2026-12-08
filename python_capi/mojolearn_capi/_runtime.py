@@ -2036,11 +2036,12 @@ def _arg_form(v, form, text=None):
     if form == "record":
         if v is None or isinstance(v, dict):
             return v
-        if hasattr(v, "_asdict"):
-            return dict(v._asdict())
-        if hasattr(v, "__dict__"):
-            return {k: x for k, x in vars(v).items() if not k.startswith("_")}
-        return v
+        items = (v._asdict().items() if hasattr(v, "_asdict") else
+                 vars(v).items() if hasattr(v, "__dict__") else None)
+        if items is None:
+            return v
+        # (the object's arrays only: a count or a name it also carries is no array of the list)
+        return {k: x for k, x in items if not k.startswith("_") and hasattr(x, "shape")}
     raise ValueError("mojolearn_capi: no argument form %r" % (form,))
 
 
@@ -5182,6 +5183,10 @@ def _function_call(f, arrays, values, outs=()):
         elif form == "named":
             # an ARRAY LIST of named items: {name: array}, each keyed "<list>.<name>" (ABI 11, audit-p3-f6a N6')
             if not isinstance(a, dict):
+                # (lane wiring-core, parity-main G14 W4: a record or result object, read_smiles' graph given to mpnn,
+                # is its public attributes by name, as origin/main's vars(obj); layout only)
+                a = _arg_form(a, "record")
+            if not isinstance(a, dict):
                 raise TypeError("%s is a dict of named arrays ({name: array})" % key)
             items = tuple(("%s.%s" % (key, name), item) for name, item in a.items())
         else:
@@ -5420,7 +5425,12 @@ def _function_call(f, arrays, values, outs=()):
         # *arrays (scikit-learn's train_test_split / resample form): the per-item outputs item by item (train_0,
         # test_0, train_1, test_1, ...); one per-item output of one array: that array itself (resample)
         per = [outputs[k] for k in range(no) if f.out_names[k] in f.list_outputs and outputs[k] is not None]
-        flat = [o[i] for i in range(min((len(o) for o in per), default=0)) for o in per]
+        # (lane wiring-core, parity-main G14 W6: an item given as a Python list / tuple comes back a list, as
+        # origin/main's resample returned it: `out.tolist()`; layout only)
+        given_items = next((a for key, a in arrays if key == f.star), None) or ()
+        as_list = [isinstance(x, (list, tuple)) and not hasattr(x, "__array_interface__") for x in given_items]
+        flat = [(o[i].tolist() if i < len(as_list) and as_list[i] and hasattr(o[i], "tolist") else o[i])
+                for i in range(min((len(o) for o in per), default=0)) for o in per]
         return flat[0] if len(per) == 1 and len(flat) == 1 else flat
     if no == 1:
         return outputs[0]
