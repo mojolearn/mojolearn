@@ -192,3 +192,29 @@ def test_fields_by_key_is_no_item_list():
     assert fp["by_key_outputs"] == ["elements"] and fp["item_list_outputs"] == ["train"]
     assert [o["fields_by_key"] for o in fp["outputs"]] == [None, "keys", None]
     assert [o["item_list"] for o in fp["outputs"]] == [False, False, True]
+
+
+# ---- lane leftovers-b: every key only the Python template reads is marked language-specific with its reason
+
+#: the manifest keys added by lanes parity-wiring, wiring-core, wiring-rows and leftovers-b
+LATE_KEYS = ("python_answer", "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column",
+             "x_any_rank", "y_structured", "python_split_by", "x_lead_rows", "callable_by_name", "type_as_name",
+             "tree_value", "named_value", "bools_mask", "item_text", "python_var_kwargs", "container", "item_types",
+             "keys_from", "csr_shape", "item_keys", "split_fields", "item_shapes_from", "python_kwargs_to",
+             "returns_param", "python_result", "python_zip", "undefined_returns", "python_kwargs_ignored",
+             "python_dict_data", "python_bunch", "python_class", "split_by", "split_minus", "split_ends",
+             "state_family", "python_in", "python_fields", "none_when_result", "result_word", "given_param",
+             "python_nested", "flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result")
+LANGUAGES = ("julia", "r", "go", "rust", "cpp", "matlab", "lean", "mojo")
+
+
+def test_python_only_keys_are_marked():
+    folder = ROOT / "tools" / "ops" / "adapter_templates"
+    texts = {lang: (folder / ("%s_template.py" % lang)).read_text(encoding="utf-8") for lang in LANGUAGES}
+    python = (folder / "python_template.py").read_text(encoding="utf-8")
+    for key in LATE_KEYS:
+        missing = [lang for lang in LANGUAGES if key not in texts[lang]]
+        if missing and key in python:
+            assert plan.python_only_reason(key), "%s is read by Python, not by %s, and not marked" % (key, missing)
+    for key, reason in plan.PYTHON_ONLY_KEYS.items():
+        assert reason and key in python, key
