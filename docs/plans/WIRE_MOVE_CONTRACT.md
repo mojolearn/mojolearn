@@ -176,6 +176,21 @@ wire5-core in this pass.
 - verify --recipe: the function `verify_recipe` (route row core/function_rows_recipe.mojo); no C entry of its own.
 - A value None inside NUMBERS / a DICT number: the NONE NaN (MOJOLEARN_NONE_NAN_BITS), never a plain NaN.
 
+## A6. Checked against origin/lane/wire5-gen 5799a1eaeb (wire5-core, end of pass)
+
+Agree: every compiled field name of A4 the generator writes (json_text, dict_lift, flag_* / alias_* / block_*,
+settings_param, construct_fit, drops_values, shape_form, out_roles, has_none_sentinel / none_sentinel, tree_params).
+OWED by wire5-gen:
+- `tree_params_of(e["params"])` (gen_member_schema.py ~4605) must also read every METHOD's params (Session
+  .param_group_optimizer and Sequential.compile take a "python_dict_lift" method param): else the core skips their
+  call form and no ParamGroup is lifted.
+- schema / conformance JSON, no Mojo change needed: fast-refusals WIRING (2) (parallel_classical.bootstrap's
+  numeric_mode='fast' case identical-library only); core-admission W-ADM5 (check.json `result_class`, TEXT lent at
+  address 3 / int 6, int 10 = 1 when given: core/check_entry.mojo CHECK_FORM_RESULT_OBJECT reads them).
+- mojo_api Member.fit / partial_fit / free: core-params W5 / W6 (`member_host_apply_pending`, `member_host_pending_drop`)
+  where the Mojo API does not go through core/member_state_ops.mojo.
+- leftovers3 W-LO13 "delivered_forms": the adapter's NEW + delivering call is now ONE mojolearn_estimator_new_with_block.
+
 ## B. wire5-gen's half
 
 (wire5-gen writes this part: each schema key -> manifest entry / generated field, and what each adapter now calls.)
