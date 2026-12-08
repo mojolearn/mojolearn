@@ -123,6 +123,8 @@ LAYOUT_COLUMN_MAJOR = 256
 LAYOUT_SPARSE = 1024
 SPARSE_CSR, SPARSE_CSC, SPARSE_COO = 1, 2, 3
 SPARSE_CANONICAL = 2
+#: ABI 15 (lane old-python-core r2 F11): the descriptor carries its arrays' counts (three words after the twelve)
+SPARSE_COUNTED = 8
 CLASSES_LABELS = -1
 OP_FIT = 3
 OP_SCORE = 7
@@ -1139,7 +1141,10 @@ def _vector_in(v, arg, accept, integer_to=False):
 class _Sparse(ctypes.Structure):
     _fields_ = [("layout", c_int64), ("rows", c_int64), ("cols", c_int64), ("nnz", c_int64), ("data", c_void_p),
                 ("data_dtype", c_int64), ("indices", c_void_p), ("index_dtype", c_int64), ("pointers", c_void_p),
-                ("pointer_dtype", c_int64), ("flags", c_int64), ("reserved", c_int64)]
+                ("pointer_dtype", c_int64), ("flags", c_int64), ("reserved", c_int64),
+                # MOJOLEARN_SPARSE_COUNTED (lane old-python-core r2 F11): the lent arrays' element counts, which the core
+                # checks against the shape and nnz before it reads them (core/sparse_counts.mojo, the old door's words)
+                ("pointer_count", c_int64), ("index_count", c_int64), ("data_count", c_int64)]
 
 
 _SPARSE_LAYOUTS = {"csr": SPARSE_CSR, "csc": SPARSE_CSC, "coo": SPARSE_COO}
@@ -1169,8 +1174,11 @@ def _sparse_in(X, layout, arg="X"):
     if (data.dtype | minor.dtype | major.dtype) & LAYOUT_STRIDED:
         raise TypeError("%s: a sparse matrix's data are float32, float64, int32 or int64 and its indices int32 or "
                         "int64, contiguous: the core's sparse descriptor takes them as they are" % arg)
+    # SPARSE_COUNTED: each lent array's element count (a vector's rows), so the core refuses a short one in the old
+    # door's words before reading it (lane old-python-core r2 F11)
     d = _Sparse(layout, rows, cols, int(X.nnz), data.addr, data.dtype, minor.addr, minor.dtype, major.addr,
-                major.dtype, SPARSE_CANONICAL if getattr(X, "has_canonical_format", False) else 0, 0)
+                major.dtype, (SPARSE_CANONICAL if getattr(X, "has_canonical_format", False) else 0) | SPARSE_COUNTED,
+                0, major.rows, minor.rows, data.rows)
     return _In(ctypes.addressof(d), rows, cols, LAYOUT_SPARSE, (d, data.keep, minor.keep, major.keep, X),
                data.copied or minor.copied or major.copied, 2)
 

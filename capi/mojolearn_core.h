@@ -263,7 +263,8 @@ extern "C" {
  * answers MOJOLEARN_NOTICED when the fit left a warning; a y without MOJOLEARN_LAYOUT_Y_MATRIX is a vector as before
  * (no warning). A state made by mojolearn_model_load / _load_as keeps the load's warnings (a .npy header's invalid
  * escape sequence: MOJOLEARN_NOTICE_CATEGORY_DEPRECATION 5, DeprecationWarning) for mojolearn_estimator_notice until
- * its first call or fit; an adapter reads them once after the load. */
+ * its first call or fit; an adapter reads them once after the load. MOJOLEARN_SPARSE_COUNTED 8 (a sparse descriptor
+ * may carry its arrays' counts in three words after the twelve; the core refuses a short array in words). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -549,6 +550,15 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_SPARSE_COO 3
 #define MOJOLEARN_SPARSE_ONE_BASED 1
 #define MOJOLEARN_SPARSE_CANONICAL 2
+/* ABI 15 (lane old-python-core r2, same bump): or-ed into a mojolearn_sparse's flags by a caller that knows the lengths
+ * of the arrays it lends (an adapter whose arrays carry their length). The descriptor is then FIFTEEN int64 words: the
+ * twelve above, then the element counts of `pointers`, `indices` and `data` (0 for a NULL array). The core refuses a
+ * part shorter than the shape and nnz say before reading it: CSR / CSC "ValueError: sparse pointer count differs from
+ * its shape" (pointers must hold major + 1 words) and "ValueError: <Estimator>: the CSR indices and data must hold
+ * indptr[-1] entries"; COO "ValueError: <Estimator>: the COO row, col and data must hold nnz entries"
+ * (core/sparse_counts.mojo). Without the flag the descriptor is twelve words and the lengths are the caller's
+ * contract, as before. */
+#define MOJOLEARN_SPARSE_COUNTED 8
 #define MOJOLEARN_SPARSE_WORDS 12
 /* ABI 14 (lane core-admission, core/admission_array.mojo): A STRIDED ARRAY. Any array an adapter holds (any rank
  * 0 .. 8, any byte strides, either byte order, any element type below) is ONE borrowed descriptor passed where the

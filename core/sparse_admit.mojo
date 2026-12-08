@@ -42,6 +42,7 @@ from core.csr_structure_check import csr_structure_code, csr_structure_words, CS
 from core.decomp_csr_impl import csr_rows_ascending
 from core.sparse_coo_csr_impl import sparse_csc_to_csr, sparse_coo_to_csr_of, sparse_coo_to_csr_summed, sparse_expand_major
 from core.tsvd_csr_api import TSVD_CSR_WORDS
+from core.sparse_counts import SPARSE_COUNTED, sparse_counts_check
 
 #: The dtype-word bit of a sparse view (the C library's MOJOLEARN_LAYOUT_SPARSE; core/member_csr_input.mojo
 #: MEMBER_LAYOUT_SPARSE).
@@ -188,11 +189,11 @@ def _desc_read(address: Int, rows: Int, cols: Int, est: String, structure: Bool)
         raise Error("ValueError: mojolearn core C API: a sparse X's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 or _COO 3 ("
             + String(d.layout) + " given)")
     var densify = (d.flags & SPARSE_DENSIFY) != 0
-    if (d.flags & ~(SPARSE_ONE_BASED | SPARSE_CANONICAL | SPARSE_DENSIFY)) != 0 or (Int(w[11]) != 0 and not densify) or (
-            Int(w[11]) < 0):
+    if (d.flags & ~(SPARSE_ONE_BASED | SPARSE_CANONICAL | SPARSE_DENSIFY | SPARSE_COUNTED)) != 0 or (
+            Int(w[11]) != 0 and not densify) or (Int(w[11]) < 0):
         raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1, "
-            + "MOJOLEARN_SPARSE_CANONICAL 2 and MOJOLEARN_SPARSE_DENSIFY 4, and its last word is 0 (with "
-            + "MOJOLEARN_SPARSE_DENSIFY: the densify limit, 0 the default)")
+            + "MOJOLEARN_SPARSE_CANONICAL 2, MOJOLEARN_SPARSE_DENSIFY 4 and MOJOLEARN_SPARSE_COUNTED 8, and its "
+            + "twelfth word is 0 (with MOJOLEARN_SPARSE_DENSIFY: the densify limit, 0 the default)")
     if densify and Int(w[11]) > 0:
         d.densify_limit = Int(w[11])
     if d.rows != rows or d.cols != cols:
@@ -215,6 +216,9 @@ def _desc_read(address: Int, rows: Int, cols: Int, est: String, structure: Bool)
             + String(d.data_dtype) + " given)")
     if structure and ((d.pointers == 0 and d.pointer_count() > 0) or (d.nnz > 0 and d.indices == 0)):
         raise Error("TypeError: mojolearn core C API: a sparse X names its pointers and indices arrays (NULL given)")
+    # MOJOLEARN_SPARSE_COUNTED (lane old-python-core r2 F11): the lent arrays' counts against the shape and nnz, before
+    # any word of them is read (core/sparse_counts.mojo); one AND without the flag
+    sparse_counts_check(address, est)
     return d^
 
 
