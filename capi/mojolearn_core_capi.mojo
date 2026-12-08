@@ -1140,7 +1140,11 @@ def _take_feature_names(mut named: _Named, mut mode: Int) -> List[String]:
             if len(v.texts) == 0 and v.text.byte_length() > 0:
                 var one: List[String] = [v.text.copy()]  # a one-name TEXT value
                 return one^
-            return v.texts.copy()
+            # lane care-spine: the popped value's names taken by swap (AGENTS.md part 6: never `field^`), not copied
+            # (every named call of an R / Python caller with column names copied every name)
+            var names = List[String]()
+            swap(names, v.texts)
+            return names^
     return List[String]()
 
 

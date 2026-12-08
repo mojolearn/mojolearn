@@ -641,16 +641,16 @@ def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, m
     trees_public_gbdt_fit_door.mojo `_adapter_eval`): labels of another kind (`_label_kind`) or a label outside the
     training classes refuse with "eval_set contains labels outside the training vocabulary". Once per fit given
     eval_set: one binary search per eval label (member_labels_codes), one cast pass over the codes."""
-    var vocabulary = String("eval_set contains labels outside the training vocabulary")
+    # (lane care-spine: the refusal's text is a literal at its raises; it was a String built before any check)
     var y = call.eval_y
     if labels.is_text() != ((y.dtype & 255) == MEMBER_LABELS_TEXT):
-        raise Error(vocabulary)
+        raise Error("eval_set contains labels outside the training vocabulary")
     var codes = List[Int32]()
     member_labels_codes(labels, y, est, codes)
     held = List[Float32](unsafe_uninit_length=len(codes))  # every word is written below
     for i in range(len(codes)):  # native input marshaling: the eval labels' codes, once per fit given eval_set
         if codes[i] < 0:
-            raise Error(vocabulary)
+            raise Error("eval_set contains labels outside the training vocabulary")
         held[i] = Float32(codes[i])
     call.eval_y = MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_F32)
 
