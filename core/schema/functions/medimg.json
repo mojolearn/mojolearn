@@ -326,7 +326,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "out", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "doc": "0 / 1 mask, uint8 (Python's '<u1'), the input's shape."}],
-      "conformance": {"refusal": {"param": "border_value", "kind": "None", "value": null, "text": "TypeError: mojolearn.medimg.binary_closing: border_value must be True or False, got NoneType"}}
+      "conformance": {"refusal": {"param": "border_value", "kind": "None", "value": null, "text": "TypeError: mojolearn.medimg.binary_closing: border_value must be True or False, got NoneType"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a 5 x 5 mask with a one-voxel hole closed by the face cross (one iteration)", "arrays": [{"key": "input", "dtype": "F32", "rows": 5, "cols": 5, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0]}]}}
     },
     {
       "name": "register_rigid", "python": "bindings/mojolearn/medimg.py",
@@ -354,7 +354,7 @@
         {"name": "offset", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(ndim,) translation, float32."},
         {"name": "metric_values", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final metric of each level, float32."}
       ],
-      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "mattes", "text": "ValueError: mojolearn.medimg.register_rigid: metric must be 'mean_squares' or 'correlation', got 'mattes'"}}
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "mattes", "text": "ValueError: mojolearn.medimg.register_rigid: metric must be 'mean_squares' or 'correlation', got 'mattes'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, an 8 x 8 blob and its copy one pixel right, one level (shrink 1, no smoothing), five steps of 0.1", "values": [{"key": "learning_rate", "kind": "float", "number": 0.1}, {"key": "number_of_iterations", "kind": "int", "integer": 5}, {"key": "shrink_factors", "kind": "numbers", "tuple": [1]}, {"key": "smoothing_sigmas", "kind": "numbers", "tuple": [0.0]}], "arrays": [{"key": "fixed", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"key": "moving", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}]}}
     },
     {
       "name": "register_affine", "python": "bindings/mojolearn/medimg.py",
@@ -382,7 +382,7 @@
         {"name": "offset", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(ndim,) translation, float32."},
         {"name": "metric_values", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final metric of each level, float32."}
       ],
-      "conformance": {"refusal": {"param": "learning_rate", "kind": "str", "value": "fast", "text": "TypeError: mojolearn.medimg.register_affine: learning_rate must be a real number, got str"}}
+      "conformance": {"refusal": {"param": "learning_rate", "kind": "str", "value": "fast", "text": "TypeError: mojolearn.medimg.register_affine: learning_rate must be a real number, got str"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, register_rigid's lane images (an 8 x 8 blob and its copy one pixel right), one level, five steps of 0.1", "values": [{"key": "learning_rate", "kind": "float", "number": 0.1}, {"key": "number_of_iterations", "kind": "int", "integer": 5}, {"key": "shrink_factors", "kind": "numbers", "tuple": [1]}, {"key": "smoothing_sigmas", "kind": "numbers", "tuple": [0.0]}], "arrays": [{"key": "fixed", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"key": "moving", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}]}}
     },
     {
       "name": "demons_registration", "python": "bindings/mojolearn/medimg.py",
@@ -404,7 +404,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(ndim, *fixed.shape) displacement field, float32."}],
-      "conformance": {"refusal": {"param": "number_of_iterations", "kind": "float", "value": 10.0, "text": "TypeError: mojolearn.medimg.demons_registration: number_of_iterations must be an int, got float"}}
+      "conformance": {"refusal": {"param": "number_of_iterations", "kind": "float", "value": 10.0, "text": "TypeError: mojolearn.medimg.demons_registration: number_of_iterations must be an int, got float"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a 1-D bump and its copy one sample right, three demons iterations, sigma 1", "values": [{"key": "number_of_iterations", "kind": "int", "integer": 3}], "arrays": [{"key": "fixed", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 1, 3, 2, 0, 0, 0]}, {"key": "moving", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 0, 1, 3, 2, 0, 0]}]}}
     },
     {
       "name": "affine_transform", "python": "bindings/mojolearn/medimg.py",
