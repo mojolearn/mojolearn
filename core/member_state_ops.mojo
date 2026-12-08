@@ -73,6 +73,11 @@ from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
 from tokenizer.corpus_entry import tok_state_mint
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_host_params import member_host_nested_clones
+# lane core-params W5 / W6 / W7 (applied by lane wire5-core): the waiting replacement, the lifted param groups
+from core.member_host_params import (
+    member_host_apply_pending, member_host_pending_drop, member_host_lift_groups, member_host_free_minted,
+)
+from core.member_param_tree import tree_nested_of
 from core.member_state_table import member_state_keep_owned
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
@@ -110,6 +115,10 @@ def member_state_free(family: Int, state: Int) raises:
     # nobody holds pays one compare (read without the lock: a hold racing this free is the caller's misuse)
     if entry[].holders > 0 and member_state_defer_free(state):
         return
+    # lane core-params W6 (applied by lane wire5-core, row 16): a replacement waiting for the next fit goes with the
+    # state; one compare when none waits
+    if entry[].record.pending != 0:
+        member_host_pending_drop(entry[].record)
     var made = entry[].state
     var call = MemberCall(entry[].plan.route, made)
     _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
@@ -129,16 +138,9 @@ def member_state_nested_of(handle: Int64) -> SchemaNested:
     read: fitted or not). 'drop' / 'passthrough', 0, a freed or made-up handle and a state of another loaded library
     answer `SchemaNested()` (family -1), which the reader refuses in its words ("names state <h>, which is not a live
     estimator state of this library"). Was capi/mojolearn_core_capi.mojo `_nested_of`, unchanged (lane VERIFY-COVER:
-    the core verify resolves its lanes' nested handles through it)."""
-    if handle <= 0:
-        return SchemaNested()
-    try:
-        var entry = member_state_find(Int(handle))
-        if entry[].library != MEMBER_STATE_LIBRARY:
-            return SchemaNested()  # a state of another library loaded in this process (another column or mode)
-        return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
-    except:
-        return SchemaNested()
+    the core verify resolves its lanes' nested handles through it). Lane wire5-core (core-params W11): ONE body,
+    core/member_param_tree.mojo `tree_nested_of` (which cannot import this module: cycle through member_host_params)."""
+    return tree_nested_of(handle)
 
 
 def member_state_publish_late(family: Int) raises:
@@ -185,6 +187,33 @@ def _own_nested(e: SchemaEstimator, handle: Int) raises:
         raise error^
 
 
+def _named_lifted(e: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
+                  mut minted: List[Int]) raises -> MemberNamed:
+    """The construction by name (`member_host_named_state`) after the param groups of a "dict_lift" param are lifted
+    into states (core/member_host_params.mojo `member_host_lift_groups`; their handles appended to `minted`, freed here
+    on a refusal). An estimator without such a param (`tree_params` False) is made from the values as given. Once per
+    construction."""
+    if not e.tree_params:
+        return member_host_named_state(index, keys, values)
+    var lifted = values.copy()
+    member_host_lift_groups(e.params, keys, lifted, minted)
+    try:
+        return member_host_named_state(index, keys, lifted)
+    except error:
+        member_host_free_minted(minted)
+        minted.clear()
+        raise error^
+
+
+def _mint_lifted(var made: MemberNamed, minted: List[Int]) raises -> Int:
+    """`member_state_mint_made`, the lifted param groups freed when the mint is refused. Once per construction."""
+    try:
+        return member_state_mint_made(made^)
+    except error:
+        member_host_free_minted(minted)
+        raise error^
+
+
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
     """THE construction by name of schema estimator `index` into the state table, after the caller's argument decoding
     and the c_pending / unrouted refusal: its handle. Was the body of capi/mojolearn_core_capi.mojo `_new_named` after
@@ -201,8 +230,23 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
     if (e.family == MEMBER_FAMILY_PARALLEL or e.family == MEMBER_FAMILY_NN_SCVI or e.family == MEMBER_FAMILY_CONFORMAL
             or e.family == MEMBER_FAMILY_EXPLAIN):
         member_state_publish_late(e.family)  # lane wire-core2 / integ2: four compares for every other construction
-    var made = member_host_named_state(index, keys, values)
-    var handle = member_state_mint_made(made^)
+    # lane core-params W7 (applied by lane wire5-core, row 12): torch's param groups given as a TREE become states of
+    # the param's "dict_lift" class, held and owned by the new state (freed with it). CARE: an estimator without a
+    # structured param (`tree_params` False, the generator's flag) pays one Bool test
+    var minted = List[Int]()
+    var made = _named_lifted(e, index, keys, values, minted)
+    var handle = _mint_lifted(made^, minted)
+    if len(minted) > 0:
+        try:
+            for k in range(len(minted)):  # small-loop(the param groups of one construction)
+                member_state_keep_owned(handle, minted[k])
+        except error:
+            member_host_free_minted(minted)
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
     if e.constructs >= 0 and e.family == MEMBER_FAMILY_NN_SCVI:
         # leftovers (FOLLOWUPS nn-scvi D2, audit-nn 12c): SCVI.load's state takes the saved settings as its record's
         # named values, so a loaded state digests equal to the state that was saved (the core digest rule: the fitted
@@ -547,6 +591,13 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # A state made BY NAME checks its fit stages here, where the Python fit raises them, and its fit keywords
     # (ABI 6): its record (the entry's, read in place; lane CAPI-STATE: was a locked scan of the named store and
     # a copy of its values per fit) says whether it was made by name and holds the named values.
+    # lane core-params W5 (applied by lane wire5-core, row 16): a set_params whose fit could not be carried left a
+    # replacement WAITING; it takes the state's place now (a partial_fit is refused in the carry's words). The call's
+    # route and state word follow the entry. One compare for every other fit
+    if entry[].record.pending != 0:
+        member_host_apply_pending(entry[].plan, entry[].state, entry[].record, operation == MEMBER_OP_PARTIAL_FIT)
+        call.state = entry[].state
+        call.route = entry[].plan.route
     ref plan = entry[].plan
     # lane core-labels-out (NOT_IN_CORE rows 4, 7): y's RANK (MEMBER_Y_MATRIX taken off its dtype word before anything
     # reads it) and y's ROLE (MOJOLEARN_CLASSES_GIVEN routed by the fit method's schema inputs: labels, targets, as

@@ -81,6 +81,8 @@ from core.function_call import (
     function_size_call, function_aux_counts, function_output_shape_of, function_dims_to_words,
     # the call's lists and TEXT labels for the sizes too (lane AUDIT-W2-CAPI; W2-CORE's names)
     function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS,
+    # interface version 14 (lane wire5-core): a strided descriptor's shape for the sizing question
+    function_has_strided, function_strided_shapes,
 )
 from core.member_abi import MEMBER_I32
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -158,6 +160,11 @@ from core.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_M
 from core.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route, FN_P1A_ROUTE_TABLES
 from core.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route, FN_P1B_ROUTE_TABLES
 from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
+# the move lanes (lane wire5-core): lane recipe-core's verify_recipe (`verify --recipe` in core)
+from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, FN_RECIPE_ROUTE_TABLES
+# lane core-formats (W1): the medical-image formats table (core/function_rows_medimage.mojo, on lane/core-formats: this
+# line compiles once that lane is merged into the same integration branch)
+from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
 
 #: The tables this file routes itself (the refusal's words name them with every rows file's).
 comptime FUNCTION_ROUTE_OWN_TABLES = "mojolearn.metrics.regression.v1, mojolearn.metrics.classification.v1, mojolearn.metrics.clustering.v1, mojolearn.metrics.curves.v1, mojolearn.metrics.ranking.v1"
@@ -287,6 +294,11 @@ def _rows_route(table: String) raises -> FunctionRoute:
         return fn_p1b_route(table)
     if fn_p1c_route_serves(table):
         return fn_p1c_route(table)
+    # the move lanes (lane wire5-core, 2026-12-07): lane recipe-core's verify_recipe
+    if fn_recipe_route_serves(table):
+        return fn_recipe_route(table)
+    if fn_medimage_route_serves(table):
+        return fn_medimage_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -298,7 +310,7 @@ def _rows_route(table: String) raises -> FunctionRoute:
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
         + ", " + FN_MISC_B_ROUTE_TABLES
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "
-        + FN_P1C_ROUTE_TABLES)
+        + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES)
 
 
 def _column_refusal(layout: FunctionLayout) -> String:
@@ -312,7 +324,11 @@ def _column_refusal(layout: FunctionLayout) -> String:
         return ("NotImplementedError: mojolearn core: " + layout.path + " has no kernel on this library's column ("
             + member_route_column_name() + "); it runs on " + serving)
     if MEMBER_ROUTE_MODE == 0 and layout.modes != 0 and (layout.modes & 1) == 0:
-        return String(MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT)
+        # lane fast-refusals (WIRING (1), applied by lane wire5-core): a FUNCTION whose schema modes lack "fast", asked
+        # of a fast library: no fast kernel exists (MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT speaks of a model worded
+        # 'identical', which a function has not)
+        return ("NotImplementedError: mojolearn core: " + layout.path + " has no fast kernel; it runs in the identical "
+            + "library (libmojolearn_core_<target>_identical)")
     return String("")
 
 
@@ -443,6 +459,9 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
     rows, no data: nothing is coded for a size; else the key was refused as an unexpected keyword), and the ARRAY
     LISTs' items bind their symbols (`function_admit_lists` / `function_bind_lists`)."""
     var plan = function_plan_at(id)
+    if function_has_strided(arrays):
+        # interface version 14 (lane core-admission W-ADM3): a strided descriptor answers its shape (nothing read)
+        return function_sizes(id, keys, values, array_keys, function_strided_shapes(arrays))
     if function_text_labels(plan[], keys, values):  # one Bool test for a function without a labels array
         var rest_keys = List[String]()
         var rest_values = List[SchemaValue]()

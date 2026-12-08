@@ -519,6 +519,26 @@ def _text_codes(e: SchemaEstimator, a: SchemaAttribute, view: MemberMatrix, firs
     return _text_read(shown^)
 
 
+#: lane core-admission W-ADM8 (applied by lane wire5-core): the reserved attribute of the kept feature names
+comptime SCHEMA_FEATURE_NAMES_ATTRIBUTE = "feature_names_in_"
+
+
+def schema_feature_names_read(record: MemberSchemaRecord) raises -> SchemaAttributeRead:
+    """"feature_names_in_" of a state whose schema has no such attribute (lane core-admission W-ADM8, NOT_IN_CORE row 32):
+    the names its last fit was given (core/admission_feature_names.mojo `feature_names_kept`, kept on the record) as a
+    TEXT list (`_text_read`'s form); none kept: Python's AttributeError words. Once per read."""
+    if len(record.feature_names) == 0:
+        raise Error("AttributeError: '" + record.name + "' object has no attribute '" + SCHEMA_FEATURE_NAMES_ATTRIBUTE
+            + "'")
+    var shown = List[UInt8]()
+    for k in range(len(record.feature_names)):  # small-loop(the kept names, once per read)
+        var bytes = record.feature_names[k].as_bytes()
+        for b in range(len(bytes)):  # small-loop(the bytes of one name)
+            shown.append(bytes[b])
+        shown.append(UInt8(0))
+    return _text_read(shown^)
+
+
 def _text_read(var shown: List[UInt8]) -> SchemaAttributeRead:
     """A TEXT attribute (or item) the read owns: its NUL-ended UTF-8 values `shown`, as rows 1 x cols = their byte
     count (every NUL counted) of MEMBER_U8 with `text` set (the C library answers MOJOLEARN_DTYPE_TEXT). The one form

@@ -49,8 +49,10 @@ from core.member_schema_run import (
 #: Or-ed into y's dtype word of a fit (and into the `y_dtype` of a sizing ask, core/member_present_entry.mojo): y is a
 #: MATRIX (rank 2) even with one column (capi MOJOLEARN_LAYOUT_Y_MATRIX; beside MOJOLEARN_LAYOUT_COLUMN_MAJOR 256,
 #: MOJOLEARN_ARRAY_INOUT 512 and MOJOLEARN_LAYOUT_SPARSE 1024). Taken off by `member_present_take_y_matrix` before
-#: anything reads the word.
-comptime MEMBER_Y_MATRIX = 2048
+#: anything reads the word. Lane wire5-core (interface version 14): 4096, not the lane's 2048, which is
+#: MOJOLEARN_LAYOUT_STRIDED (core/admission_array.mojo ADMIT_LAYOUT_STRIDED) in the same y_dtype word; a strided y
+#: carries its rank in its descriptor, so the bit applies to a dense y only.
+comptime MEMBER_Y_MATRIX = 4096
 
 #: `member_present_attribute`'s kind (capi MOJOLEARN_PRESENT_*): how the adapter hands the attribute to its language
 comptime PRESENT_ARRAY = 0       # rank 1 .. 3 array of `dtype` with the extents given (mojolearn_estimator_attribute)

@@ -113,6 +113,16 @@ from core.member_schema_types import (
 from core.result_store import (
     ResultArray, result_mint, result_item_bytes, RESULT_LAYOUT_COLUMN_MAJOR, result_at, result_notices_append,
 )
+# interface version 14 (lane wire5-core): the strided descriptor (lane core-admission W-ADM3) and the JSON text of a
+# "json_text" param's structured value (lane core-params W8). No cycle: neither module (nor what they import) imports
+# this one (the importers of core/function_call.mojo are the route rows, function_route, the function table, core_verify
+# and the C / Mojo API roots)
+from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_GIVEN
+from core.member_param_tree import member_param_json_texts
+
+#: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
+#: changes the layout and the element types only a descriptor carries; the function's own dtype rules then apply
+comptime _STRIDED_ACCEPT = ADMIT_ACCEPT_GIVEN | (1 << 6) | (1 << 7)
 
 comptime FUNCTION_LAYOUT_DESCRIPTOR = 0
 comptime FUNCTION_LAYOUT_WORDS = 1
@@ -147,6 +157,8 @@ comptime FUNCTION_DTYPE_C128 = 4096
 comptime FUNCTION_DTYPE_F16 = 8192
 #: TEXT labels' dtype word (core/member_labels.mojo MEMBER_LABELS_TEXT, capi MOJOLEARN_DTYPE_TEXT): decision (c)
 comptime _FUNCTION_DTYPE_TEXT = 5
+#: interface version 14: core/admission_array.mojo ADMIT_DTYPE_BOOL (a one-byte boolean element, capi MOJOLEARN_DTYPE_BOOL)
+comptime _FUNCTION_DTYPE_BOOL = 16
 #: The sparse layout bit of a dtype word (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE: the view's data is ONE
 #: mojolearn_sparse descriptor), restated so this file imports no member admission
 comptime _FUNCTION_LAYOUT_SPARSE = 1024
@@ -713,6 +725,14 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     # word's float64 bits in its words.
     if layout.layout == FUNCTION_LAYOUT_DESCRIPTOR and params.int_words < layout.ints:
         params.int_words = layout.ints
+    # interface version 14 (lane core-params W8, applied by lane wire5-core): a function param marked "json_text" takes
+    # a structured value whose JSON text the core writes (`function_call_body`). Decided here once per plan from the
+    # params (no generator line needed): a function with none pays one Bool test per call
+    var json_params = False
+    for j in range(len(params.params)):  # small-loop(the function's parameters, once per plan)
+        if params.params[j].json_text:
+            json_params = True
+    params.tree_params = json_params
     var what = "RuntimeError: mojolearn core: the call layout of " + layout.path + " "
     if params.words != words:
         raise Error(what + "packs " + String(params.words) + " param words, its request has " + String(words))
@@ -1458,6 +1478,11 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
             raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base))
                 .replace("{dtype_name}", _dtype_name(base)))
         return (v.data, base)
+    if base == _FUNCTION_DTYPE_BOOL and spec.list and spec.any_rank and (spec.dtypes & FUNCTION_DTYPE_U8) != 0:
+        # interface version 14 (lane core-admission W-ADM3 / W-ADM4): a BOOL item (one byte each, MOJOLEARN_DTYPE_BOOL)
+        # of an any-rank array list that takes bytes (the digest's items: core/runtime_digest_value.mojo reads the word
+        # as Python's "|b1") is lent as given with its dtype word; one compare for every other array
+        return (v.data, base)
     var item = result_item_bytes(base)
     var mask = _mask_of(base)
     if item == 0 or mask == 0:
@@ -1757,7 +1782,109 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     values: capi `_c_named`'s), `arrays` its arrays by `array_keys`, `dsts` one per visible output (an ARRAY
     output's, else not given), `values_out` `n_values` doubles for the visible scalars. Answers the RESULT handle
     (0: nothing kept). A refusal raises the Python function's words. TEXT labels given as a value under a labels
-    array's key are coded first (`function_text_labels_split`); every other call goes straight to `_call_body`."""
+    array's key are coded first (`function_text_labels_split`); every other call goes straight to `_call_body`.
+    Interface version 14 (lane core-admission W-ADM3, applied by lane wire5-core): an array whose dtype word carries
+    the STRIDED bit is a `mojolearn_strided` descriptor, admitted first (`_strided_views`: layout and the element
+    types only a descriptor carries; the function's own dtype rules then apply as to any array). One bit test per array
+    for every other call."""
+    if plan.params.tree_params:
+        # lane core-params W8 (row 11): a value given to a "json_text" param made its JSON text by the core's one writer
+        # (core/member_param_tree.mojo `member_param_json_texts`, the estimators' too); the copy only for such a function
+        var json_keys = keys.copy()
+        var json_values = values.copy()
+        member_param_json_texts(plan.params, json_keys, json_values)
+        return _function_call_arrays(plan, json_keys, json_values, array_keys, arrays, dsts, values_out, n_values)
+    return _function_call_arrays(plan, keys, values, array_keys, arrays, dsts, values_out, n_values)
+
+
+def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                          arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
+                          n_values: Int) raises -> Int:
+    """`function_call_body` after the JSON texts: the strided arrays admitted, then the dense body."""
+    for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
+        if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0 and arrays[i].data != 0:
+            var held = List[List[UInt64]]()
+            var shapes = List[List[Int64]]()
+            var resolved = _strided_views(plan, array_keys, arrays, held, shapes)
+            var handle = _function_call_dense(plan, keys, values, array_keys, resolved, dsts, values_out, n_values)
+            _ = len(held)  # the converted copies and the extents are read through `resolved` up to here
+            _ = len(shapes)
+            return handle
+    return _function_call_dense(plan, keys, values, array_keys, arrays, dsts, values_out, n_values)
+
+
+def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView],
+                   mut held: List[List[UInt64]], mut shapes: List[List[Int64]]) raises -> List[FunctionView]:
+    """The call's arrays with every STRIDED descriptor admitted (core/admission_array.mojo `admission_array`): its rank
+    checked against the array's rank rule (Python's words), a dense array of a standard dtype taken by pointer (a
+    Fortran-order matrix with FUNCTION_LAYOUT_COLUMN_MAJOR), any other layout or element type (bool, int16, uint16,
+    uint64, a datetime of any unit, the other byte order) converted ONCE into `held`; extents above rank 2 kept in
+    `shapes`. Once per call that gives a descriptor."""
+    var out = arrays.copy()
+    for i in range(len(arrays)):  # small-loop(the call's arrays)
+        if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) == 0 or arrays[i].data == 0:
+            continue
+        var key = array_keys[i] if i < len(array_keys) else String("")
+        var ndims = 511  # any rank 0 .. 8 (an array no spec names: its own checks refuse it)
+        for s in range(len(plan.layout.arrays)):  # small-loop(the function's array specs)
+            ref spec = plan.layout.arrays[s]
+            if spec.name != key:
+                continue
+            if spec.any_rank or spec.rank == FUNCTION_RANK_ANY:
+                ndims = 511
+            elif spec.rank == FUNCTION_RANK_1_OR_2:
+                ndims = ADMIT_RANK_1_OR_2
+            elif spec.rank == FUNCTION_RANK_2_OR_3:
+                ndims = 12
+            elif spec.rank >= 0 and spec.rank <= FUNCTION_RANK_MAX:
+                ndims = 1 << spec.rank
+            break
+        var desc = arrays[i].data
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+        var one = List[UInt64]()
+        var a = admission_array(desc, _STRIDED_ACCEPT, ndims, key, True, False, one)
+        held.append(one^)
+        var view: FunctionView
+        if a.rank <= 2:
+            view = FunctionView(a.address, a.rows if a.rank > 0 else 1, a.cols if a.rank == 2 else 0, a.dtype)
+            view.rank = a.rank
+        else:
+            var extents = List[Int64](capacity=a.rank)
+            for axis in range(a.rank):  # small-loop(one array's axes)
+                extents.append(words[6 + axis])
+            view = FunctionView.ranked(a.address, a.rank, Int(extents.unsafe_ptr()), a.dtype)
+            shapes.append(extents^)
+        out[i] = view
+    return out^
+
+
+def function_has_strided(arrays: List[FunctionView]) -> Bool:
+    """Some array of the call is a `mojolearn_strided` descriptor (interface version 14). One bit test per array."""
+    for i in range(len(arrays)):  # small-loop(the call's arrays)
+        if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0 and arrays[i].data != 0:
+            return True
+    return False
+
+
+def function_strided_shapes(arrays: List[FunctionView]) raises -> List[FunctionView]:
+    """The call's arrays with each strided descriptor read for its SHAPE only (the sizing question,
+    core/function_route.mojo `function_sizes`: no element is read or converted): rank and extents from the descriptor
+    (its extents words are the shape array of a rank > 2 view), the element type as given. Once per sizing call that
+    gives a descriptor."""
+    var out = arrays.copy()
+    for i in range(len(arrays)):  # small-loop(the call's arrays)
+        if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) == 0 or arrays[i].data == 0:
+            continue
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays[i].data)
+        var rank = Int(words[2])
+        out[i] = FunctionView.ranked(arrays[i].data, rank, arrays[i].data + 6 * 8, Int(words[1]))
+    return out^
+
+
+def _function_call_dense(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                         arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
+                         n_values: Int) raises -> Int:
+    """`function_call_body` once every array is dense (the body before interface version 14, unchanged)."""
     if function_text_labels(plan, keys, values):
         var rest_keys = List[String]()
         var rest_values = List[SchemaValue]()
