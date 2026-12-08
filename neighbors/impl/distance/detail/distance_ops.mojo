@@ -190,6 +190,7 @@ from checks.numerics import (
     identical_sqrt,
 )
 from core.pinned_reduce import pinned_block_sum
+from astro.geodesy import haversine
 
 
 # ===========================================================================
@@ -221,6 +222,10 @@ comptime DIST_LINF = 7
 comptime DIST_CANBERRA = 8
 comptime DIST_LP_UNEXPANDED = 9
 comptime DIST_CORRELATION_EXPANDED = 10
+#: fast-kernels2 (2026-12-07): cuVS `Haversine` (their value 13). Admitted
+#: by a `fast` library's schema only (core/schema/neighbors.json
+#: `fast_spellings`); an identical library refuses the name before any code.
+comptime DIST_HAVERSINE = 13
 comptime DIST_BRAY_CURTIS = 14
 comptime DIST_JENSEN_SHANNON = 15
 
@@ -289,6 +294,7 @@ def metric_is_extra(metric: Int) -> Bool:
         or metric == DIST_CORRELATION_EXPANDED
         or metric == DIST_BRAY_CURTIS
         or metric == DIST_JENSEN_SHANNON
+        or metric == DIST_HAVERSINE
     )
 
 
@@ -320,6 +326,8 @@ def metric_value_name(metric: Int) -> String:
         return String("BrayCurtis")
     if metric == DIST_JENSEN_SHANNON:
         return String("JensenShannon")
+    if metric == DIST_HAVERSINE:
+        return String("Haversine")
     return String("?")
 
 
@@ -706,6 +714,17 @@ def extra_metric_cell(
         if not (half > Float32(0.0)):
             return Float32(0.0)
         return ftz(identical_sqrt(half))
+    if metric == DIST_HAVERSINE:
+        # fast-kernels2 (2026-12-07): scikit-learn's / cuVS's haversine on
+        # (latitude, longitude) in radians, exactly two features (refused
+        # otherwise at the search's entry): 2 asin(sqrt(h)), h = sin^2(dlat/2)
+        # + cos lat1 cos lat2 sin^2(dlon/2), h clamped to 1. The body is
+        # astro/geodesy.mojo `haversine` at radius 1 (one body per operation).
+        return haversine(
+            ftz(x.unsafe_load(i * k)), ftz(x.unsafe_load(i * k + 1)),
+            ftz(y.unsafe_load(j * k)), ftz(y.unsafe_load(j * k + 1)),
+            Float32(1.0),
+        )
     return bitcast[DType.float32](UInt32(0x7FC00000))
 
 

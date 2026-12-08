@@ -168,6 +168,7 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_CANBERRA,
     DIST_CORRELATION_EXPANDED,
     DIST_COSINE_EXPANDED,
+    DIST_HAVERSINE,
     DIST_INNER_PRODUCT,
     DIST_JENSEN_SHANNON,
     DIST_L1,
@@ -596,6 +597,15 @@ def _knn_search_plan(
     # THE METRIC, RESOLVED AND VALIDATED BEFORE ANY ALLOCATION.
     var mtr = resolve_metric(metric, return_sqrt)
     validate_metric_arg(mtr, metric_arg)  # DEVIATION 552
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        # fast-kernels2 (2026-12-07): haversine reads (latitude, longitude)
+        # and nothing else (scikit-learn's rule); one compare per search.
+        if mtr == DIST_HAVERSINE and n_features != 2:
+            raise Error(
+                "mojolearn k-NN: metric='haversine' takes exactly two features"
+                " (latitude and longitude, in radians), got "
+                + String(n_features)
+            )
     if mtr == DIST_COSINE_EXPANDED and not zero_rows_checked:
         # DEVIATION 553: cosine divides by ||x||, and cuVS has no guard
         # (`cosine.cuh:86`, `knn_brute_force.cuh:221`). A zero row would
