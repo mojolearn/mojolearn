@@ -77,7 +77,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.member_state_table import member_state_find
+from core.member_state_table import member_state_find, MemberStatePtr
 from core.member_families import MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCall
@@ -363,6 +363,9 @@ struct OptimSlot(Movable, Defaultable):
     var sched_handle: Int
     var sched_member: Int
     var sched_door: Int       # the schedule's door code (read once where the schedule is taken, never per step)
+    # old-python-core r2 F13: the construction's explicit device word ("gpu" / "cpu"; "" for None), stored once by
+    # `optim_member_device_set` and compared with a schedule's own word where a schedule is taken (never per step)
+    var device_word: String
     var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
     var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (a fast GPU library only; read once at NEW)
     var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
@@ -433,6 +436,7 @@ struct OptimSlot(Movable, Defaultable):
         self.sched_handle = 0
         self.sched_member = 0
         self.sched_door = 0
+        self.device_word = String("")
         self.base = OptHyper(0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         self.amsgrad = False
         self.lr = 0.0
@@ -507,7 +511,9 @@ struct OptimStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[OptimStore, "MojolearnNnOptimMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# name V3 with version 3 (THE RULE, core/shared_slot.mojo: OptimSlot gained `device_word`, old-python-core r2 F13;
+# was V2 / 2, lane concurrency)
+comptime _STORE = SharedSlot[OptimStore, "MojolearnNnOptimMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
 
@@ -2004,6 +2010,35 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- setters, get_params
 
 
+def _schedule_device_agrees(mine: String, entry: MemberStatePtr, owner: String) raises:
+    """The old door's `schedule_device_agrees` (bindings/schedule_device_unpack.mojo:68-87, called at construction,
+    set_params and `opt.lr_schedule = ...`; never per step): an optimizer given device='<mine>' and a schedule
+    constructed with a different explicit device is refused in its words. A schedule without a word (None, or
+    one made by from_config) serves any optimizer; an optimizer with device=None takes the schedule's side. One
+    scan of the schedule's given values (a few), only when the optimizer's word is set."""
+    if mine.byte_length() == 0:
+        return
+    ref rec = entry[].record
+    for k in range(len(rec.keys)):  # small-loop(the schedule's given construction values: a few; once per set)
+        if rec.keys[k] == "device" and rec.values[k].kind == SCHEMA_VALUE_TEXT:
+            if rec.values[k].text != mine:
+                raise Error("ValueError: mojolearn." + owner + " was given device='" + mine + "' but its lr_schedule "
+                    + rec.name + " was constructed with device='" + rec.values[k].text
+                    + "'; give both the same device, or leave one of them None")
+            return
+
+
+def optim_member_device_set(state: Int, word: String, schedule_handle: Int) raises:
+    """The construction's explicit device word (old-python-core r2 F13), from core/member_state_ops.mojo
+    `member_state_new_named` once per construction of an NN_OPTIM state: kept in the slot for a later
+    `opt.lr_schedule = ...` (Q_SET_SCHEDULE), and compared now with the schedule the construction was given
+    (`schedule_handle`, 0: none). `word`: "gpu" / "cpu" ("" for None)."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if schedule_handle > 0 and word.byte_length() > 0:
+        _schedule_device_agrees(word, member_state_find(schedule_handle), optim_kind_name(slot[].kind))
+    slot[].device_word = word.copy()
+
+
 def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = _Vals(call[].values, call[].value_count)
     if query == Q_SET_LR:
@@ -2025,6 +2060,7 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if entry[].family != MEMBER_FAMILY_NN_SCHEDULE:
             raise Error("TypeError: lr_schedule must be a built-in schedule (StepLR, ExponentialLR, OneCycleLR, "
                 + "ConstantLR, WarmupLinearLR or WarmupCosineLR) or None")
+        _schedule_device_agrees(slot[].device_word, entry, optim_kind_name(slot[].kind))  # before the schedule is taken
         slot[].sched = nn2b_schedule_spec(entry[].state)
         slot[].sched_door = nn2b_schedule_door_kind(entry[].state)
         slot[].has_sched = True

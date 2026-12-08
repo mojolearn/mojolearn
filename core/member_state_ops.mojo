@@ -74,6 +74,8 @@ from core.parallel_drive import par_twin_release_handle
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 from autograd.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set
+from core.member_families import MEMBER_FAMILY_NN_OPTIM
+from training.optim_member import optim_member_device_set  # already in this file's closure (member_route_rows_nn2b)
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
@@ -315,6 +317,27 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         for k in range(len(keys)):  # small-loop(the construction's given values: a few)
             if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
                 scvi_member_device_set(member_state_at(e.family, handle)[].state, values[k].text)
+    if e.family == MEMBER_FAMILY_NN_OPTIM:
+        # old-python-core r2 F13 (the old door's `schedule_device_agrees`, bindings/schedule_device_unpack.mojo:68,
+        # called at bindings/optimizer_native_router_door.mojo:392 and bindings/sequence_optimizer_native_door.mojo:735):
+        # an optimizer's explicit device is kept in its slot and compared with its lr_schedule's own explicit device;
+        # a refusal frees the new state. Once per construction; one compare for every other family
+        var word = String("")
+        var schedule = 0
+        for k in range(len(keys)):  # small-loop(the construction's given values: a few)
+            if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
+                word = values[k].text.copy()
+            elif keys[k] == "lr_schedule" and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
+                schedule = Int(values[k].handles[0])
+        if word.byte_length() > 0:
+            try:
+                optim_member_device_set(member_state_at(e.family, handle)[].state, word, schedule)
+            except error:
+                try:
+                    member_state_free(e.family, handle)
+                except:
+                    pass
+                raise error^
     if e.constructs >= 0 and e.family == MEMBER_FAMILY_NLME:
         # leftovers3 (lack-b3 doubt): from_nmtran's state answers get_params / set_params / clone as Python's
         # NonlinearMixedEffects instance: the record is that class's, its named values the merged constructor values
