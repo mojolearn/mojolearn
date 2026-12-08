@@ -87,6 +87,8 @@ const _TREE_LIST = Int64(20)
 const _TREE_TUPLE = Int64(21)
 const _TREE_DICT = Int64(22)
 const _TREE_ARRAY = Int64(23)
+# ABI 15 (capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): explicit folds, a cv given as (train, test) index pairs
+const _VALUE_FOLD_PAIRS = Int64(17)
 # ABI 11 value kinds (capi/mojolearn_core.h MOJOLEARN_VALUE_DATETIMES / _CALLABLE): read here by their header words, so a
 # constants file generated before they were in the manifest still packs them
 const _VALUE_DATETIMES = Int64(13)
@@ -598,6 +600,11 @@ end
 function _pack!(v::_Named, key::String, x, vtype::AbstractString)
     if x === nothing
         _push!(v, key, _VALUE.None)
+    elseif _is_fold_pairs(x)
+        # ABI 15 (lane wiring-core, as Python's `_fold_pairs_value`): explicit folds, (train, test) row positions per
+        # fold, laid out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV` splitter.
+        # Checked before the list-of-tuples texts: a fold is a pair of integer vectors, never a record of texts
+        _fold_pairs!(v, key, x)
     elseif x isa AbstractVector && !isempty(x) && all(e -> e isa Tuple, x)
         # lane adapt2 (nn1b W4, offer.tuple_texts): a list of tuples, each one text of its fields joined by "\x1f"
         _pack!(v, key, tuple_texts(x), vtype)
@@ -695,6 +702,34 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
                             "true / false, `nothing` for None, a Tuple, Vector or Dict of such values, a numeric " *
                             "array, a model, or a Vector of models)"))
     end
+    return v
+end
+
+# EXPLICIT FOLDS (ABI 15; capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): a non-empty Vector / Tuple of folds, each
+# a 2-Tuple or 2-Pair or 2-Vector (train, test) of integer vectors (scikit-learn's cv as a list of index pairs).
+_is_side(s) = (s isa AbstractVector{<:Integer} && !(eltype(s) <: Bool)) ||
+              (s isa AbstractVector && !isempty(s) && all(e -> e isa Integer && !(e isa Bool), s))
+_is_fold(p) = (p isa Tuple || p isa Pair || p isa AbstractVector) && length(p) == 2 &&
+              _is_side(first(p)) && _is_side(last(p))
+_is_fold_pairs(x) = (x isa AbstractVector || x isa Tuple) && !isempty(x) && !(eltype(x) <: Number) &&
+                    all(_is_fold, x)
+
+# THE FOLDS WORDS (layout only): [P, n_train..., n_test..., every fold's train rows, every fold's test rows], int64.
+# Rows are POSITIONS: counted from 1 here, from 0 by the core (`_to0`'s rule, once per row at the boundary).
+function _fold_pairs!(v::_Named, key::String, pairs)
+    trains = [first(p) for p in pairs]
+    tests = [last(p) for p in pairs]
+    words = Int64[length(pairs)]
+    append!(words, Int64[length(t) for t in trains])
+    append!(words, Int64[length(t) for t in tests])
+    for side in (trains, tests), t in side  # driver-loop: over the folds' sides (the rows are copied once)
+        for r in t
+            r < 1 && throw(ArgumentError("$key: fold rows count from 1, got $r"))
+            push!(words, Int64(r) - 1)
+        end
+    end
+    push!(v.keep, words)
+    _push!(v, key, _VALUE_FOLD_PAIRS; integer = Int64(length(words)), tuple = words)
     return v
 end
 
@@ -852,6 +887,18 @@ function _lend!(v::_Named, always = ())
                                           (v.keys[i] in always && !isempty(v.tuples[i])))
             v.kinds[i] |= _VALUE_LENT
             held[v.keys[i]] = v.tuples[i]
+        elseif v.kinds[i] == (_VALUE.array | _VALUE_STRIDED)
+            # ABI 15 (lane wiring-core; parity-large-b PW-4, as Python's `lend`): a DESCRIBED array (a Vector{Float32},
+            # an NN block's state piece) is offered LENT too; the core keeps a dense float32 one as a VIEW of this
+            # memory for the state's life (the NN_BLOCK constructions) and copies any other. PINNED: the model holds
+            # the descriptor and the array it describes (`_Desc.keep`: the caller's own array, or the one laid-out
+            # copy); Julia's collector never moves an array, so holding it keeps the address valid. Do not modify or
+            # resize an array a model was given.
+            words = v.tuples[i]
+            d = findfirst(e -> e isa _Desc && e.words === words, v.keep)  # (the call's few described values)
+            d === nothing && continue
+            v.kinds[i] |= _VALUE_LENT
+            held[v.keys[i]] = v.keep[d]
         end
     end
     return held
@@ -2432,7 +2479,9 @@ function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
     # went 0-based as a copy, and get_params converts what it returns in place)
     if kd == _VALUE.array && handle[] != 0 && !(k in _position_params(typeof(m)))
         held = get(m.lent, k, nothing)
-        if held !== nothing && UInt(pointer(held)) == reinterpret(UInt64, handle[])
+        # (lane wiring-core: a lent described array is held as its `_Desc`; its address is the described array's)
+        held isa _Desc && (held = held.keep)
+        if held isa AbstractArray && UInt(pointer(held)) == reinterpret(UInt64, handle[])
             i = findfirst(p -> String(first(p)) == k, m.params)
             i === nothing || return last(m.params[i])
         end
