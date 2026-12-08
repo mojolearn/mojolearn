@@ -171,6 +171,165 @@ def test_adam_prepare() raises:
     _ = c^
 
 
+# ---------------------------------------------------------------- lane mixed-precision2 (hand-derived as above)
+#   encodings    bfloat16 of 1.0 is 0x3F80, of -2.0 0xC000; float16 of 1.0 is 0x3C00, of 65520 +inf 0x7C00; the
+#                tie 1 + 2^-8 encodes as bfloat16 1.0 (even); the values back are exact.
+#   lamb         bias_correction, (0.9, 0.999), first taken step: F5 = 1 - 0.9f ~ 0.1, F6 = sqrt(1 - 0.999f) ~ 0.0316228.
+#   radam        (0.9, 0.999), t = 1: rho_inf = 2 / 0.001 - 1 ~ 1999, rho_1 = rho_inf - 2 * 0.999 / 0.001 ~ 1 <= 5:
+#                unrectified, A = lr / (1 - 0.9) = 0.01 for lr 0.001, F6 = 0.
+#   adafactor    beta2_decay -0.8, lr 0.01: t = 1: w = 1, rho = min(0.01, 1) = 0.01; t = 2: w = 2^-0.8 ~ 0.5743492,
+#                rho 0.01.
+#   nadam        (0.9, 0.999), momentum_decay 0.004, lr 0.002, t = 1: mu = 0.9 (1 - 0.5 * 0.96^0.004) ~ 0.4500735, the
+#                mu product mu; f6 = -lr (1 - mu) / (1 - mu) = -0.002; f5 = 1 - 0.999 = 0.001.
+#   radam gated  the flag set: p stays 1; clear, A 0.01 unrectified, g 0.5: m = 0.1 * 0.5 = 0.05, p = 1 - 0.0005.
+#   GradScaler   init 4, growth 2, backoff 0.5, interval 1: scale([0.5, -1]) = [2, -4]; unscale [4, 8] -> [1, 2];
+#                a second unscale_ refused in torch's words; update grows 4 -> 8; an update with no check refused;
+#                unscale [inf] -> the step is skipped, update backs off 8 -> 4.
+from autograd.amp_half import amp_half_bits, amp_half_value
+from autograd.amp_ops import AMP_CELL_MU, AMP_CELL_F7, AMP_PREP_LAMB, AMP_PREP_RADAM, AMP_PREP_ADAFACTOR
+from autograd.nn_optim_ops import op_amp_nno_step
+from autograd.amp_scaler import (
+    AmpScaler, amp_scaler_open, amp_scaler_scale_into, amp_scaler_unscale, amp_scaler_step_begin, amp_scaler_step_end,
+    amp_scaler_update, amp_scaler_scale_value,
+)
+from sequence.ops import OPT_NADAM
+
+
+def test_half_encodings() raises:
+    require(amp_half_bits(Float32(1.0), AMP_BFLOAT16) == UInt16(0x3F80), "bf16 1.0")
+    require(amp_half_bits(Float32(-2.0), AMP_BFLOAT16) == UInt16(0xC000), "bf16 -2.0")
+    require(amp_half_bits(_w(0x3F808000), AMP_BFLOAT16) == UInt16(0x3F80), "bf16 tie to even")
+    require(amp_half_bits(Float32(1.0), AMP_FLOAT16) == UInt16(0x3C00), "fp16 1.0")
+    require(amp_half_bits(Float32(65520.0), AMP_FLOAT16) == UInt16(0x7C00), "fp16 65520 -> +inf")
+    require(amp_half_value(UInt16(0xC000), AMP_BFLOAT16) == Float32(-2.0), "bf16 value -2.0")
+    require(amp_half_value(UInt16(0x3C00), AMP_FLOAT16) == Float32(1.0), "fp16 value 1.0")
+
+
+def _cell2(scale: Float32) -> List[Float32]:
+    var c = _cell(scale)
+    c[AMP_CELL_MU] = Float32(1.0)
+    return c^
+
+
+def test_prepare_lamb_radam_adafactor_nadam() raises:
+    var c = _cell2(Float32(1.0))
+    var p = Args()
+    p.p0 = _fp(c)
+    p.i1 = AMP_PREP_LAMB
+    p.i2 = 1
+    p.f0 = Float32(0.001)
+    p.f1 = Float32(0.9)
+    p.f2 = Float32(0.999)
+    op_amp_prepare(0, p)
+    require(abs(c[AMP_CELL_F5] - Float32(0.1)) < Float32(1e-6), "lamb bc1: " + String(c[AMP_CELL_F5]))
+    require(abs(c[AMP_CELL_F6] - Float32(0.0316227766)) < Float32(1e-6), "lamb sqrt(bc2): " + String(c[AMP_CELL_F6]))
+    var r = _cell2(Float32(1.0))
+    p.p0 = _fp(r)
+    p.i1 = AMP_PREP_RADAM
+    op_amp_prepare(0, p)
+    require(abs(r[AMP_CELL_F5] - Float32(0.01)) < Float32(1e-6), "radam A: " + String(r[AMP_CELL_F5]))
+    require(r[AMP_CELL_F6] == Float32(0.0), "radam step 1 is not rectified")
+    var f = _cell2(Float32(1.0))
+    p.p0 = _fp(f)
+    p.i1 = AMP_PREP_ADAFACTOR
+    p.f0 = Float32(0.01)
+    p.f3 = Float32(-0.8)
+    op_amp_prepare(0, p)
+    require(f[AMP_CELL_F5] == Float32(1.0) and abs(f[AMP_CELL_F6] - Float32(0.01)) < Float32(1e-9), "adafactor t=1")
+    op_amp_prepare(0, p)
+    require(abs(f[AMP_CELL_F5] - Float32(0.5743492)) < Float32(1e-6), "adafactor w(2): " + String(f[AMP_CELL_F5]))
+    var nd = _cell2(Float32(1.0))
+    var q = Args()
+    q.p0 = _fp(nd)
+    q.i0 = OPT_NADAM
+    q.f0 = Float32(0.002)
+    q.f1 = Float32(0.9)
+    q.f2 = Float32(0.999)
+    q.f7 = Float32(0.004)
+    op_amp_prepare(0, q)
+    require(abs(nd[AMP_CELL_MU] - Float32(0.4500735)) < Float32(1e-6), "nadam mu: " + String(nd[AMP_CELL_MU]))
+    require(abs(nd[AMP_CELL_F6] - Float32(-0.002)) < Float32(1e-7), "nadam f6: " + String(nd[AMP_CELL_F6]))
+    require(abs(nd[AMP_CELL_F5] - Float32(0.001)) < Float32(1e-6), "nadam f5: " + String(nd[AMP_CELL_F5]))
+    _ = c^
+    _ = r^
+    _ = f^
+    _ = nd^
+
+
+def test_radam_gated() raises:
+    var pp: List[Float32] = [Float32(1.0)]
+    var g: List[Float32] = [Float32(0.5)]
+    var m: List[Float32] = [Float32(0.0)]
+    var v: List[Float32] = [Float32(0.0)]
+    var c = _cell2(Float32(1.0))
+    c[AMP_CELL_F5] = Float32(0.01)
+    c[AMP_CELL_F6] = Float32(0.0)
+    c[AMP_CELL_FOUND] = Float32(1.0)
+    var a = Args()
+    a.p0 = _fp(pp)
+    a.p1 = _fp(g)
+    a.p2 = _fp(m)
+    a.p3 = _fp(v)
+    a.p6 = _fp(c)
+    a.i3 = 0
+    a.f0 = Float32(0.001)
+    a.f1 = Float32(0.9)
+    a.f2 = Float32(0.999)
+    a.f3 = Float32(1e-8)
+    op_amp_nno_step(0, a)
+    require(pp[0] == Float32(1.0) and m[0] == Float32(0.0), "a flagged radam step moves nothing")
+    c[AMP_CELL_FOUND] = Float32(0.0)
+    op_amp_nno_step(0, a)
+    require(abs(m[0] - Float32(0.05)) < Float32(1e-7), "radam m: " + String(m[0]))
+    require(abs(pp[0] - Float32(0.9995)) < Float32(1e-6), "radam p: " + String(pp[0]))
+    _ = pp^
+    _ = g^
+    _ = m^
+    _ = v^
+    _ = c^
+
+
+def test_grad_scaler_protocol() raises:
+    var s = AmpScaler()
+    amp_scaler_open(s, 4.0, 2.0, 0.5, 1.0, True)
+    var src: List[Float32] = [Float32(0.5), Float32(-1.0)]
+    var dst = List[Float32](length=2, fill=Float32(0.0))
+    amp_scaler_scale_into(s, Int(src.unsafe_ptr()), Int(dst.unsafe_ptr()), 2)
+    require(dst[0] == Float32(2.0) and dst[1] == Float32(-4.0), "scale by 4")
+    var g: List[Float32] = [Float32(4.0), Float32(8.0)]
+    var grads: List[Int] = [Int(g.unsafe_ptr())]
+    var counts: List[Int] = [2]
+    amp_scaler_unscale(s, 7, grads, counts)
+    require(g[0] == Float32(1.0) and g[1] == Float32(2.0), "unscale by 1/4")
+    var refused = False
+    try:
+        amp_scaler_unscale(s, 7, grads, counts)
+    except e:
+        refused = String(e) == "RuntimeError: unscale_() has already been called on this optimizer since the last update()."
+    require(refused, "a second unscale_ is refused in torch's words")
+    require(amp_scaler_step_begin(s, 7, grads, counts), "finite gradients: the optimizer steps")
+    amp_scaler_step_end(s, 7)
+    amp_scaler_update(s, False, 0.0)
+    require(amp_scaler_scale_value(s) == 8.0, "growth at interval 1: " + String(amp_scaler_scale_value(s)))
+    var unchecked = False
+    try:
+        amp_scaler_update(s, False, 0.0)
+    except e:
+        unchecked = String(e) == "AssertionError: No inf checks were recorded prior to update."
+    require(unchecked, "an update without an inf check is refused in torch's words")
+    var h: List[Float32] = [_w(0x7F800000)]
+    var hg: List[Int] = [Int(h.unsafe_ptr())]
+    var hc: List[Int] = [1]
+    require(not amp_scaler_step_begin(s, 7, hg, hc), "an infinite gradient skips the step")
+    amp_scaler_step_end(s, 7)
+    amp_scaler_update(s, False, 0.0)
+    require(amp_scaler_scale_value(s) == 4.0, "backoff: " + String(amp_scaler_scale_value(s)))
+    _ = src^
+    _ = dst^
+    _ = g^
+    _ = h^
+
+
 def main() raises:
     var suite = TestSuite()
     suite.test[test_round_bf16]()
@@ -179,4 +338,8 @@ def main() raises:
     suite.test[test_update]()
     suite.test[test_sgd_step_and_skip]()
     suite.test[test_adam_prepare]()
+    suite.test[test_half_encodings]()
+    suite.test[test_prepare_lamb_radam_adafactor_nadam]()
+    suite.test[test_radam_gated]()
+    suite.test[test_grad_scaler_protocol]()
     suite^.run()

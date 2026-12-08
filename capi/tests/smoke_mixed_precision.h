@@ -16,8 +16,10 @@
  *   skip     autocast='float16', init_scale=2^126: the scaled output gradient (about 2^126 times a value of order 1)
  *            overflows float16 at the cast of the Linear output, so every step is skipped and backs off once:
  *            2^126 * 0.5^5 = 2^121, the tracker 0; the parameters stay finite.
+ *   every    (lane mixed-precision2) lamb, nadam, radam, adadelta and adafactor with the scaler: the same five finite
+ *            steps grow the scale to 32768 (their step counters are the device's now); adafactor under autocast.
  *   refusals autocast='float32' (both libraries, before the mode check); growth_factor=1.0 and backoff_factor=1.0 in
- *            torch's words; grad_scaler with lamb (the device-decided skip) and autocast with param_groups.
+ *            torch's words.
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -147,18 +149,28 @@ static void smoke_mixed_precision(void) {
             "grad_scaler_state_ without the scaler");
     mojolearn_member_free(f, s);
 
-    /* refusals in torch's words and the instance's */
+    /* lane mixed-precision2: the scaler steps every optimizer (the counters of lamb, nadam, radam, adadelta and
+       adafactor moved to the device): five finite bfloat16 steps at growth_interval 1 grow the scale to 32768, as
+       adam's above; adafactor also trains under autocast alone */
+    const char *every[5] = {"lamb", "nadam", "radam", "adadelta", "adafactor"};
+    for (int o = 0; o < 5; o++) {
+        s = mp_model(&f);
+        OK(mp_compile(f, s, every[o], "bfloat16", 1, 1024.0, 2.0, 0.5, 1));
+        OK(mp_fit(f, s));
+        mp_expect_state(s, 32768.0, 1.0, 0.0, every[o]);
+        mojolearn_member_free(f, s);
+    }
+    s = mp_model(&f);
+    OK(mp_compile(f, s, "adafactor", "bfloat16", 0, 65536.0, 2.0, 0.5, 2000));
+    OK(mp_fit(f, s));
+    mojolearn_member_free(f, s);
+
+    /* refusals in torch's words */
     s = mp_model(&f);
     REFUSED(mp_compile(f, s, "adam", "float16", 1, 65536.0, 1.0, 0.5, 2000), "growth_factor=1.0");
     EXPECT_TEXT("ValueError: The growth factor must be > 1.0.");
     REFUSED(mp_compile(f, s, "adam", "float16", 1, 65536.0, 2.0, 1.0, 2000), "backoff_factor=1.0");
     EXPECT_TEXT("ValueError: The backoff factor must be < 1.0.");
-    REFUSED(mp_compile(f, s, "lamb", "float16", 1, 65536.0, 2.0, 0.5, 2000), "grad_scaler with lamb");
-    EXPECT_TEXT("NotImplementedError: grad_scaler steps sgd, momentum, adam, adamw, rmsprop, adagrad and adamax: a "
-                "skipped step is decided on the device, and this optimizer's step reads scalars the host advances; "
-                "train it with autocast='bfloat16' and grad_scaler=False (bfloat16 needs no scaler)");
-    REFUSED(mp_compile(f, s, "adafactor", "bfloat16", 0, 65536.0, 2.0, 0.5, 2000), "autocast with adafactor");
-    EXPECT_TEXT("NotImplementedError: autocast and grad_scaler do not train with adafactor; choose another optimizer");
     mojolearn_member_free(f, s);
 }
 
