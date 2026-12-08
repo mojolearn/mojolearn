@@ -57,6 +57,15 @@ SIZE_PARAMS = frozenset((
     "n_components", "n_neighbors", "hidden_layer_sizes", "hidden_size", "hidden_sizes", "hidden_dim", "hidden_dims",
     "hidden_channels", "d_model", "n_layers", "num_layers", "n_heads", "num_heads", "n_clusters", "n_bins",
     "max_depth", "num_leaves", "n_latent", "n_hidden", "vocab_size", "block_size", "context_length", "units"))
+#: a solver's iteration CEILING (max_iter and its spellings): when its estimator or function also declares a stopping
+#: rule (STOP_PARAMS), the default is a bound the 12-row fixtures stop far below, and capping it under convergence would
+#: let a stop-rule fault arm escape; such a default is counted in the score (an upper bound) and listed in
+#: "defaults_tol", but not flagged
+CEILING_PARAMS = frozenset(("max_iter", "max_iters", "max_iterations", "maxiter", "max_steps"))
+STOP_PARAMS = frozenset(("tol", "rtol", "ftol", "gtol", "xtol", "min_grad_norm", "n_iter_no_change",
+                         "max_no_improvement", "convergence_iter", "early_stopping"))
+#: the marker `schema_defaults` sets in a defaults dict whose entry declares a stopping rule
+STOPPED = "__stopped__"
 #: the conformance skip kinds that leave an estimator with no lane (tools/ops/gen_verify_table.py SKIP_WHY)
 WHOLE_SKIPS = frozenset(("c_pending", "unrouted", "spec", "nested", "own_smoke"))
 #: function case columns a lane never takes its case from (tools/ops/gen_verify_table.py `function_lanes`)
@@ -92,6 +101,8 @@ def schema_defaults(path):
         for p in entry.get("params") or []:
             if isinstance(p, dict) and isinstance(p.get("name"), str) and "default" in p:
                 found[p["name"]] = p["default"]
+            if isinstance(p, dict) and p.get("name") in STOP_PARAMS:
+                found[STOPPED] = True
         return found
 
     estimators = {}
@@ -193,6 +204,7 @@ class Cost:
         self.literals = []      # (where, bytes)
         self.literal_limit = literal_bytes
         self.given = set()      # iteration params given explicitly
+        self.tol_bounded = []   # (param, default): a stopped solver's ceiling left at its default (not flagged)
 
     def array(self, where, a, fixtures=None, fixture=None):
         if not isinstance(a, dict) or a.get("absent") is True:
@@ -293,7 +305,8 @@ class Cost:
 
 def defaults_for(cost, name, defaults, budget):
     """The iteration parameters `name` leaves at its schema defaults: counted in the product; [(param, default)] of
-    those above the budget (the "default" flag)."""
+    those above the budget (the "default" flag), a stopped solver's ceiling (CEILING_PARAMS with a STOP_PARAMS rule)
+    in `cost.tol_bounded` instead."""
     large = []
     if not defaults:
         return large
@@ -302,7 +315,9 @@ def defaults_for(cost, name, defaults, budget):
             continue
         if param in ITERATION_PARAMS and default > 0:
             cost.iterations[param] = max(int(default), cost.iterations.get(param, 0))
-            if default > budget:
+            if default > budget and param in CEILING_PARAMS and defaults.get(STOPPED):
+                cost.tol_bounded.append((param, default))
+            elif default > budget:
                 large.append((param, default))
         elif param in FOLD_PARAMS and default >= 2 and param not in cost.folds and float(default) == int(default):
             cost.folds[param] = int(default)
@@ -408,7 +423,9 @@ def score_lane(unit):
     flags = []
     if elements > ctx["elements"]:
         flags.append("elements")
-    if iterations > ctx["iterations"]:
+    bounded = {p for p, _x in cost.tol_bounded}
+    fixed = _product(v for p, v in cost.iterations.items() if p not in bounded)
+    if fixed > ctx["iterations"]:
         flags.append("iterations")
     if cost.literals:
         flags.append("literal")
@@ -418,7 +435,8 @@ def score_lane(unit):
             "elements": elements, "iterations": dict(sorted(cost.iterations.items())), "iteration_product": iterations,
             "folds": folds, "grid": cost.grid, "sizes": {k: cost.sizes[k] for k in sorted(cost.sizes)},
             "calls": cost.calls, "score": score, "literals": [[w, n] for w, n in cost.literals],
-            "defaults_large": [[p, x] for p, x in default_large], "flags": flags}
+            "defaults_large": [[p, x] for p, x in default_large],
+            "defaults_tol": [[p, x] for p, x in cost.tol_bounded], "flags": flags}
 
 
 # ---- --since
@@ -449,8 +467,10 @@ def summary(rows):
     flagged = [r for r in rows if r["flags"]]
     counts = {f: sum(1 for r in rows if f in r["flags"]) for f in ("elements", "iterations", "literal", "default")}
     top = max(rows, key=lambda r: r["score"]) if rows else None
-    return "verify_fixture_cost: %d lanes, %d flagged (elements %d, iterations %d, literal %d, default %d)%s" % (
-        len(rows), len(flagged), counts["elements"], counts["iterations"], counts["literal"], counts["default"],
+    tol = sum(1 for r in rows if r.get("defaults_tol"))
+    return ("verify_fixture_cost: %d lanes, %d flagged (elements %d, iterations %d, literal %d, default %d), "
+            "%d with a stopped solver's ceiling at its default%s") % (
+        len(rows), len(flagged), counts["elements"], counts["iterations"], counts["literal"], counts["default"], tol,
         ", costliest %s score %d" % (top["lane"], top["score"]) if top else "")
 
 

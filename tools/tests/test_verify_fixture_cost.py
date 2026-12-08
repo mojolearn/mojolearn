@@ -58,6 +58,33 @@ def test_a_large_default_is_counted_and_flagged():
     assert row["defaults_large"] == [["n_estimators", 100]]
 
 
+def test_a_stopped_solvers_ceiling_is_listed_not_flagged():
+    m = _load()
+    stopped = {"max_iter": 1000, "tol": 1e-4, m.STOPPED: True}
+    row = m.score_lane(("estimator:L", "estimator", {"name": "L", "generic": _generic("L")},
+                        _ctx({"L": ("linear", stopped)})))
+    assert row["iterations"] == {"max_iter": 1000}
+    assert row["defaults_tol"] == [["max_iter", 1000]]
+    assert row["flags"] == []
+    # without a stopping rule the same default is a fixed count: flagged
+    row = m.score_lane(("estimator:T", "estimator", {"name": "T", "generic": _generic("T")},
+                        _ctx({"T": ("tsne", {"max_iter": 1000})})))
+    assert set(row["flags"]) == {"default", "iterations"}
+
+
+def test_schema_defaults_marks_a_stopping_rule(tmp_path):
+    m = _load()
+    path = tmp_path / "fam.json"
+    path.write_text('{"estimators": [{"name": "A", "params": [{"name": "max_iter", "default": 300}, '
+                    '{"name": "tol", "default": 0.001}]}, {"name": "B", "params": [{"name": "n_estimators", '
+                    '"default": 100}]}], "module": "fam", "functions": [{"name": "f", "params": []}]}')
+    family, estimators, functions = m.schema_defaults(str(path))
+    assert family == "fam"
+    assert estimators["A"][m.STOPPED] is True and estimators["A"]["max_iter"] == 300
+    assert m.STOPPED not in estimators["B"]
+    assert functions == {"fam.f": {}}
+
+
 def test_a_small_default_is_counted_not_flagged():
     m = _load()
     row = m.score_lane(("estimator:K", "estimator", {"name": "K", "generic": _generic("K")},
