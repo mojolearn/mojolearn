@@ -49,7 +49,7 @@ from survival.cox import (
 from survival.metrics import (
     PC_WORDS, tree_levels, tree_leaf_body, tree_place_body, sorted_take_body, pair_row_body, auc_cell_body,
     auc_finish_body, step_factor_body, ipcw_body, g_at_body, brier_row_body, mean_body, trapezoid_term_body,
-    auc_mean_term_body,
+    auc_mean_term_body, pair_row_seg_body,
 )
 from survival.common import scan_chunks, canon_nan
 from survival.logrank import LR_PETO, LR_FLEMING_HARRINGTON
@@ -765,6 +765,14 @@ def k_pair_row(e: WP64, risk: WP64, weight: WP64, has_weight: Int32, pos: IP32, 
         pair_row_body(i, e, risk, weight, has_weight != 0, pos, ts, es, tree, Int(n), Int(levels), tol, part)
 
 
+def k_pair_row_seg(e: WP64, risk: WP64, owner: IP32, bounds: IP32, pos: IP32, ts: WP64, es: WP64, tree: WP64,
+                   n: Int32, levels: Int32, tol: UInt64, part: WP64):
+    """Lane design-choices (decision 8): `k_pair_row` with each subject's pairs inside its segment (a stratum)."""
+    var i = _tid()
+    if i < Int(n):
+        pair_row_seg_body(i, e, risk, owner, bounds, pos, ts, es, tree, Int(n), Int(levels), tol, part)
+
+
 def k_auc_cells(e: WP64, t: WP64, risk: WP64, risk_cols: Int32, w: WP64, times: WP64, nt: Int32, ts: WP64,
                 tree: WP64, n: Int32, levels: Int32, tol: UInt64, part: WP64, only_k: Int32):
     """One (subject, time) cell per thread (only_k < 0), or one subject at time only_k."""
@@ -1106,6 +1114,48 @@ def _dev_pairs(ctx: DeviceContext, t: WP64, e: WP64, risk: WP64, weight: WP64, h
     _ = unweighted^
 
 
+def _dev_pairs_seg(ctx: DeviceContext, t: WP64, e: WP64, risk: WP64, owner: IP32, bounds: IP32, segs: Int, n: Int,
+                   tol: Float64, dst: Int) raises:
+    """Lane design-choices (decision 8; audit-fixes2 design choice 1): `_dev_pairs` summed over the segments of the
+    rows (the strata: row q's segment `owner[q]`, segment g the rows [bounds[g], bounds[g + 1])) in ONE grouped pass:
+    one sort by (segment, time, events first, index), one merge-sort tree over all n rows, one launch whose partner
+    ranges stop at the segment's end, one column sum, one download. Was one `_dev_pairs` per stratum (its own sorter,
+    tree, buffers and download wait each). Every word is an integer or a half (unweighted counts), so the sum over the
+    rows equals the strata's sums in stratum order exactly."""
+    var sorter = Sorter(ctx, n)
+    sorter.by_time_events_first(ctx, t, e)
+    sorter.then_codes(ctx, owner, segs)
+    var levels = tree_levels(n)
+    var ts = surv_new_w(ctx, n)
+    var es = surv_new_w(ctx, n)
+    var pos = _new_i(ctx, n)
+    var tree = surv_new_w(ctx, n * (levels + 1))
+    ctx.enqueue_function[k_sorted_take](
+        sorter.order(), t, e, ts.unsafe_ptr(), es.unsafe_ptr(), pos.unsafe_ptr(), Int32(n),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    _dev_tree(ctx, sorter.order(), risk, 1, 0, tree.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, levels)
+    var part = surv_new_w(ctx, n * PC_WORDS)
+    ctx.enqueue_function[k_pair_row_seg](
+        e, risk, owner, bounds, pos.unsafe_ptr(), ts.unsafe_ptr(), es.unsafe_ptr(), tree.unsafe_ptr(), Int32(n),
+        Int32(levels), bitcast[DType.uint64](tol), part.unsafe_ptr(),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    var scratch = Scratch(ctx, chunk_count(n) * PC_WORDS, chunk_count(n))
+    var sums = surv_new_w(ctx, PC_WORDS)
+    dev_colsum(ctx, part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, PC_WORDS,
+               sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
+    surv_down_w(ctx, sums, PC_WORDS, dst)
+    _ = ts^
+    _ = es^
+    _ = pos^
+    _ = tree^
+    _ = part^
+    _ = sums^
+    _ = scratch^
+    _ = sorter^
+
+
 def _dev_tree(ctx: DeviceContext, order: IP32, risk: WP64, stride: Int, col: Int, tree: WP64, n: Int,
               levels: Int) raises:
     """The merge-sort tree of a risk column: the leaves, then one launch per level."""
@@ -1256,36 +1306,23 @@ def cox_fit_device(r: CoxFitRequest) raises:
     var counts = List[Float64](length=PC_WORDS, fill=0.0)
     var eta_cp: WP64 = eta_c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if r.has_strata and k > 1:
-        # lane SFIX2: pairs within each stratum only, summed in stratum order (survival/run.mojo `cox_fit_host`, the
-        # same ranges of the sorted rows: steps.ts, steps.es and the sorted eta; the bounds from steps.sstart, k + 1
-        # words read back once per fit, a driver loop over the strata)
+        # lane SFIX2: pairs within each stratum only (survival/run.mojo `cox_fit_host`, the same ranges of the sorted
+        # rows: steps.ts, steps.es and the sorted eta, the strata from steps.sstart). Lane design-choices (decision 8):
+        # ONE grouped pass over every stratum (`_dev_pairs_seg`: a segmented pair count, one launch, one download);
+        # was a host loop over the strata after a download of their bounds, one `_dev_pairs` and one wait each
         var sbounds = _new_i(ctx, n + 1)
-        var sdummy = _new_i(ctx, 1)
+        var sowner = _new_i(ctx, n)
         var segs = _segments_of_i8(ctx, steps.sstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
                                    sbounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                                   sdummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
-        var hb = List[Int32](length=segs + 1, fill=Int32(0))
-        var bview = sbounds.create_sub_buffer[DType.int32](0, segs + 1)
-        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(hb.unsafe_ptr())),
-                         src_buf=bview)
-        ctx.synchronize()
-        var one_stratum = List[Float64](length=PC_WORDS, fill=0.0)
-        var tsp: WP64 = steps.ts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var esp: WP64 = steps.es.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var etap: WP64 = eta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        for s in range(segs):  # driver-loop: over the strata (one concordance count each)
-            var lo = Int(hb[s])
-            var m = Int(hb[s + 1]) - lo
-            if m < 2:
-                continue
-            _dev_pairs(ctx, tsp + lo, esp + lo, etap + lo, etap + lo, False, m, 0.0, Int(one_stratum.unsafe_ptr()))
-            for c in range(PC_WORDS):  # small-loop(the six count words, in stratum order)
-                counts[c] += one_stratum[c]
-        _ = bview^
+                                   sowner.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
+        _dev_pairs_seg(ctx, steps.ts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                       steps.es.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                       eta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                       sowner.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                       sbounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), segs, n, 0.0,
+                       Int(counts.unsafe_ptr()))
         _ = sbounds^
-        _ = sdummy^
-        _ = len(hb)
-        _ = len(one_stratum)
+        _ = sowner^
     else:
         _dev_pairs(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                    e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), eta_cp, eta_cp, False, n, 0.0,
