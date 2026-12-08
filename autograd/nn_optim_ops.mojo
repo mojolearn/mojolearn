@@ -27,6 +27,14 @@ from autograd.optim import clip_grad_word
 # lane mixed-precision (2026-12-07): autocast's casts and the GradScaler's unscale, gated step and update
 # (autograd/amp_ops.mojo), codes 7544..7548 of this family's range, dispatched below after every older code
 from autograd.amp_ops import OP_AMP_FIRST, OP_AMP_LAST, apply_amp
+# lane mixed-precision2: the gated bodies of the host-advanced optimizers (codes 7549..7557, below)
+from autograd.amp_ops import (
+    OP_AMP_GATED_FIRST, OP_AMP_GATED_LAST, OP_AMP_NNO_STEP, OP_AMP_LAMB_UPD, OP_AMP_LAMB_APPLY, OP_AMP_AF_ALPHA,
+    OP_AMP_AF_SCALE, OP_AMP_AF_ROW, OP_AMP_AF_COL, OP_AMP_AF_VEC, OP_AMP_AF_APPLY, AMP_CELL_FOUND, AMP_CELL_TAKEN,
+    AMP_CELL_F5, AMP_CELL_F6,
+)
+from sequence.adafactor import op_lamb_upd, op_lamb_apply_all, op_af_alpha, op_af_row, op_af_col, op_af_vec, op_af_apply
+from sequence.vecar import op_scale
 
 comptime OP_NNO_RADAM = 7540
 comptime OP_NNO_ADADELTA = 7541
@@ -104,6 +112,93 @@ def op_nno_clip_apply(t: Int, a: Args):
     st(a.p0, t, clip_grad_word(ld(a.p0, t), ld(a.p1, 1) if (a.i0 & 1) != 0 else Float32(1.0), a.i0, a.f0))
 
 
+# ---------------------------------------------------------------- lane mixed-precision2: the GradScaler's gates
+# The writing launches of the optimizers whose step scalars the host advanced (RAdam, Adadelta, LAMB, Adafactor),
+# each the body it gates with the cell's (p6, autograd/amp_ops.mojo THE CELL) step scalars, or nothing when the
+# cell's flag is set (a skipped step: parameters and state untouched, torch's `if not found_inf: optimizer.step()`).
+# The launches that write only a step's scratch (LAMB's clip and trust partials, Adafactor's row mean, update and
+# denominator) run as they are: a skipped step's scratch is never read.
+@always_inline
+def _amp_skipped(a: Args) -> Bool:
+    return a.p6.unsafe_load(AMP_CELL_FOUND) != Float32(0.0)
+
+
+@always_inline
+def op_amp_nno_step(t: Int, a: Args):
+    """RAdam (i3 = 0: f5 A and f6 rectified from the cell) or Adadelta (i3 = 1), gated."""
+    if _amp_skipped(a):
+        return
+    var b = a
+    b.i1 = Int(a.p6.unsafe_load(AMP_CELL_TAKEN))
+    if a.i3 == 0:
+        b.f5 = a.p6.unsafe_load(AMP_CELL_F5)
+        b.f6 = a.p6.unsafe_load(AMP_CELL_F6)
+        op_nno_radam(t, b)
+    else:
+        op_nno_adadelta(t, b)
+
+
+@always_inline
+def op_amp_lamb_upd(t: Int, a: Args):
+    """op_lamb_upd with bc1 (f5) and sqrt(bc2) (f6) from the cell, gated."""
+    if _amp_skipped(a):
+        return
+    var b = a
+    b.f5 = a.p6.unsafe_load(AMP_CELL_F5)
+    b.f6 = a.p6.unsafe_load(AMP_CELL_F6)
+    op_lamb_upd(t, b)
+
+
+@always_inline
+def op_amp_af_alpha(t: Int, a: Args):
+    """op_af_alpha with rho (f1) from the cell (its sign: f1 < 0 asks for maximize's negated rho). Not gated: it
+    writes the step's scratch only."""
+    var b = a
+    var rho = a.p6.unsafe_load(AMP_CELL_F6)
+    b.f1 = -rho if a.f1 < Float32(0.0) else rho
+    op_af_alpha(t, b)
+
+
+@always_inline
+def op_amp_af_ema(t: Int, a: Args, which: Int):
+    """op_af_row (0), op_af_col (1) or op_af_vec (2) with the weight w (f0) from the cell, gated."""
+    if _amp_skipped(a):
+        return
+    var b = a
+    b.f0 = a.p6.unsafe_load(AMP_CELL_F5)
+    if which == 0:
+        op_af_row(t, b)
+    elif which == 1:
+        op_af_col(t, b)
+    else:
+        op_af_vec(t, b)
+
+
+@always_inline
+def apply_amp_gated[OP: Int](t: Int, a: Args):
+    comptime if OP == OP_AMP_NNO_STEP:
+        op_amp_nno_step(t, a)
+    elif OP == OP_AMP_LAMB_UPD:
+        op_amp_lamb_upd(t, a)
+    elif OP == OP_AMP_LAMB_APPLY:
+        if not _amp_skipped(a):
+            op_lamb_apply_all(t, a)
+    elif OP == OP_AMP_AF_ALPHA:
+        op_amp_af_alpha(t, a)
+    elif OP == OP_AMP_AF_SCALE:
+        if not _amp_skipped(a):
+            op_scale(t, a)
+    elif OP == OP_AMP_AF_ROW:
+        op_amp_af_ema(t, a, 0)
+    elif OP == OP_AMP_AF_COL:
+        op_amp_af_ema(t, a, 1)
+    elif OP == OP_AMP_AF_VEC:
+        op_amp_af_ema(t, a, 2)
+    elif OP == OP_AMP_AF_APPLY:
+        if not _amp_skipped(a):
+            op_af_apply(t, a)
+
+
 @always_inline
 def apply_nn_optim[OP: Int](t: Int, a: Args):
     comptime if OP == OP_NNO_RADAM:
@@ -117,3 +212,6 @@ def apply_nn_optim[OP: Int](t: Int, a: Args):
     elif OP >= OP_AMP_FIRST and OP <= OP_AMP_LAST:
         comptime assert OP_AMP_FIRST > OP_NNO_CLIP_APPLY and OP_AMP_LAST <= OP_NNO_LAST, "amp opcodes leave the range"
         apply_amp[OP](t, a)
+    elif OP >= OP_AMP_GATED_FIRST and OP <= OP_AMP_GATED_LAST:
+        comptime assert OP_AMP_GATED_FIRST > OP_AMP_LAST and OP_AMP_GATED_LAST <= OP_NNO_LAST, "amp gates leave the range"
+        apply_amp_gated[OP](t, a)

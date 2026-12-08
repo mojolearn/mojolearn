@@ -22,9 +22,11 @@ list holds every loss).
 THE NUMBERS. A cast is the round-to-nearest-even of the value into the dtype, held in a float32 word
 (autograd/amp_ops.mojo OP_AMP_ROUND); the products are the float32 kernels over those values. A float16 or bfloat16
 product accumulated in float32 is exact in a TF32 or float32 product (11 and 8 significant bits fit TF32's 11), so
-the values are the half kernels' values up to the order of the float32 accumulation. The speed and the memory of a
-half-precision storage are NOT delivered by this lane: the operands are float32 words holding half values (design
-in the lane's RESULT: route the cast Linear through gemm/fast_bf16_resident.mojo's resident images).
+the values are the half kernels' values up to the order of the float32 accumulation. This form (float32 words
+holding half values) is the host column's, Apple's and the A/B arm MOJOLEARN_NN_FAST_AMP_HALF_OFF's. On a GPU of a
+fast build (NVIDIA, AMD) lane mixed-precision2 runs every Linear on the half-precision product with 16-bit operands
+and 16-bit stored activations between half Linears, its weight images refreshed once per optimizer step: the speed
+and the memory (autograd/amp_half.mojo).
 
 THE GRADIENT. autograd keeps a tensor's gradient in its dtype, so the gradient of every half tensor is rounded to the
 dtype once, after its consumers' contributions are summed (torch sums them in half, rounding each partial sum: the
@@ -35,8 +37,10 @@ THE SCALER (GradScaler's semantics, autograd/amp_ops.mojo module note): the loss
 the backward (a tape product with the cell's scale word: its gradient seeds the backward with the scale); the
 gradients are unscaled with the non-finite check after the backward (before accumulation's mean and before the clip:
 torch's "unscale before clip"); the optimizer step is skipped on the device when a gradient is not finite; the scale
-is updated after every optimizer step. The skip is decided on the device (no read back), so the scaler steps the
-optimizers whose step scalars the device advances: sgd (and momentum), adam, adamw, rmsprop, adagrad, adamax. The
+is updated after every optimizer step. The skip is decided on the device (no read back): the step counter and the
+step scalars live in the cell and advance only on a taken step, for every optimizer of a Sequential fit (sgd and
+momentum, adam, adamw, rmsprop, adagrad, adamax; since lane mixed-precision2 nadam, lamb, radam, adadelta and
+adafactor too, their writing launches gated: amp_step_lamb, amp_step2, amp_adafactor_update). The
 scaler's state (scale, growth tracker, skipped steps) is part of the fit's training state (autograd/model.mojo FS_AMP),
 so a resumed fit, train_step after a fit and a saved checkpoint continue it.
 
@@ -52,8 +56,22 @@ from autograd.amp_ops import (
     OP_AMP_ROUND, OP_AMP_UNSCALE, OP_AMP_PREPARE, OP_AMP_STEP, OP_AMP_UPDATE, AMP_CELL_SCALE, AMP_CELL_TRACKER,
     AMP_CELL_SKIPPED, AMP_CELL_TAKEN, AMP_CELL_PW1, AMP_CELL_PW2, AMP_CELL_WORDS,
 )
+# lane mixed-precision2: the scaler over the host-advanced optimizers (LAMB, NAdam, RAdam, Adadelta, Adafactor)
+from autograd.amp_ops import (
+    AMP_CELL_MU, AMP_PREP_LAMB, AMP_PREP_RADAM, AMP_PREP_ADADELTA, AMP_PREP_ADAFACTOR, OP_AMP_NNO_STEP,
+    OP_AMP_LAMB_UPD, OP_AMP_LAMB_APPLY, OP_AMP_AF_ALPHA, OP_AMP_AF_SCALE, OP_AMP_AF_ROW, OP_AMP_AF_COL,
+    OP_AMP_AF_VEC, OP_AMP_AF_APPLY,
+)
+from sequence.ops import OP_AF_RMEAN, OP_AF_UPDATE_MAT, OP_AF_DENOM
+from sequence.lamb_core import lamb_clip, lamb_trust, lamb_unit_ratio
+from sequence.adafactor import AF_NORM_BLOCK
+from sequence.adafactor_update import FAST_NORM_MIN, _fast_norms, _blocked_norms, _chunk_sumsq, _blk_sumsq
+from checks.numerics import ftz, identical_mul
+from autograd.nn_optim import NnLamb, NN_OPT_RADAM, NN_LAMB_BIAS_CORRECTION
 # the words, the config and the refusals (a leaf, also read by compile's admission)
 from autograd.amp_words import AmpConfig
+# lane mixed-precision2: the half-precision Linear node (its backward is this rule set's third tag)
+from autograd.amp_half import AMP_HALF_TAG, amp_half_backward
 
 #: the custom tape tag of a cast node (AmpRules; clear of every rule family's tags)
 comptime AMP_ROUND_TAG = 0x414D50
@@ -67,17 +85,19 @@ struct AmpRules(BackwardRules, ImplicitlyCopyable, Movable):
     var inner: ModelRules
 
     def supports(self, tag: Int) -> Bool:
-        if tag == AMP_ROUND_TAG:
+        if tag == AMP_ROUND_TAG or tag == AMP_HALF_TAG:
             return True
         return self.inner.supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
-        if tag == AMP_ROUND_TAG:
+        if tag == AMP_ROUND_TAG or tag == AMP_HALF_TAG:
+            # lane mixed-precision2: the half Linear overwrites dW, db and (when x wants it) dX; an unwritten dX
+            # belongs to an input that needs no gradient
             return False
         return self.inner.zeroed_destination(tag, saved, edge)
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
-        if tag == AMP_ROUND_TAG:
+        if tag == AMP_ROUND_TAG or tag == AMP_HALF_TAG:
             return False
         return self.inner.writes_total(tag, saved, edge)
 
@@ -91,6 +111,9 @@ struct AmpRules(BackwardRules, ImplicitlyCopyable, Movable):
             a.p1 = gradients[0]
             a.i0 = saved.i0
             ex.launch[OP_AMP_ROUND](a, rows[0] * cols[0])
+            return
+        if tag == AMP_HALF_TAG:
+            amp_half_backward(ex, saved, output, upstream, gradients)  # lane mixed-precision2 (autograd/amp_half.mojo)
             return
         self.inner.apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
 
@@ -115,8 +138,9 @@ def amp_cast[E: Exec](mut tape: Tape, mut ex: E, h: Tensor, kind: Int) raises ->
 
 # ---------------------------------------------------------------- the scaler on the executor
 def amp_cell_open[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int, taken: Int, pw1: Float32,
-                           pw2: Float32) raises -> FP:
-    """The fit's cell (autograd/amp_ops.mojo module note), uploaded once a fit."""
+                           pw2: Float32, mu: Float32) raises -> FP:
+    """The fit's cell (autograd/amp_ops.mojo module note), uploaded once a fit (lane mixed-precision2: `mu`, NAdam's
+    mu product of the taken steps)."""
     var w = List[Float32](length=AMP_CELL_WORDS, fill=Float32(0.0))
     w[AMP_CELL_SCALE] = scale
     w[AMP_CELL_TRACKER] = Float32(tracker)
@@ -124,6 +148,7 @@ def amp_cell_open[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int
     w[AMP_CELL_TAKEN] = Float32(taken)
     w[AMP_CELL_PW1] = pw1
     w[AMP_CELL_PW2] = pw2
+    w[AMP_CELL_MU] = mu
     var cell = ex.alloc(AMP_CELL_WORDS)
     # upload reads the host words in the call (exec_trait: only download_async defers); no wait is added here, the
     # fit's setup drains its queue once before the loop
@@ -201,3 +226,179 @@ def amp_update[E: Exec](mut ex: E, cell: FP, amp: AmpConfig) raises:
     a.f1 = amp.backoff_factor
     a.i0 = amp.growth_interval
     ex.launch[OP_AMP_UPDATE](a, 1)
+
+
+# ---------------------------------------------------------------- lane mixed-precision2: the scaler over every optimizer
+# GradScaler.step for the optimizers whose step scalars the host advanced: the prepare thread advances the TAKEN
+# counter and writes the family's scalars into the cell (nothing on a skipped step), and every launch that writes the
+# parameters or the optimizer state is its gated code (autograd/nn_optim_ops.mojo apply_amp_gated). Nothing is read
+# back. NAdam is an op_opt kind: amp_step above runs it (its scalars and mu product in OP_AMP_PREPARE).
+def _amp_prepare[E: Exec](mut ex: E, cell: FP, family: Int, lr: Float32, f1: Float32, f2: Float32, f3: Float32,
+                          i2: Int) raises:
+    var p = Args()
+    p.p0 = cell
+    p.i1 = family
+    p.i2 = i2
+    p.f0 = lr
+    p.f1 = f1
+    p.f2 = f2
+    p.f3 = f3
+    ex.launch[OP_AMP_PREPARE](p, 1)
+
+
+def amp_step_lamb[E: Exec](
+    mut ex: E, cfg: OptConfig, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int, cell: FP, lamb: NnLamb,
+) raises:
+    """GradScaler.step(LAMB): autograd/nn_optim.mojo nn_opt_step's lamb_core launches in their order, the bias
+    corrections from the cell (the taken steps' products), the moment update and the apply gated."""
+    _amp_prepare(ex, cell, AMP_PREP_LAMB, lr, cfg.f1, cfg.f2, Float32(0.0),
+                 1 if (cfg.flags & NN_LAMB_BIAS_CORRECTION) != 0 else 0)
+    var clip = (cfg.flags & 16) != 0
+    if clip:
+        lamb_clip(ex, Gr, lamb.TAB, lamb.partsA, lamb.nrm, lamb.scal, lamb.nt, lamb.nb, cfg.f7)
+    # lamb_upd's launch (sequence/lamb_core.mojo), bc1 and sqrt(bc2) read from the cell
+    var u = Args()
+    u.p0 = P
+    u.p1 = Gr
+    u.p2 = s1
+    u.p3 = s2
+    u.p4 = lamb.U
+    u.p5 = lamb.scal
+    u.p6 = cell
+    u.i0 = 1 if clip else 0
+    u.f1 = cfg.f1
+    u.f2 = cfg.f2
+    u.f3 = cfg.eps
+    u.f4 = cfg.wd
+    u.f7 = (Float32(1.0) - cfg.f1) if (cfg.flags & 4) != 0 else Float32(1.0)
+    ex.launch[OP_AMP_LAMB_UPD](u, n)
+    if cfg.wd != Float32(0.0) or (cfg.flags & 2) != 0:
+        lamb_trust(ex, P, lamb.U, lamb.TAB, lamb.partsA, lamb.partsB, lamb.ratio, lamb.nt, lamb.nb, cfg.flags)
+    else:
+        lamb_unit_ratio(ex, lamb.ratio, lamb.nt)
+    var ap = Args()
+    ap.p0 = P
+    ap.p1 = lamb.U
+    ap.p2 = lamb.ratio
+    ap.p3 = lamb.TAB
+    ap.p6 = cell
+    ap.i0 = lamb.nt
+    ap.f0 = lr
+    ex.launch[OP_AMP_LAMB_APPLY](ap, n)
+
+
+def amp_step2[E: Exec](
+    mut ex: E, cfg: OptConfig, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int, cell: FP,
+) raises:
+    """GradScaler.step(RAdam / Adadelta): autograd/nn_optim.mojo nn_opt2_step's one launch, gated, RAdam's scalars
+    from the cell (amp_radam_scalars of the taken count)."""
+    var radam = cfg.kind == NN_OPT_RADAM
+    _amp_prepare(ex, cell, AMP_PREP_RADAM if radam else AMP_PREP_ADADELTA, lr, cfg.f1, cfg.f2, Float32(0.0), 0)
+    var a = Args()
+    a.p0 = P
+    a.p1 = Gr
+    a.p2 = s1
+    a.p3 = s2
+    a.p6 = cell
+    a.i2 = cfg.flags
+    a.i3 = 0 if radam else 1
+    a.f0 = lr
+    a.f1 = cfg.f1
+    a.f2 = cfg.f2
+    a.f3 = cfg.eps
+    a.f4 = cfg.wd
+    ex.launch[OP_AMP_NNO_STEP](a, n)
+
+
+def amp_adafactor_prepare[E: Exec](mut ex: E, cell: FP, lr: Float32, beta2_decay: Float32) raises:
+    """GradScaler.step(Adafactor), once a step before its tensors: the taken count, w and rho into the cell."""
+    _amp_prepare(ex, cell, AMP_PREP_ADAFACTOR, lr, Float32(0.0), Float32(0.0), beta2_decay, 0)
+
+
+def amp_adafactor_update[E: Exec](
+    mut ex: E, P: FP, G: FP, S1: FP, S2: FP, R: Int, C: Int, lr: Float64, epsilon1: Float64, epsilon2: Float64,
+    clip: Float64, decay: Float64, U: FP, sc: FP, parts: FP, cell: FP,
+) raises:
+    """sequence/adafactor_update.mojo adafactor_update's launches in their order over one tensor, w and rho from the
+    cell (amp_adafactor_prepare), the launches that write P, S1 or S2 gated; the scratch launches as they are."""
+    var n = R * C if C > 0 else R
+    var eps1 = Float32(epsilon1)
+    var eps1sq = ftz(identical_mul(eps1, eps1))
+    var wd = Float32(decay)
+    var fast = _fast_norms() and n >= FAST_NORM_MIN
+    var blocked = _blocked_norms() and n > AF_NORM_BLOCK
+    var a = Args()
+    a.p0 = P
+    a.p1 = sc
+    a.p6 = cell
+    a.i0 = n
+    a.f0 = Float32(epsilon2)
+    a.f1 = Float32(1.0)  # rho's sign (not maximize); its value is the cell's
+    if fast:
+        a.p2 = parts
+        a.i2 = _chunk_sumsq(ex, P, 0, n, parts, 0)
+    elif blocked:
+        a.p2 = parts
+        a.i2 = _blk_sumsq(ex, P, n, parts)
+    ex.launch[OP_AMP_AF_ALPHA](a, 1)
+    if wd != Float32(0.0):
+        var s = Args()
+        s.p0 = P
+        s.p6 = cell
+        s.f0 = Float32(1.0) - ftz(identical_mul(Float32(lr), wd))
+        ex.launch[OP_AMP_AF_SCALE](s, n)
+    if C > 0:
+        var r = Args()
+        r.p0 = G
+        r.p1 = S1
+        r.p6 = cell
+        r.i0 = C
+        ex.launch[OP_AMP_AF_ROW](r, R)
+        var c = Args()
+        c.p0 = G
+        c.p1 = S2
+        c.p6 = cell
+        c.i0 = R
+        c.i1 = C
+        ex.launch[OP_AMP_AF_COL](c, C)
+        var m = Args()
+        m.p0 = S1
+        m.p1 = sc
+        m.i0 = R
+        m.f0 = eps1
+        ex.launch[OP_AF_RMEAN](m, 1)
+        var u = Args()
+        u.p0 = G
+        u.p1 = S1
+        u.p2 = S2
+        u.p3 = sc
+        u.p4 = U
+        u.i0 = C
+        u.f0 = eps1sq
+        ex.launch[OP_AF_UPDATE_MAT](u, n)
+    else:
+        var v = Args()
+        v.p0 = G
+        v.p1 = S1
+        v.p2 = U
+        v.p6 = cell
+        v.f1 = eps1sq
+        ex.launch[OP_AMP_AF_VEC](v, n)
+    var d = Args()
+    d.p0 = U
+    d.p1 = sc
+    d.i0 = n
+    d.f0 = Float32(clip)
+    if fast:
+        d.p2 = parts
+        d.i2 = _chunk_sumsq(ex, U, 0, n, parts, 0)
+    elif blocked:
+        d.p2 = parts
+        d.i2 = _blk_sumsq(ex, U, n, parts)
+    ex.launch[OP_AF_DENOM](d, 1)
+    var ap = Args()
+    ap.p0 = P
+    ap.p1 = U
+    ap.p2 = sc
+    ap.p6 = cell
+    ex.launch[OP_AMP_AF_APPLY](ap, n)

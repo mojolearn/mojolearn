@@ -102,6 +102,11 @@ from autograd.amp import (
     AmpRules, amp_cast, amp_cell_open, amp_cell_read, amp_word_int, amp_scale_loss, amp_unscale, amp_step, amp_update,
 )
 from autograd.amp_words import AmpConfig, AMP_STATE_WORDS, nn_amp_admit, nn_amp_admit_fit
+# lane mixed-precision2: the half-precision Linear inside autocast (16-bit operands on the matrix unit)
+from autograd.amp_half import (
+    AmpHalfPlan, amp_half_open, amp_half_close, amp_half_refresh, amp_half_takes, amp_half_fuses, amp_half_linear,
+    AMP_HALF_KERNELS,
+)
 from checks.mode_policy import FAST_BUILD
 from autograd.nn_optim import NN_OPT_LAMB
 from autograd.amp_ops import (
@@ -1217,8 +1222,13 @@ trait _ForwardTopology(Movable & Deinitable):
         """The address of the fit's scaler cell (0: no scaler; AMP only)."""
         ...
 
-    def amp_setup(mut self, kind: Int, cell: Int):
-        """Set once a fit by the AMP instance of the loop."""
+    def amp_setup(mut self, kind: Int, cell: Int, plan: Int):
+        """Set once a fit by the AMP instance of the loop (lane mixed-precision2: `plan` the address of the fit's
+        AmpHalfPlan, autograd/amp_half.mojo, 0 when no Linear runs on the half kernels)."""
+        ...
+
+    def amp_plan(self) -> Int:
+        """lane mixed-precision2: the address of the fit's AmpHalfPlan (0: none; AMP only)."""
         ...
 
 
@@ -1293,8 +1303,11 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
     def amp_cell(self) -> Int:
         return 0
 
-    def amp_setup(mut self, kind: Int, cell: Int):
+    def amp_setup(mut self, kind: Int, cell: Int, plan: Int):
         pass
+
+    def amp_plan(self) -> Int:
+        return 0
 
     def blocks(self) -> Int:
         return self.rt
@@ -1493,8 +1506,11 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
     def amp_cell(self) -> Int:
         return 0
 
-    def amp_setup(mut self, kind: Int, cell: Int):
+    def amp_setup(mut self, kind: Int, cell: Int, plan: Int):
         pass
+
+    def amp_plan(self) -> Int:
+        return 0
 
 
 # ---------------------------------------------------------------- mixed-precision training (lane mixed-precision)
@@ -1514,6 +1530,8 @@ struct _AmpTrainTopology(Movable, _ForwardTopology):
     var round_out: List[Bool]
     var compute: List[Bool]
     var final: Bool
+    #: lane mixed-precision2: the fit's AmpHalfPlan (autograd/amp_half.mojo), 0 when no Linear runs on the half kernels
+    var plan: Int
 
     def __init__(out self, spec: ModelSpec):
         var n = spec.n_layers()
@@ -1521,6 +1539,7 @@ struct _AmpTrainTopology(Movable, _ForwardTopology):
         self.rt = 0
         self.kind = 0
         self.cell = 0
+        self.plan = 0
         self.cast_in = List[Bool](length=n, fill=False)
         self.round_out = List[Bool](length=n, fill=False)
         self.compute = List[Bool](length=n, fill=False)
@@ -1562,17 +1581,32 @@ struct _AmpTrainTopology(Movable, _ForwardTopology):
             h = dt
         self.final = h
 
-    def amp_setup(mut self, kind: Int, cell: Int):
+    def amp_setup(mut self, kind: Int, cell: Int, plan: Int):
         """autocast's dtype and the scaler's cell. With autocast off (a scaler alone, torch's GradScaler over a
-        float32 model) the plan casts nothing."""
+        float32 model) the plan casts nothing. Lane mixed-precision2: a half Linear of `plan` (amp_half_takes)
+        casts its own input and rounds its own output (and its fused ReLU's) inside its node, so the cast nodes of
+        those layers are dropped here."""
         self.kind = kind
         self.cell = cell
+        self.plan = plan
         if kind == AMP_OFF:
             for i in range(len(self.cast_in)):  # driver-loop: over layers (once a fit)
                 self.cast_in[i] = False
                 self.round_out[i] = False
                 self.compute[i] = False
             self.final = False
+            self.plan = 0
+            return
+        if plan != 0:
+            for i in range(len(self.cast_in)):  # driver-loop: over layers (once a fit)
+                if amp_half_takes(plan, i):
+                    self.cast_in[i] = False
+                    self.round_out[i] = False
+                    if amp_half_fuses(plan, i):
+                        self.round_out[i + 1] = False
+
+    def amp_plan(self) -> Int:
+        return self.plan
 
     def activation(self, i: Int) -> Int:
         # no activation is fused into a Linear: the Linear's rounding point comes before it
@@ -1683,6 +1717,84 @@ def _amp_linear_params[E: Exec, T: _ForwardTopology](
         bias = Optional[Tensor](amp_cast(tape, ex, b, kind))
 
 
+def _amp_read_by_other(spec: ModelSpec, j: Int, nxt: Int) -> Bool:
+    """lane mixed-precision2: whether a layer other than `nxt` (the layer that reads layer j's output as its input)
+    reads layer j's output: a residual, branch or multiply source, a concat part, a block's or an attention's
+    memory. Description only, once a fit."""
+    for q in range(j + 1, spec.n_layers()):  # driver-loop: over layers (the half plan, once a fit)
+        if q == nxt:
+            continue
+        var kq = spec.kinds[q]
+        if (kq == LAYER_RESIDUAL or kq == LAYER_BRANCH or kq == LAYER_MULTIPLY) and spec.arg0[q] == j:
+            return True
+        if spec.version == SPEC2_VERSION:
+            if kq == LAYER_CONCAT:
+                for s in range(SPEC2_ARGS):  # small-loop(SPEC2_ARGS: six layer arguments): metadata, no data
+                    if spec.xargs[SPEC2_ARGS * q + s] == j:
+                        return True
+            if is_block(kq) and block_reads(kq, spec.xargs, q, j):
+                return True
+            if nn_attention_is(kq) and nn_attention_source(kq, spec.xargs, q) == j:
+                return True
+    return False
+
+
+def _amp_cells(spec: ModelSpec, i: Int, output: Bool) -> Int:
+    """Values of layer i's input (or output) per sample: the per-sample shape's count (version 2), else the width."""
+    if spec.version != SPEC2_VERSION:
+        return spec.arg0[i] if output else spec.in_width[i]
+    var s = spec.out_shape[i] if output else spec.in_shape[i]
+    var c = 1
+    for d in range(s.ndim):  # small-loop(ndim: the sample rank, at most 7): shape metadata, no data
+        c *= s.d[d]
+    return c
+
+
+def _amp_half_open_plan[E: Exec](mut plan: AmpHalfPlan, mut ex: E, spec: ModelSpec, stop: Int, kind: Int,
+                                 rows: Int) raises:
+    """lane mixed-precision2: the fit's half plan from the description (autograd/amp_half.mojo THE PLAN), once a
+    fit, for batches of at most `rows` rows. Every Linear before `stop` runs on the half kernels; it fuses the ReLU
+    after it when nothing else reads its own output; its output is a 16-bit image when the layer after it (after the
+    fused ReLU) is a half Linear and nothing else reads that output (the model's last output never is). A no-op
+    without the half kernels (amp_half_open)."""
+    comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
+        if kind == AMP_OFF:
+            return
+        var n = spec.n_layers()
+        var use = List[Bool](length=n, fill=False)
+        var relu = List[Bool](length=n, fill=False)
+        var out_half = List[Bool](length=n, fill=False)
+        var in_half = List[Bool](length=n, fill=False)
+        var poff = List[Int](length=n, fill=0)
+        var fi = List[Int](length=n, fill=0)
+        var fo = List[Int](length=n, fill=0)
+        for i in range(min(n, stop)):  # driver-loop: over layers (the half plan, once a fit)
+            if spec.kinds[i] == LAYER_LINEAR:
+                use[i] = True
+                poff[i] = spec.param_off[i]
+                fi[i] = spec.in_width[i]
+                fo[i] = spec.arg0[i]
+        var out_cells = 0
+        var half_cells = 0
+        var in_cells = 0
+        for i in range(min(n, stop)):  # driver-loop: over layers (the half plan, once a fit)
+            if not use[i]:
+                continue
+            var last = i
+            if i + 1 < stop and spec.kinds[i + 1] == LAYER_RELU and not _amp_read_by_other(spec, i, i + 1):
+                relu[i] = True
+                last = i + 1
+            var nxt = last + 1
+            if nxt < stop and use[nxt] and not _amp_read_by_other(spec, last, nxt):
+                out_half[i] = True
+                in_half[nxt] = True
+                half_cells = max(half_cells, rows * _amp_cells(spec, i, True))
+            out_cells = max(out_cells, rows * _amp_cells(spec, i, True))
+            in_cells = max(in_cells, rows * _amp_cells(spec, i, False))
+        amp_half_open(plan, ex, kind, use^, relu^, out_half^, in_half^, poff^, fi^, fo^, out_cells, half_cells,
+                      in_cells)
+
+
 def _model_forward_prepared[E: Exec, T: _ForwardTopology](
     mut tape: Tape, mut ex: E, spec: ModelSpec, P: FP, Gr: FP, x: Tensor, train: Bool,
     seed: UInt64, step: Int, topology: T, lengths: Optional[FP] = None,
@@ -1710,15 +1822,25 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
             var bias: Optional[Tensor] = None
             if spec.arg1[i] == 1:
                 bias = Optional[Tensor](_param(tape, ex, P, Gr, off + fi * fo, 1, fo, train))
+            var amp_done = False
             comptime if T.AMP:
-                _amp_linear_params(tape, ex, topology, i, w, bias)
-            var act = topology.activation(i)
-            h = tape.linear(ex, h, w, bias, act)
-            if act != 0:
-                # the activation layer i + 1 rode in this node; layer i's
-                # own (pre-activation) output is referenced by no layer
-                outs.append(h)
-                i += 1
+                if amp_half_takes(topology.amp_plan(), i):
+                    # lane mixed-precision2: the half-precision product with 16-bit operands (autograd/amp_half.mojo)
+                    h = amp_half_linear(tape, ex, topology.amp_plan(), i, h, w, bias)
+                    amp_done = True
+                    if amp_half_fuses(topology.amp_plan(), i):
+                        outs.append(h)  # the ReLU layer i + 1 rode in the node
+                        i += 1
+                else:
+                    _amp_linear_params(tape, ex, topology, i, w, bias)
+            if not amp_done:
+                var act = topology.activation(i)
+                h = tape.linear(ex, h, w, bias, act)
+                if act != 0:
+                    # the activation layer i + 1 rode in this node; layer i's
+                    # own (pre-activation) output is referenced by no layer
+                    outs.append(h)
+                    i += 1
         elif k == LAYER_RELU:
             h = tape.relu(ex, h)
         elif k == LAYER_SIGMOID:
@@ -1792,14 +1914,25 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             var bias: Optional[Tensor] = None
             if spec.arg1[i] == 1:
                 bias = Optional[Tensor](_param(tape, ex, P, Gr, off + fi * fo, 1, fo, train))
+            var amp_done = False
             comptime if T.AMP:
-                _amp_linear_params(tape, ex, topology, i, w, bias)
-            var act = topology.activation(i)
-            h = tape.linear(ex, h, w, bias, act)
-            h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
-            if act != 0:
-                outs.append(h)
-                i += 1
+                if amp_half_takes(topology.amp_plan(), i):
+                    # lane mixed-precision2: the half-precision product with 16-bit operands (autograd/amp_half.mojo)
+                    h = amp_half_linear(tape, ex, topology.amp_plan(), i, h, w, bias)
+                    h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
+                    amp_done = True
+                    if amp_half_fuses(topology.amp_plan(), i):
+                        outs.append(h)  # the ReLU layer i + 1 rode in the node
+                        i += 1
+                else:
+                    _amp_linear_params(tape, ex, topology, i, w, bias)
+            if not amp_done:
+                var act = topology.activation(i)
+                h = tape.linear(ex, h, w, bias, act)
+                h = rn_as_shape(tape, ex, h, rn_with_batch(B, spec.out_shape[i], "model"))
+                if act != 0:
+                    outs.append(h)
+                    i += 1
         elif k == LAYER_RELU:
             h = tape.relu(ex, h)
         elif k == LAYER_SIGMOID:
@@ -3047,6 +3180,7 @@ def _model_fit_state[
     var amp_scaled = False
     var amp_cell = dummy_ptr()
     var amp_best = dummy_ptr()
+    var amp_half = AmpHalfPlan()  # lane mixed-precision2 (empty lists, no allocation; opened by the AMP instance only)
     comptime if T.AMP:
         # (the refusals ran in _dispatch_fit_state, which chose this instance)
         if cfg.amp.scaler:
@@ -3064,7 +3198,11 @@ def _model_fit_state[
             if restore:
                 amp_best = ex.alloc(AMP_CELL_WORDS)
                 _copy(ex, amp_best, amp_cell, AMP_CELL_WORDS)
-        topology.amp_setup(cfg.amp.kind, Int(amp_cell) if amp_scaled else 0)
+        # lane mixed-precision2: the half plan (a GPU of a fast build: the Linears on the half kernels with 16-bit
+        # operands), its weight images made from the starting parameters; then once per optimizer step below
+        _amp_half_open_plan(amp_half, ex, spec, topology.layer_stop(), cfg.amp.kind, bs)
+        amp_half_refresh(amp_half, ex, P)
+        topology.amp_setup(cfg.amp.kind, Int(amp_cell) if amp_scaled else 0, amp_half.address())
     # p090n-blocks: the block kinds' and tied heads' runtime, only for a description that has them (one scan of
     # the layer codes a fit; a model without them makes no entry and passes 0 everywhere, as before)
     var blocks = BlockKindRuntime()
