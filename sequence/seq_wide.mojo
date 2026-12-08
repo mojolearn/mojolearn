@@ -2243,6 +2243,14 @@ struct WidePlan(Copyable, Movable):
     var D: Int
     var O: Int
     var NP: Int
+    # lane seq-dtypes2: the description itself (the next layers read their six integer arguments and per-sample
+    # shapes from it), whether the model's first layer is an embedding reading the input's ids, and the parameter
+    # words the optimizer never updates (batch_norm's running statistics, a bias-free attention's held biases:
+    # autograd/model_blocks.mojo bn_state) as (first, count) pairs
+    var spec: ModelSpec
+    var ids: Bool
+    var state: List[Int]
+    var num_ids: Int
 
     def __init__(out self):
         self.n = 0
@@ -2255,6 +2263,10 @@ struct WidePlan(Copyable, Movable):
         self.bias = List[Int]()
         self.farg = List[Float64]()
         self.src = List[Int]()
+        self.spec = ModelSpec()
+        self.ids = False
+        self.state = List[Int]()
+        self.num_ids = 0
         self.D = 0
         self.O = 0
         self.NP = 0
@@ -2281,7 +2293,89 @@ def _wide_layer_name(k: Int) -> String:
         return "dropout"
     if k == LAYER_RESIDUAL:
         return "residual"
+    # lane seq-dtypes2: the public names of the description's other codes (bindings/sequential_description_pack.mojo)
+    if k == LAYER_RESHAPE:
+        return "reshape"
+    if k == LAYER_PERMUTE_CODE:
+        return "permute"
+    if k == LAYER_FLATTEN:
+        return "flatten"
+    if k == LAYER_CONV2D:
+        return "conv2d"
+    if k == LAYER_MAXPOOL2D:
+        return "max_pool2d"
+    if k == LAYER_AVGPOOL2D:
+        return "avg_pool2d"
+    if k == LAYER_CONV1D:
+        return "conv1d"
+    if k == LAYER_MAXPOOL1D:
+        return "max_pool1d"
+    if k == LAYER_AVGPOOL1D:
+        return "avg_pool1d"
+    if k == LAYER_ADAPTIVE_AVGPOOL1D:
+        return "adaptive_avg_pool1d"
+    if k == LAYER_BRANCH:
+        return "branch"
+    if k == LAYER_CONCAT:
+        return "concat"
+    if k == LAYER_SILU:
+        return "silu"
+    if k == LAYER_GELU:
+        return "gelu"
+    if k == LAYER_SOFTPLUS:
+        return "softplus"
+    if k == LAYER_MULTIPLY:
+        return "multiply"
+    if k == LAYER_EMBEDDING:
+        return "embedding"
+    if k == LAYER_RECURRENT:
+        return "recurrent (rnn / lstm / gru)"
+    if k == LAYER_BATCH_NORM:
+        return "batch_norm"
+    if k == LAYER_LOG_SOFTMAX:
+        return "log_softmax"
+    if k == LAYER_IDENTITY:
+        return "identity"
+    if k == LAYER_LEAKY_RELU:
+        return "leaky_relu"
+    if k == LAYER_ELU:
+        return "elu"
+    if k == LAYER_CONV_TRANSPOSE1D:
+        return "conv_transpose1d"
+    if k == LAYER_CONV_TRANSPOSE2D:
+        return "conv_transpose2d"
+    if k == LAYER_ADAPTIVE_AVGPOOL2D:
+        return "adaptive_avg_pool2d"
+    if k == LAYER_NN_MHA:
+        return "multihead_attention"
     return "code " + String(k)
+
+
+comptime LAYER_PERMUTE_CODE = 10  # autograd/model.mojo LAYER_PERMUTE (named here for the refusal's words)
+
+#: the layer kinds a wide model runs, in the refusal's words
+comptime _WIDE_KINDS = ("linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, batch_norm, dropout, "
+    + "residual, branch, concat, multiply, flatten, reshape, identity, gelu, silu, softplus, leaky_relu, elu, "
+    + "embedding (the first layer), conv1d, conv2d, conv_transpose1d, conv_transpose2d, max_pool1d, max_pool2d, "
+    + "avg_pool1d, avg_pool2d, adaptive_avg_pool1d, adaptive_avg_pool2d, rnn / lstm / gru and "
+    + "multihead_attention (the transformer encoder layer's parts)")
+
+
+def _wide_kind(k: Int) -> Bool:
+    return (k == LAYER_LINEAR or k == LAYER_RELU or k == LAYER_SIGMOID or k == LAYER_TANH or k == LAYER_SOFTMAX
+            or k == LAYER_LAYER_NORM or k == LAYER_DROPOUT or k == LAYER_RESIDUAL or k == LAYER_RESHAPE
+            or k == LAYER_FLATTEN or k == LAYER_IDENTITY or k == LAYER_CONV2D or k == LAYER_MAXPOOL2D
+            or k == LAYER_AVGPOOL2D or k == LAYER_CONV1D or k == LAYER_MAXPOOL1D or k == LAYER_AVGPOOL1D
+            or k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_BRANCH or k == LAYER_CONCAT or k == LAYER_SILU
+            or k == LAYER_GELU or k == LAYER_SOFTPLUS or k == LAYER_MULTIPLY or k == LAYER_EMBEDDING
+            or k == LAYER_RECURRENT or k == LAYER_BATCH_NORM or k == LAYER_LOG_SOFTMAX or k == LAYER_LEAKY_RELU
+            or k == LAYER_ELU or k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D
+            or k == LAYER_ADAPTIVE_AVGPOOL2D or k == LAYER_NN_MHA)
+
+
+def _xa(spec: ModelSpec, i: Int, k: Int) -> Int:
+    """Layer i's k-th integer argument (a version-2 description's six)."""
+    return spec.xargs[SPEC2_ARGS * i + k]
 
 
 def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> WidePlan:
@@ -2291,15 +2385,21 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
     var n = spec.n_layers()
     plan.n = n
     var v2 = spec.version == SPEC2_VERSION
+    var dn = wide_dtype_name(dtype)
     for i in range(n):  # driver-loop: over layers (description only)
         var k = spec.kinds[i]
-        if not (k == LAYER_LINEAR or k == LAYER_RELU or k == LAYER_SIGMOID or k == LAYER_TANH or k == LAYER_SOFTMAX
-                or k == LAYER_LAYER_NORM or k == LAYER_DROPOUT or k == LAYER_RESIDUAL or k == LAYER_RESHAPE
-                or k == LAYER_FLATTEN or k == LAYER_IDENTITY):
-            raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(dtype) + "'): layer " + String(i) + " ("
-                + _wide_layer_name(k) + ") has no " + wide_dtype_name(dtype) + " form; a " + wide_dtype_name(dtype)
-                + " model is made of linear, relu, sigmoid, tanh, softmax, layer_norm, dropout, residual, flatten, "
-                + "reshape and identity layers (call .to(dtype='float32') to run this model in float32)")
+        if not _wide_kind(k):
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " ("
+                + _wide_layer_name(k) + ") has no " + dn + " form; a " + dn + " model is made of " + _WIDE_KINDS
+                + " layers (call .to(dtype='float32') to run this model in float32)")
+        # lane seq-dtypes2: the arguments a wide layer refuses (each in the reference's terms)
+        if k == LAYER_EMBEDDING and i != 0:
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (embedding) reads "
+                + "integer ids; a " + dn + " model takes them as its input, so the embedding must be the first "
+                + "layer (call .to(dtype='float32') for an embedding of an earlier output)")
+        if i > 0 and spec.kinds[0] == LAYER_EMBEDDING and _reads_input(spec, i):
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " ("
+                + _wide_layer_name(k) + ") reads the model input, which is the embedding's integer ids")
         plan.kinds.append(k)
         plan.in_w.append(spec.in_width[i])
         plan.out_w.append(spec.out_width[i])
@@ -2319,7 +2419,34 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
     if plan.NP == 0:
         raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(dtype) + "'): add at least one linear or "
             + "layer_norm layer (the model has no parameters)")
+    # lane seq-dtypes2: the words the optimizer never updates, and the embedding's table size
+    for i in range(n):  # driver-loop: over layers (description only)
+        var k = spec.kinds[i]
+        if v2 and spec.param_off[i] >= 0 and (k == LAYER_BATCH_NORM or k == LAYER_NN_MHA):
+            var st = bn_state(k, spec.xargs, i)
+            if st[1] > 0:
+                plan.state.append(spec.param_off[i] + st[0])
+                plan.state.append(st[1])
+    plan.ids = n > 0 and spec.kinds[0] == LAYER_EMBEDDING
+    if plan.ids:
+        plan.num_ids = _xa(spec, 0, 0)
+    plan.spec = spec.copy()
     return plan^
+
+
+def _reads_input(spec: ModelSpec, i: Int) -> Bool:
+    """Whether layer i reads the model input besides through its predecessor (a residual, branch, multiply or
+    attention source of -1, a concat part of -1)."""
+    var k = spec.kinds[i]
+    if k == LAYER_RESIDUAL or k == LAYER_BRANCH or k == LAYER_MULTIPLY:
+        return spec.arg0[i] == -1
+    if k == LAYER_NN_MHA:
+        return _xa(spec, i, 2) == -1
+    if k == LAYER_CONCAT:
+        for q in range(SPEC2_ARGS):  # small-loop(six source words)
+            if _xa(spec, i, q) == -1:
+                return True
+    return False
 
 
 struct _Lay(Movable):
@@ -2334,6 +2461,14 @@ struct _Lay(Movable):
     var grad_lo: Int
     var grad_hi: Int
 
+    # lane seq-dtypes2: per layer its forward scratch (fx[fx_at[i] ..]) and its backward scratch (bx[bx_at[i] ..],
+    # inside the zeroed gradient region): the recurrent steps' words, the attention's projections and weights, the
+    # batch_norm channel sums (the module note of `_layout`)
+    var fx: List[Int]
+    var fx_at: List[Int]
+    var bx: List[Int]
+    var bx_at: List[Int]
+
     def __init__(out self):
         self.act = List[Int]()
         self.grad = List[Int]()
@@ -2342,32 +2477,162 @@ struct _Lay(Movable):
         self.rstd = List[Int]()
         self.grad_lo = 0
         self.grad_hi = 0
+        self.fx = List[Int]()
+        self.fx_at = List[Int]()
+        self.bx = List[Int]()
+        self.bx_at = List[Int]()
+
+    def f(self, i: Int, k: Int) -> Int:
+        return self.fx[self.fx_at[i] + k]
+
+    def b(self, i: Int, k: Int) -> Int:
+        return self.bx[self.bx_at[i] + k]
+
+
+@fieldwise_init
+struct _Mha(ImplicitlyCopyable, Movable):
+    """A multihead_attention layer's sizes: T queries, S keys, E embed_dim, kd the source's features, Hn heads,
+    src the key / value source (NN_MHA_SELF, -1 the input, or a layer), flags."""
+    var T: Int
+    var S: Int
+    var E: Int
+    var kd: Int
+    var Hn: Int
+    var src: Int
+    var flags: Int
+
+
+def _mha(spec: ModelSpec, i: Int) -> _Mha:
+    var T = spec.in_shape[i].d[0]
+    var E = spec.in_shape[i].d[1]
+    var src = _xa(spec, i, 2)
+    var S = T
+    if src == -1:
+        S = spec.sample.d[0]
+    elif src >= 0:
+        S = spec.out_shape[src].d[0]
+    return _Mha(T, S, E, nn_mha_kdim(spec.xargs, i), _xa(spec, i, 0), src, _xa(spec, i, 1))
+
+
+@fieldwise_init
+struct _Rnn(ImplicitlyCopyable, Movable):
+    """A recurrent layer's sizes: T steps, F features, H hidden, its public cell (BLOCK_CELL_*), reverse, final."""
+    var T: Int
+    var F: Int
+    var H: Int
+    var cell: Int
+    var reverse: Bool
+    var final: Bool
+
+
+def _rnn(spec: ModelSpec, i: Int) -> _Rnn:
+    return _Rnn(spec.in_shape[i].d[0], spec.in_shape[i].d[1], _xa(spec, i, 0), _xa(spec, i, 1),
+                _xa(spec, i, 2) == 1, _xa(spec, i, 3) == 1)
+
+
+def _rest(spec: ModelSpec, i: Int) -> Int:
+    """The per-sample values of layer i's input past its first (channel) axis."""
+    return spec.in_shape[i].count() // spec.in_shape[i].d[0]
+
+
+def _src_of(plan: WidePlan, i: Int) -> Int:
+    """The earlier output a branch or multiply layer reads (-1 the input)."""
+    return plan.spec.arg0[i]
 
 
 def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool, es: Int, ea: Int):
-    """Lay out the activations (and in training the gradients and the layer_norm statistics) of `rows` samples."""
+    """Lay out the activations (and in training the gradients and the layer_norm statistics) of `rows` samples.
+    lane seq-dtypes2: a branch is its source's output and gradient; per layer the scratch of the next layers:
+      batch_norm      mean, rstd (C A words each; `mean` / `rstd`); backward: the channel sums (2 C A)
+      recurrent       forward: xg (B T G H), cs (B T H), gt (B T GT), hp (B T H), hs (B T H; the output itself
+                      unless `final`); backward: dxg, dhg (a GRU's; else dxg), dht, dct (B T H A each)
+      attention       forward: the q (self: q | k | v) projection, the k / v projection (cross), the weights, the
+                      dropped weights (else the weights), ctx; backward: dctx, the weights' gradient, dq (self: the
+                      q | k | v gradient), dkv (cross)"""
+    ref spec = plan.spec
     for i in range(plan.n):  # driver-loop: over layers
         var k = plan.kinds[i]
         var in_act = lay.act[i - 1] if i > 0 else -1
         var shape_only = (k == LAYER_FLATTEN or k == LAYER_RESHAPE or k == LAYER_IDENTITY
                           or (k == LAYER_DROPOUT and (not train or not (plan.farg[i] > 0.0))))
-        lay.alias.append(shape_only)
-        lay.act.append(in_act if shape_only else _take(size, rows * plan.out_count[i] * es))
+        lay.alias.append(shape_only or k == LAYER_BRANCH)
+        lay.fx_at.append(len(lay.fx))
+        if k == LAYER_BRANCH:
+            var s = _src_of(plan, i)
+            lay.act.append(lay.act[s] if s >= 0 else -1)
+        elif k == LAYER_RECURRENT:
+            var r = _rnn(spec, i)
+            var G = _rnn_gates(r.cell)
+            var n = rows * r.T
+            lay.fx.append(_take(size, n * G * r.H * es))                  # xg
+            lay.fx.append(_take(size, n * r.H * es))                      # cs
+            lay.fx.append(_take(size, n * _rnn_gt(r.cell, r.H) * es))     # gt
+            lay.fx.append(_take(size, n * r.H * es))                      # hp
+            if r.final:
+                lay.fx.append(_take(size, n * r.H * es))                  # hs
+                lay.act.append(_take(size, rows * plan.out_count[i] * es))
+            else:
+                var hs = _take(size, n * r.H * es)
+                lay.fx.append(hs)
+                lay.act.append(hs)
+        elif k == LAYER_NN_MHA:
+            var m = _mha(spec, i)
+            var self_attn = m.src == NN_MHA_SELF
+            var q = _take(size, rows * m.T * (3 * m.E if self_attn else m.E) * es)
+            lay.fx.append(q)
+            lay.fx.append(q if self_attn else _take(size, rows * m.S * 2 * m.E * es))
+            var w = _take(size, rows * m.Hn * m.T * m.S * es)
+            lay.fx.append(w)
+            lay.fx.append(_take(size, rows * m.Hn * m.T * m.S * es) if train and plan.farg[i] > 0.0 else w)
+            lay.fx.append(_take(size, rows * m.T * m.E * es))
+            lay.act.append(_take(size, rows * plan.out_count[i] * es))
+        else:
+            lay.act.append(in_act if shape_only else _take(size, rows * plan.out_count[i] * es))
         if k == LAYER_LAYER_NORM:
             var r = rows * plan.in_count[i] // plan.in_w[i]
             lay.mean.append(_take(size, r * ea))
             lay.rstd.append(_take(size, r * ea))
+        elif k == LAYER_BATCH_NORM:
+            var c = spec.in_shape[i].d[0]
+            lay.mean.append(_take(size, c * ea))
+            lay.rstd.append(_take(size, c * ea))
         else:
             lay.mean.append(-1)
             lay.rstd.append(-1)
     lay.grad_lo = _take(size, 0)
     for i in range(plan.n):  # driver-loop: over layers
+        var k = plan.kinds[i]
+        lay.bx_at.append(len(lay.bx))
         if not train:
             lay.grad.append(-1)
+        elif k == LAYER_BRANCH:
+            var s = _src_of(plan, i)
+            lay.grad.append(lay.grad[s] if s >= 0 else -1)
         elif lay.alias[i]:
             lay.grad.append(lay.grad[i - 1] if i > 0 else -1)
         else:
             lay.grad.append(_take(size, rows * plan.out_count[i] * es))
+        if not train:
+            continue
+        if k == LAYER_BATCH_NORM:
+            lay.bx.append(_take(size, 2 * spec.in_shape[i].d[0] * ea))
+        elif k == LAYER_RECURRENT:
+            var r = _rnn(spec, i)
+            var n = rows * r.T
+            var GH = _rnn_gates(r.cell) * r.H
+            var dxg = _take(size, n * GH * es)
+            lay.bx.append(dxg)
+            lay.bx.append(_take(size, n * GH * es) if r.cell == BLOCK_CELL_GRU else dxg)
+            lay.bx.append(_take(size, n * r.H * ea))
+            lay.bx.append(_take(size, n * r.H * ea))
+        elif k == LAYER_NN_MHA:
+            var m = _mha(spec, i)
+            var self_attn = m.src == NN_MHA_SELF
+            lay.bx.append(_take(size, rows * m.T * m.E * es))
+            lay.bx.append(_take(size, rows * m.Hn * m.T * m.S * es))
+            var dq = _take(size, rows * m.T * (3 * m.E if self_attn else m.E) * es)
+            lay.bx.append(dq)
+            lay.bx.append(dq if self_attn else _take(size, rows * m.S * 2 * m.E * es))
     lay.grad_hi = _take(size, 0)
 
 
@@ -2380,13 +2645,19 @@ def _addr[DEV: Bool](rt: WideRun[DEV], off: Int, x_addr: Int) -> Int:
 
 def _forward[S: DType, A: DType, DEV: Bool](
     mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, seed: UInt64, step: Int,
+    train: Bool = True, lens: Int = 0,
 ) raises:
-    """The forward of B samples at x_addr; layer i's output at lay.act[i]."""
+    """The forward of B samples at x_addr; layer i's output at lay.act[i]. lane seq-dtypes2: `train` (batch_norm's
+    batch statistics, the attention's dropout) and `lens` (the batch rows' int32 lengths on the column, 0: none)."""
     comptime ES = size_of[Scalar[S]]()
     for i in range(plan.n):  # driver-loop: over layers
         if lay.alias[i]:
             continue
         var k = plan.kinds[i]
+        if k > LAYER_RESIDUAL and k != LAYER_RESHAPE and k != LAYER_FLATTEN:
+            # lane seq-dtypes2: the next layers (one Int compare a layer for the first lane's kinds)
+            _forward2[S, A, DEV](rt, plan, lay, B, x_addr, o_p, seed, step, train, lens, i)
+            continue
         var a = WArgs()
         a.p0 = _bp(_addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr))
         var out = rt.at(lay.act[i])
@@ -2448,7 +2719,7 @@ def _drop_args[A: DType](mut a: WArgs, plan: WidePlan, i: Int, seed: UInt64, ste
 
 def _backward[S: DType, A: DType, DEV: Bool](
     mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, o_g: Int, seed: UInt64,
-    step: Int,
+    step: Int, lens: Int = 0,
 ) raises:
     """The backward of the batch: each layer's parameter gradients into o_g (assigned), its input's gradient added
     into the input's (autograd's accumulation), last layer first. The model input takes no gradient."""
@@ -2458,6 +2729,10 @@ def _backward[S: DType, A: DType, DEV: Bool](
         if lay.alias[i]:
             continue
         var k = plan.kinds[i]
+        if k > LAYER_RESIDUAL and k != LAYER_RESHAPE and k != LAYER_FLATTEN:
+            # lane seq-dtypes2: the next layers (one Int compare a layer for the first lane's kinds)
+            _backward2[S, A, DEV](rt, plan, lay, B, x_addr, o_p, o_g, seed, step, lens, i)
+            continue
         var gi = rt.at(lay.grad[i])
         var gin = lay.grad[i - 1] if i > 0 else -1
         var xin = _addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr)
@@ -2546,6 +2821,733 @@ def _backward[S: DType, A: DType, DEV: Bool](
                 b.p0 = _bp(gi)
                 b.p1 = _bp(rt.at(sg))
                 rt.launch[S, A, W_ADD_INTO](b, cnt)
+
+
+# ---------------------------------------------------------------- lane seq-dtypes2: the next layers' drivers
+
+
+@fieldwise_init
+struct _Conv(ImplicitlyCopyable, Movable):
+    """A convolution's (or transposed convolution's) geometry: input (C, H, W), output (O, OH, OW), kernel, stride,
+    padding and dilation per axis (a 1-D layer has H = OH = KH = SH = DH = 1, PH = 0), groups, bias, transposed."""
+    var C: Int
+    var H: Int
+    var W: Int
+    var O: Int
+    var OH: Int
+    var OW: Int
+    var KH: Int
+    var KW: Int
+    var SH: Int
+    var SW: Int
+    var PH: Int
+    var PW: Int
+    var DH: Int
+    var DW: Int
+    var G: Int
+    var bias: Bool
+    var tr: Bool
+
+    def kk(self) -> Int:
+        return self.KH * self.KW
+
+    def kern(self) -> Int:
+        return self.KH | (self.KW << 16) | (self.SH << 32) | (self.SW << 48)
+
+    def pads(self) -> Int:
+        return self.PH | (self.PW << 16) | (self.DH << 32) | (self.DW << 48)
+
+    def weights(self) -> Int:
+        """The weight's words: (O, C / G, k) or, transposed, (C, O / G, k)."""
+        if self.tr:
+            return self.C * (self.O // self.G) * self.kk()
+        return self.O * (self.C // self.G) * self.kk()
+
+
+def _conv(spec: ModelSpec, i: Int) -> _Conv:
+    var k = spec.kinds[i]
+    var si = spec.in_shape[i]
+    var so = spec.out_shape[i]
+    var two = si.ndim == 3
+    var H = si.d[1] if two else 1
+    var W = si.d[2] if two else si.d[1]
+    var OH = so.d[1] if two else 1
+    var OW = so.d[2] if two else so.d[1]
+    var ks = _xa(spec, i, 1)
+    var st = _xa(spec, i, 2)
+    var pd = _xa(spec, i, 3)
+    var tr = k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D
+    var G: Int
+    var bias: Bool
+    var dl = 1
+    if tr:
+        G = _xa(spec, i, 5) // 2
+        bias = _xa(spec, i, 5) % 2 == 1
+        dl = Int(spec.farg[i])
+    else:
+        G = conv_groups(spec, i)
+        bias = _xa(spec, i, 4) == 1
+    return _Conv(si.d[0], H, W, so.d[0], OH, OW, ks if two else 1, ks, st if two else 1, st, pd if two else 0, pd,
+                 dl if two else 1, dl, G, bias, tr)
+
+
+def _conv_args(mut a: WArgs, c: _Conv, Cs: Int, Hs: Int, Ws: Int, Cd: Int, Hd: Int, Wd: Int, wmode: Int, acc: Bool):
+    a.i0 = Cs | (Cd << 32)
+    a.i1 = Hs | (Ws << 32)
+    a.i2 = Hd | (Wd << 32)
+    a.i3 = c.kern()
+    a.i4 = c.pads()
+    a.i5 = c.G
+    a.i7 = wmode | (2 if acc else 0)
+
+
+@fieldwise_init
+struct _Pool(ImplicitlyCopyable, Movable):
+    var H: Int
+    var W: Int
+    var OH: Int
+    var OW: Int
+    var KH: Int
+    var KW: Int
+    var SH: Int
+    var SW: Int
+    var PH: Int
+    var PW: Int
+    var mode: Int
+
+
+def _pool(spec: ModelSpec, i: Int) -> _Pool:
+    var k = spec.kinds[i]
+    var si = spec.in_shape[i]
+    var so = spec.out_shape[i]
+    var two = si.ndim == 3
+    var H = si.d[1] if two else 1
+    var W = si.d[2] if two else si.d[1]
+    var OH = so.d[1] if two else 1
+    var OW = so.d[2] if two else so.d[1]
+    if k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D:
+        return _Pool(H, W, OH, OW, 1, 1, 1, 1, 0, 0, 2)
+    var mode = 0 if (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D) else 1
+    var ks = _xa(spec, i, 0)
+    var st = _xa(spec, i, 1)
+    var pd = 0 if two else _xa(spec, i, 2)
+    return _Pool(H, W, OH, OW, ks if two else 1, ks, st if two else 1, st, 0, pd, mode)
+
+
+def _pool_args(mut a: WArgs, p: _Pool):
+    a.i1 = p.H | (p.W << 32)
+    a.i2 = p.OH | (p.OW << 32)
+    a.i3 = p.KH | (p.KW << 16) | (p.SH << 32) | (p.SW << 48)
+    a.i4 = p.PH | (p.PW << 16)
+    a.i5 = p.mode
+
+
+def _att_args[A: DType](mut a: WArgs, m: _Mha, qs: Int, ks: Int, koff: Int, voff: Int, drop: Bool, mask: Int,
+                        p: Float64, seed: UInt64, lens: Int):
+    var hd = m.E // m.Hn
+    a.i0 = m.T | (m.S << 32)
+    a.i1 = m.Hn | (hd << 32)
+    a.i2 = qs | (ks << 32)
+    a.i3 = koff | (voff << 32)
+    a.i4 = (m.flags & (NN_MHA_CAUSAL | NN_MHA_KEY_PADDING)) | (8 if drop else 0)
+    a.i5 = lens
+    a.i6 = mask
+    var thr = p * 4294967296.0
+    a.i7 = Int(thr) if thr < 4294967295.0 else 4294967295
+    a.f0 = wide_word[A](sqrt(1.0 / Float64(hd)))
+    a.f1 = wide_word[A](1.0 / (1.0 - p) if drop else 1.0)
+    a.f2 = Int64(Int(seed))
+
+
+def _rnn_walk(r: _Rnn, idx: Int) -> Int:
+    """The time of the idx-th step walked (reverse walks from the last time down); -1 outside."""
+    if idx < 0 or idx >= r.T:
+        return -1
+    return r.T - 1 - idx if r.reverse else idx
+
+
+def _forward2[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, seed: UInt64, step: Int,
+    train: Bool, lens: Int, i: Int,
+) raises:
+    """Layer i's forward, one of the next layers (module note of each body)."""
+    comptime ES = size_of[Scalar[S]]()
+    ref spec = plan.spec
+    var k = plan.kinds[i]
+    var xin = _addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr)
+    var out = rt.at(lay.act[i])
+    var cnt = B * plan.out_count[i]
+    var par = rt.at(o_p) + plan.off[i] * ES
+    var a = WArgs()
+    a.p0 = _bp(xin)
+    if (k == LAYER_CONV1D or k == LAYER_CONV2D or k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D):
+        var c = _conv(spec, i)
+        a.p1 = _bp(par)
+        a.p2 = _bp(par + c.weights() * ES)
+        a.p3 = _bp(out)
+        a.i6 = 1 if c.bias else 0
+        if c.tr:
+            _conv_args(a, c, c.C, c.H, c.W, c.O, c.OH, c.OW, 1, False)
+            rt.launch[S, A, W_CONV_ADJ](a, cnt, cnt * (c.C // c.G) * c.kk())
+        else:
+            _conv_args(a, c, c.C, c.H, c.W, c.O, c.OH, c.OW, 0, False)
+            rt.launch[S, A, W_CONV_DIRECT](a, cnt, cnt * (c.C // c.G) * c.kk())
+    elif (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D or k == LAYER_AVGPOOL1D or k == LAYER_AVGPOOL2D
+          or k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D):
+        var p = _pool(spec, i)
+        a.p1 = _bp(out)
+        _pool_args(a, p)
+        rt.launch[S, A, W_POOL_FWD](a, cnt, cnt * max(1, (p.H // p.OH + 1) * (p.W // p.OW + 1)))
+    elif k == LAYER_BATCH_NORM:
+        var C = spec.in_shape[i].d[0]
+        var R = _rest(spec, i)
+        if train and B * R <= 1:
+            raise Error("ValueError: Expected more than 1 value per channel when training, got input size ["
+                + String(B) + ", " + String(C) + "]")
+        var st = WArgs()
+        st.p0 = _bp(xin)
+        st.p1 = _bp(rt.at(lay.mean[i]))
+        st.p2 = _bp(rt.at(lay.rstd[i]))
+        st.p3 = _bp(par + 2 * C * ES)
+        st.p4 = _bp(par + 3 * C * ES)
+        st.i0 = C
+        st.i1 = R
+        st.i2 = B
+        st.i3 = 1 if train else 0
+        st.f0 = wide_word[A](plan.farg[i])
+        st.f1 = wide_word[A](Float64(bn_momentum(spec.xargs, i)))
+        rt.launch[S, A, W_BN_STATS](st, C, B * R * C)
+        a.p1 = _bp(par)
+        a.p2 = _bp(par + C * ES)
+        a.p3 = _bp(out)
+        a.p4 = _bp(rt.at(lay.mean[i]))
+        a.p5 = _bp(rt.at(lay.rstd[i]))
+        a.i0 = C
+        a.i1 = R
+        rt.launch[S, A, W_BN_FWD](a, cnt)
+    elif k == LAYER_EMBEDDING:
+        a.p1 = _bp(par)
+        a.p2 = _bp(out)
+        a.i0 = _xa(spec, i, 1)
+        rt.launch[S, A, W_EMB_FWD](a, cnt)
+    elif k == LAYER_GELU or k == LAYER_SILU or k == LAYER_SOFTPLUS or k == LAYER_LEAKY_RELU or k == LAYER_ELU:
+        a.p1 = _bp(out)
+        a.i0 = k
+        a.i1 = _xa(spec, i, 0) if k == LAYER_GELU else 0
+        a.f0 = wide_word[A](plan.farg[i])
+        rt.launch[S, A, W_ACT2_FWD](a, cnt, 8 * cnt)
+    elif k == LAYER_LOG_SOFTMAX:
+        var sh = spec.in_shape[i]
+        var ax = log_softmax_axis(_xa(spec, i, 0), sh)
+        var inner = 1
+        for q in range(ax + 1, sh.ndim):  # small-loop(the sample rank, at most 8): shape metadata
+            inner *= sh.d[q]
+        a.p1 = _bp(out)
+        a.i0 = sh.d[ax]
+        a.i1 = inner
+        a.i2 = 1
+        rt.launch[S, A, W_SMAX_AX_FWD](a, cnt // sh.d[ax], 3 * cnt)
+    elif k == LAYER_RECURRENT:
+        var r = _rnn(spec, i)
+        var cell = r.cell
+        var GH = _rnn_gates(cell) * r.H
+        var w_hh = par + GH * r.F * ES
+        var b_ih = w_hh + GH * r.H * ES
+        var mm = WArgs()
+        mm.p0 = _bp(xin)
+        mm.p1 = _bp(par)
+        mm.p2 = _bp(b_ih)
+        mm.p3 = _bp(rt.at(lay.f(i, 0)))
+        mm.i0 = r.F
+        mm.i1 = GH
+        mm.i2 = 1
+        rt.launch[S, A, W_MM_NT](mm, B * r.T * GH, B * r.T * GH * r.F)
+        var sa = WArgs()
+        sa.p0 = _bp(rt.at(lay.f(i, 0)))
+        sa.p1 = _bp(w_hh)
+        sa.p2 = _bp(b_ih + GH * ES)
+        sa.p3 = _bp(rt.at(lay.f(i, 4)))
+        sa.p4 = _bp(rt.at(lay.f(i, 1)))
+        sa.p5 = _bp(rt.at(lay.f(i, 2)))
+        sa.p6 = _bp(rt.at(lay.f(i, 3)))
+        sa.i0 = r.H | (r.T << 32)
+        sa.i3 = cell
+        sa.i5 = lens
+        for idx in range(r.T):  # driver-loop: over time steps (each step reads the previous one's state)
+            sa.i1 = _rnn_walk(r, idx)
+            sa.i2 = _rnn_walk(r, idx - 1)
+            rt.launch[S, A, W_RNN_STEP](sa, B * r.H, B * r.H * GH)
+        if r.final:
+            var la = WArgs()
+            la.p0 = _bp(rt.at(lay.f(i, 4)))
+            la.p1 = _bp(out)
+            la.i0 = r.H | (r.T << 32)
+            la.i1 = _rnn_walk(r, r.T - 1)
+            rt.launch[S, A, W_RNN_LAST](la, B * r.H)
+    elif k == LAYER_NN_MHA:
+        var m = _mha(spec, i)
+        var self_attn = m.src == NN_MHA_SELF
+        var bias = 1 if (m.flags & NN_MHA_BIAS) != 0 else 0
+        var w_out = par + m.E * (m.E + 2 * m.kd) * ES
+        var b_in = w_out + m.E * m.E * ES
+        var b_out = b_in + 3 * m.E * ES
+        var q = rt.at(lay.f(i, 0))
+        var kv = rt.at(lay.f(i, 1))
+        var qs = 3 * m.E if self_attn else m.E
+        var ks = 3 * m.E if self_attn else 2 * m.E
+        var koff = m.E if self_attn else 0
+        var voff = 2 * m.E if self_attn else m.E
+        var pa = WArgs()
+        pa.p0 = _bp(xin)
+        pa.p1 = _bp(par)
+        pa.p2 = _bp(b_in)
+        pa.p3 = _bp(q)
+        pa.i0 = m.E
+        pa.i1 = qs
+        pa.i2 = bias
+        rt.launch[S, A, W_LINEAR_FWD](pa, B * m.T * qs, B * m.T * qs * m.E)
+        if not self_attn:
+            var mem = x_addr if m.src == -1 else rt.at(lay.act[m.src])
+            var pk = WArgs()
+            pk.p0 = _bp(mem)
+            pk.p1 = _bp(par + m.E * m.E * ES)
+            pk.p2 = _bp(b_in + m.E * ES)
+            pk.p3 = _bp(kv)
+            pk.i0 = m.kd
+            pk.i1 = 2 * m.E
+            pk.i2 = bias
+            rt.launch[S, A, W_LINEAR_FWD](pk, B * m.S * 2 * m.E, B * m.S * 2 * m.E * m.kd)
+        var drop = train and plan.farg[i] > 0.0
+        var at = WArgs()
+        _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed, lens)
+        at.p0 = _bp(q)
+        at.p1 = _bp(kv)
+        at.p2 = _bp(rt.at(lay.f(i, 2)))
+        at.p3 = _bp(rt.at(lay.f(i, 3)))
+        rt.launch[S, A, W_ATT_PROBS](at, B * m.Hn * m.T, 4 * B * m.T * m.S * m.E)
+        var ca = at
+        ca.p0 = _bp(rt.at(lay.f(i, 3)))
+        ca.p1 = _bp(kv)
+        ca.p2 = _bp(rt.at(lay.f(i, 4)))
+        rt.launch[S, A, W_ATT_CTX](ca, B * m.T * m.E, B * m.T * m.E * m.S)
+        var oa = WArgs()
+        oa.p0 = _bp(rt.at(lay.f(i, 4)))
+        oa.p1 = _bp(w_out)
+        oa.p2 = _bp(b_out)
+        oa.p3 = _bp(out)
+        oa.i0 = m.E
+        oa.i1 = m.E
+        oa.i2 = bias
+        rt.launch[S, A, W_LINEAR_FWD](oa, cnt, cnt * m.E)
+    elif k == LAYER_CONCAT:
+        var so = spec.out_shape[i]
+        var ax = Int(plan.farg[i])
+        var inner = 1
+        for q in range(ax + 1, so.ndim):  # small-loop(the sample rank): shape metadata
+            inner *= so.d[q]
+        var ca = WArgs()
+        var at = 0
+        for q in range(SPEC2_ARGS):  # small-loop(six source words): the parts' addresses and widths
+            var v = _xa(spec, i, q)
+            if v == CONCAT_UNUSED:
+                continue
+            var sh = spec.sample if v == -1 else spec.out_shape[v]
+            var addr = _bp(_addr(rt, lay.act[v] if v >= 0 else -1, x_addr))
+            var w = sh.d[ax]
+            if at == 0:
+                ca.p0 = addr
+                ca.i0 = w
+            elif at == 1:
+                ca.p1 = addr
+                ca.i1 = w
+            elif at == 2:
+                ca.p2 = addr
+                ca.i2 = w
+            elif at == 3:
+                ca.p3 = addr
+                ca.i3 = w
+            elif at == 4:
+                ca.p4 = addr
+                ca.i4 = w
+            else:
+                ca.p5 = addr
+                ca.i5 = w
+            at += 1
+        ca.p6 = _bp(out)
+        ca.i6 = so.d[ax]
+        ca.i7 = inner
+        rt.launch[S, A, W_CONCAT](ca, cnt)
+    elif k == LAYER_MULTIPLY:
+        var s = _src_of(plan, i)
+        a.p1 = _bp(_addr(rt, lay.act[s] if s >= 0 else -1, x_addr))
+        a.p2 = _bp(out)
+        rt.launch[S, A, W_MUL2](a, cnt)
+    else:
+        raise Error("model: the wide forward has no layer code " + String(k))
+
+
+def _backward2[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, o_g: Int, seed: UInt64,
+    step: Int, lens: Int, i: Int,
+) raises:
+    """Layer i's backward, one of the next layers: its parameters' gradients assigned into o_g, its inputs'
+    gradients added into theirs (the model input takes none)."""
+    comptime ES = size_of[Scalar[S]]()
+    ref spec = plan.spec
+    var k = plan.kinds[i]
+    var gi = rt.at(lay.grad[i])
+    var gin = lay.grad[i - 1] if i > 0 else -1
+    var xin = _addr(rt, lay.act[i - 1] if i > 0 else -1, x_addr)
+    var cnt = B * plan.out_count[i]
+    var par = rt.at(o_p) + plan.off[i] * ES
+    var gpar = rt.at(o_g) + plan.off[i] * ES
+    var a = WArgs()
+    if (k == LAYER_CONV1D or k == LAYER_CONV2D or k == LAYER_CONV_TRANSPOSE1D or k == LAYER_CONV_TRANSPOSE2D):
+        var c = _conv(spec, i)
+        var dw = WArgs()
+        dw.p2 = _bp(gpar)
+        dw.i3 = c.kern()
+        dw.i4 = c.pads()
+        dw.i5 = c.G
+        dw.i6 = B
+        if c.tr:
+            dw.p0 = _bp(xin)
+            dw.p1 = _bp(gi)
+            dw.i0 = c.C | (c.O << 32)
+            dw.i1 = c.H | (c.W << 32)
+            dw.i2 = c.OH | (c.OW << 32)
+        else:
+            dw.p0 = _bp(gi)
+            dw.p1 = _bp(xin)
+            dw.i0 = c.O | (c.C << 32)
+            dw.i1 = c.OH | (c.OW << 32)
+            dw.i2 = c.H | (c.W << 32)
+        var nw = c.weights()
+        rt.launch[S, A, W_CONV_DW](dw, nw, nw * B * (c.H * c.W if c.tr else c.OH * c.OW))
+        if c.bias:
+            var db = WArgs()
+            db.p0 = _bp(gi)
+            db.p1 = _bp(gpar + nw * ES)
+            db.i0 = c.O
+            db.i1 = c.OH * c.OW
+            db.i2 = B
+            rt.launch[S, A, W_CHSUM](db, c.O, cnt)
+        if gin >= 0:
+            a.p0 = _bp(gi)
+            a.p1 = _bp(par)
+            a.p3 = _bp(rt.at(gin))
+            var n_in = B * c.C * c.H * c.W
+            if c.tr:
+                _conv_args(a, c, c.O, c.OH, c.OW, c.C, c.H, c.W, 0, True)
+                rt.launch[S, A, W_CONV_DIRECT](a, n_in, n_in * (c.O // c.G) * c.kk())
+            else:
+                _conv_args(a, c, c.O, c.OH, c.OW, c.C, c.H, c.W, 1, True)
+                rt.launch[S, A, W_CONV_ADJ](a, n_in, n_in * (c.O // c.G) * c.kk())
+    elif (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D or k == LAYER_AVGPOOL1D or k == LAYER_AVGPOOL2D
+          or k == LAYER_ADAPTIVE_AVGPOOL1D or k == LAYER_ADAPTIVE_AVGPOOL2D):
+        if gin >= 0:
+            var p = _pool(spec, i)
+            a.p0 = _bp(xin)
+            a.p1 = _bp(gi)
+            a.p2 = _bp(rt.at(gin))
+            _pool_args(a, p)
+            var n_in = B * plan.in_count[i]
+            rt.launch[S, A, W_POOL_BWD](a, n_in, n_in * 4 * p.KH * p.KW)
+    elif k == LAYER_BATCH_NORM:
+        var C = spec.in_shape[i].d[0]
+        var R = _rest(spec, i)
+        var sums = rt.at(lay.b(i, 0))
+        a.p0 = _bp(xin)
+        a.p1 = _bp(gi)
+        a.p2 = _bp(rt.at(lay.mean[i]))
+        a.p3 = _bp(rt.at(lay.rstd[i]))
+        a.p4 = _bp(gpar)
+        a.p5 = _bp(gpar + C * ES)
+        a.p6 = _bp(sums)
+        a.i0 = C
+        a.i1 = R
+        a.i2 = B
+        rt.launch[S, A, W_BN_DPARAM](a, C, 2 * cnt)
+        if gin >= 0:
+            var d = WArgs()
+            d.p0 = _bp(xin)
+            d.p1 = _bp(par)
+            d.p2 = _bp(gi)
+            d.p3 = _bp(rt.at(lay.mean[i]))
+            d.p4 = _bp(rt.at(lay.rstd[i]))
+            d.p5 = _bp(rt.at(gin))
+            d.p6 = _bp(sums)
+            d.i0 = C
+            d.i1 = R
+            d.i2 = B * R
+            rt.launch[S, A, W_BN_DX](d, cnt)
+    elif k == LAYER_EMBEDDING:
+        a.p0 = _bp(xin)
+        a.p1 = _bp(gi)
+        a.p2 = _bp(gpar)
+        a.i0 = _xa(spec, i, 1)
+        a.i1 = B * plan.in_count[i]
+        var nt = _xa(spec, i, 0) * _xa(spec, i, 1)
+        rt.launch[S, A, W_EMB_BWD](a, nt, nt * a.i1)
+    elif k == LAYER_GELU or k == LAYER_SILU or k == LAYER_SOFTPLUS or k == LAYER_LEAKY_RELU or k == LAYER_ELU:
+        if gin >= 0:
+            a.p0 = _bp(xin)
+            a.p1 = _bp(gi)
+            a.p2 = _bp(rt.at(gin))
+            a.i0 = k
+            a.i1 = _xa(spec, i, 0) if k == LAYER_GELU else 0
+            a.f0 = wide_word[A](plan.farg[i])
+            rt.launch[S, A, W_ACT2_BWD](a, cnt, 8 * cnt)
+    elif k == LAYER_LOG_SOFTMAX:
+        if gin >= 0:
+            var sh = spec.in_shape[i]
+            var ax = log_softmax_axis(_xa(spec, i, 0), sh)
+            var inner = 1
+            for q in range(ax + 1, sh.ndim):  # small-loop(the sample rank, at most 8): shape metadata
+                inner *= sh.d[q]
+            a.p0 = _bp(rt.at(lay.act[i]))
+            a.p1 = _bp(gi)
+            a.p2 = _bp(rt.at(gin))
+            a.i0 = sh.d[ax]
+            a.i1 = inner
+            a.i2 = 1
+            rt.launch[S, A, W_SMAX_AX_BWD](a, cnt // sh.d[ax], 3 * cnt)
+    elif k == LAYER_RECURRENT:
+        var r = _rnn(spec, i)
+        var cell = r.cell
+        var GH = _rnn_gates(cell) * r.H
+        var w_hh = par + GH * r.F * ES
+        var g_hh = gpar + GH * r.F * ES
+        var g_bih = g_hh + GH * r.H * ES
+        var dxg = rt.at(lay.b(i, 0))
+        var dhg = rt.at(lay.b(i, 1))
+        var ba = WArgs()
+        ba.p0 = _bp(gi)
+        ba.p1 = _bp(w_hh)
+        ba.p2 = _bp(rt.at(lay.f(i, 2)))
+        ba.p3 = _bp(rt.at(lay.f(i, 1)))
+        ba.p4 = _bp(rt.at(lay.f(i, 3)))
+        ba.p5 = _bp(dxg)
+        ba.p6 = _bp(dhg)
+        ba.p7 = _bp(rt.at(lay.b(i, 2)))
+        ba.f0 = Int64(rt.at(lay.b(i, 3)))
+        ba.i0 = r.H | (r.T << 32)
+        ba.i3 = cell
+        ba.i4 = _rnn_walk(r, r.T - 1) if r.final else -1
+        ba.i5 = lens
+        for j in range(r.T):  # driver-loop: over time steps, the last walked first
+            var idx = r.T - 1 - j
+            ba.i1 = _rnn_walk(r, idx)
+            ba.i2 = _rnn_walk(r, idx + 1)
+            ba.i6 = _rnn_walk(r, idx - 1)
+            rt.launch[S, A, W_RNN_BSTEP](ba, B * r.H, B * r.H * GH)
+        var R = B * r.T
+        var wa = WArgs()
+        wa.p0 = _bp(dxg)
+        wa.p1 = _bp(xin)
+        wa.p2 = _bp(gpar)
+        wa.i0 = R
+        wa.i1 = GH
+        wa.i2 = r.F
+        rt.launch[S, A, W_LINEAR_DW](wa, GH * r.F, GH * r.F * R)
+        var wb = WArgs()
+        wb.p0 = _bp(dxg)
+        wb.p1 = _bp(g_bih)
+        wb.i0 = R
+        wb.i1 = GH
+        rt.launch[S, A, W_COLSUM](wb, GH, GH * R)
+        var wh = WArgs()
+        wh.p0 = _bp(dhg)
+        wh.p1 = _bp(rt.at(lay.f(i, 3)))
+        wh.p2 = _bp(g_hh)
+        wh.i0 = R
+        wh.i1 = GH
+        wh.i2 = r.H
+        rt.launch[S, A, W_LINEAR_DW](wh, GH * r.H, GH * r.H * R)
+        var hb = WArgs()
+        hb.p0 = _bp(dhg)
+        hb.p1 = _bp(g_bih + GH * ES)
+        hb.i0 = R
+        hb.i1 = GH
+        rt.launch[S, A, W_COLSUM](hb, GH, GH * R)
+        if gin >= 0:
+            var da = WArgs()
+            da.p0 = _bp(dxg)
+            da.p1 = _bp(par)
+            da.p2 = _bp(rt.at(gin))
+            da.i0 = r.F
+            da.i1 = GH
+            rt.launch[S, A, W_MM_ACC](da, R * r.F, R * r.F * GH)
+    elif k == LAYER_NN_MHA:
+        _mha_backward[S, A, DEV](rt, plan, lay, B, x_addr, o_p, o_g, seed, step, lens, i, gi, gin, xin, par, gpar)
+    elif k == LAYER_CONCAT:
+        var so = spec.out_shape[i]
+        var ax = Int(plan.farg[i])
+        var inner = 1
+        for q in range(ax + 1, so.ndim):  # small-loop(the sample rank): shape metadata
+            inner *= so.d[q]
+        var start = 0
+        for q in range(SPEC2_ARGS):  # driver-loop: over the concat's parts
+            var v = _xa(spec, i, q)
+            if v == CONCAT_UNUSED:
+                continue
+            var sh = spec.sample if v == -1 else spec.out_shape[v]
+            var w = sh.d[ax]
+            var gv = lay.grad[v] if v >= 0 else -1
+            if gv >= 0:
+                var sa = WArgs()
+                sa.p0 = _bp(gi)
+                sa.p1 = _bp(rt.at(gv))
+                sa.i0 = w
+                sa.i1 = so.d[ax]
+                sa.i2 = start
+                sa.i3 = inner
+                rt.launch[S, A, W_SLICE_ADD](sa, B * sh.count())
+            start += w
+    elif k == LAYER_MULTIPLY:
+        var s = _src_of(plan, i)
+        var other = _addr(rt, lay.act[s] if s >= 0 else -1, x_addr)
+        if gin >= 0:
+            a.p0 = _bp(gi)
+            a.p1 = _bp(other)
+            a.p2 = _bp(rt.at(gin))
+            rt.launch[S, A, W_MUL_ACC](a, cnt)
+        var gs = lay.grad[s] if s >= 0 else -1
+        if gs >= 0:
+            var b = WArgs()
+            b.p0 = _bp(gi)
+            b.p1 = _bp(xin)
+            b.p2 = _bp(rt.at(gs))
+            rt.launch[S, A, W_MUL_ACC](b, cnt)
+    else:
+        raise Error("model: the wide backward has no layer code " + String(k))
+
+
+def _mha_backward[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, lay: _Lay, B: Int, x_addr: Int, o_p: Int, o_g: Int, seed: UInt64,
+    step: Int, lens: Int, i: Int, gi: Int, gin: Int, xin: Int, par: Int, gpar: Int,
+) raises:
+    """multihead_attention's backward (module note of `_layout`): the output projection's dW, db and dctx; the
+    weights' gradient through the dropout, the softmax VJP, dq and dk / dv; the input projections' dW, db and the
+    input's (and a cross source's) gradient."""
+    comptime ES = size_of[Scalar[S]]()
+    ref spec = plan.spec
+    var m = _mha(spec, i)
+    var self_attn = m.src == NN_MHA_SELF
+    var bias = (m.flags & NN_MHA_BIAS) != 0
+    var E = m.E
+    var w_out = par + E * (E + 2 * m.kd) * ES
+    var g_out = gpar + E * (E + 2 * m.kd) * ES
+    var g_bin = g_out + E * E * ES
+    var g_bout = g_bin + 3 * E * ES
+    var qs = 3 * E if self_attn else E
+    var ks = 3 * E if self_attn else 2 * E
+    var koff = E if self_attn else 0
+    var voff = 2 * E if self_attn else E
+    var RT = B * m.T
+    var RS = B * m.S
+    var ctx = rt.at(lay.f(i, 4))
+    var dctx = rt.at(lay.b(i, 0))
+    var dw = rt.at(lay.b(i, 1))
+    var dq = rt.at(lay.b(i, 2))
+    var dkv = rt.at(lay.b(i, 3))
+    var wo = WArgs()
+    wo.p0 = _bp(ctx)
+    wo.p1 = _bp(gi)
+    wo.p2 = _bp(g_out)
+    wo.i0 = RT
+    wo.i1 = E
+    wo.i2 = E
+    rt.launch[S, A, W_LINEAR_DW](wo, E * E, E * E * RT)
+    if bias:
+        var bo = WArgs()
+        bo.p0 = _bp(gi)
+        bo.p1 = _bp(g_bout)
+        bo.i0 = RT
+        bo.i1 = E
+        rt.launch[S, A, W_COLSUM](bo, E, E * RT)
+    var dc = WArgs()
+    dc.p0 = _bp(gi)
+    dc.p1 = _bp(w_out)
+    dc.p2 = _bp(dctx)
+    dc.i0 = E
+    dc.i1 = E
+    rt.launch[S, A, W_LINEAR_DX](dc, RT * E, RT * E * E)
+    var drop = plan.farg[i] > 0.0
+    var at = WArgs()
+    _att_args[A](at, m, qs, ks, koff, voff, drop, step * plan.n + i, plan.farg[i], seed, lens)
+    var dp = at
+    dp.p0 = _bp(dctx)
+    dp.p1 = _bp(rt.at(lay.f(i, 1)))
+    dp.p2 = _bp(dw)
+    var nw = B * m.Hn * m.T * m.S
+    rt.launch[S, A, W_ATT_DP](dp, nw, nw * (E // m.Hn))
+    var ds = at
+    ds.p0 = _bp(rt.at(lay.f(i, 2)))
+    ds.p2 = _bp(dw)
+    rt.launch[S, A, W_ATT_DS](ds, B * m.Hn * m.T, 2 * nw)
+    var dqa = at
+    dqa.p0 = _bp(dw)
+    dqa.p1 = _bp(rt.at(lay.f(i, 1)))
+    dqa.p2 = _bp(dq)
+    rt.launch[S, A, W_ATT_DQ](dqa, RT * E, RT * E * m.S)
+    var dka = at
+    dka.p0 = _bp(dw)
+    dka.p1 = _bp(rt.at(lay.f(i, 0)))
+    dka.p2 = _bp(rt.at(lay.f(i, 3)))
+    dka.p3 = _bp(dctx)
+    dka.p4 = _bp(dkv)
+    rt.launch[S, A, W_ATT_DKV](dka, RS * E, 2 * RS * E * m.T)
+    # the input projections
+    var wi = WArgs()
+    wi.p0 = _bp(xin)
+    wi.p1 = _bp(dq)
+    wi.p2 = _bp(gpar)
+    wi.i0 = RT
+    wi.i1 = E
+    wi.i2 = qs
+    rt.launch[S, A, W_LINEAR_DW](wi, E * qs, E * qs * RT)
+    if bias:
+        var bi = WArgs()
+        bi.p0 = _bp(dq)
+        bi.p1 = _bp(g_bin)
+        bi.i0 = RT
+        bi.i1 = qs
+        rt.launch[S, A, W_COLSUM](bi, qs, qs * RT)
+    if gin >= 0:
+        var dx = WArgs()
+        dx.p0 = _bp(dq)
+        dx.p1 = _bp(par)
+        dx.p2 = _bp(rt.at(gin))
+        dx.i0 = E
+        dx.i1 = qs
+        rt.launch[S, A, W_LINEAR_DX](dx, RT * E, RT * E * qs)
+    if not self_attn:
+        var mem = x_addr if m.src == -1 else rt.at(lay.act[m.src])
+        var wk = WArgs()
+        wk.p0 = _bp(mem)
+        wk.p1 = _bp(dkv)
+        wk.p2 = _bp(gpar + E * E * ES)
+        wk.i0 = RS
+        wk.i1 = m.kd
+        wk.i2 = 2 * E
+        rt.launch[S, A, W_LINEAR_DW](wk, m.kd * 2 * E, m.kd * 2 * E * RS)
+        if bias:
+            var bk = WArgs()
+            bk.p0 = _bp(dkv)
+            bk.p1 = _bp(g_bin + E * ES)
+            bk.i0 = RS
+            bk.i1 = 2 * E
+            rt.launch[S, A, W_COLSUM](bk, 2 * E, 2 * E * RS)
+        var gm = lay.grad[m.src] if m.src >= 0 else -1
+        if gm >= 0:
+            var dm = WArgs()
+            dm.p0 = _bp(dkv)
+            dm.p1 = _bp(par + E * E * ES)
+            dm.p2 = _bp(rt.at(gm))
+            dm.i0 = m.kd
+            dm.i1 = 2 * E
+            rt.launch[S, A, W_LINEAR_DX](dm, RS * m.kd, RS * m.kd * 2 * E)
 
 
 # ---------------------------------------------------------------- fit
