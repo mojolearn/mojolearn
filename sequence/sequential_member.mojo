@@ -4202,8 +4202,10 @@ def _wide_bytes(values: List[Float64], dtype: Int) -> List[UInt8]:
 def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     """train_step / train_steps / loss_and_grads / apply_gradients / evaluate of a float64 / float16 model (lane
     seq-dtypes2): `_step`'s admissions in its order and words, then sequence/seq_wide.mojo `seq_wide_step`. Arrays
-    cross in the model's dtype: the gradient in and out, the losses; no device session is held between calls (each
-    call uploads the held buffers and reads back what it changed)."""
+    cross in the model's dtype: the gradient in and out, the losses. lane audit-wide: the parameters and optimizer
+    buffers stay on the column between calls in the model's training session (the float32 model's rule; each call
+    uploaded and read back all four before), the call uploads its batch and reads back its losses (and
+    loss_and_grads' gradient)."""
     var who = _step_name(part, stacked)
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before " + who)
