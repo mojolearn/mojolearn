@@ -215,9 +215,15 @@ SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expect
 CONFORMANCE_KEYS = {"refusal", "note", "verify_none", "verify"}
 VERIFY_FN_KEYS = {"makes", "calls", "values", "arrays", "digest", "column", "note",
                   # lane integ2 (misc-a2 W-VERIFY-SKIP): RESULT fields left out of the digest (seconds, not bits)
-                  "skip_fields"}
-#: (lane integ2, misc-a2 W-VERIFY-SAVE: a make fitted on its own light arrays before the function's call)
-VERIFY_FN_MAKE_KEYS = {"estimator", "construct", "fit", "fit_arrays"}
+                  "skip_fields",
+                  # lane wire5-gen (leftovers3 W-LO10): the lane's own files ([{name, text}], written into its scratch
+                  # directory; a tamper changes the first), the result-object fields that are STATES, and the
+                  # multi-call form run on that state after the call ("on" -1 the state; the call with "digest")
+                  "files", "state_fields", "after"}
+#: (lane integ2, misc-a2 W-VERIFY-SAVE: a make fitted on its own light arrays before the function's call; lane
+#: wire5-gen, W-LO10: "construct_of", the construct of that estimator's own conformance_verify, copied here)
+VERIFY_FN_MAKE_KEYS = {"estimator", "construct", "fit", "fit_arrays", "construct_of"}
+VERIFY_FN_AFTER_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note"}
 VERIFY_FN_CALL_KEYS = {"on", "method", "values", "arrays", "as"}
 REFUSAL_KEYS = {"param", "kind", "value", "text"}
 SYMBOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -1393,6 +1399,16 @@ def check_verify_form(gen, f, v, w):
                 or mk.get("estimator") not in _ESTIMATORS or not isinstance(mk.get("construct", {}), dict):
             gen.problem(wm, "a make is {\"estimator\": a schema estimator, \"construct\": {param: value}}")
             continue
+        if "construct_of" in mk:
+            # lane wire5-gen (leftovers3 W-LO10): another estimator's own verify construct, copied into the make (the
+            # stored conformance holds the values; gen_verify_table reads "construct" only)
+            of = (_ESTIMATORS.get(mk["construct_of"]) or {}).get("conformance_verify")
+            if "construct" in mk or not isinstance(of, dict) or not isinstance(of.get("construct"), dict):
+                gen.problem(wm, "construct_of names an estimator whose conformance_verify has a \"construct\", and "
+                                "replaces construct")
+                continue
+            mk["construct"] = dict(of["construct"])
+            del mk["construct_of"]
         if ("fit" in mk or "fit_arrays" in mk) and (mk.get("fit") is not True or not mk.get("fit_arrays")):
             gen.problem(wm, "fit takes true, with \"fit_arrays\" (case arrays X and y the make is fitted on)")
         elif "fit_arrays" in mk:
@@ -1430,6 +1446,38 @@ def check_verify_form(gen, f, v, w):
         gen.problem(w, "digest is \"result\" or \"make:<k>\"")
     if v.get("column", "any") not in CASE_COLUMNS:
         gen.problem(w, "column is %s" % " / ".join(CASE_COLUMNS))
+    # lane wire5-gen (leftovers3 W-LO10)
+    files = v.get("files", [])
+    if not isinstance(files, list) or not all(isinstance(x, dict) and set(x) == {"name", "text"}
+                                              and isinstance(x["name"], str) and x["name"] and "/" not in x["name"]
+                                              and isinstance(x["text"], str) for x in files):
+        gen.problem(w, "files is [{\"name\": a file name in the lane's directory, \"text\": its text}]")
+    state_fields = v.get("state_fields", [])
+    if not isinstance(state_fields, list) or not all(x in outputs for x in state_fields):
+        gen.problem(w, "state_fields lists outputs of %s that are STATES" % f.get("name"))
+    after = v.get("after")
+    if after is not None:
+        if not state_fields or not isinstance(after, list) or not after:
+            gen.problem(w, "after is a nonempty list of calls run on the state_fields' state")
+        else:
+            seen = set()
+            digests = 0
+            for k, call in enumerate(after):
+                wc = "%s after[%d]" % (w, k)
+                if not isinstance(call, dict) or not gen._keys(call, VERIFY_FN_AFTER_KEYS, wc) \
+                        or not isinstance(call.get("method"), str):
+                    gen.problem(wc, "an after call is {\"on\": -1 or \"$name\", \"method\", \"values\", \"as\", "
+                                    "\"digest\"}")
+                    continue
+                on = call.get("on", -1)
+                if not (on == -1 or (isinstance(on, str) and on in seen)):
+                    gen.problem(wc, "on is -1 (the state) or an earlier after call's \"as\"")
+                if isinstance(call.get("as"), str):
+                    seen.add(call["as"])
+                if call.get("digest"):
+                    digests += 1
+            if digests != 1:
+                gen.problem(w, "exactly one after call has \"digest\": true")
 
 
 def check_result_class(gen, f, rc, w):
@@ -1570,6 +1618,9 @@ def manifest_function(gen, f):
                 entry["json_text"] = True  # misc-b W4: the adapter lends json.dumps(value) (once, at the call)
             if by_name[name].get("lent_text"):
                 entry["lent_text"] = True  # lane integ2 (nn2b2 W2): an int beyond int64 is lent as its decimal text
+            if by_name[name].get("ints_exact"):
+                # lane wire5-gen (leftovers3 W-LO12): a list of ints only is sent as INTEGERS, any float item NUMBERS
+                entry["ints_exact"] = True
             if isinstance(by_name[name].get("python_tuple"), dict):
                 entry["python_tuple"] = dict(by_name[name]["python_tuple"])  # parity-classic W8 (lane parity)
             params.append(entry)

@@ -49,6 +49,13 @@ differs or is missing, so the header cannot drift:
                            family numbers 54, 56, 62-72, 76, 77 and COUNT 78, MOJOLEARN_VALUE_TENSORS 10 (now taken:
                            the manifest's value_kinds must carry it) and MOJOLEARN_VALUE_BYTES 15 (== SCHEMA_VALUE_BYTES)
 
+    ABI 14 (lane wire5-gen; docs/plans/WIRE_MOVE_CONTRACT.md): MOVE_DEFINES pins the version 14 and the move lanes'
+                           numbers; MOJOLEARN_LAYOUT_STRIDED / _STRIDED_* / _DTYPE_BOOL .. _DATETIME == ADMIT_* of
+                           core/admission_array.mojo, _LAYOUT_Y_MATRIX == MEMBER_Y_MATRIX and _PRESENT_<N> == PRESENT_<N>
+                           core/member_present.mojo, _CALL_FORM_<N> == PRESENT_CALL_<N> core/member_present_entry.mojo,
+                           _RESULT_FORM_<N> == RESULT_FORM_<N> core/member_result.mojo, _VALUE_TREE / _TREE_<N> ==
+                           SCHEMA_VALUE_TREE / TREE_<N> core/member_param_tree.mojo; the ten new entries are REQUIRED
+
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
 capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
 `mojolearn_*` function the header does not declare.
@@ -82,6 +89,14 @@ SOURCES = {
     "lent": "core/member_lent.mojo",
     # lane CORE-VERIFY (ABI 12): the core verify's words (MOJOLEARN_VERIFY_* == VERIFY_*)
     "verify": "core/verify_types.mojo",
+    # ABI 14 (lane wire5-gen; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' words. core-admission: the strided
+    # descriptor and its dtypes; core-labels-out: the y-matrix bit, the presented forms, the call forms, the RESULT
+    # forms; core-params: the TREE kind and its node words
+    "admission": "core/admission_array.mojo",
+    "present": "core/member_present.mojo",
+    "present_entry": "core/member_present_entry.mojo",
+    "result_form": "core/member_result.mojo",
+    "tree": "core/member_param_tree.mojo",
 }
 
 #: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
@@ -97,13 +112,30 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest"
                     # ABI 12 (lane CORE-VERIFY): the core verify every generated adapter's verify() calls, and the digest
                     # of a RESULT
                     "mojolearn_verify_count", "mojolearn_verify_name", "mojolearn_verify_find", "mojolearn_verify_run",
-                    "mojolearn_verify_coverage", "mojolearn_result_digest")
+                    "mojolearn_verify_coverage", "mojolearn_result_digest",
+                    # ABI 14 (lane wire5-gen; the move lanes' entries every generated runtime calls, WIRE_MOVE_CONTRACT.md)
+                    "mojolearn_member_output_form", "mojolearn_estimator_attribute_form", "mojolearn_device_word",
+                    "mojolearn_state_save", "mojolearn_state_load", "mojolearn_model_load_as",
+                    "mojolearn_estimator_new_with_block", "mojolearn_estimator_param_names",
+                    "mojolearn_estimator_new_framework", "mojolearn_estimator_method_for")
+
+#: ABI 14 (lane wire5-gen): the move lanes' words, pinned as their RESULTs state them (the mirror rules tie each to
+#: its Mojo constant). MOJOLEARN_LAYOUT_Y_MATRIX is NOT 2048: core-admission's MOJOLEARN_LAYOUT_STRIDED 2048 is or-ed
+#: into the same y_dtype word (core-labels-out's 2048 collided with it; the contract moves Y_MATRIX to 4096).
+MOVE_ABI_VERSION = 14
+MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": MOVE_ABI_VERSION, "MOJOLEARN_CLASSES_GIVEN": -2,
+                "MOJOLEARN_LAYOUT_STRIDED": 2048, "MOJOLEARN_LAYOUT_Y_MATRIX": 4096, "MOJOLEARN_STRIDED_WORDS": 22,
+                "MOJOLEARN_DTYPE_BOOL": 16, "MOJOLEARN_DTYPE_I16": 17, "MOJOLEARN_DTYPE_U16": 18,
+                "MOJOLEARN_DTYPE_U64": 19, "MOJOLEARN_DTYPE_DATETIME": 20, "MOJOLEARN_SPARSE_DENSIFY": 4,
+                "MOJOLEARN_VALUE_TREE": 16, "MOJOLEARN_TREE_LIST": 20, "MOJOLEARN_TREE_TUPLE": 21,
+                "MOJOLEARN_TREE_DICT": 22, "MOJOLEARN_TREE_ARRAY": 23, "MOJOLEARN_CALL_FORM_DST": 0,
+                "MOJOLEARN_CALL_FORM_RESULT": 1}
 
 #: ABI 13 (lane wire-gen, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1, A3.3, A7, wire-core's part): the exact
 #: values the wave-1 header declares. The mirror rules above already tie each define to its Mojo constant; these pin
 #: the numbers the contract fixed, so a header (and its Mojo side) that lost one of them, or reused a number, fails.
 WAVE1_ABI_VERSION = 13
-WAVE1_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": WAVE1_ABI_VERSION, "MOJOLEARN_FAMILY_COUNT": 78,
+WAVE1_DEFINES = {"MOJOLEARN_FAMILY_COUNT": 78,  # (the version itself is MOVE_DEFINES' 14 now: lane wire5-gen)
                  "MOJOLEARN_FAMILY_CAUSAL": 54, "MOJOLEARN_FAMILY_EXPLAIN": 56,
                  "MOJOLEARN_FAMILY_NN_SESSION": 62, "MOJOLEARN_FAMILY_NN_SEQUENTIAL": 63, "MOJOLEARN_FAMILY_NN_LAYER": 64,
                  "MOJOLEARN_FAMILY_NN_BLOCK": 65, "MOJOLEARN_FAMILY_NN_OPTIM": 66, "MOJOLEARN_FAMILY_NN_SCHEDULE": 67,
@@ -166,9 +198,23 @@ def mojo_name(define):
              # core has no SCHEMA_VALUE_ of it)
              "MOJOLEARN_VALUE_LENT": ("capi", "CAPI_VALUE_LENT"),
              # lane LENT (FOR GENFIX; lane GENFIX3): the element count from which a float64 ARRAY may be lent
-             "MOJOLEARN_LENT_MIN_ELEMENTS": ("lent", "LENT_MIN_ELEMENTS")}
+             "MOJOLEARN_LENT_MIN_ELEMENTS": ("lent", "LENT_MIN_ELEMENTS"),
+             # ABI 14 (lane wire5-gen; the move lanes' own constants: WIRE_MOVE_CONTRACT.md)
+             "MOJOLEARN_LAYOUT_STRIDED": ("admission", "ADMIT_LAYOUT_STRIDED"),
+             "MOJOLEARN_STRIDED_WORDS": ("admission", "ADMIT_STRIDED_WORDS"),
+             "MOJOLEARN_STRIDED_SWAP": ("admission", "ADMIT_STRIDED_SWAP"),
+             "MOJOLEARN_LAYOUT_Y_MATRIX": ("present", "MEMBER_Y_MATRIX"),
+             "MOJOLEARN_CALL_FORM_DST": ("present_entry", "PRESENT_CALL_DST"),
+             "MOJOLEARN_CALL_FORM_RESULT": ("present_entry", "PRESENT_CALL_RESULT"),
+             "MOJOLEARN_VALUE_TREE": ("tree", "SCHEMA_VALUE_TREE"),
+             "MOJOLEARN_VALUE_STRIDED": ("capi", "CAPI_VALUE_STRIDED")}
     if define in named:
         return named[define]
+    for prefix, key, target in (("MOJOLEARN_PRESENT_", "present", "PRESENT_"),
+                                ("MOJOLEARN_RESULT_FORM_", "result_form", "RESULT_FORM_"),
+                                ("MOJOLEARN_TREE_", "tree", "TREE_")):
+        if define.startswith(prefix):
+            return key, target + define[len(prefix):]
     for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
                                 ("MOJOLEARN_OP_", "abi", "MEMBER_OP_"),
                                 ("MOJOLEARN_DTYPE_", "abi", "MEMBER_"),
@@ -294,7 +340,10 @@ def main():
         key, name = target
         if define.startswith("MOJOLEARN_DTYPE_") and name not in values[key]:
             # W2 (THE ONE dtype table; W2-CAPI): a dtype code the core declares no MEMBER_ word for is capi's CAPI_DTYPE_
-            key, name = "capi", "CAPI_DTYPE_" + define[len("MOJOLEARN_DTYPE_"):]
+            # (ABI 14, lane wire5-gen: else core-admission's ADMIT_DTYPE_: BOOL, I16, U16, U64, DATETIME)
+            word = define[len("MOJOLEARN_DTYPE_"):]
+            key, name = ("capi", "CAPI_DTYPE_" + word) if "CAPI_DTYPE_" + word in values["capi"] else \
+                ("admission", "ADMIT_DTYPE_" + word)
         if name not in values[key]:
             problems.append("%s: %s mirrors %s, which %s does not define" % (HEADER, define, name, SOURCES[key]))
         elif values[key][name] != value:
@@ -338,6 +387,11 @@ def main():
         if defines.get(name) != value:
             problems.append("%s: %s = %s; interface version %d fixes %d (docs/plans/WIRE_WAVE1_CONTRACT.md A1 / A7)" % (
                 HEADER, name, defines.get(name), WAVE1_ABI_VERSION, value))
+    # ABI 14 (lane wire5-gen): the move lanes' numbers (MOVE_DEFINES; docs/plans/WIRE_MOVE_CONTRACT.md)
+    for name, value in sorted(MOVE_DEFINES.items()):
+        if defines.get(name) != value:
+            problems.append("%s: %s = %s; interface version %d fixes %d (docs/plans/WIRE_MOVE_CONTRACT.md)" % (
+                HEADER, name, defines.get(name), MOVE_ABI_VERSION, value))
     # lane P3-W1B: EVERY code the manifest carries has its header name with the same value (an adapter generated from
     # the manifest and one written against the header must read the same numbers): walk both lists
     problems.extend(manifest_problems(root, defines))
