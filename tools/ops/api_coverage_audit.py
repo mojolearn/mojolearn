@@ -436,7 +436,15 @@ def _arm(root, registry, patch, block):
         elif pl.startswith("+") and not pl.startswith("+++"):
             added.append(pl[1:])
     words = set()
-    for w in WORD_RE.findall("\n".join(block + added)):
+    text = "\n".join(block + added)
+    # a function lane's name ("fn-metrics-completeness-score", tools/identity_lanes) names `metrics.completeness_score`
+    # and `completeness_score`: every split of its words into a module and a name
+    for lane in re.findall(r"\bfn-([a-z0-9]+(?:-[a-z0-9]+)+)", text):
+        parts = lane.split("-")
+        for k in range(1, len(parts)):
+            words.add("_".join(parts[:k]) + "." + "_".join(parts[k:]))
+            words.add("_".join(parts[k:]))
+    for w in WORD_RE.findall(text):
         words.add(w)
         # a dotted word also counts by each of its prefixes ("Class.method" names Class)
         parts = w.split(".")
