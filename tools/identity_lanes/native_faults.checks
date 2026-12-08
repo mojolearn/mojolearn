@@ -1087,6 +1087,23 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_challenge_bu
 # verify_graph, verify_distributed_program, verify_partitioned_program. Caught by verify_commands_check test_oracle. C
 # smoke: capi/tests/smoke_verify.h (its lanes with an oracle would read REFUSED) once the generator writes the lanes
 checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.patch
+# ---- dist-optim (lane dist-optim, 2026-12-07: the optimizer gradient all-reduce, training/optimizer_all_reduce.mojo)
+# dist-optim-skip-last-replica: training/optimizer_all_reduce.mojo:68 (device kernel) and :169 (host column) fold every
+# replica but the last; SGD.step_all_reduce and every optimizer's step_all_reduce. Caught by optimizer_all_reduce_check
+# cases 0 (1.0 -> 1.125) and 2 (0.25 -> 0.0).
+checks/native_tests/optimizer_all_reduce_check.mojo	training/sabotage/dist_optim_skip_last_replica.patch
+# ---- dist-train (lane dist-train, 2026-12-07: Sequential.fit(devices=, logical_shards=, checkpoint_every=), THE DATA POSITION)
+# dist-train-mean-of-means: autograd/model.mojo _fit_shard_waves weights each logical shard 1 / S (the mean of the shard
+# means) instead of rows / batch; Sequential.fit(devices=). Caught by sequential_plan_check case 0 (w 2.5 -> 1.8333334).
+# Verify lane distributed.sequential_shards would also move.
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/dist_train_mean_of_means.patch
+# dist-train-position-lost: autograd/model.mojo a resumed epoch restarts at batch 0 (THE ARRAY POSITION ignored);
+# Sequential.fit(resume=True) after a periodic checkpoint. Caught by sequential_plan_check case 2.
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/dist_train_position_lost.patch
+# dist-train-dp-position: autograd/distributed_checkpoint.mojo restore_distributed_state drops the record's data
+# position; Session.load_distributed then fit. Caught by training_distributed_program fixture 13 (and verify lane
+# distributed.midepoch_resume against distributed.uninterrupted_replay).
+checks/native_tests/training_distributed_program.mojo	autograd/sabotage/dist_train_dp_position.patch
 # ---- fast-kernels2 (lane fast-kernels2, 2026-12-07): the options a fast library opened with a new kernel; one arm each
 # faults-fk2-cd-fast-soft: solver/impl/cd.mojo:1175 cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # parallel_classical.fit_coordinate_descent with several devices in a fast library. Caught by fast_kernels2_device

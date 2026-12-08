@@ -112,6 +112,17 @@ from sequence.opt_entry_device import seq_opt_device_v1
 from sequence.exec_device import DeviceExec
 from autograd.session_tensor_io import session_address_of, session_at, session_tensor_new
 from training.optimizer_public import resident_param_copy_to
+# lane dist-optim (2026-12-07): the gradient all-reduce across the optimizer plan's devices (step_all_reduce) and
+# across processes through the cross-vendor Coordinator (join / leave)
+from core.device_plan import DevicePlan
+from training.optimizer_device_plan import optimizer_device_plan
+from training.optimizer_all_reduce import AllReduceDevices, all_reduce_run, ALL_REDUCE_FOLD, ALL_REDUCE_SCALE
+from training.optimizer_cross_worker import (
+    OptimizerWorker, optimizer_state_digest, optimizer_worker_join, optimizer_worker_exchange,
+    optimizer_worker_commit, optimizer_worker_close, optimizer_worker_leave,
+)
+from core.cross_vendor_member import cross_vendor_text
+from core.member_route_rule import MEMBER_ROUTE_VENDOR
 
 # ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)
 comptime OPTIM_SGD = 0
@@ -147,6 +158,10 @@ comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (f
 comptime Q_SET_FLAGS = 16         # LAMB opt.flags = value (state word 8; lane parity-nn: the door's seq_word_set 8)
 comptime Q_STATE_ITEMS = 17       # Adafactor's `state`: per parameter row_var / col_var (or variance) (lane parity-nn)
 comptime Q_PARAM_DEVICE = 30      # param_device(j, session=): tensor j as a tensor id of the session (lane parity-nn2)
+# lane dist-optim (2026-12-07): the distributed optimizer
+comptime Q_STEP_ALL_REDUCE = 31   # step_all_reduce(replica_grads, max_norm=None, world_size=None): params then R*J grads
+comptime Q_JOIN = 32              # join(address, ranks, world_size, name=None, connect_timeout=60, timeout=120)
+comptime Q_LEAVE = 33             # leave(): the Coordinator's "done"; returns the rounds committed
 
 # ---- export blocks (attributes)
 comptime B_T = MEMBER_BLOCK_FAMILY             # t (int64)
@@ -362,6 +377,20 @@ struct OptimSlot(Movable, Defaultable):
     var export_f32: List[Float32]
     var export_i32: List[Int32]
     var scalars: List[Float64]
+    # ---- lane dist-optim: the all-reduce (placed at the first step_all_reduce, kept; empty and untouched by every
+    # other method)
+    var ar_plan: List[DevicePlan]     # the optimizer device plan, read once
+    var ar_devices: AllReduceDevices  # per-device staging, placed once per (n, replicas, form)
+    var ar_out: List[Float32]         # the mean (n) or this worker's quotients (replicas x n)
+    var ar_parts: List[Int]           # replica gradient addresses (R x J), refilled in place
+    var ar_offsets: List[Int]         # J + 1 flat offsets, refilled in place
+    var ar_addr: List[Int]            # the step's array block (params, then the reduced gradient's slices)
+    var ar_ranks: List[Int64]
+    var ar_shapes: List[Int]
+    var ar_dtypes: List[Int64]
+    var ar_digest_addr: List[Int]
+    var ar_digest_bytes: List[Int]
+    var worker: OptimizerWorker
 
     def __init__(out self):
         self.generation = 0
@@ -411,6 +440,18 @@ struct OptimSlot(Movable, Defaultable):
         self.export_f32 = List[Float32]()
         self.export_i32 = List[Int32]()
         self.scalars = List[Float64](length=8, fill=0.0)
+        self.ar_plan = List[DevicePlan]()
+        self.ar_devices = AllReduceDevices()
+        self.ar_out = List[Float32]()
+        self.ar_parts = List[Int]()
+        self.ar_offsets = List[Int]()
+        self.ar_addr = List[Int]()
+        self.ar_ranks = List[Int64]()
+        self.ar_shapes = List[Int]()
+        self.ar_dtypes = List[Int64]()
+        self.ar_digest_addr = List[Int]()
+        self.ar_digest_bytes = List[Int]()
+        self.worker = OptimizerWorker()
 
 
 @always_inline
@@ -1059,6 +1100,9 @@ def _registry(mut g: TorchGroup, arr: _Arrays, name: String) raises:
 
 def _close(slot: _SlotPtr):
     """Release the tables' slots this optimizer opened (the door's finalize / `optimizer_owner_close`). Never raises."""
+    if slot[].worker.joined:
+        # lane dist-optim: a joined optimizer freed mid-run drops its connection (the Coordinator refuses the group)
+        optimizer_worker_close(slot[].worker)
     if _torch(slot[].kind):
         for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
             var h = slot[].groups[gi].handle
@@ -2156,6 +2200,240 @@ def _param_device_torch(slot: _SlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- the entry
 
 
+# ---------------------------------------------------------------- lane dist-optim: the distributed optimizer
+# step_all_reduce = DistributedDataParallel's gradient averaging (sum_r g_r / W, its default allreduce_hook) in a fixed
+# order (training/optimizer_all_reduce.mojo), then THIS optimizer's own `step` on the mean: one step path, reached
+# through a view of the call whose array block is (params, the mean's per-tensor slices) and whose finals are the
+# step's (max_norm first). join / leave make the optimizer a Worker of the existing cross-vendor Coordinator
+# (training/optimizer_cross_worker.mojo). Nothing here runs for any other method.
+
+
+def _ar_where(slot: _SlotPtr, method: String) -> String:
+    return "mojolearn." + optim_kind_name(slot[].kind) + "." + method
+
+
+def _param_count(slot: _SlotPtr) -> Int:
+    if _torch(slot[].kind):
+        var J = 0
+        for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+            J += slot[].groups[gi].count
+        return J
+    return len(slot[].sizes)
+
+
+# lane dist-train (2026-12-07): the refusal of device-resident parameters ("call params_to_host() first") is gone.
+# The fold runs on the plan's devices from the replica gradients as before; the optimizer's own `step` then updates
+# the parameters where they live (training/optimizer_public.mojo `public_step`, its p_dev arm: the mean is uploaded
+# into the slot's gradient buffer once, as `step(grads)` on device parameters does), and a joined worker's per-step
+# state is THE STATE CHAIN (training/optimizer_cross_worker.mojo), which reads no parameter back from the device.
+
+
+def _ar_digest(slot: _SlotPtr, arr: _Arrays, J: Int, t: Int) -> String:
+    slot[].ar_digest_addr.clear()
+    slot[].ar_digest_bytes.clear()
+    for j in range(J):  # driver-loop: over the parameter tensors in registry order
+        slot[].ar_digest_addr.append(arr.address(j))
+        slot[].ar_digest_bytes.append(arr.elements(j) * 4)
+    return optimizer_state_digest(slot[].ar_digest_addr, slot[].ar_digest_bytes, t)
+
+
+def _step_reduced(slot: _SlotPtr, call: _CallPtr, J: Int, base: Int) raises:
+    """This optimizer's `step(grads, max_norm)` with grads = the reduced gradient at `base` (flat, registry order):
+    the call's array block is swapped for (params, the gradient's slices) for the step and restored after it."""
+    var arr = _Arrays(call)
+    slot[].ar_addr.clear()
+    slot[].ar_ranks.clear()
+    slot[].ar_shapes.clear()
+    slot[].ar_dtypes.clear()
+    var rp = _I64P(unsafe_from_address=arr.ranks)
+    var sp = _IP(unsafe_from_address=arr.shapes)
+    var dp = _I64P(unsafe_from_address=arr.dtypes)
+    for half in range(2):  # small-loop(2: the parameters, then the reduced gradient)
+        for j in range(J):  # driver-loop: over the parameter tensors
+            slot[].ar_addr.append(arr.address(j) if half == 0 else base + slot[].ar_offsets[j] * 4)
+            slot[].ar_ranks.append(rp[j])
+            slot[].ar_shapes.append(sp[j])
+            slot[].ar_dtypes.append(dp[j] if half == 0 else Int64(MEMBER_F32))
+    var saved_arrays = call[].arrays
+    var saved_count = call[].array_count
+    var saved_ranks = call[].array_ranks
+    var saved_shapes = call[].array_shapes
+    var saved_dtypes = call[].array_dtypes
+    var saved_keys = call[].array_keys
+    call[].arrays = Int(slot[].ar_addr.unsafe_ptr())
+    call[].array_count = 2 * J
+    call[].array_ranks = Int(slot[].ar_ranks.unsafe_ptr())
+    call[].array_shapes = Int(slot[].ar_shapes.unsafe_ptr())
+    call[].array_dtypes = Int(slot[].ar_dtypes.unsafe_ptr())
+    call[].array_keys = 0
+    try:
+        if _torch(slot[].kind):
+            _step_torch(slot, call, Q_STEP)
+        else:
+            _seq_step(slot, call)
+    except error:
+        call[].arrays = saved_arrays
+        call[].array_count = saved_count
+        call[].array_ranks = saved_ranks
+        call[].array_shapes = saved_shapes
+        call[].array_dtypes = saved_dtypes
+        call[].array_keys = saved_keys
+        raise error^
+    call[].arrays = saved_arrays
+    call[].array_count = saved_count
+    call[].array_ranks = saved_ranks
+    call[].array_shapes = saved_shapes
+    call[].array_dtypes = saved_dtypes
+    call[].array_keys = saved_keys
+
+
+def _step_all_reduce(slot: _SlotPtr, call: _CallPtr) raises:
+    """step_all_reduce(replica_grads, max_norm=None, world_size=None): finals [0] max_norm (the step's), [1]
+    world_size; arrays: the held params (J), then R replica lists of J gradients, replica-major."""
+    _need_bound(slot)
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var J = _param_count(slot)
+    var given = arr.count - J
+    if J < 1 or given < J or given % J != 0:
+        raise Error("ValueError: " + _ar_where(slot, "step_all_reduce") + ": the replica gradient lists must each "
+            + "hold one gradient per parameter")
+    var R = given // J
+    var world = R
+    if not v.nil(1):
+        world = v.integer(1, "world_size")
+    if slot[].worker.joined:
+        if not v.nil(1) and world != slot[].worker.world:
+            raise Error("ValueError: " + _ar_where(slot, "step_all_reduce") + ": world_size=" + String(world)
+                + " but this optimizer joined its Coordinator with world_size=" + String(slot[].worker.world))
+        world = slot[].worker.world
+        if R != len(slot[].worker.w.shards):
+            raise Error("ValueError: " + _ar_where(slot, "step_all_reduce") + ": " + String(R) + " replica gradient "
+                + "lists for the " + String(len(slot[].worker.w.shards)) + " replica ranks this optimizer joined with")
+    elif world != R:
+        raise Error("ValueError: " + _ar_where(slot, "step_all_reduce") + ": world_size=" + String(world) + " with "
+            + String(R) + " replica gradient lists: the other replicas' gradients are in other processes; join() "
+            + "their Coordinator first")
+    slot[].ar_offsets.clear()
+    slot[].ar_offsets.append(0)
+    for j in range(J):  # driver-loop: over the parameter tensors (the registry's flat offsets)
+        slot[].ar_offsets.append(slot[].ar_offsets[j] + arr.elements(j))
+    slot[].ar_parts.clear()
+    for r in range(R):  # driver-loop: over the replicas in ascending rank
+        for j in range(J):  # driver-loop: over the parameter tensors (one view check each, as step's)
+            var i = J + r * J + j
+            if not _f32_ok(arr, i):
+                _check_f32(arr, i, j, "replica_grads[" + String(r) + "]", optim_kind_name(slot[].kind)
+                    + ".step_all_reduce")
+            var same = arr.rank(i) == arr.rank(j)
+            if same:
+                for axis in range(arr.rank(j)):  # small-loop(a tensor's rank)
+                    if arr.dim(i, axis) != arr.dim(j, axis):
+                        same = False
+            if not same:
+                raise Error("ValueError: " + _ar_where(slot, "step_all_reduce") + ": replica_grads[" + String(r)
+                    + "][" + String(j) + "] has shape " + _shape_text(arr, i) + ", params[" + String(j) + "] has "
+                    + _shape_text(arr, j))
+            slot[].ar_parts.append(arr.address(i))
+    var n = slot[].ar_offsets[J]
+    if len(slot[].ar_plan) == 0:
+        slot[].ar_plan.append(optimizer_device_plan())  # read once per optimizer
+    var base = 0
+    if slot[].worker.joined:
+        if n != slot[].worker.w.n:
+            raise Error("ValueError: " + _ar_where(slot, "step_all_reduce") + ": the parameters hold " + String(n)
+                + " floats; they held " + String(slot[].worker.w.n) + " at join()")
+        if len(slot[].ar_out) != R * n:
+            slot[].ar_out = List[Float32](length=R * n, fill=Float32(0))  # once per membership shape
+        all_reduce_run(slot[].ar_devices, slot[].ar_plan[0], Int(slot[].ar_out.unsafe_ptr()), slot[].ar_parts,
+                       slot[].ar_offsets, R, world, ALL_REDUCE_SCALE)
+        try:
+            base = optimizer_worker_exchange(slot[].worker, Int(slot[].ar_out.unsafe_ptr()))
+        except error:
+            optimizer_worker_close(slot[].worker)
+            raise error^
+    else:
+        if len(slot[].ar_out) != n:
+            slot[].ar_out = List[Float32](length=n, fill=Float32(0))  # once per registry size
+        all_reduce_run(slot[].ar_devices, slot[].ar_plan[0], Int(slot[].ar_out.unsafe_ptr()), slot[].ar_parts,
+                       slot[].ar_offsets, R, world, ALL_REDUCE_FOLD)
+        base = Int(slot[].ar_out.unsafe_ptr())
+    try:
+        _step_reduced(slot, call, J, base)
+        if slot[].worker.joined:
+            optimizer_worker_commit(slot[].worker)  # THE STATE CHAIN: the total's hash, no parameter read
+    except error:
+        if slot[].worker.joined:
+            optimizer_worker_close(slot[].worker)
+        raise error^
+
+
+def _ar_text(v: _Vals, k: Int, what: String) raises -> String:
+    if v.kind(k) != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: " + what + " must be a str")
+    return _VP(unsafe_from_address=v.at)[k].text.copy()
+
+
+def _join(slot: _SlotPtr, call: _CallPtr) raises:
+    """join(address, ranks, world_size, name=None, connect_timeout=60.0, timeout=120.0): finals in that order; the
+    held params are the call's arrays. Blocks until the Coordinator admits its whole group."""
+    _need_bound(slot)
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var J = _param_count(slot)
+    _held_params(slot, arr, J, Q_STEP)
+    var address = _ar_text(v, 0, "address")
+    var colon = address.rfind(":")
+    if colon <= 0 or colon == address.byte_length() - 1:
+        raise Error("ValueError: " + _ar_where(slot, "join") + ": address must be 'host:port', got '" + address + "'")
+    var host = String(address[byte=0:colon])
+    var port = 0
+    try:
+        port = Int(String(address[byte=colon + 1:address.byte_length()]))
+    except:
+        raise Error("ValueError: " + _ar_where(slot, "join") + ": address must be 'host:port', got '" + address + "'")
+    if port < 1 or port > 65535:
+        raise Error("ValueError: " + _ar_where(slot, "join") + ": port must be in 1..65535, got " + String(port))
+    var kind = v.kind(1)
+    if kind != SCHEMA_VALUE_NUMBERS and kind != SCHEMA_VALUE_INT:
+        raise Error("TypeError: ranks must be a list of ints")
+    var ranks = List[Int]()
+    ref rv = _VP(unsafe_from_address=v.at)[1]
+    if kind == SCHEMA_VALUE_INT:
+        ranks.append(Int(rv.integer))
+    else:
+        for k in range(len(rv.numbers)):  # driver-loop: over this worker's replica ranks (once per join)
+            var x = rv.numbers[k]
+            if x != Float64(Int(x)):
+                raise Error("TypeError: ranks must be a list of ints")
+            ranks.append(Int(x))
+    var world = v.integer(2, "world_size")
+    if world < 1:
+        raise Error("ValueError: " + _ar_where(slot, "join") + ": world_size must be >= 1")
+    var name = String("")
+    if not v.nil(3):
+        name = _ar_text(v, 3, "name")
+    var connect_timeout = 60.0 if v.nil(4) else v.real(4, "connect_timeout")
+    var timeout = 120.0 if v.nil(5) else v.real(5, "timeout")
+    var n = 0
+    for j in range(J):  # driver-loop: over the parameter tensors
+        n += arr.elements(j)
+    var vendor = String("cpu")
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        vendor = cross_vendor_text(MEMBER_ROUTE_VENDOR)
+    optimizer_worker_join(slot[].worker, host, port, name, ranks, world, vendor, connect_timeout, timeout, n,
+                          _ar_digest(slot, arr, J, 0))
+
+
+def _distributed(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    if query == Q_STEP_ALL_REDUCE:
+        _step_all_reduce(slot, call)
+    elif query == Q_JOIN:
+        _join(slot, call)
+    else:
+        _put_i64(call, "rounds", optimizer_worker_leave(slot[].worker))
+
+
 def _method(slot: _SlotPtr, call: _CallPtr) raises:
     var query = call[].block
     var kind = slot[].kind
@@ -2184,6 +2462,9 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
             _io_torch(slot, call, query)
         elif query == Q_PARAM_DEVICE:
             _param_device_torch(slot, call)
+        elif query >= Q_STEP_ALL_REDUCE and query <= Q_LEAVE:
+            # lane dist-optim: reached only after every existing query's test (nothing added before them)
+            _distributed(slot, call, query)
         else:
             raise Error("member ABI: " + optim_kind_name(kind) + " has no method query " + String(query))
         return
@@ -2195,6 +2476,8 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         _seq_load(slot, call)
     elif query == Q_STATE_ITEMS:
         _seq_state_items(slot, call)
+    elif query >= Q_STEP_ALL_REDUCE and query <= Q_LEAVE:
+        _distributed(slot, call, query)
     else:
         raise Error("member ABI: " + optim_kind_name(kind) + " has no method query " + String(query))
 
