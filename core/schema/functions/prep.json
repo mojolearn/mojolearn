@@ -9,7 +9,7 @@
       "doc": "ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.",
       "signature": ["X", "y", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 0, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 19, "floats": 2},
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 0, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix (n_samples, n_features)."},
@@ -30,7 +30,7 @@
       "doc": "Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.",
       "signature": ["X", "y", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 1, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 19, "floats": 2},
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 1, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Nonnegative feature matrix (counts or frequencies)."},
@@ -51,7 +51,7 @@
       "doc": "F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.",
       "signature": ["X", "y", "*", "center", "force_finite", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 2, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 19, "floats": 2},
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 2, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
@@ -74,7 +74,7 @@
       "doc": "Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.",
       "signature": ["X", "y", "*", "center", "force_finite", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 3, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 19, "floats": 2},
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 3, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
@@ -96,7 +96,7 @@
       "doc": "Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.",
       "signature": ["X", "y", "*", "discrete_features", "n_neighbors", "copy", "random_state", "n_jobs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 4, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 19, "floats": 2},
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 4, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
       "aux_counts": [{"address": 4, "count": {"int": 9}}],
       "arrays": [
@@ -122,7 +122,7 @@
       "doc": "Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.",
       "signature": ["X", "y", "*", "discrete_features", "n_neighbors", "copy", "random_state", "n_jobs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 5, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 19, "floats": 2},
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 5, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
       "aux_counts": [{"address": 4, "count": {"int": 9}}],
       "arrays": [
@@ -148,7 +148,7 @@
       "doc": "Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.",
       "signature": ["a", "method", "*", "axis", "nan_policy", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 6, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 19, "floats": 2},
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 6, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"r": {"int": 0}, "c": {"int": 1}},
       "entry_result": true,
       "arrays": [
@@ -169,23 +169,24 @@
       "name": "rank_genes_groups",
       "python": "mojolearn.rank_genes_groups",
       "doc": "Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.",
-      "signature": ["X", "groupby", "*", "method", "reference", "tie_correct", "corr_method", "device", "n_genes", "rankby_abs", "pts", "groups"],
+      "signature": ["X", "groupby", "*", "method", "reference", "tie_correct", "corr_method", "device", "n_genes", "rankby_abs", "pts", "groups", "estimator"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 7, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 19, "floats": 2},
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 7, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "g": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
       "result_object": true,
       "entry_result": true,
       "aux_counts": [{"address": 5, "count": {"int": 11}}],
       "aux_exact": [{"address": 5, "flag": {"int": 17}}],
       "texts": [{"param": "reference", "address": 6, "length": {"int": 15}}, {"param": "groups", "address": 7, "length": {"int": 16}}],
-      "note": "Python's def takes **kwds (LogisticRegression's keywords for method='logreg'), which the schema cannot state: `python` is the public path (the signature is not read by GEN). A keyword the C function does not list is refused with the generic surface's words.",
+      "note": "Python's def takes **kwds (LogisticRegression's keywords for method='logreg'), which the schema cannot state: `python` is the public path (the signature is not read by GEN). The C form takes them as `estimator` (c_only): a LogisticRegression state made with those keywords, cloned by the core (x_prep/prep_fn_entry.mojo `_rank_logreg`); the Python adapter makes it from **kwds (lane parity-large-b WIRING W7). A keyword the C function does not list is refused with the generic surface's words.",
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 12}, "shape": "[n,g]", "pack": {"address": 0}, "doc": "Expression matrix (n_cells, n_genes): dense, or a CSR matrix (the C library's sparse descriptor, MOJOLEARN_LAYOUT_SPARSE)."},
         {"name": "groupby", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes); groups ordered by sorted label (code-point order for TEXT)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
-        {"name": "method", "type": "enum", "default": "t-test", "spellings": {"wilcoxon": 0, "t-test": 1, "t-test_overestim_var": 2}, "c_refused": {"logreg": "NotImplementedError: mojolearn core C API: rank_genes_groups(method='logreg') fits one multinomial LogisticRegression on the tested groups' cells with Scanpy's **kwds (bindings/prep_rank_logreg_door.mojo on the Python composition host); the C function has no keyword pass-through and no op composing the LINEAR member yet (owed: an op of x_prep/prep_fn_entry.mojo fitting a LogisticRegression state's clone, ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md OWED 1)"}, "pack": {"int": 5}, "kind_texts": ["ValueError: rank_genes_groups: method must be one of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'", "ValueError: rank_genes_groups: method must be one of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'", "ValueError: rank_genes_groups: method must be one of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'", "", "ValueError: rank_genes_groups: method must be one of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'"], "enum_text": "ValueError: rank_genes_groups: method must be 'wilcoxon' or 't-test' (or 't-test_overestim_var' or 'logreg'), got '{str}'", "stage": "fit", "value": "str", "doc": "'t-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var'."},
+        {"name": "method", "type": "enum", "default": "t-test", "spellings": {"wilcoxon": 0, "t-test": 1, "t-test_overestim_var": 2, "logreg": 3}, "pack": {"int": 5}, "kind_texts": ["ValueError: rank_genes_groups: method must be one of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'", "ValueError: rank_genes_groups: method must be one of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'", "ValueError: rank_genes_groups: method must be one of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'", "", "ValueError: rank_genes_groups: method must be one of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'"], "enum_text": "ValueError: rank_genes_groups: method must be 'wilcoxon' or 't-test' (or 't-test_overestim_var' or 'logreg'), got '{str}'", "stage": "fit", "value": "str", "doc": "'t-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only)."},
+        {"name": "estimator", "type": "estimator", "family": "LOGISTIC", "kinds": ["LogisticRegression"], "default": null, "c_only": true, "pack": {"int": 19}, "kind_texts": ["TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}", "TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}", "TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}", "TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}", ""], "stage": "construct", "value": "estimator|None", "doc": "method='logreg' only: the LogisticRegression whose settings the fit uses (cloned, never fitted itself; Scanpy's **kwds are its constructor's keywords); None: LogisticRegression's defaults."},
         {"name": "corr_method", "type": "enum", "default": "benjamini-hochberg", "spellings": {"benjamini-hochberg": 0, "bonferroni": 1}, "pack": {"int": 6}, "kind_texts": ["ValueError: rank_genes_groups: corr_method must be one of 'benjamini-hochberg', 'bonferroni'", "ValueError: rank_genes_groups: corr_method must be one of 'benjamini-hochberg', 'bonferroni'", "ValueError: rank_genes_groups: corr_method must be one of 'benjamini-hochberg', 'bonferroni'", "", "ValueError: rank_genes_groups: corr_method must be one of 'benjamini-hochberg', 'bonferroni'"], "enum_text": "ValueError: rank_genes_groups: corr_method must be 'benjamini-hochberg' or 'bonferroni', got '{str}'", "stage": "fit", "value": "str", "doc": "Multiple-testing correction of the p-values, per group over the genes."},
         {"name": "tie_correct", "type": "truthy", "default": false, "pack": {"int": 10}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Apply the tie correction to the Wilcoxon variance."},
         {"name": "reference", "type": "union", "default": "rest", "pack": {"float": 0}, "forms": [{"accept": "text"}, {"accept": "int", "words": {"13": "value", "14": 1}}, {"accept": "float"}, {"accept": "bool"}], "kind_texts": ["", "", "", "", "ValueError: rank_genes_groups: reference must be 'rest' or one of the groups"], "stage": "fit", "value": "str|int|float|bool", "doc": "'rest' (each group against all other cells) or a group label (that group has no row in the result): a number (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest)."},

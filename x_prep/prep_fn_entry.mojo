@@ -49,7 +49,8 @@ THE REQUEST (all words borrowed until return):
     8 random_state (int(); None 0) / rankby_abs / rankdata axis' none flag (nonzero: given), 9 discrete_features' index count / pts, 10 tie_correct,
     11 groups' label count, 12 X's dtype word (rank_genes_groups), 13 reference's exact integer (when ints 14 is 1),
     14 reference given as an integer, 15 16 the TEXT lengths of addresses 6 and 7, 17 groups' words are int64,
-    18 a TEXT label array's byte count (its second symbol)
+    18 a TEXT label array's byte count (its second symbol), 19 rank_genes_groups' LogisticRegression state handle
+    (method='logreg': Scanpy's **kwds as that estimator's construction; 0: none, a default LogisticRegression)
   floats (PREP_FN_FLOATS): 0 discrete_features as a bool (1.0: every column discrete; 'auto' and False 0.0) /
     rank_genes_groups' reference label as a float (NaN: 'rest'), 1 reserved
 THE RESULT: rankdata a RESULT handle (field "ranks", float32, in Python's shape: (n,) for a vector or axis=None, else
@@ -86,8 +87,21 @@ from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offset
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from core.member_abi import (
     MemberMatrix, member_new, member_free, member_call, MEMBER_OP_FIT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_I64,
+    MEMBER_I64, MemberCall, MEMBER_OP_EXPORT, MEMBER_OP_FREE, MEMBER_BLOCK_COEF, MEMBER_CAN_EXPORT, MEMBER_CAN_COEF,
 )
+# lane parity-large-b (parity-main G14 OPEN-LARGE): rank_genes_groups(method='logreg') fits a LogisticRegression
+# state through the C fit's core steps (`_rank_logreg`)
+from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_host_door import MemberNamed, member_host_clone, member_host_new_named, member_host_fit, member_host_mask
+from core.member_schema_state import MemberFitKept
+from core.member_schema_types import SchemaValue
+from core.member_schema import schema_find
+from core.member_state_table import member_state_find
+from core.member_families import MEMBER_FAMILY_LOGISTIC
+from core.member_notice_text import MemberNoticeTexts, member_notices_render
+from core.result_store import result_notices_append
+from core.rank_logreg_rows import rank_tested_rows, rank_csr_dense, rank_rows_sorted
+from core.admitted_rows_gather import admitted_gather_rows_f32
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
@@ -126,7 +140,7 @@ comptime PREP_FN_RANKDATA = 6
 comptime PREP_FN_RANK_GENES_GROUPS = 7
 comptime PREP_FN_OPERATION_COUNT = 8
 comptime PREP_FN_ADDRESSES = 8
-comptime PREP_FN_INTS = 19
+comptime PREP_FN_INTS = 20
 comptime PREP_FN_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float word's parameter).
 comptime PREP_FN_OPERATIONS = "0 f_classif -;1 chi2 -;2 f_regression -;3 r_regression -;4 mutual_info_classif discrete_features;5 mutual_info_regression discrete_features;6 rankdata -;7 rank_genes_groups reference"
@@ -146,6 +160,7 @@ comptime PREP_FN_NP_RAISE = 2
 comptime PREP_FN_RG_WILCOXON = 0
 comptime PREP_FN_RG_T_TEST = 1
 comptime PREP_FN_RG_T_TEST_OV = 2
+comptime PREP_FN_RG_LOGREG = 3  # lane parity-large-b: Scanpy's logistic-regression scores (`_rank_logreg`)
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -641,18 +656,279 @@ def _offsets_i32(held: MemberCsr, rows: Int) -> List[Int32]:
     return dst^
 
 
+def _subset_given(a: _IntP, q: _IntP) -> Bool:
+    """`groups` names a subset: numbers (address 5) or TEXT labels joined by "\\x1f" (address 7) other than 'all'."""
+    if a[5] != 0:
+        return True
+    return a[7] != 0 and q[16] > 0 and not _text_is(a[7], q[16], "all")
+
+
+def _subset_found(a: _IntP, q: _IntP, labels: _Labels) raises -> List[Int]:
+    """The groups `groups` names (`_subset_given`), each once, in the caller's order (Scanpy's `groups_order`):
+    numbers (address 5; exact int64 words when ints 17 is 1, else float64 values, their count in ints 11) or TEXT
+    labels joined by "\\x1f" (address 7, its length in ints 16); a label that is no group refused in the door's
+    words. Once per call (moved out of `_rank_genes_groups`, lane parity-large-b: one body for every method)."""
+    var by_text = a[5] == 0
+    var starts = List[Int]()
+    var lengths = List[Int]()
+    var count = q[11]
+    if by_text:
+        var src = _U8P(unsafe_from_address=a[7])
+        var start = 0
+        for b in range(q[16] + 1):  # small-loop(the bytes of the subset's labels: split at "\x1f")
+            if b == q[16] or src[b] == UInt8(0x1F):
+                starts.append(start)
+                lengths.append(b - start)
+                start = b + 1
+        count = len(starts)
+    var exact = q[17] == 1
+    var seen = List[Bool](length=max(labels.count(), 1), fill=False)
+    var found_rows = List[Int](capacity=max(count, 1))
+    for i in range(count):  # small-loop(the subset's labels, in the caller's order: each must be a group)
+        var found: Int
+        if by_text:
+            found = _group_of_text(labels, a[7] + starts[i], lengths[i])
+        elif exact:
+            found = _group_of_int(labels, _I64P(unsafe_from_address=a[5])[i])
+        else:
+            found = _group_of(labels, _F64P(unsafe_from_address=a[5])[i])
+        if found < 0:
+            raise Error("ValueError: rank_genes_groups: groups names a label that is not a group")
+        if seen[found]:
+            continue
+        seen[found] = True
+        found_rows.append(found)
+    return found_rows^
+
+
+def _keywords_text(handle: Int) -> String:
+    """Python's `str(list(kwds))` of the keywords a LogisticRegression state was made with (the names its record
+    keeps, in the caller's order): the old door's refusal of **kwds with another method
+    (bindings/prep_markers_native_door.mojo:86-89). Refusal words only."""
+    var text = String("[")
+    try:
+        var entry = member_state_find(handle)
+        ref keys = entry[].record.keys
+        for i in range(len(keys)):  # small-loop(the state's named values: a refusal's words only)
+            if i > 0:
+                text += ", "
+            text += "'" + keys[i] + "'"
+    except:
+        pass
+    return text + "]"
+
+
+def _rank_logreg(a: _IntP, q: _IntP, labels: _Labels, held: MemberCsr, offsets32: List[Int32], n: Int, d: Int,
+                 n_genes: Int, rankby_abs: Bool) raises -> Int:
+    """rank_genes_groups(method='logreg') (origin/main bindings/prep_rank_logreg_door.mojo `prep_rank_logreg_call`,
+    Scanpy's `_RankGenes.logreg`), moved into core (lane parity-large-b, parity-main G14 OPEN-LARGE): ONE multinomial
+    LogisticRegression fit over the tested groups' cells (every cell for groups='all'), each tested group's scores its
+    row of `coef_`; with two groups the fit is binary and the ONE result row is the first tested group's, scored by
+    `coef_[0]`. The estimator is a CLONE of the caller's LogisticRegression state (ints 19; Scanpy's **kwds are its
+    construction, WIRING W7) or, without one, a default LogisticRegression made by name: its own parameter checks,
+    class_weight table and solver apply (core/member_host_door.mojo `member_host_fit`, the C fit's core steps). The
+    result holds `groups`, `names` and `scores` only (Scanpy's logreg computes no p-values, fold changes or pts),
+    plus the fit's warnings as the RESULT's notices.
+    CARE: once per call: one encode (the caller's), one row gather (rows of a subset, or the CSR densified once over
+    the tested rows, split over the host's cores), one clone, one FIT, one EXPORT, one sort per result row on its own
+    host task (`rank_rows_sorted`). Nothing here is reached by another method (one compare in the caller)."""
+    var k = labels.count()
+    # the tested groups: label indices in the result's row order (the caller's `groups` order, or label order)
+    var order = List[Int]()
+    var wanted = List[Bool]()  # the tested groups (a subset only; empty for 'all')
+    var all_groups = not _subset_given(a, q)
+    if not all_groups:
+        order = _subset_found(a, q, labels)
+        wanted = List[Bool](length=k, fill=False)
+        for i in range(len(order)):  # small-loop(the tested groups)
+            wanted[order[i]] = True
+    var remap = List[Int32](length=k, fill=Int32(-1))
+    var kc = 0
+    for g in range(k):  # small-loop(classes: the tested groups in label order)
+        if all_groups or wanted[g]:
+            remap[g] = Int32(kc)
+            kc += 1
+            if all_groups:
+                order.append(g)
+    if kc < 2:
+        raise Error("ValueError: rank_genes_groups: cannot perform logistic regression on a single cluster; "
+                    + "groups must name at least two groups")
+    var codes_address = Int(labels.codes.unsafe_ptr())
+    # Scanpy's refusal of a tested group with fewer than two cells (every method, logreg included)
+    var small = codes_first_small_group_of(codes_address, n, k, 2, wanted)
+    if small >= 0:
+        raise Error("ValueError: rank_genes_groups: could not calculate statistics for group " + labels.label_text(small)
+                    + " since it holds fewer than two cells")
+    # the fit's cells: every cell, or the tested groups' (gathered once)
+    var rows = List[Int32]()
+    var sub_codes = List[Int32]()
+    var m = n
+    var y_codes = codes_address
+    if kc != k:
+        rank_tested_rows(codes_address, n, remap, rows, sub_codes)
+        m = len(rows)
+        y_codes = Int(sub_codes.unsafe_ptr())
+    var csr = (q[12] & MEMBER_LAYOUT_SPARSE) != 0
+    var block = List[Float32]()
+    var x_address = a[0]
+    if csr:
+        block = List[Float32](length=max(m * d, 1), fill=Float32(0))
+        if held.nnz > 0:
+            rank_csr_dense(Int(offsets32.unsafe_ptr()), held.words[1], held.words[2], d,
+                           Int(rows.unsafe_ptr()) if kc != k else 0, m, Int(block.unsafe_ptr()))
+        x_address = Int(block.unsafe_ptr())
+    elif kc != k:
+        block = List[Float32](unsafe_uninit_length=max(m * d, 1))  # every gathered row is written
+        # the member refuses a non-finite X itself: the gather's finite flag is not read
+        _ = admitted_gather_rows_f32[DType.int32](a[0], n, d, Int(rows.unsafe_ptr()), m, Int(block.unsafe_ptr()))
+        x_address = Int(block.unsafe_ptr())
+    # y: numeric labels in their own form (the fit encodes them: a class_weight dict keyed by group label applies, as
+    # the old door's table over the tested labels), TEXT labels as the tested groups' codes with their count
+    var y_words = List[UInt64]()
+    var y_view = MemberMatrix(y_codes, m, 1, MEMBER_I32)
+    var y_classes = kc
+    if not labels.is_text():
+        # each row's label word from its code: a subset's codes are the tested groups' (0 .. kc-1), mapped back to
+        # their class through `tested` (made once, kc words)
+        var tested = List[UInt64](capacity=kc)
+        for g in range(k):  # small-loop(classes: the tested ones in code order)
+            if Int(remap[g]) >= 0:
+                tested.append(labels.classes[g])
+        y_words = List[UInt64](unsafe_uninit_length=max(m, 1))  # every row's label is written
+        var yc = _I32P(unsafe_from_address=y_codes)
+        for r in range(m):  # driver-loop: over the fit's cells (one label word each, once per call)
+            y_words[r] = tested[Int(yc[r])]
+        y_view = MemberMatrix(Int(y_words.unsafe_ptr()), m, 1, MEMBER_F64 if labels.kind == _LABELS_FLOAT else MEMBER_I64)
+        y_classes = MEMBER_CLASSES_LABELS
+    # the estimator: the caller's LogisticRegression cloned (unfitted, its named values), or a default one by name
+    var made = _logreg_made(q[19])
+    var targets = 1 if kc == 2 else kc
+    var coef = List[Float32](length=targets * d, fill=Float32(0))
+    var warned = MemberNoticeTexts()
+    try:
+        var mask = member_host_mask(made.plan, made.state)
+        if (mask & (MEMBER_CAN_EXPORT | MEMBER_CAN_COEF)) != (MEMBER_CAN_EXPORT | MEMBER_CAN_COEF):
+            raise Error("ImportError: mojolearn: rank_genes_groups(method='logreg'): the LogisticRegression member "
+                        + "does not export its coefficients")
+        # RUN: the member's one fit (the C fit's core steps: casts, admission, label encode, FIT) and its coef block
+        var call = MemberCall(made.plan.route, made.state)
+        call.x = MemberMatrix(x_address, m, d, MEMBER_F32)
+        call.y = y_view
+        call.classes = y_classes
+        call.weights = MemberMatrix()
+        call.flags = 0
+        call.fit_output = 0
+        var kept = MemberFitKept()
+        member_host_fit(made.plan, made.record, call, List[String](), List[SchemaValue](), kept)
+        warned = member_notices_render(made.plan, made.state)
+        var ex = MemberCall(made.plan.route, made.state)
+        ex.block = MEMBER_BLOCK_COEF
+        ex.flags = 0
+        _ = member_call(made.plan.member, MEMBER_OP_EXPORT, ex)
+        var view = ex.dst
+        if view.cols != d or view.rows != targets or not view.dense_host(MEMBER_F32):
+            raise Error("RuntimeError: mojolearn: rank_genes_groups: the LogisticRegression member exported "
+                        + String(view.rows) + " x " + String(view.cols) + " coefficients, expected "
+                        + String(targets) + " x " + String(d))
+        unsafe_memcpy(dest=coef.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=targets * d)
+    finally:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass
+    _ = len(block)  # the fit's X, y and row ids live until the fit returned
+    _ = len(y_words)
+    _ = len(sub_codes)
+    _ = len(rows)
+    _ = len(offsets32)
+    _ = len(held.words)
+    # PACK: Scanpy's rows (two groups: ONE row, the first tested group's, scored by coef_[0]); rows in the caller's
+    # group order, each group's coef_ row copied into place once (label order, the common case, copies nothing)
+    var out_rows = targets
+    if targets > 1:
+        var moved = False
+        for i in range(out_rows):  # small-loop(rows: is the row order the label order)
+            if Int(remap[order[i]]) != i:
+                moved = True
+        if moved:
+            var placed = List[Float32](length=targets * d, fill=Float32(0))
+            for i in range(out_rows):  # small-loop(rows: one memcpy of d words each)
+                unsafe_memcpy(dest=placed.unsafe_ptr() + i * d, src=coef.unsafe_ptr() + Int(remap[order[i]]) * d,
+                              count=d)
+            coef = placed^
+    var names_words = List[Int32](length=max(out_rows * n_genes, 1), fill=Int32(0))
+    var score_words = List[Float32](length=max(out_rows * n_genes, 1), fill=Float32(0))
+    rank_rows_sorted(Int(coef.unsafe_ptr()), out_rows, d, rankby_abs, n_genes, Int(names_words.unsafe_ptr()),
+                     Int(score_words.unsafe_ptr()))
+    _ = len(coef)
+    var group_rows = List[Int](capacity=out_rows)
+    for i in range(out_rows):  # small-loop(rows: the group label of each result row)
+        group_rows.append(order[i])
+    var fields = List[ResultArray]()
+    fields.append(_label_field(String("groups"), labels, group_rows))
+    fields.append(ResultArray(String("names"), MEMBER_I32, 2, out_rows, n_genes,
+                              _bytes_of(Int(names_words.unsafe_ptr()), out_rows * n_genes, 4)))
+    fields.append(ResultArray(String("scores"), MEMBER_F32, 2, out_rows, n_genes,
+                              _bytes_of(Int(score_words.unsafe_ptr()), out_rows * n_genes, 4)))
+    _ = len(names_words)
+    _ = len(score_words)
+    result_notices_append(fields, warned.texts, warned.categories)
+    return result_mint(-1, fields^)
+
+
+def _logreg_made(handle: Int) raises -> MemberNamed:
+    """The fit's LogisticRegression: a CLONE of the caller's state `handle` (unfitted, from its named values:
+    core/member_host_door.mojo `member_host_clone`, the old door's `prep_estimator_clone` then set_params(**kwds)), or,
+    with no handle (no **kwds), a default one made by name. The caller frees it. Once per call."""
+    if handle != 0:
+        var entry = member_state_find(handle)
+        if entry[].plan.family != MEMBER_FAMILY_LOGISTIC or not entry[].record.named():
+            raise Error("TypeError: rank_genes_groups: method='logreg' fits a mojolearn LogisticRegression; the "
+                        + "estimator given is not a LogisticRegression made by name")
+        return member_host_clone(entry[].record)
+    var index = schema_find(String("LogisticRegression"))
+    if index < 0:
+        raise Error("ImportError: mojolearn: rank_genes_groups(method='logreg') needs LogisticRegression, which is "
+                    + "not in this library's schema")
+    return member_host_new_named(index, List[String](), List[SchemaValue]())
+
+
 def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`prep_rank_genes_call` (module note): a dense or CSR X, numeric or TEXT labels, `reference` / `groups` as
-    numbers (integers exact), TEXT or their spellings; the result dict as a minted RESULT."""
+    numbers (integers exact), TEXT or their spellings; the result dict as a minted RESULT. method='logreg' is
+    `_rank_logreg` after the shared admission (labels, X, rows)."""
     var method: Int
+    var logreg = False
     if q[5] == PREP_FN_RG_WILCOXON:
         method = MARKER_WILCOXON
     elif q[5] == PREP_FN_RG_T_TEST:
         method = MARKER_T_TEST
     elif q[5] == PREP_FN_RG_T_TEST_OV:
         method = MARKER_T_TEST_OV
+    elif q[5] == PREP_FN_RG_LOGREG:
+        method = MARKER_T_TEST  # unread: the logreg form leaves before the marker program
+        logreg = True
     else:
         raise Error("RuntimeError: preprocessing function entry: rank_genes_groups method word " + String(q[5]))
+    if logreg:
+        # the old door's order: reference, then pts, before the labels (origin/main bindings/prep_rank_logreg_door.mojo
+        # :89-101); corr_method is checked by its enum, tie_correct changes nothing (no p-values)
+        var rest = True
+        if a[6] != 0 and q[15] > 0:
+            rest = _text_is(a[6], q[15], "rest")
+        elif q[14] == 1 or not isnan(f[0]):
+            rest = False
+        if not rest:
+            raise Error("ValueError: rank_genes_groups: method='logreg' fits one multinomial model over the cells and "
+                        + "takes no reference group; use reference='rest'")
+        if q[9] != 0:
+            raise Error("ValueError: rank_genes_groups: pts=True is not offered with method='logreg' (Scanpy's logreg "
+                        + "returns no pts); use method='wilcoxon' or 't-test' for the fractions")
+    elif q[19] != 0:
+        # Scanpy passes **kwds to LogisticRegression; another method has no use for them (never silently ignored)
+        raise Error("TypeError: rank_genes_groups: keyword arguments are passed to LogisticRegression and are read "
+                    + "only with method='logreg'; got " + _keywords_text(q[19]))
     var bonferroni = q[6] == 1
     var tie_correct = q[10] != 0
     _labels_vector(q)
@@ -704,6 +980,8 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if q[7] >= 1:
         n_genes = min(q[7], d)
     var rankby_abs = q[8] != 0
+    if logreg:
+        return _rank_logreg(a, q, labels, held, offsets32, n, d, n_genes, rankby_abs)
     var want_pts = q[9] != 0
     # the result rows kept, in Scanpy's order (the door's, file bindings/prep_markers_native_door.mojo:132-177)
     var keep = List[Int]()
@@ -711,42 +989,18 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var in_order = True
     var seen = List[Bool]()
     # groups: numbers (address 5; int64 words when ints 17 is 1), TEXT labels joined by "\x1f" (address 7), or 'all'
-    var by_numbers = a[5] != 0
-    var by_text = not by_numbers and a[7] != 0 and q[16] > 0 and not _text_is(a[7], q[16], "all")
-    if not by_numbers and not by_text:
+    if not _subset_given(a, q):
         for j in range(ko):  # small-loop(rows: the result rows)
             keep.append(j)
         if want_pts:
             for g in range(k):  # small-loop(classes: every group is a pts group, the reference too)
                 pts_rows.append(g)
     else:
-        # the subset's labels, each a (start, length) of the TEXT or an index into the numbers
-        var starts = List[Int]()
-        var lengths = List[Int]()
-        var count = q[11]
-        if by_text:
-            var src = _U8P(unsafe_from_address=a[7])
-            var start = 0
-            for b in range(q[16] + 1):  # small-loop(the bytes of the subset's labels: split at "\x1f")
-                if b == q[16] or src[b] == UInt8(0x1F):
-                    starts.append(start)
-                    lengths.append(b - start)
-                    start = b + 1
-            count = len(starts)
-        var exact = q[17] == 1
+        # the subset's groups, each once, in the caller's order (`_subset_found`, one body with method='logreg')
+        var subset = _subset_found(a, q, labels)
         seen = List[Bool](length=k, fill=False)
-        for i in range(count):  # small-loop(the subset's labels, in the caller's order: each must be a group)
-            var found: Int
-            if by_text:
-                found = _group_of_text(labels, a[7] + starts[i], lengths[i])
-            elif exact:
-                found = _group_of_int(labels, _I64P(unsafe_from_address=a[5])[i])
-            else:
-                found = _group_of(labels, _F64P(unsafe_from_address=a[5])[i])
-            if found < 0:
-                raise Error("ValueError: rank_genes_groups: groups names a label that is not a group")
-            if seen[found]:
-                continue
+        for i in range(len(subset)):  # small-loop(the subset's groups, in the caller's order)
+            var found = subset[i]
             seen[found] = True
             pts_rows.append(found)
             if found != reference:
