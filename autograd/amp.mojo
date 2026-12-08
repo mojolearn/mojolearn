@@ -125,8 +125,9 @@ def amp_cell_open[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int
     w[AMP_CELL_PW1] = pw1
     w[AMP_CELL_PW2] = pw2
     var cell = ex.alloc(AMP_CELL_WORDS)
+    # upload reads the host words in the call (exec_trait: only download_async defers); no wait is added here, the
+    # fit's setup drains its queue once before the loop
     ex.upload(cell, FP(unsafe_from_address=Int(w.unsafe_ptr())), AMP_CELL_WORDS)
-    ex.sync()
     _ = w^
     return cell
 
