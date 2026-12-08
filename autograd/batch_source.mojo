@@ -261,7 +261,10 @@ def _pread(fd: Int, address: Int, count: Int, offset: Int) -> Int:
 
 
 def _file_size(fd: Int) -> Int:
-    return Int(external_call["lseek", Int](Int32(fd), 0, Int32(2)))
+    # The signature is the standard library's own (FileHandle.seek declares lseek as (Int, Int64, Int) -> Int64); one
+    # library holds ONE declaration of a C symbol, and a second with other types fails at lowering, an hour into the
+    # build ("existing function with conflicting signature", 2026-12-08, once safetensors_core's fh.seek shared the image).
+    return Int(external_call["lseek", Int64](Int(fd), Int64(0), Int(2)))
 
 
 def _close(fd: Int):
