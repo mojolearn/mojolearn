@@ -5,6 +5,7 @@
   "functions": [
     {
       "name": "mannwhitneyu",
+      "python_bunch": {"name": "MannwhitneyuResult", "tuple": ["statistic", "pvalue"]},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.",
       "signature": ["x", "y", "use_continuity", "alternative", "axis", "method", "*", "nan_policy", "keepdims", "device"],
@@ -35,6 +36,7 @@
     },
     {
       "name": "ranksums",
+      "python_bunch": {"name": "RanksumsResult", "tuple": ["statistic", "pvalue"]},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.",
       "signature": ["x", "y", "alternative", "*", "axis", "nan_policy", "keepdims", "device"],
@@ -62,6 +64,7 @@
     },
     {
       "name": "wilcoxon",
+      "python_bunch": {"name": "WilcoxonResult", "tuple": ["statistic", "pvalue"]},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.",
       "signature": ["x", "y", "zero_method", "correction", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
@@ -93,6 +96,7 @@
     },
     {
       "name": "ttest_ind",
+      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"]},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).",
       "signature": ["a", "b", "*", "axis", "equal_var", "nan_policy", "alternative", "trim", "method", "keepdims", "device"],
@@ -126,6 +130,7 @@
     },
     {
       "name": "ttest_rel",
+      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"]},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).",
       "signature": ["a", "b", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
@@ -156,6 +161,7 @@
     },
     {
       "name": "ttest_1samp",
+      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"]},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).",
       "signature": ["a", "popmean", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
