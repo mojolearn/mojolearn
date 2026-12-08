@@ -1443,7 +1443,8 @@ def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: In
     """`operation` into a new float32 List of the core's size (the two-call protocol: `Member.outputs`)."""
     var view = f32_matrix(x, rows, cols, "X")
     var size = member.outputs(operation, -1, rows, cols, 1)
-    var out = List[Float32](length=size[0] * size[1], fill=0.0)
+    # (lane adapters-cost: the core writes every word of a sized dst, as numpy.empty's callers rely on: no fill pass)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
     _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32))
     return out^
 
@@ -1453,7 +1454,7 @@ def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: In
     labels predicts the labels; a float32 output widened once: core/member_host_door.mojo)."""
     var view = f32_matrix(x, rows, cols, "X")
     var size = member.outputs(operation, -1, rows, cols, 1)
-    var out = List[Float64](length=size[0] * size[1], fill=0.0)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
     _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64))
     return out^
 
@@ -1464,7 +1465,7 @@ def query_float32(mut member: Member, operation: Int, query: Int, x: List[Float3
     List of the size its schema rule gives (the two-call protocol; refused in words where the inputs do not size it)."""
     var view = f32_matrix(x, rows, cols, "X")
     var size = member.outputs(operation, query, rows, cols, 1)
-    var out = List[Float32](length=size[0] * size[1], fill=0.0)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
     _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32), query)
     return out^
 
@@ -1474,7 +1475,7 @@ def query_float64(mut member: Member, operation: Int, query: Int, x: List[Float3
     """`query_float32` into float64."""
     var view = f32_matrix(x, rows, cols, "X")
     var size = member.outputs(operation, query, rows, cols, 1)
-    var out = List[Float64](length=size[0] * size[1], fill=0.0)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
     _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64), query)
     return out^
 
@@ -1484,7 +1485,7 @@ def query_int32(mut member: Member, operation: Int, query: Int, x: List[Float32]
     """`query_float32` into int32."""
     var view = f32_matrix(x, rows, cols, "X")
     var size = member.outputs(operation, query, rows, cols, 1)
-    var out = List[Int32](length=size[0] * size[1], fill=0)
+    var out = List[Int32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
     _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_I32), query)
     return out^
 

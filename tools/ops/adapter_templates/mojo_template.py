@@ -537,7 +537,9 @@ def _method_variant(m, weighted, labels, fit_params):
         return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
                 "        var size = self.member.fit_outputs(MEMBER_OP_%s, rows, cols, %s)" % (
                     m["fit_output"], targets_word(m)),
-                "        var out = List[%s](length=size[0] * size[1], fill=%s)" % (elem, zero),
+                # (lane adapters-cost: the core writes every word of the sized dst, the training rows' output: no
+                # fill pass per fit)
+                "        var out = List[%s](unsafe_uninit_length=size[0] * size[1])" % elem,
                 "        self.member.fit_output(%s, %s, %s, %s, MEMBER_OP_%s, out_matrix(out, size[0], size[1], %s))" % (
                     x_view, y_view, w_view, classes, m["fit_output"], elem_dtype),
                 "        return out^"]
