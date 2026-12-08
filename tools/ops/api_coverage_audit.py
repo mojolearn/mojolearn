@@ -49,7 +49,8 @@ work, a text parse, a state's own routes); a row for an entry whose route the au
 route_gpu `file:line` of the column guard that chooses the entry's GPU column where it sits deeper than the rows file
 and its first imports (checked to be a guard line). For verify the sentence why it has no lane (only for an entry
 whose generator reason is a gap); for fault the patch path of an arm registered in a .checks file that exercises the
-entry. `entry` is a row's entry name, or a class name for every method and named constructor of the class.
+entry. `entry` is a row's entry name, a class name for every method and named constructor of the class,
+`family:<FAMILY>` for every estimator of a member family, or `table:<entry table>` for every function of a table.
 
     python3 tools/ops/api_coverage_audit.py --out ~/mojolearn-evidence/api-coverage.tsv
     python3 tools/ops/api_coverage_audit.py --jobs 4 --out FILE      # the laptop: four workers at most
@@ -523,8 +524,11 @@ def _declared(entry, owner_name, prop):
         return found
     if owner_name != entry or "." not in entry or entry[:1].isupper():
         cls = owner_name.split(".", 1)[0]
-        return d.get((cls, prop)) or []
-    return []
+        found = d.get((cls, prop)) or d.get(("family:" + _CTX["family_of"].get(owner_name, ""), prop))
+        if found:
+            return found
+    # a function's entry table, for every function of it ("table:mojolearn.formats.v1")
+    return d.get(("table:" + _CTX["table_of"].get(entry, ""), prop)) or []
 
 
 def _fault_for(entry, kind, owner, body_files):
@@ -702,7 +706,9 @@ def build_context(root):
     ctx = {"coverage": coverage, "extra": extra_lanes(root), "families": families, "family_files": family_files,
            "tables": tables, "fn_schema": fn_schema, "bodies": bodies, "guards": guards, "arms": arms,
            "by_word": by_word, "by_target": by_target, "by_dir": by_dir, "declared": declared,
-           "route_gpu_ok": route_gpu_ok, "route_problems": route_problems}
+           "route_gpu_ok": route_gpu_ok, "route_problems": route_problems,
+           "family_of": {e["name"]: e.get("family") or "" for e in manifest.get("estimators", [])},
+           "table_of": {p: (s.get("table") or "") for p, s in fn_schema.items()}}
     return manifest, ctx, missing
 
 

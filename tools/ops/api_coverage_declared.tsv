@@ -33,3 +33,17 @@ parallel_classical.fit_cholesky	cpu	A cooperative several-GPU driver by design (
 parallel_classical.solve_cholesky	cpu	A cooperative several-GPU driver by design (core/schema/functions/parallel_classical.json note: GPU only, Python's CPU-only install refused it in words, core/parallel_plan_run.mojo plan_vendor_admit); on the CPU the estimator's own solve runs over the host's cores.
 parallel_classical.fit_kernel_method	cpu	A cooperative several-GPU driver by design (core/schema/functions/parallel_classical.json note: GPU only, Python's CPU-only install refused it in words, core/parallel_plan_run.mojo plan_vendor_admit); on the CPU the estimator's own fit runs over the host's cores.
 parallel_classical.apply_kernel_method	cpu	A cooperative several-GPU driver by design (core/schema/functions/parallel_classical.json note: GPU only, Python's CPU-only install refused it in words, core/parallel_plan_run.mojo plan_vendor_admit); on the CPU the estimator's own transform runs over the host's cores.
+# ---- GPU columns chosen deeper than the rows file (lane coverage, 2026-12-08): the guard line, checked by the audit
+family:NN_SCVI	route_gpu	autograd/scvi_member.mojo:276
+family:SPLIT	route_gpu	core/member_route_rows_meta.mojo:169
+table:mojolearn.msel.functions.v1	route_gpu	core/member_route_rows_meta.mojo:169
+# ---- one entry on every column by design (the rows files' own notes)
+family:PARALLEL	gpu	The member reads no slot of its route: its work is the wrapped estimator's own member calls, each on its state's own column route (core/member_route_rows_parallel.mojo note).
+table:mojolearn.msel.cv.v1	gpu	The cross-validation tools run the search on the estimator's own route, each fit and score on the estimator state's column (core/function_rows_misca.mojo note).
+table:mojolearn.import.formats.v1	gpu	A manifest of what Mojolearn imports: host code with no data to compute on, the same on every column (core/function_rows_formats.mojo note).
+table:mojolearn.h5ad.functions.v1	gpu	File work only (reading an .h5ad file's elements): the same entry on every column (core/function_rows_h5ad.mojo note).
+table:mojolearn.medimage.functions.v1	gpu	File work only (reading and writing image files): the same entry on every column (core/function_rows_medimage.mojo note).
+table:mojolearn.byte_lm.functions.v1	gpu	A parameter registry (names, shapes and offsets as JSON) with no data to compute on: one entry on every column (core/function_rows_lm2b.mojo note).
+table:mojolearn.gbdt.autorate.v1	gpu	One scalar formula (catboost_auto_learning_rate) with no data array to compute on: host code, the same on every column (core/function_rows_p3gbdt.mojo note).
+table:mojolearn.pharmacometrics.nmtran.v1	gpu	A text parse of an NM-TRAN control stream: host code, the same on every column (core/function_rows_p3nlme.mojo note).
+table:mojolearn.verify_commands.v1	gpu	The verify commands drive the core verify's own lanes, each on this library's column: the same entry on every column (core/function_rows_verify_commands.mojo note).
