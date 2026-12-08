@@ -57,3 +57,8 @@ table:mojolearn.import.formats.v1	gpu	A manifest of what Mojolearn imports: host
 table:mojolearn.gbdt.autorate.v1	gpu	One scalar formula (catboost_auto_learning_rate) with no data array to compute on: host code, the same on every column (core/function_rows_p3gbdt.mojo note).
 # (round 2: the h5ad, medimage, byte_lm, nmtran and verify_commands tables' rows were removed: their schema names an
 # `entry.device` body, which the audit reads as their GPU route, so the rows were stale)
+# lane leftovers-b (2026-12-08): the arms of the new Mojo drivers, declared so the next run counts them whatever the
+# NAME / BODY links find (checks/native_tests/c_smoke_fixes_check.mojo, checks/native_tests/verify_lane_faults.mojo)
+CausalLM	fault	transformer/sabotage/c_generate_ids_shift.patch
+GenerationStream	fault	transformer/sabotage/c_stream_ids_shift.patch
+Generator	fault	training/sabotage/c_dropout_tensor_offset.patch
