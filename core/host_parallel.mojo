@@ -88,10 +88,68 @@ fold order never depended on the mark). A task run by a raw
 `sync_parallelize` outside these entries carries no mark, as it carried
 no count before. Decided by core/host_parallel_check.mojo CONCURRENT
 CALLERS.
+
+THE COST OF A SPLIT (lane host-par, 2026-12-08). Measured by the
+orchestrator on the 32-core CPU box (whowhen repro, GradientBoosting
+Logloss, 300 SymmetricTree trees of depth 6, 3000 x 9, four fits in a row):
+4.06 s wall / 4.22 s CPU at MOJOLEARN_CPU_THREADS=1, 11.13 s / 29.02 s at 2,
+10.86 s / 29.00 s at 4, 10.87 s / 29.61 s unset. The extra cost did not fall
+with the thread cap, so it is per SPLIT, not per item: each `sync_parallelize`
+of more than one item heap-allocates one coroutine frame per item, queues
+them on the runtime's process pool, wakes parked workers (which then spin for
+work before they park again: the CPU column) and blocks the caller on the
+join. Our wrapper added only constant work per split (a slot read, one
+getspecific, the MXCSR pair and a mark per task), and the pool is already one
+per process. What made the fit 2.7x slower was HOW OFTEN it paid that: the
+grain floor assumed a dispatch of 5-50 us (HOST_MIN_TASK_WORK 2^16), so the
+level-sized splits of a small fit (the cosine gains, the parent copies)
+still split, a few per tree, 300 trees per fit. Removed: (1) the per-item
+task: a split now launches one task per claimed thread, and the tasks take
+items from one counter on the caller's stack, so a split of 1000 columns no
+longer allocates and queues 1000 coroutines; (2) the splits that cannot pay
+for their dispatch: the grain now comes from the measured dispatch
+(core/host_predict_threads.mojo HOST_MIN_TASK_WORK), and a caller that knows
+its work passes it (`work`); (3) splits wider than the worker ceiling:
+MOJOLEARN_CPU_THREADS caps EVERY split here, including the callers that
+passed a raw item count (the GBDT grid's per-feature split, the per-column
+splits), so MOJOLEARN_CPU_THREADS=1 now means no task ever reaches the pool.
+
+THE BUDGET (fits side by side). Each caller's top-level split gets the pool
+(the per-thread mark above), so N callers could each launch one task per
+core: N x cores runnable threads. A split now claims its threads (caller
+included) from one process-wide word (core/device_work_lock.mojo SPLIT
+BUDGET) with one compare-exchange, at most the worker ceiling in total, and
+gives them back after its join; a split that finds fewer than two threads
+free runs on its caller. No lock and no wait on the per-call path: a full
+budget makes a split serial, never blocked.
+
+A SPLIT INSIDE ANOTHER LIBRARY'S POOL TASK (whowhen symptom 3: fits called
+from tasks of `max.algorithm.sync_parallelize` in another Mojo library of
+the same process stalled for minutes). Every Mojo library of one process
+shares the async runtime's one pool (the runtime's globals are per process),
+so a split from such a task queues on that pool and blocks that worker in
+the join. Read, not established by a run: (a) the runtime offers no call
+that tells a thread "you are a pool worker" (`max.runtime.asyncrt` publishes
+`parallelism_level` and `task_id_for_device` only; our tree has no other
+runtime import: `sync_parallelize` here is the only pool entry in core,
+gbdt and capi), and the pthread name of a runtime worker is not documented,
+so a FOREIGN task cannot be told from a C caller's own thread; our own tasks
+carry the mark and stay inline. (b) What this lane changed for that case:
+every split is capped by MOJOLEARN_CPU_THREADS (before, the raw-count
+splits of the GBDT grid and the category maps still queued 9+ tasks at
+MOJOLEARN_CPU_THREADS=1, which is why that setting did not help), the grain
+keeps a small fit off the pool altogether, and a task that the pool starts
+after the caller drained the item counter returns at once, so the caller's
+join waits only for the queued tasks to be STARTED, never for their items.
+(c) Not fixed: with the default thread setting, a large split from a foreign
+task whose pool has no free worker still waits for one in the runtime's
+join. The ask for Modular: a public "am I on a runtime worker" query (or a
+join that runs queued tasks of its own group inline).
 """
 from std.sys import llvm_intrinsic
 from std.sys.info import CompilationTarget
 from std.memory import stack_allocation
+from std.atomic import Atomic
 
 
 from max.algorithm import sync_parallelize
@@ -99,8 +157,10 @@ from max.algorithm import sync_parallelize
 from core.launch_log import activity_host_split
 from core.device_work_lock import (
     device_work_words, device_work_lend_at, device_work_lend_end, device_work_task_key, device_work_task_mark,
-    device_work_task_enter, device_work_task_leave, DEVICE_WORK_IN_TASK,
+    device_work_task_enter, device_work_task_leave, DEVICE_WORK_IN_TASK, device_work_split_claim,
+    device_work_split_release,
 )
+from core.host_predict_threads import host_predict_workers, host_grain_cap
 
 
 # lane leftovers-a: the process-wide open-region word (`_host_regions_word`, `_region_open`, `_host_region_step`) is
@@ -144,14 +204,44 @@ def host_fp_env_set(v: UInt64):
         llvm_intrinsic["llvm.aarch64.set.fpcr", NoneType](Int64(v))
 
 
-def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
-    """`sync_parallelize(func, n)`, every task in the caller's floating-point
-    environment (DEVIATION 5900). The work split, the task count and the
-    join are `sync_parallelize`'s, unchanged.
+def host_split_threads(n: Int, work: Int) -> Int:
+    """The threads a split of `n` independent items wants (the caller
+    included) before the budget: at most the host's worker ceiling
+    (`host_predict_workers`: MOJOLEARN_CPU_THREADS, else the physical cores
+    under the cgroup quota), at most `n`, and, when the caller states the
+    split's whole `work` in scalar element operations, the ONE GRAIN RULE
+    (`host_grain_cap`, core/host_predict_threads.mojo HOST_MIN_TASK_WORK):
+    one thread below twice the grain, else at most `work // grain`. A `work`
+    of 0 or less is unknown and applies no grain (the caller sized its own
+    items, as every caller of `_gbdt_units` and `host_predict_task_count_work`
+    does through the same rule). The thread count moves no bit: every item
+    runs exactly once, whole, in the caller's environment."""
+    var t = min(n, host_predict_workers())
+    if work > 0:
+        t = host_grain_cap(t, work)
+    return max(t, 1)
 
-    One task (or none) runs on the calling thread without touching the pool
-    (lane perf-host-grain): the caller's environment is the one every task
-    is pinned to, so the bits are the pool's."""
+
+def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int, work: Int = 0):
+    """Run `func(0) ... func(n - 1)`, independent items, across the host's
+    cores, every item in the caller's floating-point environment (DEVIATION
+    5900). `work` (optional) is the whole split's scalar element operations,
+    for the grain rule (`host_split_threads`).
+
+    THE SPLIT (lane host-par, 2026-12-08). The items are no longer one pool
+    task each: the split claims `t` threads (its caller included) from the
+    process budget (core/device_work_lock.mojo SPLIT BUDGET, at most the
+    worker ceiling across every concurrent caller), launches `t` tasks, and
+    each task takes the next unclaimed item from one counter on the caller's
+    stack until none is left. So the pool sees at most `t` tasks (one
+    coroutine each, not one per item), a slow item does not hold an idle
+    core (the items balance as the pool's own queue balanced them), and an
+    item counter that is exhausted lets a task that the pool starts late
+    return at once. When the budget, the grain or the ceiling gives one
+    thread, every item runs on the calling thread in order, without the
+    pool. Every item still runs once, whole and in the same environment, so
+    a split's bits do not depend on `t`, on which thread ran an item, or on
+    the budget (they never depended on the task count: module note)."""
     if n <= 0:
         return
     # lane fx-verify-trace: the activity record of a verification call counts
@@ -184,6 +274,14 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
         for i in range(n):  # driver-loop: over the tasks of a split whose tasks cannot be marked
             func(i)
         return
+    # THE GRAIN, THE CEILING AND THE BUDGET (lane host-par): the threads this
+    # split may occupy. One claim per split (one load, one compare-exchange).
+    var threads = device_work_split_claim(words, host_split_threads(n, work), host_predict_workers())
+    if threads <= 1:
+        # the caller's own environment is the one every task is pinned to
+        for i in range(n):  # driver-loop: over the items of a split the grain or the budget keeps on its caller
+            func(i)
+        return
     var env = host_fp_env()
     # THE DEVICE-WORK LOCK (core/device_work_lock.mojo HOST WORKERS): a caller
     # that holds a device's lock lends it to the split, so the tasks' device
@@ -193,17 +291,29 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
     # the lock) or DEVICE_WORK_IN_TASK (NESTED REGIONS).
     var lent = device_work_lend_at(words)
     var mark = lent if lent != 0 else DEVICE_WORK_IN_TASK
+    # the next unclaimed item: one word on the caller's stack, alive until
+    # after the join (no allocation per split)
+    var next_item = stack_allocation[1, Int64]()
+    next_item.store(0, Int64(0))
+    var next_at = Int(next_item)
 
-    def task(i: Int) {imm func, imm env, imm key, imm mark}:
+    def task(unit: Int) {imm func, imm env, imm key, imm mark, imm next_at, imm n}:
         var saved = host_fp_env()
         host_fp_env_set(env)
         var had = device_work_task_enter(key, mark)
-        func(i)
+        var counter = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=next_at)
+        while True:  # driver-loop: over the items this task claims
+            var i = Int(Atomic[Int64].fetch_add(counter, Int64(1)))
+            if i >= n:
+                break
+            func(i)
         device_work_task_leave(key, had)
         host_fp_env_set(saved)
 
-    sync_parallelize(task, n)
+    sync_parallelize(task, threads)
+    _ = next_item.load(0)  # the counter is read by the tasks until the join
     device_work_lend_end(lent)
+    device_work_split_release(words, threads)
 
 
 def host_nested_units(units: Int) -> Int:
@@ -216,57 +326,75 @@ def host_nested_units(units: Int) -> Int:
     return max(units, 1)
 
 
-def host_parallelize_items[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
-    """`host_parallelize(func, n)` for a split whose task count IS its item
-    count (one column, one permutation per task), under the nested rule:
-    while a region is open the items run one after another on the calling
-    thread, which is already in the environment the tasks would be pinned
-    to (module note, NESTED REGIONS)."""
+def host_parallelize_items[FuncType: def(Int) -> None](ref func: FuncType, n: Int, work: Int = 0):
+    """`host_parallelize(func, n, work)` for a split whose item count is
+    its natural unit (one column, one permutation per item); the items share
+    the split's threads (`host_parallelize`, THE SPLIT), and while a region
+    is open they run one after another on the calling thread (module note,
+    NESTED REGIONS)."""
     # `host_parallelize` applies the nested rule itself (2026-11-25); this name
-    # stays for the callers that state "one item per task".
-    host_parallelize(func, n)
+    # stays for the callers that state "one item per unit".
+    host_parallelize(func, n, work)
 
 
-def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
-    """`sync_parallelize(func, n)` with the runtime WORKER's environment
-    (FTZ+DAZ on x86), for the GBDT fit's host regions only; see the module
-    note. Every other host loop uses `host_parallelize`. While another
-    region is open (the caller may be a pool task: a member's fit) the items
-    run one after another on the calling thread, in the same environment
-    (module note, NESTED REGIONS)."""
-    if n > 0:
-        activity_host_split(n)
-    if n <= 1:
+def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n: Int, work: Int = 0):
+    """`host_parallelize`'s split (the grain, the ceiling, the budget, one
+    task per claimed thread taking items from one counter) with the runtime
+    WORKER's environment (FTZ+DAZ on x86), for the GBDT fit's host regions
+    only; see the module note. Every other host loop uses `host_parallelize`.
+    Whatever runs on the calling thread (one item, a nested split, a split
+    the grain or the budget keeps serial) runs through `sync_parallelize`'s
+    one-item arm, which runs it on the caller with the pool's flush-to-zero
+    scope: the bits of a pool task, whatever the thread count."""
+    if n <= 0:
+        return
+    activity_host_split(n)
+    if n == 1:
         # one work item runs on the caller with the pool's flush-to-zero
-        # scope (sync_parallelize's own one-item arm); no region is open
-        sync_parallelize(func, n)
+        # scope (sync_parallelize's own one-item arm)
+        sync_parallelize(func, 1)
         return
     var words = device_work_words()
     var key = device_work_task_key(words) if device_work_task_mark(words) == 0 else -1
-    if key < 0:
-        # NESTED REGIONS: this thread runs a pool task (or, never expected, no
-        # task could carry its mark). Every item runs on the calling thread,
-        # each through sync_parallelize's one-item arm, which runs it on the
-        # caller with the pool's flush-to-zero scope: the bits of a pool task,
-        # no second launch on the pool.
-        for i in range(n):  # driver-loop: over the work items of one nested split
+    # NESTED REGIONS (this thread runs a pool task, or, never expected, no task
+    # could carry its mark): one thread; else the grain, the ceiling and the
+    # budget (`host_parallelize`, THE SPLIT)
+    var threads = 1
+    if key >= 0:
+        threads = device_work_split_claim(words, host_split_threads(n, work), host_predict_workers())
+    # the next unclaimed item, one word on the caller's stack (no allocation
+    # per split), alive until after the join
+    var next_item = stack_allocation[1, Int64]()
+    next_item.store(0, Int64(0))
+    var next_at = Int(next_item)
+    if threads <= 1:
+        # every item on the calling thread, in order, inside ONE one-item arm
+        # (one flush-to-zero scope for the whole run, no launch on the pool)
 
-            def one(unit: Int) {imm func, imm i}:
+        def serial(unit: Int) {imm func, imm n}:
+            for i in range(n):  # driver-loop: over the items of a split kept on its caller
                 func(i)
 
-            sync_parallelize(one, 1)
+        sync_parallelize(serial, 1)
         return
     # the device-work lend and the task mark, as `host_parallelize` (core/device_work_lock.mojo HOST WORKERS)
     var lent = device_work_lend_at(words)
     var mark = lent if lent != 0 else DEVICE_WORK_IN_TASK
 
-    def marked_item(i: Int) {imm func, imm key, imm mark}:
+    def marked_items(unit: Int) {imm func, imm key, imm mark, imm next_at, imm n}:
         var had = device_work_task_enter(key, mark)
-        func(i)
+        var counter = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=next_at)
+        while True:  # driver-loop: over the items this task claims
+            var i = Int(Atomic[Int64].fetch_add(counter, Int64(1)))
+            if i >= n:
+                break
+            func(i)
         device_work_task_leave(key, had)
 
-    sync_parallelize(marked_item, n)
+    sync_parallelize(marked_items, threads)
+    _ = next_item.load(0)  # the counter is read by the tasks until the join
     device_work_lend_end(lent)
+    device_work_split_release(words, threads)
 
 
 comptime HOST_NARROW_CHUNK = 65536
