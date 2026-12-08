@@ -34,7 +34,7 @@ METHODS (TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
 EXPORT BLOCKS: SCALARS float64 [D, eps]; FAMILY weight (1 x D float32; None without elementwise_affine); FAMILY+1 bias;
 FAMILY+2 weight_grad; FAMILY+3 bias_grad (None before a backward; Python's None is MEMBER_NONE, rows 0).
 
-THE STORE: `MojolearnNnLayerMemberStoreV1` (fixed chunks; the lock covers mint, free and lookup only). SECOND BINARY:
+THE STORE: `MojolearnNnLayerMemberStoreV3` (fixed chunks; the lock covers mint, free and lookup only). SECOND BINARY:
 compiled into the C library only. SERIAL BY NATURE: the store's bookkeeping; the normalization is the entry's kernel.
 """
 from std.sys.info import size_of
