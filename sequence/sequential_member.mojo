@@ -3091,9 +3091,11 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
         swap(slot[].w_moment, wide.moment)
         swap(slot[].w_variance, wide.variance)
         swap(slot[].w_curve, wide.curve)
+        swap(slot[].w_third, wide.third)  # lane audit-wide: centered RMSprop's third buffer (empty when not kept)
         slot[].params = List[Float32]()
         slot[].moment = List[Float32]()
         slot[].variance = List[Float32]()
+        slot[].third = List[Float32]()
 
 
 def _read_bytes(path: String) raises -> List[UInt8]:
@@ -4780,13 +4782,16 @@ def _wide_back(slot: _SlotP, dtype: Int):
     slot[].params = List[Float32]()
     slot[].moment = List[Float32]()
     slot[].variance = List[Float32]()
+    slot[].third = List[Float32]()
     slot[].wide = dtype
 
 
 def _wide_checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
     """The checkpoint of a float64 / float16 model: the float32 builder over the parameters (and optimizer buffers)
     rounded to float32 once, so the file is a float32 checkpoint as well, then the wide record with the model's own
-    words (autograd/model_checkpoint.mojo SEQ_WIDE_MARK). Once per save."""
+    words (autograd/model_checkpoint.mojo SEQ_WIDE_MARK). Once per save. lane audit-wide: the third optimizer buffer
+    (centered RMSprop's) too, in both parts: the float32 builder refused a wide centered-RMSprop model's save before
+    ("has no optimizer_w_"), and the record did not keep it (a resume after a load restarted it at 0)."""
     var dtype = slot[].wide
     var item = wide_item(dtype)
     var n = len(slot[].w_params) // item
@@ -4794,18 +4799,31 @@ def _wide_checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
     seq_wide_convert(Int(slot[].w_params.unsafe_ptr()), dtype, Int(p32.unsafe_ptr()), MEMBER_F32, n)
     var m32 = List[Float32](length=n, fill=0.0)
     var v32 = List[Float32](length=n, fill=0.0)
+    var t32 = List[Float32]()
     if len(slot[].w_moment) == len(slot[].w_params) and len(slot[].w_variance) == len(slot[].w_params):
         seq_wide_convert(Int(slot[].w_moment.unsafe_ptr()), dtype, Int(m32.unsafe_ptr()), MEMBER_F32, n)
         seq_wide_convert(Int(slot[].w_variance.unsafe_ptr()), dtype, Int(v32.unsafe_ptr()), MEMBER_F32, n)
+        if len(slot[].w_third) == len(slot[].w_params):
+            t32 = List[Float32](length=n, fill=0.0)
+            seq_wide_convert(Int(slot[].w_third.unsafe_ptr()), dtype, Int(t32.unsafe_ptr()), MEMBER_F32, n)
     slot[].params = p32^
     slot[].moment = m32^
     slot[].variance = v32^
+    slot[].third = t32^
     slot[].wide = MEMBER_F32
     try:
         var ck = _checkpoint(slot, export)
         _wide_back(slot, dtype)
-        model_checkpoint_wide_append(ck, dtype, slot[].w_params, slot[].w_moment, slot[].w_variance, slot[].w_curve,
-                                     export)
+        # the record keeps the third buffer when the float32 part does (nn_opt_keeps_third: centered RMSprop)
+        ref c = slot[].compiled
+        var keeps3 = len(c) >= SEQ_COMPILE_WORDS and nn_opt_keeps_third(Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]))
+        var none = List[UInt8]()
+        if keeps3:
+            model_checkpoint_wide_append(ck, dtype, slot[].w_params, slot[].w_moment, slot[].w_variance,
+                                         slot[].w_curve, export, slot[].w_third)
+        else:
+            model_checkpoint_wide_append(ck, dtype, slot[].w_params, slot[].w_moment, slot[].w_variance,
+                                         slot[].w_curve, export, none)
         return ck^
     except error:
         _wide_back(slot, dtype)
