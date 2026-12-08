@@ -420,7 +420,8 @@ DEVICE_TEXT = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 # ---- RULE ZERO: the allow-lists (spec 0.2 - 0.9)
 
 FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators"}
-ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
+ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a closed object's refusal words
+                  "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
                   "fixed", "slots", "fixed_slots", "mode_word", "init_from", "added_at_import", "alias_of",
                   "fixed_params", "derived_words", "y_by_param", "finish", "fit_flag", "route_words", "c_pending",
                   "devices", "fixture", "note",
@@ -6322,6 +6323,8 @@ def manifest_estimators(estimators):
             entry["y_by_param"] = e["y_by_param"]
         if "kwargs_names" in e:
             entry["kwargs"] = True  # the constructor takes other names too (the core maps them: GBDT's aliases)
+        if "closed_text" in e:
+            entry["closed_text"] = e["closed_text"]  # lane wiring-core (G12 W1): the class's words after close()
         # W2-GEN: the public submodules (audit-a3-python SN1), the model file the core writes for this class
         # (audit-a3-rust SN6, audit-a3-python SN5: mojolearn_model_save serves it; its tag or null), the module-level
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)

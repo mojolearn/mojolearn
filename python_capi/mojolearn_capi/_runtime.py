@@ -3362,6 +3362,11 @@ class _Estimator:
     def _live(self):
         h = self.__dict__.get("_handle", 0)
         if h == _FREED:
+            # (lane wiring-core, parity-main G12 W1: a class's own closed words, the manifest's "closed_text":
+            # ImportedTreeModel's "RuntimeError: this ImportedTreeModel has been closed")
+            text = getattr(type(self), "_CLOSED_TEXT", None)
+            if text:
+                raise _exception(text)
             raise ValueError("this %s was closed (close()): make it again" % self._NAME)
         return h
 

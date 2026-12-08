@@ -1829,6 +1829,9 @@ def class_lines(e):
     types = special_types(params)
     if types:
         out.append("    _VALUE_TYPES = {%s}" % ", ".join("%r: %r" % kv for kv in types.items()))
+    if e.get("closed_text"):
+        # lane wiring-core (parity-main G12 W1): the words a closed object refuses every later call in
+        out.append("    _CLOSED_TEXT = %r" % e["closed_text"])
     lent = [p["name"] for p in params if p.get("lent")]
     if lent:
         # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
