@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 14,
-  "schema_hash": 424145331636733601,
+  "schema_hash": 809197341032319730,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -254798,6 +254798,7 @@
     "STRIDED_SWAP": 1,
     "DTYPE_F16": 6,
     "DTYPE_BOOL": 16,
+    "STRIDED_EPOCH_RATA_DIE": 2,
     "DTYPE_I16": 17,
     "DTYPE_U16": 18,
     "DTYPE_U64": 19,

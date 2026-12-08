@@ -17,7 +17,7 @@ def _ints(values):
     return _np.asarray(values, dtype=_np.int64) if _np is not None else tuple(values)
 
 
-CONFORMANCE_SCHEMA_HASH = 424145331636733601
+CONFORMANCE_SCHEMA_HASH = 809197341032319730
 
 # fixture name -> rows, cols, x (row-major), y (targets), y_codes (class numbers), and any other column
 FIXTURES = {

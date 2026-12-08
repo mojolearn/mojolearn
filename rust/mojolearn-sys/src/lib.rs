@@ -148,7 +148,11 @@ pub const MOJOLEARN_LAYOUT_STRIDED: i64 = 2048;
 pub const MOJOLEARN_STRIDED_WORDS: i64 = 22;
 /// `#define MOJOLEARN_STRIDED_SWAP` of the header.
 pub const MOJOLEARN_STRIDED_SWAP: i64 = 1;
-/// flags: the elements are in the other byte order
+/// flags (lane adapters-cost round 2): MOJOLEARN_DTYPE_DATETIME ticks counted from 0000-12-31T00:00:00 (Rata Die day 0:
+/// Julia's DateTime milliseconds, Python's date ordinals) instead of 1970-01-01; the core shifts them once (a unit from a
+/// day to a microsecond; any other unit, or the flag on another dtype, refused in words). No adapter shifts an epoch.
+pub const MOJOLEARN_STRIDED_EPOCH_RATA_DIE: i64 = 2;
+/// `#define MOJOLEARN_DTYPE_BOOL` of the header.
 pub const MOJOLEARN_DTYPE_BOOL: i64 = 16;
 /// one byte, 0 false
 pub const MOJOLEARN_DTYPE_I16: i64 = 17;
@@ -843,7 +847,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 434;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 424145331636733601;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 809197341032319730;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6167,7 +6171,7 @@ pub struct mojolearn_strided {
     pub rank: i64,
     /// MOJOLEARN_DTYPE_DATETIME: Y 0, M 1, W 2, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13
     pub unit: i64,
-    /// MOJOLEARN_STRIDED_SWAP
+    /// MOJOLEARN_STRIDED_SWAP, MOJOLEARN_STRIDED_EPOCH_RATA_DIE
     pub flags: i64,
     /// MOJOLEARN_DTYPE_DATETIME: the unit multiplier (0 or 1: one unit)
     /// words 6 .. 13: the extents, axis 0 first (rank of them; the rest 0). Eight named words, not an array
