@@ -16,7 +16,7 @@
         {"name": "fit", "role": "data", "list": true, "any_rank": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "doc": "The arguments of the estimator's fit, (X,) or (X, y): when given, the estimator is fitted here first, then the fitted model is checked on both sides."}
       ],
       "params": [
-        {"name": "estimator", "type": "estimator", "default": null, "required": true, "pack": {"int": 7}, "fitted": "prefit",
+        {"name": "estimator", "type": "estimator", "default": null, "required": true, "pack": {"int": 7},
          "kind_texts": ["TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", "TypeError: check: estimator is a Mojolearn estimator (a state handle of this library)", ""],
          "stage": "construct", "value": "estimator|None", "doc": "A Mojolearn estimator, fitted unless fit is given.",
          "note": "genfix3 (wire5-gen A6 owed): None is taken (still required, as Python's positional estimator): an object with no state handle of this library (a result object, Python's _Record.check, which hands its class name as result_class) answers the old check's ran-false report, as old check(obj, X) answered for any object without predict / transform / forward"},
@@ -53,7 +53,7 @@
         {"name": "X_test", "role": "data", "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[nt] or [nt,dt]", "pack": {"address": 3}, "dtype_pack": {"int": 12}, "rank_pack": {"int": 13}, "doc": "Rows to predict on, written with X and y."}
       ],
       "params": [
-        {"name": "model", "type": "estimator", "default": null, "required": true, "pack": {"int": 1}, "fitted": "prefit",
+        {"name": "model", "type": "estimator", "default": null, "required": true, "pack": {"int": 1},
          "kind_texts": ["TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)", "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)", "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)", "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)", "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)"],
          "stage": "construct", "value": "estimator", "doc": "The model as you would fit it, not yet fitted: an estimator with its constructor parameters."},
         {"name": "data", "type": "ignored", "default": null, "json_text": true,

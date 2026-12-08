@@ -772,6 +772,10 @@ struct SchemaParam(Copyable, Movable):
     # "python_dict_lift": the class a dict given here is lifted to (torch's param groups -> "ParamGroup"; core
     # member_host_lift_groups), "" none; GEN writes `pJ.dict_lift = String("<Class>")`
     var dict_lift: String
+    # lane wiring-core (no adapter shifts an index): the param's values are 0-based positions ("positions": true); a
+    # 1-based state's get_param answers them in its index base (the C library adds it), the given ones carry
+    # MOJOLEARN_VALUE_BASE1
+    var positions: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -930,6 +934,7 @@ struct SchemaParam(Copyable, Movable):
         self.keep_value = True
         self.json_text = False
         self.dict_lift = String("")
+        self.positions = False
 
 
 struct SchemaCheck(Copyable, Movable):
@@ -1247,6 +1252,9 @@ struct SchemaMethod(Copyable, Movable):
     # option words follow the method's own `options` words as [count, words...] (core/member_host_door.mojo
     # `_forwarded_fit_words`); -1 none (one compare per fit given keywords)
     var fit_keywords_of: Int
+    # lane wiring-core (no adapter shifts an index): bit k set: output k holds 0-based positions (bit 0 the method's one
+    # output), to which the C library adds the state's index base where it writes them; 0 none
+    var out_positions: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1309,6 +1317,7 @@ struct SchemaMethod(Copyable, Movable):
         self.block_flags = List[String]()
         self.block_counts = List[String]()
         self.fit_keywords_of = -1
+        self.out_positions = 0
 
     def out_role(self, k: Int) -> Int:
         """Output k's SCHEMA_ROLE_* (lane core-labels-out): `out_roles[k]` when GEN wrote them, else the method's
@@ -1450,6 +1459,9 @@ struct SchemaAttribute(Copyable, Movable):
     # indices_ in the last forward's shape: core/member_schema_run.mojo `schema_attribute_shape` answers [rank, e0 ..]
     # with up to eight extents (the C entry copies the ones its ABI holds). GEN: "shape_block" (WIRING)
     var shape_block: Int
+    # lane wiring-core (no adapter shifts an index): the read holds 0-based positions; the C library adds the state's
+    # index base (MemberStateEntry.index_base) where it writes the caller's dst
+    var positions: Bool
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1489,6 +1501,7 @@ struct SchemaAttribute(Copyable, Movable):
         self.when2_at = -1
         self.when2_in = List[Int]()
         self.shape_block = -1
+        self.positions = False
 
 
 #: SchemaAttribute.present_bits (lane parity-wiring; tools/ops/gen_member_schema.py ATTRIBUTE_KEYS of the same names)

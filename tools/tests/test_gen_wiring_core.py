@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Lane wiring-core (2026-12-08): the forms this lane taught the generators, checked in what the Python, Julia and R
+templates write (no library needed). One test per closed parity row, named by its row."""
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from adapter_templates import python_template as pt  # noqa: E402
+from adapter_templates import r_template as rt  # noqa: E402
+from adapter_templates import plan  # noqa: E402
+from test_gen_template_python import (  # noqa: E402
+    attribute, estimator, function, manifest, method, param, inp,
+)
+
+
+def functions_text(*fs):
+    text = pt.functions_py(manifest(estimator(), functions=list(fs)))
+    compile(text, "_generated_functions.py", "exec")
+    return text
+
+
+def estimators_text(*es):
+    text = pt.estimators_py(manifest(*es))
+    compile(text, "_generated_estimators.py", "exec")
+    return text
+
+
+# ---- function output forms
+
+
+def test_g09_w4_cross_validate_folds_indices_and_estimators():
+    outs = [{"name": "estimator", "kind": "data", "state_family": "estimator_family"},
+            {"name": "estimator_family", "kind": "data"},
+            {"name": "indices_train", "kind": "data", "split_by": "indices_train_ends", "split_ends": True,
+             "python_in": ["indices", "train"]},
+            {"name": "indices_train_ends", "kind": "data"}]
+    text = functions_text(function(outputs=outs, python_result="dict"))
+    assert "'state_family': 'estimator_family'" in text
+    assert "'split_ends': True" in text and "'python_in': ['indices', 'train']" in text
+    assert "python_result='dict'" in text
+
+
+def test_g18_w3_g19_w2_python_zip():
+    text = functions_text(function(outputs=[{"name": "a", "kind": "data"}, {"name": "b", "kind": "data"}],
+                                   python_zip=["a", "b"]))
+    assert "fn_forms={'python_zip': ['a', 'b']}" in text
+
+
+def test_g18_w1_none_when_result_and_g18_w5_fields():
+    text = functions_text(function(outputs=[
+        {"name": "rate", "kind": "scalar", "none_when_result": 0, "result_word": "has"},
+        {"name": "has", "kind": "scalar"},
+        {"name": "tests", "kind": "array", "python_fields": ["n", "mean"]}]))
+    assert "'none_when_result': 0" in text and "'result_word': 'has'" in text
+    assert "'python_fields': ['n', 'mean']" in text
+
+
+def test_g14_w3_scalar_bool_is_a_form_not_a_text():
+    f = function(outputs=[{"name": "available", "kind": "scalar", "text": "bool"}])
+    text = functions_text(f)
+    assert "texts=" not in text and "'text': 'bool'" in text
+    assert plan.function_plan(f)["bool_outputs"] == ["available"]
+    assert plan.function_plan(f)["text_outputs"] == []
+
+
+def test_g03_w7_json_tuple_reads_as_json_elsewhere():
+    f = function(outputs=[{"name": "value", "kind": "data", "dtype": "U8", "text": "json_tuple"}])
+    assert "json_outputs=('value',)" in functions_text(f)
+    assert plan.function_plan(f)["text_outputs"] == [("value", "json")]
+
+
+def test_g18_w4_handle_of_given_param():
+    f = function(outputs=[{"name": "cv", "kind": "scalar", "handle_family": 57, "given_param": "cv"}],
+                 params=[param("cv", 5, value="int|estimator|None")])
+    assert "'handle_family': 57" in functions_text(f)
+    assert "handles = list(\"cv\" = list(family = 57, given = \"cv\"))" in rt.function_forms_r(plan.function_plan(f))
+
+
+def test_g01_w4_undefined_returns_and_g10_w6_item_text():
+    f = function(params=[param("replace_undefined_by", float("nan"), value="float"),
+                         param("window", None, value="tuple|None", item_text="TypeError: bounds")],
+                 outputs=[{"name": "score", "kind": "data"}], undefined_returns="replace_undefined_by")
+    text = functions_text(f)
+    assert "_number_or(" in text and "_undefined_as(" in text
+    assert "_numbers_items(" in text and "'TypeError: bounds'" in text
+
+
+def test_g05_w2_dict_data_and_g08_w3_bunch_and_g02_w11():
+    f = function(arrays=[{"name": "data", "optional": False}], params=[param("var_names", None)],
+                 outputs=[{"name": "r", "kind": "array"}],
+                 python_dict_data={"array": "data", "names": "var_names"})
+    text = functions_text(f)
+    assert "_per_key(" in text and "_chains(data)" in text and "_unchain(" in text
+    g = function(name="ks", outputs=[{"name": "statistic", "kind": "data"}, {"name": "pvalue", "kind": "data"}],
+                 python_bunch={"name": "KstestResult", "tuple": ["statistic", "pvalue"]}, python_kwargs_ignored=True)
+    text = functions_text(g)
+    assert "'python_bunch': {'name': 'KstestResult'" in text and "**_ignored" in text
+
+
+def test_g08_w1_from_result():
+    f = function(arrays=[{"name": "binning", "optional": False, "from_result": "_binning"}],
+                 outputs=[{"name": "x", "kind": "array"}])
+    assert "'from_result': {'binning': '_binning'}" in functions_text(f)
+
+
+# ---- method forms
+
+
+def test_g01_w1_rfe_forwards_fit_keywords():
+    fit = method(params=[param("feature_importances", False, value="bool", keyword_only=True)],
+                 fit_keywords_of="estimator")
+    text = estimators_text(estimator(methods=[fit]))
+    assert "**fit_params" in text and "_kw_given(" in text
+
+
+def test_g02_w3_exog_rows_reads_the_series_count():
+    fit = method(inputs=("y", inp("exog", optional=True)), exog_rows={"series_from": "y"})
+    text = estimators_text(estimator(methods=[fit]))
+    assert "_exog_rows(exog, _series_of(y))" in text
+
+
+def test_g10_w3_g11_w1_g16_w4_g08_w7_x_forms():
+    ms = [method("pdf", op="PREDICT", form="rows", shape="[n]", x_vector_row=True),
+          method("solve", op="PREDICT", form="rows", shape="[n,1]", x_vector_column=True),
+          method("variogram", op="PREDICT", form="rows", shape="[n,d]", x_any_rank=True),
+          method("forward", op="TRANSFORM", form="rows", shape="[n,d]", x_lead_rows=True)]
+    text = estimators_text(estimator(methods=[method()] + ms))
+    assert "_row_of(" in text and "_scalar_if(" in text
+    assert "_column_of(" in text and "_in_rank(" in text
+    assert "_flat_column(" in text and "_lead_rows(" in text and "_in_shape(" in text
+
+
+def test_g17_w4_staged_rank3_and_g16_w5_split():
+    ms = [method("staged_predict", op="PREDICT", form="rows", shape="[n,t*o]", python_rank3={"middle": 1}),
+          method("predict_proba", op="PREDICT_PROBA", form="rows", shape="[n,k]", python_split_by="classes_")]
+    text = estimators_text(estimator(methods=[method()] + ms))
+    assert "_rank3(" in text and "_split_cols(" in text and "self.classes_" in text
+
+
+def test_g14_w9_structured_y_and_g11_w6_attribute_answer():
+    fit = method(inputs=("X", "y"), y_structured=True)
+    sync = method("sync_state", op="TRANSFORM", inputs=(), form="self",
+                  python_answer={"form": "attribute", "values": "state"})
+    text = estimators_text(estimator(methods=[fit, sync], params=[param("state", None)]))
+    assert "_structured_y(y)" in text and "return self.state" in text
+
+
+def test_g18_w6_var_kwargs():
+    m = method("data_schedule", op="PREDICT", inputs=(), form="result",
+               params=[param("extra", None, value="dict|None", keyword_only=True, python_var_kwargs=True)])
+    text = estimators_text(estimator(methods=[method(), m]))
+    assert "**extra" in text
+
+
+# ---- attribute forms
+
+
+def test_attribute_containers_and_spelling_and_split_fields():
+    attrs = [attribute("last_shards_", container="records", item_keys=["start", "end"]),
+             attribute("effective_metric_", spelling_of="metric"),
+             attribute("classes_", result=True, split_fields=["classes_", "class_counts"])]
+    text = estimators_text(estimator(attributes=attrs, params=[param("metric", "minkowski")]))
+    assert "item_keys=('start', 'end')" in text
+    assert "_SpellingOf(" in text and "_SplitFields(" in text
+
+
+def test_g12_w1_closed_text_and_g03_w9_tuple_constants():
+    text = estimators_text(estimator(closed_text="RuntimeError: closed"))
+    assert "_CLOSED_TEXT = 'RuntimeError: closed'" in text
+    assert pt._deep_tuple([[1, 2], [3]]) == ((1, 2), (3,))
+
+
+def test_julia_and_r_keep_python_only_containers():
+    assert "records" not in plan.LANGUAGE_CONTAINERS and "tuple" in plan.LANGUAGE_CONTAINERS

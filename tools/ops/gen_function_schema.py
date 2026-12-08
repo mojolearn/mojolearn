@@ -110,7 +110,13 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  "undefined_returns",
                  # lane wiring-core (parity-main G02 W11; manifest only): Python's def takes **kwargs it ignores
                  # (sparse_encode); the template adds `**_ignored`, sent nowhere
-                 "python_kwargs_ignored"}
+                 "python_kwargs_ignored",
+                 # lane wiring-core (parity-main G05 W2; manifest only): {"array": <the data array>, "names": <the
+                 # names param>}: a dict of arrays is one call per key; a (chain, draw[, *shape]) array squeezed
+                 "python_dict_data",
+                 # lane wiring-core (parity-main G08 W3; manifest only): {"name": <class>, "tuple": [outputs]}: scipy's
+                 # tuple-bunch result (ks_2samp's KstestResult)
+                 "python_bunch"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -171,7 +177,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # of its elements in C order (auc's nested x / y: parity-main G01 W3); the array is lent as its RAW BYTES
               # (count * itemsize, U8: pretokenize's any-buffer data, G01 W6) with the words refusing a non-buffer;
               # an ARRAY LIST's None item refused in these words before the call (signal.waverec, G10 W5)
-              "flatten", "as_bytes", "as_bytes_text", "none_item_text"}
+              "flatten", "as_bytes", "as_bytes_text", "none_item_text",
+              # lane wiring-core (parity-main G08 W1; manifest only): a dict / result object given for this array is
+              # read at this field ("_binning" / "_points": woe_binning's and scorecard_points' results)
+              "from_result"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -1885,7 +1894,7 @@ def manifest_function(gen, f):
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
-                "python_kwargs_ignored"):
+                "python_kwargs_ignored", "python_dict_data", "python_bunch"):
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if "." in f["name"]:
@@ -1971,7 +1980,7 @@ def manifest_array(a):
         out["part_of"] = a["part_of"]
     if "python_tuple" in a:
         out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
-    for key in ("flatten", "as_bytes", "as_bytes_text", "none_item_text"):
+    for key in ("flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result"):
         if key in a:
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
     return out
@@ -2241,6 +2250,9 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.bound_dim2 = %d" % (v, dims.index(o["bound_plus"])))
         if o.get("count_axis"):
             out.append("    %s.count_axis = %d" % (v, o["count_axis"]))  # new-csp 2 (FunctionOutputSpec.count_axis)
+        if o.get("positions"):
+            # lane wiring-core (no adapter shifts an index): the C library adds the call's index base to this output
+            out.append("    %s.positions = True" % v)
         if "per_item" in o and not per_item_of_output(f, o):
             # THE ARRAY LIST (FunctionOutputSpec.per_item: the list array's index; dtype -1 "as_item"); genfix4: a
             # per_item naming a keys output writes nothing here (an entry output: the entry mints its fields)

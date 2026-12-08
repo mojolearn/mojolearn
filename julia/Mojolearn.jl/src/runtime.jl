@@ -169,6 +169,7 @@ const _fp_estimator_result = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_items = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in Julia's own tick (ms from Rata Die day 0)
 const _fp_estimator_get_param_times = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_index_base = Ref{Ptr{Cvoid}}(C_NULL)  # lane wiring-core (ABI 15): a state's index base
 # ABI 11 (decision (m)): the class of a state the core made (by name, loaded, cloned, minted by a fit)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
@@ -223,6 +224,7 @@ const _ENTRIES = (
     :mojolearn_estimator_result => _fp_estimator_result,
     :mojolearn_estimator_get_param_items => _fp_estimator_get_param_items,
     :mojolearn_estimator_get_param_times => _fp_estimator_get_param_times,
+    :mojolearn_estimator_index_base => _fp_estimator_index_base,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
@@ -421,6 +423,10 @@ function _model(::Type{Estimator{N}}, handle::Int64, family::Int64, params::Vect
     m = Estimator{N}(handle, family, Int64(0), _SESSION[], params, false, ReentrantLock(), nothing, Dict{String,Any}(),
                      Any[])
     finalizer(_finalize, m)
+    # lane wiring-core (no adapter shifts an index): Julia counts from 1; the library adds the base to this state's
+    # position outputs (attributes, method outputs, get_params). Every model is made here, once
+    _fp_estimator_index_base[] == C_NULL ||
+        ccall(_fp_estimator_index_base[], Int64, (Int64, Int64), handle, Int64(1))
     _read_mask!(m)
     return m
 end
@@ -464,7 +470,7 @@ _tree_params(::Type) = ()
 _attribute_names(::Type) = ()
 _methods(::Type) = ()
 # lane W2-GEN: the names of an estimator's attributes and method outputs that are 0-based positions, and of its
-# parameters that are (`_from0` / `_to0`: Julia counts from 1); its "compose" attributes; whether the core keeps a
+# parameters that are (the library applies the base: `_model`, `_base1!`; `_from0` maps the none); its "compose" attributes; whether the core keeps a
 # model file of it (the manifest's "model_file"; an estimator without the mark: yes, as before)
 _positions(::Type) = ()
 _position_params(::Type) = ()
@@ -858,13 +864,14 @@ function _with_named(f, v::_Named)
 end
 
 # The named values of keywords: a value not given (`_UNSET`) is not sent; `nothing` is sent as None. `positions`: the
-# names whose values are positions (counted from 1 here, from 0 by the core: `_to0`).
+# names whose values are positions (counted from 1 here, sent as given with MOJOLEARN_VALUE_BASE1: `_base1!`).
 function _keywords(kwargs, types::Dict{String,String}, positions = ())
     v = _Named()
     for (k, x) in pairs(kwargs)
         x isa _Unset && continue
         key = String(k)
-        _pack!(v, key, key in positions ? _to0(x) : x, get(types, key, ""))
+        _pack!(v, key, x, get(types, key, ""))
+        key in positions && _base1!(v, x)
     end
     return v
 end
@@ -904,27 +911,24 @@ function _lend!(v::_Named, always = ())
     return held
 end
 
-# ---- POSITIONS (orchestrator decision, audit-a3-r SHARED NEED 3; lane W2-GEN feature 4): row / column / node positions
-# count from 0 in the core and from 1 in Julia. Every value the manifest marks "positions" converts once at the boundary:
-# out +1 (a negative "none" word: `nothing` for one number, 0 inside an array, as Julia's index idiom), in -1 (0 or
-# `nothing` given: the core's none). A Bool (a mask) is not a position and is passed as it is.
+# ---- POSITIONS (orchestrator decision, audit-a3-r SHARED NEED 3; lane wiring-core: NO ADAPTER SHIFTS AN INDEX): row /
+# column / node positions count from 0 in the core and from 1 in Julia; the LIBRARY applies the base. Out: every model
+# is made with mojolearn_estimator_index_base(state, 1) (`_model`) and every function call sends "__index_base__" 1, so
+# positions arrive 1-based and the core's none is 0 (0 inside an array, as Julia's index idiom; `nothing` for one
+# number: `_from0`, a comparison only). In: a value of positions is sent as given with MOJOLEARN_VALUE_BASE1 (`_base1!`;
+# 0 or `nothing`: the core's none). A Bool (a mask) is not a position and is passed as it is.
 _from0(x::Bool) = x
-_from0(x::Real) = x < 0 ? nothing : x + one(x)
-function _from0(A::AbstractArray{T}) where {T<:Real}
-    T === Bool && return A
-    @inbounds for i in eachindex(A)
-        a = A[i]
-        A[i] = a < zero(T) ? zero(T) : a + one(T)        # the array is the call's own: converted in place
-    end
-    return A
-end
+_from0(x::Real) = x <= 0 ? nothing : x
 _from0(xs::AbstractVector{Any}) = Any[_from0(x) for x in xs]   # a list attribute's items
 _from0(x) = x
-_to0(x::Bool) = x
-_to0(x::Integer) = x - 1
-_to0(A::AbstractArray{Bool}) = A
-_to0(A::AbstractArray{<:Integer}) = A .- 1
-_to0(x) = x
+
+# The value just packed for `key` is 1-based positions: MOJOLEARN_VALUE_BASE1 on its kind (a Bool or a Bool mask
+# never: it is no position). The core takes 1 off once.
+function _base1!(v::_Named, x)
+    (x isa Bool || x isa AbstractArray{Bool} || x === nothing) && return v
+    v.kinds[end] |= _VALUE_BASE1
+    return v
+end
 
 # ---- construction
 
@@ -980,8 +984,9 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
             _pack_tree!(v, key, xv)
             get(readings, key, "") == "param_grid" && append!(grid, _grid_entries(xv))
         else
-            # (a position parameter is given from 1: `_to0`; the model keeps the value as given)
-            _pack!(v, key, key in positions ? _to0(xv) : xv, get(types, key, ""))
+            # (a position parameter is given from 1: `_base1!` marks it; the core shifts it; the model keeps it as given)
+            _pack!(v, key, xv, get(types, key, ""))
+            key in positions && _base1!(v, xv)
         end
     end
     for (k, xv) in pairs(extra)
@@ -3162,6 +3167,8 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     for (k, x) in pairs(extra)
         _pack!(v, String(k), x, "")
     end
+    # lane wiring-core (no adapter shifts an index): the library writes this call's position outputs from 1
+    _pack!(v, "__index_base__", 1, "")
     akeys, adata, aranks, ashapes, adtypes = String[], Any[], Int64[], Vector{Int64}[], Int64[]
     function push_array!(key::String, a)
         data, rank, shape, dtype = _function_array(a, key)
