@@ -1795,6 +1795,10 @@ def params_lines(gen, i, f, texts):
            '    e.function = String("")',
            "    e.devices = %d" % gen.mask_of(f["devices"], gen.DEVICE_BITS),
            "    e.modes = %d" % gen.mask_of(f["modes"], gen.MODE_BITS)]
+    if not gen.tree_params_of(f["params"]):
+        # lane wire5-gen (WIRE_MOVE_CONTRACT.md A4, the CARE flag): no json_text / dict-lift / grid param, so the
+        # function call skips the TREE pass
+        out.append("    e.tree_params = False")
     fixed = []
     for x in f.get("fixed", []):
         kind = next(k for k in ("int", "float", "word") if k in x)

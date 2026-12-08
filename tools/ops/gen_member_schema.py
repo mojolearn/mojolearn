@@ -4602,6 +4602,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
     if not any(p.get("keep") is False for p in e["params"]):
         # lane wire5-gen (leftovers3 W-LO18): no param drops its value, so the core skips _made_record's scan
         out.append("    e.drops_values = False")
+    if not tree_params_of(e["params"]):
+        # lane wire5-gen (WIRE_MOVE_CONTRACT.md A4, the CARE flag): no param the core JSON-encodes, lifts into groups or
+        # reads as a grid, so a construction / set_params of this estimator skips that pass
+        out.append("    e.tree_params = False")
     # the params, their conds compiled again into e["_conds"] in emission order (the check compiled them once
     # for its problems; the table's indexes are this compile's)
     e["_conds"] = []
@@ -4773,6 +4777,13 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.missing_y = %s" % (k, texts.add("SCHEMA_TEXT_%s_%s_MISSING_Y" % (c_name(e["name"]), name),
                                                             text)))
     return out
+
+
+def tree_params_of(params):
+    """lane wire5-gen (WIRE_MOVE_CONTRACT.md A4 SchemaEstimator.tree_params): whether any of these params is one the
+    core reads through the TREE pass (a "json_text" value, a "python_dict_lift" list of dicts, a param_grid)."""
+    return any(isinstance(p, dict) and (p.get("json_text") or p.get("python_dict_lift") or p.get("type") == "param_grid")
+               for p in params)
 
 
 def output_shape_form(m):
@@ -5782,7 +5793,11 @@ CORE_WORDS = {
     "DTYPE_I16": 17, "DTYPE_U16": 18, "DTYPE_U64": 19, "DTYPE_DATETIME": 20, "SPARSE_DENSIFY": 4,
     "VALUE_STRIDED": 64,
     # core-params W9
-    "VALUE_TREE": 16, "TREE_LIST": 20, "TREE_TUPLE": 21, "TREE_DICT": 22, "TREE_ARRAY": 23}
+    "VALUE_TREE": 16, "TREE_LIST": 20, "TREE_TUPLE": 21, "TREE_DICT": 22, "TREE_ARRAY": 23,
+    # core-state rows 13 / 30 (the "@nesting_forms" words of a state_dict RESULT)
+    "NESTING_LIST": 1, "NESTING_TUPLE": 2,
+    # leftovers3 W-LO9: a None inside NUMBERS / a DICT number (a hex define: the header regex reads decimals only)
+    "NONE_NAN_BITS": 0x7FF800004E4F4E45}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 

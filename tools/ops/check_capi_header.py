@@ -97,6 +97,8 @@ SOURCES = {
     "present_entry": "core/member_present_entry.mojo",
     "result_form": "core/member_result.mojo",
     "tree": "core/member_param_tree.mojo",
+    # core-state: the "@nesting_forms" words (MOJOLEARN_NESTING_LIST / _TUPLE == RESULT_FORM_LIST / _TUPLE)
+    "nesting": "core/result_store.mojo",
 }
 
 #: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
@@ -207,7 +209,9 @@ def mojo_name(define):
              "MOJOLEARN_CALL_FORM_DST": ("present_entry", "PRESENT_CALL_DST"),
              "MOJOLEARN_CALL_FORM_RESULT": ("present_entry", "PRESENT_CALL_RESULT"),
              "MOJOLEARN_VALUE_TREE": ("tree", "SCHEMA_VALUE_TREE"),
-             "MOJOLEARN_VALUE_STRIDED": ("capi", "CAPI_VALUE_STRIDED")}
+             "MOJOLEARN_VALUE_STRIDED": ("capi", "CAPI_VALUE_STRIDED"),
+             "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
+             "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE")}
     if define in named:
         return named[define]
     for prefix, key, target in (("MOJOLEARN_PRESENT_", "present", "PRESENT_"),
