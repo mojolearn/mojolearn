@@ -823,7 +823,8 @@ def function_file(f):
               "if isempty(spec)",
               "    spec = %s;" % function_spec(f),
               "end"]
-    filled = f["filled"]
+    # (adapters4, difference 5: the one filled reading of every language, plan "filled_all")
+    filled = f["filled_all"]
     if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
         # lane adapt2 (misc-b2 W-DIGEST, plan `filled`): the one public argument of any MATLAB value, filled by the one
         # encoder (Model.digest_parts): a numeric array as itself, any other value as its structure text and the

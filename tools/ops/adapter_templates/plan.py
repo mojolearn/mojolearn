@@ -929,7 +929,7 @@ def function_plan(f):
     """One public function's plan. Decisions: `public_params` (the values without an out= destination: the output is
     returned), `public_arrays` (the arrays without the C-only parts of another: passed whole), `positional` (Python's
     positional names among those, keyword-only ones out), `signature_positional` (every name of the signature that is
-    not keyword-only), `filled` (offer's `filled_from` over the public arrays and values)."""
+    not keyword-only), `filled_all` (offer's `filled_from` over every array and value)."""
     params = [p for p in f.get("params") or [] if not p.get("dst_of")]
     arrays = [a for a in f.get("arrays") or [] if not a.get("part_of")]
     anames = {a.get("name") for a in arrays}
@@ -961,8 +961,9 @@ def function_plan(f):
                        if not s["keyword_only"] and (s["name"] in anames or s["name"] in pnames)],
         "signature_positional": [s["name"] for s in signature if not s["keyword_only"]],
         "outputs": [output_plan(o) for o in f.get("outputs") or []],
-        "filled": filled_from({"arrays": arrays, "params": params}),
-        # offer's `filled_from` over every array and value (an adapter that keeps the out= and C-only names)
+        # offer's `filled_from` over every array and value: THE one filled reading of every language (adapters4,
+        # difference 5: the public-only "filled" MATLAB read is deleted; a filled array or value is never an out= or a
+        # C-only part, so the two never differed)
         "filled_all": filled_from(f),
         # the arrays the signature names (a C-only part is no argument), in the arrays' order
         "signature_arrays": [array_plan(a) for a in f.get("arrays") or [] if a.get("name") in signature_arrays],

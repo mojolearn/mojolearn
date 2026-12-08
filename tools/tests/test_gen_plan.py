@@ -100,7 +100,7 @@ def test_function_and_constant_plans():
     assert [a["name"] for a in f["public_arrays"]] == ["y", "w"] and f["public_params"] == []
     assert [a["rank_code"] for a in f["arrays"]] == [plan.RANK_1_OR_2, 1, plan.RANK_ANY]
     assert f["positional"] == ["y", "w"] and f["signature_positional"] == ["y", "w"]
-    assert f["filled"] is None
+    assert f["filled_all"] is None
     c = plans["constants"][0]
     assert c["full"] == "astro.G" and c["value"] == 6.67e-11
     assert plans["words"]["estimator_list_words"] == plan.DEFAULT_LIST_WORDS
