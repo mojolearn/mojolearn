@@ -118,3 +118,21 @@ def test_g06_w1_columns_is_a_bools_mask_hook():
     assert "def rowtotal_columns_hook(" in hooks
     member = (ROOT / "core" / "prep_member.mojo").read_text()
     assert "column_mask_excl_words(src, d" in member and "column_indices_narrow_words(src, m, d" in member
+
+
+# ---- G08 W8: float16 / int16 / uint16 / uint64 cast sources
+
+
+def test_g08_w8_every_typed_kind_dtype_is_a_cast_source():
+    spec = importlib.util.spec_from_file_location("gen_function_schema", OPS / "gen_function_schema.py")
+    fgen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fgen)
+    for name in ("F16", "I16", "U16", "U64", "I8", "U32"):
+        assert name in fgen.CAST_SOURCES and name in fgen.ARRAY_DTYPE_NAMES
+    assert fgen.ARRAY_DTYPE_MASK["I16"] == 16384 and fgen.ARRAY_DTYPE_MASK["U64"] == 65536
+    call = (ROOT / "core" / "function_call.mojo").read_text()
+    for word in ("comptime FUNCTION_DTYPE_I16 = 16384", "comptime FUNCTION_DTYPE_U16 = 32768",
+                 "comptime FUNCTION_DTYPE_U64 = 65536", "def _cast_item_bytes("):
+        assert word in call
+    astro = (ROOT / "core" / "schema" / "functions" / "astro.json").read_text()
+    assert '"cast_from": ["F64", "I32", "I64", "U8", "I8", "U32"]' not in astro

@@ -155,6 +155,15 @@ comptime FUNCTION_DTYPE_I8 = 1024
 comptime FUNCTION_DTYPE_C64 = 2048
 comptime FUNCTION_DTYPE_C128 = 4096
 comptime FUNCTION_DTYPE_F16 = 8192
+#: lane wiring-rows (parity-main G08 W8): int16 / uint16 / uint64 (MOJOLEARN_DTYPE_I16 17, _U16 18, _U64 19), CAST
+#: SOURCES only (an array's `cast_from`: origin/main's `_typed_kind` took them and cast once); never taken as given
+comptime FUNCTION_DTYPE_I16 = 16384
+comptime FUNCTION_DTYPE_U16 = 32768
+comptime FUNCTION_DTYPE_U64 = 65536
+comptime _FUNCTION_DTYPE_F16_CODE = 6
+comptime _FUNCTION_DTYPE_I16_CODE = 17
+comptime _FUNCTION_DTYPE_U16_CODE = 18
+comptime _FUNCTION_DTYPE_U64_CODE = 19
 #: TEXT labels' dtype word (core/member_labels.mojo MEMBER_LABELS_TEXT, capi MOJOLEARN_DTYPE_TEXT): decision (c)
 comptime _FUNCTION_DTYPE_TEXT = 5
 #: interface version 14: core/admission_array.mojo ADMIT_DTYPE_BOOL (a one-byte boolean element, capi MOJOLEARN_DTYPE_BOOL)
@@ -178,9 +187,28 @@ def _mask_of(code: Int) -> Int:
     """The FUNCTION_DTYPE_* bit of a MEMBER / MOJOLEARN dtype code (0 for one no array takes: 8, 13 ..)."""
     if code == 6:
         return FUNCTION_DTYPE_F16
+    # (lane wiring-rows, parity-main G08 W8: the three cast sources past the low codes)
+    if code == _FUNCTION_DTYPE_I16_CODE:
+        return FUNCTION_DTYPE_I16
+    if code == _FUNCTION_DTYPE_U16_CODE:
+        return FUNCTION_DTYPE_U16
+    if code == _FUNCTION_DTYPE_U64_CODE:
+        return FUNCTION_DTYPE_U64
     if code < 0 or code > 12 or code == 8:
         return 0
     return 1 << code
+
+
+@always_inline
+def _cast_item_bytes(code: Int) -> Int:
+    """Lane wiring-rows (parity-main G08 W8): the element bytes of an array's dtype code, the ONE table's
+    (`result_item_bytes`) and the three cast sources it does not list (int16 / uint16 2, uint64 8). One compare chain
+    per array per call."""
+    if code == _FUNCTION_DTYPE_I16_CODE or code == _FUNCTION_DTYPE_U16_CODE:
+        return 2
+    if code == _FUNCTION_DTYPE_U64_CODE:
+        return 8
+    return result_item_bytes(code)
 
 
 def _dtype_name(code: Int) -> String:
@@ -210,6 +238,12 @@ def _dtype_name(code: Int) -> String:
         return String("complex64")
     if code == 12:
         return String("complex128")
+    if code == _FUNCTION_DTYPE_I16_CODE:  # (lane wiring-rows, G08 W8: the three cast sources)
+        return String("int16")
+    if code == _FUNCTION_DTYPE_U16_CODE:
+        return String("uint16")
+    if code == _FUNCTION_DTYPE_U64_CODE:
+        return String("uint64")
     return "dtype code " + String(code)
 #: ABI 9's array words carry a RANK and a SHAPE (lane RECONCILE; decided for fftn / image volumes and the neural
 #: surface, docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): an array's or an output's rank is 0 .. FUNCTION_RANK_MAX.
@@ -1511,8 +1545,10 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
         # of an any-rank array list that takes bytes (the digest's items: core/runtime_digest_value.mojo reads the word
         # as Python's "|b1") is lent as given with its dtype word; one compare for every other array
         return (v.data, base)
-    var item = result_item_bytes(base)
+    var item = _cast_item_bytes(base)
     var mask = _mask_of(base)
+    # (lane wiring-rows, G08 W8) a float16 source is a float (read as one, never cast to an integer target)
+    var float_source = _is_float(base) or base == _FUNCTION_DTYPE_F16_CODE
     if item == 0 or mask == 0:
         var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
         raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base))
@@ -1530,7 +1566,7 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
     # cast_from, as origin/main's _typed_kind took it); it was refused whatever cast_from said)
     var castable = complex_cast or (spec.cast >= 0 and (spec.cast_from & mask) != 0 and base != MEMBER_BF16
                                     and base != MEMBER_C64 and base != MEMBER_C128
-                                    and (_is_float(spec.cast) or not _is_float(base)))
+                                    and (_is_float(spec.cast) or not float_source))
     if spec.inplace and not (takes and not wrong_order):
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"
             + " give it row-major in a dtype the function takes as given (dtype code " + String(base) + " with"
@@ -1578,9 +1614,11 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
                 s1 = t
                 r = cols
                 c = v.rows
-            # a uint8 / uint32 source reads unsigned (audit-p3-f4 MI-U8-CAST: a 255 byte read -1 before)
-            var kind = CAST_KIND_FLOAT if _is_float(base) else (
-                CAST_KIND_UNSIGNED if base == MEMBER_U8 or base == MEMBER_U32 else CAST_KIND_SIGNED)
+            # a uint8 / uint32 source reads unsigned (audit-p3-f4 MI-U8-CAST: a 255 byte read -1 before); (lane
+            # wiring-rows, G08 W8) uint16 / uint64 likewise, a float16 as a float (classical_f32_bits' 2-byte float)
+            var kind = CAST_KIND_FLOAT if float_source else (
+                CAST_KIND_UNSIGNED if (base == MEMBER_U8 or base == MEMBER_U32 or base == _FUNCTION_DTYPE_U16_CODE
+                                       or base == _FUNCTION_DTYPE_U64_CODE) else CAST_KIND_SIGNED)
             if v.count() > 0:
                 if target == MEMBER_F32:
                     var status = admitted_cast_f32_words(v.data, s0, s1, r, c, item, kind,

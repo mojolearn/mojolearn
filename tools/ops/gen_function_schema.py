@@ -190,7 +190,10 @@ ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32
                     "U32": 512, "I8": 1024, "C64": 2048, "C128": 4096,
                     # genfix (2026-12-07): core/function_call.mojo FUNCTION_DTYPE_F16 = 8192 (`_mask_of` answers it for
                     # code 6, whose 1 << 6 is labels): ops.gradcheck's inputs take a float16 array as given
-                    "F16": 8192}
+                    "F16": 8192,
+                    # lane wiring-rows (parity-main G08 W8): core/function_call.mojo FUNCTION_DTYPE_I16 / _U16 / _U64
+                    # (1 << 14 .. 1 << 16: codes 17 .. 19 lie past the word's low bits), cast sources only
+                    "I16": 16384, "U16": 32768, "U64": 65536}
 #: the MEMBER dtype codes (core/member_abi.mojo) of a cast target and of an output
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 #: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
@@ -198,7 +201,10 @@ MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 CAST_TARGETS = MEMBER_DTYPES + ("C64",)
 CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128",
                                 # lane wiring-core (parity-main G08 W8): int8 (signed) and uint32 (unsigned) sources
-                                "I8", "U32")
+                                "I8", "U32",
+                                # lane wiring-rows (parity-main G08 W8, the rest): float16, int16 (signed), uint16 and
+                                # uint64 (unsigned) sources, as origin/main's _typed_kind took them
+                                "F16", "I16", "U16", "U64")
 #: an OUTPUT's dtypes: the four, U8 (MEMBER_U8 4: bytes, a text's UTF-8 or a JSON document; lane P3-F9 SN 5, the
 #: FORMATS lane's SN 1; core/result_store.mojo `result_item_bytes` answers 1 for it, P3-F9 SN 6); W2-GEN: U32 (audit-p3-f6b
 #: SN-U32), I8 / BF16 (p3-f3a N1), C64 / C128 (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4), TEXT (W1C-CORE decision (a):
@@ -2030,7 +2036,9 @@ ARRAY_DTYPE_NAMES = {"F32": "FUNCTION_DTYPE_F32", "F64": "FUNCTION_DTYPE_F64", "
                      "I64": "FUNCTION_DTYPE_I64", "labels": "FUNCTION_DTYPE_LABELS", "U8": "FUNCTION_DTYPE_U8",
                      "text": "FUNCTION_DTYPE_TEXT", "BF16": "FUNCTION_DTYPE_BF16", "U32": "FUNCTION_DTYPE_U32",
                      "I8": "FUNCTION_DTYPE_I8", "C64": "FUNCTION_DTYPE_C64", "C128": "FUNCTION_DTYPE_C128",
-                     "F16": "FUNCTION_DTYPE_F16"}  # (genfix: core/function_call.mojo declares it, 8192)
+                     "F16": "FUNCTION_DTYPE_F16",  # (genfix: core/function_call.mojo declares it, 8192)
+                     # lane wiring-rows (parity-main G08 W8): cast sources only (core/function_call.mojo declares them)
+                     "I16": "FUNCTION_DTYPE_I16", "U16": "FUNCTION_DTYPE_U16", "U64": "FUNCTION_DTYPE_U64"}
 
 
 def function_imports(functions):
