@@ -554,8 +554,10 @@ struct ProgramFitPeriod(Movable):
     var batch: Int
     var written: Int
     var error: String
+    var context: Int  # the writer's own address word (0 for the session member's writer; a native check's record)
 
     def __init__(out self):
+        self.context = 0
         self.call = List[ProgramPeriodCall]()
         self.every = 0
         self.since = 0
