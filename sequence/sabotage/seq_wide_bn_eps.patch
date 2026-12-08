@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -1007,7 +1007,7 @@
+@@ -1031,7 +1031,7 @@
      var eps = _fw[A](a.f0)
      if a.i3 == 0:
          _sta[A](a.p1, t, _lds[S, A](a.p3, t))

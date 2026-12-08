@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -2105,7 +2105,7 @@
+@@ -2151,7 +2151,7 @@
          var outer = r // w
          _acc_into[S, A](a.p1, t, _lds[S, A](a.p0, (outer * a.i1 + a.i2 + pos) * inner + t - r * inner))
      elif OP == W_MUL2:
