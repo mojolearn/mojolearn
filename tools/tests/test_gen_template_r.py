@@ -145,7 +145,8 @@ def test_construct_input_data_and_kwargs():
     text = generated(manifest([e]))
     assert 'wavelet_packet <- function(data, wavelet = "db1", ...) {' in text
     # ABI 14 (row 28): the data in the one-call construction (mojolearn_estimator_new_with_block)
-    assert ".ml_construct(\"WaveletPacket\", c(list(wavelet = wavelet), .ml_extra(" in text
+    # (adapters-cost round 2: only a value the caller gave is sent; the formal still shows the default)
+    assert ".ml_construct(\"WaveletPacket\", c(list(wavelet = wavelet)[c(!missing(wavelet))], .ml_extra(" in text
     assert ", x = data)" in text
     assert ".ml_construct_data" not in text
 
@@ -217,3 +218,12 @@ def test_never_raises_on_sparse_manifest():
             "modes": []}
     files = render(manifest([bare]))
     assert "bare <- function() {" in files["r/mojolearn/R/estimators_generated.R"]
+
+
+def test_only_given_values_are_sent():
+    """adapters-cost round 2: a constructor shows its defaults in its formals but sends only what the caller gave."""
+    e = estimator(name="Scaler", params=[{"name": "copy", "doc": "Copy.", "value": "bool", "default": True,
+                                          "keyword_only": False}])
+    text = generated(manifest([e]))
+    assert "scaler <- function(copy = TRUE) {" in text
+    assert "list(copy = copy)[c(!missing(copy))]" in text
