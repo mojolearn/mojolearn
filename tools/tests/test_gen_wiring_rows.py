@@ -225,3 +225,16 @@ def test_g12_w8_wavelet_packet_nodes():
     assert "WP_BLOCK_LEVEL_PATHS = MEMBER_BLOCK_FAMILY + 6" in member and "WP_BLOCK_NODE_PATH = MEMBER_BLOCK_FAMILY + 7" in member
     runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
     assert "def _wp_node(path, data):" in runtime and "class _Node:" in runtime
+
+
+# ---- G14 W10: make_scorer keeps an unknown keyword; the search refuses it
+
+
+def test_g14_w10_make_scorer_keeps_unknown_keywords():
+    ms = _estimator(_schema("scorer.json"), "make_scorer")
+    assert ms["unknown_kept"] is True
+    assert "unknown_kept" in gen.ESTIMATOR_KEYS
+    reader = (ROOT / "core" / "member_schema.mojo").read_text()
+    assert "if at < 0 and e.unknown_kept:" in reader
+    spec = (ROOT / "core" / "msel_scorer_spec.mojo").read_text()
+    assert "if spec.unknown:" in spec and "native metric received an unexpected keyword argument" in spec

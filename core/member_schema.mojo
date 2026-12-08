@@ -2224,6 +2224,11 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
             if e.params[j].name == keys[k]:
                 at = j
                 break
+        if at < 0 and e.unknown_kept:
+            # lane wiring-rows (parity-main G14 W10): kept in the state's named values, packed nowhere (make_scorer's
+            # **kwargs: the search that reads the spec refuses an unread one, core/msel_scorer_spec.mojo). One Bool test
+            # on the refusal path only
+            continue
         if at < 0 or e.params[at].alias_fixed:
             # (an alias's fixed param is no keyword of the alias: Python's own words, lane AUDIT-GEN, spec C9)
             raise Error("TypeError: " + _callable(e) + "() got an unexpected keyword argument '" + keys[k] + "'")

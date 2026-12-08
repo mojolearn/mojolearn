@@ -1572,6 +1572,10 @@ struct SchemaEstimator(Movable):
     # so a plain construction or set_params pays one Bool test and no pass over its params (a function's params: set
     # once per plan by core/function_call.mojo `function_plan_make`, no generator line)
     var tree_params: Bool
+    # lane wiring-rows (parity-main G14 W10; JSON "unknown_kept": true): a keyword the estimator has no param of is KEPT
+    # in the state's named values, not refused at construction (make_scorer(**kwargs): origin/main kept them and the
+    # search refused an unread one, core/msel_scorer_spec.mojo); packs nothing
+    var unknown_kept: Bool
     # docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER)
     var role: Int              # C23: SCHEMA_ESTIMATOR_*
     var conds: List[SchemaCond]  # C10: every cond node of the estimator (children before parents)
@@ -1636,6 +1640,7 @@ struct SchemaEstimator(Movable):
         self.devices = 0
         self.drops_values = True
         self.tree_params = True
+        self.unknown_kept = False
         self.modes = 0
         self.role = SCHEMA_ESTIMATOR_TRANSFORMER
         self.conds = List[SchemaCond]()

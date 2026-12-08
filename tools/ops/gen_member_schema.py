@@ -421,6 +421,8 @@ DEVICE_TEXT = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 
 FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators"}
 ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a closed object's refusal words
+                  # lane wiring-rows (G14 W10): an unknown keyword kept, not refused (SchemaEstimator.unknown_kept)
+                  "unknown_kept",
                   "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
                   "fixed", "slots", "fixed_slots", "mode_word", "init_from", "added_at_import", "alias_of",
                   "fixed_params", "derived_words", "y_by_param", "finish", "fit_flag", "route_words", "c_pending",
@@ -5001,6 +5003,9 @@ def estimator_lines(i, e, texts, hooks, finishes):
         # lane wire5-gen (WIRE_MOVE_CONTRACT.md A4, the CARE flag): no param the core JSON-encodes, lifts into groups or
         # reads as a grid, so a construction / set_params of this estimator skips that pass
         out.append("    e.tree_params = False")
+    if e.get("unknown_kept") is True:
+        # lane wiring-rows (parity-main G14 W10): an unknown keyword kept in the named values (make_scorer's **kwargs)
+        out.append("    e.unknown_kept = True")
     # the params, their conds compiled again into e["_conds"] in emission order (the check compiled them once
     # for its problems; the table's indexes are this compile's)
     e["_conds"] = []
@@ -6435,8 +6440,10 @@ def manifest_estimators(estimators):
             entry["fixture"] = e["fixture"]
         if "y_by_param" in e:
             entry["y_by_param"] = e["y_by_param"]
-        if "kwargs_names" in e:
-            entry["kwargs"] = True  # the constructor takes other names too (the core maps them: GBDT's aliases)
+        if "kwargs_names" in e or e.get("unknown_kept") is True:
+            # the constructor takes other names too (the core maps them: GBDT's aliases; lane wiring-rows, G14 W10: the
+            # core keeps them, make_scorer's **kwargs)
+            entry["kwargs"] = True
         if "closed_text" in e:
             entry["closed_text"] = e["closed_text"]  # lane wiring-core (G12 W1): the class's words after close()
         # W2-GEN: the public submodules (audit-a3-python SN1), the model file the core writes for this class

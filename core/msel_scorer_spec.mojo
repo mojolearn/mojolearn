@@ -30,6 +30,7 @@ No state; no Python. Cost: once per search admission or get_scorer call (a table
 from std.builtin.sort import sort
 from core.member_families import MEMBER_FAMILY_SPLIT
 from core.member_state_table import member_state_find
+from core.member_schema_cache import schema_estimator_ref  # lane wiring-rows (G14 W10): make_scorer's params
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
 )
@@ -57,6 +58,9 @@ struct MselScorerSpec(Copyable, Movable):
     var sign: Int
     var keys: List[String]
     var values: List[SchemaValue]
+    # lane wiring-rows (parity-main G14 W10): a keyword make_scorer has no param of was given (kept by its state,
+    # core/schema/scorer.json "unknown_kept"): the search refuses it in the door's words before it reads anything
+    var unknown: Bool
 
     def __init__(out self):
         self.metric = String("")
@@ -64,6 +68,7 @@ struct MselScorerSpec(Copyable, Movable):
         self.sign = 1
         self.keys = List[String]()
         self.values = List[SchemaValue]()
+        self.unknown = False
 
 
 struct MselScorerResolved(Movable):
@@ -250,6 +255,16 @@ def _truth(v: SchemaValue) -> Bool:
     return True
 
 
+def _schema_param(index: Int, key: String) -> Bool:
+    """Lane wiring-rows (G14 W10): whether `key` is a param of the schema estimator `index` (make_scorer's). Once per
+    named value of a spec, once per admission."""
+    ref e = schema_estimator_ref(index)[]
+    for j in range(len(e.params)):  # small-loop(make_scorer's parameters)
+        if e.params[j].name == key:
+            return True
+    return False
+
+
 def msel_scorer_spec_of_handle(handle: Int) raises -> MselScorerSpec:
     """A `scoring` value given as a state handle: a make_scorer SPEC state of this library, read from its record (the
     values as given: score_func, response_method, greater_is_better, the keywords). Anything else is refused in the
@@ -262,6 +277,10 @@ def msel_scorer_spec_of_handle(handle: Int) raises -> MselScorerSpec:
     ref keys = entry[].record.keys
     ref values = entry[].record.values
     for i in range(len(keys)):  # small-loop(the spec's named values)
+        if entry[].record.index >= 0 and not _schema_param(entry[].record.index, keys[i]):
+            # lane wiring-rows (parity-main G14 W10): a keyword make_scorer kept without a param of its own
+            spec.unknown = True
+            continue
         if keys[i] == "score_func":
             spec.metric = values[i].text.copy()
         elif keys[i] == "response_method":
@@ -325,6 +344,10 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
     multi_class (they pick the row), normalize, k, zero_division, beta (fbeta_score), pos_label None or 1 (the rows'
     own), numeric_mode None. Every other keyword or value is refused in words naming the owed work. Once per
     admission."""
+    if spec.unknown:
+        # lane wiring-rows (parity-main G14 W10): origin/main bindings/msel_scorer_native_door.mojo:306-310, the scorer's
+        # prepare refused a keyword its metric does not read, before anything else
+        raise Error("TypeError: native metric received an unexpected keyword argument")
     var out = MselScorerResolved()
     var average = String("")
     var multi = String("")
