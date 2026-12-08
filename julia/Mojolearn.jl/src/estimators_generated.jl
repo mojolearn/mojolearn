@@ -13224,10 +13224,10 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 `residual_block`, `parallel`, `gated`, `transformer_encoder`, `transformer_decoder`, `layers`, `fit!`, `predict`, `predict_proba`, `train_step`, `train_steps`, `loss_and_grads`, `apply_gradients`, `forward`, `evaluate`, `next_tokens`, `predict_labels`, `state_dict`, `load_state_dict`, `load_registry`, `parameters`, `named_parameters`, `to`, `save_checkpoint`, `sliding_window_inference`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
-- `params_` ([p]): All trained parameters as one flat vector, layers in order.
-- `loss_curve_` ([k]): Mean training loss of every epoch.
-- `optimizer_m_` ([p]): The optimizer's first-moment state, laid out as params_.
-- `optimizer_v_` ([p]): The optimizer's second-moment state, laid out as params_.
+- `params_` ([p]): All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16).
+- `loss_curve_` ([k]): Mean training loss of every epoch (float64 for a float64 or float16 model).
+- `optimizer_m_` ([p]): The optimizer's first-moment state, laid out as params_, in the model's dtype.
+- `optimizer_v_` ([p]): The optimizer's second-moment state, laid out as params_, in the model's dtype.
 - `optimizer_w_` ([p]): The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).
 - `classes_` ([c]): Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only).
 - `fit_loop_` ([2]): The epochs the last fit ran and the milliseconds of its epoch loop.

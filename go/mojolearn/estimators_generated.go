@@ -512,7 +512,7 @@ package mojolearn
 // built from others.
 const abiVersion = 14
 
-const schemaHash int64 = 821005191870554321
+const schemaHash int64 = 207592430055696316
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -48196,7 +48196,7 @@ func (e *Sequential) Predict(x Array, opts ...CallOption) (*Matrix[float32], err
 	return out.(*Matrix[float32]), nil
 }
 
-// SequentialPredictDtype sets dtype: 'float16' runs the forward with float16 weights and activations (the output stays float32). One of 'float32', 'float16', 'half'. Default: 'float32'.
+// SequentialPredictDtype sets dtype: 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype. One of 'float32', 'float16', 'half'. Default: 'float32'.
 func SequentialPredictDtype(v string) CallOption {
 	return Keyword("dtype", Str(v))
 }
@@ -48212,7 +48212,7 @@ func (e *Sequential) PredictProba(x Array, opts ...CallOption) (*Matrix[float32]
 	return out.(*Matrix[float32]), nil
 }
 
-// SequentialPredictProbaDtype sets dtype: 'float16' runs the forward with float16 weights and activations. One of 'float32', 'float16', 'half'. Default: 'float32'.
+// SequentialPredictProbaDtype sets dtype: 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype. One of 'float32', 'float16', 'half'. Default: 'float32'.
 func SequentialPredictProbaDtype(v string) CallOption {
 	return Keyword("dtype", Str(v))
 }
@@ -48463,7 +48463,7 @@ func SequentialToDeviceNone() CallOption {
 	return Keyword("device", None())
 }
 
-// SequentialToDtype sets dtype: float32 only. Default: None.
+// SequentialToDtype sets dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU column, which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype. Default: None.
 func SequentialToDtype(v string) CallOption {
 	return Keyword("dtype", Str(v))
 }
@@ -48596,24 +48596,24 @@ func SequentialSlidingWindowInferenceBufferDim(v int64) CallOption {
 	return Keyword("buffer_dim", Int(v))
 }
 
-// Params returns the fitted attribute params_: All trained parameters as one flat vector, layers in order.
-func (e *Sequential) Params() ([]float32, error) {
-	return attributeVector[float32](e.base(), "params_")
+// Params returns the fitted attribute params_: All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16). Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) Params() (Array, error) {
+	return e.base().Attribute("params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Mean training loss of every epoch.
-func (e *Sequential) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Mean training loss of every epoch (float64 for a float64 or float16 model). Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) LossCurve() (Array, error) {
+	return e.base().Attribute("loss_curve_")
 }
 
-// OptimizerM returns the fitted attribute optimizer_m_: The optimizer's first-moment state, laid out as params_.
-func (e *Sequential) OptimizerM() ([]float32, error) {
-	return attributeVector[float32](e.base(), "optimizer_m_")
+// OptimizerM returns the fitted attribute optimizer_m_: The optimizer's first-moment state, laid out as params_, in the model's dtype. Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) OptimizerM() (Array, error) {
+	return e.base().Attribute("optimizer_m_")
 }
 
-// OptimizerV returns the fitted attribute optimizer_v_: The optimizer's second-moment state, laid out as params_.
-func (e *Sequential) OptimizerV() ([]float32, error) {
-	return attributeVector[float32](e.base(), "optimizer_v_")
+// OptimizerV returns the fitted attribute optimizer_v_: The optimizer's second-moment state, laid out as params_, in the model's dtype. Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) OptimizerV() (Array, error) {
+	return e.base().Attribute("optimizer_v_")
 }
 
 // OptimizerW returns the fitted attribute optimizer_w_: The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).

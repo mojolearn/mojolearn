@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 821005191870554321LL;
+inline constexpr std::int64_t schema_hash = 207592430055696316LL;
 inline constexpr std::int64_t abi_version = 14;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -26512,21 +26512,21 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
-    /// params_: All trained parameters as one flat vector, layers in order.
-    template <class T = float>
-    Matrix<T> params_() { return attribute<T>("params_"); }
+    /// params_: All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16).
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry params_() { return stored_attribute("params_"); }
 
-    /// loss_curve_: Mean training loss of every epoch.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// loss_curve_: Mean training loss of every epoch (float64 for a float64 or float16 model).
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry loss_curve_() { return stored_attribute("loss_curve_"); }
 
-    /// optimizer_m_: The optimizer's first-moment state, laid out as params_.
-    template <class T = float>
-    Matrix<T> optimizer_m_() { return attribute<T>("optimizer_m_"); }
+    /// optimizer_m_: The optimizer's first-moment state, laid out as params_, in the model's dtype.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry optimizer_m_() { return stored_attribute("optimizer_m_"); }
 
-    /// optimizer_v_: The optimizer's second-moment state, laid out as params_.
-    template <class T = float>
-    Matrix<T> optimizer_v_() { return attribute<T>("optimizer_v_"); }
+    /// optimizer_v_: The optimizer's second-moment state, laid out as params_, in the model's dtype.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry optimizer_v_() { return stored_attribute("optimizer_v_"); }
 
     /// optimizer_w_: The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).
     template <class T = float>

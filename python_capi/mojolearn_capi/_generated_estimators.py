@@ -34613,13 +34613,14 @@ class Sequential(_Estimator):
     Attributes
     ----------
     params_ : array of shape [p]
-        All trained parameters as one flat vector, layers in order.
+        All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or
+        float16).
     loss_curve_ : array of shape [k]
-        Mean training loss of every epoch.
+        Mean training loss of every epoch (float64 for a float64 or float16 model).
     optimizer_m_ : array of shape [p]
-        The optimizer's first-moment state, laid out as params_.
+        The optimizer's first-moment state, laid out as params_, in the model's dtype.
     optimizer_v_ : array of shape [p]
-        The optimizer's second-moment state, laid out as params_.
+        The optimizer's second-moment state, laid out as params_, in the model's dtype.
     optimizer_w_ : array of shape [p]
         The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).
     classes_ : array of shape [c]
@@ -36942,7 +36943,9 @@ class Sequential(_Estimator):
             The length of each sequence the rows of X hold, in order (passed to the core as its named value `lengths`).
         graph : array-like
         dtype : str, default='float32'
-            'float16' runs the forward with float16 weights and activations (the output stays float32).
+            'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64
+            model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its
+            own dtype.
 
         Returns
         -------
@@ -36962,7 +36965,8 @@ class Sequential(_Estimator):
             The length of each sequence the rows of X hold, in order (passed to the core as its named value `lengths`).
         graph : array-like
         dtype : str, default='float32'
-            'float16' runs the forward with float16 weights and activations.
+            'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a
+            float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype.
 
         Returns
         -------
@@ -37136,7 +37140,9 @@ class Sequential(_Estimator):
             The library's own device (or None) keeps the model; another column's is refused naming the library that
             serves it.
         dtype : str or None, default=None
-            float32 only.
+            None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU column,
+            which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as
+            Module.to(dtype), and later fits and predicts run in that dtype.
         """
         return self._admit(_M_Sequential_to, (device, dtype), _D_M_Sequential_to, _S_M_Sequential_to, ())
 
@@ -37204,10 +37210,10 @@ class Sequential(_Estimator):
 
     layers = property(_layers_get)
 
-    params_ = _Attribute('params_', 1, -1, 'All trained parameters as one flat vector, layers in order.')
-    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Mean training loss of every epoch.')
-    optimizer_m_ = _Attribute('optimizer_m_', 1, -1, "The optimizer's first-moment state, laid out as params_.")
-    optimizer_v_ = _Attribute('optimizer_v_', 1, -1, "The optimizer's second-moment state, laid out as params_.")
+    params_ = _Attribute('params_', 1, -1, "All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16).")
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Mean training loss of every epoch (float64 for a float64 or float16 model).')
+    optimizer_m_ = _Attribute('optimizer_m_', 1, -1, "The optimizer's first-moment state, laid out as params_, in the model's dtype.")
+    optimizer_v_ = _Attribute('optimizer_v_', 1, -1, "The optimizer's second-moment state, laid out as params_, in the model's dtype.")
     optimizer_w_ = _Attribute('optimizer_w_', 1, -1, "The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).")
     classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only).')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The epochs the last fit ran and the milliseconds of its epoch loop.')

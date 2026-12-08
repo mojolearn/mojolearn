@@ -206,7 +206,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 821005191870554321;
+pub const SCHEMA_HASH: i64 = 207592430055696316;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -63260,7 +63260,7 @@ impl Sequential {
     /// With [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `dtype` (str, default `'float32'`): 'float16' runs the forward with float16 weights and activations (the output stays float32).
+    /// - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype.
     pub fn predict_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SEQUENTIAL__PREDICT.get()?, x.into(), Some(options))
     }
@@ -63283,7 +63283,7 @@ impl Sequential {
     /// With [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `dtype` (str, default `'float32'`): 'float16' runs the forward with float16 weights and activations.
+    /// - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype.
     pub fn predict_proba_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), Some(options))
     }
@@ -63440,24 +63440,24 @@ impl Sequential {
         Ok(self.inner.call_admit(M_SEQUENTIAL__SLIDING_WINDOW_INFERENCE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// All trained parameters as one flat vector, layers in order (`[p]`, F32).
-    pub fn params_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"params_")
+    /// All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16) (`[p]`, F32).
+    pub fn params_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"params_")
     }
 
-    /// Mean training loss of every epoch (`[k]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    /// Mean training loss of every epoch (float64 for a float64 or float16 model) (`[k]`, F32).
+    pub fn loss_curve_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"loss_curve_")
     }
 
-    /// The optimizer's first-moment state, laid out as params_ (`[p]`, F32).
-    pub fn optimizer_m_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"optimizer_m_")
+    /// The optimizer's first-moment state, laid out as params_, in the model's dtype (`[p]`, F32).
+    pub fn optimizer_m_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"optimizer_m_")
     }
 
-    /// The optimizer's second-moment state, laid out as params_ (`[p]`, F32).
-    pub fn optimizer_v_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"optimizer_v_")
+    /// The optimizer's second-moment state, laid out as params_, in the model's dtype (`[p]`, F32).
+    pub fn optimizer_v_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"optimizer_v_")
     }
 
     /// The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None) (`[p]`, F32).

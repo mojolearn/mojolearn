@@ -87,7 +87,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 434
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 821005191870554321
+comptime SCHEMA_HASH = 207592430055696316
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -102610,7 +102610,7 @@ def _estimator_262() -> SchemaEstimator:
     m114_p0.value_stage = SCHEMA_STAGE_CALL
     m114.params.append(m114_p0^)
     m114.out_names.append("losses")
-    m114.out_dtypes.append(0)
+    m114.out_dtypes.append(-1)
     m114.out_ranks.append(1)
     m114.out_blocks.append(-1)
     m114.out_roles.append(0)
@@ -102648,7 +102648,7 @@ def _estimator_262() -> SchemaEstimator:
     m115.out_ranks.append(0)
     m115.out_blocks.append(-1)
     m115.out_names.append("grads")
-    m115.out_dtypes.append(0)
+    m115.out_dtypes.append(-1)
     m115.out_ranks.append(1)
     m115.out_blocks.append(-1)
     m115.out_roles.append(0)
@@ -102692,7 +102692,7 @@ def _estimator_262() -> SchemaEstimator:
     var m117 = SchemaMethod("forward", 9, 0, 256, 3, 0, 0)
     m117.query = 111
     m117.out_names.append("output")
-    m117.out_dtypes.append(0)
+    m117.out_dtypes.append(-1)
     m117.out_ranks.append(2)
     m117.out_blocks.append(-1)
     m117.out_roles.append(0)
@@ -102772,7 +102772,7 @@ def _estimator_262() -> SchemaEstimator:
     var m121 = SchemaMethod("state_dict", 9, 0, 256, 3, 0, 0)
     m121.query = 114
     m121.out_names.append("state")
-    m121.out_dtypes.append(0)
+    m121.out_dtypes.append(-1)
     m121.out_ranks.append(-3)
     m121.out_blocks.append(-1)
     m121.out_roles.append(0)
@@ -102881,7 +102881,7 @@ def _estimator_262() -> SchemaEstimator:
     var m124 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
     m124.query = 116
     m124.out_names.append("state")
-    m124.out_dtypes.append(0)
+    m124.out_dtypes.append(-1)
     m124.out_ranks.append(-3)
     m124.out_blocks.append(-1)
     m124.out_roles.append(0)
@@ -102897,7 +102897,7 @@ def _estimator_262() -> SchemaEstimator:
     var m125 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
     m125.query = 117
     m125.out_names.append("state")
-    m125.out_dtypes.append(0)
+    m125.out_dtypes.append(-1)
     m125.out_ranks.append(-3)
     m125.out_blocks.append(-1)
     m125.out_roles.append(0)
@@ -103125,12 +103125,16 @@ def _estimator_262() -> SchemaEstimator:
     m129.size_rule = -1
     e.methods.append(m129^)
     var a0 = SchemaAttribute("params_", 0, 64, 0, 1, 0)
+    a0.dtype_from_block = True
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("loss_curve_", 0, 65, 0, 1, 0)
+    a1.dtype_from_block = True
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("optimizer_m_", 0, 66, 0, 1, 0)
+    a2.dtype_from_block = True
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("optimizer_v_", 0, 67, 0, 1, 0)
+    a3.dtype_from_block = True
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("optimizer_w_", 0, 69, 0, 1, 0)
     e.attributes.append(a4^)

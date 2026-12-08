@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 434
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 821005191870554321LL
+#define MOJOLEARN_SCHEMA_HASH 207592430055696316LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -7866,18 +7866,18 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d], lengths[], graph[], graph_weight[], *, dtype="float32") -> F32[n,c]
  *   add                MOJOLEARN_OP_TRANSFORM query 109 (, *, kind=null) -> self
  *   train_step         MOJOLEARN_OP_TRANSFORM query 122 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (loss scalar)
- *   train_steps        MOJOLEARN_OP_TRANSFORM query 123 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (losses F32)
- *   loss_and_grads     MOJOLEARN_OP_TRANSFORM query 124 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (loss scalar, grads F32)
+ *   train_steps        MOJOLEARN_OP_TRANSFORM query 123 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (losses entry)
+ *   loss_and_grads     MOJOLEARN_OP_TRANSFORM query 124 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (loss scalar, grads entry)
  *   apply_gradients    MOJOLEARN_OP_TRANSFORM query 110 admit (grads[]) -> (self self)
- *   forward            MOJOLEARN_OP_TRANSFORM query 111 admit (X[], lengths[]) -> (output F32)
+ *   forward            MOJOLEARN_OP_TRANSFORM query 111 admit (X[], lengths[]) -> (output entry)
  *   evaluate           MOJOLEARN_OP_TRANSFORM query 112 admit (X[], y[], lengths[], target_lengths[]) -> (loss scalar)
  *   next_tokens        MOJOLEARN_OP_TRANSFORM query 113 admit (X[], lengths[]) -> (tokens I32)
  *   predict_labels     MOJOLEARN_OP_TRANSFORM query 126 admit (X[], *, dtype="float32") -> (labels I32)
- *   state_dict         MOJOLEARN_OP_TRANSFORM query 114 admit () -> (state F32)
+ *   state_dict         MOJOLEARN_OP_TRANSFORM query 114 admit () -> (state entry)
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 115 admit (state[], *, state=null, *, source=null, *, names=null, *, prefix="", *, strict=true) -> (self self)
  *   load_registry      MOJOLEARN_OP_TRANSFORM query 125 admit (parameters[]) -> (self self)
- *   parameters         MOJOLEARN_OP_TRANSFORM query 116 admit () -> (state F32)
- *   named_parameters   MOJOLEARN_OP_TRANSFORM query 117 admit () -> (state F32)
+ *   parameters         MOJOLEARN_OP_TRANSFORM query 116 admit () -> (state entry)
+ *   named_parameters   MOJOLEARN_OP_TRANSFORM query 117 admit () -> (state entry)
  *   to                 MOJOLEARN_OP_TRANSFORM query 118 admit (, *, device=null, *, dtype=null) -> (self self)
  *   save_checkpoint    MOJOLEARN_OP_TRANSFORM query 119 admit (, *, path=null) -> (result none)
  *   export             MOJOLEARN_OP_TRANSFORM query 120 admit (, *, path=null) -> (result none)

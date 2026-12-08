@@ -427,6 +427,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    Sequential.predict: its keywords dtype are not offered (the core's defaults hold)
    Sequential.predict_proba: its keywords dtype are not offered (the core's defaults hold)
    Sequential.add: a method without X: Mojo's method forms take X (List[Float32])
+   Sequential.params_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   Sequential.loss_curve_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   Sequential.optimizer_m_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   Sequential.optimizer_v_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    ParallelQueries.query: its keywords method, n_neighbors, radius have no Mojo form here (the core's defaults hold)
    ReferenceShardedNeighbors.kneighbors: its keywords n_neighbors have no Mojo form here (the core's defaults hold)
    PLSRegression.predict: its keywords copy are not offered (the core's defaults hold)
@@ -916,7 +920,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 821005191870554321
+comptime MOJO_API_SCHEMA_HASH = 207592430055696316
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -33623,22 +33627,6 @@ struct Sequential(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 121, keys, values, arrays_, flags_, words_)
-
-    def params_(self) raises -> List[Float32]:
-        """All trained parameters as one flat vector, layers in order (shape [p], F32)."""
-        return self.member.attribute_f32(String("params_"))
-
-    def loss_curve_(self) raises -> List[Float32]:
-        """Mean training loss of every epoch (shape [k], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
-
-    def optimizer_m_(self) raises -> List[Float32]:
-        """The optimizer's first-moment state, laid out as params_ (shape [p], F32)."""
-        return self.member.attribute_f32(String("optimizer_m_"))
-
-    def optimizer_v_(self) raises -> List[Float32]:
-        """The optimizer's second-moment state, laid out as params_ (shape [p], F32)."""
-        return self.member.attribute_f32(String("optimizer_v_"))
 
     def optimizer_w_(self) raises -> List[Float32]:
         """The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None) (shape [p], F32)."""
