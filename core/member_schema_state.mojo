@@ -242,6 +242,15 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var present_ops: List[Int]
     var present_queries: List[Int]
     var present_words: List[Int]
+    # lane design-choices (decision 1, care-members: a search's warnings were rendered again at EVERY
+    # mojolearn_estimator_notice call, the count and each index: O(N^2) in the notice count): a search state's warnings
+    # rendered ONCE per fit (core/meta_admit_search.mojo `meta_search_notices_keep`, at the first read after the fit)
+    # and kept here, each read one index. `notice_epoch` is the `fit_epoch` they were rendered at (-1 none): every fit,
+    # import and set_params moves the epoch, so a kept rendering is never read for another fit. Empty for every other
+    # state (a state never read pays nothing)
+    var notice_epoch: Int
+    var notice_categories: List[Int]
+    var notice_texts: List[String]
 
     def present_word(self, operation: Int, query: Int) -> Int:
         """The presented-form word of (`operation`, `query`), -1 none (a plain output). A scan of a handful of ints."""
@@ -326,6 +335,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.present_ops = List[Int]()
         self.present_queries = List[Int]()
         self.present_words = List[Int]()
+        self.notice_epoch = -1
+        self.notice_categories = List[Int]()
+        self.notice_texts = List[String]()
 
     def has_forms(self, operation: Int, query: Int) -> Bool:
         """The method of `operation` and `query` has a call form (interface version 14). The caller tests the list's
