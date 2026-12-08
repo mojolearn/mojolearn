@@ -55,10 +55,6 @@ comptime _GRAM_DEVICE_RANGE_TEXT = (
     "parallel Gram requires IDENTICAL and 1..64 devices" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     else "parallel Gram requires 1..64 devices"
 )
-comptime _GRAM_FAST_NO_KERNEL = (
-    "parallel Gram outputs: this fast library has no multi-device kernel; one device runs in fast, and the identical"
-    " library shards the output cells over 1..64 devices"
-)
 
 def pinned_gemm_nt_gram_kernel(
     z: MutPointer[Float32, MutAnyOrigin],
@@ -143,11 +139,12 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
     var count = gram_plan_owner_count(plan)
     if count == 1:
         return False
-    # fast-refusals (2026-12-07): the shards run the pinned Gram cells; `fast`
-    # has no multi-device Gram of its own, so it refuses in words that say so.
-    # IDENTICAL is unchanged.
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error(String(_GRAM_FAST_NO_KERNEL))
+    # fast-kernels (2026-12-07): `fast` reaches this only through
+    # core/gemm.mojo `gemm_tn_identical_v1` (the fast Apple v1 arm; the other
+    # fast Gram routes shard in `fast_gram_output_rows`), whose one-device
+    # kernel is the same pinned `identical_gemm_into` these shards run, so a
+    # fast build takes the shards too: the one-device fast kernel per owner.
+    # The refusal (`_GRAM_FAST_NO_KERNEL`) is deleted. IDENTICAL is unchanged.
     if count < 1 or count > 64:
         raise Error("parallel Gram outputs require IDENTICAL and 1..64 devices")
     comptime if STEP_PHASE_TIMERS:
