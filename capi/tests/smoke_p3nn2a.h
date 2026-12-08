@@ -34,6 +34,33 @@ static void nn2a_digest(int64_t family, int64_t state, char *buf, int64_t cap) {
     OK(mojolearn_member_digest(family, state, buf, cap, NULL));
 }
 
+/* rt-cnn: Sequential.layers as the core answers it (core/sequential_layers_result.mojo, the old property's tuples):
+   "<i>.0" the layer's name (TEXT), then (arg0, arg1, float_arg) for a code below 9 or (arguments int64[6], float_arg)
+   for every other. Each layer's name, its first argument (arg0, or arguments[0]) and its float_arg into the arrays;
+   the layer count answered (the records were read as one "records" float64 matrix before the old tuples moved into
+   the core). */
+static int64_t nn2a_layers(int64_t result, char (*names)[32], int64_t *first, double *floats, int64_t max) {
+    int64_t n = 0;
+    for (; n < max; n++) {
+        char key[24];
+        int64_t cols = 0, rank = -1;
+        int64_t shape[8];
+        snprintf(key, sizeof key, "%lld.0", (long long)n);
+        if (mojolearn_result_get(result, key, names[n], 32, MOJOLEARN_DTYPE_TEXT, NULL, &cols, NULL) != 0) break;
+        int64_t args[6] = {0, 0, 0, 0, 0, 0};
+        snprintf(key, sizeof key, "%lld.1", (long long)n);
+        OK(mojolearn_result_shape(result, key, &rank, shape));
+        OK(mojolearn_result_get(result, key, args, (int64_t)sizeof args, MOJOLEARN_DTYPE_I64, NULL, NULL, NULL));
+        first[n] = args[0];
+        /* the float_arg: the last item ("<i>.3" of the four-item form, "<i>.2" of the three-item one) */
+        snprintf(key, sizeof key, "%lld.%d", (long long)n, rank == 0 ? 3 : 2);
+        floats[n] = NAN;
+        OK(mojolearn_result_get(result, key, &floats[n], (int64_t)sizeof floats[n], MOJOLEARN_DTYPE_F64, NULL, NULL,
+                                NULL));
+    }
+    return n;
+}
+
 /* StepLR(base_lr, step_size, gamma=gamma) by name (lane NN2b's spec; _x_sequence_sched.py:107) */
 static int64_t nn2a_step_lr(double base_lr, int64_t step_size, double gamma, int64_t *family) {
     const char *k[3] = {"base_lr", "step_size", "gamma"};
@@ -274,12 +301,12 @@ static void nn2a_sequential_refusals_case(void) {
                                                  0, NULL, NULL, NULL, NULL, NN2A_Q_LAYERS + 1, NULL, &result);
         CHECK(rc == 0 && result != 0, "Sequential.layers: %s", last_error());
         if (rc == 0 && result != 0) {
-            double words[10];
-            int64_t rows = -1, cols = -1, dtype = -1;
-            OK(mojolearn_result_get(result, "records", words, (int64_t)sizeof words, MOJOLEARN_DTYPE_F64, &rows,
-                                    &cols, &dtype));
-            CHECK(rows == 1 && cols == 10 && words[0] == 1.0 && words[1] == 1.0,
-                  "layers: one linear record (code 1, units 1), got %lld x %lld", (long long)rows, (long long)cols);
+            char names[2][32];
+            int64_t first[2];
+            double floats[2];
+            int64_t n = nn2a_layers(result, names, first, floats, 2);
+            CHECK(n == 1 && !strcmp(names[0], "linear") && first[0] == 1,
+                  "layers: one ('linear', 1, ...) tuple, got %lld layers", (long long)n);
             mojolearn_result_free(result);
         }
     }
@@ -334,13 +361,16 @@ static void nn2a_spec_case(void) {
                                        MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL,
                                        NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
                                        NN2A_Q_LAYERS + 1, NULL, &result));
-        double words[10];
-        int64_t rows = -1, cols = -1, dtype = -1;
         if (result != 0) {
-            OK(mojolearn_result_get(result, "records", words, (int64_t)sizeof words, MOJOLEARN_DTYPE_F64, &rows,
-                                    &cols, &dtype));
-            CHECK(rows == 1 && words[0] == 73.0 && words[1] == 4.0, "add(Conv3d(1, 4, 3)): record code %g a0 %g",
-                  words[0], words[1]);
+            /* code 73 is 'conv3d'; its arguments start with out_channels (bindings/sequential_description_pack.mojo
+               :707) */
+            char names[2][32];
+            int64_t first[2];
+            double floats[2];
+            int64_t n = nn2a_layers(result, names, first, floats, 2);
+            CHECK(n == 1 && !strcmp(names[0], "conv3d") && first[0] == 4,
+                  "add(Conv3d(1, 4, 3)): %lld layers, the first %s with out_channels %lld", (long long)n,
+                  n > 0 ? names[0] : "", n > 0 ? (long long)first[0] : -1LL);
             mojolearn_result_free(result);
         }
     }
@@ -378,12 +408,13 @@ static void nn2a_unet_case(void) {
                                    NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
                                    NN2A_Q_LAYERS + 1, NULL, &result));
     if (result != 0) {
-        double words[22 * 10];
-        int64_t rows = -1, cols = -1, dtype = -1;
-        OK(mojolearn_result_get(result, "records", words, (int64_t)sizeof words, MOJOLEARN_DTYPE_F64, &rows, &cols,
-                                &dtype));
-        CHECK(rows == 22, "UNet(depth=1): %lld records, want 22", (long long)rows);
-        if (rows == 22) CHECK(words[21 * 10] == 12.0 && words[21 * 10 + 3] == 1.0, "the output conv2d's mark");
+        static char names[24][32];
+        int64_t first[24];
+        double floats[24];
+        int64_t n = nn2a_layers(result, names, first, floats, 24);
+        CHECK(n == 22, "UNet(depth=1): %lld layers, want 22", (long long)n);
+        /* the last a conv2d (code 12) whose float_arg (record word 3) marks the output convolution */
+        if (n == 22) CHECK(!strcmp(names[21], "conv2d") && floats[21] == 1.0, "the output conv2d's mark");
         mojolearn_result_free(result);
     }
     mojolearn_member_free(f, s);
@@ -408,12 +439,14 @@ static void nn2a_language_model_case(void) {
                                    NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
                                    NN2A_Q_LAYERS + 1, NULL, &result));
     if (result != 0) {
-        double words[4 * 10];
-        int64_t rows = -1, cols = -1, dtype = -1;
-        OK(mojolearn_result_get(result, "records", words, (int64_t)sizeof words, MOJOLEARN_DTYPE_F64, &rows, &cols,
-                                &dtype));
-        CHECK(rows == 4 && words[0] == 39.0 && words[10] == 98.0 && words[20] == 98.0 && words[30] == 45.0,
-              "LanguageModel(): embedding, two transformer blocks, lm_head (%lld records)", (long long)rows);
+        char names[6][32];
+        int64_t first[6];
+        double floats[6];
+        int64_t n = nn2a_layers(result, names, first, floats, 6);
+        /* codes 39, 98, 98, 45 (core/sequential_layers_result.mojo LAYER_NAMES) */
+        CHECK(n == 4 && !strcmp(names[0], "embedding") && !strcmp(names[1], "transformer_block") &&
+                  !strcmp(names[2], "transformer_block") && !strcmp(names[3], "lm_head"),
+              "LanguageModel(): embedding, two transformer blocks, lm_head (%lld layers)", (long long)n);
         mojolearn_result_free(result);
     }
     mojolearn_member_free(f, s);
