@@ -118,7 +118,7 @@
     X(member_digest) X(member_training_digest) X(member_used) X(member_fit) X(member_call) X(member_output_form)      \
     X(state_save) X(state_load) X(model_load_as) X(member_shape) X(model_save) X(model_load)                        \
     X(model_format) X(estimator_describe) X(estimator_method) X(estimator_attribute_form) X(estimator_attribute)       \
-    X(estimator_new_with_handles) X(member_call_named) X(estimator_method_output)                                      \
+    X(estimator_new_with_handles) X(estimator_new_with_block) X(member_call_named) X(estimator_method_output)          \
     X(estimator_attribute_items) X(estimator_attribute_item) X(estimator_result) X(estimator_clone)                     \
     X(estimator_class) X(estimator_model_format) X(estimator_set_params) X(estimator_get_param)                         \
     X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)                     \
@@ -2201,6 +2201,69 @@ static void cmd_call_rich(ML_ARGS) {
     }
 }
 
+/* 'new_block', estimator, keys, values, types, array_keys, arrays, X, held_positions -> [handle (int64), family, held
+ * (cell row)]. adapters3 (item 4, MATLAB row 28; core-state row 28): THE ONE-CALL CONSTRUCTION through
+ * mojolearn_estimator_new_with_block: the values (as 'new'), the construction's array block (each array with its key:
+ * the held arrays under the delivering method's variadic name, a dict value's named arrays under their names) which the
+ * core delivers to the methods the schema names, and X (ml_x_of; [] none) for a class that fits on its data at
+ * construction. held_positions: the 1-based block positions of the held float32 rows, returned as the core LEFT them,
+ * each copied once (as 'call_rich' answers them). (Replaces 'new' + bind_held's call + deliver_named's call + the
+ * constructing fit: four C calls at most, now one.) No value is LENT (see 'new'). */
+static void cmd_new_block(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(9);
+    ml_load();
+    char *name = ml_text(prhs[1], "estimator");
+    ml_named v;
+    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
+    const mxArray *akeys_in = prhs[5], *arrays = prhs[6];
+    size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
+    if (na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) {
+        ml_fail("mojolearn: the construction's arrays are malformed");
+    }
+    const char **akeys = (const char **)mxMalloc(sizeof(char *) * (na ? na : 1));
+    const void **adata = (const void **)mxMalloc(sizeof(void *) * (na ? na : 1));
+    int64_t *aranks = (int64_t *)mxMalloc(sizeof(int64_t) * (na ? na : 1));
+    const int64_t **ashapes = (const int64_t **)mxMalloc(sizeof(int64_t *) * (na ? na : 1));
+    int64_t *adtypes = (int64_t *)mxMalloc(sizeof(int64_t) * (na ? na : 1));
+    for (size_t k = 0; k < na; k++) {  /* driver-loop: over the construction's arrays (once) */
+        akeys[k] = ml_text(mxGetCell(akeys_in, (mwIndex)k), "an array name");
+        ml_rich_array(mxGetCell(arrays, (mwIndex)k), akeys[k], &adata[k], &aranks[k], &ashapes[k], &adtypes[k]);
+    }
+    ml_xarg x;
+    memset(&x, 0, sizeof x);
+    const void *xv = NULL;
+    int64_t xrows = 0, xcols = 0, x_dtype = MOJOLEARN_DTYPE_F32;
+    if (!ml_is_none(prhs[7])) {
+        ml_x_of(prhs[7], &x);
+        xv = x.data;
+        xrows = x.rows;
+        xcols = x.cols;
+        x_dtype = x.dtype;
+    }
+    int64_t family = -1, state = 0;
+    ML_CHECK("estimator_new", ml_estimator_new_with_block(
+        name, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples, v.handles, (int64_t)na,
+        na > 0 ? akeys : NULL, na > 0 ? (const void *const *)adata : NULL, na > 0 ? aranks : NULL,
+        na > 0 ? ashapes : NULL, na > 0 ? adtypes : NULL, xv, xrows, xcols, x_dtype, &family, &state));
+    plhs[0] = ml_scalar_i64(state);
+    plhs[1] = ml_scalar((double)family);
+    size_t nh = mxGetNumberOfElements(prhs[8]);
+    double *idx = nh ? ml_as_double(prhs[8]) : NULL;
+    plhs[2] = mxCreateCellMatrix(1, (mwSize)nh);
+    for (size_t k = 0; k < nh; k++) {  /* driver-loop: over the held arrays (a model's params) */
+        size_t i = (size_t)idx[k] - 1;
+        if (i >= na || (adtypes[i] & 255) != MOJOLEARN_DTYPE_F32) {
+            (void)ml_member_free(family, state);
+            ml_fail("mojolearn: a held array is float32");
+        }
+        size_t n = mxGetNumberOfElements(mxGetCell(arrays, (mwIndex)i));
+        mxArray *row = mxCreateNumericMatrix(1, (mwSize)n, mxSINGLE_CLASS, mxREAL);
+        if (n) memcpy(mxGetData(row), adata[i], n * sizeof(float));
+        mxSetCell(plhs[2], (mwIndex)k, row);
+    }
+}
+
 /* 'notices', handle, family -> [texts (cell row), categories]: the warnings a fit left, in Python's order. */
 static void cmd_notices(ML_ARGS) {
     (void)nlhs;
@@ -3051,7 +3114,7 @@ typedef struct {
 
 static const ml_entry ml_commands[] = {
     {"use", cmd_use, 0}, {"load", cmd_load, 0}, {"column", cmd_column, 1}, {"version", cmd_version, 1},
-    {"loaded", cmd_loaded, 1}, {"check_abi", cmd_check_abi, 0}, {"new", cmd_new, 2},
+    {"loaded", cmd_loaded, 1}, {"check_abi", cmd_check_abi, 0}, {"new", cmd_new, 2}, {"new_block", cmd_new_block, 3},
     {"free", cmd_free, 0}, {"describe", cmd_describe, 1}, {"method", cmd_method, 1},
     {"method_outputs", cmd_method_outputs, 3}, {"fit", cmd_fit, 1}, {"call", cmd_call, 1},
     {"call_named", cmd_call_named, 6}, {"call_rich", cmd_call_rich, 6}, {"notices", cmd_notices, 2},

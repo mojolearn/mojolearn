@@ -629,19 +629,16 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
 }
 
 # A construction value whose DICT form (a named list of arrays) goes to the delivering method's named array block
-# (lm2b GEN 3, offer.dict_delivered): NULL at the construction, then handed once; any other value was sent as it is.
-# (A second call: the core's one-call construction does not deliver a param the schema marks "ignored", genfix3 G3-5,
-# WIRING; a refusal frees the state at once.)
-.ml_deliver_named <- function(model, method, value) {
-  if (!(is.list(value) && !is.null(names(value)))) return(model)
-  if (is.null(model$state)) model$state <- .ml_state_new(model)
-  state <- model$state
-  tryCatch(.ml_call_rich(model, method, list(value)), error = function(e) {
-    .Call(C_ml_free, state)
-    stop(conditionMessage(e), call. = FALSE)
-  })
-  model
+# (lm2b GEN 3, offer.dict_delivered). adapters3 (wire6 W6-4): in the ONE construction call: the value sent is the DICT
+# naming each array's element count (leftovers3 W-LO13, `.ml_named_counts`), the arrays the construction's named block
+# (`.ml_named_arrays`), which mojolearn_estimator_new_with_block delivers to the method itself; any other value is sent
+# as it is with no block. (Deleted: .ml_deliver_named, the second delivering call.) Layout only: names and sizes.
+.ml_is_named_arrays <- function(value) is.list(value) && !is.data.frame(value) && !is.null(names(value))
+.ml_named_counts <- function(value) {
+  if (!.ml_is_named_arrays(value)) return(value)
+  vapply(value, function(a) as.double(length(a)), numeric(1))
 }
+.ml_named_arrays <- function(value) if (.ml_is_named_arrays(value)) value else NULL
 
 #' A list of tuples as one text each (a keyword whose Python value is a list of tuples)
 #'

@@ -270,9 +270,9 @@ def constructor(e):
         if p["name"] in held_names:
             continue  # lane adapt2 (offer.held_arrays): kept by the model, never a construction value
         if any(p is q for q, _ in offer.dict_delivered(e)):
-            # lane adapt2 (offer.dict_delivered): a named list of arrays is NULL at the construction, then delivered
-            sent.append("%s = if (is.list(%s) && !is.null(names(%s))) NULL else %s" % (
-                r_sym(p["name"]), r_sym(p["name"]), r_sym(p["name"]), r_sym(p["name"])))
+            # lane adapt2 (offer.dict_delivered): a named list of arrays. adapters3 (wire6 W6-4): the DICT naming each
+            # array's element count at the construction (leftovers3 W-LO13), the arrays the construction's block
+            sent.append("%s = .ml_named_counts(%s)" % (r_sym(p["name"]), r_sym(p["name"])))
         else:
             sent.append("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])))
     values = "c(list(%s)%s)" % (", ".join(sent), extra)
@@ -285,13 +285,14 @@ def constructor(e):
         block.append("held = %s, held_name = %s" % (r_sym(p["name"]), json.dumps(variadic)))
     if data:
         block.append("x = data")
+    for p, _dm in offer.dict_delivered(e)[:1]:
+        # adapters3 (wire6 W6-4): mojolearn_estimator_new_with_block delivers the construction's block to the
+        # "delivered_by" method itself, so the named arrays go in the ONE call (deleted: .ml_deliver_named's second call)
+        block.append("arrays = .ml_named_arrays(%s)" % r_sym(p["name"]))
     if block:
         made = ".ml_construct(%s, %s, %s)" % (json.dumps(e["name"]), values, ", ".join(block))
     else:
         made = ".ml_model(%s, %s)" % (json.dumps(e["name"]), values)
-    for p, dm in offer.dict_delivered(e):
-        # (a second call: the core's construction does not deliver a dict param, genfix3 G3-5)
-        made = ".ml_deliver_named(%s, %s, %s)" % (made, json.dumps(dm["name"]), r_sym(p["name"]))
     out.append("  %s" % made)
     out.append("}")
     return "\n".join(out)

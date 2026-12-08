@@ -1808,10 +1808,10 @@ def class_lines(e):
     block_parts, trees = [], "None"
     for n, _m in dict_by:
         # (leftovers3 W-LO13: a dict / array form is a DICT naming what follows at NEW, its tensors the named block.
-        # genfix3 G3-5: the core's one-call construction does not deliver an "ignored" param's block yet (the generator
-        # emits the delivering method only for named_arrays / held_arrays), so its tensors go to the delivering method
-        # by the second call below, `_deliver`, until the core takes them in the construction)
+        # adapters3, wire6 W6-4: mojolearn_estimator_new_with_block delivers that block to the "delivered_by" method
+        # itself, so the tensors go in the ONE construction call; the second `_deliver` call is deleted)
         out.append("        %s, _block_%s = _delivered_block(%s, %r)" % (n, n, n, "parameters"))
+        block_parts.append("(_block_%s or [])" % n)
     if delivered and with_method is not None and delivered[0] not in [n for n, _m in held]:
         # nn3's "construct_with": the constructor's named arrays (a dict of name: array)
         block_parts.append("list((%s or {}).items())" % delivered[0])
@@ -1833,9 +1833,6 @@ def class_lines(e):
     out.append("        self._construct((%s%s), %s, arrays=%s, x=%s, trees=%s)" % (
         ", ".join(p["name"] for p in params), "," if len(params) == 1 else "", "kwargs" if kwargs else "None",
         block, x_arg, trees))
-    for n, m in dict_by:
-        out.append("        if _block_%s:" % n)
-        out.append("            self._deliver(%s, dict(_block_%s))" % (slot_name(e, m), n))
     if held:
         out.append("        self.__dict__['_held'] = _held")
     for c in e.get("named_ctors", ()):

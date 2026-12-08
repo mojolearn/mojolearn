@@ -3481,23 +3481,24 @@ protected:
         return block;
     }
 
-    /// lane adapt2 (lm2b GEN 3, offer.dict_delivered): a construction value given as NAMED ARRAYS (Python's dict form),
-    /// sent as None at NEW and handed here to the delivering method's named array block once; a refusal frees the state.
-    void deliver_named(const char *method, const std::vector<std::pair<std::string, Input>> &named) {
-        std::vector<Input> arrays;
-        std::vector<std::string> keys;
-        arrays.reserve(named.size());
-        keys.reserve(named.size());
+    /// lane adapt2 (lm2b GEN 3, offer.dict_delivered): a construction value given as NAMED ARRAYS (Python's dict form):
+    /// `values` with `key` set to the DICT naming each array's element count (leftovers3 W-LO13), the arrays then being
+    /// the construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method in the
+    /// same call (adapters3, wire6 W6-4; deleted: deliver_named, the second delivering call). Layout only. The pack
+    /// BORROWS `counts` (Pack::add): pass `named_counts(...)` in the same full expression as the construction.
+    static Value named_counts(const std::vector<std::pair<std::string, Input>> &named) {
+        std::vector<std::pair<std::string, double>> counts;
+        counts.reserve(named.size());
         for (const auto &item : named) {  // driver-loop: over the caller's named arrays (once, at construction)
-            keys.push_back(item.first);
-            arrays.push_back(item.second);
+            std::int64_t n = 1;
+            for (std::int64_t j = 0; j < item.second.rank(); ++j) n *= item.second.shape()[j];  // driver-loop: extents
+            counts.emplace_back(item.first, static_cast<double>(n));
         }
-        try {
-            (void)call_admit(detail::method_of(estimator_, method), arrays, keys, {}, Keywords());
-        } catch (...) {
-            reset();
-            throw;
-        }
+        return Value::dict(counts);
+    }
+    static detail::Pack with_value(detail::Pack values, const char *key, const Value &v) {
+        values.add(key, v);
+        return values;
     }
 
     /// lane adapt2 (nn2b2 W2, attribute "param"): the attribute IS the construction value (get_params()[name], the

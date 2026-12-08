@@ -3713,15 +3713,8 @@ class _Estimator:
         return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
                                 keywords=keys)
 
-    def _deliver(self, slot, arrays):
-        """genfix3 G3-5 (until the core's one-call construction delivers an "ignored" param's dict form): the
-        construction's named tensors handed to the delivering method once (LanguageModel's load_registry); a refusal
-        frees the state, so no half-made estimator is left."""
-        try:
-            self._arrays_call(slot, arrays)
-        except BaseException:
-            self.close()
-            raise
+    # (adapters3, wire6 W6-4: `_deliver`, the second delivering call of a "delivered_by" dict param, deleted: the
+    # core's mojolearn_estimator_new_with_block now delivers the construction's block to that method itself)
 
     def _fit_keyword_arrays(self, slot, X, y, w, kw):
         """lane wire-gen2 (lack-a2 W10; wire-core contract A3.1 (b), lack-a2 W9): a FIT whose keyword ARRAYS travel in

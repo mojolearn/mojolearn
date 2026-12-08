@@ -1010,18 +1010,8 @@ function _delivered(value, key::String)
     return value, nothing
 end
 
-# genfix3 G3-5 (until the core's one-call construction delivers an "ignored" param's dict form): the construction's
-# named arrays handed to the delivering method once (LanguageModel's load_registry); a refusal frees the state.
-function _deliver!(m::Estimator, s, block)
-    block === nothing && return m
-    try
-        _call_rich(m, s, (Dict{String,Any}(block),), NamedTuple())
-    catch
-        close(m)
-        rethrow()
-    end
-    return m
-end
+# (adapters3, wire6 W6-4: `_deliver!`, the second delivering call, deleted: mojolearn_estimator_new_with_block delivers
+# the construction's block to the "delivered_by" method itself)
 
 # The named arrays of a "construct_with" param (a Dict / NamedTuple of arrays by name) as the block's pairs.
 _named_block(arrays) = arrays === nothing || arrays isa _Unset ? nothing :
