@@ -442,7 +442,8 @@ comptime MEMBER_FAMILY_QUERY = 34359738368
 #: `call.flags` of an ADMIT method's call (C59; lane wire-core, interface version 13, docs/plans/WIRE_WAVE1_CONTRACT.md
 #: A2): with MEMBER_FAMILY_QUERY, the call carries the reader's finals in `values` / `value_count` (and the array and
 #: dst blocks of the appended words). Read only by the families whose methods are admit methods (62, 65, 71, 72, ...);
-#: 2^43, a bit no core flag holds (a family's own local flag may reuse it: only an admit family reads this one).
+#: 2^43, a bit no core flag holds. A family's own local flag does NOT reuse it (hand-numbers 2026-12-08: a meta caller
+#: forwards `call.flags`, so GBDT's host-admitted flag on 2^43 could have skipped its refusals; it moved to 2^54).
 comptime MEMBER_VALUES_GIVEN = 8796093022208
 #: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912, 274877906944, 549755813888: other
 #: lanes took 8 and 16. `MemberCall.flags` is an Int, 64 bits.)
@@ -670,7 +671,8 @@ comptime MEMBER_X_COO = 288230376151711744
 #: MEMBER_OP_FIT, one note: 4 MEMBER_X_UNTESTED (core), 64 MEMBER_W_TESTED (core admission only), 16384
 #: MEMBER_X_TESTED (core admission only), 2^27 MEMBER_FIT_OPTIONS (core; also on a non-fit call: the call-stage
 #: option words, spec C22), 2^32 XDECOMP_CODER_LENT, 2^33 XDECOMP_MDS_INIT_LENT, 2^35 MEMBER_FAMILY_QUERY (core: a
-#: method's query, spec C24), 2^47 XDECOMP_DEVICE_RELEASE, 2^48 XDECOMP_MANI_EXPORT_DEVICE, 2^51 MANIFOLD_FIT_IVF /
+#: method's query, spec C24), 2^46 GP_FIT_CLASS_RANGE (gaussian_process/gp_member.mojo; hand-numbers 2026-12-08, was
+#: 2^48), 2^47 XDECOMP_DEVICE_RELEASE, 2^48 XDECOMP_MANI_EXPORT_DEVICE / FM_FLAG_TREE_START, 2^51 MANIFOLD_FIT_IVF /
 #: XDECOMP_LDA_PERPLEXITY, 2^52 XDECOMP_MCD_SUPPORT_GIVEN, 2^53 XDECOMP_MCD_MAHALANOBIS, 2^56 TSNE_FIT_RESOLVE
 #: (x_ann/tsne_member.mojo) / XDECOMP_ISO_RECON / MANIFOLD_GRAPH_OUT / KERNEL_RIDGE_Y_TESTED
 #: (core/kernel_family_admit.mojo: set by the core admission), 2^58 MEMBER_X_COO; the bits named for one member
