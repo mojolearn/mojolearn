@@ -359,7 +359,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
     MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
     member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
-    MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT,
+    MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
@@ -4236,7 +4236,9 @@ def _fit_target(slot: _Slot, call: _Call) raises:
 #      `_all_integral`, run inside the categories FIT as the door runs it, float64 words read in place): not integral ->
 #      continuous; integral -> classes of y as given; then `_class_target` (binary for at most two classes).
 #   fit_transform (fit_output TRANSFORM): the staged cross-fitting folds from cv / random_state / shuffle (NEW words
-#      7 .. 10, the door's TE_FOLDS_STAGED; cv as a splitter is refused by the schema), the output copied once into
+#      7 .. 10, the door's TE_FOLDS_STAGED; cv as a splitter or explicit folds: the core's door hands their splits as
+#      MEMBER_SPLITS_GIVEN rows, read into the door's row -> fold table, TE_FOLDS_GIVEN: lane parity-large-a,
+#      `_target_given_folds`), the output copied once into
 #      the caller's n x d * T float32 dst.
 #   The fitted classes are kept as K float64 words in the ANCHOR_KIND block (class codes 0 .. K-1 when the record holds
 #      the labels, the class values for 'auto'; `classes_` prints them as the fit's labels) and the target kind as one
@@ -4277,6 +4279,79 @@ def _target_f32(y: MemberMatrix, n: Int, mut held: List[Float32]) -> MemberMatri
     return MemberMatrix(dst, n, 1, MEMBER_F32)
 
 
+comptime _TARGET_COVER = ("mojolearn: Validation indices from `cv` must cover each sample index exactly once with no "
+    + "overlap. Pass a splitter with non-overlapping validation folds as `cv`.")
+
+
+def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> Int:
+    """MEMBER_SPLITS_GIVEN on a TargetEncoder fit_transform (lane parity-large-a; core/prep_target_splits.mojo): the
+    splits of a splitter or explicit folds (`call.column_index`, four int64 words a split) as the old door's row ->
+    fold table (bindings/prep_encode_native_door.mojo `_target_splitter_folds` :2514-2550, origin/main): every row in
+    exactly one test fold, each fold's training rows every other row; its refusals in its words. Returns the split
+    count. The test rows scatter serially (a row's second fold is the refusal: serial by nature without atomics); the
+    train checks run one fold a task over the host's cores. Once per fit_transform given such a cv."""
+    var rows = call[].column_index
+    if not rows.dense_host(MEMBER_I64) or rows.cols != 4:
+        raise Error("member ABI: MEMBER_SPLITS_GIVEN rows are four int64 words a split")
+    var F = rows.rows
+    if F < 1:
+        raise Error(_TARGET_COVER)
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows.data)
+    table = List[Int32](length=max(n, 1), fill=Int32(-1))
+    var sizes = List[Int](length=F, fill=0)
+    for k in range(F):  # driver-loop: over the splits (each one's test rows scattered once)
+        var te = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words[4 * k + 2]))
+        var te_n = Int(words[4 * k + 3])
+        for i in range(te_n):  # serial by nature: a row met twice is the refusal (the old `assign_fold_i64`)
+            var r = Int(te[i])
+            if r < 0 or r >= n or table[r] >= 0:
+                raise Error(_TARGET_COVER)
+            table[r] = Int32(k)
+        sizes[k] = te_n
+    var covered = 0
+    for k in range(F):  # driver-loop: over the splits' test counts
+        covered += sizes[k]
+    if covered != n:
+        raise Error(_TARGET_COVER)
+    var bad = List[Int](length=F, fill=0)
+    var bad_at = Int(bad.unsafe_ptr())
+    var table_at = Int(table.unsafe_ptr())
+    var words_at = rows.data
+
+    def _train(k: Int) {imm bad_at, imm table_at, imm words_at, imm n}:
+        # one split's training rows: n minus its test count, each in range, distinct, none in this fold
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words_at)
+        var fold = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table_at)
+        var tr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[4 * k]))
+        var tr_n = Int(w[4 * k + 1])
+        var te_n = Int(w[4 * k + 3])
+        var flag = 0
+        if tr_n != n - te_n:
+            flag = 1
+        else:
+            # every row outside fold k, once: tr_n such rows, none in fold k and none repeated (a repeat would leave
+            # another outside row out, so count the outside rows hit through a local mark)
+            var seen = List[Bool](length=max(n, 1), fill=False)
+            for i in range(tr_n):  # native data loop: this split's training rows
+                var r = Int(tr[i])
+                if r < 0 or r >= n or Int(fold[r]) == k or seen[r]:
+                    flag = 1
+                    break
+                seen[r] = True
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[k] = flag
+
+    if F <= 1:
+        _train(0)
+    else:
+        host_parallelize(_train, F)
+    for k in range(F):  # driver-loop: over the splits' verdicts
+        if bad[k] != 0:
+            raise Error("NotImplementedError: mojolearn: TargetEncoder cv folds whose training rows are not every row "
+                + "outside the test fold are not implemented")
+    _ = len(table)  # read through table_at by the tasks above
+    return F
+
+
 def _fit_target_c(slot: _Slot, call: _Call) raises:
     """TargetEncoder's one-call fit (section note above)."""
     var estimator = _name(slot)
@@ -4299,8 +4374,18 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # fit_transform's folds words, in the door's order (before the target's rows check): cv (5 for None: the
     # schema's default) against the rows
     var cv = Int(w[7])
-    if project and n < cv:
+    if cv < 2:
+        cv = 5  # cv=None (the reading packs no word for a None or a splitter): the door's `5 if cv is None`
+    # a splitter's or explicit folds' splits (MEMBER_SPLITS_GIVEN, lane parity-large-a): no integer-cv words
+    var splits = project and (call[].flags & MEMBER_SPLITS_GIVEN) != 0
+    if project and not splits and n < cv:
         raise Error("mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
+    var given_folds = List[Int32]()
+    if splits:
+        cv = _target_given_folds(call, n, given_folds)  # the old door read its splits before the target
+        # the split rows are read: the two staged calls below see no column selection and no splits flag
+        call[].column_index = MemberMatrix()
+        call[].flags = call[].flags & ~MEMBER_SPLITS_GIVEN
     if y.rows * y.cols != n or (y.cols != 1 and y.rows != 1):
         raise Error("mojolearn: X and y have different numbers of rows")
     # y's form (section note): the core's class codes, else the caller's numbers as given (PREP_Y_AS_GIVEN)
@@ -4376,11 +4461,12 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # the categories the first call kept (an unfitted state), for the target arena
     var sizes = _cat_words(slot[].scale)
     var kmax = Int(slot[].scalars[1])
-    var folds_kind = TE_FOLDS_STAGED if project else TE_FOLDS_NONE
+    var folds_kind = (TE_FOLDS_GIVEN if splits else TE_FOLDS_STAGED) if project else TE_FOLDS_NONE
     var call_words: List[Float64] = [0.0 if continuous else 1.0, Float64(T), Float64(K), Float64(folds_kind),
                                      Float64(cv if project else 0), 1.0 if project else 0.0, 1.0 if capture else 0.0]
     var target_words = n
-    var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, max(d * kmax, 1), target_words, 0)
+    var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, max(d * kmax, 1), target_words,
+                                          n if splits else 0)
     var arena_words = max(prep_target_fit_dst_words(request, w[3] != 0.0, call[].route.flags), 1)
     var storage = List[Float32](length=arena_words, fill=Float32(0))
     var params = slot[].words.copy()
@@ -4394,10 +4480,13 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     call[].dst = MemberMatrix(Int(storage.unsafe_ptr()), 1, arena_words)
     call[].params = Int(params.unsafe_ptr())
     call[].param_count = len(params)
-    call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS) | MEMBER_DST_ARENA | PREP_TARGET_RUN
+    call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS & ~MEMBER_SPLITS_GIVEN) | MEMBER_DST_ARENA | PREP_TARGET_RUN
+    if splits:
+        call[].weights = MemberMatrix(Int(given_folds.unsafe_ptr()), n, 1, MEMBER_I32)  # TE_FOLDS_GIVEN's table
     try:
         _fit_target_run(slot, call)
     finally:
+        call[].weights = MemberMatrix()
         call[].x = x_saved
         call[].y = y
         call[].dst = saved_dst
@@ -4427,6 +4516,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     _ = len(storage)
     _ = len(params)
     _ = len(auto_codes)
+    _ = len(given_folds)  # the given row -> fold table, read by the target program above
 
 
 def _transform_target(slot: _Slot, call: _Call) raises:
@@ -6140,18 +6230,175 @@ def _label_c_out(call: _Call, prog: EncProgram, arena: HostZeroArena, offset: In
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=_label_base(call, arena) + offset, count=words)
 
 
+# LabelBinarizer's MULTILABEL INDICATOR (lane parity-large-a, G06; origin/main bindings/prep_labels_native_door.mojo
+# `_multilabel_buffer` :783-835, `_lb_fit` :1093-1100, `_lb_transform` :1155-1161, `_lb_inverse` :1227-1271): a 2-D y
+# of K >= 2 columns whose values are finite, whole and at most two distinct is an indicator; classes_ is range(K) (the
+# core's door keeps it in the record), y_type_ 'multilabel-indicator' (the ANCHOR's code 2); transform maps each nonzero
+# cell to pos_label and each zero to neg_label (`lab_indicator_stage`, the door's `_lb_transform_indicator`); inverse
+# thresholds every cell (`lab_unbinarize_stage` LAB_Y_MULTILABEL), an n x K int32 indicator. The core's door hands the
+# matrix cast once to float32 (`call.y`, rows x K).
+comptime _LABEL_Y_MULTILABEL_CODE = 2
+comptime _REFUSE_MULTIOUTPUT = "mojolearn: Multioutput target data is not supported with label binarization"
+
+
+def _label_c_indicator_given(call: _Call) -> Bool:
+    """`call.y` is the core's float32 cast of a 2-D y of two or more columns (the multilabel form), not codes."""
+    var y = call[].y
+    return y.given() and y.dense_host(MEMBER_F32) and y.cols >= 2
+
+
+def _label_c_multilabel(slot: _Slot) -> Bool:
+    """A C-form LabelBinarizer fitted on a multilabel indicator (its ANCHOR's y_type_ code 2)."""
+    return (Int(slot[].words[4]) == PREP_LABEL_C_BINARIZER and len(slot[].anchor) == 1
+            and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0])
+            == _LABEL_Y_MULTILABEL_CODE)
+
+
+def _label_c_indicator_check(address: Int, count: Int) raises:
+    """The door's `_multilabel_buffer` test over `count` float32 cells: each finite and whole, at most two distinct
+    values; else its multioutput refusal. Two passes split over the host's cores (bounds, then the cells outside
+    them); once per fit or transform of an indicator."""
+    if count == 0:
+        return
+    var tasks = host_predict_task_count_work(count, count * 4)
+    var chunk = host_predict_chunk(count, tasks)
+    var lows = List[Float32](length=max(tasks, 1), fill=Float32(0))
+    var highs = List[Float32](length=max(tasks, 1), fill=Float32(0))
+    var bad = List[Int](length=max(tasks, 1), fill=0)
+    var lows_at = Int(lows.unsafe_ptr())
+    var highs_at = Int(highs.unsafe_ptr())
+    var bad_at = Int(bad.unsafe_ptr())
+
+    def _bounds(t: Int) {imm address, imm count, imm chunk, imm lows_at, imm highs_at, imm bad_at}:
+        var cells = _F32P(unsafe_from_address=address)
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        var low = Float32(0)
+        var high = Float32(0)
+        var seen = False
+        var odd = 0
+        for i in range(lo, hi):  # native input marshaling: this task's cells
+            var v = cells[i]
+            # NaN, an infinity, or a fraction (a float32 of magnitude 2**23 or more is whole; Int(v) below it only)
+            if v != v or (v - v) != (v - v) or (abs(v) < Float32(8388608.0) and Float32(Int(v)) != v):
+                odd += 1
+                continue
+            if not seen:
+                low = v
+                high = v
+                seen = True
+            low = min(low, v)
+            high = max(high, v)
+        _F32P(unsafe_from_address=lows_at)[t] = low
+        _F32P(unsafe_from_address=highs_at)[t] = high
+        # -1: no cell in this task (its bounds are not read)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = odd if (seen or odd > 0) else -1
+
+    if tasks <= 1:
+        _bounds(0)
+    else:
+        host_parallelize(_bounds, tasks)
+    var low = Float32(0)
+    var high = Float32(0)
+    var found = False
+    for t in range(len(bad)):  # driver-loop: over the host tasks' bounds
+        if bad[t] > 0:
+            raise Error(_REFUSE_MULTIOUTPUT)
+        if bad[t] < 0:
+            continue
+        if not found:
+            low = lows[t]
+            high = highs[t]
+            found = True
+        low = min(low, lows[t])
+        high = max(high, highs[t])
+
+    def _outside(t: Int) {imm address, imm count, imm chunk, imm low, imm high, imm bad_at}:
+        var cells = _F32P(unsafe_from_address=address)
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        var odd = 0
+        for i in range(lo, hi):  # native input marshaling: this task's cells against the two values
+            if cells[i] != low and cells[i] != high:
+                odd += 1
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = odd
+
+    if tasks <= 1:
+        _outside(0)
+    else:
+        host_parallelize(_outside, tasks)
+    for t in range(len(bad)):  # driver-loop: over the host tasks' counts
+        if bad[t] > 0:
+            raise Error(_REFUSE_MULTIOUTPUT)
+    _ = len(lows)  # written through their addresses above
+    _ = len(highs)
+
+
+def _fit_label_c_indicator(slot: _Slot, call: _Call, K: Int) raises:
+    """FIT of a C-form LabelBinarizer on a multilabel indicator (section note above): neg_label / pos_label as the
+    labels fit's, the indicator checked, classes_ range(K) (the door's record), y_type_ code 2."""
+    var y = call[].y
+    var est = String("LabelBinarizer")
+    if K != y.cols:
+        raise Error("member ABI: a C-form LabelBinarizer indicator fit takes its column count as call.classes")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(est, call[].fit_output)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
+        raise Error("member ABI: a C-form LabelBinarizer fit reads its whole labels (no index, no weights)")
+    if call[].x.given():
+        raise Error("member ABI: a C-form LabelBinarizer fits y alone (no X)")
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 2:
+        raise Error("member ABI: a C-form LabelBinarizer fit takes [neg_label, pos_label] as its fit option words")
+    var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var neg = options[0]
+    var pos = options[1]
+    _label_c_indicator_check(y.data, y.rows * y.cols)
+    slot[].clear()
+    slot[].features = K
+    slot[].scalars = [Float64(K), Float64(PREP_LABEL_C_FORM), neg, pos]
+    slot[].anchor = List[Float32](length=1, fill=Float32(0))
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0] = Int32(
+        _LABEL_Y_MULTILABEL_CODE)
+    slot[].fitted = True
+    call[].value = 0.0
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _transform_label_c(slot, call)
+
+
+def _transform_label_c_indicator(slot: _Slot, call: _Call, K: Int) raises:
+    """TRANSFORM of an indicator-fitted LabelBinarizer (section note above): the door's `_lb_transform_indicator`."""
+    var y = call[].y
+    var n = y.rows
+    if y.cols != K:
+        var shown = String("[")
+        for c in range(K):  # refusal path: Python's list of the K column classes
+            if c > 0:
+                shown += ", "
+            shown += String(c)
+        raise Error("mojolearn: classes " + shown + "] mismatch with the " + String(y.cols) + " label columns in y")
+    _label_c_dst(call, n, K, String("LabelBinarizer"))
+    if n == 0:
+        return
+    _label_c_indicator_check(y.data, n * K)
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var out = lab_indicator_stage(prog, 1, n * K, Int(slot[].scalars[2]), Int(slot[].scalars[3]),
+                                  (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var seconds: List[Int] = [y.data]
+    var arena = _label_run(slot, call, prog, seconds, 0)
+    _label_c_out(call, prog, arena, out, n * K)
+    call[].value = 0.0
+    _ = arena^
+
+
 def _fit_label_c(slot: _Slot, call: _Call) raises:
     """FIT of the C form (section note): the class count the core encoded, LabelBinarizer's neg_label / pos_label,
     MultiLabelBinarizer's counts checked; fit_transform's output by the transform's own body."""
     var which = Int(slot[].words[4])
     var est = _label_c_name(which)
     var K = call[].classes
-    if K < 1 and which == PREP_LABEL_C_BINARIZER and call[].y.given() and call[].y.rows > 1 and call[].y.cols > 1:
-        # Python's LabelBinarizer takes a 2-D multilabel indicator y (classes_ the column indices, y_type_
-        # 'multilabel-indicator'); the C state's classes_ is the core's label record, which holds no such classes
-        raise Error("NotImplementedError: mojolearn core C API: LabelBinarizer with a 2-D multilabel indicator y is not "
-            + "supported yet (its classes_ are the column indices, which the core's label record does not hold); pass "
-            + "one label per row with classes = MOJOLEARN_CLASSES_LABELS")
+    if which == PREP_LABEL_C_BINARIZER and _label_c_indicator_given(call):
+        _fit_label_c_indicator(slot, call, K)  # lane parity-large-a: the 2-D multilabel indicator y
+        return
     if K < 1:
         raise Error("member ABI: a C-form " + est + " fit takes the class count the core encoded (call.classes)")
     var m = _label_c_codes(call, est)
@@ -6193,6 +6440,18 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + est + " instance is not fitted yet")
     var K = Int(slot[].scalars[0])
+    if which == PREP_LABEL_C_BINARIZER:
+        # lane parity-large-a: a multilabel indicator y against the fit's form, in the door's words (`_lb_transform`
+        # :1156-1160); two compares for a LabelBinarizer of labels
+        var indicator = _label_c_indicator_given(call)
+        var fitted_indicator = _label_c_multilabel(slot)
+        if indicator and not fitted_indicator:
+            raise Error("mojolearn: The object was not fitted with multilabel input.")
+        if fitted_indicator and not indicator:
+            raise Error("mojolearn: y is not a multilabel indicator; the binarizer was fitted with one")
+        if fitted_indicator:
+            _transform_label_c_indicator(slot, call, K)
+            return
     var m = _label_c_codes(call, est)
     # LabelEncoder / LabelBinarizer transform y alone; `call.x`, when given, is the caller's labels as given, which the
     # core's door lends for the unseen refusal's words only (SHARED NEED 3; audit lane audit-p3-m-prep)
@@ -6263,12 +6522,13 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
         return
     # LabelBinarizer: Y (X) through the door's unbinarize program; its float codes into dst as int32
     var x = call[].x
-    var W = 1 if K <= 2 else K
+    var multilabel = _label_c_multilabel(slot)  # lane parity-large-a: an indicator fit answers an n x K indicator
+    var W = K if multilabel else (1 if K <= 2 else K)
     _dense(x, "Y", est)
     if x.cols != W:
         raise Error("mojolearn: Y has " + String(x.cols) + " columns, expected " + String(W))
     var n = _rows(call)
-    _label_c_dst(call, n, 1, est)
+    _label_c_dst(call, n, K if multilabel else 1, est)
     if n == 0:
         return
     var neg = slot[].scalars[2]
@@ -6278,6 +6538,17 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
         var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if options[1] != 0.0:
             threshold = options[0]  # threshold given (word 1 the schema's none flag)
+    if multilabel:
+        # the door's `_lb_inverse` LAB_Y_MULTILABEL (:1227-1230, :1270-1271): every cell against the threshold, the
+        # n x K int32 indicator copied out of the program's words (no gather: classes_ are the column indices)
+        var mprog = EncProgram(slot[].words[1] != 0.0)
+        var mplan = lab_unbinarize_stage(mprog, LabelUnbinarize(LAB_Y_MULTILABEL, n, K, K, 0, threshold, False,
+                                                                LabelCats(LAB_NONE, 0, 0), False))
+        var marena = _label_run(slot, call, mprog, List[Int](), 0)
+        _label_c_out(call, mprog, marena, mplan.words, n * K)
+        call[].value = 0.0
+        _ = marena^
+        return
     var target = LAB_Y_BINARY if K <= 2 else LAB_Y_MULTICLASS
     var prog = EncProgram(slot[].words[1] != 0.0)
     var plan = lab_unbinarize_stage(prog, LabelUnbinarize(target, n, W, K, 0, threshold, False,
@@ -7012,9 +7283,11 @@ def _import(slot: _Slot, call: _Call) raises:
         complete = (complete and Int(slot[].scalars[1]) == PREP_LABEL_C_FORM and len(slot[].center) == 0
                     and len(slot[].scale) == 0 and len(slot[].extra) == 0)
         if which == PREP_LABEL_C_BINARIZER:
+            # y_type_ code 0 / 1 by the class count, or 2: a multilabel indicator fit (lane parity-large-a)
+            var code = Int(MutPointer[Int32, MutUntrackedOrigin](
+                unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0]) if len(slot[].anchor) == 1 else -1
             complete = (complete and len(slot[].anchor) == 1
-                        and Int(MutPointer[Int32, MutUntrackedOrigin](
-                            unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0]) == (0 if d <= 2 else 1))
+                        and (code == (0 if d <= 2 else 1) or (code == _LABEL_Y_MULTILABEL_CODE and d >= 2)))
         else:
             complete = complete and len(slot[].anchor) == 0
     elif kind == PREP_KIND_LABEL:
@@ -7146,6 +7419,10 @@ def _outputs(call: _Call) raises:
         if call[].flags != MEMBER_OP_TRANSFORM and call[].flags != MEMBER_OP_INVERSE_TRANSFORM:
             member_unsupported(_name(slot), call[].flags)
         call[].out_dtype = MEMBER_I32
+        if slot[].fitted and _label_c_multilabel(slot):
+            # lane parity-large-a: an indicator-fitted LabelBinarizer answers n x K both ways
+            call[].out_cols = Int(slot[].scalars[0])
+            return
         if call[].flags == MEMBER_OP_INVERSE_TRANSFORM or which == PREP_LABEL_C_ENCODER:
             call[].out_cols = 1
             return

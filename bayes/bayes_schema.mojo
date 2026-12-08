@@ -28,8 +28,9 @@ own lowering (usermodel/lower.mojo `um_lower_file`, the body the door's `usermod
 bindings/usermodel_unpack.mojo:60-65) and its plan packed after the head (core/cluster_member_words.mojo
 `member_words_append_f32`); a lowering refusal is the lowering's own words. The record tuple (int_words,
 float_words, parameters) is program None with the three C-only params program_int_words / program_float_words /
-program_parameters, lowered by `um_lower_record` (bindings/usermodel_unpack.mojo:72-80; lane parity-large-b). Any
-other value: the door's TypeError (:91-92).
+program_parameters (lane parity-large-b; the Python adapter's "python_tuple_to"), or a TREE value (core/
+member_param_tree.mojo's C form of a nested value; lane parity-large-a), each lowered by `um_lower_record` as the
+door's tuple branch (bindings/usermodel_unpack.mojo:72-80). Any other value: the door's TypeError (:91-92).
 
 `bayes_extra_fields_hook` (audit-p3-n-mixbayes: the lane refused a non-empty extra_fields): MCMC.run's
 `extra_fields`, the door's admission (bindings/bayes_mcmc_door.mojo:404-413, Python's len() and item reads) packed
@@ -212,7 +213,116 @@ def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
         _plan_put(p.index, plan, words)
         _ = len(plan)  # read through its address above
         return
+    if value.kind == _TREE_VALUE:
+        # THE RECORD TUPLE (lane parity-large-a, G04; origin/main bindings/usermodel_unpack.mojo:72-80): the caller's
+        # (int_words, float_words, parameters) laid out as one TREE value (core/member_param_tree.mojo's form), each
+        # element's numbers flattened in order as the door's `_words_i64` / `_words_f32`, lowered by the core's own
+        # `um_lower_record`; its plan packed as a path's
+        var record_plan = List[Float32]()
+        try:
+            record_plan = bayes_program_record_plan(value, e.name)
+        except error:
+            _ = schema_hook_refuse(validate, String(error))
+            return
+        schema_word_put(words, p.index, Float64(len(record_plan)))
+        while len(words) < BAYES_USER_HEAD:  # small-loop(the head words before the plan, once)
+            words.append(0.0)
+        member_words_append_f32(words, Int(record_plan.unsafe_ptr()), len(record_plan))
+        _ = len(record_plan)  # read through its address above
+        return
+    if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
+        # one flat array is no record: the record is the 3-tuple, a TREE value (above)
+        _ = schema_hook_refuse(validate, "TypeError: " + e.name + ": a program record is the tuple (int_words, "
+            + "float_words, parameters)")
+        return
     _ = schema_hook_refuse(validate, String(BAYES_PROGRAM_KIND_TEXT))
+
+
+#: core/member_param_tree.mojo's TREE value and container node kinds (restated: this hook module must not import the
+#: tree module, which imports the host door, which reaches the hook table)
+comptime _TREE_VALUE = 16
+comptime _TREE_LIST = 20
+comptime _TREE_TUPLE = 21
+comptime _TREE_DICT = 22
+comptime _NODE_INT = 0
+comptime _NODE_FLOAT = 1
+comptime _NODE_BOOL = 2
+
+
+def _node_kind(value: SchemaValue, j: Int) -> Int:
+    return Int(value.exact[2 * j]) & 255
+
+
+def _node_count(value: SchemaValue, j: Int) -> Int:
+    return Int(value.exact[2 * j]) >> 8
+
+
+def _subtree_end(value: SchemaValue, j: Int) raises -> Int:
+    """The node after node j's subtree (core/member_param_tree.mojo `tree_end`'s count of owed children)."""
+    var n = len(value.numbers)
+    var owed = 1
+    var at = j
+    while owed > 0:  # small-loop(the nodes of one element of the record)
+        if at >= n:
+            raise Error("ValueError: mojolearn core C API: a TREE value's node " + String(j) + " has more children "
+                + "than its " + String(n) + " nodes hold")
+        owed -= 1
+        var kind = _node_kind(value, at)
+        var count = _node_count(value, at)
+        if count < 0:
+            raise Error("ValueError: mojolearn core C API: a TREE value's node " + String(at) + " has a negative count")
+        if kind == _TREE_DICT:
+            owed += 2 * count
+        elif kind == _TREE_LIST or kind == _TREE_TUPLE:
+            owed += count
+        at += 1
+    return at
+
+
+def _record_numbers(value: SchemaValue, j: Int, who: String, name: String, mut ints: List[Int64],
+                    mut floats: List[Float32], as_int: Bool) raises -> Int:
+    """Element `j` of the record (a number, or lists / tuples of numbers at any depth: the door's array admission
+    flattens it in C order) as int64 (`as_int`) or float32 words; returns the node after it. Once per lowering."""
+    var end = _subtree_end(value, j)
+    for at in range(j, end):  # small-loop(the nodes of one element of the record, once per lowering)
+        var kind = _node_kind(value, at)
+        if kind == _TREE_LIST or kind == _TREE_TUPLE:
+            continue
+        var v: Float64
+        if kind == _NODE_INT:
+            if as_int:
+                ints.append(value.exact[2 * at + 1])
+                continue
+            v = Float64(Int(value.exact[2 * at + 1]))
+        elif kind == _NODE_FLOAT or kind == _NODE_BOOL:
+            v = value.numbers[at]
+        else:
+            raise Error("TypeError: " + who + ": the program record's " + name + " must be numbers (a list or tuple of "
+                + "numbers; an array reaches the core as its numbers)")
+        if as_int:
+            if v != v or v - v != 0.0 or v >= 9.2e18 or v <= -9.2e18:
+                raise Error("ValueError: " + who + ": the program record's " + name + " holds " + String(v)
+                    + ", which is no int64 word")
+            ints.append(Int64(Int(v)))
+        else:
+            floats.append(Float32(v))
+    return end
+
+
+def bayes_program_record_plan(value: SchemaValue, who: String) raises -> List[Float32]:
+    """The plan of a program record tuple given as a TREE (the door's `usermodel_plan` tuple branch, :72-80)."""
+    var n = len(value.numbers)
+    if n == 0 or len(value.exact) != 2 * n or _node_kind(value, 0) != _TREE_TUPLE or _node_count(value, 0) != 3:
+        raise Error("TypeError: " + who + ": a program record is the tuple (int_words, float_words, parameters)")
+    var xi = List[Int64]()
+    var xf = List[Float32]()
+    var params = List[Float32]()
+    var unused_f = List[Float32]()
+    var unused_i = List[Int64]()
+    var at = _record_numbers(value, 1, who, "int_words", xi, unused_f, True)
+    at = _record_numbers(value, at, who, "float_words", unused_i, xf, False)
+    _ = _record_numbers(value, at, who, "parameters", unused_i, params, False)
+    return um_lower_record(xi, xf, params, who + ": the program record")
 
 
 def bayes_param_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

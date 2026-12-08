@@ -19,9 +19,9 @@ THE MOLECULES (TEXT, p3-f6b-RESULT.md SHARED NEED S-TEXT): m NUL-ended UTF-8 SMI
 in t bytes (the TEXT label form of lane W1b: every language copies its strings once into one buffer). The entry
 splits them once (one pass over the t bytes, serial by nature: a running offset) into the reader's text and offsets
 and refuses a buffer that does not hold exactly m values. The graph-record form of Python's `molecules` (the ten
-arrays `read_smiles` returns) has no C form yet: a non-TEXT molecules array is refused in words by the schema's
-dtype_text; its form (read_smiles' RESULT handle given back as `molecules`, a second operation over the door's
-`_graph_batch` + `host_check`) is audit-p3-f6b-RESULT.md SN-GRAPH.
+arrays `read_smiles` returns; lane parity-large-a, audit-p3-f6b-RESULT.md SN-GRAPH) comes as ten optional int32
+arrays at addresses 16 .. 25 (the schema's `part_of` molecules), read by the door's `_graph_batch` + `host_check`
+(`_graph`); m is then atom_ptr's length less one (the size call binds it).
 
 THE REQUEST (descriptor; every address borrowed for the call):
   addresses (CHEM_FN_ADDRESSES):
@@ -57,7 +57,7 @@ from core.host_parallel import host_parallelize
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from neighbors.fp_run import fp_metric_word, fp_shape_check
 from chem.graph import GL
-from chem.chem_host import MolBatch, host_read_smiles
+from chem.chem_host import MolBatch, host_read_smiles, host_check
 from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN, run_request_host
 from chem.native_abi import CHEM_OP_DEVICE_RUN
 from chem.descriptors import DESC_COUNT
@@ -76,13 +76,22 @@ comptime CHEM_FN_DESCRIPTORS = 3
 comptime CHEM_FN_BUTINA = 4
 comptime CHEM_FN_MAXMIN = 5
 comptime CHEM_FN_OPERATION_COUNT = 6
-comptime CHEM_FN_ADDRESSES = 16
-comptime CHEM_FN_INTS = 12
+comptime CHEM_FN_ADDRESSES = 26
+comptime CHEM_FN_INTS = 15
 comptime CHEM_FN_FLOATS = 1
 comptime CHEM_FN_COUNTS_SLOT = 12
 comptime CHEM_FN_METRIC_SLOT = 13
 comptime CHEM_FN_DEVICE_SLOT = 14
 comptime CHEM_FN_SIZES_SLOT = 15
+#: THE GRAPH RECORD FORM of `molecules` (lane parity-large-a, G05; origin/main bindings/chem_door.mojo `_graph_batch`
+#: :204-242): read_smiles' ten int32 arrays in its field order (atom_ptr, atomic_num, formal_charge, is_aromatic,
+#: num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type) at addresses 16 .. 25, their lengths the ints 12
+#: (atom_ptr's and bond_ptr's: molecules + 1), 13 (the atoms) and 14 (the bonds)
+comptime CHEM_FN_GRAPH_SLOT = 16
+comptime CHEM_FN_GRAPH_FIELDS = 10
+comptime CHEM_FN_GRAPH_PTR_INT = 12
+comptime CHEM_FN_GRAPH_ATOMS_INT = 13
+comptime CHEM_FN_GRAPH_BONDS_INT = 14
 #: SHARED NEED S-SIZE (p3-f6b-RESULT.md): `operation + CHEM_FN_SIZE_OP` is the size call; equal to
 #: core/function_call.mojo FUNCTION_SIZE_OPERATION once the shared need lands.
 comptime CHEM_FN_SIZE_OP = 16777216
@@ -190,6 +199,58 @@ def _smiles(a: _API, q: _API, who: String, name: String) raises -> MolBatch:
     return batch^
 
 
+def _graph_given(a: _API, q: _API) -> Bool:
+    """The call gives `molecules` as the graph record's arrays (its atom_ptr lent, or its length bound)."""
+    return a[CHEM_FN_GRAPH_SLOT] != 0 or q[CHEM_FN_GRAPH_PTR_INT] > 0
+
+
+def _graph(a: _API, q: _API, who: String) raises -> MolBatch:
+    """The door's `_graph_batch` (module note, CHEM_FN_GRAPH_SLOT) over the ten lent int32 arrays: atom_ptr and
+    bond_ptr one more entry than molecules, at least one molecule, each field copied once into the packed graph in
+    the reader's layout (chem/graph.mojo GL), then `host_check` molecule by molecule on the host cores, its lowest
+    refused molecule raising in the door's words. Each array's length is its shape symbol's (the generic call checks
+    the lent arrays against them)."""
+    var ptrs = q[CHEM_FN_GRAPH_PTR_INT]
+    if ptrs < 1:
+        raise Error("ValueError: " + who + ": atom_ptr and bond_ptr must have one more entry than molecules")
+    var l = GL(ptrs - 1, q[CHEM_FN_GRAPH_ATOMS_INT], q[CHEM_FN_GRAPH_BONDS_INT])
+    if l.m < 1:
+        raise Error("ValueError: " + who + ": no molecules were given")
+    var words = List[Int32](length=max(l.graph_words(), 1), fill=Int32(0))
+    var starts: List[Int] = [l.atom_ptr(), l.z(), l.chg(), l.arom(), l.hs(), l.iso(), l.bond_ptr(), l.bb(), l.be(),
+                             l.bt()]
+    for k in range(CHEM_FN_GRAPH_FIELDS):  # driver-loop: over the record's fixed fields (one copy each)
+        var count = l.m + 1 if (k == 0 or k == 6) else (l.b if k >= 7 else l.a)
+        if count == 0:
+            continue  # no bonds: nothing lent (the door admitted no empty array)
+        var src = a[CHEM_FN_GRAPH_SLOT + k]
+        if src == 0:
+            raise Error("TypeError: " + who + ": molecules must be SMILES strings or a molecular graph record "
+                        + "(read_smiles); the record has no " + _graph_field(k))
+        unsafe_memcpy(dest=words.unsafe_ptr() + starts[k], src=_I32P(unsafe_from_address=src), count=count)
+    var batch = MolBatch(words^, l.m, l.a, l.b)
+    host_check(batch.address(), l, who)
+    return batch^
+
+
+def _graph_field(k: Int) -> String:
+    """The record's field k by name (the door's `_field_name`; refusal words only)."""
+    var names: List[String] = [String("atom_ptr"), String("atomic_num"), String("formal_charge"),
+                               String("is_aromatic"), String("num_hs"), String("isotope"), String("bond_ptr"),
+                               String("bond_begin"), String("bond_end"), String("bond_type")]
+    return names[k].copy()
+
+
+def _molecules(a: _API, q: _API, who: String) raises -> MolBatch:
+    """UNPACK of `molecules` (the door's `_molecules`): SMILES text, or the graph record's arrays; both refused."""
+    if _graph_given(a, q):
+        if a[0] != 0:
+            raise Error("TypeError: mojolearn core C API: " + who + "(): molecules is SMILES text or a molecular graph "
+                        + "record's arrays, not both")
+        return _graph(a, q, who)
+    return _smiles(a, q, who, "molecules")
+
+
 def _run(device: Int, r: ChemRequest) raises:
     """RUN of a request on this library's column (the door's `_run`): `run_request_host` on the host cores when no
     device entry is named, else operation CHEM_OP_DEVICE_RUN of the column's device entry over the same words."""
@@ -271,7 +332,7 @@ def _morgan(a: _API, q: _API) raises:
     chem_check_unsupported(q[6] != 0, who,
                            "include_chirality=True is not supported (SMILES stereo marks are read and not kept); use include_chirality=False")
     var redundant = q[7]
-    var batch = _smiles(a, q, who, "molecules")
+    var batch = _molecules(a, q, who)
     var l = batch.layout()
     var dst = _fp_out(a, q, fp_size, count)
     _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_MORGAN, l, batch.address(), dst, radius, fp_size,
@@ -289,7 +350,7 @@ def _paths(a: _API, q: _API) raises:
     chem_check_fp_size(fp_size, who)
     var count = q[6] != 0
     chem_check_unsupported(q[7] != 0, who, "branched_paths=True is not supported; use branched_paths=False (linear paths)")
-    var batch = _smiles(a, q, who, "molecules")
+    var batch = _molecules(a, q, who)
     var l = batch.layout()
     var dst = _fp_out(a, q, fp_size, count)
     _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_PATH, l, batch.address(), dst, min_path, max_path, fp_size,
@@ -315,7 +376,7 @@ def _descriptors(a: _API, q: _API) raises:
         var names = _split(a[1], count, q[10], who, "names")
         for i in range(count):  # small-loop(the caller's column names)
             cols.append(chem_descriptor_column(names.value(i), who))
-    var batch = _smiles(a, q, who, "molecules")
+    var batch = _molecules(a, q, who)
     var l = batch.layout()
     _check_out(q[11] == len(cols) and a[2] != 0, "the descriptor output is not sized by the names")
     if a[1] == 0:
@@ -470,6 +531,11 @@ def _sizes(op: Int, a: _API, q: _API) raises:
     if not a[CHEM_FN_SIZES_SLOT]:
         raise Error("RuntimeError: chem function entry: the size call names no size words")
     var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[CHEM_FN_SIZES_SLOT])
+    if (op == CHEM_FN_MORGAN or op == CHEM_FN_PATHS or op == CHEM_FN_DESCRIPTORS) and s[0] < 1 and (
+            q[CHEM_FN_GRAPH_PTR_INT] > 0):
+        # the graph record form (lane parity-large-a): no SMILES text binds m; the molecules are atom_ptr's entries
+        # less one (dims order: m first in each of the three)
+        s[0] = Int64(q[CHEM_FN_GRAPH_PTR_INT] - 1)
     if op == CHEM_FN_MORGAN or op == CHEM_FN_PATHS:
         var fp_size = q[4] if op == CHEM_FN_MORGAN else q[5]
         var ok = _fp_size_ok(fp_size)
@@ -505,7 +571,8 @@ def chem_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
         if sizing:
             _sizes(op, a, q)
         else:
-            if not a[0]:
+            var graph_op = op == CHEM_FN_MORGAN or op == CHEM_FN_PATHS or op == CHEM_FN_DESCRIPTORS
+            if not a[0] and not (graph_op and _graph_given(a, q)):
                 raise Error("RuntimeError: chem function entry: the request layout differs")
             if op == CHEM_FN_READ_SMILES:
                 word = _read_smiles(a, q)

@@ -49,7 +49,9 @@ unknown labels, as the doors' walks do.
 """
 from std.memory import bitcast
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
-from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_encode, member_labels_codes
+from core.member_labels import (
+    MemberLabels, MEMBER_LABELS_TEXT, member_labels_encode, member_labels_codes, MEMBER_LABELS_ANY_NUMBER,
+)
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
     SCHEMA_INPUT_CLASSES,
@@ -187,6 +189,58 @@ def _given_table(value: SchemaValue, y_dtype: Int, est: String, empty_text: Stri
     _ = len(ints)  # read through `view` by the encoder above
     _ = len(text)
     return encoded^
+
+
+def member_labels_given_order(value: SchemaValue, y_dtype: Int, est: String) raises -> MemberLabels:
+    """THE CLASSES OF A LABEL TRANSFORMER GIVEN `classes=` (lane parity-large-a; MultiLabelBinarizer, origin/main
+    bindings/prep_labels_native_door.mojo:1461-1464 `_mlb_fit`: `_classes = list(classes)`, classes_ the list AS GIVEN,
+    neither sorted nor made unique, the fit's y not read for them; its transform's lookup `{c: i for i, c in
+    enumerate(classes)}`, a duplicated class answering its LAST index). The value is read as partial_fit's `classes=`
+    (`_given_view`: INTEGERS, ARRAY / NUMBERS, or TEXT joined by "\\x1f"). TEXT classes: the given values in their
+    order (the TEXT lookup already answers a table index, the last of a duplicate: core/str_labels_native_run.mojo
+    `str_classes`). Numeric classes: the given words in their order plus the encoder's sorted distinct classes and,
+    per sorted class, its last given index (core/member_labels.mojo MemberLabels' given-order fields). Once per fit."""
+    var ints = List[Int64]()
+    var text = List[UInt8]()
+    var view = _given_view(value, y_dtype, est, ints, text,
+                           "ValueError: mojolearn core: " + est + " classes holds no class; pass classes=None")
+    var n = view.rows
+    if view.dtype == MEMBER_LABELS_TEXT:
+        var offsets = List[UInt64](capacity=n)
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data)
+        var at = 0
+        for _ in range(n):  # small-loop(the given classes, once per fit)
+            offsets.append(UInt64(at))
+            while src[at] != 0:  # small-loop(the bytes of one given class)
+                at += 1
+            at += 1  # its NUL
+        var packed = List[UInt8](capacity=at)
+        for b in range(at):  # small-loop(the bytes of the given classes, once per fit)
+            packed.append(src[b])
+        _ = len(text)  # read through `src` above
+        return MemberLabels(offsets^, packed^)
+    var ranks = List[Int32]()
+    var encoded = member_labels_encode(view, est, ranks, MEMBER_LABELS_ANY_NUMBER)
+    _ = len(ints)  # read through `view` by the encoder above
+    var k = encoded.count()
+    var words = List[UInt64](capacity=n)
+    var order = List[Int32](length=k, fill=Int32(0))
+    for i in range(n):  # small-loop(the given classes, once per fit): as given; each sorted class's last index
+        var r = Int(ranks[i])
+        words.append(encoded.words[r])
+        order[r] = Int32(i)
+    var dtype = encoded.dtype
+    var sorted_words = encoded.words.copy()
+    return MemberLabels(dtype, words^, sorted_words^, order^)
+
+
+def member_labels_given_value(keys: List[String], values: List[SchemaValue]) -> Int:
+    """The index of a non-None construction value `classes` among a state's named values (-1: not given or None).
+    A scan of the state's few named values, once per fit of a label transformer only."""
+    for i in range(len(keys)):  # small-loop(the state's named values)
+        if keys[i] == MEMBER_PARTIAL_CLASSES_KEY and values[i].kind != SCHEMA_VALUE_NONE:
+            return i
+    return -1
 
 
 # ---- one class: its text, its repr, its equality

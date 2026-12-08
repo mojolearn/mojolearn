@@ -585,6 +585,17 @@ def _query(holder: _HolderPtr, call: _CallPtr) raises:
     if not allowed:
         raise Error("ValueError: unsupported parallel query method: " + _query_method_name(method))
     var x = call[].x
+    if not x.given():
+        # lane parity-large-a (G02, origin/main bindings/parallel_shard_native_door.mojo:1307-1310 `_parallel_queries`):
+        # X=None with radius_neighbors queries the estimator's fitted rows, handed to every block as an explicit X (the
+        # old door's `source = index`; no row leaves itself out, as the old per-block call had X given). A view of the
+        # fitted points block, valid while the holder holds the state; once per query, no copy
+        if method != 2:
+            raise Error("TypeError: mojolearn core: ParallelQueries.query takes X for method '"
+                        + _query_method_name(method) + "' (X=None queries the fitted rows for radius_neighbors only)")
+        x = _export_named(entry, _NB_BLOCK_POINTS)
+        if not x.given() or x.dtype != MEMBER_F32:
+            raise Error("ValueError: fit the estimator before querying")
     var rows = x.rows
     var keys = List[String]()
     var values = List[SchemaValue]()

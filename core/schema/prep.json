@@ -920,10 +920,11 @@
           "doc": "Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly."
         },
         {
-          "name": "cv", "type": "number", "default": 5, "pack": {"word": 7},
+          "name": "cv", "type": "cv", "default": 5, "pack": {"word": 7},
           "min": {"value": 2, "inclusive": true, "text": "mojolearn: TargetEncoder cv must be an integer >= 2, a splitter or an iterable"},
-          "kind_texts": ["", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet", "", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet", "NotImplementedError: mojolearn core C API: cv as a splitter or a list of index pairs is not supported yet"],
-          "stage": "fit", "value": "int",
+          "note": "lane parity-large-a (G06): an int (word 7), None (5 folds: the member's `5 if cv is None`), or a splitter's state handle (the cv reading checks it is a splitter); explicit folds come through mojolearn_estimator_folds. A splitter's or the explicit folds' splits of a fit_transform's rows are handed to the member by the core's door (core/prep_target_splits.mojo), which checks them in origin/main's words (`_target_splitter_folds` :2514-2548).",
+          "kind_texts": ["", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got float", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got bool", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got str", ""],
+          "stage": "fit", "value": "int|estimator|None",
           "doc": "Folds for ``fit_transform``."
         },
         {
@@ -1331,7 +1332,7 @@
       "words": 5,
       "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 1.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
-      "note": "kind 18's C FORM (lane M-PREP), word 4 = 1 names LabelBinarizer: LabelEncoder's form (the core encodes the labels, classes_ in the record), neg_label / pos_label as fit option words 0 / 1, kept by the fit; transform is label_binarize of the codes (an unseen label a row of neg_label), inverse_transform the codes the core decodes (TEXT classes: the class index). A 2-D multilabel indicator y is not a C input: y is one label per row.",
+      "note": "kind 18's C FORM (lane M-PREP), word 4 = 1 names LabelBinarizer: LabelEncoder's form (the core encodes the labels, classes_ in the record), neg_label / pos_label as fit option words 0 / 1, kept by the fit; transform is label_binarize of the codes (an unseen label a row of neg_label), inverse_transform the codes the core decodes (TEXT classes: the class index). A 2-D multilabel indicator y (K >= 2 columns, whole values, at most two distinct) is taken as Python's (lane parity-large-a; core/prep_member.mojo `_fit_label_c_indicator`): classes_ range(K), y_type_ 'multilabel-indicator', transform and inverse_transform n x K (the inverse's indicator decoded through range(K): int64).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1372,7 +1373,7 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
-        {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, else ``'multiclass'``."}
+        {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass", "multilabel-indicator"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y."}
       ]
     },
     {
@@ -1402,8 +1403,8 @@
           "doc": "Must be False; True raises ``NotImplementedError``."
         },
         {
-          "name": "classes", "type": "array", "default": null, "pack": {"aux": 0},
-          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: MultiLabelBinarizer classes given as a list is not supported yet (the output's columns in the given order: the core keeps the fit's sorted labels); pass classes=None",
+          "name": "classes", "type": "array", "default": null,
+          "note": "lane parity-large-a (G06): not packed; the core's door reads the state's named value at every fit (core/member_partial_classes.mojo `member_labels_given_order`, partial_fit's classes= reading: INTEGERS, ARRAY / NUMBERS, or TEXT joined by \\x1f): classes_ is the list as given (origin/main `_mlb_fit` :1461-1464), y coded against it, a label not in it ignored.",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "array|None",
           "doc": "Class labels in the order of the output columns; None uses the sorted union of all labels in fit."
