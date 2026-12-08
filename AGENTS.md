@@ -381,14 +381,6 @@ Measure when speed or quality could actually change. Do not measure to remove du
 - The release's timing against the paper baseline is where an unexpected slowdown from any refactor is caught; a
   refactor that could not have changed the kernels does not wait for it.
 
-### Defaults are deterministic and the same in every mode (Andrew, 2026-12-08)
-
-A default never depends on the mode and never reads the clock or operating-system entropy. An unseeded call
-(`random_state=None`, `seed=None`) draws a fixed seed in `fast` and in `identical` alike, so the same call gives the
-same result on every run. There is one place that decides it (`core/seed_none.mojo` `seed_of_none`). The only
-entropy read in the core is the verify nonce. There is no performance reason for a per-mode default: a seed is
-resolved once per call.
-
 ## 3. Measurement
 
 ### Measurement is ad hoc (Andrew, 2026-11-23)
