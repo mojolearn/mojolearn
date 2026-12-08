@@ -59,6 +59,11 @@ comptime SCHEMA_VALUE_BYTES = 15
 #: `exact`) given with C MOJOLEARN_VALUE_BOOLS (128): its 0 / 1 elements are a BOOLEAN array's (NumPy '|b1', a list of
 #: bools), which a reader that tells a mask from indices reads (TotalCountNormalizer's columns); 0 for every other value
 comptime SCHEMA_INTEGERS_BOOLS = 1
+#: lane leftovers-b (wiring-rows item 10): the `integer` word of an ARRAY value the C library converted to float64
+#: from a described float32 / float16 array (capi `_strided_value`): the source's element type, which a refusal that
+#: names the caller's dtype reads (TotalCountNormalizer's columns: NumPy's '<f4' / '<f2', origin/main's words)
+comptime SCHEMA_ARRAY_FROM_F32 = 2
+comptime SCHEMA_ARRAY_FROM_F16 = 3
 #: The handle words of an ESTIMATOR_LIST entry that is no estimator (scikit-learn's 'drop' / 'passthrough').
 comptime SCHEMA_HANDLE_DROP = -1
 comptime SCHEMA_HANDLE_PASSTHROUGH = -2
