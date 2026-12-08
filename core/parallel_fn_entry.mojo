@@ -1218,7 +1218,7 @@ def _hw(a: _IntP, q: _IntP, forecast: Bool) raises -> Int:
     # fast-refusals (2026-12-07): no mode refusal; each series is its own owner's, in this library's mode (was
     # par_identical_admit "parallel forecasting requires IDENTICAL numeric mode", fast only).
     var batch = _int_value(entry, "ts_num", 1)
-    var n = _endog_length(entry, batch)
+    var n = _fitted_length(entry)
     var start = n
     var end = n
     if forecast:
@@ -1255,17 +1255,15 @@ def _hw(a: _IntP, q: _IntP, forecast: Bool) raises -> Int:
     return _forecast_run(entry, q[2], devices, q[5], batch, False, query, keys^, values^, end - start, index)
 
 
-def _endog_length(entry: MemberStatePtr, batch: Int) -> Int:
-    """The fitted series' length (the old door's `n`): the constructor's `endog`, n values per series (an (n, ts_num)
-    array or a vector of n)."""
-    var at = _value_at(entry, "endog")
-    if at < 0:
+def _fitted_length(entry: MemberStatePtr) raises -> Int:
+    """The fitted series' length, the old door's fitted `n` (bindings/parallel_forecast_native_door.mojo:662, 786):
+    word 2 of the fitted SCALARS block [kind, series, observations, ...] (sequence/forecast_x_member.mojo). (lane rt3:
+    was `_endog_length`, the constructor's endog `count // cols`: endog is (ts_num, n), one series per row, so that
+    was the series COUNT and the out-of-sample admission compared start with ts_num.) One export, once per call."""
+    var scalars = _export_named(entry, MEMBER_BLOCK_SCALARS)
+    if scalars.rows * scalars.cols < 3:
         return 0
-    ref v = entry[].record.values[at]
-    var count = v.lent_count if v.lent_data != 0 else len(v.numbers)
-    if v.cols > 0:
-        return count // v.cols
-    return count // batch if batch > 1 else count
+    return Int(ParF64P(unsafe_from_address=scalars.data)[2])
 
 
 # ------------------------------------------------------------ cross_val_score (op 16): folds over the devices
