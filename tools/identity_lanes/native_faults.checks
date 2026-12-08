@@ -621,15 +621,9 @@ core/tests/core_member_smoke.mojo	core/sabotage/connectivity_descriptor_layout.p
 # ---- p1a-parallel-classical (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07): the drivers' own arithmetic in
 # core/parallel_classical_plan.mojo (the members they run keep their own families' arms; the resampling functions run
 # the resample entry, whose arms are its family's; fit_arima / fit_exponential_smoothing add no arithmetic)
-# faults-p1a-rbf-block-end: core/parallel_classical_plan.mojo:44 pc_rbf_block_plan ends each row block one row early (both
-# columns build it; the GPU column's transform_rbf_sampler uses it: the last row of each block is never written)
-# caught by test_rbf_blocks_follow_shard_bounds (word 1 is 2, expected 3). C smoke: none (the estimator cases of
-# capi/tests/function_estimator_cases_p1a.json catch it on a GPU library once replayed: rows 2 and 5 differ)
-checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_rbf_block_end.patch
-# faults-p1a-rbf-block-slot: core/parallel_classical_plan.mojo:45 pc_rbf_block_plan sends block r to slot r + 1 (both
-# columns build it); caught by test_rbf_blocks_follow_shard_bounds (word 2 is 1, expected 0). Placement only: the
-# output bits do not move by design (each row a function of its own row), so no smoke catches it
-checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_rbf_block_slot.patch
+# faults-p1a-rbf-block-end and faults-p1a-rbf-block-slot retired (lane patches, 2026-12-08): p1b2 (2863f41e08) removed
+# pc_rbf_block_plan, test_rbf_blocks_follow_shard_bounds and both patch files (transform_rbf_sampler's block plan is
+# par_shards now), so the flipped code no longer exists; their rows pointed at deleted files.
 # faults-p1a-devices-fraction: core/parallel_classical_plan.mojo:22 pc_devices_admit truncates a fractional index instead
 # of refusing it (every parallel_classical function); caught by test_devices_refused_in_the_pool_words (a fraction).
 # C smoke: none (the reader's element_text refuses a fraction first on the C path)
@@ -938,9 +932,10 @@ checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_moe_init
 # faults-nngraph-embedding-table-scale: sequence/nn_graph_layer_member.mojo:1780 nn_embedding_new doubles the table (both columns); Embedding (forward, weight)
 # C smoke: capi/tests/smoke_p3nngraph.h nngraph_embedding_case catches it (forward gathers the given rows exactly)
 checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_embedding_table_scale.patch
-# faults-nngraph2-embedding-tensor-positions: sequence/nn_graph_layer_member.mojo:2208 _embedding_forward_tensor gathers one position short into the session tensor (CPU column; lane nn-graph2); Embedding.forward(device=True, session=)
-# C smoke: capi/tests/smoke_p3nngraph2.h ng2_embedding_case catches it (the device tensor equals the host forward bit for bit); driver run with -D MOJOLEARN_COLUMN_CPU=1
-checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph2_embedding_tensor_positions.patch
+# faults-nngraph2-embedding-tensor-positions retired (lane patches, 2026-12-08): its flipped line was the CPU column's
+# host gather in _embedding_forward_tensor; audit-nn W1 (233b122446) replaced that arm with the CPU library's refusal
+# (_EMB_NO_DEVICE_FORWARD, never reached), so the code no longer exists on the column this cpu driver runs; the patch
+# file is deleted with the row (recoverable at e761175891).
 
 # ---- nn-cnn (lane nn-cnn, 2026-12-07): the CNN layers in core (C library family 64 kinds 0-11)
 # faults-nncnn-conv-bias: x_cnn/nn_cnn_layers.mojo:413 NnCnnConv._forward_host adds the first weights as its bias (the CPU column's host route, the native check's column; lane nn-cnn2 moved the GPU column to the resident route); Conv2d, Conv1d, BasicBlock (bias-free: not reached)
