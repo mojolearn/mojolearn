@@ -902,11 +902,26 @@ def admit_method_text(m):
     taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_"}
     args, body = [], ["        var keys = List[String]()", "        var values = List[SchemaValue]()",
                       "        var arrays_ = List[MemberMatrix]()"]
+    # adapters5 (core-asks CA-3; genfix4 G4-2 "held_by"): an estimator param whose held arrays the block passes
+    # (GradScaler.step's optimizer) is the caller's Member, first in Python's order: its held arrays go in the declared
+    # place and it travels as its ESTIMATOR value (Member.estimator_value: registered once, unregistered at its free)
+    owners = {}
+    for a in m.get("arrays") or []:
+        if a.get("held_by") and a["held_by"] not in owners:
+            owners[a["held_by"]] = mojo_arg(a["held_by"], taken)
+            taken.add(owners[a["held_by"]])
+            args.append("mut %s: Member" % owners[a["held_by"]])
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays (Member.held), in the declared place
             body += ["        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays",
                      "            arrays_.append(self.member.held[k_])"]
+            continue
+        if a.get("held_by"):
+            # adapters5 (CA-3): the owner's held arrays (its own views, the core writes them in place), not the caller's
+            owner = owners[a["held_by"]]
+            body += ["        for k_ in range(len(%s.held)):  # driver-loop: over the owner's held arrays" % owner,
+                     "            arrays_.append(%s.held[k_])" % owner]
             continue
         arg = mojo_arg(a["name"], taken)
         taken.add(arg)
@@ -919,9 +934,14 @@ def admit_method_text(m):
             body.append("        arrays_.append(%s)" % arg)
     kw = []
     for q in m.get("params", []):
+        key = json.dumps(q["name"])
+        if q["name"] in owners:
+            # adapters5 (CA-3): the owner as its ESTIMATOR value (its argument named above)
+            body += ["        keys.append(String(%s))" % key,
+                     "        values.append(%s.estimator_value())" % owners[q["name"]]]
+            continue
         arg = mojo_arg(q["name"], taken)
         taken.add(arg)
-        key = json.dumps(q["name"])
         if q.get("reading") == "tensor":
             ty, helper = ("List[Int64]", "named_tensors") if q.get("list") else ("Int", "named_int")
         elif q.get("bytes"):

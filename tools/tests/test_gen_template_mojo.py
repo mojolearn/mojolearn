@@ -106,6 +106,27 @@ def test_several_outputs_are_served_by_call_result():
     assert "its outputs (distances, indices) by name" in text
 
 
+def test_held_by_owner_is_a_member_sent_as_its_estimator_value():
+    # adapters5 (core-asks CA-3): GradScaler.step(optimizer, grads): the optimizer is the caller's Member, its held
+    # arrays first in the block, sent as Member.estimator_value(); no caller `params` list
+    arr = {"role": "inout", "dtypes": ["F32"], "rank": [0, 8], "optional": False, "variadic": True}
+    step = method("step", "PREDICT", "result", inputs=[], call="admit", query=42,
+                  positional=["max_norm", "optimizer", "params", "grads"],
+                  python_positional=["optimizer", "grads", "max_norm"],
+                  output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                  params=[{"name": "max_norm", "value": "float|None", "default": None, "keyword_only": False,
+                           "stage": "call", "doc": ""},
+                          {"name": "optimizer", "value": "estimator", "default": None, "keyword_only": False,
+                           "stage": "call", "doc": "", "required": True, "reading": "estimator"}],
+                  outputs=[{"name": "total_norm", "kind": "data", "dtype": "F64", "shape": None, "role": "values"}],
+                  arrays=[dict(arr, name="params", held_by="optimizer"), dict(arr, name="grads")])
+    text = render(manifest([estimator(methods=[method(), step])]))[OUT]
+    assert "    def step(mut self, mut optimizer: Member, grads: List[MemberMatrix], *, " in text
+    assert "            arrays_.append(optimizer.held[k_])" in text
+    assert '        keys.append(String("optimizer"))\n        values.append(optimizer.estimator_value())' in text
+    assert "params: List[MemberMatrix]" not in text
+
+
 def test_none_attribute_and_protocol_call():
     attrs = [{"name": "gone_", "none": True, "dtype": "F64", "rank": 0, "shape": "[]", "doc": "Always None."}]
     call = method("__call__", "PREDICT", "rows", protocol="call")

@@ -1775,9 +1775,9 @@ print.mojolearn_model <- function(x, ...) {
   # 5th element, src/mojolearn_glue.c `ml_function_call`, W2-CAPI's): an R complex vector or array (C128; C64 when the
   # array carries the attribute mojolearn_dtype = "C64": R holds complex as double pairs, the glue converts once), a
   # raw vector (U8), an integer vector tagged "I8" / "U32" (R has no such integer type: the glue converts once), a
-  # POSIXct date-time as R holds it (double SECONDS since the epoch, no copy here; the glue makes the int64
-  # nanoseconds of DATETIME_NS once, whole seconds and the fraction apart so the seconds stay exact: a double of
-  # nanoseconds near today is past 2^53 and would round; audit-w2-gen)
+  # POSIXct date-time as R holds it (double SECONDS since the epoch; adapters5, core-asks CA-1: the glue describes
+  # them by pointer as one MOJOLEARN_DTYPE_DATETIME_F64 strided descriptor, unit 's', in R's own column-major order at
+  # any rank, and the CORE makes the int64 nanoseconds once; nothing converted or permuted here or in the glue)
   tag <- attr(a, "mojolearn_dtype")
   # (lane adapters2, ABI 14 row 11: a logical array is described as MOJOLEARN_DTYPE_BOOL, form "bool": the glue lays
   # R's logicals out as one byte each, NA refused; never read as integers)
@@ -1785,12 +1785,11 @@ print.mojolearn_model <- function(x, ...) {
       (!is.null(tag) && tag %in% c("I8", "U32", "C64"))) {
     form <- if (is.complex(a)) (if (identical(tag, "C64")) "c64" else "c128") else if (is.raw(a)) "u8"
             else if (is.logical(a)) "bool" else if (inherits(a, "POSIXct")) "datetime" else tolower(tag)
-    if (form == "datetime") {
-      d0 <- dim(a)
-      a <- as.double(unclass(a))
-      if (!is.null(d0)) dim(a) <- d0
-    }
     d <- dim(a)
+    if (form == "datetime") {
+      # the third word TRUE: R's column-major order at any rank (the glue's descriptor strides; no aperm copy)
+      return(list(as.vector(unclass(a)), as.integer(if (is.null(d)) length(a) else d), !is.null(d), form))
+    }
     if (is.null(d)) return(list(as.vector(a), as.integer(length(a)), FALSE, form))
     if (length(d) == 2L) return(list(as.vector(a), as.integer(d), TRUE, form))
     return(list(as.vector(aperm(a, rev(seq_along(d)))), as.integer(d), FALSE, form))

@@ -1531,23 +1531,38 @@ static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t 
     }
     lean_object *fields = ml_empty_array();
     for (int64_t k = 0; k < count; k++) {
-        char name[ML_NAME_CAP];
+        char small[ML_NAME_CAP];
+        char *name = small;
         int64_t len = 0;
-        rc = ml_result_name(result, k, name, sizeof name, &len);
+        rc = ml_result_name(result, k, small, sizeof small, &len);
+        if (rc != 0 && len >= (int64_t)sizeof small) {
+            /* adapters5 audit: a key of ML_NAME_CAP bytes or more (an h5ad element's name is the file's): THE TEXT
+             * BUFFER PROTOCOL asks again with *length + 1 bytes (before, such a key failed the whole call) */
+            name = (char *)malloc((size_t)len + 1);
+            if (name == NULL) {
+                lean_dec(fields);
+                snprintf(t_err, sizeof t_err, "mojolearn: out of memory reading a RESULT field's name");
+                return NULL;
+            }
+            rc = ml_result_name(result, k, name, len + 1, &len);
+        }
         if (rc != 0) {
+            if (name != small) free(name);
             lean_dec(fields);
             snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_name", rc));
             return NULL;
         }
         int named = ml_reserved_field(name);
         for (int64_t q = 0; q < n && !named; q++) named = names[q] != NULL && !strcmp(names[q], name);
+        lean_object *v = named ? NULL : ml_result_field(result, name);
+        lean_object *key = (named || v == NULL) ? NULL : lean_mk_string(name);
+        if (name != small) free(name);
         if (named) continue;
-        lean_object *v = ml_result_field(result, name);
         if (v == NULL) {
             lean_dec(fields);
             return NULL;
         }
-        fields = lean_array_push(fields, ml_pair(lean_mk_string(name), v));
+        fields = lean_array_push(fields, ml_pair(key, v));
     }
     return ml_v_obj(V_FIELDS, fields);
 }

@@ -4140,6 +4140,12 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			}
 			continue
 		}
+		if follow, ok := f.follows[f.names[k]]; ok && f.followsF64(follow, anames, adtypes) {
+			// adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
+			// product of float64 inputs); its extents the core's. adapters5: set before the out= check, so a float64
+			// out= array is taken (it was refused against the float32 answer) and one allocation path serves both.
+			sdtypes[k] = C.MOJOLEARN_DTYPE_F64
+		}
 		var a Array
 		var dv arrayView
 		if dst, ok := given[f.names[k]]; ok {
@@ -4158,26 +4164,6 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 					int64(sdtypes[k]), count))
 			}
 			a = dst
-		} else if follow, ok := f.follows[f.names[k]]; ok && f.followsF64(follow, anames, adtypes) {
-			// adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
-			// product of float64 inputs); its extents the core's
-			sdtypes[k] = C.MOJOLEARN_DTYPE_F64
-			if sranks[k] <= 2 {
-				rows, cols := int64(1), int64(1)
-				if sranks[k] >= 1 {
-					rows = int64(s[0])
-				}
-				if sranks[k] == 2 {
-					cols = int64(s[1])
-				}
-				a, dv, err = newMatrixOf(Float64, rows, cols)
-			} else {
-				extents := make([]int, sranks[k])
-				for i := range extents {
-					extents[i] = int(s[i])
-				}
-				a, dv, err = newTensorOf(Float64, extents)
-			}
 		} else if sranks[k] <= 2 {
 			rows, cols := int64(1), int64(1)
 			if sranks[k] >= 1 {
