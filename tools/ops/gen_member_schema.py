@@ -214,7 +214,11 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               # caller's X is a sparse descriptor (no schema input names it: the manifest's code table carries it)
               "sparse": 4096,
               # audit-p3-m-xcl X3 (W1C-CORE's SCHEMA_INPUT_Y_RAW): "y:batch[...]", y as the caller gave it
-              "y_raw": 8192}
+              "y_raw": 8192,
+              # lane wiring-core (parity-main G17 W1): a method's "X:F32[n,d]" may be a rank-4 array (n, c, h, w; a
+              # CNN's images: the method key "x_rank4"), passed as n rows of c * h * w columns in C order (the member
+              # reads n x CHW); an adapter's flag only, the core reads X as the matrix it is given
+              "x4": 16384}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -710,7 +714,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # of a 1-D y was fitted (SCHEMA_SHAPE_FORM_SERIES_BY_Y; parity-main G11 W5, G15 W5)
                "squeeze_series",
                # lane wiring-core (manifest only): a rows x (t * o) answer presented as Python's (rows, t, o)
-               "python_rank3"}
+               "python_rank3",
+               # lane wiring-core (parity-main G17 W1): X "[n,d]" may be given as a rank-4 array (n, c, h, w), passed as
+               # its n x (c * h * w) C-order matrix (MOJOLEARN_INPUT_X4 in the method's input mask)
+               "x_rank4"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -984,7 +991,7 @@ def core_words():
                 "SCHEMA_INPUT_NO_X": INPUT_BITS["no_x"], "SCHEMA_INPUT_X3": INPUT_BITS["x3"],
                 "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"], "SCHEMA_OUTPUT_RESULT": OUTPUT_FORMS["result"],
                 "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
-                "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"],
+                "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"], "SCHEMA_INPUT_X4": INPUT_BITS["x4"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -3874,6 +3881,12 @@ def method_words(m, abi):
             mask |= INPUT_BITS["X"]
             if len(dims) == 3:
                 mask |= INPUT_BITS["x3"]
+            if m.get("x_rank4"):
+                # lane wiring-core (parity-main G17 W1): the method's "X:F32[n,d]" may also be given as a rank-4 array
+                # (n, c, h, w), which an adapter passes as its n x (c * h * w) matrix (C order): MOJOLEARN_INPUT_X4
+                if len(dims) != 2:
+                    raise SchemaError("x_rank4 is on a method whose X is \"X:F32[n,d]\"")
+                mask |= INPUT_BITS["x4"]
         elif name == "y":
             mask |= INPUT_BITS["y"]
             if found.group(4) == "?":
@@ -6234,7 +6247,7 @@ def manifest_estimators(estimators):
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
                       "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
                       "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"],
-                      "y_raw": INPUT_BITS["y_raw"]},
+                      "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},

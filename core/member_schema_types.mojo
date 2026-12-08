@@ -270,6 +270,9 @@ comptime SCHEMA_INPUT_EXOG = 64            # a forecaster's exogenous matrix (op
 comptime SCHEMA_INPUT_LENGTHS = 128        # a sequence fit's per-row lengths (optional)
 comptime SCHEMA_INPUT_NO_X = 256           # a method without X (a forecaster's fit, a y-only transformer)
 comptime SCHEMA_INPUT_X3 = 512             # X of rank 3 (rows x steps x features: x.steps = steps)
+# lane wiring-core (parity-main G17 W1): X of rank 4 (n x c x h x w, a CNN's images) passed by the adapter as n rows of
+# c * h * w columns in C order; the member reads n x CHW. An adapter's flag: the core reads X as the matrix it is given
+comptime SCHEMA_INPUT_X4 = 16384
 comptime SCHEMA_INPUT_SCALARS = 1024       # scalar arguments (steps / h / start / end)
 comptime SCHEMA_INPUT_SPARSE = 4096        # X may be a sparse descriptor (decision (g), C_LIBRARY_SPARSE_INPUT.md: the
                                            # manifest's "sparse", capi MOJOLEARN_INPUT_SPARSE; lane W1C-GEN's number)

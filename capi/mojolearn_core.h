@@ -949,6 +949,9 @@ typedef struct mojolearn_strided {
 /* ABI 10 (lane audit-p3-m-xcl X3; schema "y:batch[n,c]"): y is handed to the member AS GIVEN (no label encoding, no
  * cast): Harmony's batch covariates. SCHEMA_INPUT_Y_RAW in core/member_schema_types.mojo. */
 #define MOJOLEARN_INPUT_Y_RAW 8192
+/* ABI 15 (lane wiring-core): X of rank 4 (n x c x h x w, a CNN's images): pass it as n rows of c * h * w columns in C
+ * order (the member reads n x CHW; no steps word). SCHEMA_INPUT_X4 in core/member_schema_types.mojo. */
+#define MOJOLEARN_INPUT_X4 16384
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0
