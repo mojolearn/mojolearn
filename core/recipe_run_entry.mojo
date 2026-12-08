@@ -991,10 +991,13 @@ def _layer_calls(doc: JsonDoc, calls: Int, handle: Int, mut made: _Made) raises:
 
 
 def _takes(e_index: Int, name: String) -> Bool:
-    ref e = schema_estimator_ref(e_index)[]
-    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
-        if e.params[j].name == name:
-            return True
+    try:
+        ref e = schema_estimator_ref(e_index)[]
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+            if e.params[j].name == name:
+                return True
+    except:
+        pass  # an index outside the table takes nothing; the build that follows refuses it in the table's words
     return False
 
 

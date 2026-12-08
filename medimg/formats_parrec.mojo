@@ -387,5 +387,6 @@ def parrec_descr(text: List[UInt8]) raises -> Tuple[String, Int]:
     var date = hdr.exam_date.replace(" ", "")
     var descr = hdr.exam + ";" + hdr.patient + ";" + date + ";" + hdr.protocol
     if descr.byte_length() > 80:
-        descr = String(descr[byte=0:80])
+        var head = String(descr[byte=0:80])
+        descr = head^
     return (descr^, 2 + (8 if hdr.max_dynamics > 1 else 0))

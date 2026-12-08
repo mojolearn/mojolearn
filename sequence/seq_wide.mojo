@@ -2259,7 +2259,7 @@ struct WideRun[DEV: Bool](Movable):
         self.base = 0
         self.lent = 0
         var size = max(nbytes, 64)
-        comptime if DEV:
+        comptime if Self.DEV:
             var c = sequence_ctx()
             if sess != 0 and _ws_lend(sess, size, self.dev, self.host):
                 self.lent = sess
@@ -2280,7 +2280,7 @@ struct WideRun[DEV: Bool](Movable):
         # a borrowed scratch goes back to its session once this run's launches are done (the next call reuses it)
         if self.lent != 0:
             try:
-                comptime if DEV:
+                comptime if Self.DEV:
                     self.ctx.value().synchronize()
                 _ws_return(self.lent, self.dev, self.host)
             except:
@@ -2293,7 +2293,7 @@ struct WideRun[DEV: Bool](Movable):
         """Operation OP over elements 0 .. n - 1 (`work`: the call's scalar operations, 0 for n)."""
         if n <= 0:
             return
-        comptime if DEV:
+        comptime if Self.DEV:
             self.ctx.value().enqueue_function[wide_kernel[S, A, OP]](
                 a.p0, a.p1, a.p2, a.p3, a.p4, a.p5, a.p6, a.p7,
                 Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4), Int64(a.i5), Int64(a.i6),
@@ -2307,7 +2307,7 @@ struct WideRun[DEV: Bool](Movable):
         """Host bytes at `src` into the arena at `off` (queued on a GPU column)."""
         if nbytes <= 0:
             return
-        comptime if DEV:
+        comptime if Self.DEV:
             var view = self.dev.value().create_sub_buffer[DType.uint8](off, nbytes)
             self.ctx.value().enqueue_copy(dst_buf=view, src_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=src))
             _ = view^
@@ -2318,7 +2318,7 @@ struct WideRun[DEV: Bool](Movable):
         """The arena's bytes at `off` into host memory at `dst`, waited for."""
         if nbytes <= 0:
             return
-        comptime if DEV:
+        comptime if Self.DEV:
             var view = self.dev.value().create_sub_buffer[DType.uint8](off, nbytes)
             self.ctx.value().enqueue_copy(dst_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=dst), src_buf=view)
             self.ctx.value().synchronize()

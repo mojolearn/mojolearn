@@ -332,6 +332,7 @@ def h5ad_read(path: String, keys: List[String], every: Bool) raises -> Int:
         for k in range(len(keys)):  # driver-loop: over the keys asked for
             var key = keys[k].copy()
             while key.startswith("/"):  # small-loop(a leading slash)
-                key = String(key[byte=1:key.byte_length()])
+                var rest = String(key[byte=1:key.byte_length()])
+                key = rest^
             h5ad_element(f, out, key)
     return out.finish()

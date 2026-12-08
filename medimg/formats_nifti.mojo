@@ -640,7 +640,8 @@ def nii_dtype_code(text: String) raises -> Int:
     nibabel stores; refused as numpy and nibabel refuse."""
     var t = text.copy()
     if t.byte_length() > 1 and (t.startswith("<") or t.startswith(">") or t.startswith("=") or t.startswith("|")):
-        t = String(t[byte=1:t.byte_length()])
+        var rest = String(t[byte=1:t.byte_length()])
+        t = rest^
     if t == "uint8" or t == "u1" or t == "B" or t == "ubyte":
         return NII_UINT8
     if t == "int8" or t == "i1" or t == "b" or t == "byte":
