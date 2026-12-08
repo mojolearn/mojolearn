@@ -1291,7 +1291,10 @@ def _parallel_member(operation: Int, address: Int) raises -> Int:
     if kind == PAR_KIND_FOREST_PREDICTOR:
         _forest_predict(holder, operation, call)
     elif kind == PAR_KIND_QUERIES:
-        if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0 or call[].block != PAR_QUERY_QUERY:
+        # PAR_QUERY_QUERY is a query id of `call.block` (with MEMBER_FAMILY_QUERY), never a `call.flags` bit: the flag
+        # test and the block test are read on their own lines (hand-numbers, 2026-12-08)
+        var family_query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+        if operation != MEMBER_OP_PREDICT or not family_query or call[].block != PAR_QUERY_QUERY:
             member_unsupported(_kind_name(kind), operation)
         _query(holder, call)
     elif kind == PAR_KIND_REFERENCE:
