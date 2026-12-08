@@ -24,6 +24,7 @@ from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_loaded_module_door import NativeModules
 from bindings.native_owner_registry_unpack import registered_native_owner_pins
 from std.memory import unsafe_memcpy
+from std.atomic import Atomic
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
@@ -248,8 +249,10 @@ def _token(fields: PythonObject, entries: PythonObject, context: PythonObject) r
             raise Error("RuntimeError: cannot release the previous Embedding table owner")
     if tok is None:
         var counter = _EMBEDDING_TOKENS.get_or_create_ptr()
-        var fresh = counter[].next
-        counter[].next += 1
+        # lane concurrency: one atomic fetch-and-add, as the core member's `_embedding_token` (the GIL does not order
+        # this read against a C-library layer's on another thread)
+        var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=counter[].next)))
+        var fresh = Int(Atomic[Int64].fetch_add(word, Int64(1)))
         py_setitem(fields, "_table_tok", fresh)
         py_setitem(fields, "_table_owner", entries["module"])
         return fresh
