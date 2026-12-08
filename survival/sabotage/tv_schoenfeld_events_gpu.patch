@@ -1,7 +1,7 @@
 diff --git a/survival/cox_tv_diag_device.mojo b/survival/cox_tv_diag_device.mojo
 --- a/survival/cox_tv_diag_device.mojo
 +++ b/survival/cox_tv_diag_device.mojo
-@@ -242,7 +242,7 @@
+@@ -246,7 +246,7 @@
              ctx.enqueue_function[k_sch_resid](
                  Int32(n), Int32(p), picked.unsafe_ptr(), ordp, steps.group_of.unsafe_ptr(),
                  steps.xs.unsafe_ptr(), steps.ts.unsafe_ptr(), abar.unsafe_ptr(), std_d.unsafe_ptr(),

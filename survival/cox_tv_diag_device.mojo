@@ -148,6 +148,10 @@ def cox_tv_diag_device(x: Int, start: Int, stop: Int, event: Int, weights: Int, 
     host buffers at the *_dst addresses) or the proportional-hazards test (`test` True: each covariate's statistic
     and p-value at stat_dst / pval_dst) of a fitted Cox model on (start, stop] rows, on the device (module note).
     The addresses are the request's float64 buffers (weights and labels 0: none). Returns the event count."""
+    if n < 1:
+        if test:
+            raise Error("ValueError: proportional_hazard_test: at least two events are needed (0 observed)")
+        return 0
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var m = max(n, 1)
     var xd = surv_up_w(ctx, x, n * p)

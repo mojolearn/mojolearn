@@ -1,7 +1,7 @@
 diff --git a/survival/cox_tv_long_device.mojo b/survival/cox_tv_long_device.mojo
 --- a/survival/cox_tv_long_device.mojo
 +++ b/survival/cox_tv_long_device.mojo
-@@ -154,7 +154,7 @@
+@@ -155,7 +155,7 @@
      var mk = 0
      if m > 0:
          ctx.enqueue_function[k_tl_clean](

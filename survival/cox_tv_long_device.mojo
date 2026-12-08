@@ -45,7 +45,7 @@ def _grid(total: Int) -> Int:
     return (max(total, 1) + SURV_TPB - 1) // SURV_TPB
 
 
-def _ix(buf: DeviceBuffer[DType.int64]) -> IXP:
+def _ix(mut buf: DeviceBuffer[DType.int64]) -> IXP:
     """An int64 device buffer as the bodies' Int words."""
     return buf.unsafe_ptr().bitcast[Int]().unsafe_origin_cast[MutAnyOrigin]()
 
@@ -143,9 +143,10 @@ def covariate_timeline_device(base: Int, n: Int, c: Int, id_col: Int, start_col:
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var bsum = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_bsum_len(n + m + 1), 1))
     var based = surv_up_w(ctx, base, n * c)
-    var idd = surv_up_w(ctx, cv_id, m)
-    var timed = surv_up_w(ctx, cv_time, m)
-    var valsd = surv_up_w(ctx, cv_values, m * q)
+    # no change rows: one-word buffers of our own (the caller's empty arrays may have no address)
+    var idd = surv_up_w(ctx, cv_id, m) if m > 0 else surv_new_w(ctx, 1)
+    var timed = surv_up_w(ctx, cv_time, m) if m > 0 else surv_new_w(ctx, 1)
+    var valsd = surv_up_w(ctx, cv_values, m * q) if m * q > 0 else surv_new_w(ctx, 1)
     # the kept changes and their delayed times
     var keep = ctx.enqueue_create_buffer[DType.int8](max(m, 1))
     var shifted = surv_new_w(ctx, m)
