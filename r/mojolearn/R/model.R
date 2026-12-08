@@ -2015,6 +2015,19 @@ print.mojolearn_model <- function(x, ...) {
     }
   }
   cut <- character(0)
+  for (k in intersect(names(out), names(info$families))) {
+    # an output of NEW state handles the caller owns, with its families output (cross_validate's estimator): each a
+    # model of the class the core names (adopted: freed by its finalizer; 0 a failed fit, NULL); the families leave
+    hs <- out[[k]]
+    fs <- out[[info$families[[k]]]]
+    cut <- c(cut, info$families[[k]])
+    if (is.null(hs) || is.null(fs)) next
+    hs <- as.vector(hs)
+    fs <- as.vector(fs)
+    out[[k]] <- lapply(seq_along(hs), function(i) {
+      if (hs[[i]] == 0) NULL else .ml_new_state_model(.Call(C_ml_adopt_state, fs[[i]], hs[[i]], ""), NULL)
+    })
+  }
   for (sp in info$splits) {
     flat <- out[[sp$out]]
     by <- out[[sp$by]]

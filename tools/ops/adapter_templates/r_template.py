@@ -1057,6 +1057,10 @@ def function_forms_r(f):
                                           (", given = %s" % json.dumps(o["given_param"])) if o.get("given_param")
                                           else "")
             for o in handles)
+    families = [o for o in f["outputs"] if o.get("state_family")]
+    if families:
+        out += ", families = list(%s)" % ", ".join(
+            "%s = %s" % (json.dumps(o["name"]), json.dumps(o["state_family"])) for o in families)
     splits = [o for o in f["outputs"] if o.get("container_form") and o["container_form"]["split_by"]]
     if splits:
         out += ", splits = list(%s)" % ", ".join(

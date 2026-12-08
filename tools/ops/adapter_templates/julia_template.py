@@ -1179,6 +1179,11 @@ def function_slot(f):
     if f["bool_outputs"]:
         # lane wiring-core (parity-main G14 W3): a scalar I64 flag answered as a Bool (has_fused, is_packed)
         kws.append("bools = %s" % jl_strings(f["bool_outputs"]))
+    families = [o for o in f["outputs"] if o.get("state_family")]
+    if families:
+        # lane wiring-core (G09 W4): an output of state handles with its families output, as models
+        kws.append("families = Dict{String,String}(%s)" % ", ".join(
+            "%s => %s" % (jl_string(o["name"]), jl_string(o["state_family"])) for o in families))
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         # lane wiring-core (G18 W4): the state handle an output answers, as a model (the caller's own when given)

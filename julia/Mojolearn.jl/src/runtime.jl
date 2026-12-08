@@ -2904,16 +2904,19 @@ mutable struct _Function
     # lane wiring-core (parity-main G18 W4): output => (the member family of the state handle it answers, the param
     # whose given model it may be: "" none): check_cv's cv, get_scorer's scorer
     handles::Dict{String,Tuple{Int64,String}}
+    # lane wiring-core (G09 W4): output of state handles => its families output (cross_validate's estimator)
+    families::Dict{String,String}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[],
           splits = Tuple{String,String,Int}[], split_ends = String[], bools = String[],
-          handles = Dict{String,Tuple{Int64,String}}()) =
+          handles = Dict{String,Tuple{Int64,String}}(), families = Dict{String,String}()) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows),
               String[x for x in by_key], Tuple{String,String,Int}[x for x in splits],
-              String[x for x in split_ends], String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles))
+              String[x for x in split_ends], String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles),
+              Dict{String,String}(families))
 
 # lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
 # as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
@@ -2929,8 +2932,20 @@ end
 # lane parity-wiring: a function's flat outputs cut by their lengths outputs into Vectors of per-item views (the
 # lengths outputs then left out of the result); layout only
 function _split_outputs(f::_Function, names::Vector{String}, outputs::Vector)
-    isempty(f.splits) && return names, outputs
+    isempty(f.splits) && isempty(f.families) && return names, outputs
     cut = Set{String}()
+    for (name, fam) in f.families
+        # lane wiring-core: an output of NEW state handles the caller owns, with its families output (cross_validate's
+        # estimator): each a model of the class the core names (0, a failed fit: nothing); the families leave
+        i = findfirst(==(name), names)
+        j = findfirst(==(fam), names)
+        (i === nothing || j === nothing) && continue
+        push!(cut, fam)
+        (outputs[i] === nothing || outputs[j] === nothing) && continue
+        outputs[i] = Any[h == 0 ? nothing : _model(Estimator{Symbol(_state_class_name(Int64(h)))}, Int64(h), Int64(fa),
+                                                    Pair{Symbol,Any}[])
+                         for (h, fa) in zip(vec(outputs[i]), vec(outputs[j]))]
+    end
     for (name, by, minus) in f.splits
         i = findfirst(==(name), names)
         j = findfirst(==(by), names)
