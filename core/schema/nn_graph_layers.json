@@ -41,9 +41,9 @@
         {"name": "bias_", "block": "FAMILY+1", "shape": "[f]", "dtype": "F32", "doc": "Bias (zeros without bias)."},
         {"name": "grad_weight_", "block": "FAMILY+2", "shape": "[f,d]", "dtype": "F32", "doc": "Weight gradient of the last backward."},
         {"name": "grad_bias_", "block": "FAMILY+3", "shape": "[f]", "dtype": "F32", "doc": "Bias gradient of the last backward."},
-        {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Features per input node."},
-        {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Features per output node."},
-        {"name": "cached", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Whether the graph is keyed by identity only."}
+        {"name": "in_channels", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Features per input node."},
+        {"name": "out_channels", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Features per output node."},
+        {"name": "cached", "block": "SCALARS", "at": 3, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "Whether the graph is keyed by identity only."}
       ]
     },
     {
@@ -90,9 +90,9 @@
         {"name": "lin.bias_", "block": "FAMILY+7", "shape": "[d]", "dtype": "F32", "doc": "The source projection's bias."},
         {"name": "lin.grad_weight_", "block": "FAMILY+8", "shape": "[d,d]", "dtype": "F32", "doc": "Its weight gradient of the last backward."},
         {"name": "lin.grad_bias_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "Its bias gradient of the last backward."},
-        {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Features per input node."},
-        {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Features per output node."},
-        {"name": "cached", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Whether the graph is keyed by identity only."}
+        {"name": "in_channels", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Features per input node."},
+        {"name": "out_channels", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Features per output node."},
+        {"name": "cached", "block": "SCALARS", "at": 3, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "Whether the graph is keyed by identity only."}
       ]
     },
     {
@@ -136,10 +136,10 @@
         {"name": "router_grad_", "block": "FAMILY+6", "shape": "[e,d]", "dtype": "F32", "doc": "Router gradient of the last backward."},
         {"name": "gate_up_proj_grad_", "block": "FAMILY+7", "shape": "[e,2f,d]", "dtype": "F32", "doc": "gate_up_proj gradient of the last backward."},
         {"name": "down_proj_grad_", "block": "FAMILY+8", "shape": "[e,d,f]", "dtype": "F32", "doc": "down_proj gradient of the last backward."},
-        {"name": "D", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "hidden_size."},
-        {"name": "F", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "intermediate_size."},
-        {"name": "E", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "num_experts."},
-        {"name": "k", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "top_k."}
+        {"name": "D", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "hidden_size."},
+        {"name": "F", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "intermediate_size."},
+        {"name": "E", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "num_experts."},
+        {"name": "k", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "top_k."}
       ]
     },
     {
@@ -175,9 +175,9 @@
       ],
       "attributes": [
         {"name": "weight", "block": "FAMILY", "shape": "[v,d]", "dtype": "F32", "doc": "The table."},
-        {"name": "num_embeddings", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of rows V."},
-        {"name": "embedding_dim", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Row width d."},
-        {"name": "padding_idx", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The padding row (normalized to [0, V)); -1 for None."}
+        {"name": "num_embeddings", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of rows V."},
+        {"name": "embedding_dim", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Row width d."},
+        {"name": "padding_idx", "block": "SCALARS", "at": 2, "as": "I64", "none_negative": true, "shape": "scalar", "dtype": "F64", "doc": "The padding row, normalized to [0, V); None when no padding row is set.", "note": "parity-main G07: ints and None as origin/main's door stored them (bindings/embedding_layer_native_door.mojo:691-732: _integer, the negative index plus V, None kept); the member's word is -1 for None (sequence/nn_graph_layer_member.mojo `_embedding_scalars`), read as None by none_negative."}
       ]
     },
     {
