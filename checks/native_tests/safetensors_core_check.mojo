@@ -100,6 +100,9 @@ def run_case(index: Int) raises:
             var t = st_file_read(f, "d", "widen")
             var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(t.data.unsafe_ptr()))
             require(t.dtype == ST_I64 and p[0] == 7, label + ": d")
+            # lane native-fix (2026-12-08): the tensor named after the read through `p` (freed at its last named use,
+            # `t.dtype`, before p[0] was read: cases 5 and 8 at de88929710)
+            _ = len(t.data)
         return
     if index == 6:
         var f = st_file_open(single)
@@ -143,6 +146,7 @@ def run_case(index: Int) raises:
     var t = st_checkpoint_read(ck, "d", "widen")
     var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(t.data.unsafe_ptr()))
     require(p[0] == 7 and len(ck.paths) == 2, label + ": d through the shards")
+    _ = len(t.data)  # lane native-fix: named after the read through `p`
 
 
 def _host_fixture(unit: Int) raises:
