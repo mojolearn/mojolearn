@@ -467,9 +467,13 @@ def _read_dqt(mut st: JpegState, at: Int, length: Int) raises:
     while p < stop:  # small-loop(the tables of one DQT segment: at most four)
         var pq = st.byte(p) >> 4
         var tq = st.byte(p) & 15
-        if tq > 3:
-            raise st.fail("a JPEG quantization table names slot " + String(tq))
+        if tq > 3 or pq > 1:
+            raise st.fail("a JPEG quantization table names slot " + String(tq) + " with precision " + String(pq))
         p += 1
+        # T.81 B.2.4.1: 64 entries of 8 (Pq 0) or 16 (Pq 1) bits; the segment must hold them (a read past it could
+        # pass the frame's end)
+        if p + (64 if pq == 0 else 128) > stop:
+            raise st.fail("a JPEG quantization table runs past its segment")
         for k in range(64):  # small-loop(one table's 64 entries, zig-zag order)
             if pq == 0:
                 st.qt[64 * tq + k] = st.byte(p + k)
@@ -509,7 +513,10 @@ def _read_dht(mut st: JpegState, at: Int, length: Int) raises:
 def _read_sos(mut st: JpegState, at: Int, length: Int) raises:
     if st.sof < 0:
         raise st.fail("the JPEG scan comes before the frame header")
+    if length < 3:
+        raise st.fail("the JPEG scan header is malformed")
     var ns = st.byte(at)
+    # T.81 B.2.3: Ls = 6 + 2 Ns exactly
     if ns < 1 or ns > 4 or length < 6 + 2 * ns:
         raise st.fail("the JPEG scan header is malformed")
     st.scan = List[Int]()
@@ -534,6 +541,8 @@ def _read_sos(mut st: JpegState, at: Int, length: Int) raises:
 
 
 def _read_lse(mut st: JpegState, at: Int, length: Int) raises:
+    if length < 3:
+        raise st.fail("the JPEG-LS preset parameters segment is too short")
     var id = st.byte(at)
     if id == 1:
         if length < 13:
@@ -590,6 +599,9 @@ def jpeg_next_scan(mut st: JpegState) raises -> Bool:
             raise Error("NotImplementedError: " + st.what + ": the JPEG frame is arithmetic-coded; Mojolearn decodes "
                 + "Huffman-coded JPEG")
         elif m == M_DRI:
+            # T.81 B.2.4.4: Lr = 4, Ri two bytes
+            if length < 4:
+                raise st.fail("the JPEG restart interval segment is too short")
             st.restart = st.u16(at)
         elif m == M_DNL:
             raise Error("NotImplementedError: " + st.what + ": the JPEG frame gives its height in a DNL marker")
@@ -615,6 +627,8 @@ def jpeg_check_frame(st: JpegState, rows: Int, cols: Int, samples: Int, item: In
     """The frame against the DICOM pixel description: the same size and samples, a precision the word holds."""
     if st.sof < 0:
         raise st.fail("the JPEG data has no frame header")
+    if st.width < 1 or st.height < 1:
+        raise st.fail("the JPEG frame is " + String(st.height) + " x " + String(st.width) + " (an empty frame)")
     if st.width != cols or st.height != rows:
         raise st.fail("the JPEG frame is " + String(st.height) + " x " + String(st.width) + ", the DICOM image "
             + String(rows) + " x " + String(cols))
