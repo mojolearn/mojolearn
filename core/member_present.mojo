@@ -1,0 +1,261 @@
+# SPDX-License-Identifier: Apache-2.0
+"""HOW AN OUTPUT, AN ATTRIBUTE AND A TARGET ARE PRESENTED, DECIDED ONCE IN CORE (lane core-labels-out, 2026-12-07;
+docs/plans/NOT_IN_CORE_2026-12-07.md rows 4-9, 24, 25; Andrew: "can we just have everything go in core?").
+Python-free.
+
+Every adapter (python_capi `_runtime.py`, Julia, Go, Rust, C++, R, MATLAB, the Mojo API) carried its own copy of these
+decisions; each is now the core's, so an adapter lays bytes out and computes nothing:
+
+  y's role (row 4)        `member_present_y_role`: a fit given y with MEMBER_CLASSES_GIVEN (capi
+                          MOJOLEARN_CLASSES_GIVEN) is routed by the fit method's schema inputs (labels encoded, targets
+                          cast, as given kept, codes-only refused in the old adapter's words); an integer target is cast
+                          by the core (core/member_host_door.mojo `member_host_cast` with `ints` for classes 0)
+  y's rank (row 7)        MEMBER_Y_MATRIX or-ed into y's dtype word: the caller's y is a MATRIX even of one column (the
+                          array's rank: layout). `member_present_take_y_matrix` strips it once per fit; the record keeps
+                          it (core/member_schema_state.mojo `y_matrix`)
+  labels out (rows 5-6)   `member_present_text_coded`: a class-coded output of a fit on TEXT labels is written as the
+                          labels themselves in a RESULT (core/member_result.mojo `member_result_text_labels` /
+                          `member_result_labels`); numeric labels are written in the fit's y dtype
+                          (`member_present_label_dtype`)
+  output form (row 7)     `member_present_rank`: rank and extents of a rows output from the schema's shape form
+                          (core/member_schema_types.mojo SCHEMA_SHAPE_FORM_*), the fit's y rank and X's steps;
+                          core/member_present_entry.mojo `member_present_output` answers the whole form
+  attribute form (8, 9)   `member_present_attribute`: [kind, rank, extents, dtype] of a fitted attribute: a scalar, an
+                          array, a bool array (U8), a list of texts, a list of arrays, an optional-int list (a sentinel
+                          attribute), Python's None, one state or a list of states
+  RESULT form (24, 25)    core/member_result.mojo `member_result_form` (the "@form" field) and
+                          `member_result_sparse_same` (a result with X's structure carries it)
+
+COST (CARE): every answer here is once per sizing call, once per fit or once per first attribute read (an adapter
+keeps the value until the next fit), exactly where each adapter made the same decision; nothing runs per row or per
+step. The y-matrix bit costs one AND per fit.
+"""
+from core.member_abi import (
+    MemberPlan, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_F32,
+    MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_CAN_CLASSIFIER, MEMBER_LABEL_TRANSFORMER,
+)
+from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import (
+    SchemaEstimator, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT,
+    SCHEMA_ATTR_NONE, SCHEMA_ATTR_STATE, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LABELS, SCHEMA_SHAPE_FORM_UNSET, SCHEMA_SHAPE_FORM_VECTOR,
+    SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y, SCHEMA_SHAPE_FORM_X3,
+)
+from core.member_schema_run import (
+    schema_attribute_read, schema_attribute_items, schema_attribute_rank, schema_attribute_shape,
+    schema_sentinel_count,
+)
+
+#: Or-ed into y's dtype word of a fit (and into the `y_dtype` of a sizing ask, core/member_present_entry.mojo): y is a
+#: MATRIX (rank 2) even with one column (capi MOJOLEARN_LAYOUT_Y_MATRIX; beside MOJOLEARN_LAYOUT_COLUMN_MAJOR 256,
+#: MOJOLEARN_ARRAY_INOUT 512 and MOJOLEARN_LAYOUT_SPARSE 1024). Taken off by `member_present_take_y_matrix` before
+#: anything reads the word.
+comptime MEMBER_Y_MATRIX = 2048
+
+#: `member_present_attribute`'s kind (capi MOJOLEARN_PRESENT_*): how the adapter hands the attribute to its language
+comptime PRESENT_ARRAY = 0       # rank 1 .. 3 array of `dtype` with the extents given (mojolearn_estimator_attribute)
+comptime PRESENT_SCALAR = 1      # one number of `dtype` (an int for I32 / I64, else a float)
+comptime PRESENT_TEXTS = 2       # a list of e0 texts (a TEXT attribute: split its NUL-ended values)
+comptime PRESENT_BOOL = 3        # U8 bytes as booleans, rank 0 (one bool), 1 or 2 with the extents given
+comptime PRESENT_LIST = 4        # a list of e0 arrays (mojolearn_estimator_attribute_item, each by its own form)
+comptime PRESENT_NONE = 5        # Python's None (no copy)
+comptime PRESENT_STATE = 6       # one new state (mojolearn_estimator_result)
+comptime PRESENT_STATES = 7      # a list of e0 new states (mojolearn_estimator_result)
+comptime PRESENT_OPTIONAL = 8    # a list of e0 integers, an item MOJOLEARN_DTYPE_NONE read as None (by item)
+
+#: capi MOJOLEARN_DTYPE_NONE: Python's None as an attribute value
+comptime _DTYPE_NONE = 14
+
+
+def member_present_take_y_matrix(mut y: MemberMatrix) -> Bool:
+    """Whether the caller's y is a matrix even of one column (MEMBER_Y_MATRIX in its dtype word), the bit taken off so
+    no later step reads it. One AND per fit."""
+    if (y.dtype & MEMBER_Y_MATRIX) == 0:
+        return False
+    y.dtype = y.dtype & ~MEMBER_Y_MATRIX
+    return True
+
+
+def _fit_method(e: SchemaEstimator, operation: Int, fit_output: Int) -> Int:
+    """The index of `e`'s fit method of `operation` (FIT with this fit_output, or PARTIAL_FIT), -1 none."""
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given y as held)
+        ref m = e.methods[i]
+        if m.op == operation and (operation == MEMBER_OP_PARTIAL_FIT or m.fit_output == fit_output):
+            return i
+    return -1
+
+
+def member_present_y_role(e: SchemaEstimator, named: Bool, operation: Int, fit_output: Int, y_raw: Bool,
+                          y_given: Bool, mut classes: Int) raises:
+    """THE ROLE OF A FIT'S y (NOT_IN_CORE row 4; was python_capi `_fit` 3242-3257 and `_target_in`, julia `_fit_y`,
+    go, rust, C++, R, MATLAB): `classes` MEMBER_CLASSES_GIVEN (the caller hands y as it holds it) becomes the word the
+    fit path reads, by the fit method's schema inputs in the old adapter's order: no y, or y as given (Harmony's
+    batch, `y_raw`): 0; a method of class codes that takes labels: MEMBER_CLASSES_LABELS (the core encodes them); a
+    method of class codes that takes no labels: refused in the old adapter's NotImplementedError words; any other: 0,
+    TARGETS (an integer y then cast by the core with the float ones: `member_host_cast` with `ints` for classes 0).
+    Any other `classes` is left as given (codes with their count, labels). Once per fit given y as held."""
+    if classes != MEMBER_CLASSES_GIVEN:
+        return
+    if not y_given or y_raw:
+        classes = 0
+        return
+    if not named:
+        raise Error("ValueError: mojolearn core: a y given as held (MOJOLEARN_CLASSES_GIVEN) is routed by the schema: "
+            + "make the state by name")
+    var m = _fit_method(e, operation, fit_output)
+    if m < 0:
+        raise Error("ValueError: mojolearn core: " + e.name + " has no fit method of operation " + String(operation))
+    var inputs = e.methods[m].inputs
+    if (inputs & SCHEMA_INPUT_Y_CODES) == 0:
+        classes = 0  # targets: cast by the core, an integer y included
+        return
+    if (inputs & SCHEMA_INPUT_Y_LABELS) == 0:
+        raise Error("NotImplementedError: " + e.name + "." + e.methods[m].name + " takes class codes, not labels, "
+            + "through the C library")
+    classes = MEMBER_CLASSES_LABELS
+
+
+def member_present_text_coded(record: MemberSchemaRecord, operation: Int, query: Int, role: Int) -> Bool:
+    """A class-coded output of a fit on TEXT labels: written as the labels themselves (a TEXT RESULT field), never as
+    class indices an adapter maps through classes_ (NOT_IN_CORE row 5). The method's role says class codes; or a
+    classifier's PREDICT; or a label transformer's inverse_transform. One length test for every other state."""
+    if len(record.labels) == 0 or not record.labels[0].is_text():
+        return False
+    if role == SCHEMA_ROLE_CLASS_CODES:
+        return True
+    if operation == MEMBER_OP_PREDICT and query < 0 and (record.mask & MEMBER_CAN_CLASSIFIER) != 0:
+        return True
+    return operation == MEMBER_OP_INVERSE_TRANSFORM and query < 0 and (record.mask & MEMBER_LABEL_TRANSFORMER) != 0
+
+
+def member_present_label_dtype(y_dtype: Int, fallback: Int) -> Int:
+    """The dtype a class-coded output of a fit on NUMERIC labels is written in: the fit's y dtype (float32, float64,
+    int32 or int64: the old adapters gave predict back in the dtype the fit's labels had), TEXT for TEXT labels, else
+    `fallback` (the member's answer). `y_dtype` the y dtype word of the fit (its dtype part)."""
+    var d = y_dtype & 255
+    if d == MEMBER_F32 or d == MEMBER_F64 or d == MEMBER_I32 or d == MEMBER_I64 or d == SCHEMA_DTYPE_TEXT:
+        return d
+    return fallback
+
+
+def member_present_rank(shape_form: Int, rows: Int, cols: Int, steps: Int, y_matrix: Bool) -> List[Int]:
+    """[rank, extent0, extent1, extent2] of a rows output of `rows` x `cols` (NOT_IN_CORE row 7; was python_capi
+    `_apply` 3441-3447 / `_fit` 3282, julia `_out_vector`, go `output`, every adapter): "[n]" a vector; "[n,t]" a
+    vector when one column and the fit's y was a vector, else a matrix; "[n,t,f]" of a rank-3 X (`steps` > 0, cols a
+    multiple of it) rank 3 (rows, steps, cols / steps); "[n,k]" a matrix; a table without the form: a matrix unless one
+    column. Pure layout rule, once per sizing call."""
+    if shape_form == SCHEMA_SHAPE_FORM_X3 and steps > 0 and cols % steps == 0:
+        var three: List[Int] = [3, rows, steps, cols // steps]
+        return three^
+    var vector = shape_form == SCHEMA_SHAPE_FORM_VECTOR or (shape_form == SCHEMA_SHAPE_FORM_BY_Y and cols == 1
+                                                            and not y_matrix) or (
+        shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 1)
+    if vector:
+        var one: List[Int] = [1, rows * cols, 0, 0]
+        return one^
+    var two: List[Int] = [2, rows, cols, 0]
+    return two^
+
+
+def _text_values(read_cols: Int, read_data: Int) -> Int:
+    """The number of NUL-ended values in `read_cols` bytes at `read_data`."""
+    var count = 0
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=read_data)
+    for b in range(read_cols):  # small-loop(the bytes of one text attribute, once per read)
+        if src[b] == 0:
+            count += 1
+    return count
+
+
+def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                             which: Int) raises -> List[Int]:
+    """THE PRESENTED FORM of fitted attribute `which` of `state` (NOT_IN_CORE rows 8 and 9; was python_capi
+    `_read_attribute` / `_read_one` / `_SentinelAttribute`, julia `_sentinel_attribute`, go, rust, C++, R, MATLAB,
+    mojo_api): [kind (PRESENT_*), rank, extent0, extent1, extent2, dtype]. The rules are the old adapter's: a list of
+    arrays by its item count; a TEXT attribute a list of its values; U8 bytes booleans (a matrix at rank 2, or rank
+    unknown and more than one row; one bool at rank 0 of one byte); an attribute whose rank the state decides by its
+    shape (mojolearn_estimator_attribute_shape's); rank 0 of one element a scalar; rank 2 (or unknown and not one
+    row) a matrix; else a vector. A sentinel attribute: empty is None, holding its sentinel an optional list. The
+    dtype is the read's own (classes_ of a fit on numeric labels: the labels' dtype, read so by the core). Once per
+    first read after a fit: one attribute read (an export), as the adapter's own read."""
+    if which < 0 or which >= len(e.attributes):
+        raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
+    ref a = e.attributes[which]
+    var answer: List[Int] = [PRESENT_ARRAY, 0, 0, 0, 0, a.dtype]
+    if a.source == SCHEMA_ATTR_NONE:
+        answer[0] = PRESENT_NONE
+        answer[5] = _DTYPE_NONE
+        return answer^
+    if a.source == SCHEMA_ATTR_STATE or a.source == SCHEMA_ATTR_LIST:
+        var items = schema_attribute_items(plan, record, state, e, which)
+        if a.source == SCHEMA_ATTR_STATE:
+            answer[0] = PRESENT_STATES if items >= 0 else PRESENT_STATE
+            answer[1] = 1 if items >= 0 else 0
+        else:
+            answer[0] = PRESENT_LIST
+            answer[1] = 1
+        answer[2] = items if items > 0 else 0
+        return answer^
+    var read = schema_attribute_read(plan, record, state, e, which)
+    if read.none:
+        answer[0] = PRESENT_NONE
+        answer[5] = _DTYPE_NONE
+        return answer^
+    if read.text:
+        answer[0] = PRESENT_TEXTS
+        answer[1] = 1
+        answer[2] = _text_values(read.cols, Int(read.owned.unsafe_ptr()))
+        answer[5] = SCHEMA_DTYPE_TEXT
+        _ = len(read.owned)  # read through its address above
+        return answer^
+    var n = read.rows * read.cols
+    answer[5] = read.dtype
+    if a.source == SCHEMA_ATTR_LABELS:
+        # classes_ of a fit on numeric labels in the dtype the fit's labels had (python_capi `_read_attribute`'s
+        # `want = labels`): the caller copies it with that dst_dtype and the core converts once
+        answer[5] = member_present_label_dtype(record.y_dtype, read.dtype)
+    if a.has_none_sentinel and schema_sentinel_count(read, a.none_sentinel) > 0:
+        answer[0] = PRESENT_OPTIONAL
+        answer[1] = 1
+        answer[2] = n
+        answer[5] = MEMBER_I64
+        return answer^
+    var rank = schema_attribute_rank(record, a)
+    var bools = read.dtype == MEMBER_U8
+    if bools:
+        answer[0] = PRESENT_BOOL
+        if rank == 0 and n == 1:
+            answer[1] = 0
+        elif rank == 2 or (rank < 0 and read.rows > 1):
+            answer[1] = 2
+            answer[2] = read.rows
+            answer[3] = read.cols
+        else:
+            answer[1] = 1
+            answer[2] = n
+        return answer^
+    if a.rank_at >= 0 or rank >= 3:
+        # the state's own rank and extents (GaussianMixture covariances_ by covariance_type; a rank-3 attribute)
+        var shape = schema_attribute_shape(plan, record, state, e, which)
+        if shape[0] == 0 and n == 1:
+            answer[0] = PRESENT_SCALAR
+            return answer^
+        answer[1] = shape[0]
+        if shape[0] == 0:
+            answer[1] = 1
+            answer[2] = n
+            return answer^
+        for k in range(shape[0]):  # small-loop(the extents: up to three)
+            answer[2 + k] = shape[1 + k]
+        return answer^
+    if rank == 0 and n == 1:
+        answer[0] = PRESENT_SCALAR
+        return answer^
+    if rank == 2 or (rank < 0 and read.rows != 1):
+        answer[1] = 2
+        answer[2] = read.rows
+        answer[3] = read.cols
+        return answer^
+    answer[1] = 1
+    answer[2] = n
+    return answer^

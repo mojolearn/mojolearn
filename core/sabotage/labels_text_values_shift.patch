@@ -1,0 +1,12 @@
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -656,7 +656,7 @@
+         var hi = min(lo + chunk, n)
+         for i in range(lo, hi):  # native output marshaling: this task's labels
+             var j = i % cols if per_column else 0
+-            var entry = bases[j] + _code_word(codes, wide, i)
++            var entry = bases[j] + _code_word(codes, wide, (i + 1) % n)  # SABOTAGE faults-labels-text-shift (lane core-labels-out, 2026-12-07): each row written with the NEXT row's label (TEXT labels of a predict / inverse_transform)
+             var m = size[entry]
+             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out_at + at),
+                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text_at + start[entry]),

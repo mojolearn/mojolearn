@@ -107,7 +107,9 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 (core/host_finite_scan.mojo), the casts and the output writes are split over the host's cores inside.
 """
 from core.member_abi import MEMBER_SEEDS_LENT
-from core.member_result import member_result_array
+from core.member_result import member_result_array, member_result_labels, member_result_text_labels
+from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
+from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME
 from core.result_store import ResultArray
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
@@ -1103,7 +1105,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_by_param = named >= 0 and e.y_by_param >= 0
     if not labels and not y_by_param and not record.y_raw:
         if (record.mask & MEMBER_Y_AS_GIVEN) == 0:
-            call.y = member_host_cast(call.y, False, y_held)
+            # lane core-labels-out (NOT_IN_CORE row 4): a y with classes 0 is TARGETS (class codes always come with
+            # their count), so an integer y is cast here once with the float ones; every adapter copied it to float64
+            # itself (python_capi `_target_in`). Codes with their count (classes > 0) pass as they are
+            call.y = member_host_cast(call.y, call.classes == 0, y_held)
         else:
             call.y = member_host_as_given(call.y, yg_held)
     # the kind-exact mask and the public class (the schema estimator a state was made from, spec C30, else the
@@ -1454,7 +1459,11 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         ref method = e.methods[i]
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
-        _result_exports(plan, call.state, method, result)
+        # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
+        if kept.labels_set:
+            _result_exports(plan, kept.labels, call.state, method, result)
+        else:
+            _result_exports(plan, record.labels, call.state, method, result)
         return
 
 
@@ -1876,7 +1885,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:
-        _result_exports(plan, call.state, e.methods[m], result)
+        _result_exports(plan, record.labels, call.state, e.methods[m], result)
 
 
 def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]):
@@ -1945,7 +1954,8 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
         _drop_absent(e.methods[m], result)
 
 
-def _result_exports(plan: MemberPlan, state: Int, method: SchemaMethod, mut result: List[ResultArray]) raises:
+def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, method: SchemaMethod,
+                    mut result: List[ResultArray]) raises:
     """A RESULT method's data-sized outputs (spec 2.6): each `out_blocks[k]` export block copied ONCE into a
     `ResultArray` named `out_names[k]` (core/member_result.mojo). An output the member has not for this state (it
     answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out; a rank -2 output's rank
@@ -1964,6 +1974,12 @@ def _result_exports(plan: MemberPlan, state: Int, method: SchemaMethod, mut resu
             continue  # lane nn3b W2 (lane wire-core2): an empty block of an absent_when_empty output is left out
         var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
         var rank = method.out_ranks[k] if k < len(method.out_ranks) else -1
+        if method.out_role(k) == SCHEMA_ROLE_CLASS_CODES and len(labels) > 0:
+            # lane core-labels-out (NOT_IN_CORE row 6): a class-coded field (MultiLabelBinarizer.inverse_transform's
+            # "labels") written as the fit's labels (TEXT values, or numbers in the labels' dtype), never as codes an
+            # adapter maps through classes_. One compare per field for every other RESULT
+            result.append(member_result_labels(member_result_array(name^, export.dst, rank), labels))
+            continue
         result.append(member_result_array(name^, export.dst, rank))
 
 
@@ -1991,7 +2007,11 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
             + " and query " + String(query))
     ref method = e.methods[m]
-    if method.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR and sparse_given(call.x):
+    if (method.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR or method.sparse_output == SCHEMA_SPARSE_OUTPUT_SAME) and (
+            sparse_given(call.x)):
+        # lane core-labels-out (NOT_IN_CORE row 25): a SAME output of a sparse X asked as a RESULT is the RESULT fields
+        # data / indices / indptr / shape / layout with X's own structure (core/member_result.mojo
+        # `member_result_sparse_same`, written by core/member_host_sparse.mojo's close), never a dense output sized here
         # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a sparse X's result of a new structure (HighlyVariableGenes.
         # transform) is the four RESULT fields the member appends, never a dense output sized here. One compare for
         # every other call of this path
@@ -2112,6 +2132,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     if dtype < 0:
         dtype = method.out_dtypes[0] if len(method.out_dtypes) > 0 and method.out_dtypes[0] >= 0 else (
             method.output_dtype if method.output_dtype >= 0 else MEMBER_F32)
+    # lane core-labels-out (NOT_IN_CORE row 5): a class-coded output of a fit on TEXT labels is kept as the LABELS (a
+    # TEXT field, below), never as class indices an adapter maps through classes_: the member writes int32 indices
+    # into `first`, written once as their texts. Two compares for every other call
+    var text_coded = member_present_text_coded(record, operation, query, method.role)
+    if text_coded:
+        dtype = MEMBER_I32
     var cols = ask.out_cols
     var first = List[UInt8](length=max(rows * cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
     call.dst = MemberMatrix(Int(first.unsafe_ptr()), rows, cols, dtype)
@@ -2128,7 +2154,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     member_host_call(plan, record, operation, call, keys, values, second, unused)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
     var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (1 if cols == 1 else 2)
-    if rank0 == 1 and cols == 1:
+    if text_coded:
+        kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols))
+        _ = len(first)  # read through its address above
+    elif rank0 == 1 and cols == 1:
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
         kept.append(ResultArray(name0^, dtype, 2, rows, cols, first^))
@@ -2448,12 +2477,15 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             member_labels_codes(record.labels[0], call.y, est, codes)
         else:
             var y = call.y
-            if (y.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)) != MEMBER_I32 or y.cols != 1:
+            var y_codes = y.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+            # lane core-labels-out (NOT_IN_CORE row 4): int64 codes are narrowed here once (python_capi `_score_y` copied
+            # them to int32 itself: EllipticEnvelope's +-1)
+            if (y_codes != MEMBER_I32 and y_codes != MEMBER_I64) or y.cols != 1:
                 raise Error("TypeError: mojolearn core: " + est + ".score takes y as int32 class codes (one column) "
                     + "or, for a fit on numeric labels, the labels")
             codes = List[Int32](unsafe_uninit_length=rows * per)
-            member_convert(y.data + y.offset * y.stride * 4, MEMBER_I32, y.stride, Int(codes.unsafe_ptr()), MEMBER_I32,
-                           rows * per, 1, False)
+            member_convert(y.data + y.offset * y.stride * member_dtype_bytes(y_codes), y_codes, y.stride,
+                           Int(codes.unsafe_ptr()), MEMBER_I32, rows * per, 1, False)
         var predicted = List[Int32](unsafe_uninit_length=rows * per)
         # n x T codes for a per-step classifier (lane mlpseq; the member's `_predict_options_body`), n x 1 otherwise
         predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, per, MEMBER_I32)
@@ -2506,7 +2538,9 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         # the composed R^2 reads float32 targets beside the float32 prediction (member_score_r2 below), so y is cast
         # for EVERY state here (lane AUDIT-W2-CORE: W2-CORE skipped the cast for a y-AS-GIVEN state, whose float64 y the
         # metric would then read as float32 words); the member never reads this y
-        call.y = member_host_cast(call.y, False, y_held)
+        # lane core-labels-out (NOT_IN_CORE row 4): a regressor's integer y is targets, cast here (`ints`), as every
+        # adapter copied it to float64 itself (python_capi `_score_y` -> `_target_in`)
+        call.y = member_host_cast(call.y, True, y_held)
         var targets = call.y.cols if call.y.cols > 0 else 1
         var y = call.y
         if y.stride != targets or y.offset != 0:

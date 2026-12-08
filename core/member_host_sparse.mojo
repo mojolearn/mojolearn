@@ -32,6 +32,7 @@ from core.member_abi import (
     MEMBER_OP_PARTIAL_FIT,
 )
 from core.member_families import MEMBER_FAMILY_XDECOMP
+from core.member_result import member_result_sparse_same  # lane core-labels-out (NOT_IN_CORE row 25)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_SPARSE_UNSET, SCHEMA_SPARSE_REFUSE, SCHEMA_SPARSE_KERNEL, SCHEMA_SPARSE_KERNEL_OR_DENSIFY,
@@ -72,8 +73,12 @@ struct MemberSparseHeld(Movable):
     var dst_buffer: List[Float32]
     var dst_view: MemberMatrix
     var est: String
+    # lane core-labels-out (NOT_IN_CORE row 25): a SAME output asked as a RESULT (no dst, the call's result list at
+    # this address): the member writes `dst_buffer`, the close appends data and X's structure as RESULT fields
+    var result_sink: Int
 
     def __init__(out self):
+        self.result_sink = 0
         self.form = SPARSE_HELD_NONE
         self.desc = SparseDesc()
         self.csr = SparseCsr32()
@@ -278,6 +283,15 @@ def member_host_sparse_dst_open(mut call: MemberCall, mut held: MemberSparseHeld
         if held.csr_result:
             _csr_result_check(call, held)
         return
+    if not call.dst.given() and call.result_sink != 0:
+        # lane core-labels-out (NOT_IN_CORE row 25): no dst and a result: the values into a held buffer (the admitted
+        # CSR's order), written by the close as RESULT fields with X's own structure, so no adapter reads X's indices
+        # or guesses its class. One compare for a call given a dst
+        held.result_sink = call.result_sink
+        held.dst_buffer = List[Float32](unsafe_uninit_length=max(held.desc.nnz, 1))  # the member writes nnz values
+        held.dst_view = MemberMatrix(Int(held.dst_buffer.unsafe_ptr()), 1, held.desc.nnz, MEMBER_F32)
+        call.dst = held.dst_view
+        return
     held.dst_address = call.dst.data if sparse_given(call.dst) else 0
     held.dst_view = sparse_same_open(held.desc, held.csr, held.dst_address, held.est, held.dst_buffer)
     call.dst = held.dst_view
@@ -287,6 +301,10 @@ def member_host_sparse_dst_close(held: MemberSparseHeld) raises:
     """After the member's call: a SAME output's values and structure into the caller's dst. Nothing for any other
     call (one Bool)."""
     if not held.same:
+        return
+    if held.result_sink != 0:
+        member_result_sparse_same(held.desc, held.csr, held.dst_view.data, held.result_sink)
+        _ = len(held.dst_buffer)  # read through the view above
         return
     sparse_same_close(held.desc, held.csr, held.dst_address, held.dst_view, held.est)
 

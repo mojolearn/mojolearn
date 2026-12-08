@@ -18,9 +18,204 @@ Cost: one copy of each array per call that returns a RESULT (one memcpy per row 
 call. Serial by nature (a handful of rows-copies per result).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberMatrix, MEMBER_HOME_HOST
+from core.member_abi import MemberMatrix, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.result_store import ResultArray
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
+from core.member_labels import MemberLabels, member_labels_text_values, member_labels_decode_rows
+from core.sparse_admit import SparseDesc, SparseCsr32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+
+# ---- lane core-labels-out (docs/plans/NOT_IN_CORE_2026-12-07.md rows 5, 6, 24, 25): what every adapter decided about
+# a RESULT, decided here once. Labels: a class-coded field is written as the fit's labels (numbers in the labels'
+# dtype, TEXT as NUL-ended values): `member_result_labels`, `member_result_text_labels`. Form: a RESULT attribute
+# says how it is presented (`member_result_form`: the "@form" / "@handles" / "@names" fields). Sparse: a result that
+# keeps X's structure always carries it (`member_result_sparse_same`).
+
+#: The dtype word of a state handle field (capi MOJOLEARN_DTYPE_ESTIMATOR 13).
+comptime _DTYPE_ESTIMATOR = 13
+
+#: "@form" of a RESULT attribute (mojolearn_estimator_result; `member_result_form`), the int64 word every adapter
+#: reads instead of guessing: VALUE one field named as the attribute (its value: best_score_); FIELDS a mapping of
+#: every field but the "@" ones (cv_results_, best_params_); STATE one new state (field "@handles" names its handle
+#: field, rank 0; absent handle: None); STATES a list of new states (rank 1); NAMED_STATES a mapping, the TEXT field
+#: "@names" names the keys, one per state (named_estimators_)
+comptime RESULT_FORM_VALUE = 0
+comptime RESULT_FORM_FIELDS = 1
+comptime RESULT_FORM_STATE = 2
+comptime RESULT_FORM_STATES = 3
+comptime RESULT_FORM_NAMED_STATES = 4
+
+
+def _text_field(var name: String, value: String) -> ResultArray:
+    """A TEXT field of one value (its UTF-8 bytes and a NUL)."""
+    var bytes = List[UInt8](capacity=value.byte_length() + 1)
+    var src = value.as_bytes()
+    for b in range(len(src)):  # small-loop(the bytes of one field name)
+        bytes.append(src[b])
+    bytes.append(UInt8(0))
+    return ResultArray(name^, SCHEMA_DTYPE_TEXT, 1, 1, 0, bytes^)
+
+
+def _int_field(var name: String, value: Int) -> ResultArray:
+    """An int64 field of rank 0."""
+    var bytes = List[UInt8](length=8, fill=UInt8(0))
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = Int64(value)
+    return ResultArray(name^, MEMBER_I64, 0, 1, 0, bytes^)
+
+
+def member_result_form(mut arrays: List[ResultArray], asked: String):
+    """THE FORM OF A RESULT ATTRIBUTE (NOT_IN_CORE row 24; was python_capi `_read_result` / `_read_state`, julia
+    `_state_attribute`, go `Estimators`, R, MATLAB `attribute_models`, each its own guess): appends "@form" (int64,
+    RESULT_FORM_*) and, for states, "@handles" (TEXT: the int64 field holding the handles: the attribute's own field,
+    else the ONE int64 / ESTIMATOR field beside "family") and "@names" (TEXT: the one TEXT field naming each state,
+    when there is exactly one and it has a name per state). The rule is the old adapter's, in its order. A field whose
+    name starts with "@" is the core's form word, never an attribute's field. Once per estimator_result: one pass over
+    the fields."""
+    var family = -1
+    var own = -1
+    var handle_count = 0
+    var one_handle = -1
+    for k in range(len(arrays)):  # small-loop(the RESULT's fields)
+        ref f = arrays[k]
+        if f.name == "family":
+            family = k
+        elif f.dtype == MEMBER_I64 or f.dtype == _DTYPE_ESTIMATOR:
+            handle_count += 1
+            one_handle = k
+            if f.name == asked:
+                own = k
+    var hkey = -1
+    if family >= 0:
+        hkey = own if own >= 0 else (one_handle if handle_count == 1 else -1)
+    if hkey < 0:
+        var form = RESULT_FORM_VALUE if (len(arrays) == 1 and arrays[0].name == asked) else RESULT_FORM_FIELDS
+        arrays.append(_int_field(String("@form"), form))
+        return
+    var names = -1
+    var text_count = 0
+    for k in range(len(arrays)):  # small-loop(the RESULT's fields)
+        if k != hkey and k != family and arrays[k].dtype == SCHEMA_DTYPE_TEXT:
+            text_count += 1
+            names = k
+    var hname = arrays[hkey].name.copy()
+    if text_count == 1 and arrays[names].count() == arrays[hkey].count():
+        var nname = arrays[names].name.copy()
+        arrays.append(_int_field(String("@form"), RESULT_FORM_NAMED_STATES))
+        arrays.append(_text_field(String("@handles"), hname))
+        arrays.append(_text_field(String("@names"), nname))
+        return
+    arrays.append(_int_field(String("@form"), RESULT_FORM_STATES if arrays[hkey].rank >= 1 else RESULT_FORM_STATE))
+    arrays.append(_text_field(String("@handles"), hname))
+
+
+def member_result_text_labels(var name: String, labels: List[MemberLabels], codes: Int, codes_dtype: Int, rows: Int,
+                              cols: Int) raises -> ResultArray:
+    """A class-coded output of a fit on TEXT labels as a TEXT field of the labels themselves (NOT_IN_CORE row 5: the
+    adapter mapped each class index through classes_): `rows` x `cols` codes at `codes`, row-major, written as rows *
+    cols NUL-ended values (core/member_labels.mojo `member_labels_text_values`, over the host's cores). Once per call."""
+    var bytes = member_labels_text_values(labels, codes, codes_dtype, rows, cols)
+    return ResultArray(name^, SCHEMA_DTYPE_TEXT, 1, rows * cols, 0, bytes^)
+
+
+def member_result_labels(var field: ResultArray, labels: List[MemberLabels]) raises -> ResultArray:
+    """A RESULT field of CLASS CODES (int32 / int64, an output whose role is class codes: MultiLabelBinarizer.
+    inverse_transform's "labels", NOT_IN_CORE row 6) written as the fit's labels: TEXT labels as a TEXT field of the
+    values; numeric labels in their own dtype (float64 / int64) with the field's shape. Any other field, or a fit
+    without labels, is returned as it is. Once per call."""
+    if len(labels) == 0 or (field.dtype != MEMBER_I32 and field.dtype != MEMBER_I64):
+        return field^
+    var n = field.count()
+    var codes = Int(field.data.unsafe_ptr())
+    if labels[0].is_text():
+        var text = member_result_text_labels(field.name.copy(), labels, codes, field.dtype, n, 1)
+        _ = len(field.data)  # read through `codes` above
+        return text^
+    var words = List[UInt8](unsafe_uninit_length=max(n, 1) * 8)  # every label word is written below
+    member_labels_decode_rows(labels[0], codes, Int(words.unsafe_ptr()), labels[0].dtype, n, 1, False, field.dtype)
+    _ = len(field.data)
+    var decoded = ResultArray(field.name.copy(), labels[0].dtype, field.rank, field.rows, field.cols, words^)
+    decoded.shape = field.shape.copy()
+    return decoded^
+
+
+def _widen_index(src: Int, src_dtype: Int, count: Int, shift: Int) -> List[UInt8]:
+    """`count` index words (int32 or int64) at `src` as int64 bytes counted from 0 (`shift` 1: the caller's were
+    one-based), split across the host's cores."""
+    var bytes = List[UInt8](unsafe_uninit_length=max(count, 0) * 8)  # every word is written below
+    if count <= 0:
+        return bytes^
+    var dst = Int(bytes.unsafe_ptr())
+    var wide = src_dtype == MEMBER_I64
+    var tasks = max(host_predict_task_count_work(count, count * 8), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _task(t: Int) {imm src, imm dst, imm wide, imm count, imm shift, imm chunk}:
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for i in range(t * chunk, min(count, t * chunk + chunk)):  # native output marshaling: this task's words
+            if wide:
+                out[i] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[i] - Int64(shift)
+            else:
+                out[i] = Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[i]) - Int64(shift)
+
+    if tasks <= 1:
+        _task(0)
+    else:
+        host_parallelize(_task, tasks)
+    _ = len(bytes)  # written through `dst` above
+    return bytes^
+
+
+def member_result_sparse_same(x: SparseDesc, held: SparseCsr32, values: Int, sink: Int) raises:
+    """A result with X's STRUCTURE kept in a RESULT (NOT_IN_CORE row 25; was python_capi `_sparse_call`, go
+    `sparseCall`, rust: an absent structure field read from X's own, the call's layout guessed from X's class): the
+    member's nnz float32 `values` (the admitted CSR's order) appended to the result list at `sink` as the fields
+    data (float32 [nnz], X's own entry order), indices (int64 [nnz]: X's minor indices, from 0), indptr (int64: X's
+    pointers, from 0; a COO's row indices), shape (int64 [2]) and layout (int64 rank 0: MOJOLEARN_SPARSE_CSR / _CSC /
+    _COO, X's own), so the adapter builds its language's sparse matrix from the RESULT alone. Once per such call: one
+    pass over the values and one over each index array, across the host's cores."""
+    if sink == 0:
+        raise Error("RuntimeError: mojolearn core: a sparse result has no result list (the caller passes a result)")
+    var nnz = x.nnz
+    var data = List[UInt8](unsafe_uninit_length=max(nnz, 0) * 4)  # every value is written below
+    if nnz > 0:
+        var dst = Int(data.unsafe_ptr())
+        if held.positions():
+            # a transposed CSC: entry k of the admitted CSR goes to X's position pos[k]
+            var pos = Int(held.pos.unsafe_ptr())
+            var tasks = max(host_predict_task_count_work(nnz, nnz * 8), 1)
+            var chunk = host_predict_chunk(nnz, tasks)
+
+            def _place(t: Int) {imm values, imm dst, imm pos, imm nnz, imm chunk}:
+                var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=values)
+                var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+                var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pos)
+                for k in range(t * chunk, min(nnz, t * chunk + chunk)):  # native output marshaling: this task's values
+                    out[Int(at[k])] = src[k]
+
+            if tasks <= 1:
+                _place(0)
+            else:
+                host_parallelize(_place, tasks)
+            _ = len(held.pos)  # read through `pos` above
+        else:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=values), count=nnz * 4)
+    var shape = List[UInt8](length=16, fill=UInt8(0))
+    var sp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(shape.unsafe_ptr()))
+    sp[0] = Int64(x.rows)
+    sp[1] = Int64(x.cols)
+    _ = len(shape)  # written through `sp` above
+    var shift = x.shift()
+    var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
+    result[].append(ResultArray(String("data"), MEMBER_F32, 1, nnz, 0, data^))
+    result[].append(ResultArray(String("indices"), MEMBER_I64, 1, nnz, 0,
+                                _widen_index(x.indices, x.index_dtype, nnz, shift)))
+    var pointers = x.pointer_count()
+    result[].append(ResultArray(String("indptr"), MEMBER_I64, 1, pointers, 0,
+                                _widen_index(x.pointers, x.pointer_dtype, pointers, shift)))
+    result[].append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, shape^))
+    result[].append(_int_field(String("layout"), x.layout))
 
 
 def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises -> ResultArray:

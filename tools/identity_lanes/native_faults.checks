@@ -991,3 +991,14 @@ checks/native_tests/admission_check.mojo	core/sabotage/core_admission_digest_pri
 # of a column-major X (both columns: host admission); a named R table in another column order. Caught by
 # test_names_reorder
 checks/native_tests/admission_check.mojo	core/sabotage/core_admission_names_reorder.patch
+# ---- core-labels-out (lane core-labels-out, 2026-12-07: the presented form decided in core, NOT_IN_CORE rows 4-9, 24, 25)
+# faults-labels-text-shift: core/member_labels.mojo:659 `member_labels_text_values` writes each row with the next row's
+# label (both columns: host RESULT build); names: every classifier's predict / fit_predict on TEXT labels through a
+# RESULT, a label transformer's inverse_transform, MultiLabelBinarizer.inverse_transform's labels. Caught by
+# core/tests/labels_out_suite.mojo _text_case and _field_case. C smoke: none yet (the WIRE lane's smoke part names it)
+core/tests/core_member_smoke.mojo	core/sabotage/labels_text_values_shift.patch
+# faults-result-sparse-same-order: core/member_result.mojo:194 `member_result_sparse_same` leaves a transposed CSC's
+# values in the admitted CSR order (both columns: host RESULT build); names: a SAME sparse output asked as a RESULT
+# (ClippedStandardScaler / HighlyVariableGenes.transform of a CSC X). Caught by labels_out_suite _sparse_case. C smoke:
+# none yet
+core/tests/core_member_smoke.mojo	core/sabotage/result_sparse_same_order.patch
