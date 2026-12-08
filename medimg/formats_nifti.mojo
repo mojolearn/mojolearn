@@ -178,9 +178,17 @@ struct NiftiFile(Movable):
         self.plane_inter = List[Float64]()
 
     def voxel_count(self) -> Int:
+        """The product of the dims, saturated at 2^50 (a header's dims multiply past Int64 otherwise: a wrapped count
+        would pass the caller's `offset + need > len(data)` check and the voxels be read past the file's bytes); a
+        negative dim (a corrupt header) gives the saturated count too, so the size check refuses it."""
         var n = 1
         for k in range(len(self.dims)):  # small-loop(the file's axes: at most 7)
-            n *= self.dims[k]
+            var d = self.dims[k]
+            if d == 0:
+                return 0
+            if d < 0 or n > (1 << 50) // d:
+                return 1 << 50
+            n *= d
         return n
 
 
@@ -331,7 +339,8 @@ def nifti_parse(path: String, var h: List[UInt8], pair: Bool, image_path: String
     var held = len(f.body) if f.pair else len(h)
     f.head = h^
     var need = f.voxel_count() * nii_type_bytes(f.datatype)
-    if f.offset + need > held:
+    # written so no sum can wrap: a NIfTI-2 vox_offset is a file's int64 (offset + need could pass 2^63)
+    if f.offset > held or need > held - f.offset:
         raise Error("EOFError: Expected " + String(need) + " bytes, got " + String(max(held - f.offset, 0))
             + " bytes from object")
     return f^
