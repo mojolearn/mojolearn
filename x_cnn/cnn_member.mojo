@@ -262,6 +262,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].curve = List[Float32]()
             slot[].losses = List[Float32]()
             slot[].scalars = List[Float64]()
+            slot[].shape_words = List[Int64]()
             store[].free.append(index)
         return address
     finally:
@@ -354,6 +355,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var layout = _layout(slot, k)
     slot[].classes = k
     slot[].arrays = List[List[Float32]]()
+    slot[].shape_words = List[Int64]()  # weight_shapes_ of this fit, made at its first read (`_export`)
     for i in range(len(layout.counts)):  # driver-loop: over the learned arrays (model structure)
         slot[].arrays.append(List[Float32](length=layout.counts[i], fill=0.0))
     var params = _array_addresses(slot)
@@ -519,15 +521,26 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block >= _BLOCK_SHAPES and block < _BLOCK_SHAPES + count:
         # lane wiring-rows (parity-main G17 W2): learned array i's shape, as origin/main's weights() shaped it
         # (bindings/xcnn_classifier_native_door.mojo:251 cnnclf_weights), from the model's own layout; once per read
+        # lane rt3 (smoke a81d6963ca base / digest: "CNNClassifier: two equal fits gave digests ..." with equal
+        # training digests): this read REPLACED `shape_words` with array i's shape, freeing the words the previous
+        # read's view pointed at; the digest holds the views of every weight_shapes_[i] read together
+        # (core/member_digest.mojo: "views of several exports are held together") and hashed freed words. Every
+        # array's shape is now made once per fit or import (at the first read; `_fit` / `_import` empty it), one
+        # list whose words never move, and each read is a view at array i's offset.
         var layout = _layout(slot, slot[].classes)
         var i = block - _BLOCK_SHAPES
-        slot[].shape_words = List[Int64]()
-        if i < len(layout.shapes):
-            for r in range(len(layout.shapes[i])):  # small-loop(one array's extents: at most four)
-                slot[].shape_words.append(Int64(layout.shapes[i][r]))
-        else:
-            slot[].shape_words.append(Int64(len(slot[].arrays[i])))
-        call[].dst = MemberMatrix(Int(slot[].shape_words.unsafe_ptr()), 1, len(slot[].shape_words), MEMBER_I64)
+        if len(slot[].shape_words) == 0:
+            for j in range(count):  # driver-loop: over the learned arrays (model structure), once per fit
+                if j < len(layout.shapes):
+                    for r in range(len(layout.shapes[j])):  # small-loop(one array's extents: at most four)
+                        slot[].shape_words.append(Int64(layout.shapes[j][r]))
+                else:
+                    slot[].shape_words.append(Int64(len(slot[].arrays[j])))
+        var at = 0
+        for j in range(i):  # small-loop(the arrays before i: at most 2 (blocks + 1))
+            at += len(layout.shapes[j]) if j < len(layout.shapes) else 1
+        var width = len(layout.shapes[i]) if i < len(layout.shapes) else 1
+        call[].dst = MemberMatrix(Int(slot[].shape_words.unsafe_ptr()) + 8 * at, 1, width, MEMBER_I64)
     elif block == _BLOCK_LOOP and len(slot[].loop) > 0:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
     elif block == _BLOCK_LOOP_MS and len(slot[].loop) > 0:
@@ -599,6 +612,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     slot[].classes = k
     slot[].scalars[0] = Float64(k)
     slot[].pools = layout.pools.copy()
+    slot[].shape_words = List[Int64]()  # weight_shapes_ of the imported state, made at its first read (`_export`)
     slot[].fitted = True
 
 
