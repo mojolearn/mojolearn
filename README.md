@@ -11,6 +11,9 @@ Mojolearn does this for over 100 machine-learning algorithms in over a dozen
 families, from decision trees to transformers, for training and for inference,
 on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
+One core library serves 433 estimators and 540 functions, with packages for
+Python, C, C++, R, Rust, Go, Julia, Mojo, MATLAB and GNU Octave.
+
 **The proof.** Two instances of a 162-million-parameter GPT-3 Small-shaped model
 were trained along different hardware routes across Apple, NVIDIA and AMD GPUs,
 including a segment trained jointly by an NVIDIA H100 and an AMD MI325X in
@@ -38,6 +41,28 @@ print(mojolearn.vendor(), model.digest_)
 
 Run it on a Mac, an NVIDIA machine and an AMD machine. The digest is the same on all three.
 
+The same model from R and from C++, through the same core library:
+
+```r
+library(mojolearn)
+m <- kmeans_fit(X, n_clusters = 2, random_state = 7)
+predict(m, X)
+fitted_digest(m)
+```
+
+```cpp
+mojolearn::KMeans::Params params;
+params.n_clusters = 2;
+params.random_state = 7;
+mojolearn::KMeans km(params);
+km.fit(mojolearn::MatrixView<const double>(X, rows, cols));
+std::cout << km.fitted_digest() << "\n";
+```
+
+The language packages are generated from the core library's description of itself, so a name has the same
+parameters, defaults and error messages in each
+([language packages](https://docs.mojolearn.org/user_guide/language_packages.html)).
+
 ## Check it yourself
 
 The wheel ships the results recorded on Apple, NVIDIA, AMD and the CPU, and a
@@ -50,7 +75,9 @@ python -m mojolearn verify --quick    # one representative lane per family, agai
 
 `python -m mojolearn verify --tamper-test` changes one input by one ULP and shows
 the verifier catch it. Every fitted model has a `digest_`: print it on two
-machines and compare. The full protocol, every profile and how to check the
+machines and compare. The verifier is part of the core library too, so every
+language package runs it (`verify_lanes`, `verify_model`, `verify_recipe`).
+The full protocol, every profile and how to check the
 claims from outside the project are in [docs/VERIFY.md](docs/VERIFY.md) and
 [docs/VERIFY_EXTERNALLY.md](docs/VERIFY_EXTERNALLY.md).
 
@@ -78,6 +105,14 @@ claims from outside the project are in [docs/VERIFY.md](docs/VERIFY.md) and
   ([numeric profiles](https://docs.mojolearn.org/user_guide/numeric_modes.html#numeric-profiles)).
 - **Every algorithm runs on the Mac's own GPU**, where other libraries do not run
   decision trees and classical machine learning.
+- **One library, nine languages.** C programs call the core library
+  directly; the C++, R, Rust, Go, Julia, Mojo, MATLAB / GNU Octave and
+  Python-over-C packages are generated from its own description of itself.
+  A model file saved in one language loads in another.
+- **Several GPUs, sparse data and medical images.** Fits and predictions can be
+  spread across the GPUs of one machine; sparse matrices (CSR, CSC, COO) go in
+  as they are; NIfTI, Analyze, MGH, PAR/REC and DICOM files are read and
+  written by the core.
 
 One Mojo codebase implements these algorithms across Metal, CUDA and HIP
 under a shared numerical contract. Mojo compiles code for different GPUs,
@@ -109,9 +144,10 @@ model bits, including reduction order, rounding and elementary functions,
 and leaves tiling, thread layout, memory placement and kernel scheduling
 free, so each backend can be tuned for its own hardware without changing a
 bit. The kernels are Mojolearn's own, written in Mojo, and replace vendor
-math routines wherever their results would depend on the backend. The Python
-package is the public API and the PyPI distribution; every numerical kernel
-runs in Mojo.
+math routines wherever their results would depend on the backend. Everything
+runs in one core library written in Mojo, behind a plain C interface
+(`capi/mojolearn_core.h`); each language package passes its arrays to that
+library and returns its results, and computes nothing itself.
 
 ## Numeric modes
 
@@ -183,6 +219,15 @@ The AMD wheel includes `gfx942` kernels for MI300X and MI325X. See [NVIDIA PTX](
 
 `mojolearn doctor` reports what the installed wheel supports on this machine.
 
+The other language packages load the core library of one device and mode:
+`libmojolearn_core` (the CPU, `identical`) or
+`libmojolearn_core_<target>_<identical|fast>` for a GPU (`metal`, `sm_80`,
+`sm_89`, `gfx942`). Each package's README in this repository ([C](capi/README.md),
+[C++](cpp/README.md), [R](r/README.md), [Rust](rust/README.md),
+[Go](go/mojolearn/README.md), [Julia](julia/Mojolearn.jl/README.md),
+[MATLAB and Octave](matlab/README.md), [Python over C](python_capi/README.md))
+says how to build and load it.
+
 ## Build your own model
 
 `mojolearn.Sequential` builds and trains a model layer by layer, and `mojolearn.ops.Session` gives you
@@ -190,7 +235,10 @@ the operations, losses, metrics and data steps themselves, with gradients, so yo
 algorithm on the GPU. What you build keeps the same bits on Apple M-series, NVIDIA and AMD GPUs and on
 Arm and x86-64 CPUs in `identical` mode. See
 [Compose your own models](https://docs.mojolearn.org/user_guide/custom_models.html) and the
-[autograd reference](https://docs.mojolearn.org/user_guide/autograd.html).
+[autograd reference](https://docs.mojolearn.org/user_guide/autograd.html). Sessions, programs, `Sequential`,
+the optimizers, schedules and blocks are part of the core library, so the same composition is available from
+every language package, and a recipe file describes a model and its data for any of them to fit and compare
+([compose models in any language](https://docs.mojolearn.org/user_guide/compose_any_language.html)).
 
 ## Algorithms
 
