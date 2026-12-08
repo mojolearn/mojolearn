@@ -17,7 +17,8 @@ open Lake DSL System
 
 package mojolearn where
   -- dlopen / dlsym (glibc before 2.34 keeps them in libdl; macOS accepts the flag)
-  moreLinkArgs := #["-ldl", "-lpthread"]
+  -- dlopen and threads are in the system library on macOS; Linux needs them named
+  moreLinkArgs := if System.Platform.isOSX then #[] else #["-ldl", "-lpthread"]
 
 /-- The one C file of the adapter, compiled against Lean's headers and the core's header (Lake 4.29: a custom target
 linked through `moreLinkObjs`; `extern_lib` is deprecated). Building it needs no core library: the core is opened with
