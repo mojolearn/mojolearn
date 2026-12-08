@@ -39,8 +39,8 @@ the member's: core/prep_member.mojo `_weights`). SERIAL BY NATURE apart from the
 """
 from core.admitted_refusals import admitted_finite_wording
 from core.admitted_rows_plan import admitted_rows_shape
-from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
+from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
 from core.member_families import MEMBER_FAMILY_SCALER, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT
 from core.prep_member import (
     PREP_KIND_ROBUST, PREP_KIND_MAXABS, PREP_KIND_NORMALIZER, PREP_KIND_KBINS, PREP_KIND_TARGET,
@@ -49,6 +49,7 @@ from core.prep_member import (
 from core.select_member import SELECT_KIND_KBEST
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 #: The scaler doors' words (one line each: the C smoke and the conformance tooling can read them).
 comptime PREP_ADMIT_SCALER_EMPTY_TEXT: StaticString = "Scaler requires a nonempty two-dimensional input"
@@ -114,6 +115,25 @@ def prep_host_admit_x(family: Int, kind: Int, operation: Int, x: MemberMatrix, y
             raise Error(admitted_finite_wording(est, "X"))
 
 
+def _scaler_target(rows: Int, y: MemberMatrix) raises:
+    """RobustScaler / MaxAbsScaler fit(X, y): the y scikit-learn ignores, checked as the old door checked it
+    (bindings/x_prep_native_inputs_door.mojo `_target` :227-271 and `_target_finite` :133-174, in its words, the class
+    name MaxAbsScaler for both, as the door wrote it): a float32 / float64 y holding NaN or infinity is refused (a
+    float16, integer or TEXT y is not scanned, as before), then a y whose length is not X's rows. y comes AS GIVEN
+    ("y:batch[n,c]?", any dtype; a strided one already made dense by the C boundary). Once per fit given y: one parallel
+    finite scan of its words (core/host_finite_scan.mojo), nothing for a fit without y."""
+    var code = y.dtype & 255
+    var count = y.rows * max(y.cols, 1)
+    if count > 0 and y.data != 0 and (code == MEMBER_F32 or code == MEMBER_F64):
+        var finite = (host_all_finite_f32(_F32P(unsafe_from_address=y.data), count) if code == MEMBER_F32
+                      else host_all_finite_f64(_F64P(unsafe_from_address=y.data), count))
+        if not finite:
+            raise Error("Input y contains NaN or infinity (MaxAbsScaler).")
+    if y.rows != rows:
+        raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
+            + String(y.rows) + "]")
+
+
 def prep_host_admit_data(family: Int, kind: Int, operation: Int, x: MemberMatrix, y: MemberMatrix, est: String,
                          fitted_covariates: Int = -1) raises:
     """THE DATA CHECKS a Prep / Select door makes after its parameter reads (the fit_xy stage) and before the member
@@ -124,6 +144,9 @@ def prep_host_admit_data(family: Int, kind: Int, operation: Int, x: MemberMatrix
             raise Error(String(PREP_ADMIT_SELECT_ROWS_TEXT))
         return
     if family != MEMBER_FAMILY_PREP:
+        return
+    if operation == MEMBER_OP_FIT and (kind == PREP_KIND_ROBUST or kind == PREP_KIND_MAXABS) and y.supplied():
+        _scaler_target(x.rows, y)
         return
     if kind == PREP_KIND_KBINS and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM):
         # parallel: the finite scan splits X's words over the host's cores (host_all_finite_f32)
