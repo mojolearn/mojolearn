@@ -67,7 +67,8 @@ def _dir(unit: Int) raises -> String:
     var base = String("/tmp")
     var pid = Int(external_call["getpid", c_int]())
     var path = base + "/mojolearn-batch-source-" + String(pid) + "-" + String(unit)
-    _ = external_call["mkdir", c_int](path.as_c_string_slice().unsafe_ptr(), c_int(448))
+    # mode as Int: std.os.mkdir's declaration (pointer, Int) -> Int32; one program, one declaration of a C symbol.
+    _ = external_call["mkdir", c_int](path.as_c_string_slice().unsafe_ptr(), Int(448))
     return path
 
 
@@ -255,7 +256,7 @@ def run_resume_unit[E: Exec & Movable & Deinitable, KIND: Int](root: String, var
     # THE SEAL (lane fable-finalize). A twin directory holds other step values under the same record lengths:
     # unsealed, the two fingerprints are equal (the defect: a position applied to other data); sealed, they differ.
     var twin = root + "-twin"
-    _ = external_call["mkdir", c_int](twin.as_c_string_slice().unsafe_ptr(), c_int(448))
+    _ = external_call["mkdir", c_int](twin.as_c_string_slice().unsafe_ptr(), Int(448))
     _write_shards(twin, 3)
     var plain = batch_source_open(_spec(root, 5))
     var plain_twin = batch_source_open(_spec(twin, 5))

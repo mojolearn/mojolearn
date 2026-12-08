@@ -12,9 +12,18 @@ It is a reader, not a type checker: a call's shape is its return type and, per a
 it (`Int32(fd)` is Int32; a bare name or literal is `?` and matches anything). A disagreement it reports is real or
 one bare argument away from real; agreement it reports is as good as the wrappers written at the call sites.
 
+What it missed once (lane native-fix, 2026-12-08). The native checks program_periodic_check and
+sequential_plan_check failed at lowering on `mkdir`: the checks declared it (pointer, c_int) -> c_int and the
+standard library's std.os.mkdir, reached from the same program, declares (pointer, Int) -> Int32. The reader skipped
+checks/ and tests/ by default (each native check is one program WITH the core it imports, so its calls belong in the
+comparison), `mkdir` was not in the standard library's table, and any call with `CompilationTarget.is_` on one of the
+five lines above it was left out even when the test did not choose that call. Now: checks/ and tests/ are read by
+default, `mkdir` is in the table, and a call is left out only when the block that holds it is the arm of a
+`comptime if` / `elif` / `else` whose header tests `CompilationTarget.is_`.
+
 Usage: python3 tools/ops/check_extern_signatures.py [--root DIR] [--all]
-  default: the Mojo files outside bindings/, checks/, tests/ and .pixi/ (the C library's side);
-  --all: every Mojo file. Exit 1 when a symbol disagrees.
+  default: the Mojo files outside bindings/, .pixi/, build/ and experiments/ (the C library's side and the native
+  checks and tests that compile with it); --all: every Mojo file. Exit 1 when a symbol disagrees.
 Parallel plan: one unit per file across the cores this process may use; seconds in all.
 """
 import argparse
@@ -31,8 +40,49 @@ WRAP = re.compile(r"^([A-Za-z_][\w.]*(?:\[[^\]]*\])?)\(")
 # each candidate shape (2026-12-08, Mojo of the pinned environment): symbol -> (return, argument wrappers).
 STD = {
     "lseek": ("Int64", ("Int64", "Int64", "Int64")),  # written (Int, Int64, Int) -> Int64
+    # std.os.mkdir: (pointer, Int) -> Int32, read from the lowering error of the native checks at de88929710
+    # (`pop.external_call ... func = "mkdir" : (!kgen.pointer<none>, !kgen.scalar<index>) -> !kgen.scalar<si32>`)
+    "mkdir": ("Int32", ("PTR", "Int64")),  # written (path pointer, Int(mode)) -> c_int
 }
-SKIP_TOPS = {"bindings", "checks", "tests", ".pixi", "build", "experiments", "node_modules", ".git"}
+SKIP_TOPS = {"bindings", ".pixi", "build", "experiments", "node_modules", ".git"}
+HEADER = re.compile(r"^\s*(?:comptime\s+)?(if|elif|else)\b")
+
+
+def _indent(line):
+    return len(line) - len(line.lstrip(" "))
+
+
+def chosen_by_target(lines, index):
+    """Whether the call on lines[index] sits directly in an arm of a `comptime if` / `elif` / `else` chain whose
+    header tests `CompilationTarget.is_` (one declaration per image: the other arm is another image's). Only the
+    block that holds the call counts, not a test that merely sits a few lines above it."""
+    own = _indent(lines[index])
+    j = index - 1
+    while j >= 0:  # small-loop(lines above the call, to its enclosing header)
+        text = lines[j]
+        if text.strip() and not text.lstrip().startswith("#") and _indent(text) < own:
+            break
+        j -= 1
+    if j < 0:
+        return False
+    header = HEADER.match(lines[j])
+    if not header:
+        return False
+    level = _indent(lines[j])
+    while j >= 0:  # small-loop(the headers of one if / elif / else chain, upward)
+        text = lines[j]
+        if text.strip() and not text.lstrip().startswith("#") and _indent(text) == level:
+            h = HEADER.match(text)
+            if not h:
+                return False
+            if "CompilationTarget.is_" in text:
+                return True
+            if h.group(1) == "if":
+                return False
+        elif text.strip() and not text.lstrip().startswith("#") and _indent(text) < level:
+            return False
+        j -= 1
+    return False
 
 
 def split_args(text, start):
@@ -78,12 +128,12 @@ def shapes_of(path):
         return found
     if "external_call[" not in text:
         return found
+    lines = text.split("\n")
     for m in CALL.finditer(text):
         line = text.count("\n", 0, m.start()) + 1
         # a call chosen by platform (`comptime if CompilationTarget.is_macos(): ... else: ...`) is one declaration
-        # per image: the lines just above say so, and the site is left out
-        before = text[max(0, m.start() - 400):m.start()].split("\n")[-5:]
-        if any("CompilationTarget.is_" in b for b in before):
+        # per image: left out only when the block holding it is an arm of that test (chosen_by_target)
+        if chosen_by_target(lines, line - 1):
             continue
         args = []
         for a in split_args(text, m.end()):
