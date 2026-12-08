@@ -26869,3 +26869,75 @@ x_prep/calib.mojo: CalibratedClassifierCV(GaussianNB) fold units, ops 142-156.
   the four files).
 - Records: `docs/apple-fast/EXPERIMENTS.md` row (audit-num). Bits: none (nothing ran it); N_OPS unchanged in every
   build (each build that had CALIB_FOLDS also has CAT_CLS2_PACK).
+
+## INLINE MARKERS OF THE DELETED OLD PYTHON VERIFY (lane verify-in-core, 2026-12-08)
+
+Andrew, 2026-12-08: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE". Lane
+verify-in-core deleted the old Python verify (bindings/mojolearn/_verify*.py, tools/identity_break.py,
+tools/identity_lanes/*.py and the tools that only served them); every file is recoverable at `838ad63a2e`. The inline
+TOMBSTONE markers those files carried are kept here VERBATIM (path:line at 838ad63a2e, then the marker), so the
+permanent record keeps every one; the two test files whose markers the fence names
+(bindings/mojolearn/tests/test_byte_lm_host_native_provider.py, test_host_iforest_native.py) stay in the tree.
+
+```
+bindings/mojolearn/_verify_all.py:4263:    # TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by a417309926; code recoverable at a417309926^.
+bindings/mojolearn/_verify_all.py:4264:    # Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+bindings/mojolearn/_verify_api_neural.py:295:            # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
+bindings/mojolearn/_verify_api_neural.py:296:            # Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
+bindings/mojolearn/_verify_api_neural.py:304:            # TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (leftover: the install/export/release_owned_weights probe) deleted 2026-11-25 by lane/owned-weights-deletion; code recoverable at 097a876282.
+bindings/mojolearn/_verify_api_training.py:37:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+bindings/mojolearn/_verify_api_training.py:38:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+bindings/mojolearn/_verify_api_training.py:42:# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+bindings/mojolearn/_verify_api_training.py:43:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+bindings/mojolearn/_verify_reference.py:691:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+bindings/mojolearn/_verify_reference.py:692:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/algos_lane_check.py:99:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by a417309926; code recoverable at a417309926^.
+tools/algos_lane_check.py:100:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_admission_guard.py:168:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_admission_guard.py:169:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:2110:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:2111:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:4810:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_break.py:4811:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/identity_break.py:5224:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_break.py:5225:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/identity_break.py:10796:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10797:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10826:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10827:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10845:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10846:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10878:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10879:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10888:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10889:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10900:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10901:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10932:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10933:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:10972:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:10973:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_break.py:11315:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/identity_break.py:11316:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/identity_lanes/coverage.py:719:# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+tools/identity_lanes/coverage.py:720:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+tools/identity_lanes/coverage.py:782:# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+tools/identity_lanes/coverage.py:783:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+tools/identity_lanes/coverage.py:1421:# TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
+tools/identity_lanes/coverage.py:1422:# Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
+tools/identity_lanes/coverage.py:1492:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_lanes/coverage.py:1493:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/identity_lanes/nn_endpoints.py:154:# TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (leftover: lane nn-ep-mamba3-owned, the install/export/release_owned_weights round trip; the Mamba-3 forward it hashed is nn-ep-mamba-blocks) deleted 2026-11-25 by lane/owned-weights-deletion; code recoverable at 097a876282.
+tools/identity_lanes/nn_endpoints.py:557:# TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+tools/identity_lanes/nn_endpoints.py:558:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+tools/identity_lanes/nn_training.py:220:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_lanes/nn_training.py:221:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/identity_lanes/parallel_single.py:907:# TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
+tools/identity_lanes/parallel_single.py:908:# Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
+tools/lane_accounting.py:167:# TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/lane_accounting.py:168:# Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/lane_applicability.py:1108:    # TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/lane_applicability.py:1109:    # Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+tools/lane_applicability.py:1267:    # TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by 868702642c; code recoverable at 868702642c^.
+tools/lane_applicability.py:1268:    # Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
+```
