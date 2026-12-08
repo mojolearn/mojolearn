@@ -138,9 +138,9 @@ from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
 from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
 from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
+from arima.impl.timeSeries.jones_body import jones_transform_body, test_invparams
 from checks.numerics import (
     ftz,
-    identical_exp,
     identical_log,
     identical_mul_add,
     identical_sqrt,
@@ -169,10 +169,6 @@ comptime ARIMA_ORACLE_EXOG_SABOTAGE = (
 #: arm's doubled step.
 comptime AH_FIT_H = Float32(0.0009765625)
 comptime AH_FIT_H_SABOTAGE = Float32(0.001953125)
-
-#: `jones_transform.mojo:91-93`.
-comptime AH_JONES_MAX = 8
-comptime AH_JONES_CLAMP = Float32(0.9999)
 
 #: `MIN_SIGMA2` (`arima_helpers.mojo:45`).
 comptime AH_MIN_SIGMA2 = Float32(1e-6)
@@ -544,75 +540,23 @@ def _refuse_non_finite(y: List[Float32], n: Int, name: String) raises:
 # ===========================================================================
 
 
-@always_inline
-def _tanh_half(x: Float32) -> Float32:
-    """`tanh_half`'s IDENTICAL arm (`jones_transform.mojo:97-109`,
-    DEVIATION 675). The host binding builds IDENTICAL only."""
-    if x > Float32(80.0):
-        return Float32(1.0)
-    if x < Float32(-80.0):
-        return Float32(-1.0)
-    var e = ftz(identical_exp(x))
-    var num = ftz(e - Float32(1.0))
-    var den = ftz(e + Float32(1.0))
-    return ftz(num / den)
-
-
-@always_inline
-def _two_atanh(v: Float32) -> Float32:
-    """`two_atanh`'s IDENTICAL arm (`jones_transform.mojo:113-120`)."""
-    var num = ftz(Float32(1.0) + v)
-    var den = ftz(Float32(1.0) - v)
-    return ftz(identical_log(ftz(num / den)))
+# `_tanh_half` and `_two_atanh` (this file's restatements of the device helpers' IDENTICAL arms) are removed (lane
+# design-choices, decision 4): `_jones_transform` runs the device body of arima/impl/timeSeries/jones_body.mojo.
 
 
 def _jones_transform(
     params: List[Float32], batch_size: Int, parameter: Int, is_ar: Bool, is_inv: Bool
 ) -> List[Float32]:
-    """`jones_transform_kernel` (`jones_transform.mojo:129-183`) with `clamp`
-    on, per series. The recursion's inner line is `sign * (a * x)`: `a * x`
-    rounds on its own and only the outer product fuses into the add (TWO
-    roundings, the 2026-08-23 correction)."""
+    """`jones_transform_kernel` (`jones_transform.mojo`) with `clamp` on, per
+    series: the kernel's own body (arima/impl/timeSeries/jones_body.mojo
+    `jones_transform_body`; lane design-choices, decision 4: this file
+    restated it line by line until then)."""
     var out = _zeros(max(1, parameter * batch_size))
-    for model in range(batch_size):
-        var tmp = Array[Float32, AH_JONES_MAX](fill=Float32(0.0))
-        var mine = Array[Float32, AH_JONES_MAX](fill=Float32(0.0))
-        for i in range(parameter):
-            var v = ftz(params[model * parameter + i])
-            tmp[i] = v
-            mine[i] = v
-        if is_inv:
-            var sign = Float32(1.0) if is_ar else Float32(-1.0)
-            var j = parameter - 1
-            while j > 0:
-                var a = mine[j]
-                var den = ftz(identical_mul_add(-a, a, Float32(1.0)))
-                for k in range(j):
-                    var prod = ftz(a * mine[j - k - 1])
-                    var num = ftz(identical_mul_add(sign, prod, mine[k]))
-                    tmp[k] = ftz(num / den)
-                for it in range(j):
-                    mine[it] = tmp[it]
-                j -= 1
-            for i in range(parameter):
-                mine[i] = _two_atanh(mine[i])
-        else:
-            for i in range(parameter):
-                tmp[i] = _tanh_half(tmp[i])
-                mine[i] = tmp[i]
-            var sign = Float32(-1.0) if is_ar else Float32(1.0)
-            for j in range(1, parameter):
-                var a = mine[j]
-                for k in range(j):
-                    var prod = ftz(a * mine[j - k - 1])
-                    tmp[k] = ftz(identical_mul_add(sign, prod, tmp[k]))
-                for it in range(j):
-                    mine[it] = tmp[it]
-            for i in range(parameter):
-                # `jones_clamp` (`:124-126`), value-first.
-                mine[i] = max(min(mine[i], AH_JONES_CLAMP), -AH_JONES_CLAMP)
-        for i in range(parameter):
-            out[model * parameter + i] = mine[i]
+    var src = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(params.unsafe_ptr()))
+    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(out.unsafe_ptr()))
+    for model in range(batch_size):  # driver-loop: over the series (the host column's one-thread-per-series walk)
+        jones_transform_body(model, dst, src, parameter, is_ar, is_inv, True)
+    _ = len(params)
     return out^
 
 
@@ -1622,33 +1566,10 @@ def _qr_solve(mut a: List[Float32], m: Int, n: Int, mut b: List[Float32]) -> Int
 
 
 def _test_invparams(params: List[Float32], base: Int, pq: Int, is_ar: Bool) -> Bool:
-    """`test_invparams` (`estimate_x0.mojo:171-206`): the inverse recursion
-    stopped before atanh, with `coef * a * x` as `(coef*a) * x`, ONE
-    rounding, then strictly inside (-1, 1)."""
-    var new_params = Array[Float32, AH_JONES_MAX](fill=Float32(0.0))
-    var tmp = Array[Float32, AH_JONES_MAX](fill=Float32(0.0))
-    for i in range(pq):
-        var v = ftz(params[base + i])
-        tmp[i] = v
-        new_params[i] = v
-    var j = pq - 1
-    while j > 0:
-        var a = new_params[j]
-        var coef_a = a if is_ar else ftz(-a)
-        var den = ftz(identical_mul_add(-a, a, Float32(1.0)))
-        for k in range(j):
-            var num = ftz(
-                identical_mul_add(coef_a, new_params[j - k - 1], new_params[k])
-            )
-            tmp[k] = ftz(num / den)
-        for it in range(j):
-            new_params[it] = tmp[it]
-        j -= 1
-    var result = True
-    for i in range(pq):
-        var v = new_params[i]
-        result = result and not (v <= Float32(-1.0) or v >= Float32(1.0))
-    return result
+    """`test_invparams` of the device column: its one body (arima/impl/timeSeries/jones_body.mojo; lane
+    design-choices, decision 4: restated here until then)."""
+    return test_invparams(MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(params.unsafe_ptr())), base,
+                          pq, is_ar)
 
 
 def _ls_refusal_fill(

@@ -86,7 +86,7 @@ from arima.impl.linalg.batched.least_squares import (
     LS_MAX_COLS,
     householder_qr_solve,
 )
-from arima.impl.timeSeries.jones_transform import JONES_MAX_PARAMS
+from arima.impl.timeSeries.jones_body import JONES_MAX_PARAMS, test_invparams
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams, validate_order
 from arima.impl.fast_arma_ls import FLS_MAX_COLS, FLS_TPB, fast_arma_ls_kernel
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
@@ -185,43 +185,8 @@ def ls_off(kind: Int, n_obs_d: Int, p: Int, q: Int, s: Int, k: Int) -> Int:
 # ---------------------------------------------------------------------------
 
 
-@always_inline
-def test_invparams(
-    params: MutPointer[Float32, MutAnyOrigin], base: Int, pq: Int, is_ar: Bool
-) -> Bool:
-    """`test_invparams<isAr>(params, pq)` (`:634-657`): run the inverse
-    recursion and STOP BEFORE the atanh step, then ask whether every value
-    is strictly inside `(-1, 1)`.
-
-    READ THE BANNER BEFORE TOUCHING THE INNER LINE. `coef * a * x` is
-    `(coef*a) * x`, `coef` is an exact +-1, the surviving product feeds the
-    add: ONE rounding. This is NOT `invtransform`'s `sign * (a * x)`."""
-    var new_params = Array[Float32, JONES_MAX_PARAMS](fill=Float32(0.0))
-    var tmp = Array[Float32, JONES_MAX_PARAMS](fill=Float32(0.0))
-    for i in range(pq):  # small-loop(pq: AR or MA order, at most JONES_MAX_PARAMS = 8): per-thread device helper inside a kernel
-        var v = ftz(params.unsafe_load(base + i))
-        tmp[i] = v
-        new_params[i] = v
-    var j = pq - 1
-    while j > 0:
-        var a = new_params[j]
-        # `coef * a`: coef is a constexpr +-1, so this is exact and it is
-        # the operand of the multiply that fuses into the add.
-        var coef_a = a if is_ar else ftz(-a)
-        var den = ftz(identical_mul_add(-a, a, Float32(1.0)))
-        for k in range(j):  # small-loop(j: recursion step below pq <= 8): per-thread device helper inside a kernel
-            var num = ftz(
-                identical_mul_add(coef_a, new_params[j - k - 1], new_params[k])
-            )
-            tmp[k] = ftz(num / den)
-        for it in range(j):  # small-loop(j: recursion step below pq <= 8): per-thread device helper inside a kernel
-            new_params[it] = tmp[it]
-        j -= 1
-    var result = True
-    for i in range(pq):  # small-loop(pq: AR or MA order, at most JONES_MAX_PARAMS = 8): per-thread device helper inside a kernel
-        var v = new_params[i]
-        result = result and not (v <= Float32(-1.0) or v >= Float32(1.0))
-    return result
+# `test_invparams` lives in arima/impl/timeSeries/jones_body.mojo (lane design-choices, decision 4): one body for this
+# file's kernels and the host column (arima/host/arima_oracle.mojo restated it until then); imported above.
 
 
 # ---------------------------------------------------------------------------
