@@ -59,6 +59,11 @@ comptime SCHEMA_VALUE_BYTES = 15
 #: `exact`) given with C MOJOLEARN_VALUE_BOOLS (128): its 0 / 1 elements are a BOOLEAN array's (NumPy '|b1', a list of
 #: bools), which a reader that tells a mask from indices reads (TotalCountNormalizer's columns); 0 for every other value
 comptime SCHEMA_INTEGERS_BOOLS = 1
+#: lane leftovers-b (wiring-rows item 10): the `integer` word of an ARRAY value the C library converted to float64
+#: from a described float32 / float16 array (capi `_strided_value`): the source's element type, which a refusal that
+#: names the caller's dtype reads (TotalCountNormalizer's columns: NumPy's '<f4' / '<f2', origin/main's words)
+comptime SCHEMA_ARRAY_FROM_F32 = 2
+comptime SCHEMA_ARRAY_FROM_F16 = 3
 #: The handle words of an ESTIMATOR_LIST entry that is no estimator (scikit-learn's 'drop' / 'passthrough').
 comptime SCHEMA_HANDLE_DROP = -1
 comptime SCHEMA_HANDLE_PASSTHROUGH = -2
@@ -1482,6 +1487,11 @@ struct SchemaAttribute(Copyable, Movable):
     # lane wiring-core (no adapter shifts an index): the read holds 0-based positions; the C library adds the state's
     # index base (MemberStateEntry.index_base) where it writes the caller's dst
     var positions: Bool
+    # lane leftovers-b (parity-main G07 W2, moved from the Python adapter's `_SpellingOf` into the core): a text-codes
+    # attribute that answers the named parameter AS GIVEN when the two are one word up to case (RadiusNeighbors*
+    # effective_metric_ 'L2' for metric='L2', origin/main bindings/radius_estimators_door.mojo `_effective_metric`);
+    # "" none. GEN: "spelling_of"
+    var spelling_of: String
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1522,6 +1532,7 @@ struct SchemaAttribute(Copyable, Movable):
         self.when2_in = List[Int]()
         self.shape_block = -1
         self.positions = False
+        self.spelling_of = String("")
 
 
 #: SchemaAttribute.present_bits (lane parity-wiring; tools/ops/gen_member_schema.py ATTRIBUTE_KEYS of the same names)

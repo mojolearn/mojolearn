@@ -2367,6 +2367,10 @@ def _pack_value(named, key, x, vtype, reading=None):
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
     if reading == "tensor" and isinstance(x, (list, tuple)):
         return _pack_tensors(named, key, x)
+    if reading == "json_text" and isinstance(x, _Estimator) and callable(getattr(x, "to_dict", None)):
+        # lane leftovers-b (parity-main G03 W8): a state whose class answers its document as a dict (models.HFConfig)
+        # goes as that dict, the core's own answer (models.plan_for(HFConfig), as origin/main's config.py took)
+        x = x.to_dict()
     if reading in ("json_text", "tree") and isinstance(x, (dict, list, tuple)):
         # ABI 14 (core-params row 11): a structured value the core reads as JSON text goes as ONE TREE value; the core
         # writes the JSON (a path-like value of a param that takes a dict OR a file is its path, below)
@@ -2800,6 +2804,22 @@ def _class_for(name):
     return cls
 
 
+def _as_class(value, name):
+    """Lane leftovers-b (parity-main G03 W8, the manifest's "python_class"): a function's JSON answer (a dict) as the
+    named estimator class, made by name from the fields that are its parameters (`_PARAMS`); a nested dict / list
+    goes as its JSON text, the form those parameters take (models.plan_for answers a ModelPlan, as origin/main's
+    config.py did). Layout only: the core computed every field."""
+    cls = _CLASSES.get(name)
+    if cls is None or not isinstance(value, dict):
+        return value
+    kwargs = {}
+    for k in cls._PARAMS:
+        if k in value:
+            v = value[k]
+            kwargs[k] = _json.dumps(v) if isinstance(v, (dict, list)) else v
+    return cls(**kwargs)
+
+
 def _note_nested(nested, values):
     """{state handle: the Python estimator} of the estimators these values pass (one, a list, (name, estimator)
     pairs), so a parameter the core answers as a handle reads back as the object the caller gave. Layout only."""
@@ -3029,14 +3049,27 @@ def _scalar_dict(result):
             for k, v in items}
 
 
-def _shaped(result, values, shape):
+def _shaped(result, values, shape, xshape=None, key=None):
     """The `values` field reshaped by the `shape` field's extents (numpy's draw shape); an empty shape is the Python
-    scalar (RandomStream.random() with size None). Layout only."""
+    scalar (RandomStream.random() with size None). Layout only. Lane leftovers-b (parity-main G15 W4): `xshape`, the
+    caller's X shape when the adapter laid X out as rows (x_lead_rows), is the answer's shape; `key`, output names
+    whose one-element fields make Python's key dict, answers the (y, key) pair (Generator.dropout, origin/main
+    `_dropout_new_key`: ints stay ints, floats floats)."""
     v, s = _field(result, values), _field(result, shape)
     dims = tuple(int(e) for e in (s.tolist() if hasattr(s, "tolist") else s))
     if not dims:
-        return v.reshape(-1)[0].item() if hasattr(v, "reshape") else v[0]
-    return v.reshape(dims) if hasattr(v, "reshape") else v
+        y = v.reshape(-1)[0].item() if hasattr(v, "reshape") else v[0]
+    else:
+        y = v.reshape(dims) if hasattr(v, "reshape") else v
+    if xshape is not None:
+        y = _in_shape(y, xshape)
+    if not key:
+        return y
+    answer = {}
+    for k in key:
+        f = _field(result, k)
+        answer[k] = f.reshape(-1)[0].item() if hasattr(f, "reshape") else f
+    return y, answer
 
 
 def _rank3(rows, middle):
@@ -3170,24 +3203,8 @@ def _split_cols(rows, parts):
     return out
 
 
-class _SpellingOf:
-    """Lane wiring-core (parity-main G07 W2, the manifest's "spelling_of"): a text attribute the core answers in its
-    folded spelling (effective_metric_ 'l2') read as the named parameter AS GIVEN ('L2') when the two are the same
-    word; any other answer (a substitution: 'manhattan') as read. A comparison, nothing computed."""
-
-    def __init__(self, inner, param):
-        self.inner = inner
-        self.param = param
-        self.__doc__ = getattr(inner, "__doc__", None)
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        value = self.inner.__get__(obj, cls)
-        given = obj.get_params(deep=False).get(self.param) if hasattr(obj, "get_params") else None
-        if isinstance(given, str) and isinstance(value, str) and given.lower() == value.lower():
-            return given
-        return value
+# (Deleted, lane leftovers-b: `_SpellingOf`, the "spelling_of" attribute wrapper; the core answers the parameter as
+# given: core/member_schema_run.mojo `_given_spelling`, every language alike.)
 
 
 def _contain_more(value, container, item_types, item_keys, keys):

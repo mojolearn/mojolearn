@@ -30,7 +30,7 @@ Serial by nature: one small value read in order.
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
-    SCHEMA_INTEGERS_BOOLS,
+    SCHEMA_INTEGERS_BOOLS, SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16,
 )
 from core.member_schema_text import (
     schema_word_put, schema_hook_refuse, schema_parse_float, schema_characters, schema_float_repr, schema_repr_text,
@@ -430,8 +430,15 @@ def rowtotal_columns_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     var mask = value.integer == Int64(SCHEMA_INTEGERS_BOOLS)
     var ints = len(value.exact) == count and (count > 0 or mask)
     if not ints:
+        # (lane leftovers-b: a described float32 / float16 array names its own dtype, as NumPy's typestr did on
+        # origin/main; a list of floats or a float64 array is '<f8')
+        var typestr = String("<f8")
+        if value.integer == Int64(SCHEMA_ARRAY_FROM_F32):
+            typestr = String("<f4")
+        elif value.integer == Int64(SCHEMA_ARRAY_FROM_F16):
+            typestr = String("<f2")
         _ = schema_hook_refuse(validate, "TypeError: columns must be a boolean mask or integer column indices, got "
-                               + "dtype <f8")
+                               + "dtype " + typestr)
         return
     schema_word_put(words, p.index, _COLUMNS_MASK if mask else Float64(count))
     while len(words) < e.words:  # small-loop(the head words before the tail, once)

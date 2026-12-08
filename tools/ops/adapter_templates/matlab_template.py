@@ -505,8 +505,12 @@ def matlab_constants(constants, taken):
 def value_type(p):
     """The value type the gateway reads a parameter by: the manifest's, and (lane wiring-rows, plan "bools_mask":
     TotalCountNormalizer's columns) "integers" for a param that tells a mask from indices, so the gateway sends a
-    logical array as INTEGERS | MOJOLEARN_VALUE_BOOLS and whole numbers as INTEGERS (mojolearn_mex.c `ml_value`)."""
-    return p["value"] + ("|integers" if p.get("bools_mask") else "")
+    logical array as INTEGERS | MOJOLEARN_VALUE_BOOLS and whole numbers as INTEGERS (mojolearn_mex.c `ml_value`).
+    Lane leftovers-b (Andrew, 2026-12-08: MATLAB counts from 1 like Julia and R): "|positions" on a parameter the
+    manifest marks positions, so the gateway sends its value as given with MOJOLEARN_VALUE_BASE1 and the core takes 1
+    off once (mojolearn_mex.c `ml_value_of`); the adapter shifts nothing."""
+    return (p["value"] + ("|integers" if p.get("bools_mask") else "")
+            + ("|positions" if p.get("positions") or p.get("position") else ""))
 
 
 def param_doc(devices, modes, p):
@@ -1300,11 +1304,16 @@ def function_conformance_m(function_conformance, words, functions):
             body.append("k.values = %s;" % pairs_m(values))
             body.append("k.arrays = %s;" % pairs_m(arrays))
             body.append("k.expect = {};")
+            # lane leftovers-b (Andrew, 2026-12-08: MATLAB is 1-based like Julia and R): an output the manifest marks
+            # positions is expected 1-based (Model.m sends "__index_base__" 1; the core adds it)
+            positions = set(f.get("position_outputs") or [])
             for x in c.get("expect") or []:
                 shape = x.get("shape")
                 body.append("k.expect{end + 1} = struct('name', %s, 'values', %s, 'tolerance', %s, 'has_text', %s, "
                             "'text', %s, 'dtype', %s, 'shape', %s);" % (
-                                m_str(x.get("name", "")), m_doubles(x.get("values") or [], exact=True),
+                                m_str(x.get("name", "")),
+                                m_doubles(plan.expected_values(x.get("values") or [], x.get("name", ""), positions, 1),
+                                          exact=True),
                                 _exact_double(_as_float(x.get("tolerance", 0))),
                                 "true" if x.get("text") is not None else "false",
                                 m_str(x.get("text") if isinstance(x.get("text"), str) else ""),

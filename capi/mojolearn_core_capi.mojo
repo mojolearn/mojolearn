@@ -175,7 +175,7 @@ from capi.capi_abi import (
 # outputs, the fit's keyword arrays
 from core.member_schema_types import (
     SchemaMethod, SchemaArray, SCHEMA_VALUE_BYTES, SCHEMA_OUT_STATE, SCHEMA_HOLDS_SELF, SCHEMA_ARRAY_INOUT,
-    SCHEMA_ARRAY_SPARSE_BIT,
+    SCHEMA_ARRAY_SPARSE_BIT, SCHEMA_VALUE_FLOAT,
 )
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
@@ -185,6 +185,7 @@ from capi.capi_error import capi_error_set, capi_error_get
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_FOLD_PAIRS, CAPI_VALUE_BASE1
 from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 W-G06-1)
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
+from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
@@ -193,7 +194,7 @@ from core.admission_array import (
     admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN, ADMIT_ACCEPT_CORE_REALS,
     ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2,
     admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
-    ADMIT_STRIDED_EPOCH_RATA_DIE,
+    ADMIT_STRIDED_EPOCH_RATA_DIE, ADMIT_DTYPE_F16,
 )
 from core.admission_words import admission_tensor_sibling, admission_tensor_choice, admission_device_word
 from core.admission_feature_names import (
@@ -2284,6 +2285,9 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     the core's own form as `_c_named` decodes the dense kind (a Fortran-order matrix read in row-major order). Once
     per such value."""
     var held = List[UInt64]()
+    # lane leftovers-b (wiring-rows item 10): the caller's element type (descriptor word 1), kept on a converted float
+    # ARRAY for a refusal that names the caller's dtype (SCHEMA_ARRAY_FROM_*). One read per such value
+    var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1]) if desc != 0 else -1
     var accept = 1 << MEMBER_F64
     if kind == CAPI_VALUE_INTEGERS:
         accept = 1 << MEMBER_I64
@@ -2312,6 +2316,10 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
         whole = SchemaValue(SCHEMA_VALUE_DATETIMES, views^, columns, List[String]())
     elif kind == SCHEMA_VALUE_ARRAY:
         whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
+        if source == MEMBER_F32:
+            whole.integer = Int64(SCHEMA_ARRAY_FROM_F32)
+        elif source == ADMIT_DTYPE_F16:
+            whole.integer = Int64(SCHEMA_ARRAY_FROM_F16)
     elif columns == 0:
         whole = SchemaValue(views^)
     else:
@@ -2811,6 +2819,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         if values[at].kind == SCHEMA_VALUE_INT:
             values[at].integer -= 1
             values[at].number -= 1.0
+        elif values[at].kind == SCHEMA_VALUE_FLOAT:
+            values[at].number -= 1.0  # (lane leftovers-b: MATLAB's whole double given as a position)
         for k in range(len(values[at].numbers)):  # small-loop(the value's positions, once per call)
             values[at].numbers[k] -= 1.0
         for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)

@@ -5,6 +5,7 @@
     {
       "name": "plan_for",
       "python": "bindings/mojolearn/models/config.py plan_for",
+      "python_class": "ModelPlan",
       "doc": "The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.",
       "signature": ["config"],
       "devices": ["cpu", "gpu"],
@@ -13,7 +14,7 @@
       "dims": {"m": null},
       "arrays": [],
       "params": [
-        {"name": "config", "type": "ignored", "required": true,
+        {"name": "config", "type": "ignored", "required": true, "json_text": true,
          "kind_texts": ["TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary"],
          "stage": "construct", "value": "str",
          "doc": "The config: the JSON text of the dict an HFConfig holds (config.json's text, or HFConfig.to_dict() written as JSON).",

@@ -110,7 +110,7 @@ without the copy (the doors' "drop").
   host copy of the weights or the pieces.
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
-process slot by name, `MojolearnNNBlockMemberStoreV3`: a second C library in the process shares it by name with the
+process slot by name, `MojolearnNNBlockMemberStoreV4`: a second C library in the process shares it by name with the
 same source and layout, and each state remembers nothing of its library but the entries this file names at compile
 time (a handle used through the other library runs that library's entries on the same words). The bodies it calls are
 the Python images' too; their process slots (the block program caches of mamba/impl/mamba_block_program.mojo, the
@@ -143,6 +143,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_lent import MEMBER_LENT_GIVEN, MEMBER_LENT_TAIL_WORDS  # lane parity-large-b: lent state arrays
+from core.member_lent import MEMBER_GIVEN_FLAT  # lane leftovers-b: a piece given as a vector
 from core.member_schema_text import schema_float_repr
 from core.neural_block_public_impl import neural_copy_row_prefixes
 from core.neural_entry_table import (
@@ -381,6 +382,9 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     # lane wiring-rows (parity-main G11 W7): a state record made from arrays: its first piece's leading extent as given
     # (the matrix words' rows: B of a (B, ...) buffer), the batch its pieces are shaped by before a block reads them
     var given_rows: Int
+    # lane leftovers-b (wiring-rows doubt G11 W7): bit i set: piece i was given as a vector (rank 1), answered flat as
+    # given (origin/main's state object held the caller's array in its own shape)
+    var given_flat: Int
     var max_tokens: Int
     var cached: Int
     var buffered: Int
@@ -445,6 +449,7 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.lent = List[Int]()
         self.lent_counts = List[Int]()
         self.given_rows = 0
+        self.given_flat = 0
         self.max_tokens = 0
         self.cached = 0
         self.buffered = 0
@@ -505,7 +510,7 @@ struct NNBlockStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[NNBlockStore, "MojolearnNNBlockMemberStoreV3", 3]
+comptime _STORE = SharedSlot[NNBlockStore, "MojolearnNNBlockMemberStoreV4", 4]  # V4: NNBlockSlot.given_flat (lane leftovers-b)
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 
 
@@ -2415,7 +2420,7 @@ def _matrix(words: Int, count: Int, k: Int, mut tail: Int) raises -> List[Float3
     var w = _F64P(unsafe_from_address=words)
     if k + 2 >= count or w[k] == 0.0:
         return List[Float32]()
-    if w[k] != 1.0:
+    if w[k] != 1.0 and w[k] != 1.0 + MEMBER_GIVEN_FLAT:
         raise Error("member ABI: an NN_BLOCK state's array word " + String(k) + " is neither given nor lent")
     var n = Int(w[k + 1]) * Int(w[k + 2])
     if tail + member_words_f32_slots(n) > count:
@@ -2444,7 +2449,9 @@ def _new_state_record(kind: Int, words: Int, count: Int) raises -> NNBlockSlot:
         st.given_rows = Int(w[first + 1])  # (lane wiring-rows, G11 W7) the first piece's leading extent as given
     for i in range(arrays):  # small-loop(a state's pieces, once per construction)
         var k = first + 3 * i
-        if k + 2 < count and w[k] == MEMBER_LENT_GIVEN:
+        if k + 2 < count and w[k] > MEMBER_GIVEN_FLAT:
+            st.given_flat |= 1 << i  # (lane leftovers-b) given as a vector: answered flat, as given
+        if k + 2 < count and (w[k] == MEMBER_LENT_GIVEN or w[k] == MEMBER_LENT_GIVEN + MEMBER_GIVEN_FLAT):
             # the caller's float32 buffer, kept as the piece itself (origin/main's in-place state): no copy
             var lent = _lent_matrix(words, count, k, tail)
             if len(st.lent) == 0:
@@ -2566,6 +2573,11 @@ def _state_piece_shape(slot: _SlotPtr, i: Int) -> List[Float64]:
     var block = slot[].kind - NNB_STATE
     var b = slot[].batch if slot[].batch > 0 else slot[].given_rows
     var answer = List[Float64]()
+    if i < 63 and ((slot[].given_flat >> i) & 1) != 0:
+        # lane leftovers-b (wiring-rows doubt G11 W7): a piece the caller gave as a vector stays that vector, before and
+        # after a block reads it (origin/main's state object held the caller's array itself)
+        answer = [Float64(n)]
+        return answer^
     if block == NNB_TRANSFORMER:
         var capacity = slot[].window if slot[].window > 0 else slot[].max_tokens
         if b > 0 and slot[].n_kv_heads > 0 and capacity > 0 and slot[].head_dim > 0 and (

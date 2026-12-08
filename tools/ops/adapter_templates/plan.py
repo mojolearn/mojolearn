@@ -429,6 +429,90 @@ CONTAINERS = ("tuple", "list", "dict", "csr",
 #: lane wiring-core: the containers Julia and R render; any other container_form is Python's, the read kept as is
 LANGUAGE_CONTAINERS = ("tuple", "list", "dict", "csr")
 
+#: lane leftovers-b (wave 6, "every Python-only key given its form in the other nine adapters or marked
+#: language-specific"): the manifest keys only the Python template reads, each with the reason no other language
+#: renders it. Every one presents the C form in an object of the old Python package (a NumPy shape rule, a Python
+#: type, a dict / namespace / tuple, Python's None or bool, `self`, **kwargs); the C form each other adapter answers
+#: is the same values, documented in its own README. A manifest key read by no template of a language and not listed
+#: here is a gap (tools/tests/test_gen_plan.py `test_python_only_keys_are_marked`). Keys whose meaning is not Python's
+#: are rendered by every adapter (x_rank4, exog_rows, fit_keywords_of, containers, split_by / split_ends,
+#: state_family, handle_family / given_param, bool_outputs, named_value, bools_mask, positions) or read by the core
+#: itself (spelling_of: core/member_schema_run.mojo `_given_spelling`).
+PYTHON_ONLY_KEYS = {
+    # method keys
+    "python_answer": "Python's answer object of a call (self for chaining, None, a dict, a SimpleNamespace, a NumPy "
+                     "array shaped by the shape field, a tuple of tuples, a node object, (y, key)); other languages "
+                     "read the RESULT's named fields",
+    "python_rank3": "NumPy's (rows, t, o) view of the C (rows, t * o) matrix the old package returned",
+    "x_vector_row": "NumPy's rank-1 X of the old package (a vector as one row); other languages pass the [1, d] matrix",
+    "x_vector_column": "NumPy's rank-1 X of the old package (a vector as one column); other languages pass [n, 1]",
+    "x_any_rank": "NumPy's any-rank X of the old package (flattened as one column, answered in X's shape)",
+    "x_lead_rows": "NumPy's (..., d) X of the old package (its leading axes as rows, answered in X's shape)",
+    "y_structured": "NumPy's structured (event, time) array (scikit-survival's Surv); no other language has the type",
+    "python_split_by": "Python's list of per-output (n, k_j) arrays; others read the (n, sum k_j) answer and the "
+                       "attribute's counts",
+    # param keys
+    "callable_by_name": "a Python function object given where the C value is its name",
+    "type_as_name": "a Python class / NumPy dtype object given where the C value is its name",
+    "tree_value": "a Python tuple / list / dict given where the C value is one TREE (MATLAB's struct also reads it)",
+    "item_text": "Python's bool is an int: the refusal of a bool or non-number tuple item needs the Python types the "
+                 "C NUMBERS value no longer carries",
+    "python_var_kwargs": "Python's **name for a dict parameter",
+    # attribute keys
+    "split_fields": "Python's list of per-item arrays cut from a RESULT field by its lengths field",
+    "item_shapes_from": "Python's list of NumPy arrays each in its own shape (CNNClassifier.weights())",
+    "item_keys": "the Python-only containers records / named (dicts per row, a dict of a list read)",
+    # function keys
+    "python_kwargs_to": "Python's **kwds made into the C-only estimator parameter (others give the estimator)",
+    "returns_param": "Python returns the estimator it was given (the C call fits it in place; others hold it)",
+    "python_result": "Python's dict / SimpleNamespace of the RESULT's fields",
+    "python_zip": "Python's list of tuples of the outputs' items",
+    "undefined_returns": "Python returns the caller's own object when the core answers undefined (NaN); a typed "
+                         "language returns the NaN",
+    "python_kwargs_ignored": "Python's **_ignored keywords",
+    "python_dict_data": "Python's dict of arrays, one call per key",
+    "python_bunch": "scipy's tuple-bunch result object",
+    "python_class": "the estimator object Python answers for a JSON answer (others construct it from the fields)",
+    # function output keys
+    "python_in": "the output's place in Python's nested dict",
+    "python_fields": "Python's dict of a fixed-length output's named values",
+    "none_when_result": "Python's None for a result word value (others read the word)",
+    "result_word": "the output whose word Python's None reads",
+    "python_nested": "Python's nested dict of a RESULT's dotted fields",
+    # function array keys
+    "flatten": "NumPy's any-rank array taken as one vector (the old package's ravel)",
+    "as_bytes": "Python's buffer protocol (any exporter's raw bytes)",
+    "as_bytes_text": "Python's refusal words for an object that exports no buffer",
+    "none_item_text": "a Python None among a list of arrays, refused before the call (a typed list holds no None)",
+    "from_result": "a Python dict / result object passed back as an argument (others pass the field's array)",
+}
+
+
+#: lane leftovers-b: keys some templates do not name because that language's RUNTIME carries the meaning from the
+#: value itself (no per-entry text is needed), with the languages and the reason
+RUNTIME_CARRIED_KEYS = {
+    "fit_keywords_of": ("julia, r", "every keyword of a Julia `kwargs...` / R `...` fit is sent by name; the core "
+                                    "forwards the nested estimator's own and refuses the rest in its words"),
+    "exog_rows": ("julia, r", "exog is passed in the C form's rows ((series x steps) x n_exog) as given; the "
+                              "runtime does no reshape"),
+    "named_value": ("julia, r", "the runtime sends an integer vector as INTEGERS, a text vector as TEXTS and numbers "
+                                "as ARRAY by the value's own type, which is what named_value keeps"),
+    "bools_mask": ("go, rust, cpp, lean, mojo", "a boolean array is sent with MOJOLEARN_VALUE_BOOLS by the runtime's "
+                                                "own Bools / bools value (no per-param text)"),
+    "csr_shape": ("julia, r", "a csr container is presented as the list of its three arrays (data, indices, indptr) "
+                              "in the core's order; no sparse class of the base language takes the shape"),
+}
+
+
+def python_only_reason(key):
+    """The reason `key` is rendered by the Python template alone (PYTHON_ONLY_KEYS) or carried by some languages'
+    runtimes (RUNTIME_CARRIED_KEYS), or None for a key every adapter renders or the core reads."""
+    if key in PYTHON_ONLY_KEYS:
+        return PYTHON_ONLY_KEYS[key]
+    if key in RUNTIME_CARRIED_KEYS:
+        return RUNTIME_CARRIED_KEYS[key][1]
+    return None
+
 
 def position_outputs_by_function(plans):
     """Lane wiring-rows (verify-forms hand-over): {function name: the output names the manifest marks positions}. A

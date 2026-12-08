@@ -1571,6 +1571,35 @@ def _named_fields(v: LmCall, var named: List[CausalNamed]) raises:
     _ = len(named)  # lane rt-seq: the tensors are read by address in the loop: alive past the last copy
 
 
+def lm_causal_generate_ids(mut m: CausalCoreModel, var ids: List[Int32], b: Int, l: Int, maximum: Int,
+                           o: CausalOptions) raises -> ResultArray:
+    """CausalLM.generate's RESULT field `ids` (b x (l + written), int32): the core decode, then one copy of its words.
+    The member's generate calls it; checks/native_tests/c_smoke_fixes_check.mojo drives it on a tiny in-memory model
+    (lane leftovers-b: the Mojo driver of arm transformer/sabotage/c_generate_ids_shift.patch). Once per call."""
+    var wrote = 0
+    var out = causal_core_generate(m, ids^, b, l, maximum, o, wrote)
+    var shape: List[Int] = [b, l + wrote]
+    var field = _words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()), 4 * len(out))
+    # lane rt-seq: `out` named again AFTER the copy (AGENTS.md part 6: Mojo frees a local at its last named use; the
+    # argument `len(out)` was that use, so the list could be freed before `_words_field` copied it: smoke
+    # cfcc7709c5 p3lm3 "CausalLM.generate: the prompt changed", the first ids read from a freed block)
+    _ = len(out)
+    return field^
+
+
+def lm_causal_stream_ids(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int) raises -> ResultArray:
+    """GenerationStream.read's RESULT field `ids` of a token stream (b x written, int32): the stream's next ids, one
+    copy of their words. The member's read calls it; checks/native_tests/c_smoke_fixes_check.mojo drives it (lane
+    leftovers-b: arm transformer/sabotage/c_stream_ids_shift.patch). Once per read."""
+    var b = s.batch()
+    var ids = causal_core_read_ids(m, s, count)
+    var wrote = len(ids) // b if b > 0 else 0
+    var shape: List[Int] = [b, wrote]
+    var field = _words_field(String("ids"), MEMBER_I32, shape^, Int(ids.unsafe_ptr()), 4 * len(ids))
+    _ = len(ids)  # lane rt-seq: alive past the copy (GenerationStream.read differed from generate)
+    return field^
+
+
 def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = LmCall(call)
     if query == LM_M_LOAD_STATE_DICT:
@@ -1624,14 +1653,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes greedy=True and no eos_token_id")
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 raise Error("generation: resident=True needs a GPU model whose numeric profile and norm have resident decode sessions")
-        var wrote = 0
-        var out = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
-        var shape: List[Int] = [b, l + wrote]
-        v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()), 4 * len(out)))
-        # lane rt-seq: `out` named again AFTER the copy (AGENTS.md part 6: Mojo frees a local at its last named use; the
-        # argument `len(out)` was that use, so the list could be freed before `_words_field` copied it: smoke
-        # cfcc7709c5 p3lm3 "CausalLM.generate: the prompt changed", the first ids read from a freed block)
-        _ = len(out)
+        v.put(lm_causal_generate_ids(m[], ids^, b, l, maximum, o))
         return
     if query == LM_M_GENERATE_TEXT or query == LM_M_STREAM_TEXT:
         # generate_text / stream_text(text, max_new_tokens, *, tokenizer, ...) (:4132-4186): the text encoded with
@@ -1746,14 +1768,12 @@ def _stream_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var m = _model_of(model_slot)
     if query == LM_S_READ:
         var count = v.int(0, "generation: max_tokens must be an integer")
+        if s[].tokenizer == 0:
+            v.put(lm_causal_stream_ids(m[], s[], count))
+            return
         var b = s[].batch()
         var ids = causal_core_read_ids(m[], s[], count)
         var wrote = len(ids) // b if b > 0 else 0
-        if s[].tokenizer == 0:
-            var shape: List[Int] = [b, wrote]
-            v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(ids.unsafe_ptr()), 4 * len(ids)))
-            _ = len(ids)  # lane rt-seq: alive past the copy (GenerationStream.read differed from generate)
-            return
         var tok_slot = _kind_slot(s[].tokenizer, LM_CAUSAL_KIND_TOKENIZER, String("the stream's tokenizer"))
         var tok = _TokPtr(unsafe_from_address=tok_slot[].heap)
         var decoded = hf_tok_decode_bytes(tok[], causal_text_ids(s[], ids))

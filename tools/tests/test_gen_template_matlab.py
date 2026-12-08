@@ -323,3 +323,11 @@ def test_never_raises_on_sparse_manifest():
     files = mt.render({"estimators": [bare, {"name": "_bad", "role": "spec"}]}, {}, None)
     assert PKG + "Bare.m" in files
     assert "_bad" in files[PKG + "+internal/ml_generated.m"]
+
+
+def test_position_params_go_one_based():
+    # lane leftovers-b (Andrew, 2026-12-08: MATLAB is 1-based like Julia and R): a position parameter's value type
+    # carries "positions", so the gateway sends it with MOJOLEARN_VALUE_BASE1 (the core shifts it)
+    assert mt.value_type({"value": "int", "positions": True}) == "int|positions"
+    assert mt.value_type({"value": "int"}) == "int"
+    assert mt.value_type({"value": "array", "bools_mask": True}) == "array|integers"

@@ -167,12 +167,13 @@ spec = struct('container_names', {{'edges'}}, 'container_specs', {{sp}});
 [names, outs] = mojolearn.Model.split_outputs({'edges', 'n'}, {[1 2 3 4 5], [3 2]}, spec);
 check(isequal(names, {'edges'}) && isequal(outs{1}, {[1; 2]; 3}), 'an output cut by its lengths (less split_minus)');
 % explicit folds: THE FOLDS WORDS, a pair that is not two sides refused in origin/main's words
-folds = {{[0 1 2], [3 4]}, {[3 4], [0 1 2]}};
+% (rows from 1, as MATLAB counts: the gateway sends them with MOJOLEARN_VALUE_BASE1 and the core takes the 1 off)
+folds = {{[1 2 3], [4 5]}, {[4 5], [1 2 3]}};
 check(mojolearn.Model.is_fold_pairs(folds), 'a cell of {train, test} cells is explicit folds');
 check(~mojolearn.Model.is_fold_pairs({single([1 2]), single(3)}), 'a cell of arrays is not');
 check(~mojolearn.Model.is_fold_pairs({'a', 'b'}), 'a cell of texts is not');
 w = mojolearn.Model.fold_pairs(folds);
-check(isequal(w, int64([2 3 2 2 3 0 1 2 3 4 3 4 0 1 2])), 'the folds words: %s', mat2str(w));
+check(isequal(w, int64([2 3 2 2 3 1 2 3 4 5 4 5 1 2 3])), 'the folds words (rows as given): %s', mat2str(w));
 expect_error(@() mojolearn.Model.fold_pairs({{[0 1]}}), 'each explicit fold must contain exactly train and test');
 core = mojolearn.Model.core_value(folds);
 check(isfield(core, 'ml_fold_pairs'), 'core_value lays explicit folds out');
@@ -181,7 +182,7 @@ try
     X = fixture_x();
     n = size(X, 1);
     half = floor(n / 2);
-    cv = {{0:half - 1, half:n - 1}, {half:n - 1, 0:half - 1}};
+    cv = {{1:half, half + 1:n}, {half + 1:n, 1:half}};
     r = mojolearn.Model.make('Ridge', {});
     [~, ~, scores] = mojolearn.model_selection.cross_validate('estimator', r, 'X', X, 'y', X(:, 1), 'cv', cv);
     check(numel(scores) == 2, 'two explicit folds give two scores');

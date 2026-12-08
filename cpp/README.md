@@ -100,6 +100,12 @@ written into the program as run-time search paths.
   `std::complex<float>` and `std::complex<double>`, and a datetime X is `Input::datetimes(time_points)`.
 - **Sparse X.** `mojolearn::SparseMatrix::csr(rows, cols, data, indices, indptr, nnz)` (or `csc`, `coo`) passes your
   arrays as they are, where the method takes a sparse X (UMAP with `metric='precomputed'`).
+- **Sparse answers.** A method's answer for a sparse X is a `mojolearn::SparseResult` whose `data`, `indptr` and
+  `indices` are `mojolearn::AnyArray` in the library's own element types (`data` float32 or float64, `indptr` /
+  `indices` int32 or int64): check `dtype()` and read them with `data<T>()` of that type. They are not widened to
+  `double` / `std::int64_t` (one copy from the library, nothing converted element by element). When
+  `same_structure` is true the answer keeps X's structure: `indptr` and `indices` are empty and `data` is in X's
+  stored order.
 - **Keywords of a method** go by name: `forest.fit(X, y, {}, {{"feature_importances", true}})`.
 - **Fitted attributes** are methods of the same name (`km.cluster_centers_()`), and `attribute<T>("name")` reads any
   of them by name.

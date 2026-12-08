@@ -19,9 +19,11 @@
 % identity case). The data files are read once per session (ready, consts, schema_of: persistent caches); a loop that
 % calls the gateway per item (get_params, grid) holds a function handle taken once before it.
 %
-% INDICES ARE THE CORE'S: cluster labels, class indices, neighbour indices, row positions and every other position
-% come back exactly as the core returns them, counting from 0 (and a position parameter is given counting from 0):
-% the same values in every language is the point (matlab/README.md).
+% POSITIONS COUNT FROM 1 (Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): every model is made
+% with the library's index base 1 ('index_base'), every function call sends "__index_base__" 1, a position parameter
+% and explicit fold rows are given from 1 and sent with MOJOLEARN_VALUE_BASE1: the CORE adds or takes the 1; this
+% adapter shifts nothing. Labels (cluster labels, class codes) are labels, not positions: as the core answers them
+% (matlab/README.md).
 %
 % THREADS (capi/mojolearn_core.h "THREADS"): MATLAB and Octave call the gateway from their one interpreter thread, one
 % call at a time, so one state is never used by two threads and the one process-wide lock the header asks for is that
@@ -85,6 +87,8 @@ classdef Model < handle
                 obj.Family = a.family;
                 obj.Params = a.params;
                 obj.IsFitted = a.fitted;
+                % (MATLAB counts from 1: the library adds the base to this state's position outputs; Andrew 2026-12-08)
+                mojolearn.internal.mojolearn_mex('index_base', a.handle, 1);
                 return;
             end
             mojolearn.Model.ready();
@@ -167,6 +171,9 @@ classdef Model < handle
             obj.Params = [names; values];
             [obj.Handle, obj.Family, left] = mojolearn.Model.construct(estimator, s, names, values, keys, arrays, x, ...
                                                                        positions);
+            % lane leftovers-b (Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): the library adds
+            % the base to this state's position outputs (attributes, method outputs, get_params); nothing shifts here
+            mojolearn.internal.mojolearn_mex('index_base', obj.Handle, 1);
             if ~isempty(positions)
                 obj.Held = left;  % (the held arrays as the core left them)
             end
@@ -619,6 +626,11 @@ classdef Model < handle
             end
             vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
             vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
+            % lane leftovers-b (Andrew, 2026-12-08: MATLAB counts from 1): the library writes this call's position
+            % outputs from 1 (the reserved value "__index_base__", as Julia and R send it); nothing shifts here
+            vkeys{end + 1} = '__index_base__';
+            vvals{end + 1} = int64(1);
+            vtypes{end + 1} = 'int';
             if isfield(spec, 'follows') && ~isempty(spec.follows)
                 % adapters4 (wire6 W6-6): {output; input} pairs: the output in the input's dtype when that is double
                 by_key = {};
@@ -901,7 +913,8 @@ classdef Model < handle
                 v = struct('ml_estimators', hs, 'ml_names', {names});
             elseif mojolearn.Model.is_fold_pairs(v)
                 % ABI 15 (lane forms-b): explicit folds {{train, test}, ...} (scikit-learn's cv as (train, test) index
-                % pairs, rows from 0) as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes the splitter
+                % pairs, rows from 1, sent with MOJOLEARN_VALUE_BASE1) as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS);
+                % the core takes the 1 off and makes the splitter
                 v = struct('ml_fold_pairs', mojolearn.Model.fold_pairs(v));
             elseif isa(v, 'function_handle')
                 v = struct('ml_callable', func2str(v));
@@ -935,7 +948,7 @@ classdef Model < handle
         function words = fold_pairs(v)
             % ABI 15 (lane forms-b): THE FOLDS WORDS of explicit folds (capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS:
             % int64 [P, n_train_1 .. n_train_P, n_test_1 .. n_test_P, every train row, every test row], each side's rows
-            % as given, from 0 as the core counts them). Layout only; a fold that is not two sides, or a row that is not
+            % as given, from 1 as MATLAB counts them; the core takes the 1 off). Layout only; a fold that is not two sides, or a row that is not
             % a whole number, refused in origin/main's words.
             P = numel(v);
             trains = cell(1, P);
@@ -2171,7 +2184,8 @@ classdef Model < handle
         function out = map_output(obj, role, out)
             % An output by the method's role: a classifier's predictions are the core's labels themselves (ABI 14:
             % TEXT labels a cell of texts, numbers in the fit's y dtype); of a fit on logical labels MATLAB's true /
-            % false; every other output as the core wrote it (cluster labels and positions from 0).
+            % false; every other output as the core wrote it (cluster labels as the core labels them, positions from 1:
+            % the library adds the base).
             c = mojolearn.Model.consts();
             if role == c.roles.class_codes && strcmp(obj.LabelForm, 'logical')
                 out = out ~= 0;

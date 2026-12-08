@@ -165,7 +165,8 @@ def test_attribute_containers_and_spelling_and_split_fields():
              attribute("classes_", result=True, split_fields=["classes_", "class_counts"])]
     text = estimators_text(estimator(attributes=attrs, params=[param("metric", "minkowski")]))
     assert "item_keys=('start', 'end')" in text
-    assert "_SpellingOf(" in text and "_SplitFields(" in text
+    # lane leftovers-b: the core answers spelling_of (SchemaAttribute.spelling_of); the adapter wraps nothing
+    assert "_SpellingOf(" not in text and "_SplitFields(" in text
 
 
 def test_g12_w1_closed_text_and_g03_w9_tuple_constants():

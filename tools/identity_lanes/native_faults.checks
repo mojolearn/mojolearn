@@ -1386,9 +1386,9 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.
 # coverage-c-target-splits-train-short: core/prep_target_splits.mojo:113 a given splitter's train sides one row short
 # (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
-# Written, caught only by C smoke parts (no Mojo driver can reach them; not .checks rows): transformer/sabotage/
-# c_generate_ids_shift.patch (CausalLM.generate / stream, smoke_p3lm3.h:365: a CausalLM needs a checkpoint on disk),
-# capi/sabotage/c_index_base_not_applied.patch (the index base, smoke part index_base).
+# Written, caught only by C smoke parts (no Mojo driver can reach them; not .checks rows):
+# capi/sabotage/c_index_base_not_applied.patch (the index base, smoke part index_base). (transformer/sabotage/
+# c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b: the rows below.)
 # ---- verify-forms: three of lane coverage's C-smoke-only arms, now with a Mojo driver (lane verify-forms,
 # 2026-12-08; checks/native_tests/c_smoke_fixes_check.mojo, `# native-check: cpu`)
 # coverage-c-set-params-held-strict: core/member_host_params.mojo:658 a held nested estimator the caller freed refused
@@ -1400,3 +1400,10 @@ checks/native_tests/c_smoke_fixes_check.mojo	core/sabotage/c_sparse_dst_structur
 # coverage-c-gp-kernel-spec-kind: gaussian_process/gp_member.mojo:1302 kernel_'s spec names the next kernel kind;
 # GaussianProcessRegressor / Classifier kernel_ (test_gp_kernel_handle)
 checks/native_tests/c_smoke_fixes_check.mojo	gaussian_process/sabotage/c_gp_kernel_spec_kind.patch
+# coverage-c-generate-ids-shift (lane leftovers-b: its Mojo driver): transformer/causal_member.mojo
+# `lm_causal_generate_ids` copies CausalLM.generate's ids from the second id on (every column); the prompt check of
+# test_causal_lm_generate_and_stream_ids (also capi/tests/smoke_p3lm3.h:365)
+checks/native_tests/c_smoke_fixes_check.mojo	transformer/sabotage/c_generate_ids_shift.patch
+# leftovers-b-stream-ids-shift: transformer/causal_member.mojo `lm_causal_stream_ids` copies GenerationStream.read's
+# ids from the second id on (every column); the read-equals-generate check of test_causal_lm_generate_and_stream_ids
+checks/native_tests/c_smoke_fixes_check.mojo	transformer/sabotage/c_stream_ids_shift.patch

@@ -93,7 +93,7 @@ from bayes.bayes_schema import (
     BAYES_KIND_MCMC, BAYES_SPEC_MVN, BAYES_SPEC_LINREG, BAYES_SPEC_LOGREG, BAYES_SPEC_HIER, BAYES_SPEC_USER,
     BAYES_SPEC_RWM, BAYES_SPEC_HMC, BAYES_SPEC_NUTS, BAYES_KIND_COUNT, BAYES_SAMPLER_SHIFT, BAYES_MCMC_HEAD,
     BAYES_USER_HEAD, bayes_is_spec, bayes_is_model, bayes_is_sampler, bayes_head,
-    BAYES_SITE_COUNT, bayes_site_name, BAYES_EXTRA_ACCEPT, BAYES_EXTRA_ENERGY, BAYES_EXTRA_DIVERGING,
+    BAYES_SITE_COUNT, BAYES_SUMMARY_USER_NAMES, bayes_site_name, BAYES_EXTRA_ACCEPT, BAYES_EXTRA_ENERGY, BAYES_EXTRA_DIVERGING,
     BAYES_EXTRA_STEPS, BAYES_EXTRA_DEPTH,
 )
 from bayes.diagnostics import diag_run, DIAG_SUMMARY, SUM_COUNT
@@ -719,6 +719,28 @@ def _summary(slot: _SlotPtr, call: _CallPtr) raises:
     The columns are kept per site block for the RESULT's export (FAMILY + BAYES_B_SUMMARY + block * 8 + column)."""
     var who = String("mojolearn.bayes.summary")
     var mask = Int(_option(call, 0, 0.0))  # 0: every site; bit BAYES_SITE_COUNT alone: an empty var_names
+    if (mask & BAYES_SUMMARY_USER_NAMES) != 0:
+        # lane leftovers-b (wiring-rows doubt G12 W7): names that are no site name, packed by the hook after the mask
+        # ([count, byte count, the names NUL-ended]): a UserModel's param_names name its site (origin/main's samples
+        # dict was keyed by them, bindings/bayes_diag_door.mojo:214-224); any other is refused in the door's words.
+        # Once per summary, over the few names given
+        mask &= ~BAYES_SUMMARY_USER_NAMES
+        var count = Int(_option(call, 1, 0.0))
+        var nbytes = Int(_option(call, 2, 0.0))
+        if count < 1 or nbytes < count or 3 + member_words_byte_slots(nbytes) > call[].param_count:
+            raise Error("member ABI: summary's var_names words are short")
+        var users = _target_user_names(slot[].params)
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=call[].params + 8 * 3)
+        var start = 0
+        for b in range(nbytes):  # small-loop(the names' bytes: a few dozen)
+            if src[b] != 0:
+                continue
+            var name = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start)))
+            start = b + 1
+            var block = _user_name_block(users, name)
+            if block < 0:
+                raise Error("ValueError: " + who + ": var_names names " + name + ", which is not in the data")
+            mask |= 1 << block
     var chains = Int(slot[].scalars[0])
     var draws = Int(slot[].scalars[1])
     # every name given is a key of the samples, before any work (the door's `_names`, :214-224)
@@ -952,22 +974,36 @@ def _check_user_names(names: List[String], inputs: Int) raises:
                 raise Error("ValueError: UserModel: param_names repeats '" + names[t] + "'")
 
 
+def _target_user_names(w: List[Float64]) -> List[String]:
+    """The param_names of an MCMC's UserModel target (located as `_located_target` locates it); empty for any other
+    target or without param_names. Once per RESULT call or summary."""
+    var end = len(w)
+    if end < BAYES_MCMC_HEAD:
+        return List[String]()
+    var s0 = BAYES_MCMC_HEAD
+    var s_count = Int(w[_W_SAMPLER])
+    if s_count < 1 or s0 + s_count > end or not bayes_is_sampler(Int(w[s0])):
+        return List[String]()
+    var m0 = s0 + bayes_head(Int(w[s0]))
+    var m_count = Int(w[s0 + _S_MODEL])
+    if m_count < 1 or m0 + m_count > s0 + s_count:
+        return List[String]()
+    return _user_names(w, m0, m0 + m_count)
+
+
+def _user_name_block(names: List[String], name: String) -> Int:
+    """The site block whose samples param_names calls `name` (theta for one input, else theta_t), -1 for none."""
+    for t in range(len(names)):  # small-loop(the program's inputs, at most four)
+        if names[t] == name:
+            return BAYES_B_THETA if len(names) == 1 else 8 + t
+    return -1
+
+
 def _renames(w: List[Float64]) raises -> List[UInt8]:
     """The BAYES_B_RENAMES pairs of an MCMC's target (located as `_located_target` locates it): each default site name
     of a UserModel (theta for one input, else theta_t) and its param_names name. Once per RESULT call."""
     var out = List[UInt8]()
-    var end = len(w)
-    if end < BAYES_MCMC_HEAD:
-        return out^
-    var s0 = BAYES_MCMC_HEAD
-    var s_count = Int(w[_W_SAMPLER])
-    if s_count < 1 or s0 + s_count > end or not bayes_is_sampler(Int(w[s0])):
-        return out^
-    var m0 = s0 + bayes_head(Int(w[s0]))
-    var m_count = Int(w[s0 + _S_MODEL])
-    if m_count < 1 or m0 + m_count > s0 + s_count:
-        return out^
-    var names = _user_names(w, m0, m0 + m_count)
+    var names = _target_user_names(w)
     for t in range(len(names)):  # small-loop(the program's inputs, at most four)
         var old = bayes_site_name(BAYES_B_THETA if len(names) == 1 else 8 + t)
         var old_bytes = old.as_bytes()

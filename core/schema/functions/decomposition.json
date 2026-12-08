@@ -172,7 +172,7 @@
         {"name": "n_samples", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires scalar or zero-dimensional numeric inputs", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"], "stage": "construct", "value": "int|float|bool", "doc": "Number of samples, greater than zero."}
       ],
       "outputs": [
-        {"name": "n_components", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The minimal number of components (Python's int, here a float64 holding the same integer)."}
+        {"name": "n_components", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 1, "doc": "The minimal number of components (an int64: Python's int)."}
       ],
       "conformance": {"refusal": {"param": "n_samples", "kind": "None", "value": "", "text": "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"}}
     }

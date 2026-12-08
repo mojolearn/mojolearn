@@ -83,7 +83,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
          ]},
-        {"name": "dropout", "op": "TRANSFORM", "query": 6, "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "python_positional": ["p", "offset", "stream"],
+        {"name": "dropout", "op": "TRANSFORM", "query": 6, "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "python_positional": ["p", "offset", "stream"], "x_lead_rows": true, "python_answer": {"form": "shaped", "values": "values", "shape": "shape", "key": ["seed", "stream", "p", "scale", "offset"]},
          "params": [
            {"name": "p", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Drop probability in [0, 1)."},
            {"name": "offset", "type": "number", "default": 0, "truncate": true, "text_read": "int", "pack": {"option": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Element index of x[0] within the stream."},
@@ -98,8 +98,8 @@
            {"name": "p", "kind": "data", "dtype": "F64", "block": "FAMILY+5", "doc": "key['p'] (the float32 probability widened)."},
            {"name": "scale", "kind": "data", "dtype": "F64", "block": "FAMILY+6", "doc": "key['scale']."}
          ],
-         "note": "Python returns (y, key): the C form is the RESULT of y and the key's five fields; dropout_backward takes the key back as a dict."},
-        {"name": "dropout_backward", "op": "TRANSFORM", "query": 7, "inputs": ["X:F32[n,d]"], "input_names": {"X": "dy"}, "python_positional": ["key"],
+         "note": "Python returns (y, key): the C form is the RESULT of y and the key's five fields; dropout_backward takes the key back as a dict. Lane leftovers-b (parity-main G15 W4): x of any rank (..., d) goes as its rows (x_lead_rows) and y comes back in x's shape, with key the dict {'seed', 'stream', 'p', 'scale', 'offset'} (python_answer shaped + key), as origin/main's door answered (bindings/generator_draw_native_door.mojo `_dropout_new_key`, `Python.tuple(result, key)`); other languages read the C form's fields."},
+        {"name": "dropout_backward", "op": "TRANSFORM", "query": 7, "inputs": ["X:F32[n,d]"], "input_names": {"X": "dy"}, "python_positional": ["key"], "x_lead_rows": true, "python_answer": {"form": "shaped", "values": "values", "shape": "shape"},
          "params": [
            {"name": "key", "type": "hook", "hook": "training/generator_schema.mojo gen_key_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "", "TypeError: Generator.dropout_backward: key must be the dict dropout returned"], "stage": "call", "value": "dict", "doc": "The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}."}
          ],

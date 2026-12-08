@@ -1444,7 +1444,15 @@ def method_lines(e, m):
     elif pa and pa.get("form") == "scalar_dict":
         call = "_scalar_dict(%s)" % call
     elif pa and pa.get("form") == "shaped":
-        call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
+        # lane leftovers-b (parity-main G15 W4): an X given in another rank (x_lead_rows / x_any_rank) answers in X's
+        # shape; "key" makes Python's (y, key) pair (Generator.dropout). Layout only
+        xs = "_xshape" if (any_rank or lead_rows) else "None"
+        if pa.get("key"):
+            call = "_shaped(%s, %r, %r, %s, %r)" % (call, pa["values"], pa["shape"], xs, tuple(pa["key"]))
+        elif xs != "None":
+            call = "_shaped(%s, %r, %r, %s)" % (call, pa["values"], pa["shape"], xs)
+        else:
+            call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
     elif pa and pa.get("form") == "attribute":
         # lane wiring-core (parity-main G11 W6): the call, then the named attribute of the object (a decode session's
         # sync_state / load_state / close return its held state)
@@ -2200,10 +2208,8 @@ def class_lines(e):
                 # lane wiring-core (parity-main G16 W5): a RESULT's flat field cut by its lengths field into a list
                 head, expr = out[-1].split(" = ", 1)
                 out[-1] = "%s = _SplitFields(%s, %r, %r)" % (head, expr, a["split_fields"][0], a["split_fields"][1])
-            if a.get("spelling_of"):
-                # lane wiring-core (parity-main G07 W2): the parameter as given when it is the same word as the read
-                head, expr = out[-1].split(" = ", 1)
-                out[-1] = "%s = _SpellingOf(%s, %r)" % (head, expr, a["spelling_of"])
+            # (Deleted, lane leftovers-b: the "spelling_of" wrapper `_SpellingOf`; the core answers the parameter as
+            # given, SchemaAttribute.spelling_of, core/member_schema_run.mojo `_given_spelling`)
             if a.get("live"):
                 # parity-nn W-NN9 (lane parity): named like a parameter: the core's live value, wrapped as a data
                 # descriptor so it wins over the construction value the instance dict keeps for get_params
@@ -2325,7 +2331,7 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)", "",
+            "                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
@@ -2752,6 +2758,10 @@ def function_lines(f, def_name=None):
                  if f.get("returns_param") else
                  ("    return _undefined_as(_function_call(%s, (%s%s), (%s%s)%s), " + ur + ")") if ur else
                  "    return _unchain(_function_call(%s, (%s%s), (%s%s)%s), _dshape)" if dd else
+                 # lane leftovers-b (parity-main G03 W8, "python_class"): the JSON answer as that estimator, made by
+                 # name from its fields (models.plan_for answers a ModelPlan); layout only
+                 ("    return _as_class(_function_call(%s, (%s%s), (%s%s)%s), " + repr(f["python_class"]) + ")")
+                 if f.get("python_class") else
                  "    return _function_call(%s, (%s%s), (%s%s)%s)")
     body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
@@ -2779,6 +2789,8 @@ def functions_py(plans):
             "from ._runtime import _digest_parts  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",
+            # lane leftovers-b (python_class): a JSON answer as the named estimator class
+            "from ._runtime import _as_class  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",

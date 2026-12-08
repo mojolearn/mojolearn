@@ -824,8 +824,9 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # a kernel_size, ["bool"]; "rows": true one container per row) and the dict's keys ("keys_from": the
                   # attribute whose values key each item: CauseSpecificCoxFitter.fitters_ by causes_)
                   "container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys",
-                  # lane wiring-core (parity-main G07 W2; manifest only): the param whose given spelling a text read
-                  # answers when the two are the same word (effective_metric_ of metric)
+                  # lane wiring-core (parity-main G07 W2): the param whose given spelling a text read answers when the
+                  # two are the same word (effective_metric_ of metric); lane leftovers-b: read by the CORE
+                  # (SchemaAttribute.spelling_of), no longer a manifest key
                   "spelling_of",
                   # lane wiring-core (G16 W5; manifest only): a RESULT attribute's [values field, lengths field]
                   # presented as a list of per-item arrays
@@ -2946,8 +2947,14 @@ def check_wave1_method(e, m, w):
                     a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)}))
                 or ("none_negative" in pa and (not isinstance(pa["none_negative"], list) or not set(
                     pa["none_negative"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)}))
+                # lane leftovers-b (parity-main G15 W4): "key" on a shaped answer: Python's (y, key) pair, key the dict
+                # of these one-element outputs in this order (Generator.dropout's {'seed', 'stream', 'p', 'scale',
+                # 'offset'}, origin/main bindings/generator_draw_native_door.mojo `_dropout_new_key`)
+                or ("key" in pa and (pa.get("form") != "shaped" or not isinstance(pa["key"], list) or not pa["key"]
+                                     or not set(pa["key"]) <= {o.get("name") for o in m.get("outputs", [])
+                                                               if isinstance(o, dict)}))
                 or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
-                                   "none_negative"}):
+                                   "none_negative", "key"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
@@ -5113,6 +5120,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.ragged_block = %d" % (k, _block_number(a["ragged_lengths"], _ABI)))
         # lane parity-wiring (wave 3): the presented forms the core answers (SchemaAttribute.present_bits, the
         # SCHEMA_PRESENT_* bits of core/member_schema_types.mojo) and a rank-3 attribute's extents (rank3_at / _kind)
+        if "spelling_of" in a:
+            # lane leftovers-b (parity-main G07 W2; SchemaAttribute.spelling_of): the core answers the named parameter
+            # as given when it is the code's word up to case (was the Python adapter's `_SpellingOf`)
+            body.append("    a%d.spelling_of = %s" % (k, mojo_str(a["spelling_of"])))
         if "shape_block" in a:
             # parity-large-c W5 (SchemaAttribute.shape_block): the state's full shape of the attribute
             body.append("    a%d.shape_block = %d" % (k, _block_number(a["shape_block"], _ABI)))
@@ -6566,7 +6577,7 @@ def manifest_estimators(estimators):
             # lane parity-wiring (wave 3): the container a language presents the read in (plan.py `container_of`);
             # the core's presented forms (present bits, rank3) need no manifest word: the form is the core's answer
             for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys",
-                        "spelling_of", "split_fields"):
+                        "split_fields"):  # (lane leftovers-b: "spelling_of" is the core's now, not in the manifest)
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
             entry["attributes"].append(attr)

@@ -46,6 +46,7 @@ from core.member_schema_types import (
     SCHEMA_DTYPE_TEXT, SCHEMA_ATTR_NEW_WORDS, SCHEMA_ATTR_REPEAT, SCHEMA_ATTR_MODE_TEXT, SCHEMA_ATTR_FIT_COPIED,
     SCHEMA_ATTR_STATE, SCHEMA_ATTR_NONE,
     SCHEMA_PRESENT_NONE_UNLESS_WORD, SCHEMA_RANK3_FEATURES, SCHEMA_RANK3_LEAD_WORD,
+    SCHEMA_VALUE_TEXT,  # lane leftovers-b (`_given_spelling`)
 )
 from core.member_convert import member_convert
 
@@ -352,6 +353,16 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     if a.source == SCHEMA_ATTR_BLOCK_DIM:
         return SchemaAttributeRead(view.rows if a.arg0 == 0 else view.cols)
     if a.source == SCHEMA_ATTR_TEXT_CODES:
+        if a.spelling_of.byte_length() > 0 and view.rows * view.cols == 1:
+            # lane leftovers-b (parity-main G07 W2): the named parameter AS GIVEN when it is the answer up to case
+            var spelled = _given_spelling(record, a, view, first)
+            if spelled.byte_length() > 0:
+                var bytes = List[UInt8](capacity=spelled.byte_length() + 1)
+                var span = spelled.as_bytes()
+                for b in range(len(span)):  # small-loop(the bytes of one text value)
+                    bytes.append(span[b])
+                bytes.append(UInt8(0))
+                return _text_read(bytes^)
         return _text_codes(e, a, view, first)
     if a.source == SCHEMA_ATTR_COLUMN:
         if a.arg0 >= view.cols:
@@ -580,6 +591,32 @@ def _shape_of_block(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds " + String(count)
             + " values, its shape block says " + String(product))
     return answer^
+
+
+def _given_spelling(record: MemberSchemaRecord, a: SchemaAttribute, view: MemberMatrix, first: Int) -> String:
+    """Lane leftovers-b (parity-main G07 W2; was the Python adapter's `_SpellingOf`): the text the caller gave the
+    parameter `a.spelling_of` when it names the one code of this read up to ASCII case (metric='L2' -> 'L2', as
+    origin/main's door answered the caller's spelling, bindings/radius_estimators_door.mojo `_effective_metric`); ""
+    when the parameter was not given as a text or names another word (a substitution: 'manhattan' stays as read). A
+    scan of the record's few named values and one compare, once per read."""
+    var code: Int
+    if view.dtype == MEMBER_F64:
+        code = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=first)[])
+    elif view.dtype == MEMBER_I32:
+        code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=first)[])
+    else:
+        return String("")
+    # (a code outside the texts: the member kept no code for a metric of its own route, the fingerprint metrics of the
+    # radius kinds (parity-large-a doubt): the caller's text is the effective metric, as origin/main answered it)
+    var coded = code >= 0 and code < len(a.texts)
+    for k in range(len(record.keys)):  # small-loop(the state's named values)
+        if record.keys[k] != a.spelling_of:
+            continue
+        ref given = record.values[k]
+        if given.kind != SCHEMA_VALUE_TEXT or (coded and given.text.lower() != a.texts[code]):
+            return String("")
+        return given.text.copy()
+    return String("")
 
 
 def _text_codes(e: SchemaEstimator, a: SchemaAttribute, view: MemberMatrix, first: Int) raises -> SchemaAttributeRead:
