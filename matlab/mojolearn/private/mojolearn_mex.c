@@ -130,7 +130,7 @@
     X(device_word)                                                                                                      \
     X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count) X(result_name)                  \
     X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                               \
-    X(estimator_attribute_shape_n) X(estimator_get_param_times)
+    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -1238,7 +1238,24 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
     ml_fail("%s: a %s is not a value the core takes inside a nested value", key, mxGetClassName(x));
 }
 
+static void ml_value_of_given(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i);
+
+/* lane leftovers-b (Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): a parameter the manifest
+ * marks positions (its value type carries "positions": matlab_template.py `value_type`) goes as given with
+ * MOJOLEARN_VALUE_BASE1 on a number kind; the core takes 1 off each element once. A logical (a mask) and None are no
+ * positions. One bit test per value */
 static void ml_value_of(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i) {
+    ml_value_of_given(v, key, types, out, i);
+    if (types != NULL && ml_type_has(types, "positions") && !mxIsLogical(v)) {
+        int64_t k = out->kinds[i];
+        if (k == MOJOLEARN_VALUE_INT || k == MOJOLEARN_VALUE_INTEGERS || k == MOJOLEARN_VALUE_NUMBERS ||
+            k == MOJOLEARN_VALUE_ARRAY || k == MOJOLEARN_VALUE_FLOAT) {
+            out->kinds[i] = k | MOJOLEARN_VALUE_BASE1;
+        }
+    }
+}
+
+static void ml_value_of_given(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i) {
     out->kinds[i] = MOJOLEARN_VALUE_NONE;
     out->numbers[i] = 0.0;
     out->integers[i] = 0;
@@ -1361,15 +1378,17 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         }
         if ((f = mxGetField(v, 0, "ml_fold_pairs")) != NULL) {
             /* ABI 15 (lane forms-b): EXPLICIT FOLDS (Model.m `fold_pairs`: {train, test} pairs as THE FOLDS WORDS,
-             * int64 [P, n_train..., n_test..., train rows..., test rows...], rows from 0 as the core counts them):
-             * MOJOLEARN_VALUE_FOLD_PAIRS, the words copied once; the core makes its `_IterableCV` splitter of them */
+             * int64 [P, n_train..., n_test..., train rows..., test rows...], rows from 1 as MATLAB counts them):
+             * MOJOLEARN_VALUE_FOLD_PAIRS | MOJOLEARN_VALUE_BASE1 (lane leftovers-b, Andrew 2026-12-08: MATLAB is
+             * 1-based like Julia and R; the core takes 1 off each row once), the words copied once; the core makes its
+             * `_IterableCV` splitter of them */
             if (mxGetClassID(f) != mxINT64_CLASS || mxGetNumberOfElements(f) < 1) {
                 ml_fail("%s: explicit folds travel as int64 words", key);
             }
             size_t n = mxGetNumberOfElements(f);
             int64_t *words = (int64_t *)mxMalloc(sizeof(int64_t) * n);
             memcpy(words, mxGetData(f), n * sizeof(int64_t));
-            out->kinds[i] = MOJOLEARN_VALUE_FOLD_PAIRS;
+            out->kinds[i] = MOJOLEARN_VALUE_FOLD_PAIRS | MOJOLEARN_VALUE_BASE1;
             out->integers[i] = (int64_t)n;
             out->tuples[i] = (const double *)(const void *)words;
             return;
@@ -2673,6 +2692,17 @@ static void cmd_class(ML_ARGS) {
     plhs[0] = ml_str(buf, (size_t)length);
 }
 
+/* 'index_base', handle, base: lane leftovers-b (Andrew, 2026-12-08: MATLAB counts from 1 like Julia and R): the
+ * library adds `base` to this state's position outputs (attributes, method outputs, get_params); Model.m sets 1 on
+ * every model it holds. The adapter shifts nothing. */
+static void cmd_index_base(ML_ARGS) {
+    (void)nlhs;
+    (void)plhs;
+    ML_NEED(3);
+    int64_t state = ml_i64(prhs[1], "handle"), base = ml_i64(prhs[2], "base");
+    ML_CHECK("estimator_index_base", ml_estimator_index_base(state, base));
+}
+
 /* 'clone', handle -> [handle, family]: scikit-learn's clone, a NEW UNFITTED state with the state's parameters. */
 static void cmd_clone(ML_ARGS) {
     (void)nlhs;
@@ -3349,6 +3379,7 @@ static const ml_entry ml_commands[] = {
     {"call_named", cmd_call_named, 6}, {"call_rich", cmd_call_rich, 6}, {"notices", cmd_notices, 2},
     {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1},
     {"attribute_states", cmd_attribute_states, 5}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
+    {"index_base", cmd_index_base, 0},
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 1}, {"model_save", cmd_model_save, 1},
     {"model_load", cmd_model_load, 2}, {"model_format", cmd_model_format, 1},
     {"estimator_model_format", cmd_estimator_model_format, 1}, {"digest", cmd_digest, 1}, {"used", cmd_used, 1},

@@ -175,7 +175,7 @@ from capi.capi_abi import (
 # outputs, the fit's keyword arrays
 from core.member_schema_types import (
     SchemaMethod, SchemaArray, SCHEMA_VALUE_BYTES, SCHEMA_OUT_STATE, SCHEMA_HOLDS_SELF, SCHEMA_ARRAY_INOUT,
-    SCHEMA_ARRAY_SPARSE_BIT,
+    SCHEMA_ARRAY_SPARSE_BIT, SCHEMA_VALUE_FLOAT,
 )
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
@@ -2819,6 +2819,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         if values[at].kind == SCHEMA_VALUE_INT:
             values[at].integer -= 1
             values[at].number -= 1.0
+        elif values[at].kind == SCHEMA_VALUE_FLOAT:
+            values[at].number -= 1.0  # (lane leftovers-b: MATLAB's whole double given as a position)
         for k in range(len(values[at].numbers)):  # small-loop(the value's positions, once per call)
             values[at].numbers[k] -= 1.0
         for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
