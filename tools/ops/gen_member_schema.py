@@ -4486,6 +4486,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     # (SchemaParam.json_text) and lifts a list of dicts into states of a class (SchemaParam.dict_lift)
     if p.get("json_text"):
         lines.append("    %s.json_text = True" % v)
+    if p.get("positions"):
+        lines.append("    %s.positions = True" % v)  # lane wiring-core: get_param answers it in the state's base
     if p.get("python_dict_lift"):
         lines.append("    %s.dict_lift = String(%s)" % (v, mojo_str(p["python_dict_lift"])))
     if t in ("numbers", "number_list", "int_list"):
@@ -5065,6 +5067,9 @@ def estimator_lines(i, e, texts, hooks, finishes):
         bits = sum(bit for key, bit in PRESENT_BITS.items() if a.get(key))
         if bits:
             body.append("    a%d.present_bits = %d" % (k, bits))
+        if a.get("positions"):
+            # lane wiring-core (no adapter shifts an index): the core adds the state's index base to this read
+            body.append("    a%d.positions = True" % k)
         r3 = a.get("rank3") if isinstance(a.get("rank3"), dict) else {}
         if "lead_word" in r3:
             body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["lead_word"]))
@@ -5104,6 +5109,13 @@ def method_pass3_lines(e, m, k, texts):
                  and o.get("absent_when_empty"))
     if absent:
         out.append("    m%d.out_absent_when_empty = %d" % (k, absent))
+    # lane wiring-core (no adapter shifts an index): the outputs of 0-based positions, a bit mask (bit 0: the method's
+    # one "output" marked "positions"); the core adds the state's index base where it writes them
+    pos = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict) and o.get("positions"))
+    if m.get("positions"):
+        pos |= 1
+    if pos:
+        out.append("    m%d.out_positions = %d" % (k, pos))
     # lane wire5-gen (core-labels-out W7, NOT_IN_CORE rows 5 / 7): the rows output's presented form, read by
     # core/member_present.mojo (SchemaMethod.shape_form: 1 "[n]", 2 "[n,k]", 3 "[n,t]", 4 X's rank-3 shape; UNSET 0
     # writes nothing) and each named output's role (SchemaMethod.out_roles, aligned with "outputs"; a one-output

@@ -2241,6 +2241,9 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.bound_dim2 = %d" % (v, dims.index(o["bound_plus"])))
         if o.get("count_axis"):
             out.append("    %s.count_axis = %d" % (v, o["count_axis"]))  # new-csp 2 (FunctionOutputSpec.count_axis)
+        if o.get("positions"):
+            # lane wiring-core (no adapter shifts an index): the C library adds the call's index base to this output
+            out.append("    %s.positions = True" % v)
         if "per_item" in o and not per_item_of_output(f, o):
             # THE ARRAY LIST (FunctionOutputSpec.per_item: the list array's index; dtype -1 "as_item"); genfix4: a
             # per_item naming a keys output writes nothing here (an entry output: the entry mints its fields)

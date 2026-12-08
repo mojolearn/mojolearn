@@ -1605,6 +1605,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(strided.y)
         _ = len(strided.weights)
         _ = len(names_held)
+        if entry[].index_base != 0 and entry[].record.named():
+            # lane wiring-core (no adapter shifts an index): the state's index base added once to the outputs the
+            # schema marks "positions" (kneighbors' indices, a tree's apply leaves); one compare for a 0-based state
+            _outputs_add_base(entry, op, method_query, call.dst, second, kept)
         if makes_state:
             # the made states minted (one mint, their holds), written (family, handle) into their dsts or the RESULT
             _state_outputs(entry, state, op, method_query, call, named.keys, named.values, n_dst, dsts, kept)
@@ -2411,18 +2415,22 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
     var named = List[String](capacity=n)
     var values = List[SchemaValue](capacity=n)
     # (W6) `made_states`: the `_IterableCV` states FOLD_PAIRS values made (the caller `_c_named` frees them on a refusal)
+    var base1_at = List[Int]()  # lane wiring-core: the values given 1-based (MOJOLEARN_VALUE_BASE1); none: no heap
     for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
         if keys != 0:
             named.append(_c_text(key_words[i]))
         else:
             named.append(order[i].copy())  # D1: the i-th parameter in the schema's order (no text read)
         var kind = Int(kind_words[i])
-        # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a
-        # FOLD_PAIRS kind says its rows count from 1 (Julia, R); the core takes 1 off each row once, below
-        var base1 = False
-        if (kind & CAPI_VALUE_BASE1) != 0 and (kind & ~CAPI_VALUE_BASE1) == CAPI_VALUE_FOLD_PAIRS:
-            base1 = True
-            kind = CAPI_VALUE_FOLD_PAIRS
+        # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a kind
+        # says the value's positions count from 1 (Julia, R): FOLD_PAIRS rows (below, in its branch), or an INT /
+        # INTEGERS / NUMBERS / ARRAY of positions (`base1_at`: 1 taken off each element once, after the loop; 0, the
+        # 1-based "none", becomes the core's -1). One bit test per value
+        var base1 = (kind & CAPI_VALUE_BASE1) != 0
+        if base1:
+            kind &= ~CAPI_VALUE_BASE1
+            if kind != CAPI_VALUE_FOLD_PAIRS:
+                base1_at.append(i)
         var lent = False
         if kind >= CAPI_VALUE_LENT and (kind & CAPI_VALUE_LENT) != 0:
             # ABI 11 (decision (q); lane LENT, core/member_lent.mojo): THE LENT FLAG. On a construction (`lends`: new /
@@ -2771,6 +2779,19 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
         else:
             values.append(SchemaValue(kind, number_words[i], text^))
+    for b in range(len(base1_at)):  # small-loop(the 1-based values of one call: none or a few)
+        # lane wiring-core: THE INDEX BASE, applied once here (Julia / R positions); every element of the value
+        var at = base1_at[b]
+        if values[at].lent_data != 0:
+            return _Named.refused(what + ": " + named[at] + " is 1-based (MOJOLEARN_VALUE_BASE1) and LENT: positions "
+                + "are copied, never lent")
+        if values[at].kind == SCHEMA_VALUE_INT:
+            values[at].integer -= 1
+            values[at].number -= 1.0
+        for k in range(len(values[at].numbers)):  # small-loop(the value's positions, once per call)
+            values[at].numbers[k] -= 1.0
+        for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
+            values[at].exact[k] -= 1
     return _Named(named^, values^)
 
 
@@ -3044,6 +3065,106 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         _put(dtype, SCHEMA_DTYPE_TEXT if attr.text else attr.dtype)  # ABI 9: NUL-ended UTF-8 values answer TEXT
         if dst != 0:
             schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
+            if which >= 0 and e.attributes[which].positions and entry[].index_base != 0:
+                # lane wiring-core: the state's index base added to a read of positions, once, in the caller's dst
+                _add_base(dst, attr.rows * max(attr.cols, 1), dst_dtype if dst_dtype >= 0 else attr.dtype,
+                          entry[].index_base)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+def _add_base(dst: Int, count: Int, dtype: Int, base: Int):
+    """Lane wiring-core (coordinator's rule: no adapter shifts an index): THE INDEX BASE added once to `count`
+    positions of `dtype` at `dst` (a 1-based language's state: Julia, R). The core's "none" word -1 becomes 0, the
+    1-based languages' none inside an array. A float or int word per element; other dtypes are no positions."""
+    var mask = dtype & 0xFF
+    if mask == MEMBER_I64:
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the read's positions, once per read)
+            w[k] += Int64(base)
+    elif mask == MEMBER_I32:
+        var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the read's positions, once per read)
+            w[k] += Int32(base)
+    elif mask == MEMBER_F64:
+        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the read's positions, once per read)
+            w[k] += Float64(base)
+    elif mask == MEMBER_F32:
+        var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the read's positions, once per read)
+            w[k] += Float32(base)
+
+
+def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: MemberMatrix, second: MemberMatrix,
+                      mut kept: List[ResultArray]) raises:
+    """Lane wiring-core: a call's outputs of positions (SchemaMethod.out_positions bit k) in the state's index base:
+    output 0 in the call's dst, output 1 in its second dst, any output kept in the RESULT by its name. Once per call of
+    a 1-based state."""
+    ref m = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op, method_query)]
+    var pos = m.out_positions
+    if pos == 0:
+        return
+    var base = entry[].index_base
+    if (pos & 1) != 0 and dst.data != 0:
+        _add_base(dst.data, dst.rows * max(dst.cols, 1), dst.dtype, base)
+    if (pos & 2) != 0 and second.data != 0:
+        _add_base(second.data, second.rows * max(second.cols, 1), second.dtype, base)
+    for k in range(len(m.out_names)):  # small-loop(the method's outputs: a handful)
+        if ((pos >> k) & 1) == 0:
+            continue
+        for f in range(len(kept)):  # small-loop(the RESULT's fields)
+            if kept[f].name == m.out_names[k]:
+                _add_base(Int(kept[f].data.unsafe_ptr()), kept[f].count(), kept[f].dtype, base)
+
+
+def _take_index_base(mut named: _Named) -> Int:
+    """Lane wiring-core: a function call's index base, the reserved named INT "__index_base__" (1 from a 1-based
+    language: Julia, R), taken out of the values the function reads; 0 when not given. One compare per value."""
+    for i in range(len(named.keys)):  # small-loop(the call's named values)
+        if named.keys[i] == "__index_base__":
+            var base = Int(named.values[i].integer)
+            _ = named.keys.pop(i)
+            _ = named.values.pop(i)
+            return base
+    return 0
+
+
+def _function_add_base(function: Int, outs: List[FunctionView], result: Int, base: Int) raises:
+    """Lane wiring-core: a function's outputs of positions (FunctionOutputSpec.positions) in the caller's index base:
+    the caller's dst views (visible outputs in order) and the RESULT's fields by name. Once per call given a base."""
+    var plan = function_plan_at(function)
+    ref specs = plan[].layout.outputs
+    var visible = 0
+    for k in range(len(specs)):  # small-loop(the function's outputs)
+        if specs[k].hidden:
+            continue
+        if specs[k].positions:
+            if visible < len(outs) and outs[visible].data != 0:
+                _add_base(outs[visible].data, outs[visible].rows * max(outs[visible].cols, 1), outs[visible].dtype,
+                          base)
+            elif result != 0:
+                var kept = result_at(result)
+                for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields)
+                    if kept[].arrays[f].name == specs[k].name:
+                        _add_base(Int(kept[].arrays[f].data.unsafe_ptr()), kept[].arrays[f].count(),
+                                  kept[].arrays[f].dtype, base)
+        visible += 1
+
+
+@export
+def mojolearn_estimator_index_base(state: Int, base: Int) abi("C") -> Int:
+    """THE INDEX BASE of a state's position outputs (ABI 15, lane wiring-core): 0 (the core's, the default) or 1 (a
+    1-based language: Julia, R), added by the C library where it writes an attribute, a method output or a RESULT field
+    the schema marks "positions". The values a caller GIVES 1-based carry MOJOLEARN_VALUE_BASE1 instead. Once per state,
+    after its construction (a loaded or handle-valued state too)."""
+    if state == 0 or (base != 0 and base != 1):
+        return _arguments("mojolearn_estimator_index_base: state is a live handle and base 0 or 1, got "
+            + String(state) + ", " + String(base))
+    try:
+        var entry = member_state_find(state)
+        entry[].index_base = base
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -3684,7 +3805,23 @@ def _param_value(state: Int, key: Int, what: String) raises -> SchemaValue:
     `member_host_param_value`: the named check, the value it was made or set_params with, else the default, Python's
     KeyError words). The C entry finds the state and decodes the key. Once per read."""
     var entry = _entry_here(state, what)
-    return member_host_param_value(entry[].record, _c_text(key))
+    var wanted = _c_text(key)
+    var value = member_host_param_value(entry[].record, wanted)
+    if entry[].index_base != 0 and entry[].record.named():
+        # lane wiring-core (no adapter shifts an index): a positions param answered in the state's index base (a
+        # 1-based language's get_params); one compare for a 0-based state
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        for j in range(len(e.params)):  # small-loop(the estimator's params, once per such read)
+            if e.params[j].name == wanted and e.params[j].positions:
+                var base = entry[].index_base
+                if value.kind == SCHEMA_VALUE_INT:
+                    value.integer += Int64(base)
+                    value.number += Float64(base)
+                for k in range(len(value.numbers)):  # small-loop(the value's positions)
+                    value.numbers[k] += Float64(base)
+                for k in range(len(value.exact)):  # small-loop(the value's exact positions)
+                    value.exact[k] += Int64(base)
+    return value^
 
 
 @export
@@ -4140,6 +4277,7 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
                              "mojolearn_function_outputs")
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
+        _ = _take_index_base(named)  # lane wiring-core: the reserved base value is no value of the function's
         var sizes = List[Int]()
         try:
             var given = _c_views(n_arrays, array_keys, 0, ranks, shapes, 0, "mojolearn_function_outputs array")
@@ -4184,11 +4322,14 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
         var handle = 0
+        var base = _take_index_base(named)  # lane wiring-core: the reserved "__index_base__" value (0 none given)
         try:
             var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
             var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
             handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
                                   n_values)
+            if base != 0:
+                _function_add_base(function, outs.views, handle, base)
         except error:
             _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
             raise error^

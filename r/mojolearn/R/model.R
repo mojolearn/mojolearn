@@ -164,18 +164,20 @@ centers <- function(model, ...) UseMethod("centers")
 .ml_values <- function(estimator, params, types = .ml_spec(estimator)$values,
                        readings = .ml_spec(estimator)$readings,
                        pos_params = .ml_spec(estimator)$position_params) {
-  # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r): a parameter whose integers are positions (the manifest's
-  # "positions": a GBDT's categorical_features column indices; lane W2-GEN: a method keyword or a function value marked
-  # so, `pos_params` given by the caller) is given from 1, as R counts, and reaches the core from 0: one subtraction
-  # per such value, here at the boundary (a logical mask is not positions and is passed as it is); R's NA is the core's
-  # "none" (-1)
-  if (length(pos_params) > 0L) {
-    for (key in intersect(names(params), pos_params)) {
-      p <- params[[key]]
-      if (!is.logical(p) && (is.numeric(p) || inherits(p, "integer64"))) {
-        if (is.numeric(p) && anyNA(p)) p[is.na(p)] <- 0L
-        params[[key]] <- p - 1L
-      }
+  # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r; lane wiring-core: no adapter shifts an index): a parameter
+  # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices; a method
+  # keyword or a function value marked so, `pos_params`; a value carrying attr "ml_base1") is sent AS GIVEN, from 1,
+  # with MOJOLEARN_VALUE_BASE1 or-ed into its kind below: the core takes 1 off once (a logical mask is not positions
+  # and goes unflagged); R's NA is the core's 1-based "none", 0
+  base1 <- character(0)
+  for (key in names(params)) {
+    p <- params[[key]]
+    if ((key %in% pos_params || isTRUE(attr(p, "ml_base1"))) && !is.logical(p) &&
+        (is.numeric(p) || inherits(p, "integer64"))) {
+      if (is.numeric(p) && anyNA(p)) p[is.na(p)] <- 0L
+      attr(p, "ml_base1") <- NULL
+      params[[key]] <- p
+      base1 <- c(base1, key)
     }
   }
   n <- length(params)
@@ -364,6 +366,11 @@ centers <- function(model, ...) UseMethod("centers")
       }
       numbers[i] <- v
     }
+  }
+  # (lane wiring-core: the 1-based positions marked once, MOJOLEARN_VALUE_BASE1; the core shifts them)
+  if (length(base1) > 0L) {
+    at <- keys %in% base1
+    kinds[at] <- bitwOr(as.integer(kinds[at]), 512L)
   }
   list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts, tuples = tuples,
        handles = handles)
@@ -1232,11 +1239,14 @@ is_live <- function(model) {
 # A negative word is the core's "none" (OPTICS' predecessor_ of the first row, a search's missing neighbour): NA. One
 # vectorized pass per read, at the boundary; identifiers (a hash index, a class code) are not marked and stay as they
 # are.
+# Positions come from the library already 1-based (lane wiring-core: mojolearn_estimator_index_base on every adopted
+# state, "__index_base__" on every function call; no adapter adds or subtracts 1): the core's "none" word is then 0,
+# R's NA. A comparison, no arithmetic.
 .ml_positions <- function(x) {
   if (is.list(x)) return(lapply(x, .ml_positions))
   if (!is.numeric(x)) return(x)
-  x[!is.na(x) & x < 0] <- NA
-  x + 1L
+  x[!is.na(x) & x <= 0] <- NA
+  x
 }
 
 # The core's operation words this runtime names (capi/mojolearn_core.h MOJOLEARN_OP_FIT / _PARTIAL_FIT).
@@ -1403,7 +1413,7 @@ is_live <- function(model) {
   if (!is.numeric(i) || length(i) != 1L || is.na(i) || i < 1 || i != round(i)) {
     stop(sprintf("[[ of a %s takes one position from 1", x$estimator), call. = FALSE)
   }
-  .ml_apply(x, method, NULL, keywords = stats::setNames(list(as.integer(i) - 1L), keyword))
+  .ml_apply(x, method, NULL, keywords = stats::setNames(list(structure(as.integer(i), ml_base1 = TRUE)), keyword))
 }
 
 # `...`: the fit method's keywords by name (RandomForest's feature_importances = TRUE), checked by the core. X NULL:
@@ -1936,7 +1946,8 @@ print.mojolearn_model <- function(x, ...) {
       stop(sprintf("%s() takes its other arguments by name", sub(".*\\.", "", path)), call. = FALSE)
     }
   }
-  given <- c(values, extra)
+  # (lane wiring-core: R counts from 1; the library adds the base to the function's position outputs)
+  given <- c(values, extra, list(`__index_base__` = 1L))
   info <- .ml_fn_spec(path)
   types <- info$values
   v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL,

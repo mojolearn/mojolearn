@@ -383,6 +383,9 @@ struct FunctionOutputSpec(Copyable, Movable):
     # into int word `dtype_word` for the entry; `dtype` otherwise
     var dtype_follows: Int
     var dtype_word: Int
+    # lane wiring-core (no adapter shifts an index): the output holds 0-based positions; the C library adds the call's
+    # index base (the reserved "__index_base__" value of a 1-based language) where it writes it
+    var positions: Bool
 
     def __init__(out self, var name: String, kind: Int, dtype: Int, rank: Int, slot: Int):
         self.name = name^
@@ -424,6 +427,7 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.state_kind = -1
         self.dtype_follows = -1
         self.dtype_word = -1
+        self.positions = False
         if self.is_state:
             self.kind = FUNCTION_OUTPUT_DATA
             self.by_entry = True

@@ -2070,6 +2070,9 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     }
     h->family = family;
     h->state = state;
+    /* lane wiring-core (no adapter shifts an index): R counts from 1; the library adds the base to this state's position
+     * outputs (attributes, method outputs, get_params). Every model R holds is adopted here, once. */
+    (void)mojolearn_estimator_index_base(state, 1);
     size_t n = strlen(estimator);
     if (n >= ML_NAME_CAP) n = ML_NAME_CAP - 1;
     memcpy(h->estimator, estimator, n);

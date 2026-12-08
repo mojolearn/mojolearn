@@ -1500,6 +1500,13 @@ int64_t mojolearn_estimator_attribute_shape(const char *estimator, int64_t state
 int64_t mojolearn_estimator_attribute_shape_n(const char *estimator, int64_t state, const char *attribute,
                                               int64_t *rank, int64_t *extents, int64_t capacity);
 
+/* ABI 15 (lane wiring-core): THE INDEX BASE of a state's position outputs, 0 (the core's, the default) or 1 (a 1-based
+ * language: Julia, R). The library adds it where it writes an attribute, a method output, a RESULT field or a
+ * get_param value the schema marks "positions" (the core's "none" word -1 becomes 0). Values a caller GIVES 1-based
+ * carry MOJOLEARN_VALUE_BASE1 (the library takes 1 off once). A function call takes its base as the reserved named
+ * INT "__index_base__". No adapter adds or subtracts 1. */
+int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
+
 /* ABI 10 (decision (d)): A HANDLE-VALUED ATTRIBUTE (an attribute whose value is an estimator: a GP's fitted kernel_,
  * a meta-estimator's fitted estimators_, a search's best_estimator_) as a RESULT: *result receives its handle (read it
  * with mojolearn_result_get, free it with mojolearn_result_free). Its fields: `name` (int64: rank 0 one NEW state

@@ -79,8 +79,13 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
     # Program its session, a decode session its block and state, a C53 "keep" param's state): each was held once when
     # this state was minted (`member_state_keep`) and is let go once when this state is released (`member_state_release`)
     var held: List[Int]
+    # lane wiring-core (coordinator's rule: no adapter shifts an index): THE INDEX BASE of this state's position
+    # outputs (0, the core's; 1 for a 1-based language: Julia, R), set once by mojolearn_estimator_index_base and added
+    # by the core where it writes an attribute, method output or RESULT field the schema marks "positions"
+    var index_base: Int
 
     def __init__(out self):
+        self.index_base = 0
         self.generation = 0
         self.live = False
         self.family = -1
@@ -128,7 +133,8 @@ struct MemberStateTable(Defaultable, Movable):
 # V11 (lane parity-large-a, 2026-12-08): MemberLabels gained `sorted_words` / `order` (classes in a given order) and
 # MemberSchemaRecord gained `cv_spec` (a TargetEncoder's splitter spec, copied at construction); name and version move
 # together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV11", 11]
+# V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV12", 12]
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
@@ -170,6 +176,7 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         entry[].holders = 0
         entry[].free_pending = False
         entry[].held = List[Int]()
+        entry[].index_base = 0  # lane wiring-core: positions count from 0 until the adapter says 1
         entry[].live = True
         return entry[].generation * _INDEX_SPAN + index + 1
     finally:
