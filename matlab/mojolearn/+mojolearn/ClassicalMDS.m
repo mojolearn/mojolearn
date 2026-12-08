@@ -3,6 +3,7 @@ classdef ClassicalMDS < mojolearn.Model
 %
 %   m = mojolearn.ClassicalMDS(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_components: Embedding dimension (int, default 2).

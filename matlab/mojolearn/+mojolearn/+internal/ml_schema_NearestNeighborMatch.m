@@ -34,7 +34,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'match', 'estimate_att', 'att_interval'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', 'result', 'outputs', {{'treated_index', 'control_index'}}, 'param_names', {{'treatment'}}, 'param_types', {{'array|list'}}, 'positional', {{'X', 'treatment'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {{'att', 'stderr'}}, 'param_names', {{'treatment'}}, 'param_types', {{'array|list'}}, 'positional', {{'y', 'X', 'treatment'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', 'result', 'outputs', {{'treated_index', 'control_index'}}, 'param_names', {{'treatment'}}, 'param_types', {{'array|list'}}, 'positional', {{'X', 'treatment'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
+s.method_info{2} = struct('call', 'result', 'outputs', {{'att', 'stderr'}}, 'param_names', {{'treatment'}}, 'param_types', {{'array|list'}}, 'positional', {{'y', 'X', 'treatment'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{3} = struct('call', 'result', 'outputs', {{'lower', 'upper'}}, 'param_names', {{'alpha'}}, 'param_types', {{'float'}}, 'positional', {{'alpha'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

@@ -309,11 +309,13 @@ impl IVFPQIndex {
         IVFPQIndexBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_IVFPQINDEX__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     pub fn search<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_IVFPQINDEX__SEARCH.get()?, x.into(), None, None)
@@ -579,11 +581,13 @@ impl IVFSQIndex {
         IVFSQIndexBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_IVFSQINDEX__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     pub fn search<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_IVFSQINDEX__SEARCH.get()?, x.into(), None, None)
@@ -833,11 +837,13 @@ impl IVFRaBitQIndex {
         IVFRaBitQIndexBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_IVFRABITQINDEX__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     pub fn search<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_IVFRABITQINDEX__SEARCH.get()?, x.into(), None, None)
@@ -1110,11 +1116,13 @@ impl CagraIndex {
         CagraIndexBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CAGRAINDEX__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     pub fn search<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CAGRAINDEX__SEARCH.get()?, x.into(), None, None)
@@ -2837,6 +2845,7 @@ impl CoxTimeVaryingFitter {
         CoxTimeVaryingFitterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_COXTIMEVARYINGFITTER__FIT.get()?, x.into(), None, None)
@@ -2866,6 +2875,7 @@ impl CoxTimeVaryingFitter {
         self.inner.fit_spec(M_COXTIMEVARYINGFITTER__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_partial_hazard` of the Python class: `X` -> `F64[m]`.
     pub fn predict_partial_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_COXTIMEVARYINGFITTER__PREDICT_PARTIAL_HAZARD.get()?, x.into(), None)
@@ -2879,6 +2889,7 @@ impl CoxTimeVaryingFitter {
         self.inner.call_into(M_COXTIMEVARYINGFITTER__PREDICT_PARTIAL_HAZARD.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_partial_hazard` of the Python class: `X` -> `F64[m]`.
     pub fn predict_log_partial_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_COXTIMEVARYINGFITTER__PREDICT_LOG_PARTIAL_HAZARD.get()?, x.into(), None)
@@ -3232,16 +3243,19 @@ impl ComBat {
         ComBatBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_COMBAT__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_COMBAT__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_COMBAT__TRANSFORM.get()?, x.into(), None)
@@ -3528,16 +3542,19 @@ impl LogisticRegressionPropensityModel {
         LogisticRegressionPropensityModelBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOGISTICREGRESSIONPROPENSITYMODEL__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> its named outputs ([`Outputs`]: `p`).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGISTICREGRESSIONPROPENSITYMODEL__PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `p`).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
         self.inner.fit_result(M_LOGISTICREGRESSIONPROPENSITYMODEL__FIT_PREDICT.get()?, x.into(), Some(y.into()), None)
@@ -3736,6 +3753,7 @@ impl IPWEstimator {
         IPWEstimatorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place. `X`, `treatment`, `y`, `p` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_IPWESTIMATOR__FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -3752,6 +3770,7 @@ impl IPWEstimator {
         self.inner.fit_spec(M_IPWESTIMATOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `estimate_ate` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `effect`, `lower`, `upper`). `X`, `treatment`, `y`, `p` by name in [`Options`].
     pub fn estimate_ate<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.fit_result(M_IPWESTIMATOR__ESTIMATE_ATE.get()?, x.unwrap_or_else(View::none), y, None)
@@ -4038,6 +4057,7 @@ impl DRLearner {
 
     // LEFT: DRLearner.fit: DRLearner.fit: positional ['y', 'T'] does not name every argument the Rust method takes (X, y)
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `effect` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `effect`).
     pub fn effect<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_DRLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, None)
@@ -4054,6 +4074,7 @@ impl DRLearner {
         self.inner.call_result(M_DRLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `ate` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `ate`).
     pub fn ate<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_DRLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, None)
@@ -4070,6 +4091,7 @@ impl DRLearner {
         self.inner.call_result(M_DRLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `ate_interval` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `lower`, `upper`).
     pub fn ate_interval<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_DRLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, None)
@@ -4345,6 +4367,7 @@ impl NearestNeighborMatch {
         NearestNeighborMatchBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `match` of the Python class: `X` -> its named outputs ([`Outputs`]: `treated_index`, `control_index`). `treatment` by name in [`Options`].
     pub fn match_<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_NEARESTNEIGHBORMATCH__MATCH_.get()?, x.into(), None, None)
@@ -4360,6 +4383,7 @@ impl NearestNeighborMatch {
         self.inner.call_result(M_NEARESTNEIGHBORMATCH__MATCH_.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `estimate_att` of the Python class: `X`, `y` (optional) -> its named outputs ([`Outputs`]: `att`, `stderr`). `y`, `X`, `treatment` by name in [`Options`].
     pub fn estimate_att<'a>(&self, y: Option<Target<'a>>, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_NEARESTNEIGHBORMATCH__ESTIMATE_ATT.get()?, x.into(), y, None)
@@ -4583,6 +4607,7 @@ impl SLearner {
 
     // LEFT: SLearner.fit: SLearner.fit: positional ['y', 'T'] does not name every argument the Rust method takes (X, y)
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `effect` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `effect`).
     pub fn effect<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, None)
@@ -4599,6 +4624,7 @@ impl SLearner {
         self.inner.call_result(M_SLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `ate` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `ate`).
     pub fn ate<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, None)
@@ -4615,6 +4641,7 @@ impl SLearner {
         self.inner.call_result(M_SLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> its named outputs ([`Outputs`]: `effect`).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SLEARNER__PREDICT.get()?, x.into(), None, None)
@@ -4788,6 +4815,7 @@ impl TLearner {
 
     // LEFT: TLearner.fit: TLearner.fit: positional ['y', 'T'] does not name every argument the Rust method takes (X, y)
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `effect` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `effect`).
     pub fn effect<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_TLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, None)
@@ -4804,6 +4832,7 @@ impl TLearner {
         self.inner.call_result(M_TLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `ate` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `ate`).
     pub fn ate<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_TLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, None)
@@ -4820,6 +4849,7 @@ impl TLearner {
         self.inner.call_result(M_TLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> its named outputs ([`Outputs`]: `effect`).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_TLEARNER__PREDICT.get()?, x.into(), None, None)
@@ -5005,6 +5035,7 @@ impl XLearner {
 
     // LEFT: XLearner.fit: XLearner.fit: positional ['y', 'T'] does not name every argument the Rust method takes (X, y)
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `effect` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `effect`).
     pub fn effect<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_XLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, None)
@@ -5021,6 +5052,7 @@ impl XLearner {
         self.inner.call_result(M_XLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `ate` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `ate`).
     pub fn ate<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_XLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, None)
@@ -5037,6 +5069,7 @@ impl XLearner {
         self.inner.call_result(M_XLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> its named outputs ([`Outputs`]: `effect`).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_XLEARNER__PREDICT.get()?, x.into(), None, None)
@@ -5261,6 +5294,7 @@ impl ElasticNet {
         ElasticNetBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ELASTICNET__FIT.get()?, x.into(), Some(y.into()), None)
@@ -5273,6 +5307,7 @@ impl ElasticNet {
         self.inner.fit_spec(M_ELASTICNET__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ELASTICNET__PREDICT.get()?, x.into(), None)
@@ -5286,6 +5321,7 @@ impl ElasticNet {
         self.inner.call_into(M_ELASTICNET__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ELASTICNET__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -5545,6 +5581,7 @@ impl Lasso {
         LassoBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LASSO__FIT.get()?, x.into(), Some(y.into()), None)
@@ -5557,6 +5594,7 @@ impl Lasso {
         self.inner.fit_spec(M_LASSO__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LASSO__PREDICT.get()?, x.into(), None)
@@ -5570,6 +5608,7 @@ impl Lasso {
         self.inner.call_into(M_LASSO__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LASSO__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -5775,11 +5814,13 @@ impl Cholesky {
         CholeskyBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CHOLESKY__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `solve` of the Python class: `X` -> `F32[n,r]`.
     pub fn solve<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CHOLESKY__SOLVE.get()?, x.into(), None)
@@ -6088,16 +6129,19 @@ impl CNNClassifier {
         CNNClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CNNCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_CNNCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -7282,6 +7326,7 @@ impl GaussianCopula {
         self.inner.call_result(M_GAUSSIANCOPULA__RVS.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `logpdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn logpdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANCOPULA__LOGPDF.get()?, x.into(), None)
@@ -7305,6 +7350,7 @@ impl GaussianCopula {
         self.inner.call_into(M_GAUSSIANCOPULA__LOGPDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `pdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn pdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANCOPULA__PDF.get()?, x.into(), None)
@@ -7328,6 +7374,7 @@ impl GaussianCopula {
         self.inner.call_into(M_GAUSSIANCOPULA__PDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_corr_param` of the Python class: `X` -> its named outputs ([`Outputs`]: `param`).
     pub fn fit_corr_param<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GAUSSIANCOPULA__FIT_CORR_PARAM.get()?, x.into(), None, None)
@@ -7526,6 +7573,7 @@ impl StudentTCopula {
         self.inner.call_result(M_STUDENTTCOPULA__RVS.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `logpdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn logpdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_STUDENTTCOPULA__LOGPDF.get()?, x.into(), None)
@@ -7549,6 +7597,7 @@ impl StudentTCopula {
         self.inner.call_into(M_STUDENTTCOPULA__LOGPDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `pdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn pdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_STUDENTTCOPULA__PDF.get()?, x.into(), None)
@@ -7572,6 +7621,7 @@ impl StudentTCopula {
         self.inner.call_into(M_STUDENTTCOPULA__PDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_corr_param` of the Python class: `X` -> its named outputs ([`Outputs`]: `param`).
     pub fn fit_corr_param<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_STUDENTTCOPULA__FIT_CORR_PARAM.get()?, x.into(), None, None)
@@ -7758,6 +7808,7 @@ impl ClaytonCopula {
         self.inner.call_result(M_CLAYTONCOPULA__RVS.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `logpdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn logpdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CLAYTONCOPULA__LOGPDF.get()?, x.into(), None)
@@ -7781,6 +7832,7 @@ impl ClaytonCopula {
         self.inner.call_into(M_CLAYTONCOPULA__LOGPDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `pdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn pdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CLAYTONCOPULA__PDF.get()?, x.into(), None)
@@ -7804,6 +7856,7 @@ impl ClaytonCopula {
         self.inner.call_into(M_CLAYTONCOPULA__PDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `cdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn cdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CLAYTONCOPULA__CDF.get()?, x.into(), None)
@@ -7827,6 +7880,7 @@ impl ClaytonCopula {
         self.inner.call_into(M_CLAYTONCOPULA__CDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_corr_param` of the Python class: `X` -> its named outputs ([`Outputs`]: `param`).
     pub fn fit_corr_param<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CLAYTONCOPULA__FIT_CORR_PARAM.get()?, x.into(), None, None)
@@ -8020,6 +8074,7 @@ impl GumbelCopula {
         self.inner.call_result(M_GUMBELCOPULA__RVS.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `logpdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn logpdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GUMBELCOPULA__LOGPDF.get()?, x.into(), None)
@@ -8043,6 +8098,7 @@ impl GumbelCopula {
         self.inner.call_into(M_GUMBELCOPULA__LOGPDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `pdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn pdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GUMBELCOPULA__PDF.get()?, x.into(), None)
@@ -8066,6 +8122,7 @@ impl GumbelCopula {
         self.inner.call_into(M_GUMBELCOPULA__PDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `cdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn cdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GUMBELCOPULA__CDF.get()?, x.into(), None)
@@ -8089,6 +8146,7 @@ impl GumbelCopula {
         self.inner.call_into(M_GUMBELCOPULA__CDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_corr_param` of the Python class: `X` -> its named outputs ([`Outputs`]: `param`).
     pub fn fit_corr_param<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GUMBELCOPULA__FIT_CORR_PARAM.get()?, x.into(), None, None)
@@ -8282,6 +8340,7 @@ impl FrankCopula {
         self.inner.call_result(M_FRANKCOPULA__RVS.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `logpdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn logpdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_FRANKCOPULA__LOGPDF.get()?, x.into(), None)
@@ -8305,6 +8364,7 @@ impl FrankCopula {
         self.inner.call_into(M_FRANKCOPULA__LOGPDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `pdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn pdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_FRANKCOPULA__PDF.get()?, x.into(), None)
@@ -8328,6 +8388,7 @@ impl FrankCopula {
         self.inner.call_into(M_FRANKCOPULA__PDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `cdf` of the Python class: `X` -> `F32[n]`. `args` by name in [`Options`].
     pub fn cdf<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_FRANKCOPULA__CDF.get()?, x.into(), None)
@@ -8351,6 +8412,7 @@ impl FrankCopula {
         self.inner.call_into(M_FRANKCOPULA__CDF.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_corr_param` of the Python class: `X` -> its named outputs ([`Outputs`]: `param`).
     pub fn fit_corr_param<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_FRANKCOPULA__FIT_CORR_PARAM.get()?, x.into(), None, None)
@@ -8527,16 +8589,19 @@ impl EmpiricalCovariance {
         EmpiricalCovarianceBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_EMPIRICALCOVARIANCE__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_EMPIRICALCOVARIANCE__SCORE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
     pub fn mahalanobis<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_EMPIRICALCOVARIANCE__MAHALANOBIS.get()?, x.into(), None)
@@ -8550,6 +8615,7 @@ impl EmpiricalCovariance {
         self.inner.call_into(M_EMPIRICALCOVARIANCE__MAHALANOBIS.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `error_norm` of the Python class: `X` -> one number.
     pub fn error_norm<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_EMPIRICALCOVARIANCE__ERROR_NORM.get()?, x.into(), None, None)
@@ -8755,16 +8821,19 @@ impl ShrunkCovariance {
         ShrunkCovarianceBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SHRUNKCOVARIANCE__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SHRUNKCOVARIANCE__SCORE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
     pub fn mahalanobis<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SHRUNKCOVARIANCE__MAHALANOBIS.get()?, x.into(), None)
@@ -8778,6 +8847,7 @@ impl ShrunkCovariance {
         self.inner.call_into(M_SHRUNKCOVARIANCE__MAHALANOBIS.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `error_norm` of the Python class: `X` -> one number.
     pub fn error_norm<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SHRUNKCOVARIANCE__ERROR_NORM.get()?, x.into(), None, None)
@@ -8983,16 +9053,19 @@ impl LedoitWolf {
         LedoitWolfBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LEDOITWOLF__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LEDOITWOLF__SCORE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
     pub fn mahalanobis<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LEDOITWOLF__MAHALANOBIS.get()?, x.into(), None)
@@ -9006,6 +9079,7 @@ impl LedoitWolf {
         self.inner.call_into(M_LEDOITWOLF__MAHALANOBIS.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `error_norm` of the Python class: `X` -> one number.
     pub fn error_norm<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LEDOITWOLF__ERROR_NORM.get()?, x.into(), None, None)
@@ -9210,16 +9284,19 @@ impl OAS {
         OASBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_OAS__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_OAS__SCORE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
     pub fn mahalanobis<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_OAS__MAHALANOBIS.get()?, x.into(), None)
@@ -9233,6 +9310,7 @@ impl OAS {
         self.inner.call_into(M_OAS__MAHALANOBIS.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `error_norm` of the Python class: `X` -> one number.
     pub fn error_norm<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_OAS__ERROR_NORM.get()?, x.into(), None, None)
@@ -10584,11 +10662,13 @@ impl CSP {
         CSPBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CSP__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CSP__TRANSFORM.get()?, x.into(), None)
@@ -10602,11 +10682,13 @@ impl CSP {
         self.inner.call_into(M_CSP__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_CSP__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,q]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CSP__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -10835,11 +10917,13 @@ impl SPoC {
         SPoCBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPOC__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPOC__TRANSFORM.get()?, x.into(), None)
@@ -10853,11 +10937,13 @@ impl SPoC {
         self.inner.call_into(M_SPOC__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SPOC__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,q]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPOC__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -11063,11 +11149,13 @@ impl Xdawn {
         XdawnBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_XDAWN__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,q]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_XDAWN__TRANSFORM.get()?, x.into(), None)
@@ -11081,6 +11169,7 @@ impl Xdawn {
         self.inner.call_into(M_XDAWN__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,q]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_XDAWN__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -11375,11 +11464,13 @@ impl DARTRegressor {
         DARTRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_DARTREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F64[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_DARTREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -11393,6 +11484,7 @@ impl DARTRegressor {
         self.inner.call_into(M_DARTREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_DARTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -11693,16 +11785,19 @@ impl DARTClassifier {
         DARTClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_DARTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_DARTCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_DARTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -11716,6 +11811,7 @@ impl DARTClassifier {
         self.inner.call_into(M_DARTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F64[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_DARTCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
@@ -11729,6 +11825,7 @@ impl DARTClassifier {
         self.inner.call_into(M_DARTCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_DARTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -11966,11 +12063,13 @@ impl PCA {
         PCABuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PCA__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PCA__TRANSFORM.get()?, x.into(), None)
@@ -11984,11 +12083,13 @@ impl PCA {
         self.inner.call_into(M_PCA__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_PCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PCA__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -12264,11 +12365,13 @@ impl TruncatedSVD {
         TruncatedSVDBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_TRUNCATEDSVD__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_TRUNCATEDSVD__TRANSFORM.get()?, x.into(), None)
@@ -12282,11 +12385,13 @@ impl TruncatedSVD {
         self.inner.call_into(M_TRUNCATEDSVD__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_TRUNCATEDSVD__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_TRUNCATEDSVD__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -12559,6 +12664,7 @@ impl KernelDensity {
         KernelDensityBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KERNELDENSITY__FIT.get()?, x.into(), None, None)
@@ -12571,6 +12677,7 @@ impl KernelDensity {
         self.inner.fit_spec(M_KERNELDENSITY__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F32[n]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KERNELDENSITY__SCORE_SAMPLES.get()?, x.into(), None)
@@ -12584,6 +12691,7 @@ impl KernelDensity {
         self.inner.call_into(M_KERNELDENSITY__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_KERNELDENSITY__SCORE.get()?, x.into(), None, None)
@@ -12821,6 +12929,7 @@ impl DBSCAN {
         DBSCANBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_DBSCAN__FIT.get()?, x.into(), None, None)
@@ -12833,6 +12942,7 @@ impl DBSCAN {
         self.inner.fit_spec(M_DBSCAN__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_DBSCAN__FIT_PREDICT.get()?, x.into(), None, None)
@@ -12845,6 +12955,7 @@ impl DBSCAN {
         self.inner.fit_rows(M_DBSCAN__FIT_PREDICT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_DBSCAN__PREDICT.get()?, x.into(), None)
@@ -13090,16 +13201,19 @@ impl LinearDiscriminantAnalysis {
         LinearDiscriminantAnalysisBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LINEARDISCRIMINANTANALYSIS__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LINEARDISCRIMINANTANALYSIS__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LINEARDISCRIMINANTANALYSIS__PREDICT_PROBA.get()?, x.into(), None)
@@ -13113,6 +13227,7 @@ impl LinearDiscriminantAnalysis {
         self.inner.call_into(M_LINEARDISCRIMINANTANALYSIS__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LINEARDISCRIMINANTANALYSIS__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -13126,6 +13241,7 @@ impl LinearDiscriminantAnalysis {
         self.inner.call_into(M_LINEARDISCRIMINANTANALYSIS__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_joint_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_joint_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LINEARDISCRIMINANTANALYSIS__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), None)
@@ -13139,6 +13255,7 @@ impl LinearDiscriminantAnalysis {
         self.inner.call_into(M_LINEARDISCRIMINANTANALYSIS__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,c]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LINEARDISCRIMINANTANALYSIS__DECISION_FUNCTION.get()?, x.into(), None)
@@ -13152,6 +13269,7 @@ impl LinearDiscriminantAnalysis {
         self.inner.call_into(M_LINEARDISCRIMINANTANALYSIS__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LINEARDISCRIMINANTANALYSIS__TRANSFORM.get()?, x.into(), None)
@@ -13165,11 +13283,13 @@ impl LinearDiscriminantAnalysis {
         self.inner.call_into(M_LINEARDISCRIMINANTANALYSIS__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_LINEARDISCRIMINANTANALYSIS__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LINEARDISCRIMINANTANALYSIS__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -13419,16 +13539,19 @@ impl QuadraticDiscriminantAnalysis {
         QuadraticDiscriminantAnalysisBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_QUADRATICDISCRIMINANTANALYSIS__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_QUADRATICDISCRIMINANTANALYSIS__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_QUADRATICDISCRIMINANTANALYSIS__PREDICT_PROBA.get()?, x.into(), None)
@@ -13442,6 +13565,7 @@ impl QuadraticDiscriminantAnalysis {
         self.inner.call_into(M_QUADRATICDISCRIMINANTANALYSIS__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_QUADRATICDISCRIMINANTANALYSIS__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -13455,6 +13579,7 @@ impl QuadraticDiscriminantAnalysis {
         self.inner.call_into(M_QUADRATICDISCRIMINANTANALYSIS__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_joint_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_joint_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_QUADRATICDISCRIMINANTANALYSIS__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), None)
@@ -13468,6 +13593,7 @@ impl QuadraticDiscriminantAnalysis {
         self.inner.call_into(M_QUADRATICDISCRIMINANTANALYSIS__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,c]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_QUADRATICDISCRIMINANTANALYSIS__DECISION_FUNCTION.get()?, x.into(), None)
@@ -13481,6 +13607,7 @@ impl QuadraticDiscriminantAnalysis {
         self.inner.call_into(M_QUADRATICDISCRIMINANTANALYSIS__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_QUADRATICDISCRIMINANTANALYSIS__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -13736,6 +13863,7 @@ impl BaggingClassifier {
         BaggingClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_BAGGINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -13748,11 +13876,13 @@ impl BaggingClassifier {
         self.inner.fit_spec(M_BAGGINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_BAGGINGCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_BAGGINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -13766,6 +13896,7 @@ impl BaggingClassifier {
         self.inner.call_into(M_BAGGINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_BAGGINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -14046,6 +14177,7 @@ impl BaggingRegressor {
         BaggingRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_BAGGINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -14058,6 +14190,7 @@ impl BaggingRegressor {
         self.inner.fit_spec(M_BAGGINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F64[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_BAGGINGREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -14071,6 +14204,7 @@ impl BaggingRegressor {
         self.inner.call_into(M_BAGGINGREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_BAGGINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -14307,6 +14441,7 @@ impl AdaBoostClassifier {
         AdaBoostClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ADABOOSTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -14319,6 +14454,7 @@ impl AdaBoostClassifier {
         self.inner.fit_spec(M_ADABOOSTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F64[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ADABOOSTCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
@@ -14332,6 +14468,7 @@ impl AdaBoostClassifier {
         self.inner.call_into(M_ADABOOSTCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ADABOOSTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -14345,11 +14482,13 @@ impl AdaBoostClassifier {
         self.inner.call_into(M_ADABOOSTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_ADABOOSTCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ADABOOSTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -14593,6 +14732,7 @@ impl AdaBoostRegressor {
         AdaBoostRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ADABOOSTREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -14605,6 +14745,7 @@ impl AdaBoostRegressor {
         self.inner.fit_spec(M_ADABOOSTREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ADABOOSTREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -14618,6 +14759,7 @@ impl AdaBoostRegressor {
         self.inner.call_into(M_ADABOOSTREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ADABOOSTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -14878,6 +15020,7 @@ impl GridSearchCV {
         GridSearchCVBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRIDSEARCHCV__FIT.get()?, x.into(), y, None)
@@ -14893,6 +15036,7 @@ impl GridSearchCV {
         self.inner.fit_spec(M_GRIDSEARCHCV__FIT.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRIDSEARCHCV__PREDICT.get()?, x.into(), None)
@@ -14906,6 +15050,7 @@ impl GridSearchCV {
         self.inner.call_into(M_GRIDSEARCHCV__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_GRIDSEARCHCV__PREDICT_PROBA.get()?, x.into(), None)
@@ -14919,6 +15064,7 @@ impl GridSearchCV {
         self.inner.call_into(M_GRIDSEARCHCV__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F64[n,c]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_GRIDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), None)
@@ -14932,6 +15078,7 @@ impl GridSearchCV {
         self.inner.call_into(M_GRIDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRIDSEARCHCV__TRANSFORM.get()?, x.into(), None)
@@ -14945,6 +15092,7 @@ impl GridSearchCV {
         self.inner.call_into(M_GRIDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GRIDSEARCHCV__SCORE.get()?, x.into(), y, None)
@@ -15188,6 +15336,7 @@ impl RandomizedSearchCV {
         RandomizedSearchCVBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RANDOMIZEDSEARCHCV__FIT.get()?, x.into(), y, None)
@@ -15203,6 +15352,7 @@ impl RandomizedSearchCV {
         self.inner.fit_spec(M_RANDOMIZEDSEARCHCV__FIT.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RANDOMIZEDSEARCHCV__PREDICT.get()?, x.into(), None)
@@ -15216,6 +15366,7 @@ impl RandomizedSearchCV {
         self.inner.call_into(M_RANDOMIZEDSEARCHCV__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_RANDOMIZEDSEARCHCV__PREDICT_PROBA.get()?, x.into(), None)
@@ -15229,6 +15380,7 @@ impl RandomizedSearchCV {
         self.inner.call_into(M_RANDOMIZEDSEARCHCV__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F64[n,c]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_RANDOMIZEDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), None)
@@ -15242,6 +15394,7 @@ impl RandomizedSearchCV {
         self.inner.call_into(M_RANDOMIZEDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RANDOMIZEDSEARCHCV__TRANSFORM.get()?, x.into(), None)
@@ -15255,6 +15408,7 @@ impl RandomizedSearchCV {
         self.inner.call_into(M_RANDOMIZEDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RANDOMIZEDSEARCHCV__SCORE.get()?, x.into(), y, None)
@@ -15459,6 +15613,7 @@ impl RFE {
         RFEBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
@@ -15475,6 +15630,7 @@ impl RFE {
         self.inner.fit_spec(M_RFE__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RFE__PREDICT.get()?, x.into(), None)
@@ -15488,6 +15644,7 @@ impl RFE {
         self.inner.call_into(M_RFE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RFE__PREDICT_PROBA.get()?, x.into(), None)
@@ -15501,6 +15658,7 @@ impl RFE {
         self.inner.call_into(M_RFE__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,k]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RFE__DECISION_FUNCTION.get()?, x.into(), None)
@@ -15514,11 +15672,13 @@ impl RFE {
         self.inner.call_into(M_RFE__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RFE__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RFE__TRANSFORM.get()?, x.into(), None)
@@ -15532,6 +15692,7 @@ impl RFE {
         self.inner.call_into(M_RFE__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_RFE__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -15838,11 +15999,13 @@ impl IterativeImputer {
         IterativeImputerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ITERATIVEIMPUTER__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ITERATIVEIMPUTER__TRANSFORM.get()?, x.into(), None)
@@ -15861,6 +16024,7 @@ impl IterativeImputer {
         self.inner.get_feature_names_out(input_features)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_ITERATIVEIMPUTER__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -16073,6 +16237,7 @@ impl VotingClassifier {
         VotingClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_VOTINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -16085,11 +16250,13 @@ impl VotingClassifier {
         self.inner.fit_spec(M_VOTINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_VOTINGCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_VOTINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -16103,6 +16270,7 @@ impl VotingClassifier {
         self.inner.call_into(M_VOTINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_VOTINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -16115,6 +16283,7 @@ impl VotingClassifier {
         self.inner.call_scalar(M_VOTINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F64[n,m]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_VOTINGCLASSIFIER__TRANSFORM.get()?, x.into(), None)
@@ -16128,6 +16297,7 @@ impl VotingClassifier {
         self.inner.call_into(M_VOTINGCLASSIFIER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F64[n,m]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f64>> {
         self.inner.fit_rows(M_VOTINGCLASSIFIER__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -16350,6 +16520,7 @@ impl VotingRegressor {
         VotingRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_VOTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -16362,6 +16533,7 @@ impl VotingRegressor {
         self.inner.fit_spec(M_VOTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F64[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_VOTINGREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -16375,6 +16547,7 @@ impl VotingRegressor {
         self.inner.call_into(M_VOTINGREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_VOTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -16387,6 +16560,7 @@ impl VotingRegressor {
         self.inner.call_scalar(M_VOTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F64[n,m]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_VOTINGREGRESSOR__TRANSFORM.get()?, x.into(), None)
@@ -16400,6 +16574,7 @@ impl VotingRegressor {
         self.inner.call_into(M_VOTINGREGRESSOR__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F64[n,m]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f64>> {
         self.inner.fit_rows(M_VOTINGREGRESSOR__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -16631,6 +16806,7 @@ impl StackingClassifier {
         StackingClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_STACKINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -16643,11 +16819,13 @@ impl StackingClassifier {
         self.inner.fit_spec(M_STACKINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_STACKINGCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_STACKINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -16661,6 +16839,7 @@ impl StackingClassifier {
         self.inner.call_into(M_STACKINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_STACKINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -16673,6 +16852,7 @@ impl StackingClassifier {
         self.inner.call_scalar(M_STACKINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F64[n,m]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_STACKINGCLASSIFIER__TRANSFORM.get()?, x.into(), None)
@@ -16691,6 +16871,7 @@ impl StackingClassifier {
         self.inner.get_feature_names_out(input_features)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F64[n,m]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f64>> {
         self.inner.fit_rows(M_STACKINGCLASSIFIER__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -16920,6 +17101,7 @@ impl StackingRegressor {
         StackingRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_STACKINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -16932,6 +17114,7 @@ impl StackingRegressor {
         self.inner.fit_spec(M_STACKINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F64[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_STACKINGREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -16945,6 +17128,7 @@ impl StackingRegressor {
         self.inner.call_into(M_STACKINGREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_STACKINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -16957,6 +17141,7 @@ impl StackingRegressor {
         self.inner.call_scalar(M_STACKINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F64[n,m]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_STACKINGREGRESSOR__TRANSFORM.get()?, x.into(), None)
@@ -16975,6 +17160,7 @@ impl StackingRegressor {
         self.inner.get_feature_names_out(input_features)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F64[n,m]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f64>> {
         self.inner.fit_rows(M_STACKINGREGRESSOR__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -17180,16 +17366,19 @@ impl OneVsRestClassifier {
         OneVsRestClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ONEVSRESTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_ONEVSRESTCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ONEVSRESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -17203,6 +17392,7 @@ impl OneVsRestClassifier {
         self.inner.call_into(M_ONEVSRESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ONEVSRESTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -17420,16 +17610,19 @@ impl CalibratedClassifierCV {
         CalibratedClassifierCVBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CALIBRATEDCLASSIFIERCV__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_CALIBRATEDCLASSIFIERCV__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_CALIBRATEDCLASSIFIERCV__PREDICT_PROBA.get()?, x.into(), None)
@@ -17443,6 +17636,7 @@ impl CalibratedClassifierCV {
         self.inner.call_into(M_CALIBRATEDCLASSIFIERCV__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_CALIBRATEDCLASSIFIERCV__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -17641,6 +17835,7 @@ impl MultiOutputRegressor {
         MultiOutputRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MULTIOUTPUTREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -17653,6 +17848,7 @@ impl MultiOutputRegressor {
         self.inner.fit_spec(M_MULTIOUTPUTREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F64[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_MULTIOUTPUTREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -17666,6 +17862,7 @@ impl MultiOutputRegressor {
         self.inner.call_into(M_MULTIOUTPUTREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_MULTIOUTPUTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -17860,6 +18057,7 @@ impl MultiOutputClassifier {
         MultiOutputClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MULTIOUTPUTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -17872,6 +18070,7 @@ impl MultiOutputClassifier {
         self.inner.fit_spec(M_MULTIOUTPUTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I64[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.call_rows(M_MULTIOUTPUTCLASSIFIER__PREDICT.get()?, x.into(), None)
@@ -17885,6 +18084,7 @@ impl MultiOutputClassifier {
         self.inner.call_into(M_MULTIOUTPUTCLASSIFIER__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -17898,6 +18098,7 @@ impl MultiOutputClassifier {
         self.inner.call_into(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_MULTIOUTPUTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -18752,6 +18953,7 @@ impl ImportedTreeModel {
         ImportedTreeModelBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_IMPORTEDTREEMODEL__PREDICT.get()?, x.into(), None)
@@ -19090,6 +19292,7 @@ impl ExtraTreesClassifier {
         ExtraTreesClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_EXTRATREESCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -19102,11 +19305,13 @@ impl ExtraTreesClassifier {
         self.inner.fit_spec(M_EXTRATREESCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_EXTRATREESCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_EXTRATREESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -19120,6 +19325,7 @@ impl ExtraTreesClassifier {
         self.inner.call_into(M_EXTRATREESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_EXTRATREESCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -19132,6 +19338,7 @@ impl ExtraTreesClassifier {
         self.inner.call_scalar(M_EXTRATREESCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `apply` of the Python class: `X` -> `I32[n,t]`.
     pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_EXTRATREESCLASSIFIER__APPLY.get()?, x.into(), None)
@@ -19145,6 +19352,7 @@ impl ExtraTreesClassifier {
         self.inner.call_into(M_EXTRATREESCLASSIFIER__APPLY.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
     pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_EXTRATREESCLASSIFIER__STAGED_PREDICT.get()?, x.into(), None)
@@ -19158,6 +19366,7 @@ impl ExtraTreesClassifier {
         self.inner.call_into(M_EXTRATREESCLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXTRATREESCLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
@@ -19462,6 +19671,7 @@ impl ExtraTreesRegressor {
         ExtraTreesRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_EXTRATREESREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -19474,6 +19684,7 @@ impl ExtraTreesRegressor {
         self.inner.fit_spec(M_EXTRATREESREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_EXTRATREESREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -19487,6 +19698,7 @@ impl ExtraTreesRegressor {
         self.inner.call_into(M_EXTRATREESREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_EXTRATREESREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -19499,6 +19711,7 @@ impl ExtraTreesRegressor {
         self.inner.call_scalar(M_EXTRATREESREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `apply` of the Python class: `X` -> `I32[n,t]`.
     pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_EXTRATREESREGRESSOR__APPLY.get()?, x.into(), None)
@@ -19512,6 +19725,7 @@ impl ExtraTreesRegressor {
         self.inner.call_into(M_EXTRATREESREGRESSOR__APPLY.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
     pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_EXTRATREESREGRESSOR__STAGED_PREDICT.get()?, x.into(), None)
@@ -19525,6 +19739,7 @@ impl ExtraTreesRegressor {
         self.inner.call_into(M_EXTRATREESREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXTRATREESREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
@@ -19956,6 +20171,7 @@ impl InverseRealSHT {
         InverseRealSHTBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `__call__` of the Python class: `X` -> `F32[n,c]`.
     pub fn call<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_INVERSEREALSHT____CALL__.get()?, x.into(), None)
@@ -20401,6 +20617,7 @@ impl InverseRealVectorSHT {
         InverseRealVectorSHTBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `__call__` of the Python class: `X` -> `F32[n,c]`.
     pub fn call<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_INVERSEREALVECTORSHT____CALL__.get()?, x.into(), None)
@@ -23452,6 +23669,7 @@ impl VAR {
         self.inner.fit_spec(M_VAR__FIT.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `forecast` of the Python class: `X` -> `F32[t,k]`.
     pub fn forecast<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_VAR__FORECAST.get()?, x.into(), None)
@@ -24672,6 +24890,7 @@ impl RandomForestClassifier {
         RandomForestClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RANDOMFORESTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -24687,11 +24906,13 @@ impl RandomForestClassifier {
         self.inner.fit_spec(M_RANDOMFORESTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_RANDOMFORESTCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -24705,6 +24926,7 @@ impl RandomForestClassifier {
         self.inner.call_into(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RANDOMFORESTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -24717,6 +24939,7 @@ impl RandomForestClassifier {
         self.inner.call_scalar(M_RANDOMFORESTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `apply` of the Python class: `X` -> `I32[n,t]`.
     pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__APPLY.get()?, x.into(), None)
@@ -24730,6 +24953,7 @@ impl RandomForestClassifier {
         self.inner.call_into(M_RANDOMFORESTCLASSIFIER__APPLY.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
     pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__STAGED_PREDICT.get()?, x.into(), None)
@@ -24743,6 +24967,7 @@ impl RandomForestClassifier {
         self.inner.call_into(M_RANDOMFORESTCLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMFORESTCLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
@@ -25080,6 +25305,7 @@ impl RandomForestRegressor {
         RandomForestRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RANDOMFORESTREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -25095,6 +25321,7 @@ impl RandomForestRegressor {
         self.inner.fit_spec(M_RANDOMFORESTREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RANDOMFORESTREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -25108,6 +25335,7 @@ impl RandomForestRegressor {
         self.inner.call_into(M_RANDOMFORESTREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RANDOMFORESTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -25120,6 +25348,7 @@ impl RandomForestRegressor {
         self.inner.call_scalar(M_RANDOMFORESTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `apply` of the Python class: `X` -> `I32[n,t]`.
     pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_RANDOMFORESTREGRESSOR__APPLY.get()?, x.into(), None)
@@ -25133,6 +25362,7 @@ impl RandomForestRegressor {
         self.inner.call_into(M_RANDOMFORESTREGRESSOR__APPLY.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
     pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RANDOMFORESTREGRESSOR__STAGED_PREDICT.get()?, x.into(), None)
@@ -25146,6 +25376,7 @@ impl RandomForestRegressor {
         self.inner.call_into(M_RANDOMFORESTREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMFORESTREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
@@ -25657,6 +25888,7 @@ impl GradientBoosting {
         GradientBoostingBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `eval_set`, `group_id`, `subgroup_id`, `pairs`, `pairs_weight` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRADIENTBOOSTING__FIT.get()?, x.into(), Some(y.into()), None)
@@ -25677,6 +25909,7 @@ impl GradientBoosting {
         self.inner.fit_spec(M_GRADIENTBOOSTING__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRADIENTBOOSTING__PREDICT.get()?, x.into(), None)
@@ -25690,6 +25923,7 @@ impl GradientBoosting {
         self.inner.call_into(M_GRADIENTBOOSTING__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_GRADIENTBOOSTING__PREDICT_PROBA.get()?, x.into(), None)
@@ -25703,6 +25937,7 @@ impl GradientBoosting {
         self.inner.call_into(M_GRADIENTBOOSTING__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_classes` of the Python class: `X` -> `I64[n]`.
     pub fn predict_classes<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.call_rows(M_GRADIENTBOOSTING__PREDICT_CLASSES.get()?, x.into(), None)
@@ -26190,6 +26425,7 @@ impl GradientBoostingClassifier {
         GradientBoostingClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `eval_set` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRADIENTBOOSTINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -26205,11 +26441,13 @@ impl GradientBoostingClassifier {
         self.inner.fit_spec(M_GRADIENTBOOSTINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_GRADIENTBOOSTINGCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRADIENTBOOSTINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -26223,6 +26461,7 @@ impl GradientBoostingClassifier {
         self.inner.call_into(M_GRADIENTBOOSTINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRADIENTBOOSTINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
@@ -26236,6 +26475,7 @@ impl GradientBoostingClassifier {
         self.inner.call_into(M_GRADIENTBOOSTINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GRADIENTBOOSTINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -26715,6 +26955,7 @@ impl GradientBoostingRegressor {
         GradientBoostingRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `eval_set` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRADIENTBOOSTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -26730,6 +26971,7 @@ impl GradientBoostingRegressor {
         self.inner.fit_spec(M_GRADIENTBOOSTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRADIENTBOOSTINGREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -26743,6 +26985,7 @@ impl GradientBoostingRegressor {
         self.inner.call_into(M_GRADIENTBOOSTINGREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GRADIENTBOOSTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -27005,6 +27248,7 @@ impl OrderedRMSE {
         OrderedRMSEBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ORDEREDRMSE__FIT.get()?, x.into(), Some(y.into()), None)
@@ -27020,6 +27264,7 @@ impl OrderedRMSE {
         self.inner.fit_spec(M_ORDEREDRMSE__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ORDEREDRMSE__PREDICT.get()?, x.into(), None)
@@ -27033,6 +27278,7 @@ impl OrderedRMSE {
         self.inner.call_into(M_ORDEREDRMSE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ORDEREDRMSE__PREDICT_PROBA.get()?, x.into(), None)
@@ -27046,6 +27292,7 @@ impl OrderedRMSE {
         self.inner.call_into(M_ORDEREDRMSE__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_classes` of the Python class: `X` -> `I64[n]`.
     pub fn predict_classes<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.call_rows(M_ORDEREDRMSE__PREDICT_CLASSES.get()?, x.into(), None)
@@ -27327,6 +27574,7 @@ impl ExperimentalTwoLevelFeatureFreq {
         ExperimentalTwoLevelFeatureFreqBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_EXPERIMENTALTWOLEVELFEATUREFREQ__FIT.get()?, x.into(), Some(y.into()), None)
@@ -27339,6 +27587,7 @@ impl ExperimentalTwoLevelFeatureFreq {
         self.inner.fit_spec(M_EXPERIMENTALTWOLEVELFEATUREFREQ__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT.get()?, x.into(), None)
@@ -27352,6 +27601,7 @@ impl ExperimentalTwoLevelFeatureFreq {
         self.inner.call_into(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_PROBA.get()?, x.into(), None)
@@ -27365,6 +27615,7 @@ impl ExperimentalTwoLevelFeatureFreq {
         self.inner.call_into(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_classes` of the Python class: `X` -> `I64[n]`.
     pub fn predict_classes<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.call_rows(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_CLASSES.get()?, x.into(), None)
@@ -27658,6 +27909,7 @@ impl HostGBDT {
         HostGBDTBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_HOSTGBDT__PREDICT.get()?, x.into(), None)
@@ -27671,6 +27923,7 @@ impl HostGBDT {
         self.inner.call_into(M_HOSTGBDT__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_HOSTGBDT__PREDICT_PROBA.get()?, x.into(), None)
@@ -27908,6 +28161,7 @@ impl VariogramModel {
         VariogramModelBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_VARIOGRAMMODEL__FIT.get()?, x.into(), Some(y.into()), None)
@@ -27920,6 +28174,7 @@ impl VariogramModel {
         self.inner.fit_spec(M_VARIOGRAMMODEL__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `variogram` of the Python class: `X` -> `F32[n,d]`.
     pub fn variogram<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_VARIOGRAMMODEL__VARIOGRAM.get()?, x.into(), None)
@@ -27933,6 +28188,7 @@ impl VariogramModel {
         self.inner.call_into(M_VARIOGRAMMODEL__VARIOGRAM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `covariance` of the Python class: `X` -> `F32[n,d]`.
     pub fn covariance<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_VARIOGRAMMODEL__COVARIANCE.get()?, x.into(), None)
@@ -28221,6 +28477,7 @@ impl SimpleKriging {
         SimpleKrigingBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SIMPLEKRIGING__FIT.get()?, x.into(), Some(y.into()), None)
@@ -28530,6 +28787,7 @@ impl OrdinaryKriging {
         OrdinaryKrigingBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ORDINARYKRIGING__FIT.get()?, x.into(), Some(y.into()), None)
@@ -28869,6 +29127,7 @@ impl UniversalKriging {
         UniversalKrigingBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_UNIVERSALKRIGING__FIT.get()?, x.into(), Some(y.into()), None)
@@ -29190,6 +29449,7 @@ impl OrdinaryKriging3D {
         OrdinaryKriging3DBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ORDINARYKRIGING3D__FIT.get()?, x.into(), Some(y.into()), None)
@@ -29462,11 +29722,13 @@ impl GaussianProcessRegressor {
         GaussianProcessRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GAUSSIANPROCESSREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANPROCESSREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -29480,16 +29742,19 @@ impl GaussianProcessRegressor {
         self.inner.call_into(M_GAUSSIANPROCESSREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_std` of the Python class: `X` -> `F32[n]`.
     pub fn predict_std<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GAUSSIANPROCESSREGRESSOR__PREDICT_STD.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cov` of the Python class: `X` -> `F32[n,n]`.
     pub fn predict_cov<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GAUSSIANPROCESSREGRESSOR__PREDICT_COV.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `sample_y` of the Python class: `X` -> `F32[n,s]`. `n_samples`, `random_state` by name in [`Options`].
     pub fn sample_y<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANPROCESSREGRESSOR__SAMPLE_Y.get()?, x.into(), None)
@@ -29531,6 +29796,7 @@ impl GaussianProcessRegressor {
         self.inner.call_result(M_GAUSSIANPROCESSREGRESSOR__LOG_MARGINAL_LIKELIHOOD.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAUSSIANPROCESSREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -29821,16 +30087,19 @@ impl GaussianProcessClassifier {
         GaussianProcessClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GAUSSIANPROCESSCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_GAUSSIANPROCESSCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_GAUSSIANPROCESSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -29844,6 +30113,7 @@ impl GaussianProcessClassifier {
         self.inner.call_into(M_GAUSSIANPROCESSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `latent_mean_and_variance` of the Python class: `X` -> `F32[n]`.
     pub fn latent_mean_and_variance<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GAUSSIANPROCESSCLASSIFIER__LATENT_MEAN_AND_VARIANCE.get()?, x.into(), None, None)
@@ -29866,6 +30136,7 @@ impl GaussianProcessClassifier {
         self.inner.call_result(M_GAUSSIANPROCESSCLASSIFIER__LOG_MARGINAL_LIKELIHOOD.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAUSSIANPROCESSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -31383,6 +31654,7 @@ impl PageRank {
         PageRankBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PAGERANK__FIT.get()?, x.into(), y, None)
@@ -31570,11 +31842,13 @@ impl Louvain {
         LouvainBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOUVAIN__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `y` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_LOUVAIN__FIT_PREDICT.get()?, x.into(), y, None)
@@ -31784,11 +32058,13 @@ impl Leiden {
         LeidenBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LEIDEN__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `y` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_LEIDEN__FIT_PREDICT.get()?, x.into(), y, None)
@@ -31961,6 +32237,7 @@ impl PAGA {
         PAGABuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PAGA__FIT.get()?, x.into(), Some(y.into()), None)
@@ -32228,11 +32505,13 @@ impl PhenoGraph {
         PhenoGraphBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PHENOGRAPH__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `y` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_PHENOGRAPH__FIT_PREDICT.get()?, x.into(), y, None)
@@ -32464,16 +32743,19 @@ impl HDBSCAN {
         HDBSCANBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_HDBSCAN__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `y` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_HDBSCAN__FIT_PREDICT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `approximate_predict` of the Python class: `X` -> `I32[n]`.
     pub fn approximate_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_HDBSCAN__APPROXIMATE_PREDICT.get()?, x.into(), None, None)
@@ -32489,6 +32771,7 @@ impl HDBSCAN {
         self.inner.call_result(M_HDBSCAN__APPROXIMATE_PREDICT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `membership_vector` of the Python class: `X` -> `F32[n,c]`.
     pub fn membership_vector<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), None)
@@ -32781,16 +33064,19 @@ impl AgglomerativeClustering {
         AgglomerativeClusteringBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_AGGLOMERATIVECLUSTERING__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_AGGLOMERATIVECLUSTERING__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_AGGLOMERATIVECLUSTERING__PREDICT.get()?, x.into(), None)
@@ -33066,11 +33352,13 @@ impl IsolationForest {
         IsolationForestBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ISOLATIONFOREST__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F64[n]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ISOLATIONFOREST__SCORE_SAMPLES.get()?, x.into(), None)
@@ -33084,6 +33372,7 @@ impl IsolationForest {
         self.inner.call_into(M_ISOLATIONFOREST__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F64[n]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ISOLATIONFOREST__DECISION_FUNCTION.get()?, x.into(), None)
@@ -33097,6 +33386,7 @@ impl IsolationForest {
         self.inner.call_into(M_ISOLATIONFOREST__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_ISOLATIONFOREST__PREDICT.get()?, x.into(), None)
@@ -33110,6 +33400,7 @@ impl IsolationForest {
         self.inner.call_into(M_ISOLATIONFOREST__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_ISOLATIONFOREST__FIT_PREDICT.get()?, x.into(), None, None)
@@ -33338,11 +33629,13 @@ impl Nystroem {
         NystroemBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_NYSTROEM__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,q]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NYSTROEM__TRANSFORM.get()?, x.into(), None)
@@ -33356,6 +33649,7 @@ impl Nystroem {
         self.inner.call_into(M_NYSTROEM__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,q]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_NYSTROEM__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -33577,11 +33871,13 @@ impl RBFSampler {
         RBFSamplerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RBFSAMPLER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,q]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RBFSAMPLER__TRANSFORM.get()?, x.into(), None)
@@ -33595,6 +33891,7 @@ impl RBFSampler {
         self.inner.call_into(M_RBFSAMPLER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,q]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_RBFSAMPLER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -33818,6 +34115,7 @@ impl KernelRidge {
         KernelRidgeBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KERNELRIDGE__FIT.get()?, x.into(), Some(y.into()), None)
@@ -33830,6 +34128,7 @@ impl KernelRidge {
         self.inner.fit_spec(M_KERNELRIDGE__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KERNELRIDGE__PREDICT.get()?, x.into(), None)
@@ -33843,6 +34142,7 @@ impl KernelRidge {
         self.inner.call_into(M_KERNELRIDGE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_KERNELRIDGE__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -34133,6 +34433,7 @@ impl SVC {
         SVCBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SVC__FIT.get()?, x.into(), Some(y.into()), None)
@@ -34145,6 +34446,7 @@ impl SVC {
         self.inner.fit_spec(M_SVC__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,c]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SVC__DECISION_FUNCTION.get()?, x.into(), None)
@@ -34158,11 +34460,13 @@ impl SVC {
         self.inner.call_into(M_SVC__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_SVC__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_SVC__PREDICT_PROBA.get()?, x.into(), None)
@@ -34176,6 +34480,7 @@ impl SVC {
         self.inner.call_into(M_SVC__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F64[n,k]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_SVC__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -34189,6 +34494,7 @@ impl SVC {
         self.inner.call_into(M_SVC__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SVC__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -34475,6 +34781,7 @@ impl SVR {
         SVRBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SVR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -34487,6 +34794,7 @@ impl SVR {
         self.inner.fit_spec(M_SVR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SVR__PREDICT.get()?, x.into(), None)
@@ -34500,6 +34808,7 @@ impl SVR {
         self.inner.call_into(M_SVR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SVR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -34778,6 +35087,7 @@ impl KMeans {
         KMeansBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KMEANS__FIT.get()?, x.into(), None, None)
@@ -34790,6 +35100,7 @@ impl KMeans {
         self.inner.fit_spec(M_KMEANS__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_KMEANS__PREDICT.get()?, x.into(), None)
@@ -34803,6 +35114,7 @@ impl KMeans {
         self.inner.call_into(M_KMEANS__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, None)
@@ -34815,6 +35127,7 @@ impl KMeans {
         self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KMEANS__TRANSFORM.get()?, x.into(), None)
@@ -34828,6 +35141,7 @@ impl KMeans {
         self.inner.call_into(M_KMEANS__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_KMEANS__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -34840,6 +35154,7 @@ impl KMeans {
         self.inner.fit_rows(M_KMEANS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_KMEANS__SCORE.get()?, x.into(), None, None)
@@ -35070,6 +35385,7 @@ impl LinearRegression {
         LinearRegressionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LINEARREGRESSION__FIT.get()?, x.into(), Some(y.into()), None)
@@ -35082,6 +35398,7 @@ impl LinearRegression {
         self.inner.fit_spec(M_LINEARREGRESSION__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LINEARREGRESSION__PREDICT.get()?, x.into(), None)
@@ -35095,6 +35412,7 @@ impl LinearRegression {
         self.inner.call_into(M_LINEARREGRESSION__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LINEARREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -35308,6 +35626,7 @@ impl Ridge {
         RidgeBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RIDGE__FIT.get()?, x.into(), Some(y.into()), None)
@@ -35320,6 +35639,7 @@ impl Ridge {
         self.inner.fit_spec(M_RIDGE__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RIDGE__PREDICT.get()?, x.into(), None)
@@ -35333,6 +35653,7 @@ impl Ridge {
         self.inner.call_into(M_RIDGE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RIDGE__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -35594,6 +35915,7 @@ impl LinearSVC {
         LinearSVCBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LINEARSVC__FIT.get()?, x.into(), Some(y.into()), None)
@@ -35606,6 +35928,7 @@ impl LinearSVC {
         self.inner.fit_spec(M_LINEARSVC__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LINEARSVC__DECISION_FUNCTION.get()?, x.into(), None)
@@ -35619,11 +35942,13 @@ impl LinearSVC {
         self.inner.call_into(M_LINEARSVC__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LINEARSVC__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LINEARSVC__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -35872,6 +36197,7 @@ impl LinearSVR {
         LinearSVRBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LINEARSVR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -35884,6 +36210,7 @@ impl LinearSVR {
         self.inner.fit_spec(M_LINEARSVR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LINEARSVR__PREDICT.get()?, x.into(), None)
@@ -35897,6 +36224,7 @@ impl LinearSVR {
         self.inner.call_into(M_LINEARSVR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LINEARSVR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -36631,21 +36959,25 @@ impl SmallByteLanguageModelTrainer {
         SmallByteLanguageModelTrainerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `train_step` of the Python class: `X` -> its named outputs ([`Outputs`]: `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`).
     pub fn train_step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEP.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `train_steps` of the Python class: `X` -> its named outputs ([`Outputs`]: `losses`, `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn train_steps<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEPS.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `evaluate` of the Python class: `X` -> one number.
     pub fn evaluate<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SMALLBYTELANGUAGEMODELTRAINER__EVALUATE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `logits` of the Python class: `X` -> its named outputs ([`Outputs`]: `logits`).
     pub fn logits<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, None)
@@ -36661,6 +36993,7 @@ impl SmallByteLanguageModelTrainer {
         self.inner.call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `next_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `next`).
     pub fn next_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, None)
@@ -36984,21 +37317,25 @@ impl LanguageModelTrainer {
         LanguageModelTrainerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `train_step` of the Python class: `X` -> its named outputs ([`Outputs`]: `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`).
     pub fn train_step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LANGUAGEMODELTRAINER__TRAIN_STEP.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `train_steps` of the Python class: `X` -> its named outputs ([`Outputs`]: `losses`, `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`). X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn train_steps<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LANGUAGEMODELTRAINER__TRAIN_STEPS.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `evaluate` of the Python class: `X` -> one number.
     pub fn evaluate<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LANGUAGEMODELTRAINER__EVALUATE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `logits` of the Python class: `X` -> its named outputs ([`Outputs`]: `logits`).
     pub fn logits<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, None)
@@ -37014,6 +37351,7 @@ impl LanguageModelTrainer {
         self.inner.call_result(M_LANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `next_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `next`).
     pub fn next_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, None)
@@ -37292,6 +37630,7 @@ impl LanguageModelInference {
         LanguageModelInferenceBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `logits` of the Python class: `X` -> its named outputs ([`Outputs`]: `logits`).
     pub fn logits<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LANGUAGEMODELINFERENCE__LOGITS.get()?, x.into(), None, None)
@@ -37309,6 +37648,7 @@ impl LanguageModelInference {
         self.inner.call_result(M_LANGUAGEMODELINFERENCE__LOGITS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `loss_bits` of the Python class: `X` -> its named outputs ([`Outputs`]: `bits`).
     pub fn loss_bits<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LANGUAGEMODELINFERENCE__LOSS_BITS.get()?, x.into(), None, None)
@@ -37325,6 +37665,7 @@ impl LanguageModelInference {
         self.inner.call_result(M_LANGUAGEMODELINFERENCE__LOSS_BITS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `loss` of the Python class: `X` -> one number.
     pub fn loss<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LANGUAGEMODELINFERENCE__LOSS.get()?, x.into(), None, None)
@@ -37341,6 +37682,7 @@ impl LanguageModelInference {
         self.inner.call_scalar(M_LANGUAGEMODELINFERENCE__LOSS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `next_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `next`).
     pub fn next_bytes<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LANGUAGEMODELINFERENCE__NEXT_BYTES.get()?, x.into(), None, None)
@@ -41475,6 +41817,7 @@ impl LogisticRegression {
         LogisticRegressionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOGISTICREGRESSION__FIT.get()?, x.into(), Some(y.into()), None)
@@ -41487,6 +41830,7 @@ impl LogisticRegression {
         self.inner.fit_spec(M_LOGISTICREGRESSION__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LOGISTICREGRESSION__DECISION_FUNCTION.get()?, x.into(), None)
@@ -41500,11 +41844,13 @@ impl LogisticRegression {
         self.inner.call_into(M_LOGISTICREGRESSION__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LOGISTICREGRESSION__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_LOGISTICREGRESSION__PREDICT_PROBA.get()?, x.into(), None)
@@ -41518,6 +41864,7 @@ impl LogisticRegression {
         self.inner.call_into(M_LOGISTICREGRESSION__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F64[n,c]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_LOGISTICREGRESSION__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -41531,6 +41878,7 @@ impl LogisticRegression {
         self.inner.call_into(M_LOGISTICREGRESSION__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LOGISTICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -41806,6 +42154,7 @@ impl QNRegressor {
         QNRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_QNREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -41818,6 +42167,7 @@ impl QNRegressor {
         self.inner.fit_spec(M_QNREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_QNREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -41831,6 +42181,7 @@ impl QNRegressor {
         self.inner.call_into(M_QNREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_QNREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -42146,16 +42497,19 @@ impl UMAP {
         UMAPBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_UMAP__FIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` (optional), `y` (optional) -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_UMAP__FIT_TRANSFORM.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_UMAP__TRANSFORM.get()?, x.into(), None)
@@ -44360,16 +44714,19 @@ impl GaussianMixture {
         GaussianMixtureBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GAUSSIANMIXTURE__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_GAUSSIANMIXTURE__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_GAUSSIANMIXTURE__PREDICT.get()?, x.into(), None)
@@ -44383,6 +44740,7 @@ impl GaussianMixture {
         self.inner.call_into(M_GAUSSIANMIXTURE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANMIXTURE__PREDICT_PROBA.get()?, x.into(), None)
@@ -44396,6 +44754,7 @@ impl GaussianMixture {
         self.inner.call_into(M_GAUSSIANMIXTURE__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F32[n]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANMIXTURE__SCORE_SAMPLES.get()?, x.into(), None)
@@ -44409,16 +44768,19 @@ impl GaussianMixture {
         self.inner.call_into(M_GAUSSIANMIXTURE__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAUSSIANMIXTURE__SCORE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `bic` of the Python class: `X` -> one number.
     pub fn bic<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAUSSIANMIXTURE__BIC.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `aic` of the Python class: `X` -> one number.
     pub fn aic<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAUSSIANMIXTURE__AIC.get()?, x.into(), None, None)
@@ -44787,16 +45149,19 @@ impl MLPRegressor {
         MLPRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MLPREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MLPREGRESSOR__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MLPREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -44810,6 +45175,7 @@ impl MLPRegressor {
         self.inner.call_into(M_MLPREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_MLPREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -45170,11 +45536,13 @@ impl MLPClassifier {
         MLPClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MLPCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `y`, `classes` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MLPCLASSIFIER__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None)
@@ -45187,11 +45555,13 @@ impl MLPClassifier {
         self.inner.fit_spec(M_MLPCLASSIFIER__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_MLPCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MLPCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -45205,6 +45575,7 @@ impl MLPClassifier {
         self.inner.call_into(M_MLPCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_MLPCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -45446,6 +45817,7 @@ impl GaussianNB {
         GaussianNBBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GAUSSIANNB__FIT.get()?, x.into(), Some(y.into()), None)
@@ -45458,6 +45830,7 @@ impl GaussianNB {
         self.inner.fit_spec(M_GAUSSIANNB__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `y`, `classes` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GAUSSIANNB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None)
@@ -45470,11 +45843,13 @@ impl GaussianNB {
         self.inner.fit_spec(M_GAUSSIANNB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_GAUSSIANNB__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANNB__PREDICT_PROBA.get()?, x.into(), None)
@@ -45488,6 +45863,7 @@ impl GaussianNB {
         self.inner.call_into(M_GAUSSIANNB__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANNB__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -45501,6 +45877,7 @@ impl GaussianNB {
         self.inner.call_into(M_GAUSSIANNB__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_joint_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_joint_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANNB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), None)
@@ -45514,6 +45891,7 @@ impl GaussianNB {
         self.inner.call_into(M_GAUSSIANNB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAUSSIANNB__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -45724,6 +46102,7 @@ impl MultinomialNB {
         MultinomialNBBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MULTINOMIALNB__FIT.get()?, x.into(), Some(y.into()), None)
@@ -45736,6 +46115,7 @@ impl MultinomialNB {
         self.inner.fit_spec(M_MULTINOMIALNB__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `y`, `classes` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MULTINOMIALNB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None)
@@ -45748,11 +46128,13 @@ impl MultinomialNB {
         self.inner.fit_spec(M_MULTINOMIALNB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_MULTINOMIALNB__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MULTINOMIALNB__PREDICT_PROBA.get()?, x.into(), None)
@@ -45766,6 +46148,7 @@ impl MultinomialNB {
         self.inner.call_into(M_MULTINOMIALNB__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MULTINOMIALNB__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -45779,6 +46162,7 @@ impl MultinomialNB {
         self.inner.call_into(M_MULTINOMIALNB__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_joint_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_joint_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MULTINOMIALNB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), None)
@@ -45792,6 +46176,7 @@ impl MultinomialNB {
         self.inner.call_into(M_MULTINOMIALNB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_MULTINOMIALNB__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -46003,6 +46388,7 @@ impl BernoulliNB {
         BernoulliNBBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_BERNOULLINB__FIT.get()?, x.into(), Some(y.into()), None)
@@ -46015,6 +46401,7 @@ impl BernoulliNB {
         self.inner.fit_spec(M_BERNOULLINB__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `y`, `classes` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_BERNOULLINB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None)
@@ -46027,11 +46414,13 @@ impl BernoulliNB {
         self.inner.fit_spec(M_BERNOULLINB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_BERNOULLINB__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BERNOULLINB__PREDICT_PROBA.get()?, x.into(), None)
@@ -46045,6 +46434,7 @@ impl BernoulliNB {
         self.inner.call_into(M_BERNOULLINB__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BERNOULLINB__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -46058,6 +46448,7 @@ impl BernoulliNB {
         self.inner.call_into(M_BERNOULLINB__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_joint_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_joint_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BERNOULLINB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), None)
@@ -46071,6 +46462,7 @@ impl BernoulliNB {
         self.inner.call_into(M_BERNOULLINB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_BERNOULLINB__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -46282,6 +46674,7 @@ impl ComplementNB {
         ComplementNBBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_COMPLEMENTNB__FIT.get()?, x.into(), Some(y.into()), None)
@@ -46294,6 +46687,7 @@ impl ComplementNB {
         self.inner.fit_spec(M_COMPLEMENTNB__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `y`, `classes` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_COMPLEMENTNB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None)
@@ -46306,11 +46700,13 @@ impl ComplementNB {
         self.inner.fit_spec(M_COMPLEMENTNB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_COMPLEMENTNB__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_COMPLEMENTNB__PREDICT_PROBA.get()?, x.into(), None)
@@ -46324,6 +46720,7 @@ impl ComplementNB {
         self.inner.call_into(M_COMPLEMENTNB__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_COMPLEMENTNB__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -46337,6 +46734,7 @@ impl ComplementNB {
         self.inner.call_into(M_COMPLEMENTNB__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_joint_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_joint_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_COMPLEMENTNB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), None)
@@ -46350,6 +46748,7 @@ impl ComplementNB {
         self.inner.call_into(M_COMPLEMENTNB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_COMPLEMENTNB__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -46561,6 +46960,7 @@ impl CategoricalNB {
         CategoricalNBBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CATEGORICALNB__FIT.get()?, x.into(), Some(y.into()), None)
@@ -46573,6 +46973,7 @@ impl CategoricalNB {
         self.inner.fit_spec(M_CATEGORICALNB__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `y`, `classes` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `classes` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CATEGORICALNB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), None)
@@ -46585,11 +46986,13 @@ impl CategoricalNB {
         self.inner.fit_spec(M_CATEGORICALNB__PARTIAL_FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_CATEGORICALNB__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CATEGORICALNB__PREDICT_PROBA.get()?, x.into(), None)
@@ -46603,6 +47006,7 @@ impl CategoricalNB {
         self.inner.call_into(M_CATEGORICALNB__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CATEGORICALNB__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -46616,6 +47020,7 @@ impl CategoricalNB {
         self.inner.call_into(M_CATEGORICALNB__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_joint_log_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_joint_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CATEGORICALNB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), None)
@@ -46629,6 +47034,7 @@ impl CategoricalNB {
         self.inner.call_into(M_CATEGORICALNB__PREDICT_JOINT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_CATEGORICALNB__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -46860,11 +47266,13 @@ impl NearestNeighbors {
         NearestNeighborsBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_NEARESTNEIGHBORS__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `kneighbors` of the Python class: `X` -> `F32[n,k]`. `n_neighbors`, `return_distance` by name in [`Options`].
     pub fn kneighbors<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_NEARESTNEIGHBORS__KNEIGHBORS.get()?, x.into(), None, None)
@@ -46881,6 +47289,7 @@ impl NearestNeighbors {
         self.inner.call_result(M_NEARESTNEIGHBORS__KNEIGHBORS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`). `radius`, `return_distance`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_NEARESTNEIGHBORS__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, None)
@@ -46898,6 +47307,7 @@ impl NearestNeighbors {
         self.inner.call_result(M_NEARESTNEIGHBORS__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors_graph` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `data`). `radius`, `mode`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors_graph<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_NEARESTNEIGHBORS__RADIUS_NEIGHBORS_GRAPH.get()?, x.unwrap_or_else(View::none), None, None)
@@ -47145,16 +47555,19 @@ impl KNeighborsClassifier {
         KNeighborsClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KNEIGHBORSCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_KNEIGHBORSCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -47168,6 +47581,7 @@ impl KNeighborsClassifier {
         self.inner.call_into(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_KNEIGHBORSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -47180,6 +47594,7 @@ impl KNeighborsClassifier {
         self.inner.call_scalar(M_KNEIGHBORSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `kneighbors` of the Python class: `X` -> `F32[n,k]`. `n_neighbors`, `return_distance` by name in [`Options`].
     pub fn kneighbors<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KNEIGHBORSCLASSIFIER__KNEIGHBORS.get()?, x.into(), None, None)
@@ -47196,6 +47611,7 @@ impl KNeighborsClassifier {
         self.inner.call_result(M_KNEIGHBORSCLASSIFIER__KNEIGHBORS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`). `radius`, `return_distance`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KNEIGHBORSCLASSIFIER__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, None)
@@ -47213,6 +47629,7 @@ impl KNeighborsClassifier {
         self.inner.call_result(M_KNEIGHBORSCLASSIFIER__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors_graph` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `data`). `radius`, `mode`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors_graph<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KNEIGHBORSCLASSIFIER__RADIUS_NEIGHBORS_GRAPH.get()?, x.unwrap_or_else(View::none), None, None)
@@ -47469,11 +47886,13 @@ impl KNeighborsRegressor {
         KNeighborsRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KNEIGHBORSREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KNEIGHBORSREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -47487,6 +47906,7 @@ impl KNeighborsRegressor {
         self.inner.call_into(M_KNEIGHBORSREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_KNEIGHBORSREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -47499,6 +47919,7 @@ impl KNeighborsRegressor {
         self.inner.call_scalar(M_KNEIGHBORSREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `kneighbors` of the Python class: `X` -> `F32[n,k]`. `n_neighbors`, `return_distance` by name in [`Options`].
     pub fn kneighbors<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KNEIGHBORSREGRESSOR__KNEIGHBORS.get()?, x.into(), None, None)
@@ -47515,6 +47936,7 @@ impl KNeighborsRegressor {
         self.inner.call_result(M_KNEIGHBORSREGRESSOR__KNEIGHBORS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`). `radius`, `return_distance`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KNEIGHBORSREGRESSOR__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, None)
@@ -47532,6 +47954,7 @@ impl KNeighborsRegressor {
         self.inner.call_result(M_KNEIGHBORSREGRESSOR__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors_graph` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `data`). `radius`, `mode`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors_graph<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KNEIGHBORSREGRESSOR__RADIUS_NEIGHBORS_GRAPH.get()?, x.unwrap_or_else(View::none), None, None)
@@ -47755,11 +48178,13 @@ impl RadiusNeighbors {
         RadiusNeighborsBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RADIUSNEIGHBORS__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`). `radius`, `return_distance`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RADIUSNEIGHBORS__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, None)
@@ -48002,16 +48427,19 @@ impl RadiusNeighborsClassifier {
         RadiusNeighborsClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RADIUSNEIGHBORSCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -48025,6 +48453,7 @@ impl RadiusNeighborsClassifier {
         self.inner.call_into(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RADIUSNEIGHBORSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -48037,6 +48466,7 @@ impl RadiusNeighborsClassifier {
         self.inner.call_scalar(M_RADIUSNEIGHBORSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`). `radius`, `return_distance`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RADIUSNEIGHBORSCLASSIFIER__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, None)
@@ -48054,6 +48484,7 @@ impl RadiusNeighborsClassifier {
         self.inner.call_result(M_RADIUSNEIGHBORSCLASSIFIER__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors_graph` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `data`). `radius`, `mode`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors_graph<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RADIUSNEIGHBORSCLASSIFIER__RADIUS_NEIGHBORS_GRAPH.get()?, x.unwrap_or_else(View::none), None, None)
@@ -48295,11 +48726,13 @@ impl RadiusNeighborsRegressor {
         RadiusNeighborsRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RADIUSNEIGHBORSREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RADIUSNEIGHBORSREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -48313,6 +48746,7 @@ impl RadiusNeighborsRegressor {
         self.inner.call_into(M_RADIUSNEIGHBORSREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RADIUSNEIGHBORSREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -48325,6 +48759,7 @@ impl RadiusNeighborsRegressor {
         self.inner.call_scalar(M_RADIUSNEIGHBORSREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`). `radius`, `return_distance`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RADIUSNEIGHBORSREGRESSOR__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, None)
@@ -48342,6 +48777,7 @@ impl RadiusNeighborsRegressor {
         self.inner.call_result(M_RADIUSNEIGHBORSREGRESSOR__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `radius_neighbors_graph` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `data`). `radius`, `mode`, `sort_results` by name in [`Options`].
     pub fn radius_neighbors_graph<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RADIUSNEIGHBORSREGRESSOR__RADIUS_NEIGHBORS_GRAPH.get()?, x.unwrap_or_else(View::none), None, None)
@@ -48559,11 +48995,13 @@ impl IVFIndex {
         IVFIndexBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_IVFINDEX__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     pub fn search<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_IVFINDEX__SEARCH.get()?, x.into(), None, None)
@@ -48576,6 +49014,7 @@ impl IVFIndex {
         self.inner.call_result(M_IVFINDEX__SEARCH.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `extend` of the Python class: `X` -> the estimator, fitted in place.
     pub fn extend<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_IVFINDEX__EXTEND.get()?, x.into(), None, None)
@@ -49041,6 +49480,7 @@ impl NonlinearMixedEffects {
         NonlinearMixedEffectsBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_NONLINEARMIXEDEFFECTS__FIT.get()?, x.into(), Some(y.into()), None)
@@ -49064,6 +49504,7 @@ impl NonlinearMixedEffects {
         self.inner.fit_spec(M_NONLINEARMIXEDEFFECTS__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NONLINEARMIXEDEFFECTS__PREDICT.get()?, x.into(), None)
@@ -49096,6 +49537,7 @@ impl NonlinearMixedEffects {
         self.inner.call_into(M_NONLINEARMIXEDEFFECTS__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `simulate` of the Python class: `X` -> `F32[r,n]`.
     pub fn simulate<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NONLINEARMIXEDEFFECTS__SIMULATE.get()?, x.into(), None)
@@ -49557,6 +49999,7 @@ impl Mamba1DecodeSession {
         Mamba1DecodeSessionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MAMBA1DECODESESSION__STEP.get()?, x.into(), None)
@@ -49570,6 +50013,7 @@ impl Mamba1DecodeSession {
         self.inner.call_into(M_MAMBA1DECODESESSION__STEP.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decode` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn decode<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MAMBA1DECODESESSION__DECODE.get()?, x.into(), None)
@@ -49735,6 +50179,7 @@ impl Mamba2DecodeSession {
         Mamba2DecodeSessionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MAMBA2DECODESESSION__STEP.get()?, x.into(), None)
@@ -49748,6 +50193,7 @@ impl Mamba2DecodeSession {
         self.inner.call_into(M_MAMBA2DECODESESSION__STEP.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decode` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn decode<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MAMBA2DECODESESSION__DECODE.get()?, x.into(), None)
@@ -49913,6 +50359,7 @@ impl Mamba3DecodeSession {
         Mamba3DecodeSessionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MAMBA3DECODESESSION__STEP.get()?, x.into(), None)
@@ -49926,6 +50373,7 @@ impl Mamba3DecodeSession {
         self.inner.call_into(M_MAMBA3DECODESESSION__STEP.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decode` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn decode<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MAMBA3DECODESESSION__DECODE.get()?, x.into(), None)
@@ -50092,6 +50540,7 @@ impl TransformerDecodeSession {
         TransformerDecodeSessionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_TRANSFORMERDECODESESSION__STEP.get()?, x.into(), None)
@@ -50105,6 +50554,7 @@ impl TransformerDecodeSession {
         self.inner.call_into(M_TRANSFORMERDECODESESSION__STEP.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decode` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn decode<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_TRANSFORMERDECODESESSION__DECODE.get()?, x.into(), None)
@@ -50118,6 +50568,7 @@ impl TransformerDecodeSession {
         self.inner.call_into(M_TRANSFORMERDECODESESSION__DECODE.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `forward` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features).
     pub fn forward<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_TRANSFORMERDECODESESSION__FORWARD.get()?, x.into(), None)
@@ -54666,6 +55117,7 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__XAVIER_NORMAL.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`, `seed`, `stream`, `offset`, `p`, `scale`). `p`, `offset`, `stream` by name in [`Options`].
     pub fn dropout<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__DROPOUT.get()?, x.into(), None, None)
@@ -54683,6 +55135,7 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__DROPOUT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`). `key` by name in [`Options`].
     pub fn dropout_backward<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__DROPOUT_BACKWARD.get()?, x.into(), None, None)
@@ -55516,6 +55969,7 @@ impl MoEBlock {
         MoEBlockBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `forward` of the Python class: `X` -> `F32[n,d]`.
     pub fn forward<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MOEBLOCK__FORWARD.get()?, x.into(), None)
@@ -56940,6 +57394,7 @@ impl LayerNorm {
         LayerNormBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `forward` of the Python class: `X` -> `F32[n,d]`.
     pub fn forward<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LAYERNORM__FORWARD.get()?, x.into(), None)
@@ -56953,6 +57408,7 @@ impl LayerNorm {
         self.inner.call_into(M_LAYERNORM__FORWARD.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `__call__` of the Python class: `X` -> `F32[n,d]`.
     pub fn call<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LAYERNORM__CALL.get()?, x.into(), None)
@@ -56966,6 +57422,7 @@ impl LayerNorm {
         self.inner.call_into(M_LAYERNORM__CALL.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `backward` of the Python class: `X` -> `F32[n,d]`.
     pub fn backward<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LAYERNORM__BACKWARD.get()?, x.into(), None)
@@ -63287,6 +63744,7 @@ impl SCVI {
         SCVIBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place. `batch`, `labels` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SCVI__FIT.get()?, x.into(), None, None)
@@ -63299,6 +63757,7 @@ impl SCVI {
         self.inner.fit_spec(M_SCVI__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,k]`. `batch`, `labels` by name in [`Options`].
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SCVI__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -63640,6 +64099,7 @@ impl Sequential {
         self.inner.call_result(M_SEQUENTIAL__LAYERS.get()?, View::none(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -63667,6 +64127,7 @@ impl Sequential {
         self.inner.fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<NdArray> {
         self.inner.call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), None)
@@ -63690,6 +64151,7 @@ impl Sequential {
         self.inner.call_into(M_SEQUENTIAL__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<NdArray> {
         self.inner.call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), None)
@@ -67991,6 +68453,7 @@ impl ParallelForestPredictor {
         ParallelForestPredictorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PARALLELFORESTPREDICTOR__PREDICT.get()?, x.into(), None)
@@ -68004,6 +68467,7 @@ impl ParallelForestPredictor {
         self.inner.call_into(M_PARALLELFORESTPREDICTOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PARALLELFORESTPREDICTOR__PREDICT_PROBA.get()?, x.into(), None)
@@ -68179,6 +68643,7 @@ impl ParallelQueries {
         ParallelQueriesBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `query` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `distances`, `indices`, `indptr`, `values`).
     pub fn query<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PARALLELQUERIES__QUERY.get()?, x.unwrap_or_else(View::none), None, None)
@@ -68358,6 +68823,7 @@ impl ReferenceShardedNeighbors {
         ReferenceShardedNeighborsBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `kneighbors` of the Python class: `X` -> `F32[n,k]`. `n_neighbors`, `return_distance` by name in [`Options`].
     pub fn kneighbors<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_REFERENCESHARDEDNEIGHBORS__KNEIGHBORS.get()?, x.into(), None, None)
@@ -68374,6 +68840,7 @@ impl ReferenceShardedNeighbors {
         self.inner.call_result(M_REFERENCESHARDEDNEIGHBORS__KNEIGHBORS.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_REFERENCESHARDEDNEIGHBORS__PREDICT.get()?, x.into(), None)
@@ -68387,6 +68854,7 @@ impl ReferenceShardedNeighbors {
         self.inner.call_into(M_REFERENCESHARDEDNEIGHBORS__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_REFERENCESHARDEDNEIGHBORS__PREDICT_PROBA.get()?, x.into(), None)
@@ -68534,6 +69002,7 @@ impl DistributedIVFIndex {
         DistributedIVFIndexBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `search` of the Python class: `X` -> `F32[n,k]`.
     pub fn search<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_DISTRIBUTEDIVFINDEX__SEARCH.get()?, x.into(), None, None)
@@ -68739,6 +69208,7 @@ impl PLSRegression {
         PLSRegressionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place. `X`, `y`, `Y` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PLSREGRESSION__FIT.get()?, x.into(), y, None)
@@ -68751,6 +69221,7 @@ impl PLSRegression {
         self.inner.fit_spec(M_PLSREGRESSION__FIT.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PLSREGRESSION__PREDICT.get()?, x.into(), None)
@@ -68774,6 +69245,7 @@ impl PLSRegression {
         self.inner.call_into(M_PLSREGRESSION__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PLSREGRESSION__TRANSFORM.get()?, x.into(), y, None)
@@ -68789,6 +69261,7 @@ impl PLSRegression {
         self.inner.call_result(M_PLSREGRESSION__TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PLSREGRESSION__INVERSE_TRANSFORM.get()?, x.into(), y, None)
@@ -68801,6 +69274,7 @@ impl PLSRegression {
         self.inner.call_result(M_PLSREGRESSION__INVERSE_TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_PLSREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -68813,6 +69287,7 @@ impl PLSRegression {
         self.inner.call_scalar(M_PLSREGRESSION__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.fit_result(M_PLSREGRESSION__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -69065,11 +69540,13 @@ impl PLSCanonical {
         PLSCanonicalBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PLSCANONICAL__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PLSCANONICAL__PREDICT.get()?, x.into(), None)
@@ -69093,6 +69570,7 @@ impl PLSCanonical {
         self.inner.call_into(M_PLSCANONICAL__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PLSCANONICAL__TRANSFORM.get()?, x.into(), y, None)
@@ -69108,6 +69586,7 @@ impl PLSCanonical {
         self.inner.call_result(M_PLSCANONICAL__TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PLSCANONICAL__INVERSE_TRANSFORM.get()?, x.into(), y, None)
@@ -69120,6 +69599,7 @@ impl PLSCanonical {
         self.inner.call_result(M_PLSCANONICAL__INVERSE_TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_PLSCANONICAL__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -69132,6 +69612,7 @@ impl PLSCanonical {
         self.inner.call_scalar(M_PLSCANONICAL__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.fit_result(M_PLSCANONICAL__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -69368,11 +69849,13 @@ impl CCA {
         CCABuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CCA__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,t]`. `copy` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CCA__PREDICT.get()?, x.into(), None)
@@ -69396,6 +69879,7 @@ impl CCA {
         self.inner.call_into(M_CCA__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y`, `Y`, `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CCA__TRANSFORM.get()?, x.into(), y, None)
@@ -69411,6 +69895,7 @@ impl CCA {
         self.inner.call_result(M_CCA__TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`. `X`, `y`, `Y` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CCA__INVERSE_TRANSFORM.get()?, x.into(), y, None)
@@ -69423,6 +69908,7 @@ impl CCA {
         self.inner.call_result(M_CCA__INVERSE_TRANSFORM.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_CCA__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -69435,6 +69921,7 @@ impl CCA {
         self.inner.call_scalar(M_CCA__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.fit_result(M_CCA__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -69668,11 +70155,13 @@ impl RobustScaler {
         RobustScalerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ROBUSTSCALER__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ROBUSTSCALER__TRANSFORM.get()?, x.into(), None)
@@ -69686,6 +70175,7 @@ impl RobustScaler {
         self.inner.call_into(M_ROBUSTSCALER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_ROBUSTSCALER__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -69865,11 +70355,13 @@ impl MaxAbsScaler {
         MaxAbsScalerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MAXABSSCALER__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MAXABSSCALER__TRANSFORM.get()?, x.into(), None)
@@ -69883,6 +70375,7 @@ impl MaxAbsScaler {
         self.inner.call_into(M_MAXABSSCALER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_MAXABSSCALER__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -70067,11 +70560,13 @@ impl Binarizer {
         BinarizerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_BINARIZER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`. `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BINARIZER__TRANSFORM.get()?, x.into(), None)
@@ -70095,6 +70590,7 @@ impl Binarizer {
         self.inner.call_into(M_BINARIZER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_BINARIZER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -70264,11 +70760,13 @@ impl Normalizer {
         NormalizerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_NORMALIZER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`. `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NORMALIZER__TRANSFORM.get()?, x.into(), None)
@@ -70292,6 +70790,7 @@ impl Normalizer {
         self.inner.call_into(M_NORMALIZER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_NORMALIZER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -70473,11 +70972,13 @@ impl PolynomialFeatures {
         PolynomialFeaturesBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_POLYNOMIALFEATURES__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,p]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_POLYNOMIALFEATURES__TRANSFORM.get()?, x.into(), None)
@@ -70491,6 +70992,7 @@ impl PolynomialFeatures {
         self.inner.call_into(M_POLYNOMIALFEATURES__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,p]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_POLYNOMIALFEATURES__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -70695,11 +71197,13 @@ impl QuantileTransformer {
         QuantileTransformerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_QUANTILETRANSFORMER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_QUANTILETRANSFORMER__TRANSFORM.get()?, x.into(), None)
@@ -70713,11 +71217,13 @@ impl QuantileTransformer {
         self.inner.call_into(M_QUANTILETRANSFORMER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_QUANTILETRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_QUANTILETRANSFORMER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -70917,11 +71423,13 @@ impl PowerTransformer {
         PowerTransformerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_POWERTRANSFORMER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_POWERTRANSFORMER__TRANSFORM.get()?, x.into(), None)
@@ -70935,11 +71443,13 @@ impl PowerTransformer {
         self.inner.call_into(M_POWERTRANSFORMER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_POWERTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_POWERTRANSFORMER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -71146,11 +71656,13 @@ impl SimpleImputer {
         SimpleImputerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SIMPLEIMPUTER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SIMPLEIMPUTER__TRANSFORM.get()?, x.into(), None)
@@ -71164,6 +71676,7 @@ impl SimpleImputer {
         self.inner.call_into(M_SIMPLEIMPUTER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SIMPLEIMPUTER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -71369,6 +71882,7 @@ impl KBinsDiscretizer {
         KBinsDiscretizerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KBINSDISCRETIZER__FIT.get()?, x.into(), None, None)
@@ -71381,6 +71895,7 @@ impl KBinsDiscretizer {
         self.inner.fit_spec(M_KBINSDISCRETIZER__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KBINSDISCRETIZER__TRANSFORM.get()?, x.into(), None)
@@ -71394,6 +71909,7 @@ impl KBinsDiscretizer {
         self.inner.call_into(M_KBINSDISCRETIZER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_KBINSDISCRETIZER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -71406,6 +71922,7 @@ impl KBinsDiscretizer {
         self.inner.fit_rows(M_KBINSDISCRETIZER__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KBINSDISCRETIZER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -71629,6 +72146,7 @@ impl SplineTransformer {
         SplineTransformerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPLINETRANSFORMER__FIT.get()?, x.into(), None, None)
@@ -71641,6 +72159,7 @@ impl SplineTransformer {
         self.inner.fit_spec(M_SPLINETRANSFORMER__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,p]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPLINETRANSFORMER__TRANSFORM.get()?, x.into(), None)
@@ -71654,6 +72173,7 @@ impl SplineTransformer {
         self.inner.call_into(M_SPLINETRANSFORMER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,p]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SPLINETRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -71871,11 +72391,13 @@ impl OrdinalEncoder {
         OrdinalEncoderBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ORDINALENCODER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ORDINALENCODER__TRANSFORM.get()?, x.into(), None)
@@ -71889,11 +72411,13 @@ impl OrdinalEncoder {
         self.inner.call_into(M_ORDINALENCODER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_ORDINALENCODER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ORDINALENCODER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -72113,11 +72637,13 @@ impl OneHotEncoder {
         OneHotEncoderBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ONEHOTENCODER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ONEHOTENCODER__TRANSFORM.get()?, x.into(), None)
@@ -72131,11 +72657,13 @@ impl OneHotEncoder {
         self.inner.call_into(M_ONEHOTENCODER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_ONEHOTENCODER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ONEHOTENCODER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -72349,11 +72877,13 @@ impl TargetEncoder {
         TargetEncoderBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_TARGETENCODER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_TARGETENCODER__TRANSFORM.get()?, x.into(), None)
@@ -72367,6 +72897,7 @@ impl TargetEncoder {
         self.inner.call_into(M_TARGETENCODER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_TARGETENCODER__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -72555,11 +73086,13 @@ impl Log1pTransformer {
         Log1pTransformerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOG1PTRANSFORMER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LOG1PTRANSFORMER__TRANSFORM.get()?, x.into(), None)
@@ -72580,6 +73113,7 @@ impl Log1pTransformer {
         self.inner.call_sparse(M_LOG1PTRANSFORMER__TRANSFORM.get()?, x, options)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_LOG1PTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -72744,11 +73278,13 @@ impl ArcsinhTransformer {
         ArcsinhTransformerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ARCSINHTRANSFORMER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ARCSINHTRANSFORMER__TRANSFORM.get()?, x.into(), None)
@@ -72769,11 +73305,13 @@ impl ArcsinhTransformer {
         self.inner.call_sparse(M_ARCSINHTRANSFORMER__TRANSFORM.get()?, x, options)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_ARCSINHTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ARCSINHTRANSFORMER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -72970,11 +73508,13 @@ impl TotalCountNormalizer {
         TotalCountNormalizerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_TOTALCOUNTNORMALIZER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_TOTALCOUNTNORMALIZER__TRANSFORM.get()?, x.into(), None)
@@ -72995,6 +73535,7 @@ impl TotalCountNormalizer {
         self.inner.call_sparse(M_TOTALCOUNTNORMALIZER__TRANSFORM.get()?, x, options)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_TOTALCOUNTNORMALIZER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -73174,11 +73715,13 @@ impl ClippedStandardScaler {
         ClippedStandardScalerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CLIPPEDSTANDARDSCALER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_CLIPPEDSTANDARDSCALER__TRANSFORM.get()?, x.into(), None)
@@ -73199,6 +73742,7 @@ impl ClippedStandardScaler {
         self.inner.call_sparse(M_CLIPPEDSTANDARDSCALER__TRANSFORM.get()?, x, options)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_CLIPPEDSTANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -73381,16 +73925,19 @@ impl RegressOut {
         RegressOutBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_REGRESSOUT__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X`, `y` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows_y(M_REGRESSOUT__TRANSFORM.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_REGRESSOUT__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -73621,11 +74168,13 @@ impl HighlyVariableGenes {
         HighlyVariableGenesBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_HIGHLYVARIABLEGENES__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_HIGHLYVARIABLEGENES__TRANSFORM.get()?, x.into(), None)
@@ -73646,6 +74195,7 @@ impl HighlyVariableGenes {
         self.inner.call_sparse(M_HIGHLYVARIABLEGENES__TRANSFORM.get()?, x, options)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_HIGHLYVARIABLEGENES__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -74050,6 +74600,7 @@ impl LabelBinarizer {
         self.inner.fit_result(M_LABELBINARIZER__FIT_TRANSFORM.get()?, View::none(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). `threshold` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LABELBINARIZER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -74230,21 +74781,25 @@ impl MultiLabelBinarizer {
         MultiLabelBinarizerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MULTILABELBINARIZER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X`, `y` -> `I32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows_y(M_MULTILABELBINARIZER__TRANSFORM.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` -> `I32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_MULTILABELBINARIZER__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> its named outputs ([`Outputs`]: `labels`, `counts`).
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_MULTILABELBINARIZER__INVERSE_TRANSFORM.get()?, x.into(), None, None)
@@ -74450,11 +75005,13 @@ impl Scrublet {
         ScrubletBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SCRUBLET__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_SCRUBLET__FIT_PREDICT.get()?, x.into(), None, None)
@@ -75457,6 +76014,7 @@ impl StandardScaler {
         StandardScalerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_STANDARDSCALER__FIT.get()?, x.into(), None, None)
@@ -75469,6 +76027,7 @@ impl StandardScaler {
         self.inner.fit_spec(M_STANDARDSCALER__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`. `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_STANDARDSCALER__TRANSFORM.get()?, x.into(), None)
@@ -75492,6 +76051,7 @@ impl StandardScaler {
         self.inner.call_into(M_STANDARDSCALER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -75504,6 +76064,7 @@ impl StandardScaler {
         self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`. `copy` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_STANDARDSCALER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -75527,6 +76088,7 @@ impl StandardScaler {
         self.inner.call_into(M_STANDARDSCALER__INVERSE_TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_STANDARDSCALER__PARTIAL_FIT.get()?, x.into(), None, None)
@@ -75758,11 +76320,13 @@ impl MinMaxScaler {
         MinMaxScalerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINMAXSCALER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MINMAXSCALER__TRANSFORM.get()?, x.into(), None)
@@ -75776,11 +76340,13 @@ impl MinMaxScaler {
         self.inner.call_into(M_MINMAXSCALER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_MINMAXSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MINMAXSCALER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -75794,6 +76360,7 @@ impl MinMaxScaler {
         self.inner.call_into(M_MINMAXSCALER__INVERSE_TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINMAXSCALER__PARTIAL_FIT.get()?, x.into(), None, None)
@@ -76021,11 +76588,13 @@ impl VarianceThreshold {
         VarianceThresholdBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_VARIANCETHRESHOLD__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_VARIANCETHRESHOLD__TRANSFORM.get()?, x.into(), None)
@@ -76039,6 +76608,7 @@ impl VarianceThreshold {
         self.inner.call_into(M_VARIANCETHRESHOLD__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_VARIANCETHRESHOLD__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -76229,11 +76799,13 @@ impl SelectKBest {
         SelectKBestBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SELECTKBEST__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SELECTKBEST__TRANSFORM.get()?, x.into(), None)
@@ -76247,6 +76819,7 @@ impl SelectKBest {
         self.inner.call_into(M_SELECTKBEST__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SELECTKBEST__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -76527,6 +77100,7 @@ impl CategoricalHMM {
         CategoricalHMMBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place. `lengths` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CATEGORICALHMM__FIT.get()?, x.into(), None, None)
@@ -76542,6 +77116,7 @@ impl CategoricalHMM {
         self.inner.fit_spec(M_CATEGORICALHMM__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number. `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_CATEGORICALHMM__SCORE.get()?, x.into(), None, None)
@@ -76557,6 +77132,7 @@ impl CategoricalHMM {
         self.inner.call_scalar(M_CATEGORICALHMM__SCORE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> one number. `lengths` by name in [`Options`].
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CATEGORICALHMM__SCORE_SAMPLES.get()?, x.into(), None, None)
@@ -76572,6 +77148,7 @@ impl CategoricalHMM {
         self.inner.call_result(M_CATEGORICALHMM__SCORE_SAMPLES.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`. `lengths` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_CATEGORICALHMM__PREDICT_PROBA.get()?, x.into(), None)
@@ -76595,6 +77172,7 @@ impl CategoricalHMM {
         self.inner.call_into(M_CATEGORICALHMM__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I64[n]`. `lengths` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.call_rows(M_CATEGORICALHMM__PREDICT.get()?, x.into(), None)
@@ -76618,6 +77196,7 @@ impl CategoricalHMM {
         self.inner.call_into(M_CATEGORICALHMM__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decode` of the Python class: `X` -> one number. `lengths`, `algorithm` by name in [`Options`].
     pub fn decode<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CATEGORICALHMM__DECODE.get()?, x.into(), None, None)
@@ -76928,6 +77507,7 @@ impl GaussianHMM {
         GaussianHMMBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place. `lengths` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GAUSSIANHMM__FIT.get()?, x.into(), None, None)
@@ -76943,6 +77523,7 @@ impl GaussianHMM {
         self.inner.fit_spec(M_GAUSSIANHMM__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number. `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAUSSIANHMM__SCORE.get()?, x.into(), None, None)
@@ -76958,6 +77539,7 @@ impl GaussianHMM {
         self.inner.call_scalar(M_GAUSSIANHMM__SCORE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> one number. `lengths` by name in [`Options`].
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GAUSSIANHMM__SCORE_SAMPLES.get()?, x.into(), None, None)
@@ -76973,6 +77555,7 @@ impl GaussianHMM {
         self.inner.call_result(M_GAUSSIANHMM__SCORE_SAMPLES.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`. `lengths` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_GAUSSIANHMM__PREDICT_PROBA.get()?, x.into(), None)
@@ -76996,6 +77579,7 @@ impl GaussianHMM {
         self.inner.call_into(M_GAUSSIANHMM__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I64[n]`. `lengths` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.call_rows(M_GAUSSIANHMM__PREDICT.get()?, x.into(), None)
@@ -77019,6 +77603,7 @@ impl GaussianHMM {
         self.inner.call_into(M_GAUSSIANHMM__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decode` of the Python class: `X` -> one number. `lengths`, `algorithm` by name in [`Options`].
     pub fn decode<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GAUSSIANHMM__DECODE.get()?, x.into(), None, None)
@@ -77271,6 +77856,7 @@ impl ParticleFilter {
         ParticleFilterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `filter` of the Python class: `X` -> the estimator, fitted in place.
     pub fn filter<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PARTICLEFILTER__FILTER.get()?, x.into(), None, None)
@@ -78374,6 +78960,7 @@ impl LSTMRegressor {
         LSTMRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LSTMREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -78390,6 +78977,7 @@ impl LSTMRegressor {
         self.inner.fit_spec(M_LSTMREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LSTMREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -78406,6 +78994,7 @@ impl LSTMRegressor {
         self.inner.fit_spec(M_LSTMREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LSTMREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -78431,6 +79020,7 @@ impl LSTMRegressor {
         self.inner.call_into(M_LSTMREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LSTMREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -78446,6 +79036,7 @@ impl LSTMRegressor {
         self.inner.call_scalar(M_LSTMREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LSTMREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
@@ -78463,6 +79054,7 @@ impl LSTMRegressor {
         self.inner.call_result(M_LSTMREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`].
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LSTMREGRESSOR__STEP.get()?, x.into(), None, None)
@@ -78821,6 +79413,7 @@ impl LSTMClassifier {
         LSTMClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LSTMCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -78837,6 +79430,7 @@ impl LSTMClassifier {
         self.inner.fit_spec(M_LSTMCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LSTMCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -78853,6 +79447,7 @@ impl LSTMClassifier {
         self.inner.fit_spec(M_LSTMCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LSTMCLASSIFIER__PREDICT.get()?, x.into(), None)
@@ -78870,6 +79465,7 @@ impl LSTMClassifier {
         self.inner.call_labels(M_LSTMCLASSIFIER__PREDICT.get()?, x.into(), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LSTMCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -78895,6 +79491,7 @@ impl LSTMClassifier {
         self.inner.call_into(M_LSTMCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LSTMCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -78910,6 +79507,7 @@ impl LSTMClassifier {
         self.inner.call_scalar(M_LSTMCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LSTMCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
@@ -78927,6 +79525,7 @@ impl LSTMClassifier {
         self.inner.call_result(M_LSTMCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`].
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LSTMCLASSIFIER__STEP.get()?, x.into(), None, None)
@@ -79289,6 +79888,7 @@ impl GRURegressor {
         GRURegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRUREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -79305,6 +79905,7 @@ impl GRURegressor {
         self.inner.fit_spec(M_GRUREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRUREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -79321,6 +79922,7 @@ impl GRURegressor {
         self.inner.fit_spec(M_GRUREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRUREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -79346,6 +79948,7 @@ impl GRURegressor {
         self.inner.call_into(M_GRUREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GRUREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -79361,6 +79964,7 @@ impl GRURegressor {
         self.inner.call_scalar(M_GRUREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GRUREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
@@ -79378,6 +79982,7 @@ impl GRURegressor {
         self.inner.call_result(M_GRUREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`].
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GRUREGRESSOR__STEP.get()?, x.into(), None, None)
@@ -79736,6 +80341,7 @@ impl GRUClassifier {
         GRUClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRUCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -79752,6 +80358,7 @@ impl GRUClassifier {
         self.inner.fit_spec(M_GRUCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GRUCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -79768,6 +80375,7 @@ impl GRUClassifier {
         self.inner.fit_spec(M_GRUCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_GRUCLASSIFIER__PREDICT.get()?, x.into(), None)
@@ -79785,6 +80393,7 @@ impl GRUClassifier {
         self.inner.call_labels(M_GRUCLASSIFIER__PREDICT.get()?, x.into(), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRUCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -79810,6 +80419,7 @@ impl GRUClassifier {
         self.inner.call_into(M_GRUCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GRUCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -79825,6 +80435,7 @@ impl GRUClassifier {
         self.inner.call_scalar(M_GRUCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GRUCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
@@ -79842,6 +80453,7 @@ impl GRUClassifier {
         self.inner.call_result(M_GRUCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`].
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GRUCLASSIFIER__STEP.get()?, x.into(), None, None)
@@ -80204,6 +80816,7 @@ impl RNNRegressor {
         RNNRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RNNREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -80220,6 +80833,7 @@ impl RNNRegressor {
         self.inner.fit_spec(M_RNNREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RNNREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -80236,6 +80850,7 @@ impl RNNRegressor {
         self.inner.fit_spec(M_RNNREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RNNREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -80261,6 +80876,7 @@ impl RNNRegressor {
         self.inner.call_into(M_RNNREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RNNREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -80276,6 +80892,7 @@ impl RNNRegressor {
         self.inner.call_scalar(M_RNNREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RNNREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
@@ -80293,6 +80910,7 @@ impl RNNRegressor {
         self.inner.call_result(M_RNNREGRESSOR__HIDDEN_SEQUENCE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`].
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RNNREGRESSOR__STEP.get()?, x.into(), None, None)
@@ -80651,6 +81269,7 @@ impl RNNClassifier {
         RNNClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RNNCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -80667,6 +81286,7 @@ impl RNNClassifier {
         self.inner.fit_spec(M_RNNCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`].
     pub fn partial_fit<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RNNCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -80683,6 +81303,7 @@ impl RNNClassifier {
         self.inner.fit_spec(M_RNNCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_RNNCLASSIFIER__PREDICT.get()?, x.into(), None)
@@ -80700,6 +81321,7 @@ impl RNNClassifier {
         self.inner.call_labels(M_RNNCLASSIFIER__PREDICT.get()?, x.into(), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -80725,6 +81347,7 @@ impl RNNClassifier {
         self.inner.call_into(M_RNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths` by name in [`Options`].
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RNNCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -80740,6 +81363,7 @@ impl RNNClassifier {
         self.inner.call_scalar(M_RNNCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `hidden_sequence` of the Python class: `X` -> its named outputs ([`Outputs`]: `hidden`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`].
     pub fn hidden_sequence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RNNCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, None)
@@ -80757,6 +81381,7 @@ impl RNNClassifier {
         self.inner.call_result(M_RNNCLASSIFIER__HIDDEN_SEQUENCE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`].
     pub fn step<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RNNCLASSIFIER__STEP.get()?, x.into(), None, None)
@@ -81105,6 +81730,7 @@ impl SGDClassifier {
         SGDClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SGDCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -81117,6 +81743,7 @@ impl SGDClassifier {
         self.inner.fit_spec(M_SGDCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SGDCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
@@ -81130,11 +81757,13 @@ impl SGDClassifier {
         self.inner.call_into(M_SGDCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_SGDCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SGDCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -81148,6 +81777,7 @@ impl SGDClassifier {
         self.inner.call_into(M_SGDCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SGDCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -81448,6 +82078,7 @@ impl SGDRegressor {
         SGDRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SGDREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -81460,6 +82091,7 @@ impl SGDRegressor {
         self.inner.fit_spec(M_SGDREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SGDREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -81473,6 +82105,7 @@ impl SGDRegressor {
         self.inner.call_into(M_SGDREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SGDREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -81757,6 +82390,7 @@ impl Perceptron {
         PerceptronBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PERCEPTRON__FIT.get()?, x.into(), Some(y.into()), None)
@@ -81769,6 +82403,7 @@ impl Perceptron {
         self.inner.fit_spec(M_PERCEPTRON__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PERCEPTRON__DECISION_FUNCTION.get()?, x.into(), None)
@@ -81782,11 +82417,13 @@ impl Perceptron {
         self.inner.call_into(M_PERCEPTRON__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_PERCEPTRON__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_PERCEPTRON__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -82070,11 +82707,13 @@ impl PassiveAggressiveClassifier {
         PassiveAggressiveClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PASSIVEAGGRESSIVECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PASSIVEAGGRESSIVECLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
@@ -82088,11 +82727,13 @@ impl PassiveAggressiveClassifier {
         self.inner.call_into(M_PASSIVEAGGRESSIVECLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_PASSIVEAGGRESSIVECLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_PASSIVEAGGRESSIVECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -82369,11 +83010,13 @@ impl PassiveAggressiveRegressor {
         PassiveAggressiveRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PASSIVEAGGRESSIVEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_PASSIVEAGGRESSIVEREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -82387,6 +83030,7 @@ impl PassiveAggressiveRegressor {
         self.inner.call_into(M_PASSIVEAGGRESSIVEREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_PASSIVEAGGRESSIVEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -82641,6 +83285,7 @@ impl SGDOneClassSVM {
         SGDOneClassSVMBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SGDONECLASSSVM__FIT.get()?, x.into(), None, None)
@@ -82653,6 +83298,7 @@ impl SGDOneClassSVM {
         self.inner.fit_spec(M_SGDONECLASSSVM__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SGDONECLASSSVM__DECISION_FUNCTION.get()?, x.into(), None)
@@ -82666,6 +83312,7 @@ impl SGDOneClassSVM {
         self.inner.call_into(M_SGDONECLASSSVM__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F32[n]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SGDONECLASSSVM__SCORE_SAMPLES.get()?, x.into(), None)
@@ -82679,6 +83326,7 @@ impl SGDOneClassSVM {
         self.inner.call_into(M_SGDONECLASSSVM__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_SGDONECLASSSVM__PREDICT.get()?, x.into(), None)
@@ -82882,6 +83530,7 @@ impl Pelt {
         PeltBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_PELT__FIT.get()?, x.into(), None, None)
@@ -82902,6 +83551,7 @@ impl Pelt {
         self.inner.call_result(M_PELT__PREDICT.get()?, View::none(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> its named outputs ([`Outputs`]: `breakpoints`). `pen` by name in [`Options`].
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.fit_result(M_PELT__FIT_PREDICT.get()?, x.into(), None, None)
@@ -83360,16 +84010,19 @@ impl SpectralClustering {
         SpectralClusteringBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPECTRALCLUSTERING__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_SPECTRALCLUSTERING__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_SPECTRALCLUSTERING__PREDICT.get()?, x.into(), None)
@@ -83618,11 +84271,13 @@ impl SpectralEmbedding {
         SpectralEmbeddingBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPECTRALEMBEDDING__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SPECTRALEMBEDDING__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -83796,11 +84451,13 @@ impl DiffusionMap {
         DiffusionMapBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_DIFFUSIONMAP__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_DIFFUSIONMAP__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -83992,6 +84649,7 @@ impl KFold {
         KFoldBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84007,6 +84665,7 @@ impl KFold {
         self.inner.call_result(M_KFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KFOLD__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84176,6 +84835,7 @@ impl StratifiedKFold {
         StratifiedKFoldBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_STRATIFIEDKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84191,6 +84851,7 @@ impl StratifiedKFold {
         self.inner.call_result(M_STRATIFIEDKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_STRATIFIEDKFOLD__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84360,6 +85021,7 @@ impl GroupKFold {
         GroupKFoldBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GROUPKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84375,6 +85037,7 @@ impl GroupKFold {
         self.inner.call_result(M_GROUPKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GROUPKFOLD__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84544,6 +85207,7 @@ impl StratifiedGroupKFold {
         StratifiedGroupKFoldBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_STRATIFIEDGROUPKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84559,6 +85223,7 @@ impl StratifiedGroupKFold {
         self.inner.call_result(M_STRATIFIEDGROUPKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_STRATIFIEDGROUPKFOLD__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84734,6 +85399,7 @@ impl TimeSeriesSplit {
         TimeSeriesSplitBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_TIMESERIESSPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84749,6 +85415,7 @@ impl TimeSeriesSplit {
         self.inner.call_result(M_TIMESERIESSPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_TIMESERIESSPLIT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84900,6 +85567,7 @@ impl LeaveOneOut {
         LeaveOneOutBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEONEOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -84915,6 +85583,7 @@ impl LeaveOneOut {
         self.inner.call_result(M_LEAVEONEOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEONEOUT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85072,6 +85741,7 @@ impl LeavePOut {
         LeavePOutBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85087,6 +85757,7 @@ impl LeavePOut {
         self.inner.call_result(M_LEAVEPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEPOUT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85238,6 +85909,7 @@ impl LeaveOneGroupOut {
         LeaveOneGroupOutBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEONEGROUPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85253,6 +85925,7 @@ impl LeaveOneGroupOut {
         self.inner.call_result(M_LEAVEONEGROUPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEONEGROUPOUT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85410,6 +86083,7 @@ impl LeavePGroupsOut {
         LeavePGroupsOutBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEPGROUPSOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85425,6 +86099,7 @@ impl LeavePGroupsOut {
         self.inner.call_result(M_LEAVEPGROUPSOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEPGROUPSOUT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85582,6 +86257,7 @@ impl PredefinedSplit {
         PredefinedSplitBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PREDEFINEDSPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85597,6 +86273,7 @@ impl PredefinedSplit {
         self.inner.call_result(M_PREDEFINEDSPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_PREDEFINEDSPLIT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85772,6 +86449,7 @@ impl ShuffleSplit {
         ShuffleSplitBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SHUFFLESPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85787,6 +86465,7 @@ impl ShuffleSplit {
         self.inner.call_result(M_SHUFFLESPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SHUFFLESPLIT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85962,6 +86641,7 @@ impl GroupShuffleSplit {
         GroupShuffleSplitBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GROUPSHUFFLESPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -85977,6 +86657,7 @@ impl GroupShuffleSplit {
         self.inner.call_result(M_GROUPSHUFFLESPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GROUPSHUFFLESPLIT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -86152,6 +86833,7 @@ impl StratifiedShuffleSplit {
         StratifiedShuffleSplitBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: impl Into<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_STRATIFIEDSHUFFLESPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), None)
@@ -86167,6 +86849,7 @@ impl StratifiedShuffleSplit {
         self.inner.call_result(M_STRATIFIEDSHUFFLESPLIT__SPLIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_STRATIFIEDSHUFFLESPLIT__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -86336,6 +87019,7 @@ impl RepeatedKFold {
         RepeatedKFoldBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_REPEATEDKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -86351,6 +87035,7 @@ impl RepeatedKFold {
         self.inner.call_result(M_REPEATEDKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_REPEATEDKFOLD__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -86520,6 +87205,7 @@ impl RepeatedStratifiedKFold {
         RepeatedStratifiedKFoldBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_REPEATEDSTRATIFIEDKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
@@ -86535,6 +87221,7 @@ impl RepeatedStratifiedKFold {
         self.inner.call_result(M_REPEATEDSTRATIFIEDKFOLD__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`].
     pub fn get_n_splits<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_REPEATEDSTRATIFIEDKFOLD__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None)
@@ -87389,21 +88076,25 @@ impl KalmanFilter {
         KalmanFilterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `filter` of the Python class: `X` -> its named outputs ([`Outputs`]: `filtered_state_means`, `filtered_state_covariances`).
     pub fn filter<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KALMANFILTER__FILTER.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `smooth` of the Python class: `X` -> its named outputs ([`Outputs`]: `smoothed_state_means`, `smoothed_state_covariances`).
     pub fn smooth<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KALMANFILTER__SMOOTH.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `loglikelihood` of the Python class: `X` -> its named outputs ([`Outputs`]: `loglikelihood`).
     pub fn loglikelihood<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KALMANFILTER__LOGLIKELIHOOD.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `filter_information` of the Python class: `X` -> its named outputs ([`Outputs`]: `information_vectors`, `information_matrices`). `initial_information_vector`, `initial_information_matrix` by name in [`Options`].
     pub fn filter_information<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KALMANFILTER__FILTER_INFORMATION.get()?, x.into(), None, None)
@@ -87610,11 +88301,13 @@ impl ExtendedKalmanFilter {
         ExtendedKalmanFilterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `filter` of the Python class: `X` -> its named outputs ([`Outputs`]: `filtered_state_means`, `filtered_state_covariances`).
     pub fn filter<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXTENDEDKALMANFILTER__FILTER.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `loglikelihood` of the Python class: `X` -> its named outputs ([`Outputs`]: `loglikelihood`).
     pub fn loglikelihood<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXTENDEDKALMANFILTER__LOGLIKELIHOOD.get()?, x.into(), None, None)
@@ -87830,11 +88523,13 @@ impl UnscentedKalmanFilter {
         UnscentedKalmanFilterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `filter` of the Python class: `X` -> its named outputs ([`Outputs`]: `filtered_state_means`, `filtered_state_covariances`).
     pub fn filter<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_UNSCENTEDKALMANFILTER__FILTER.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `loglikelihood` of the Python class: `X` -> its named outputs ([`Outputs`]: `loglikelihood`).
     pub fn loglikelihood<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_UNSCENTEDKALMANFILTER__LOGLIKELIHOOD.get()?, x.into(), None, None)
@@ -88360,6 +89055,7 @@ impl KaplanMeierFitter {
         self.inner.fit_spec(M_KAPLANMEIERFITTER__FIT_RIGHT_CENSORING.get()?, View::none(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `interpolate` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KAPLANMEIERFITTER__PREDICT.get()?, x.into(), None, None)
@@ -88375,6 +89071,7 @@ impl KaplanMeierFitter {
         self.inner.call_result(M_KAPLANMEIERFITTER__PREDICT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `survival_function_at_times` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `label` by name in [`Options`].
     pub fn survival_function_at_times<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KAPLANMEIERFITTER__SURVIVAL_FUNCTION_AT_TIMES.get()?, x.into(), None, None)
@@ -88391,6 +89088,7 @@ impl KaplanMeierFitter {
         self.inner.call_result(M_KAPLANMEIERFITTER__SURVIVAL_FUNCTION_AT_TIMES.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `cumulative_density_at_times` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_density`). `label` by name in [`Options`].
     pub fn cumulative_density_at_times<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KAPLANMEIERFITTER__CUMULATIVE_DENSITY_AT_TIMES.get()?, x.into(), None, None)
@@ -88407,11 +89105,13 @@ impl KaplanMeierFitter {
         self.inner.call_result(M_KAPLANMEIERFITTER__CUMULATIVE_DENSITY_AT_TIMES.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `time`).
     pub fn percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KAPLANMEIERFITTER__PERCENTILE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `at_risk_counts` of the Python class: `X` -> its named outputs ([`Outputs`]: `counts`).
     pub fn at_risk_counts<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_KAPLANMEIERFITTER__AT_RISK_COUNTS.get()?, x.into(), None, None)
@@ -88696,6 +89396,7 @@ impl CoxPHFitter {
         CoxPHFitterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `event_observed` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_COXPHFITTER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -88721,6 +89422,7 @@ impl CoxPHFitter {
         self.inner.fit_spec(M_COXPHFITTER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_partial_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `partial_hazard`).
     pub fn predict_partial_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_COXPHFITTER__PREDICT_PARTIAL_HAZARD.get()?, x.into(), None, None)
@@ -88736,6 +89438,7 @@ impl CoxPHFitter {
         self.inner.call_result(M_COXPHFITTER__PREDICT_PARTIAL_HAZARD.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_partial_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `log_partial_hazard`).
     pub fn predict_log_partial_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_COXPHFITTER__PREDICT_LOG_PARTIAL_HAZARD.get()?, x.into(), None, None)
@@ -88751,6 +89454,7 @@ impl CoxPHFitter {
         self.inner.call_result(M_COXPHFITTER__PREDICT_LOG_PARTIAL_HAZARD.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_COXPHFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
@@ -88767,6 +89471,7 @@ impl CoxPHFitter {
         self.inner.call_result(M_COXPHFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_COXPHFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
@@ -88783,6 +89488,7 @@ impl CoxPHFitter {
         self.inner.call_result(M_COXPHFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_median` of the Python class: `X` -> its named outputs ([`Outputs`]: `median`).
     pub fn predict_median<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_COXPHFITTER__PREDICT_MEDIAN.get()?, x.into(), None, None)
@@ -88798,6 +89504,7 @@ impl CoxPHFitter {
         self.inner.call_result(M_COXPHFITTER__PREDICT_MEDIAN.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_COXPHFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
@@ -88814,6 +89521,7 @@ impl CoxPHFitter {
         self.inner.call_result(M_COXPHFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_expectation` of the Python class: `X` -> its named outputs ([`Outputs`]: `expectation`).
     pub fn predict_expectation<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_COXPHFITTER__PREDICT_EXPECTATION.get()?, x.into(), None, None)
@@ -89146,6 +89854,7 @@ impl AalenJohansenFitter {
         self.inner.fit_spec(M_AALENJOHANSENFITTER__FIT.get()?, View::none(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `cumulative_density_at_times` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_density`). `label` by name in [`Options`].
     pub fn cumulative_density_at_times<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_AALENJOHANSENFITTER__CUMULATIVE_DENSITY_AT_TIMES.get()?, x.into(), None, None)
@@ -89381,6 +90090,7 @@ impl FineGrayFitter {
         FineGrayFitterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `event_observed`, `event_of_interest` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_FINEGRAYFITTER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -89400,6 +90110,7 @@ impl FineGrayFitter {
         self.inner.fit_spec(M_FINEGRAYFITTER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cumulative_incidence` of the Python class: `X` -> its named outputs ([`Outputs`]: `incidence`). `times` by name in [`Options`].
     pub fn predict_cumulative_incidence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_FINEGRAYFITTER__PREDICT_CUMULATIVE_INCIDENCE.get()?, x.into(), None, None)
@@ -89720,6 +90431,7 @@ impl CauseSpecificCoxFitter {
         CauseSpecificCoxFitterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `event_observed` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CAUSESPECIFICCOXFITTER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -89739,6 +90451,7 @@ impl CauseSpecificCoxFitter {
         self.inner.fit_spec(M_CAUSESPECIFICCOXFITTER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cumulative_incidence` of the Python class: `X` -> its named outputs ([`Outputs`]: `incidence`). `times` by name in [`Options`].
     pub fn predict_cumulative_incidence<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_CAUSESPECIFICCOXFITTER__PREDICT_CUMULATIVE_INCIDENCE.get()?, x.into(), None, None)
@@ -89959,6 +90672,7 @@ impl WeibullAFTFitter {
         WeibullAFTFitterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` -> the estimator, fitted in place. `event_observed` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_WEIBULLAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), None)
@@ -89978,6 +90692,7 @@ impl WeibullAFTFitter {
         self.inner.fit_spec(M_WEIBULLAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
@@ -89993,6 +90708,7 @@ impl WeibullAFTFitter {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
@@ -90008,6 +90724,7 @@ impl WeibullAFTFitter {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
@@ -90023,11 +90740,13 @@ impl WeibullAFTFitter {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_median` of the Python class: `X` -> its named outputs ([`Outputs`]: `median`).
     pub fn predict_median<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_MEDIAN.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_expectation` of the Python class: `X` -> its named outputs ([`Outputs`]: `expectation`).
     pub fn predict_expectation<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_WEIBULLAFTFITTER__PREDICT_EXPECTATION.get()?, x.into(), None, None)
@@ -90293,6 +91012,7 @@ impl ExponentialAFTFitter {
         ExponentialAFTFitterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` -> the estimator, fitted in place. `event_observed` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_EXPONENTIALAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), None)
@@ -90312,6 +91032,7 @@ impl ExponentialAFTFitter {
         self.inner.fit_spec(M_EXPONENTIALAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
@@ -90327,6 +91048,7 @@ impl ExponentialAFTFitter {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
@@ -90342,6 +91064,7 @@ impl ExponentialAFTFitter {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
@@ -90357,11 +91080,13 @@ impl ExponentialAFTFitter {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_median` of the Python class: `X` -> its named outputs ([`Outputs`]: `median`).
     pub fn predict_median<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_MEDIAN.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_expectation` of the Python class: `X` -> its named outputs ([`Outputs`]: `expectation`).
     pub fn predict_expectation<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXPONENTIALAFTFITTER__PREDICT_EXPECTATION.get()?, x.into(), None, None)
@@ -90627,6 +91352,7 @@ impl LogNormalAFTFitter {
         LogNormalAFTFitterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` -> the estimator, fitted in place. `event_observed` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOGNORMALAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), None)
@@ -90646,6 +91372,7 @@ impl LogNormalAFTFitter {
         self.inner.fit_spec(M_LOGNORMALAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
@@ -90661,6 +91388,7 @@ impl LogNormalAFTFitter {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
@@ -90676,6 +91404,7 @@ impl LogNormalAFTFitter {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
@@ -90691,11 +91420,13 @@ impl LogNormalAFTFitter {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_median` of the Python class: `X` -> its named outputs ([`Outputs`]: `median`).
     pub fn predict_median<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_MEDIAN.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_expectation` of the Python class: `X` -> its named outputs ([`Outputs`]: `expectation`).
     pub fn predict_expectation<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGNORMALAFTFITTER__PREDICT_EXPECTATION.get()?, x.into(), None, None)
@@ -90961,6 +91692,7 @@ impl LogLogisticAFTFitter {
         LogLogisticAFTFitterBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` (optional), `y` -> the estimator, fitted in place. `event_observed` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: Option<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOGLOGISTICAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), None)
@@ -90980,6 +91712,7 @@ impl LogLogisticAFTFitter {
         self.inner.fit_spec(M_LOGLOGISTICAFTFITTER__FIT.get()?, x.unwrap_or_else(View::none), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `times` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
@@ -90995,6 +91728,7 @@ impl LogLogisticAFTFitter {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cumulative_hazard` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `times` by name in [`Options`].
     pub fn predict_cumulative_hazard<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, None)
@@ -91010,6 +91744,7 @@ impl LogLogisticAFTFitter {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_CUMULATIVE_HAZARD.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_percentile` of the Python class: `X` -> its named outputs ([`Outputs`]: `percentile`). `p` by name in [`Options`].
     pub fn predict_percentile<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, None)
@@ -91025,11 +91760,13 @@ impl LogLogisticAFTFitter {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_PERCENTILE.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_median` of the Python class: `X` -> its named outputs ([`Outputs`]: `median`).
     pub fn predict_median<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_MEDIAN.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_expectation` of the Python class: `X` -> its named outputs ([`Outputs`]: `expectation`).
     pub fn predict_expectation<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LOGLOGISTICAFTFITTER__PREDICT_EXPECTATION.get()?, x.into(), None, None)
@@ -91329,6 +92066,7 @@ impl RandomSurvivalForest {
         RandomSurvivalForestBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RANDOMSURVIVALFOREST__FIT.get()?, x.into(), Some(y.into()), None)
@@ -91344,6 +92082,7 @@ impl RandomSurvivalForest {
         self.inner.fit_spec(M_RANDOMSURVIVALFOREST__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> its named outputs ([`Outputs`]: `risk`).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSURVIVALFOREST__PREDICT.get()?, x.into(), None, None)
@@ -91359,6 +92098,7 @@ impl RandomSurvivalForest {
         self.inner.call_result(M_RANDOMSURVIVALFOREST__PREDICT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_cumulative_hazard_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `cumulative_hazard`). `return_array` by name in [`Options`].
     pub fn predict_cumulative_hazard_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSURVIVALFOREST__PREDICT_CUMULATIVE_HAZARD_FUNCTION.get()?, x.into(), None, None)
@@ -91375,6 +92115,7 @@ impl RandomSurvivalForest {
         self.inner.call_result(M_RANDOMSURVIVALFOREST__PREDICT_CUMULATIVE_HAZARD_FUNCTION.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_survival_function` of the Python class: `X` -> its named outputs ([`Outputs`]: `survival`). `return_array` by name in [`Options`].
     pub fn predict_survival_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSURVIVALFOREST__PREDICT_SURVIVAL_FUNCTION.get()?, x.into(), None, None)
@@ -91636,6 +92377,7 @@ impl DecisionTreeClassifier {
         DecisionTreeClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_DECISIONTREECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -91648,11 +92390,13 @@ impl DecisionTreeClassifier {
         self.inner.fit_spec(M_DECISIONTREECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_DECISIONTREECLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
@@ -91666,6 +92410,7 @@ impl DecisionTreeClassifier {
         self.inner.call_into(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_DECISIONTREECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -91678,6 +92423,7 @@ impl DecisionTreeClassifier {
         self.inner.call_scalar(M_DECISIONTREECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `apply` of the Python class: `X` -> `I32[n,t]`.
     pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_DECISIONTREECLASSIFIER__APPLY.get()?, x.into(), None)
@@ -91691,6 +92437,7 @@ impl DecisionTreeClassifier {
         self.inner.call_into(M_DECISIONTREECLASSIFIER__APPLY.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
     pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_DECISIONTREECLASSIFIER__STAGED_PREDICT.get()?, x.into(), None)
@@ -91704,6 +92451,7 @@ impl DecisionTreeClassifier {
         self.inner.call_into(M_DECISIONTREECLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_DECISIONTREECLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
@@ -92011,6 +92759,7 @@ impl DecisionTreeRegressor {
         DecisionTreeRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_DECISIONTREEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -92023,6 +92772,7 @@ impl DecisionTreeRegressor {
         self.inner.fit_spec(M_DECISIONTREEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_DECISIONTREEREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -92036,6 +92786,7 @@ impl DecisionTreeRegressor {
         self.inner.call_into(M_DECISIONTREEREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_DECISIONTREEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -92048,6 +92799,7 @@ impl DecisionTreeRegressor {
         self.inner.call_scalar(M_DECISIONTREEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `apply` of the Python class: `X` -> `I32[n,t]`.
     pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_DECISIONTREEREGRESSOR__APPLY.get()?, x.into(), None)
@@ -92061,6 +92813,7 @@ impl DecisionTreeRegressor {
         self.inner.call_into(M_DECISIONTREEREGRESSOR__APPLY.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
     pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_DECISIONTREEREGRESSOR__STAGED_PREDICT.get()?, x.into(), None)
@@ -92074,6 +92827,7 @@ impl DecisionTreeRegressor {
         self.inner.call_into(M_DECISIONTREEREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_DECISIONTREEREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
@@ -92355,11 +93109,13 @@ impl RandomTreesEmbedding {
         RandomTreesEmbeddingBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RANDOMTREESEMBEDDING__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F64[n,w]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_RANDOMTREESEMBEDDING__TRANSFORM.get()?, x.into(), None)
@@ -92373,11 +93129,13 @@ impl RandomTreesEmbedding {
         self.inner.call_into(M_RANDOMTREESEMBEDDING__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> its named outputs ([`Outputs`]: `embedding`).
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.fit_result(M_RANDOMTREESEMBEDDING__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `apply` of the Python class: `X` -> `I32[n,t]`.
     pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_RANDOMTREESEMBEDDING__APPLY.get()?, x.into(), None)
@@ -92618,6 +93376,7 @@ impl HostForest {
         HostForestBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_HOSTFOREST__PREDICT.get()?, x.into(), None)
@@ -92631,6 +93390,7 @@ impl HostForest {
         self.inner.call_into(M_HOSTFOREST__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<NdArray> {
         self.inner.call_rows_any(M_HOSTFOREST__PREDICT_PROBA.get()?, x.into(), None)
@@ -92892,11 +93652,13 @@ impl TSNE {
         TSNEBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_TSNE__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_TSNE__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -93154,6 +93916,7 @@ impl MiniBatchKMeans {
         MiniBatchKMeansBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINIBATCHKMEANS__FIT.get()?, x.into(), None, None)
@@ -93166,6 +93929,7 @@ impl MiniBatchKMeans {
         self.inner.fit_spec(M_MINIBATCHKMEANS__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINIBATCHKMEANS__PARTIAL_FIT.get()?, x.into(), None, None)
@@ -93183,6 +93947,7 @@ impl MiniBatchKMeans {
         self.inner.get_feature_names_out(input_features)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_PREDICT.get()?, x.into(), None, None)
@@ -93195,6 +93960,7 @@ impl MiniBatchKMeans {
         self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -93207,6 +93973,7 @@ impl MiniBatchKMeans {
         self.inner.fit_rows(M_MINIBATCHKMEANS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_MINIBATCHKMEANS__PREDICT.get()?, x.into(), None)
@@ -93220,6 +93987,7 @@ impl MiniBatchKMeans {
         self.inner.call_into(M_MINIBATCHKMEANS__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MINIBATCHKMEANS__TRANSFORM.get()?, x.into(), None)
@@ -93233,6 +94001,7 @@ impl MiniBatchKMeans {
         self.inner.call_into(M_MINIBATCHKMEANS__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_MINIBATCHKMEANS__SCORE.get()?, x.into(), None, None)
@@ -93494,6 +94263,7 @@ impl BisectingKMeans {
         BisectingKMeansBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_BISECTINGKMEANS__FIT.get()?, x.into(), None, None)
@@ -93506,6 +94276,7 @@ impl BisectingKMeans {
         self.inner.fit_spec(M_BISECTINGKMEANS__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_BISECTINGKMEANS__FIT_PREDICT.get()?, x.into(), None, None)
@@ -93518,6 +94289,7 @@ impl BisectingKMeans {
         self.inner.fit_rows(M_BISECTINGKMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_BISECTINGKMEANS__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -93530,6 +94302,7 @@ impl BisectingKMeans {
         self.inner.fit_rows(M_BISECTINGKMEANS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_BISECTINGKMEANS__PREDICT.get()?, x.into(), None)
@@ -93543,6 +94316,7 @@ impl BisectingKMeans {
         self.inner.call_into(M_BISECTINGKMEANS__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BISECTINGKMEANS__TRANSFORM.get()?, x.into(), None)
@@ -93556,6 +94330,7 @@ impl BisectingKMeans {
         self.inner.call_into(M_BISECTINGKMEANS__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_BISECTINGKMEANS__SCORE.get()?, x.into(), None, None)
@@ -93783,16 +94558,19 @@ impl MeanShift {
         MeanShiftBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MEANSHIFT__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_MEANSHIFT__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_MEANSHIFT__PREDICT.get()?, x.into(), None)
@@ -94057,11 +94835,13 @@ impl OPTICS {
         OPTICSBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_OPTICS__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_OPTICS__FIT_PREDICT.get()?, x.into(), None, None)
@@ -94293,16 +95073,19 @@ impl AffinityPropagation {
         AffinityPropagationBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_AFFINITYPROPAGATION__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_AFFINITYPROPAGATION__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_AFFINITYPROPAGATION__PREDICT.get()?, x.into(), None)
@@ -94599,16 +95382,19 @@ impl BayesianGaussianMixture {
         BayesianGaussianMixtureBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_BAYESIANGAUSSIANMIXTURE__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_BAYESIANGAUSSIANMIXTURE__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_BAYESIANGAUSSIANMIXTURE__PREDICT.get()?, x.into(), None)
@@ -94622,6 +95408,7 @@ impl BayesianGaussianMixture {
         self.inner.call_into(M_BAYESIANGAUSSIANMIXTURE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,k]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BAYESIANGAUSSIANMIXTURE__PREDICT_PROBA.get()?, x.into(), None)
@@ -94635,6 +95422,7 @@ impl BayesianGaussianMixture {
         self.inner.call_into(M_BAYESIANGAUSSIANMIXTURE__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F32[n]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BAYESIANGAUSSIANMIXTURE__SCORE_SAMPLES.get()?, x.into(), None)
@@ -94648,6 +95436,7 @@ impl BayesianGaussianMixture {
         self.inner.call_into(M_BAYESIANGAUSSIANMIXTURE__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_BAYESIANGAUSSIANMIXTURE__SCORE.get()?, x.into(), None, None)
@@ -94958,11 +95747,13 @@ impl Harmony {
         HarmonyBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_HARMONY__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_HARMONY__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -95249,16 +96040,19 @@ impl SelfOrganizingMap {
         SelfOrganizingMapBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SELFORGANIZINGMAP__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_SELFORGANIZINGMAP__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_SELFORGANIZINGMAP__PREDICT.get()?, x.into(), None)
@@ -95565,16 +96359,19 @@ impl FlowSOM {
         FlowSOMBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_FLOWSOM__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_FLOWSOM__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_FLOWSOM__PREDICT.get()?, x.into(), None)
@@ -95817,16 +96614,19 @@ impl IncrementalPCA {
         IncrementalPCABuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_INCREMENTALPCA__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_INCREMENTALPCA__PARTIAL_FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_INCREMENTALPCA__TRANSFORM.get()?, x.into(), None)
@@ -95840,11 +96640,13 @@ impl IncrementalPCA {
         self.inner.call_into(M_INCREMENTALPCA__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_INCREMENTALPCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_INCREMENTALPCA__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -96134,6 +96936,7 @@ impl NMF {
         NMFBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_NMF__FIT.get()?, x.into(), None, None)
@@ -96150,6 +96953,7 @@ impl NMF {
         self.inner.fit_spec(M_NMF__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`. `W`, `H` by name in [`Options`].
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_NMF__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -96166,6 +96970,7 @@ impl NMF {
         self.inner.fit_rows(M_NMF__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NMF__TRANSFORM.get()?, x.into(), None)
@@ -96179,6 +96984,7 @@ impl NMF {
         self.inner.call_into(M_NMF__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NMF__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -96398,11 +97204,13 @@ impl GaussianRandomProjection {
         GaussianRandomProjectionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GAUSSIANRANDOMPROJECTION__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANRANDOMPROJECTION__TRANSFORM.get()?, x.into(), None)
@@ -96416,11 +97224,13 @@ impl GaussianRandomProjection {
         self.inner.call_into(M_GAUSSIANRANDOMPROJECTION__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_GAUSSIANRANDOMPROJECTION__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAUSSIANRANDOMPROJECTION__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -96639,11 +97449,13 @@ impl SparseRandomProjection {
         SparseRandomProjectionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPARSERANDOMPROJECTION__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPARSERANDOMPROJECTION__TRANSFORM.get()?, x.into(), None)
@@ -96657,11 +97469,13 @@ impl SparseRandomProjection {
         self.inner.call_into(M_SPARSERANDOMPROJECTION__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SPARSERANDOMPROJECTION__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPARSERANDOMPROJECTION__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -96909,16 +97723,19 @@ impl FastICA {
         FastICABuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_FASTICA__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_FASTICA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`. `copy` by name in [`Options`].
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_FASTICA__TRANSFORM.get()?, x.into(), None)
@@ -96942,6 +97759,7 @@ impl FastICA {
         self.inner.call_into(M_FASTICA__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`. `copy` by name in [`Options`].
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_FASTICA__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -97209,16 +98027,19 @@ impl FactorAnalysis {
         FactorAnalysisBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_FACTORANALYSIS__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_FACTORANALYSIS__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_FACTORANALYSIS__TRANSFORM.get()?, x.into(), None)
@@ -97232,6 +98053,7 @@ impl FactorAnalysis {
         self.inner.call_into(M_FACTORANALYSIS__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F32[n,o]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_FACTORANALYSIS__SCORE_SAMPLES.get()?, x.into(), None)
@@ -97245,6 +98067,7 @@ impl FactorAnalysis {
         self.inner.call_into(M_FACTORANALYSIS__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_FACTORANALYSIS__SCORE.get()?, x.into(), None, None)
@@ -97551,16 +98374,19 @@ impl DictionaryLearning {
         DictionaryLearningBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_DICTIONARYLEARNING__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_DICTIONARYLEARNING__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_DICTIONARYLEARNING__TRANSFORM.get()?, x.into(), None)
@@ -97574,6 +98400,7 @@ impl DictionaryLearning {
         self.inner.call_into(M_DICTIONARYLEARNING__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_DICTIONARYLEARNING__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -97872,16 +98699,19 @@ impl MiniBatchDictionaryLearning {
         MiniBatchDictionaryLearningBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINIBATCHDICTIONARYLEARNING__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_MINIBATCHDICTIONARYLEARNING__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MINIBATCHDICTIONARYLEARNING__TRANSFORM.get()?, x.into(), None)
@@ -97895,6 +98725,7 @@ impl MiniBatchDictionaryLearning {
         self.inner.call_into(M_MINIBATCHDICTIONARYLEARNING__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MINIBATCHDICTIONARYLEARNING__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -98125,16 +98956,19 @@ impl SparseCoder {
         SparseCoderBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPARSECODER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SPARSECODER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPARSECODER__TRANSFORM.get()?, x.into(), None)
@@ -98148,6 +98982,7 @@ impl SparseCoder {
         self.inner.call_into(M_SPARSECODER__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPARSECODER__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -98391,16 +99226,19 @@ impl SparsePCA {
         SparsePCABuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SPARSEPCA__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SPARSEPCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPARSEPCA__TRANSFORM.get()?, x.into(), None)
@@ -98414,6 +99252,7 @@ impl SparsePCA {
         self.inner.call_into(M_SPARSEPCA__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SPARSEPCA__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -98680,16 +99519,19 @@ impl MiniBatchSparsePCA {
         MiniBatchSparsePCABuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINIBATCHSPARSEPCA__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_MINIBATCHSPARSEPCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MINIBATCHSPARSEPCA__TRANSFORM.get()?, x.into(), None)
@@ -98703,6 +99545,7 @@ impl MiniBatchSparsePCA {
         self.inner.call_into(M_MINIBATCHSPARSEPCA__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MINIBATCHSPARSEPCA__INVERSE_TRANSFORM.get()?, x.into(), None)
@@ -98914,16 +99757,19 @@ impl MinCovDet {
         MinCovDetBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MINCOVDET__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_MINCOVDET__SCORE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
     pub fn mahalanobis<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_MINCOVDET__MAHALANOBIS.get()?, x.into(), None)
@@ -99165,11 +100011,13 @@ impl EllipticEnvelope {
         EllipticEnvelopeBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ELLIPTICENVELOPE__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.call_rows(M_ELLIPTICENVELOPE__PREDICT.get()?, x.into(), None)
@@ -99183,11 +100031,13 @@ impl EllipticEnvelope {
         self.inner.call_into(M_ELLIPTICENVELOPE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I32[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_ELLIPTICENVELOPE__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,o]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ELLIPTICENVELOPE__DECISION_FUNCTION.get()?, x.into(), None)
@@ -99201,6 +100051,7 @@ impl EllipticEnvelope {
         self.inner.call_into(M_ELLIPTICENVELOPE__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F32[n,o]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ELLIPTICENVELOPE__SCORE_SAMPLES.get()?, x.into(), None)
@@ -99214,6 +100065,7 @@ impl EllipticEnvelope {
         self.inner.call_into(M_ELLIPTICENVELOPE__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ELLIPTICENVELOPE__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -99226,6 +100078,7 @@ impl EllipticEnvelope {
         self.inner.call_scalar(M_ELLIPTICENVELOPE__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
     pub fn mahalanobis<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ELLIPTICENVELOPE__MAHALANOBIS.get()?, x.into(), None)
@@ -99536,16 +100389,19 @@ impl LatentDirichletAllocation {
         LatentDirichletAllocationBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LATENTDIRICHLETALLOCATION__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `partial_fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LATENTDIRICHLETALLOCATION__PARTIAL_FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LATENTDIRICHLETALLOCATION__TRANSFORM.get()?, x.into(), None)
@@ -99569,6 +100425,7 @@ impl LatentDirichletAllocation {
         self.inner.call_into(M_LATENTDIRICHLETALLOCATION__TRANSFORM.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_LATENTDIRICHLETALLOCATION__FIT_TRANSFORM.get()?, x.into(), None, None)
@@ -99584,11 +100441,13 @@ impl LatentDirichletAllocation {
         self.inner.fit_rows(M_LATENTDIRICHLETALLOCATION__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LATENTDIRICHLETALLOCATION__SCORE.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `perplexity` of the Python class: `X` -> one number. `sub_sampling` by name in [`Options`].
     pub fn perplexity<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LATENTDIRICHLETALLOCATION__PERPLEXITY.get()?, x.into(), None, None)
@@ -99865,16 +100724,19 @@ impl Isomap {
         IsomapBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ISOMAP__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_ISOMAP__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ISOMAP__TRANSFORM.get()?, x.into(), None)
@@ -100133,16 +100995,19 @@ impl LocallyLinearEmbedding {
         LocallyLinearEmbeddingBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOCALLYLINEAREMBEDDING__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_LOCALLYLINEAREMBEDDING__FIT_TRANSFORM.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LOCALLYLINEAREMBEDDING__TRANSFORM.get()?, x.into(), None)
@@ -100390,6 +101255,7 @@ impl MDS {
         MDSBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place. `init` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), y, None)
@@ -100405,6 +101271,7 @@ impl MDS {
         self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), y, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `init` by name in [`Options`].
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_MDS__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -100605,11 +101472,13 @@ impl ClassicalMDS {
         ClassicalMDSBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_CLASSICALMDS__FIT.get()?, x.into(), y, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_CLASSICALMDS__FIT_TRANSFORM.get()?, x.into(), y, None)
@@ -100826,6 +101695,7 @@ impl AlternatingLeastSquares {
         AlternatingLeastSquaresBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place. `show_progress` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ALTERNATINGLEASTSQUARES__FIT.get()?, x.into(), None, None)
@@ -101093,6 +101963,7 @@ impl PoissonRegressor {
         PoissonRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_POISSONREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -101105,6 +101976,7 @@ impl PoissonRegressor {
         self.inner.fit_spec(M_POISSONREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_POISSONREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -101118,6 +101990,7 @@ impl PoissonRegressor {
         self.inner.call_into(M_POISSONREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_POISSONREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -101328,6 +102201,7 @@ impl GammaRegressor {
         GammaRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_GAMMAREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -101340,6 +102214,7 @@ impl GammaRegressor {
         self.inner.fit_spec(M_GAMMAREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GAMMAREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -101353,6 +102228,7 @@ impl GammaRegressor {
         self.inner.call_into(M_GAMMAREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAMMAREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -101575,6 +102451,7 @@ impl TweedieRegressor {
         TweedieRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_TWEEDIEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -101587,6 +102464,7 @@ impl TweedieRegressor {
         self.inner.fit_spec(M_TWEEDIEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_TWEEDIEREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -101600,6 +102478,7 @@ impl TweedieRegressor {
         self.inner.call_into(M_TWEEDIEREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_TWEEDIEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -101804,6 +102683,7 @@ impl HuberRegressor {
         HuberRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_HUBERREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -101816,6 +102696,7 @@ impl HuberRegressor {
         self.inner.fit_spec(M_HUBERREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_HUBERREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -101829,6 +102710,7 @@ impl HuberRegressor {
         self.inner.call_into(M_HUBERREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_HUBERREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -102080,6 +102962,7 @@ impl BayesianRidge {
         BayesianRidgeBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_BAYESIANRIDGE__FIT.get()?, x.into(), Some(y.into()), None)
@@ -102092,6 +102975,7 @@ impl BayesianRidge {
         self.inner.fit_spec(M_BAYESIANRIDGE__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`. `return_std` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_BAYESIANRIDGE__PREDICT.get()?, x.into(), None)
@@ -102115,11 +102999,13 @@ impl BayesianRidge {
         self.inner.call_into(M_BAYESIANRIDGE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_std` of the Python class: `X` -> `F32[n]`.
     pub fn predict_std<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_BAYESIANRIDGE__PREDICT_STD.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_BAYESIANRIDGE__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -102379,11 +103265,13 @@ impl ARDRegression {
         ARDRegressionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ARDREGRESSION__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ARDREGRESSION__PREDICT.get()?, x.into(), None)
@@ -102397,6 +103285,7 @@ impl ARDRegression {
         self.inner.call_into(M_ARDREGRESSION__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ARDREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -102644,11 +103533,13 @@ impl Lars {
         LarsBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LARS__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LARS__PREDICT.get()?, x.into(), None)
@@ -102662,6 +103553,7 @@ impl Lars {
         self.inner.call_into(M_LARS__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LARS__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -102908,11 +103800,13 @@ impl LassoLars {
         LassoLarsBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LASSOLARS__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LASSOLARS__PREDICT.get()?, x.into(), None)
@@ -102926,6 +103820,7 @@ impl LassoLars {
         self.inner.call_into(M_LASSOLARS__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LASSOLARS__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -103148,6 +104043,7 @@ impl QuantileRegressor {
         QuantileRegressorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_QUANTILEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
@@ -103160,6 +104056,7 @@ impl QuantileRegressor {
         self.inner.fit_spec(M_QUANTILEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_QUANTILEREGRESSOR__PREDICT.get()?, x.into(), None)
@@ -103173,6 +104070,7 @@ impl QuantileRegressor {
         self.inner.call_into(M_QUANTILEREGRESSOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_QUANTILEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -103396,6 +104294,7 @@ impl RidgeClassifier {
         RidgeClassifierBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RIDGECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
@@ -103408,6 +104307,7 @@ impl RidgeClassifier {
         self.inner.fit_spec(M_RIDGECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RIDGECLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
@@ -103421,11 +104321,13 @@ impl RidgeClassifier {
         self.inner.call_into(M_RIDGECLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_RIDGECLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RIDGECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -103636,6 +104538,7 @@ impl RidgeCV {
         RidgeCVBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RIDGECV__FIT.get()?, x.into(), Some(y.into()), None)
@@ -103648,6 +104551,7 @@ impl RidgeCV {
         self.inner.fit_spec(M_RIDGECV__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RIDGECV__PREDICT.get()?, x.into(), None)
@@ -103661,6 +104565,7 @@ impl RidgeCV {
         self.inner.call_into(M_RIDGECV__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RIDGECV__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -103923,6 +104828,7 @@ impl LassoCV {
         LassoCVBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LASSOCV__FIT.get()?, x.into(), Some(y.into()), None)
@@ -103935,6 +104841,7 @@ impl LassoCV {
         self.inner.fit_spec(M_LASSOCV__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LASSOCV__PREDICT.get()?, x.into(), None)
@@ -103948,6 +104855,7 @@ impl LassoCV {
         self.inner.call_into(M_LASSOCV__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LASSOCV__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -104221,6 +105129,7 @@ impl ElasticNetCV {
         ElasticNetCVBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ELASTICNETCV__FIT.get()?, x.into(), Some(y.into()), None)
@@ -104233,6 +105142,7 @@ impl ElasticNetCV {
         self.inner.fit_spec(M_ELASTICNETCV__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ELASTICNETCV__PREDICT.get()?, x.into(), None)
@@ -104246,6 +105156,7 @@ impl ElasticNetCV {
         self.inner.call_into(M_ELASTICNETCV__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ELASTICNETCV__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -104532,6 +105443,7 @@ impl LogisticRegressionCV {
         LogisticRegressionCVBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOGISTICREGRESSIONCV__FIT.get()?, x.into(), Some(y.into()), None)
@@ -104544,6 +105456,7 @@ impl LogisticRegressionCV {
         self.inner.fit_spec(M_LOGISTICREGRESSIONCV__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LOGISTICREGRESSIONCV__DECISION_FUNCTION.get()?, x.into(), None)
@@ -104557,11 +105470,13 @@ impl LogisticRegressionCV {
         self.inner.call_into(M_LOGISTICREGRESSIONCV__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LOGISTICREGRESSIONCV__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LOGISTICREGRESSIONCV__PREDICT_PROBA.get()?, x.into(), None)
@@ -104575,6 +105490,7 @@ impl LogisticRegressionCV {
         self.inner.call_into(M_LOGISTICREGRESSIONCV__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LOGISTICREGRESSIONCV__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -104785,6 +105701,7 @@ impl IsotonicRegression {
         IsotonicRegressionBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ISOTONICREGRESSION__FIT.get()?, x.into(), Some(y.into()), None)
@@ -104797,6 +105714,7 @@ impl IsotonicRegression {
         self.inner.fit_spec(M_ISOTONICREGRESSION__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ISOTONICREGRESSION__PREDICT.get()?, x.into(), None)
@@ -104810,6 +105728,7 @@ impl IsotonicRegression {
         self.inner.call_into(M_ISOTONICREGRESSION__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ISOTONICREGRESSION__TRANSFORM.get()?, x.into(), None)
@@ -104828,6 +105747,7 @@ impl IsotonicRegression {
         self.inner.get_feature_names_out(input_features)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F32[n]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_ISOTONICREGRESSION__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -104840,6 +105760,7 @@ impl IsotonicRegression {
         self.inner.fit_rows(M_ISOTONICREGRESSION__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ISOTONICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -105040,16 +105961,19 @@ impl NearestCentroid {
         NearestCentroidBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_NEARESTCENTROID__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_NEARESTCENTROID__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n,c]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NEARESTCENTROID__DECISION_FUNCTION.get()?, x.into(), None)
@@ -105063,6 +105987,7 @@ impl NearestCentroid {
         self.inner.call_into(M_NEARESTCENTROID__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NEARESTCENTROID__PREDICT_PROBA.get()?, x.into(), None)
@@ -105076,6 +106001,7 @@ impl NearestCentroid {
         self.inner.call_into(M_NEARESTCENTROID__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_log_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_NEARESTCENTROID__PREDICT_LOG_PROBA.get()?, x.into(), None)
@@ -105089,6 +106015,7 @@ impl NearestCentroid {
         self.inner.call_into(M_NEARESTCENTROID__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_NEARESTCENTROID__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -105324,16 +106251,19 @@ impl LocalOutlierFactor {
         LocalOutlierFactorBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOCALOUTLIERFACTOR__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X` -> `I64[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.fit_rows(M_LOCALOUTLIERFACTOR__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I64[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.call_rows(M_LOCALOUTLIERFACTOR__PREDICT.get()?, x.into(), None)
@@ -105347,6 +106277,7 @@ impl LocalOutlierFactor {
         self.inner.call_into(M_LOCALOUTLIERFACTOR__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LOCALOUTLIERFACTOR__DECISION_FUNCTION.get()?, x.into(), None)
@@ -105360,6 +106291,7 @@ impl LocalOutlierFactor {
         self.inner.call_into(M_LOCALOUTLIERFACTOR__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F32[n]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LOCALOUTLIERFACTOR__SCORE_SAMPLES.get()?, x.into(), None)
@@ -105597,6 +106529,7 @@ impl OneClassSVM {
         OneClassSVMBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ONECLASSSVM__FIT.get()?, x.into(), None, None)
@@ -105609,6 +106542,7 @@ impl OneClassSVM {
         self.inner.fit_spec(M_ONECLASSSVM__FIT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I64[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.fit_rows(M_ONECLASSSVM__FIT_PREDICT.get()?, x.into(), None, None)
@@ -105621,6 +106555,7 @@ impl OneClassSVM {
         self.inner.fit_rows(M_ONECLASSSVM__FIT_PREDICT.get()?, x.into(), None, Some(options))
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `I64[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
         self.inner.call_rows(M_ONECLASSSVM__PREDICT.get()?, x.into(), None)
@@ -105634,6 +106569,7 @@ impl OneClassSVM {
         self.inner.call_into(M_ONECLASSSVM__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `decision_function` of the Python class: `X` -> `F32[n]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ONECLASSSVM__DECISION_FUNCTION.get()?, x.into(), None)
@@ -105647,6 +106583,7 @@ impl OneClassSVM {
         self.inner.call_into(M_ONECLASSSVM__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score_samples` of the Python class: `X` -> `F32[n]`.
     pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ONECLASSSVM__SCORE_SAMPLES.get()?, x.into(), None)
@@ -105933,16 +106870,19 @@ impl KernelPCA {
         KernelPCABuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KERNELPCA__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_KERNELPCA__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KERNELPCA__TRANSFORM.get()?, x.into(), None)
@@ -106137,16 +107077,19 @@ impl PolynomialCountSketch {
         PolynomialCountSketchBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_POLYNOMIALCOUNTSKETCH__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_POLYNOMIALCOUNTSKETCH__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_POLYNOMIALCOUNTSKETCH__TRANSFORM.get()?, x.into(), None)
@@ -106335,16 +107278,19 @@ impl AdditiveChi2Sampler {
         AdditiveChi2SamplerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ADDITIVECHI2SAMPLER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_ADDITIVECHI2SAMPLER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_ADDITIVECHI2SAMPLER__TRANSFORM.get()?, x.into(), None)
@@ -106536,16 +107482,19 @@ impl SkewedChi2Sampler {
         SkewedChi2SamplerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SKEWEDCHI2SAMPLER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SKEWEDCHI2SAMPLER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SKEWEDCHI2SAMPLER__TRANSFORM.get()?, x.into(), None)
@@ -106759,16 +107708,19 @@ impl LabelPropagation {
         LabelPropagationBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LABELPROPAGATION__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LABELPROPAGATION__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LABELPROPAGATION__PREDICT_PROBA.get()?, x.into(), None)
@@ -106782,6 +107734,7 @@ impl LabelPropagation {
         self.inner.call_into(M_LABELPROPAGATION__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LABELPROPAGATION__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -107018,16 +107971,19 @@ impl LabelSpreading {
         LabelSpreadingBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LABELSPREADING__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
         self.inner.call_labels(M_LABELSPREADING__PREDICT.get()?, x.into(), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LABELSPREADING__PREDICT_PROBA.get()?, x.into(), None)
@@ -107041,6 +107997,7 @@ impl LabelSpreading {
         self.inner.call_into(M_LABELSPREADING__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LABELSPREADING__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -107270,16 +108227,19 @@ impl KNNImputer {
         KNNImputerBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_KNNIMPUTER__FIT.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_KNNIMPUTER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_KNNIMPUTER__TRANSFORM.get()?, x.into(), None)
@@ -107484,11 +108444,13 @@ impl SVGP {
         SVGPBuilder::default()
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SVGP__FIT.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict` of the Python class: `X` -> `F32[n]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SVGP__PREDICT.get()?, x.into(), None)
@@ -107502,16 +108464,19 @@ impl SVGP {
         self.inner.call_into(M_SVGP__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_f` of the Python class: `X` -> `F32[n]`.
     pub fn predict_f<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SVGP__PREDICT_F.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_y` of the Python class: `X` -> `F32[n]`.
     pub fn predict_y<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_SVGP__PREDICT_Y.get()?, x.into(), None, None)
     }
 
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SVGP__SCORE.get()?, x.into(), Some(y.into()), None)

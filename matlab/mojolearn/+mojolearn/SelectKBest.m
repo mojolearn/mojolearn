@@ -3,6 +3,7 @@ classdef SelectKBest < mojolearn.Model
 %
 %   m = mojolearn.SelectKBest(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     score_func: One of the scoring functions above, called as ``score_func(X, y)`` with its defaults (str, default "f_classif").

@@ -3,6 +3,7 @@ classdef SVC < mojolearn.Model
 %
 %   m = mojolearn.SVC(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     C: Regularization: the penalty of a misclassified row, positive and finite (float, default 1.0).

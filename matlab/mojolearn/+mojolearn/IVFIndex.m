@@ -3,6 +3,7 @@ classdef IVFIndex < mojolearn.Model
 %
 %   m = mojolearn.IVFIndex(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_lists: Number of inverted lists the coarse k-means quantizer splits the rows into (int, required).

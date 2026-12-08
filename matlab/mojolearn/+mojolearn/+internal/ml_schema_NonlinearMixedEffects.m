@@ -52,10 +52,10 @@ s.answer_values = {};
 s.method_names = {'fit', 'predict', 'simulate', 'to_nmtran'};
 s.method_info = cell(1, 4);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'AMT', 'EVID', 'MDV', 'RATE', 'CMT', 'SS', 'II', 'ADDL', 'COV'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', ...
-    'array|None'}}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'array|None'}}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'AMT', 'EVID', 'MDV', 'RATE', 'CMT', 'SS', 'II', 'ADDL', 'COV', 'kind'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', ...
-    'array|None', 'str'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'array|None', 'str'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'AMT', 'EVID', 'MDV', 'RATE', 'CMT', 'SS', 'II', 'ADDL', 'COV', 'seed', 'n_replicates'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', ...
-    'array|None', 'int', 'int|None'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'array|None', 'int', 'int|None'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

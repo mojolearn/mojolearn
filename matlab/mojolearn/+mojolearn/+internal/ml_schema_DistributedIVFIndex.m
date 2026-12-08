@@ -34,5 +34,5 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'search'};
 s.method_info = cell(1, 1);
-s.method_info{1} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 end

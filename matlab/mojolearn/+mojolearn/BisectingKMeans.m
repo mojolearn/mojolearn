@@ -3,6 +3,7 @@ classdef BisectingKMeans < mojolearn.Model
 %
 %   m = mojolearn.BisectingKMeans(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_clusters: Number of clusters; between 1 and the number of samples (int, default 8).
