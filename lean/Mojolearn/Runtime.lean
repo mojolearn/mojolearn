@@ -441,14 +441,14 @@ def blockOpt (key : String) (a : Option NDArray) : Array (String × NDArray) :=
   | Option.none => #[]
 
 /-- A list of arrays under one key, in order. -/
-def blockMany (key : String) (as : Array NDArray) : Array (String × NDArray) := as.map fun a => (key, a)
+def blockMany (key : String) (xs : Array NDArray) : Array (String × NDArray) := xs.map fun a => (key, a)
 
 /-- Named arrays, under their own names (a method whose arrays are named, a construction's named arrays). -/
-def blockNamed (as : Array (String × NDArray)) : Array (String × NDArray) := as
+def blockNamed (xs : Array (String × NDArray)) : Array (String × NDArray) := xs
 
 /-- A function's NAMED array list: each item under "key.name". -/
-def listNamed (key : String) (as : Array (String × NDArray)) : Array (String × Option NDArray) :=
-  as.map fun (n, a) => (key ++ "." ++ n, Option.some a)
+def listNamed (key : String) (xs : Array (String × NDArray)) : Array (String × Option NDArray) :=
+  xs.map fun (n, a) => (key ++ "." ++ n, Option.some a)
 
 /-- A parameter whose value goes as ONE nested value (a param grid, a JSON-text parameter): the core reads it whole. -/
 def asTree (a : Arg) : Arg :=
@@ -475,6 +475,32 @@ def delivered (key : String) (a : Arg) : Arg × Array (String × NDArray) :=
 
 /-- The integer `i` as an argument (an index). -/
 def intArg (i : Nat) : Arg := .given (.int (Int64.ofNat i))
+
+/-- The value of an argument (`unset`: none). -/
+def argValue : Arg → Value
+  | .given v => v
+  | .unset => .none
+
+/-- An output the core answers as bytes, in its text form: 32 (utf8 / json) a String without its trailing NULs, 64
+(bool) the same bytes as a bool array. A change of type, never of a value. -/
+def textForm (form : Nat) (v : Value) : Value :=
+  match v with
+  | .array a =>
+    if a.dtype == .u8 || a.dtype == .i8 then
+      if form == 64 then .array ⟨a.buffer, a.shape, .bool⟩
+      else .text ((String.fromUTF8! a.bytes).dropRightWhile (· == '\x00'))
+    else v
+  | other => other
+
+/-- The text forms of a function's outputs, by output name (one output: the answer itself). -/
+def textForms (forms : Array (String × Nat)) (v : Value) : Value :=
+  match v with
+  | .fields fs => .fields (fs.map fun (k, x) => match forms.find? (·.1 == k) with
+    | some (_, w) => (k, textForm w x)
+    | Option.none => (k, x))
+  | other => match forms[0]? with
+    | some (_, w) => textForm w other
+    | Option.none => other
 
 @[extern "ml_lean_verify"]
 opaque verify (coverage : UInt8) (flags : UInt32) : IO Value

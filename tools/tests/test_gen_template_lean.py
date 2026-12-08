@@ -31,7 +31,7 @@ def fit(**kw):
 
 
 def estimator(methods, attributes=None, params=None, **kw):
-    e = {"name": "Toy", "doc": "A toy.", "role": "regressor", "params": params or [], "methods": methods,
+    e = {"name": "Toy", "doc": "A toy.", "role": "regressor", "params": params or [], "methods": list(methods),
          "attributes": attributes or [], "devices": ["cpu"], "modes": ["identical"]}
     e.update(kw)
     return e
@@ -88,16 +88,121 @@ def test_estimator_forms_and_slots():
 
 
 def test_left_out_with_reasons():
-    rich = method("forward", call="admit", outputs=[{"name": "out", "kind": "tensor"}])
     clash = method("clone")
-    text, left = offered_text(estimator([fit(), rich, clash, method("__len__", protocol="len")], model_file=False))
+    text, left = offered_text(estimator([fit(), clash, method("__neg__", protocol="neg")], model_file=False))
     reasons = {m: why for _, m, why in left}
-    assert "neural surface" in reasons["forward"]
     assert "taken" in reasons["clone"]
-    assert "protocol" in reasons["__len__"]
+    assert "protocol" in reasons["__neg__"]
     assert "def saveModel" not in text
     _, left = offered_text(estimator([method("predict")]))
     assert left and left[0][1] is None
+
+
+def test_rich_methods_served():
+    rich = method("step", call="admit", inputs=[], form="result",
+                  params=[{"name": "max_norm", "value": "float|None", "doc": "M."}],
+                  arrays=[{"name": "params", "dtypes": ["F32"], "variadic": True, "held": True},
+                          {"name": "grads", "dtypes": ["F32"], "variadic": True},
+                          {"name": "mask", "dtypes": ["U8"], "optional": True}],
+                  outputs=[{"name": "total_norm", "kind": "data", "absent_is_none": True, "text": "json"},
+                           {"name": "out", "kind": "tensor"}, {"name": "next", "kind": "state"}])
+    ragged = method("encode", call="admit", inputs=[{"name": "X"}], form="result", x_dtype="U8", ragged=True,
+                    outputs=[{"name": "ids", "kind": "tensors"}])
+    params = [{"name": "params", "value": "list", "reading": "held_arrays", "delivered_by": "bind_params", "doc": "P."},
+              {"name": "lr", "value": "float", "default": 0.1, "doc": "L."}]
+    bind = method("bind_params", call="admit", inputs=[], form="result", python_hidden=True,
+                  arrays=[{"name": "params", "dtypes": ["F32"], "variadic": True}], outputs=[{"name": "n", "kind": "none"}])
+    text, left = offered_text(estimator([rich, ragged, bind], params=params))
+    assert [m for _, m, _ in left] == ["bind_params"]
+    assert ("def step (m : Toy) (grads : Array NDArray := #[]) (mask : Option NDArray := Option.none) "
+            "(maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do\n"
+            "  let held_ ← Runtime.held m.model\n"
+            '  Runtime.callRich m.model 0 "step" Option.none Option.none Option.none 0 #[] '
+            '(Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ '
+            'Runtime.blockMany "grads" grads ++ Runtime.blockOpt "mask" mask) '
+            '#[("total_norm", 48), ("out", 1), ("next", 3)]') in text
+    assert ('Runtime.callRich m.model 1 "encode" Option.none Option.none Option.none 3 X kwargs (#[]) '
+            '#[("ids", 2)]') in text
+    assert "def encode (m : Toy) (X : Array NDArray)" in text
+    # the kept arrays: not a value at NEW, the construction's block (one call)
+    assert ('return ⟨← Runtime.constructWith "Toy" (Runtime.given p.toArgs kwargs) Option.none (#[]) '
+            '(Runtime.argValue p.params) "params" 0 #[]⟩') in text
+    assert 'def Params.toArgs (p : Params) : Array (String × Arg) :=\n  #[("lr", p.lr)]' in text
+
+
+def test_protocols_scalars_and_keyword_arrays():
+    size = method("__len__", op="SCORE", form="scalar", inputs=[], protocol="len")
+    get = method("__getitem__", op="TRANSFORM", form="result", inputs=[], protocol="getitem",
+                 params=[{"name": "ind", "value": "int", "required": True, "doc": "I."}],
+                 outputs=[{"name": "dict", "kind": "data"}, {"name": "choices", "kind": "data"}])
+    fc = method("predict", inputs=[{"name": "steps", "scalar": True}], form="result",
+                outputs=[{"name": "mean", "kind": "data"}])
+    fit_kw = fit(params=[{"name": "eval_set", "value": "list", "array_block": True, "doc": "E."}])
+    text, left = offered_text(estimator([fit_kw, size, get, fc]))
+    assert not left
+    assert "def size (m : Toy) (kwargs : Kwargs := #[]) : IO Nat := do" in text
+    assert "def get (m : Toy) (ind : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=" in text
+    assert "instance : ForIn IO Toy Value where" in text and "g.get (Runtime.intArg i)" in text
+    assert ('def predict (m : Toy) (steps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 3 "predict" Option.none Option.none Option.none '
+            '(Runtime.given #[("steps", steps)] kwargs)') in text
+    assert "(evalSet : Array NDArray := #[])" in text
+    assert ('(let blk_ := Runtime.blockMany "eval_set" evalSet; if blk_.isEmpty then Runtime.call m.model 0 "fit"'
+            in text)
+    assert 'else Runtime.callRich m.model 0 "fit" (Option.some X) (Option.some y) sampleWeight 0 #[] kwargs blk_ ' \
+           '#[("fit", 6)])' in text
+
+
+def test_named_constructor_and_construction_forms():
+    cls = estimator([fit()], params=[{"name": "weights", "value": "dict", "reading": "named_arrays", "doc": "W."},
+                                     {"name": "parameters", "value": "dict", "delivered_by": "load", "doc": "D."},
+                                     {"name": "param_grid", "value": "dict|list", "reading": "param_grid",
+                                      "doc": "G."}],
+                    construct_with="load_state_dict")
+    cls["methods"] += [method("load_state_dict", call="admit", inputs=[], form="result", python_hidden=True,
+                              outputs=[{"name": "n", "kind": "none"}]),
+                       method("load", call="admit", inputs=[], form="result", python_hidden=True,
+                              outputs=[{"name": "n", "kind": "none"}])]
+    ctor = estimator([], name="Toy.from_file", constructs="Toy", constructor="from_file",
+                     params=[{"name": "path", "value": "str", "required": True, "doc": "P."}])
+    estimators, left = ln.lean_offered(manifest([cls, ctor]))
+    text = "\n".join(ln.estimator_text(estimators[0], 0)[0])
+    assert "  weights : Array (String × NDArray) := #[]" in text
+    assert '#[("param_grid", Runtime.asTree p.paramGrid)]' in text
+    assert '  let (d0_, b0_) := Runtime.delivered "parameters" p.parameters' in text
+    assert ('Runtime.constructWith "Toy" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none '
+            '(Runtime.blockNamed p.weights ++ b0_) .none "" 0 #[]⟩') in text
+    ctors, cleft = ln.constructors_text(estimators, ["Estimators.Part00"])
+    assert not cleft and "import Mojolearn.Generated.Estimators.Part00" in ctors
+    assert "namespace Toy" in ctors and "structure FromFileParams where" in ctors
+    assert ('def fromFile (p : FromFileParams := {}) (kwargs : Kwargs := #[]) : IO Toy := do\n'
+            '  return ⟨← Runtime.construct "Toy.from_file" (Runtime.given p.toArgs kwargs) Option.none⟩') in ctors
+    files = ln.render(manifest([cls, ctor]), {"schema_hash": 7, "estimators": []})
+    assert "import Mojolearn.Generated.Constructors" in files["lean/Mojolearn/Generated.lean"]
+    assert "Toy.from_file" not in files["lean/Mojolearn/Generated/Estimators/Part00.lean"]
+
+
+def test_named_lists_and_filled_functions():
+    f = {"path": "nn.stack", "name": "stack", "module": "nn", "doc": "S.",
+         "signature": [{"name": "tensors", "array": True}],
+         "arrays": [{"name": "tensors", "dtypes": ["F32"], "list": True, "named": True}],
+         "params": [], "outputs": [{"name": "out", "kind": "data"}]}
+    d = {"path": "digest_value", "name": "digest_value", "module": "", "doc": "D.",
+         "signature": [{"name": "value", "array": True}],
+         "arrays": [{"name": "value", "dtypes": ["F32"], "optional": True, "none_positional": True},
+                    {"name": "items", "dtypes": ["F32"], "list": True, "adapter_filled": "value"}],
+         "params": [{"name": "structure", "value": "str|None", "adapter_filled": "value"}],
+         "outputs": [{"name": "value", "kind": "data", "text": "json"}]}
+    m = manifest([], functions=[f, d])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert not left
+    text = "\n".join(ln.function_text(functions[0], 0))
+    assert "def stack (tensors : Array (String × NDArray)) (kwargs : Kwargs := #[]) : IO Value :=" in text
+    assert 'Runtime.function 0 "nn.stack" (#[] ++ Runtime.listNamed "tensors" tensors) kwargs' in text
+    text = "\n".join(ln.function_text(functions[1], 1))
+    assert "def digestValue (value : Value) (kwargs : Kwargs := #[]) : IO Value := do" in text
+    assert ('  return Runtime.textForms #[("value", 32)] (← Runtime.functionFilled 1 "digest_value" "value" "items" '
+            '"structure" value kwargs)') in text
 
 
 def test_keywords_and_keyword_inputs():
@@ -132,7 +237,7 @@ def test_functions_and_namespaces():
     ns = ln.module_namespaces(m, [])
     assert ns["metrics"] == "Metrics" and ns["runtime"] == "RuntimeModule"
     functions, left = ln.lean_functions(m, ns, [])
-    assert any("out=" in why for _, _, why in left)
+    assert not left   # out= is no argument: the output is returned (a Lean array is a value)
     text = "\n".join(ln.function_text(functions[0], 3))
     assert ("def r2Score (yTrue : NDArray) (xs : Array NDArray) (sampleWeight : Option NDArray := Option.none) "
             "(multioutput : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=") in text

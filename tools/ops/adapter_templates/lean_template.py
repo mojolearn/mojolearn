@@ -31,11 +31,24 @@ THE NAME RULE (one rule; a name it cannot give is NOT OFFERED with its reason, n
   - a constant keeps its Python name (`Mojolearn.Astro.GM_EARTH`);
   - two names that meet in one namespace, or a name the runtime defines there, are refused (rule zero).
 
-What is offered: every estimator and method of the manifest the Lean runtime has a form for (`lean_offered`: offer.py's
-rules, then the runtime's own, read from the manifest). Not offered, each with its one-sentence reason in
-Generated.lean: the neural surface's typed admissions (array blocks, tensor ids, state outputs), named constructors,
-constructions that take arrays, Python protocol methods, scalar method arguments, function out= arguments, functions
-the adapter would fill from a structure (digest of any value), named array lists.
+What is offered (lane lean4b, 2026-12-07: everything the other adapters offer): every estimator, method and function of
+the manifest (`lean_offered`: offer.py's rules, then the runtime's own, read from the manifest), including
+  - the neural surface's typed admissions (C54 array blocks, C55 tensor / tensors / state / int outputs, C59 admit
+    methods, ragged / bytes / id X): `Runtime.callRich`, the block laid out in the declared order, the model's kept
+    arrays where an array is declared "held";
+  - the one-call construction's forms: a construction's named arrays ("construct_with"), its kept arrays
+    ("held_arrays": an optimizer's params, param groups lifted by the core), a dict-delivered param, a fit-on-
+    construction input (`BatchFeed.new batches`), a param grid / JSON-text param as one nested value, "lent" params;
+  - named constructors (C56: `BpeTokenizer.fromRanksFile`, in Generated/Constructors.lean);
+  - Python's protocol methods: `size` (__len__), `items` (__iter__), `get` (__getitem__), `contains`, `call`, and a
+    `ForIn IO` instance over `get` where the manifest marks both __len__ and __getitem__;
+  - scalar method arguments (steps / h / start / end) as keywords by name (capi/mojolearn_core.h: "scalars travel as
+    keywords, never as a fake X");
+  - a fit's keyword arrays (eval_set, group_id: the "array_block" params) through the rich call when given;
+  - named array lists (`Array (String × NDArray)`, each item "key.name"), sparse matrices (`NDArray.csr` / `.csc` /
+    `.coo`) wherever an array goes, nested values with arrays inside (a construction's), and the functions filled from
+    one value (the digest of any value: the structure encoder of lean/c/mojolearn_lean.c).
+Function out= is not an argument: a Lean array is a value, so the output is returned (lean/README.md says so).
 """
 import json
 import re
@@ -81,8 +94,17 @@ METHOD_BINDERS = {"m", "X", "y", "kwargs", "sampleWeight", "p", "data", "bytes"}
 LEAN_INPUTS = {"X", "y", "sample_weight"} | offer.KEYWORD_INPUTS
 #: the operations a call passes a y to (capi/mojolearn_core.h: SCORE's y; TRANSFORM's y, a label transformer's)
 Y_CALL_OPS = ("SCORE", "TRANSFORM")
-#: the C55 output kinds of the neural surface's typed admissions (not offered in Lean in this pass)
+#: the C55 output kinds of the neural surface's typed admissions (the rich call)
 RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
+#: a rich output's kind word (lean/c/mojolearn_lean.c RK_*, Runtime.callRich): + 16 when the output may be absent,
+#: + TEXT_FORMS of a text output
+RICH_KIND_CODES = {"data": 0, "array": 0, "tensor": 1, "tensors": 2, "state": 3, "int": 4, "scalar": 5, "self": 6,
+                   "none": 7}
+TEXT_FORMS = {"utf8": 32, "json": 32, "bool": 64}
+#: X's form in a rich call (Runtime.callRich xForm): as any method's, bytes as given, token ids as given; ragged: + 2
+X_FORMS = {None: 0, "core": 0, "U8": 1, "I64": 2}
+#: Python's protocol methods in Lean (the manifest's "protocol"): the method's Lean name
+PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "get", "contains": "contains", "call": "call"}
 METHOD_DOCS = {
     "fit": "Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets "
            "or class labels `y`. Keywords are the Python fit method's, checked by the core.",
@@ -295,7 +317,7 @@ def param_doc(p):
 
 def is_rich(m):
     """A method of the neural surface's typed forms (a C59 admission, a C54 array block, a C55 output kind, an input
-    taken as given bytes / ids): not offered in Lean in this pass."""
+    taken as given bytes / ids): called through `Runtime.callRich` (`rich_method_text`)."""
     outs = m.get("outputs") or []
     return bool(m.get("call") == "admit" or m.get("arrays") or m.get("x_dtype") or m.get("ragged")
                 or any(o.get("kind") in RICH_KINDS for o in outs))
@@ -305,6 +327,18 @@ def input_names(m):
     return [i["name"] for i in m.get("inputs") or []]
 
 
+def scalar_inputs(m):
+    """The scalar inputs (steps / h / start / end): keywords by name (capi/mojolearn_core.h ABI 10: "scalars travel as
+    keywords, never as a fake X")."""
+    return [i["name"] for i in m.get("inputs") or [] if i.get("scalar")]
+
+
+def block_keywords(m):
+    """A fit's keyword arrays (the manifest's "array_block" params: eval_set, group_id): the rich call's block when given
+    (Julia's rich_kw), never named values."""
+    return [p for p in m.get("params") or [] if p.get("array_block")]
+
+
 def lean_method_reason(m):
     """Why the Lean runtime has no form for a method, or None (offered). Read from the manifest alone."""
     if m.get("c_pending"):
@@ -312,16 +346,18 @@ def lean_method_reason(m):
     if offer.public_name(m) == "check":
         return offer.method_reason(m)
     if offer.hidden(m):
+        # the adapter's own call: the one-call construction hands the kept / delivered arrays over itself
         return "the adapter's own call (a hidden method of the construction): no public method"
-    if m.get("protocol"):
-        return "Python's %s protocol has no Lean form in this pass" % m["protocol"]
+    if m.get("protocol") and m["protocol"] not in PROTOCOL_NAMES:
+        return "Python's %s protocol has no Lean form" % m["protocol"]
     if is_rich(m):
-        return ("a typed core admission (an array block, tensor ids or state outputs: the neural surface), not offered "
-                "in Lean in this pass")
-    if any(i.get("scalar") for i in m.get("inputs") or []):
-        return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
-            i["name"] for i in m["inputs"] if i.get("scalar"))
-    other = [n for n in input_names(m) if n not in LEAN_INPUTS]
+        if m.get("call") == "admit":
+            return offer.method_reason(m)
+        other = [n for n in input_names(m) if n not in LEAN_INPUTS and n not in scalar_inputs(m)]
+        if other:
+            return "takes %s: no argument of the C library carries it" % ", ".join(other)
+        return None
+    other = [n for n in input_names(m) if n not in LEAN_INPUTS and n not in scalar_inputs(m)]
     if other:
         return "takes %s: no argument of the C library carries it" % ", ".join(other)
     y = next((i for i in m.get("inputs") or [] if i["name"] == "y"), None)
@@ -350,23 +386,49 @@ def lean_estimator_reason(e):
         return "C path: %s" % e["c_pending"]
     if (e.get("alias_of") and not e.get("public_alias")) or not e.get("routed", True):
         return offer.estimator_reason(e)
-    if e.get("constructs"):
-        return "a named constructor (%s.%s): not offered in Lean in this pass" % offer.constructor_of(e)
-    if (offer.held_arrays(e) or offer.dict_delivered(e) or
-            any(p.get("reading") == "named_arrays" for p in e.get("params") or [])):
-        return "its construction takes arrays (the neural surface's array block): not offered in Lean in this pass"
-    ci = e.get("construct_input")
-    if ci and ci != "data":
-        return "its construction takes the input %s: not offered in Lean in this pass" % ci
-    if e.get("role") in ("spec", "splitter") or e.get("predict_only"):
+    if e.get("role") in ("spec", "splitter") or no_fit_offered(e):
         return None
     fit = next((m for m in e.get("methods") or [] if m["name"] == "fit"), None)
     if fit is None:
         return "no fit method"
-    if ci == "data":
-        return None
+    if e.get("construct_input"):
+        return None   # its constructor takes the data (or the input's items) and fits in the same call
     why = lean_method_reason(fit)
     return "fit %s" % why if why else None
+
+
+def no_fit_offered(e):
+    """A class offered without a fit: "predict_only" (made from a saved model's fields), a named constructor (C56), a
+    family of typed admissions with no fit (an ops Session, a block, a tokenizer)."""
+    if e.get("predict_only") or e.get("constructs"):
+        return True
+    methods = e.get("methods") or []
+    return not any(m["name"] == "fit" for m in methods) and any(is_rich(m) for m in methods)
+
+
+def held_param(e):
+    """(param, lift) of the construction's kept arrays (offer.held_arrays: an optimizer's params; `lift`: the class the
+    core lifts each param group into, when the delivering method names one), or (None, False)."""
+    held = offer.held_arrays(e)
+    if not held:
+        return None, False
+    p, m = held[0]
+    lift = any(q.get("python_dict_lift") for q in m.get("params") or [])
+    return p, lift
+
+
+def named_arrays_param(e):
+    """The "construct_with" param whose named arrays are the construction's block (its method in the manifest), or
+    None."""
+    p = next((p for p in e.get("params") or [] if p.get("reading") == "named_arrays"), None)
+    if p is None or not any(m["name"] == e.get("construct_with") for m in e.get("methods") or []):
+        return None
+    return p
+
+
+def tree_param(p):
+    """A param whose nested value goes as ONE TREE value (a param_grid, a "json_text" param)."""
+    return p.get("reading") == "param_grid" or bool(p.get("json_text"))
 
 
 def lean_offered(manifest):
@@ -377,6 +439,20 @@ def lean_offered(manifest):
     for e in manifest.get("estimators", []):
         why = lean_estimator_reason(e)
         name = e.get("name", "")
+        if why is None and offer.constructor_of(e):
+            # C56: a named constructor ("BpeTokenizer.from_ranks_file") is no type of its own: a static constructor
+            # of its class (`constructors_text`, Generated/Constructors.lean), judged there against the class
+            try:
+                cls, ctor = offer.constructor_of(e)
+                def_name(camel(ctor), "the constructor")
+                for p in e.get("params") or []:
+                    ident(camel(p["name"]))
+                construction_lines(e, "P", "f", name, cls, cls)
+            except Refused as r:
+                left.append((name, None, "Lean: %s" % r))
+                continue
+            out.append(dict(e, named_ctor=(cls, ctor), offered_methods=[], offered_attributes=[]))
+            continue
         if why is None:
             try:
                 def_name(name, "the estimator")
@@ -400,22 +476,22 @@ def lean_offered(manifest):
         taken = set(ESTIMATOR_RESERVED)
         methods, attrs, has_fit = [], [], False
         for m in e.get("methods") or []:
-            if m["name"] == "fit" and e.get("construct_input") == "data":
+            if m["name"] == "fit" and e.get("construct_input"):
                 has_fit = True   # its constructor takes the data and fits (`new (data : NDArray)`)
                 continue
             why = lean_method_reason(m)
             lname = None
             if why is None:
                 try:
-                    lname = def_name(camel(offer.public_name(m)), "the method")
+                    if m.get("protocol"):
+                        lname = PROTOCOL_NAMES[m["protocol"]]
+                    else:
+                        lname = def_name(camel(offer.public_name(m)), "the method")
                     if lname in taken:
                         raise Refused("the name %s is taken in %s's namespace" % (lname, name))
-                    binders = {n for n in input_names(m) if n in offer.KEYWORD_INPUTS}
-                    for q in m.get("params") or []:
-                        c = camel(q["name"])
-                        if c in METHOD_BINDERS or c in binders:
-                            raise Refused("its keyword %s meets another argument %s" % (q["name"], c))
-                        binders.add(c)
+                    method_binders(m)
+                    if is_rich(m) or block_keywords(m):
+                        rich_outputs_literal(m)
                 except Refused as r:
                     why = "Lean: %s" % r
             if why:
@@ -425,8 +501,13 @@ def lean_offered(manifest):
             methods.append(dict(m, lean_name=lname))
             if m["name"] == "fit":
                 has_fit = True
-        if not has_fit and e.get("role") not in ("spec", "splitter") and not e.get("predict_only"):
+        if not has_fit and e.get("role") not in ("spec", "splitter") and not no_fit_offered(e):
             left.append((name, None, "Lean: its fit method is not offered"))
+            continue
+        try:
+            construction_lines(e, "Params", "new", name, name, name)
+        except Refused as r:
+            left.append((name, None, "Lean: %s" % r))
             continue
         for a in e.get("attributes") or []:
             why = None
@@ -445,8 +526,25 @@ def lean_offered(manifest):
                 continue
             taken.add(lname)
             attrs.append(dict(a, lean_name=lname))
-        out.append(dict(e, offered_methods=methods, offered_attributes=attrs))
+        out.append(dict(e, offered_methods=methods, offered_attributes=attrs, lean_taken=taken))
     return out, left
+
+
+def method_binders(m):
+    """The Lean binders of a method's arguments in order (the name rule; two that meet are refused): its inputs (X, y,
+    sampleWeight, the keyword and scalar inputs), its arrays (a rich method's, not the held ones) and its keywords."""
+    binders = []
+    seen = {"m", "kwargs"}   # the wrapper's own binders (its locals end in "_")
+    names = [camel(n) if n not in ("X", "y") else n for n in input_names(m)]
+    names += [camel(a["name"]) for a in m.get("arrays") or [] if not offer.held_array(a)]
+    names += [camel(q["name"]) for q in m.get("params") or []]
+    for c in names:
+        if c in seen:
+            raise Refused("its argument %s meets another argument or a name the wrapper uses" % c)
+        ident(c)
+        seen.add(c)
+        binders.append(c)
+    return binders
 
 
 # ---- namespaces of the modules
@@ -520,14 +618,34 @@ def method_text(e, m, slot):
             else:
                 args.append("(%s : Arg := .unset)" % n)
                 given.append('("%s", %s)' % (n, n))
+    for n in scalar_inputs(m):
+        # a scalar argument (steps / h / start / end) travels as a keyword by name
+        c = ident(camel(n))
+        args.append("(%s : Arg := .unset)" % c)
+        given.append("(%s, %s)" % (lean_string(n), c))
+    arrays_kw = block_keywords(m)
     for q in m.get("params") or []:
         c = ident(camel(q["name"]))
+        if q in arrays_kw:
+            # a keyword array (eval_set: each (X_val, y_val) pair's arrays in order): the rich call's block
+            args.append("(%s : Array NDArray := #[])" % c)
+            continue
         args.append("(%s : Arg := .unset)" % c)
         given.append("(%s, %s)" % (lean_string(q["name"]), c))
     args.append("(kwargs : Kwargs := #[])")
     kw = "(Runtime.given #[%s] kwargs)" % ", ".join(given) if given else "kwargs"
     call = "Runtime.call m.model %d %s %s %s %s %s" % (slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw)
+    if arrays_kw:
+        blk = " ++ ".join("Runtime.blockMany %s %s" % (lean_string(q["name"]), ident(camel(q["name"])))
+                          for q in arrays_kw)
+        rich = "Runtime.callRich m.model %d %s %s %s %s 0 #[] %s blk_ %s" % (
+            slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, rich_outputs_literal(m))
+        call = "(let blk_ := %s; if blk_.isEmpty then %s else %s)" % (blk, call, rich)
     form = (m.get("output") or {}).get("form")
+    if m.get("protocol") == "len":
+        return [doc("Python's `len(%s)`: the number of items." % e["name"]),
+                "def size %s : IO Nat := do" % " ".join(args),
+                "  return (← (← %s).toFloat).toUInt64.toNat" % call]
     if fit and form == "self" and not m.get("fit_output") and len(m.get("outputs") or []) <= 1:
         return [method_doc(e, m),
                 "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args)),
@@ -537,11 +655,197 @@ def method_text(e, m, slot):
             "  %s" % call]
 
 
+def rich_outputs_literal(m):
+    """The outputs of a rich call as (name, kind word) (Runtime.callRich): a method of no listed output answers its one
+    output named as the method."""
+    listed = m.get("outputs") or []
+    if not listed:
+        form = (m.get("output") or {}).get("form")
+        listed = [{"name": m["name"], "kind": {"self": "self", "scalar": "scalar"}.get(form, "array")}]
+    words = []
+    for o in listed:
+        kind = o.get("kind", "array")
+        if kind not in RICH_KIND_CODES:
+            raise Refused("an output of kind %s, which the rich call does not receive" % kind)
+        word = RICH_KIND_CODES[kind] + (16 if o.get("when") or o.get("absent_is_none") else 0)
+        word += TEXT_FORMS.get(o.get("text") or "", 0)
+        words.append("(%s, %d)" % (lean_string(o["name"]), word))
+    return "#[%s]" % ", ".join(words)
+
+
+def rich_method_text(e, m, slot):
+    """A method of the neural surface's typed forms: its inputs (X in its form, y, sample weights), its arrays in the
+    declared order (each NDArray; an optional one an Option; a variadic one an Array; a method whose arrays are named
+    takes (name, NDArray) pairs), its keywords (Args), ONE Runtime.callRich with the block laid out in the declared order
+    (the model's kept arrays where an array is declared "held") and the outputs' kind words."""
+    names = {i["name"]: i for i in m.get("inputs") or []}
+    args = ["(m : %s)" % e["name"]]
+    x_form = X_FORMS.get(m.get("x_dtype"), 0) + (2 if m.get("ragged") else 0)
+    if m.get("ragged") and x_form == 2:
+        x_form = 4   # ragged without a byte form: int64 ids
+    x_arg, x_items, y_arg, w_arg = "Option.none", "#[]", "Option.none", "Option.none"
+    if "X" in names or m.get("x_dtype") or m.get("ragged"):
+        if m.get("ragged"):
+            args.append("(X : Array NDArray)")
+            x_items = "X"
+        elif names.get("X", {}).get("optional"):
+            args.append("(X : Option NDArray := Option.none)")
+            x_arg = "X"
+        else:
+            args.append("(X : NDArray)")
+            x_arg = "(Option.some X)"
+    if "y" in names and not m.get("ragged"):
+        args.append("(y : Option NDArray := Option.none)")
+        y_arg = "y"
+    if "sample_weight" in names:
+        args.append("(sampleWeight : Option NDArray := Option.none)")
+        w_arg = "sampleWeight"
+    blocks, held = [], False
+    named = bool(m.get("arrays_named"))
+    for a in m.get("arrays") or []:
+        key = lean_string(a["name"])
+        if offer.held_array(a):
+            blocks.append("Runtime.blockMany %s held_" % key)
+            held = True
+            continue
+        c = ident(camel(a["name"]))
+        if named:
+            args.append("(%s : Array (String × NDArray) := #[])" % c)
+            blocks.append("Runtime.blockNamed %s" % c)
+        elif a.get("variadic"):
+            args.append("(%s : Array NDArray := #[])" % c)
+            blocks.append("Runtime.blockMany %s %s" % (key, c))
+        elif a.get("optional"):
+            args.append("(%s : Option NDArray := Option.none)" % c)
+            blocks.append("Runtime.blockOpt %s %s" % (key, c))
+        else:
+            args.append("(%s : NDArray)" % c)
+            blocks.append("Runtime.blockOne %s %s" % (key, c))
+    given = []
+    for n in [n for n in names if n in offer.KEYWORD_INPUTS] + scalar_inputs(m):
+        c = ident(camel(n))
+        if n == "exog":
+            args.append("(exog : Option NDArray := Option.none)")
+            given.append('("exog", Runtime.opt exog)')
+        else:
+            args.append("(%s : Arg := .unset)" % c)
+            given.append("(%s, %s)" % (lean_string(n), c))
+    for q in m.get("params") or []:
+        c = ident(camel(q["name"]))
+        args.append("(%s : Arg := .unset)" % c)
+        given.append("(%s, %s)" % (lean_string(q["name"]), c))
+    args.append("(kwargs : Kwargs := #[])")
+    kw = "(Runtime.given #[%s] kwargs)" % ", ".join(given) if given else "kwargs"
+    block = " ++ ".join(blocks) if blocks else "#[]"
+    call = "Runtime.callRich m.model %d %s %s %s %s %d %s %s (%s) %s" % (
+        slot, lean_string(m["name"]), x_arg, y_arg, w_arg, x_form, x_items, kw, block, rich_outputs_literal(m))
+    body = ["  let held_ ← Runtime.held m.model"] if held else []
+    if m.get("protocol") == "len":
+        return [doc("Python's `len(%s)`: the number of items." % e["name"]),
+                "def size %s : IO Nat := do" % " ".join(args)] + body + [
+                "  return (← (← %s).toFloat).toUInt64.toNat" % call]
+    return [method_doc(e, m),
+            "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + body + ["  %s" % call]
+
+
+def construction_lines(e, struct, fn, entry, ret, what, fn_doc=None):
+    """A construction's `Params` structure (`struct`), its `toArgs`, and its constructor `fn` returning `ret`: ONE
+    Runtime.constructWith of `entry` with the construction's forms laid out (the manifest says which): a
+    "construct_with" param's named arrays and a dict-delivered param's arrays in the block, the kept arrays ("held"),
+    a fit-on-construction input, a param grid / JSON-text param as one nested value, the "lent" params. A class of none
+    of them is made with Runtime.construct (the same entry)."""
+    params = e.get("params") or []
+    named_p = named_arrays_param(e)
+    held_p, lift = held_param(e)
+    delivered = [p for p, _ in offer.dict_delivered(e)]
+    special = [x for x in [named_p, held_p] + delivered if x is not None]
+    plain = [p for p in params if p not in special]
+    ci = e.get("construct_input")
+    out = [doc("The parameters of `%s` (Python's names in lowerCamelCase); a field left `.unset` takes the default "
+               "shown." % what)]
+    if params:
+        out.append("structure %s where" % struct)
+        for p in params:
+            out.append("  " + param_doc(p))
+            if p is named_p:
+                out.append("  %s : Array (String × NDArray) := #[]" % ident(camel(p["name"])))
+            else:
+                out.append("  %s : Arg := .unset" % ident(camel(p["name"])))
+    else:
+        out.append("structure %s" % struct)
+    out.append("")
+    out.append(doc("The parameters as named values, by their Python names (an `.unset` one is not sent)."))
+    out.append("def %s.toArgs (%s : %s) : Array (String × Arg) :=" % (struct, "p" if plain else "_", struct))
+    out.append("  #[%s]" % ", ".join("(%s, %s)" % (lean_string(p["name"]), (
+        "Runtime.asTree p.%s" if tree_param(p) else "p.%s") % ident(camel(p["name"]))) for p in plain))
+    out.append("")
+    head = ""
+    data_arg = "Option.none"
+    blocks = []
+    if ci == "data":
+        out.append(doc("A `%s` made from `data` (fitted at construction, as Python's `%s(data, ...)`), with its "
+                       "parameters (and `kwargs`, by Python name)." % (what, what)))
+        head = "(data : NDArray) "
+        data_arg = "(Option.some data)"
+    elif ci:
+        c = ident(camel(ci))
+        if c in ("p", "kwargs"):
+            raise Refused("its input %s meets the constructor's own argument" % ci)
+        out.append(doc("A `%s` made from `%s` (the items its fit reads, fitted at construction), with its parameters "
+                       "(and `kwargs`, by Python name)." % (what, c)))
+        head = "(%s : Array NDArray) " % c
+        blocks.append("Runtime.blockMany %s %s" % (lean_string(ci), c))
+    else:
+        out.append(doc(fn_doc or "A new `%s` from its parameters (and `kwargs`, by Python name)." % what))
+    if named_p is not None:
+        blocks.append("Runtime.blockNamed p.%s" % ident(camel(named_p["name"])))
+    lets, extra = [], []
+    for k, p in enumerate(delivered):
+        lets.append("  let (d%d_, b%d_) := Runtime.delivered %s p.%s" % (k, k, lean_string(p["name"]),
+                                                                        ident(camel(p["name"]))))
+        extra.append("(%s, d%d_)" % (lean_string(p["name"]), k))
+        blocks.append("b%d_" % k)
+    args = "(p.toArgs ++ #[%s])" % ", ".join(extra) if extra else "p.toArgs"
+    lent = offer.lent_params(e)
+    out.append("def %s %s(p : %s := {}) (kwargs : Kwargs := #[]) : IO %s := do" % (fn, head, struct, ret))
+    out += lets
+    if not blocks and held_p is None and not lent:
+        out.append("  return ⟨← Runtime.construct %s (Runtime.given %s kwargs) %s⟩" % (lean_string(entry), args,
+                                                                                    data_arg))
+    else:
+        held_v = "(Runtime.argValue p.%s)" % ident(camel(held_p["name"])) if held_p is not None else ".none"
+        out.append("  return ⟨← Runtime.constructWith %s (Runtime.given %s kwargs) %s (%s) %s %s %d #[%s]⟩" % (
+            lean_string(entry), args, data_arg, " ++ ".join(blocks) if blocks else "#[]", held_v,
+            lean_string(held_p["name"] if held_p is not None else ""), 1 if lift else 0,
+            ", ".join(lean_string(n) for n in lent)))
+    out.append("")
+    return out
+
+
+def for_in_lines(e, methods):
+    """Lean's `for x in model do` where the manifest marks __len__ and __getitem__ (an index keyword first): each item
+    is the core's answer of `get i` (a driver loop over the items, as Python's iteration by index)."""
+    size = next((m for m in methods if m.get("protocol") == "len"), None)
+    get = next((m for m in methods if m.get("protocol") == "getitem"), None)
+    if size is None or get is None or input_names(get) or get.get("arrays") or not get.get("params"):
+        return []
+    name = e["name"]
+    return [doc("`for item in model do`: each item is `model.get i`, i from 0 below `model.size`."),
+            "instance : ForIn IO %s Value where" % name,
+            "  forIn g b f := do",
+            "    let n ← g.size",
+            "    let mut acc := b",
+            "    for i in [0:n] do  -- driver-loop: over the items",
+            "      match ← f (← g.get (Runtime.intArg i)) acc with",
+            "      | .done a => return a",
+            "      | .yield a => acc := a",
+            "    return acc", ""]
+
+
 def estimator_text(e, first_slot):
     """The estimator's Lean text and the next free slot."""
     name = e["name"]
     methods, attrs = e["offered_methods"], e["offered_attributes"]
-    params = e.get("params") or []
     data = e.get("construct_input") == "data"
     summary = "Make it with `%s.new`%s." % (name, " from its data" if data else "")
     if methods:
@@ -554,34 +858,10 @@ def estimator_text(e, first_slot):
            "  model : Estimator", "",
            "instance : Coe %s Estimator := ⟨%s.model⟩" % (name, name), "",
            "namespace %s" % name, ""]
-    out.append(doc("The parameters of `%s` (Python's names in lowerCamelCase); a field left `.unset` takes the default "
-                   "shown." % name))
-    if params:
-        out.append("structure Params where")
-        for p in params:
-            out.append("  " + param_doc(p))
-            out.append("  %s : Arg := .unset" % ident(camel(p["name"])))
-    else:
-        out.append("structure Params")
-    out.append("")
-    out.append(doc("The parameters as named values, by their Python names (an `.unset` one is not sent)."))
-    out.append("def Params.toArgs (%s : Params) : Array (String × Arg) :=" % ("p" if params else "_"))
-    out.append("  #[%s]" % ", ".join("(%s, p.%s)" % (lean_string(p["name"]), ident(camel(p["name"]))) for p in params))
-    out.append("")
-    if data:
-        out.append(doc("A `%s` made from `data` (fitted at construction, as Python's `%s(data, ...)`), with its "
-                       "parameters (and `kwargs`, by Python name)." % (name, name)))
-        out.append("def new (data : NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO %s := do" % name)
-        out.append("  return ⟨← Runtime.construct %s (Runtime.given p.toArgs kwargs) (Option.some data)⟩"
-                   % lean_string(name))
-    else:
-        out.append(doc("An unfitted `%s` from its parameters (and `kwargs`, by Python name)." % name))
-        out.append("def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO %s := do" % name)
-        out.append("  return ⟨← Runtime.construct %s (Runtime.given p.toArgs kwargs) Option.none⟩" % lean_string(name))
-    out.append("")
+    out += construction_lines(e, "Params", "new", name, name, name)
     slot = first_slot
     for m in methods:
-        out += method_text(e, m, slot)
+        out += rich_method_text(e, m, slot) if is_rich(m) else method_text(e, m, slot)
         out.append("")
         slot += 1
     for a in attrs:
@@ -590,6 +870,7 @@ def estimator_text(e, first_slot):
         out.append("def %s (m : %s) : IO Value := Runtime.attribute m.model %s %d" % (
             a["lean_name"], name, lean_string(a["name"]), 1 if a.get("result") else 0))
         out.append("")
+    out += for_in_lines(e, methods)
     out += [doc("scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can "
                 "carry it)."),
             "def setParams (m : %s) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=" % name,
@@ -629,8 +910,44 @@ def part_header(what):
             "namespace Mojolearn", ""]
 
 
+def constructors_text(estimators, eparts):
+    """(Generated/Constructors.lean, left): every named constructor (C56) as a static constructor in its class's
+    namespace (`BpeTokenizer.fromRanksFile`): its own `<Name>Params` and ONE construction by the entry's name
+    ("BpeTokenizer.from_ranks_file"), wrapped as the class. A constructor of a class Lean does not offer, or whose name
+    meets a name of the class's namespace, is left out with its reason."""
+    classes = {e["name"]: e for e in estimators if not e.get("named_ctor")}
+    out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
+           "-- The named constructors (C56), each a static constructor of its class.", REGEN, "import Mojolearn.Runtime"]
+    out += ["import Mojolearn.Generated.%s" % m for m in eparts]
+    out += ["", "namespace Mojolearn", ""]
+    left = []
+    for e in estimators:
+        if not e.get("named_ctor"):
+            continue
+        cls, ctor = e["named_ctor"]
+        c = classes.get(cls)
+        if c is None:
+            left.append((e["name"], None, "Lean: its class %s is not offered in Lean" % cls))
+            continue
+        fn = camel(ctor)
+        struct = fn[:1].upper() + fn[1:] + "Params"
+        taken = c.setdefault("lean_taken", set())
+        if fn in taken or struct in taken:
+            left.append((e["name"], None, "Lean: the name %s is taken in %s's namespace" % (fn, cls)))
+            continue
+        taken.update((fn, struct))
+        out += ["namespace %s" % cls, ""]
+        out += construction_lines(e, struct, fn, e["name"], cls, "%s.%s" % (cls, ctor),
+                                  fn_doc="%s (Python's `%s.%s`; its parameters and `kwargs` by Python name.)" % (
+                                      e.get("doc") or "", cls, ctor))
+        out += ["end %s" % cls, ""]
+    out += ["end Mojolearn", ""]
+    return "\n".join(out), left
+
+
 def estimator_parts(estimators):
     """{module name: text} of the estimator parts, ESTIMATORS_PER_FILE each, slots numbered in manifest order."""
+    estimators = [e for e in estimators if not e.get("named_ctor")]
     parts = {}
     slot = 0
     for k in range(0, len(estimators), ESTIMATORS_PER_FILE):
@@ -657,9 +974,10 @@ def lean_functions(manifest, namespaces, estimators):
         try:
             if f.get("c_pending"):
                 raise Refused("C path: %s" % f["c_pending"])
-            if offer.filled_from(f):
-                raise Refused("its arrays are filled from the structure of one value (the digest of any value): not "
-                              "offered in Lean in this pass")
+            filled = offer.filled_from(f)
+            if filled and (len(filled[1]) != 1 or len(filled[2]) != 1):
+                raise Refused("it fills %s / %s from %s: one array list and one text expected" % (
+                    filled[1], filled[2], filled[0]))
             module = f.get("module") or ""
             ns = namespaces.get(module, "") if module else ""
             if isinstance(ns, Refused):
@@ -675,26 +993,29 @@ def lean_functions(manifest, namespaces, estimators):
             required = set(f.get("python_required") or [])
             sig, binders, notes = [], set(), []
             for s in f.get("signature") or []:
+                if filled and s["name"] == filled[0]:
+                    # the one public argument the adapter fills the C-only arrays / param from (any value)
+                    sig.append(("source", s["name"], "required", None))
+                    continue
                 if s.get("array"):
                     a = arrays.get(s["name"])
-                    if a is None or a.get("part_of"):
+                    if a is None or a.get("part_of") or a.get("adapter_filled"):
                         continue
-                    if a.get("list") and a.get("named"):
-                        raise Refused("the named array list %s has no Lean form in this pass" % a["name"])
-                    kind = "list" if a.get("list") else (
+                    kind = ("named" if a.get("named") else "list") if a.get("list") else (
                         "required" if (not a.get("optional") and not a.get("none_positional")) or
                         s["name"] in required else "optional")
                     sig.append(("array", a["name"], kind, a))
                 else:
                     p = params.get(s["name"])
-                    if p is None:
+                    if p is None or p.get("adapter_filled"):
                         continue
                     if p.get("dst_of"):
-                        notes.append((path, p["name"], "Lean: out= has no Lean form (a Lean array is a value): the "
-                                                       "output is returned"))
+                        # served by returning: a Lean array is a value, so the output is the answer (lean/README.md)
                         continue
                     sig.append(("param", p["name"], "required" if p.get("required") or s["name"] in required
                                 else "optional", p))
+            if filled and not any(w == "source" for w, _, _, _ in sig):
+                raise Refused("its filled argument %s is not in its signature" % filled[0])
             for _, pname, _, _ in sig:
                 c = camel(pname)
                 if c in binders or c == "kwargs":
@@ -705,18 +1026,37 @@ def lean_functions(manifest, namespaces, estimators):
             continue
         names[lname] = path
         left += notes
-        out.append(dict(f, lean_namespace=ns, lean_name=lname, lean_signature=sig))
+        out.append(dict(f, lean_namespace=ns, lean_name=lname, lean_signature=sig, lean_filled=filled))
     return out, left
+
+
+def text_forms_literal(f):
+    """The function's text outputs as (name, form word) (Runtime.textForms: 32 utf8 / json, 64 bool), or None."""
+    forms = [(o["name"], TEXT_FORMS[o["text"]]) for o in f.get("outputs") or [] if o.get("text") in TEXT_FORMS]
+    if not forms:
+        return None
+    return "#[%s]" % ", ".join("(%s, %d)" % (lean_string(n), w) for n, w in forms)
 
 
 def function_text(f, slot):
     args, arrays, values = [], [], []
     shown = []
+    source = None
     for what, pname, kind, spec in f["lean_signature"]:
         c = ident(camel(pname))
+        if what == "source":
+            args.append("(%s : Value)" % c)
+            source = c
+            shown.append("`%s` (any value: none, a bool, an int, a float, a text, bytes, a list, a map, a record, "
+                         "arrays inside)" % camel(pname))
+            continue
         if what == "array":
             dt = "/".join(spec.get("dtypes") or [])
-            if kind == "list":
+            if kind == "named":
+                args.append("(%s : Array (String × NDArray))" % c)
+                arrays.append(("named", pname, c))
+                shown.append("`%s` (named arrays, %s)" % (camel(pname), dt))
+            elif kind == "list":
                 args.append("(%s : Array NDArray)" % c)
                 arrays.append(("list", pname, c))
                 shown.append("`%s` (a list of arrays, %s)" % (camel(pname), dt))
@@ -734,6 +1074,7 @@ def function_text(f, slot):
     args.append("(kwargs : Kwargs := #[])")
     singles = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), e) for k, n, e in arrays if k == "one")
     lists = ["%s.map (fun a => (%s, Option.some a))" % (e, lean_string(n)) for k, n, e in arrays if k == "list"]
+    lists += ["Runtime.listNamed %s %s" % (lean_string(n), e) for k, n, e in arrays if k == "named"]
     arr = " ++ ".join([singles] + lists) if lists else singles
     kw = "(Runtime.given #[%s] kwargs)" % ", ".join(values) if values else "kwargs"
     outs = [o["name"] for o in f.get("outputs") or []]
@@ -742,9 +1083,21 @@ def function_text(f, slot):
         text += " Arrays: %s." % ", ".join(shown)
     text += " Python's `%s`; returns its output%s." % (
         f["path"], " (several: `Value.fields` by name: %s)" % ", ".join(outs) if len(outs) > 1 else "")
+    if f.get("lean_filled"):
+        src, farrays, fparams = f["lean_filled"]
+        call = "Runtime.functionFilled %d %s %s %s %s %s %s" % (
+            slot, lean_string(f["path"]), lean_string(src), lean_string(farrays[0]), lean_string(fparams[0]),
+            source, kw)
+    else:
+        call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+    forms = text_forms_literal(f)
+    if forms:
+        return [doc(text),
+                "def %s %s : IO Value := do" % (f["lean_name"], " ".join(args)),
+                "  return Runtime.textForms %s (← %s)" % (forms, call), ""]
     return [doc(text),
             "def %s %s : IO Value :=" % (f["lean_name"], " ".join(args)),
-            "  Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw), ""]
+            "  %s" % call, ""]
 
 
 def function_parts(functions):
@@ -950,8 +1303,11 @@ def kwargs_literal(entries):
 
 def conformance_text(conformance, manifest):
     estimators, _ = lean_offered(manifest)
-    served = {e["name"] for e in estimators}
+    served = {e["name"] for e in estimators if not e.get("named_ctor")}
     reasons = {e["name"]: lean_estimator_reason(e) for e in manifest.get("estimators", [])}
+    for e in estimators:
+        if e.get("named_ctor"):
+            reasons[e["name"]] = "a named constructor (a static constructor of %s): no case of its own" % e["named_ctor"][0]
     fixtures = conformance.get("fixtures") or {"shared": conformance.get("fixture") or {}}
     out = ["-- SPDX-License-Identifier: Apache-2.0",
            "-- GENERATED by tools/ops/gen_adapters.py --lang lean from capi/tests/conformance.json; do not edit.",
@@ -1028,23 +1384,26 @@ def render(manifest, conformance, function_conformance=None):
     """The Lean package's generated files (repo-relative path -> text). `function_conformance` is not read: the Lean
     tests call the functions they check by their generated names."""
     estimators, left = lean_offered(manifest)
-    namespaces = module_namespaces(manifest, estimators)
-    functions, fleft = lean_functions(manifest, namespaces, estimators)
-    constants, cleft = constants_text(manifest, namespaces, functions, estimators)
+    classes = [e for e in estimators if not e.get("named_ctor")]
+    namespaces = module_namespaces(manifest, classes)
+    functions, fleft = lean_functions(manifest, namespaces, classes)
+    constants, cleft = constants_text(manifest, namespaces, functions, classes)
     eparts = estimator_parts(estimators)
     fparts = function_parts(functions)
+    ctors, ctleft = constructors_text(estimators, list(eparts))
     files = {}
     base = PKG + "/Mojolearn/Generated"
     for mod, text in list(eparts.items()) + list(fparts.items()):
         files["%s/%s.lean" % (base, mod.replace(".", "/"))] = text
+    files[base + "/Constructors.lean"] = ctors
     files[base + "/Constants.lean"] = constants
     files[base + "/Verify.lean"] = verify_text(manifest)
     agg = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
            "-- Every generated part of the Lean adapter (lean/Mojolearn.lean imports this module).", REGEN, "--"]
-    agg += offer.header_lines(left + fleft + cleft, "--")
+    agg += offer.header_lines(left + ctleft + fleft + cleft, "--")
     agg += ["import Mojolearn.Generated.Constants"]
     agg += ["import Mojolearn.Generated.%s" % m for m in list(eparts) + list(fparts)]
-    agg += ["import Mojolearn.Generated.Verify", ""]
+    agg += ["import Mojolearn.Generated.Constructors", "import Mojolearn.Generated.Verify", ""]
     files[PKG + "/Mojolearn/Generated.lean"] = "\n".join(agg)
     files[PKG + "/Tests/ConformanceGenerated.lean"] = conformance_text(conformance, manifest)
     return files
