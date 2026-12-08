@@ -979,7 +979,7 @@ struct RfeFitResult(Movable):
 
 def _rfe_take_f32(done: ClsBorrowedDone, offset: Int, count: Int) -> List[Float32]:
     # `count` float32 words of a finished program's arena (the door's `pr.get`).
-    var out = List[Float32](length=count, fill=0.0)
+    var out = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
         unsafe_memcpy(dest=out.unsafe_ptr(), src=SEL_F32P(unsafe_from_address=done.arena.address + 4 * offset),
                       count=count)
@@ -988,7 +988,7 @@ def _rfe_take_f32(done: ClsBorrowedDone, offset: Int, count: Int) -> List[Float3
 
 def _rfe_take_i32(done: ClsBorrowedDone, offset: Int, count: Int) -> List[Int32]:
     # `count` int32 words of a finished program's arena (the door's `pr.get_i32`: the words as they are).
-    var out = List[Int32](length=count, fill=Int32(0))
+    var out = List[Int32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
         unsafe_memcpy(dest=out.unsafe_ptr(), src=SEL_I32P(unsafe_from_address=done.arena.address + 4 * offset),
                       count=count)
