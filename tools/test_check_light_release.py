@@ -290,100 +290,10 @@ class LightReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'wrong or duplicate vendor'):
             gate.check(self.root, self.commit, 'linux')
 
-    def test_workflow_defaults_to_prepared_light_and_checks_before_both_publish_stages(self):
-        yaml = pytest.importorskip('yaml', reason='PyYAML is not installed; light-checks.yml runs this with it')
-        workflow = yaml.safe_load((Path(__file__).resolve().parents[1] / '.github/workflows/release-provenance.yml').read_text())
-        inputs = workflow.get('on', workflow.get(True))['workflow_dispatch']['inputs']
-        self.assertEqual(inputs['validation_profile']['default'], 'light')
-        jobs = workflow['jobs']
-        # Both stages also wait for the Mac-admitted ledger recheck (ledger_admission, 8b02b6f163).
-        self.assertEqual(jobs['alpha_stage']['needs'], ['validate_inputs', 'ledger_admission'])
-        self.assertEqual(jobs['build']['needs'], ['validate_inputs', 'ledger_admission'])
-        self.assertIn("validation_profile == 'full'", jobs['build']['if'])
-        self.assertIn('exit 2', jobs['validate_inputs']['steps'][0]['run'])
-        self.assertIn("validation_profile == 'full'", jobs['cpu_certification']['if'])
-        publish = jobs['publish_alpha']['if']
-        self.assertIn("needs.alpha_stage.result == 'success'", publish)
-        self.assertIn("needs.cpu_certification.result == 'success'", publish)
-        build_publish = jobs['publish']['if']
-        self.assertIn("needs.build.result == 'success'", build_publish)
-        self.assertIn("needs.cpu_certification.result == 'success'", build_publish)
-        self.assertIn("inputs.validation_profile == 'full'", build_publish)
-        for name in ('alpha_stage', 'publish_alpha'):
-            self.assertIn('tools/check_light_release.py', '\n'.join(step.get('run', '') for step in jobs[name]['steps']))
-
-    def test_each_pypi_project_is_uploaded_by_its_own_job_and_environment(self):
-        """THE SPLIT LINUX PACKAGES: mojolearn-core in `<target>-core` FIRST;
-        mojolearn-nvidia(-ptx) and mojolearn-amd each in `<target>-<plugin>`
-        (PyPI refuses two pending publishers with one configuration) after it;
-        the mojolearn project (macOS wheel and the Linux meta wheel) in
-        `pypi`/`testpypi` LAST, from their own packages-dir; the light
-        admission rechecked."""
-        yaml = pytest.importorskip('yaml', reason='PyYAML is not installed; light-checks.yml runs this with it')
-        workflow = yaml.safe_load((Path(__file__).resolve().parents[1] / '.github/workflows/release-provenance.yml').read_text())
-        jobs = workflow['jobs']
-
-        def publish_step(job):
-            return next(s for s in jobs[job]['steps'] if 'gh-action-pypi-publish' in s.get('uses', ''))
-
-        def runs(job):
-            return '\n'.join(s.get('run', '') for s in jobs[job]['steps'])
-        for job in ('publish', 'publish_alpha'):
-            self.assertEqual(jobs[job]['environment']['name'], '${{ inputs.publish }}')
-            self.assertEqual(publish_step(job)['with']['packages-dir'], 'upload/')
-            self.assertIn('mv dist/mojolearn-*.whl upload/', runs(job))
-        for job, core in (('publish_core', 'publish'), ('publish_alpha_core', 'publish_alpha')):
-            self.assertEqual(jobs[job]['environment']['name'], '${{ inputs.publish }}-core')
-            self.assertEqual(publish_step(job)['with']['packages-dir'], 'upload/')
-            self.assertIn('gpu_release_projects.py --wheel-prefix core', runs(job))
-            # THE CORE FIRST: nothing it needs publishes a mojolearn project
-            self.assertFalse({'publish', 'publish_alpha', 'publish_plugins', 'publish_alpha_plugins',
-                              'publish_payloads', 'publish_alpha_payloads'} & set(jobs[job]['needs']))
-            self.assertIn(job, jobs[core]['needs'])
-        self.assertIn("needs.build.outputs.linux_core == 'true'", jobs['publish_core']['if'])
-        self.assertIn("needs.alpha_stage.outputs.core == 'true'", jobs['publish_alpha_core']['if'])
-        self.assertIn('tools/check_light_release.py', runs('publish_alpha_core'))
-        for job, core, meta in (('publish_plugins', 'publish_core', 'publish'),
-                                ('publish_alpha_plugins', 'publish_alpha_core', 'publish_alpha')):
-            self.assertEqual(jobs[job]['environment']['name'], '${{ inputs.publish }}-${{ matrix.plugin }}')
-            self.assertEqual(publish_step(job)['with']['packages-dir'], 'upload/')
-            self.assertEqual(publish_step(job)['with']['skip-existing'], False)
-            # THE CORE FIRST, THE PLUGINS NEXT, mojolearn LAST: each job needs
-            # the one before it and never the reverse
-            self.assertIn(core, jobs[job]['needs'])
-            self.assertIn(f"needs.{core}.result == 'success'", jobs[job]['if'])
-            self.assertNotIn(job, jobs[core]['needs'])
-            self.assertIn(job, jobs[meta]['needs'])
-            self.assertNotIn(meta, jobs[job]['needs'])
-            self.assertIn(f"needs.{job}.result == 'success'", jobs[meta]['if'])
-            self.assertIn(f"needs.{job}.result == 'skipped'", jobs[meta]['if'])
-            self.assertIn(f"needs.{core}.result == 'success'", jobs[meta]['if'])
-            self.assertIn('always()', jobs[meta]['if'])
-            self.assertNotIn(f'needs.{meta}.', jobs[job]['if'])
-            # before uploading a vendor or mojolearn, every mojolearn
-            # requirement of its version (the core, the vendors) must already
-            # be on the index
-            for gated in (job, meta):
-                steps = jobs[gated]['steps']
-                self.assertIn('--plugins-on-index', runs(gated))
-                gate_at = next(i for i, s in enumerate(steps) if '--plugins-on-index' in s.get('run', ''))
-                upload_at = next(i for i, s in enumerate(steps) if 'gh-action-pypi-publish' in s.get('uses', ''))
-                self.assertLess(gate_at, upload_at)
-            self.assertIn('tools/wheel_api_audit.py --plugins-on-index "$TARGET" upload/*.whl', runs(meta))
-            self.assertIn('fromJSON', jobs[job]['strategy']['matrix']['plugin'])
-            self.assertIs(jobs[job]['strategy']['fail-fast'], False)
-            self.assertEqual(jobs[job]['permissions']['id-token'], 'write')
-            self.assertIn("!= '[]'", jobs[job]['if'])
-        self.assertIn('tools/check_light_release.py', runs('publish_alpha_plugins'))
-        self.assertIn("needs.alpha_stage.outputs.mojolearn == 'true'", jobs['publish_alpha']['if'])
-        self.assertEqual(set(jobs['alpha_stage']['outputs']),
-                         {'linux_qualification', 'mojolearn', 'core', 'plugins', 'payloads'})
-        # the matrix value is the plugin's name, so the environments are
-        # <target>-nvidia and <target>-amd (docs/RELEASE_CHECKLIST.md 3b)
-        build = runs('build')
-        self.assertIn('gpu_release_projects.py "$DIR" --version "$v_toml" --require-complete --github-output', build)
-        stage = runs('alpha_stage')
-        self.assertIn('gpu_release_projects.py dist --github-output', stage)
+    # test_workflow_defaults_to_prepared_light_and_checks_before_both_publish_stages and
+    # test_each_pypi_project_is_uploaded_by_its_own_job_and_environment read the OLD release-provenance.yml (its light
+    # profile, alpha route and plugin matrix); the workflow publishes the C library's release since 2026-12-08 (lane
+    # old-python-release; tools/test_gpu_release_projects.py PublishingGraph tests it). Both cases are at 78147d0095.
 
 
 if __name__ == '__main__':

@@ -171,8 +171,11 @@ def test_the_runner_check_names_no_gpu_box_or_vendor(tmp_path):
     text = (PYPI / "release_published_install.py").read_text()
     for word in ("nvidia_central", "do_amd_steward", "box_persist", "qualify_verifier_wheel", "adapter_gate"):
         assert word not in text
+    # published-check.yml checks the C library's release with tools/ops/capi_wheel.py published since 2026-12-08 (lane
+    # old-python-release); it still names no GPU box or vendor
     wf = (TOOLS.parent / ".github" / "workflows" / "published-check.yml").read_text()
-    assert "runs-on: ubuntu-24.04" in wf and "release_published_install.py check" in wf
+    assert "runs-on: ubuntu-24.04" in wf and "tools/ops/capi_wheel.py published" in wf
+    assert "release_published_install.py check" not in wf
     assert not any(word in wf for word in ("nvidia_central", "do_amd_steward", "runpod", "self-hosted"))
 
 

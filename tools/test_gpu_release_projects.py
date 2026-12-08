@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -177,131 +176,48 @@ class ProjectClassification(unittest.TestCase):
 
 
 class PublishingGraph(unittest.TestCase):
+    """release-provenance.yml publishes the C library's release (lane old-python-release, 2026-12-08): the candidate's
+    exact bytes, the core first, then the two vendors, then mojolearn, each from its own Trusted Publisher environment.
+    (The old graph's cases, its alpha route, payloads, plugins and ledger admission, are at 78147d0095.)"""
+
     @classmethod
     def setUpClass(cls):
         cls.workflow = yaml.safe_load((ROOT / '.github/workflows/release-provenance.yml').read_text())
         cls.jobs = cls.workflow['jobs']
 
-    def condition(self, job, *, alpha=False, payloads='[]', plugins='[]', payload_result='skipped',
-                  aggregate_result='skipped', core_result='success', core='true', mojolearn='true', cpu=None,
-                  cancelled=False, ledger='success'):
-        stage = 'alpha_stage' if alpha else 'build'
-        core_job = 'publish_alpha_core' if alpha else 'publish_core'
-        payload_job = 'publish_alpha_payloads' if alpha else 'publish_payloads'
-        aggregate_job = 'publish_alpha_plugins' if alpha else 'publish_plugins'
-        outputs = dict(core=core, linux_core=core, mojolearn=mojolearn, plugins=plugins, payloads=payloads,
-                       linux_plugins=plugins, linux_payloads=payloads)
-        needs = SimpleNamespace(**{
-            stage: SimpleNamespace(result='success', outputs=SimpleNamespace(**outputs)),
-            'cpu_certification': SimpleNamespace(result=cpu or ('skipped' if alpha else 'success')),
-            # every publication route waits on the canonical ledger admission (b2853847df)
-            'ledger_admission': SimpleNamespace(result=ledger),
-            core_job: SimpleNamespace(result=core_result),
-            payload_job: SimpleNamespace(result=payload_result),
-            aggregate_job: SimpleNamespace(result=aggregate_result)})
-        inputs = SimpleNamespace(publish='pypi', alpha_candidate_tag='candidate' if alpha else '',
-                                 validation_profile='light' if alpha else 'full')
-        expr = self.jobs[job]['if'].replace('&&', ' and ').replace('||', ' or ')
-        expr = expr.replace('!cancelled()', 'not cancelled()')
-        return eval('(' + expr + ')', {'__builtins__': {}}, dict(needs=needs, inputs=inputs,
-                    always=lambda: True, cancelled=lambda: cancelled))
+    def run_of(self, job):
+        return '\n'.join(step.get('run', '') for step in self.jobs[job]['steps'])
 
-    GRAPHS = (('publish_core', 'publish_payloads', 'publish_plugins', 'publish'),
-              ('publish_alpha_core', 'publish_alpha_payloads', 'publish_alpha_plugins', 'publish_alpha'))
+    def test_core_then_vendors_then_mojolearn(self):
+        self.assertIn('publish_core', self.jobs['publish_vendors']['needs'])
+        self.assertIn('publish_vendors', self.jobs['publish']['needs'])
+        self.assertNotIn('publish_vendors', self.jobs['publish_core']['needs'])
+        self.assertNotIn('publish', self.jobs['publish_core']['needs'])
+        for job in ('publish_core', 'publish_vendors', 'publish'):
+            self.assertIn('candidate', self.jobs[job]['needs'])
+        self.assertIn('imports', self.jobs['publish_core']['needs'])
+        self.assertEqual(self.jobs['publish_core']['environment']['name'], '${{ inputs.publish }}-core')
+        self.assertEqual(self.jobs['publish_vendors']['environment']['name'], '${{ inputs.publish }}-${{ matrix.plugin }}')
+        self.assertEqual(self.jobs['publish_vendors']['strategy']['matrix']['plugin'], ['nvidia', 'amd'])
+        self.assertEqual(self.jobs['publish']['environment']['name'], '${{ inputs.publish }}')
 
-    def test_both_graphs_enforce_core_then_payload_then_aggregate_then_mojolearn(self):
-        for core, payload, aggregate, meta in self.GRAPHS:
-            for later in (payload, aggregate, meta):
-                self.assertIn(core, self.jobs[later]['needs'])
-            self.assertIn(payload, self.jobs[aggregate]['needs'])
-            self.assertIn(payload, self.jobs[meta]['needs'])
-            self.assertIn(aggregate, self.jobs[meta]['needs'])
-            for earlier, later in ((payload, core), (aggregate, core), (meta, core), (meta, payload),
-                                   (meta, aggregate), (aggregate, payload)):
-                self.assertNotIn(earlier, self.jobs[later]['needs'])
-            self.assertEqual(self.jobs[core]['environment']['name'], '${{ inputs.publish }}-core')
-            self.assertEqual(self.jobs[meta]['environment']['name'], '${{ inputs.publish }}')
-            core_run = '\n'.join(step.get('run', '') for step in self.jobs[core]['steps'])
-            self.assertIn('gpu_release_projects.py --wheel-prefix core', core_run)
-            self.assertIn('mv dist/"${WHEEL_PREFIX}"-*.whl upload/', core_run)
-            for name in (payload, aggregate):
-                self.assertEqual(self.jobs[name]['environment']['name'], '${{ inputs.publish }}-${{ matrix.plugin }}')
-                steps = self.jobs[name]['steps']
-                run = '\n'.join(step.get('run', '') for step in steps)
-                self.assertIn('gpu_release_projects.py --wheel-prefix "$PLUGIN"', run)
-                self.assertIn('mv dist/"${WHEEL_PREFIX}"-*.whl upload/', run)
-                self.assertIn('gpu_release_projects.py dist', run)
-            meta_run = '\n'.join(step.get('run', '') for step in self.jobs[meta]['steps'])
-            # mojolearn-* never matches the core's mojolearn_core-* or a vendor's mojolearn_<vendor>-* file
-            self.assertIn('mv dist/mojolearn-*.whl upload/', meta_run)
-            for name in (aggregate, meta):
-                steps = self.jobs[name]['steps']
-                gate = next(i for i, step in enumerate(steps) if '--plugins-on-index' in step.get('run', ''))
-                upload = next(i for i, step in enumerate(steps) if 'gh-action-pypi-publish' in step.get('uses', ''))
-                self.assertLess(gate, upload)
+    def test_only_publication_jobs_hold_the_token_and_each_uploads_gated_bytes(self):
+        for name, job in self.jobs.items():
+            holds = (job.get('permissions') or {}).get('id-token') == 'write'
+            self.assertEqual(holds, name in ('publish_core', 'publish_vendors', 'publish'), name)
+            if holds:
+                self.assertIn('sha256sum -c', self.run_of(name))
+                upload = next(i for i, s in enumerate(job['steps']) if 'gh-action-pypi-publish' in s.get('uses', ''))
+                self.assertEqual(upload, len(job['steps']) - 1)
+        check = self.run_of('candidate')
+        self.assertIn('MANIFEST_SHA256', check)
+        self.assertIn('tools/ops/capi_wheel.py audit', check)
 
-    def test_failed_or_unexpectedly_skipped_core_never_allows_vendors_or_mojolearn(self):
-        for alpha, (core, payload, aggregate, meta) in ((False, self.GRAPHS[0]), (True, self.GRAPHS[1])):
-            for result in ('failure', 'cancelled', 'skipped'):
-                with self.subTest(alpha=alpha, result=result):
-                    self.assertFalse(self.condition(payload, alpha=alpha, payloads='["nvidia-ptx"]',
-                                                    core_result=result))
-                    self.assertFalse(self.condition(aggregate, alpha=alpha, plugins='["nvidia"]',
-                                                    core_result=result))
-                    self.assertFalse(self.condition(meta, alpha=alpha, core_result=result))
-            # a dispatch without a core wheel (core output false) does not wait for it
-            self.assertTrue(self.condition(aggregate, alpha=alpha, plugins='["amd"]', core='false',
-                                           core_result='skipped'))
-            self.assertTrue(self.condition(core, alpha=alpha))
-            self.assertFalse(self.condition(core, alpha=alpha, core='false'))
-
-    def test_failed_or_unexpectedly_skipped_payload_never_allows_mojolearn(self):
-        for alpha, (_, _, aggregate, meta) in ((False, self.GRAPHS[0]), (True, self.GRAPHS[1])):
-            for result in ('failure', 'cancelled', 'skipped'):
-                with self.subTest(alpha=alpha, result=result):
-                    self.assertFalse(self.condition(meta, alpha=alpha, payloads='["nvidia-ptx"]',
-                                                    plugins='["nvidia"]', payload_result=result,
-                                                    aggregate_result='success'))
-                    self.assertFalse(self.condition(aggregate, alpha=alpha, payloads='["nvidia-ptx"]',
-                                                    plugins='["nvidia"]', payload_result=result))
-                    self.assertFalse(self.condition(meta, alpha=alpha, payloads='["nvidia-ptx"]',
-                                                    plugins='["nvidia"]', payload_result='success',
-                                                    aggregate_result=result))
-            self.assertTrue(self.condition(meta, alpha=alpha, payloads='["nvidia-ptx"]', plugins='["nvidia"]',
-                                           payload_result='success', aggregate_result='success'))
-            self.assertFalse(self.condition(meta, alpha=alpha, cancelled=True))
-
-    def test_empty_matrices_allow_macos_and_independent_dispatches(self):
-        self.assertTrue(self.condition('publish'))
-        self.assertTrue(self.condition('publish', core='false', core_result='skipped'))
-        self.assertTrue(self.condition('publish_alpha', alpha=True))
-        self.assertTrue(self.condition('publish_alpha_plugins', alpha=True, plugins='["nvidia"]'))
-        self.assertFalse(self.condition('publish_alpha', alpha=True, cpu='failure'))
-        self.assertFalse(self.condition('publish_alpha_core', alpha=True, cpu='failure'))
-        # an alpha candidate without a mojolearn wheel publishes no mojolearn project
-        self.assertFalse(self.condition('publish_alpha', alpha=True, mojolearn='false'))
-
-    def test_no_publication_route_runs_without_the_ledger_admission(self):
-        for graph in self.GRAPHS:
-            for job in graph:
-                self.assertIn('ledger_admission', self.jobs[job]['needs'])
-        for result in ('failure', 'cancelled', 'skipped'):
-            with self.subTest(result=result):
-                self.assertFalse(self.condition('publish', ledger=result))
-                self.assertFalse(self.condition('publish_core', ledger=result))
-                self.assertFalse(self.condition('publish_alpha', alpha=True, ledger=result))
-                self.assertFalse(self.condition('publish_alpha_plugins', alpha=True, plugins='["nvidia"]',
-                                                ledger=result))
-
-    def test_registry_classification_runs_at_both_staging_boundaries(self):
-        full = '\n'.join(step.get('run', '') for step in self.jobs['build']['steps'])
-        self.assertIn('gpu_release_projects.py "$DIR" --version "$v_toml" --require-complete --github-output', full)
-        alpha = '\n'.join(step.get('run', '') for step in self.jobs['alpha_stage']['steps'])
-        self.assertIn('gpu_release_projects.py dist --github-output', alpha)
-        for key in ('linux_core', 'linux_plugins', 'linux_payloads'):
-            self.assertIn(key, self.jobs['build']['outputs'])
-        for key in ('core', 'mojolearn', 'plugins', 'payloads'):
-            self.assertIn(key, self.jobs['alpha_stage']['outputs'])
+    def test_nothing_of_the_old_package_is_built_or_read(self):
+        text = (ROOT / '.github/workflows/release-provenance.yml').read_text().split('\nname:', 1)[1]
+        for word in ('bindings/', 'merged_build', 'pack_wheel', 'mojo build', 'pixi', 'identity_lanes',
+                     'gpu_release_projects', 'portable_math'):
+            self.assertNotIn(word, text)
 
     def test_every_workflow_shell_block_parses(self):
         for name, job in self.jobs.items():
