@@ -1,0 +1,31 @@
+{
+  "module": "parallel_training",
+  "source": "lane old-python-core r2 F2 (2026-12-08): bindings/mojolearn/parallel_training.py ordered_sum_gradients :209 and its door bindings/parallel_mlp_native_door.mojo (`ordered_sum_public` :158-173, `neural_ordered_sum_device` :137-148, `neural_ordered_sum_on` :176-268). ONE typed entry: operation 4 of core/cross_vendor_fn_entry.mojo (mojolearn.cross_vendor.functions.v1, the same ordered fold body as cross_vendor.ordered_fold; routed by core/function_rows_p1c.mojo). The fold's bodies: core/ordered_gradient_sum_host.mojo `ordered_gradient_sum_cpu` (CPU column), the same sequence over core/hotpath_device_run.mojo `ordered_fold_f32_device_run` (GPU column).",
+  "note": "C FORM (core/cross_vendor_fn_entry.mojo module note): Python's list of shards, each a list of tensors, is the ARRAY LIST `parts` (every shard's tensors, shard after shard, in order) with `shard_tensors`, the C-only list of each shard's tensor count (None: one tensor per shard). Python's container refusals ('TypeError: parallel gradient shards requires a native list or tuple; ...', the door's `_ordered_sum_container` :151-155) are the Python adapter's (they name Python's container types). Python returns a list of Arrays; C returns the RESULT fields total_0 .. total_<T-1>, each the first shard's tensor shape. The old door refused in a fast process ('parallel training requires an identical model', `_mlp_mode`) because it reached the identical training image; the fold is the same recurrence in both modes, so the C library serves both.",
+  "functions": [
+    {
+      "name": "ordered_sum_gradients",
+      "python": "bindings/mojolearn/parallel_training.py",
+      "doc": "Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.",
+      "signature": ["parts", "*", "device", "shard_tensors"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 4, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "aux_counts": [{"address": 1, "count": {"int": 0}}],
+      "arrays": [
+        {"name": "parts", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "shape": "[...]", "pack": {"address": 0}, "dtype_text": "TypeError: parallel input requires exact float32 or int32 buffer dtype", "doc": "Every shard's gradient tensors, float32, shard after shard; every shard holds the same tensors, of the same shapes, in the same order."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column; every column returns the same bits."},
+        {"name": "shard_tensors", "type": "int_list", "default": null, "pack": {"address": 1}, "c_only": true, "element_text": "TypeError: shard_tensors must be a list of integers",
+         "kind_texts": ["TypeError: shard_tensors must be a list of integers", "TypeError: shard_tensors must be a list of integers", "TypeError: shard_tensors must be a list of integers", "TypeError: shard_tensors must be a list of integers", ""],
+         "stage": "construct", "value": "list|None", "doc": "The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor."}
+      ],
+      "outputs": [
+        {"name": "total", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The summed tensors as the result fields total_0 .. total_<T-1>, float32, each of its first-shard tensor's shape."}
+      ],
+      "note": "The door's checks in its order (bindings/parallel_mlp_native_door.mojo:176-231; its unprefixed words are ValueError): no shard 'ordered reduction needs at least one shard', the first shard's tensors against signed 32-bit indexing 'gradient registry exceeds signed 32-bit kernel indexing', one shard returned as its copies, then 'ordered reduction needs nonempty gradient tensors', each later shard's tensor count 'ordered reduction gradient tensor count mismatch', each tensor's rank and shape against the first shard's 'parallel input has wrong rank' / 'parallel input has wrong shape'; a non-finite input or running total 'mojolearn samba ops: non-finite accumulate parts at flat index i' (core/ordered_gradient_sum_host.mojo, the GPU side's words).",
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
