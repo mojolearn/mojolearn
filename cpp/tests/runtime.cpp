@@ -355,51 +355,48 @@ void text_labels() {
     const std::vector<std::string> before = rf.call_text("predict", x);
     const double score_before = rf.call_number("score", x, three);
 
-    // SAVE / RESTORE, THE MODEL-FILE FORM (audit-a3-cpp): RandomForestClassifier has a model file
-    // (core/archive_member_entry.mojo: randomforest-1), so save() holds the file Python's save writes (its classes
-    // inside) and no blocks; restore loads it and reads its TEXT classes_ once (adopt), so the restored model predicts
-    // the same texts. Round two held blocks here: the two mechanisms overlapped for every estimator with a format.
+    // SAVE / RESTORE (ABI 14, core-state row 15): the core's ONE state blob for every class; restore reads its TEXT
+    // classes_ once (adopt), so the restored model predicts the same texts
     const mojolearn::SavedModel saved = rf.save();
-    CHECK(!saved.file.empty() && saved.blocks.empty() && saved.labels_dtype == -1);
-    CHECK(mojolearn::model_format(saved.file).rfind("mojolearn-", 0) == 0);
+    CHECK(!saved.blob.empty() && saved.estimator == "RandomForestClassifier");
     mojolearn::Estimator back("RandomForestClassifier", forest);
     back.restore(saved);
     CHECK(back.classes_text() == rf.classes_text());
     CHECK(back.call_text("predict", x) == before);
     CHECK(back.call_number("score", x, three) == score_before);
-    // a model file loaded directly reads its TEXT classes_ too (audit-a3-cpp: a loaded model had no classes_text(), so
-    // its predict_text refused)
-    mojolearn::Estimator loaded = mojolearn::load_bytes(saved.file, "RandomForestClassifier");
+    // a model file loaded directly reads its TEXT classes_ too (the model file stays the cross-language file)
+    mojolearn::Estimator loaded = mojolearn::load_bytes(rf.save_bytes(), "RandomForestClassifier");
     CHECK(loaded.classes_text() == rf.classes_text());
     CHECK(loaded.call_text("predict", x) == before);
     mojolearn::Estimator other("KMeans");
-    check::expect_error(__LINE__, [&] { other.restore(saved); },
-                        "ValueError: mojolearn: this state was saved from a RandomForestClassifier model, not a KMeans",
-                        "a restore into another estimator");
+    bool refused = false;
+    try {
+        other.restore(saved);  // the core refuses a blob of another class, in its words
+    } catch (const mojolearn::Error &) {
+        refused = true;
+    }
+    CHECK(refused);
 
-    // THE BLOCK FORM: SGDClassifier has no model file (no `save` in Python: the core answers AttributeError), so save()
-    // holds every fitted block and classes_ as TEXT bytes, and restore hands them back (mojolearn_member_labels_restore)
+    // a class with no model file (SGDClassifier) saves and restores the same way
     const Keywords sgd_params{{"random_state", 0}};
     mojolearn::Estimator sgd("SGDClassifier", sgd_params);
     sgd.fit(x, labels);
     const std::vector<std::string> sgd_before = sgd.call_text("predict", x);
     const mojolearn::SavedModel blocks = sgd.save();
-    CHECK(blocks.file.empty() && !blocks.blocks.empty());
-    CHECK(blocks.labels_dtype == MOJOLEARN_DTYPE_TEXT && blocks.labels_count == 2);
-    CHECK(blocks.labels.size() == 4 && std::memcmp(blocks.labels.data(), "a\0b\0", 4) == 0);
+    CHECK(!blocks.blob.empty());
     mojolearn::Estimator sgd_back("SGDClassifier", sgd_params);
     sgd_back.restore(blocks);
     CHECK(sgd_back.classes_text() == (std::vector<std::string>{"a", "b"}));
     CHECK(sgd_back.call_text("predict", x) == sgd_before);
 
-    // the same on numeric labels: the file holds the labels, predicted back as the labels
+    // the same on numeric labels: the blob holds the labels, predicted back as the labels
     std::vector<double> tens;
     for (std::int64_t i = 0; i < kRows; ++i) tens.push_back(i < kRows / 2 ? 10.0 : 20.0);
     mojolearn::Estimator rn("RandomForestClassifier", forest);
     rn.fit(x, tens);
     const Matrix<double> numbers_before = rn.call<double>("predict", x);
     const mojolearn::SavedModel saved_numbers = rn.save();
-    CHECK(!saved_numbers.file.empty());
+    CHECK(!saved_numbers.blob.empty());
     mojolearn::Estimator rn_back("RandomForestClassifier", forest);
     rn_back.restore(saved_numbers);
     const Matrix<double> numbers_after = rn_back.call<double>("predict", x);
