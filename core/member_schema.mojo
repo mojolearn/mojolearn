@@ -2216,7 +2216,12 @@ def _missing(e: SchemaEstimator, given: List[Int]) raises:
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
         # a param_grid is never given by name (C_LIBRARY_PASS3_SPEC.md 3.3: it is filled by mojolearn_estimator_grid
         # before the fit, which refuses a search without one): not a missing argument here (lane R1 READER-3)
-        if e.params[j].required and given[j] < 0 and e.params[j].reads != SCHEMA_PARAM_GRID:
+        # lane rt-seq: nor is a "named_arrays" param (C52 grammar, contract B5.1): its dict travels as the
+        # `delivered_by` method's named array block, the construction's SECOND call, so the construction never holds
+        # it (CausalLMState(batch_size, max_tokens, layers, owner=) made by name then load_layers: smoke cfcc7709c5
+        # p3lm3c "CausalLMState.__init__() missing 1 required positional argument: 'layers'")
+        if (e.params[j].required and given[j] < 0 and e.params[j].reads != SCHEMA_PARAM_GRID
+                and e.params[j].reads != SCHEMA_NAMED_ARRAYS):
             raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '"
                 + e.params[j].name + "'")
 
