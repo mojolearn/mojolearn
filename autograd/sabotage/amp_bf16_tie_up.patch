@@ -1,0 +1,11 @@
+diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
+--- a/autograd/amp_ops.mojo
++++ b/autograd/amp_ops.mojo
+@@ -75,6 +75,6 @@
+     (a NaN is the quiet NaN 0x7FC0 << 16; an overflow rounds into the infinity encoding). Integer statements only."""
+     if (b & UInt32(0x7F800000)) == UInt32(0x7F800000) and (b & UInt32(0x007FFFFF)) != UInt32(0):
+         return UInt32(0x7FC00000)
+-    var r = (b + UInt32(0x7FFF) + ((b >> UInt32(16)) & UInt32(1))) >> UInt32(16)
++    var r = (b + UInt32(0x8000)) >> UInt32(16)
+     return r << UInt32(16)
+ 
