@@ -64,7 +64,7 @@ from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_CLASSIFIER,
+    SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import schema_float_repr
 from core.member_host_door import MemberNamed, member_host_fit, member_host_call_result
@@ -307,18 +307,24 @@ def _default_of(kind: Int) raises -> Int:
 
 
 def _fit(handle: Int, x: MemberMatrix, y: MemberMatrix) raises:
-    """`est_call(est, "fit", (X, y))` (:122): the C fit's core steps (core/member_state_ops.mojo `member_state_fit`,
-    module note): the META fit-time admission, the member fit, what it changed kept in the record. y as given; a
-    classifier's labels with MEMBER_CLASSES_LABELS (encoded once by the fit)."""
+    """`_fit_kw` with no fit_params."""
+    _fit_kw(handle, x, y, _Kw())
+
+
+def _fit_kw(handle: Int, x: MemberMatrix, y: MemberMatrix, kw: _Kw) raises:
+    """`est_call(est, "fit", (X, y), **fit_params)` (:122): the C fit's core steps (core/member_state_ops.mojo
+    `member_state_fit`, module note): the META fit-time admission, the member fit, what it changed kept in the record.
+    y as given; a classifier's labels with MEMBER_CLASSES_LABELS (encoded once by the fit). `kw` the fit_params
+    (leftovers3: sample_weight as the fit's weights, every other entry a fit keyword: `_keywords`)."""
     var entry = member_state_find(handle)
     var classes = MEMBER_CLASSES_LABELS if entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER else 0
-    var keys = List[String]()
-    var values = List[SchemaValue]()
+    var keys = kw.keys.copy()
+    var values = kw.values.copy()
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = x
     call.y = y
     call.classes = classes
-    call.weights = MemberMatrix()
+    call.weights = kw.weights
     call.flags = 0
     call.fit_output = 0
     var renewed = meta_admit_renews(entry[].plan)
@@ -357,13 +363,19 @@ def _fit(handle: Int, x: MemberMatrix, y: MemberMatrix) raises:
 
 
 def _call(handle: Int, operation: Int, x: MemberMatrix) raises -> ResultArray:
-    """`est_call(est, "predict" | "predict_proba", (X,))` (:151, :321): the nested state's call with its outputs sized
-    and kept by the core (its casts, label decoding and own output dtype). Its first output."""
+    """`_call_kw` with no predict_params."""
+    return _call_kw(handle, operation, x, _Kw())
+
+
+def _call_kw(handle: Int, operation: Int, x: MemberMatrix, kw: _Kw) raises -> ResultArray:
+    """`est_call(est, "predict" | "predict_proba", (X,), **predict_params)` (:151, :321): the nested state's call with
+    its outputs sized and kept by the core (its casts, label decoding and own output dtype), the predict_params its
+    keywords (leftovers3). Its first output."""
     var entry = member_state_find(handle)
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = x
     var kept = List[ResultArray]()
-    member_host_call_result(entry[].plan, entry[].record, operation, call, List[String](), List[SchemaValue](), kept)
+    member_host_call_result(entry[].plan, entry[].record, operation, call, kw.keys, kw.values, kept)
     if len(kept) == 0:
         raise Error("RuntimeError: mojolearn core: the nested estimator's call answered no output")
     return kept.pop(0)  # moved out, not copied (audit-misc: was a copy of the whole output per call, per fold model)
@@ -439,18 +451,67 @@ def _flag(v: SchemaValue, who: String, name: String) raises -> Bool:
     return v.number != 0.0
 
 
-def _keywords(v: SchemaValue, who: String, name: String) raises:
-    """`keywords_of` (:104): fit_params / predict_params are None or a dict. A dict's entries are the estimator's
-    keyword ARRAYS (sample_weight ...), which a C value cannot carry: a non-empty dict is refused in words (RESULT
-    'not served')."""
+struct _Kw(Movable):
+    """fit_params / predict_params as the nested estimator's call reads them (leftovers3): `weights` the
+    sample_weight array (none: not given), `keys` / `values` every other entry (an array as an ARRAY value, a number
+    as given)."""
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var weights: MemberMatrix
+
+    def __init__(out self):
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.weights = MemberMatrix()
+
+
+def _key_at(call: _CallPtr, i: Int) -> String:
+    """The caller's name of array `i` of the block (`call.array_keys`; "" none)."""
+    if call[].array_keys == 0:
+        return String("")
+    var at = _IntP(unsafe_from_address=call[].array_keys)[i]
+    if at == 0:
+        return String("")
+    var p = _U8P(unsafe_from_address=at)
+    var bytes = List[UInt8]()
+    var n = 0
+    while p[n] != UInt8(0):  # small-loop(one array name's bytes)
+        bytes.append(p[n])
+        n += 1
+    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
+
+
+def _keywords(call: _CallPtr, v: SchemaValue, who: String, name: String) raises -> _Kw:
+    """`keywords_of` (:104): fit_params / predict_params are None or a dict whose entries the nested estimator's fit /
+    call takes as keywords. THE C FORM (leftovers3; misc-a2 left it refused): the dict is a DICT naming its entries,
+    each array entry given in the method's array block under its name (after the declared arrays; the method is
+    "named"), a number entry as the DICT's number. sample_weight becomes the nested fit's weights (the C fit's weight
+    view, borrowed), any other array an ARRAY keyword value (one float64 copy, once per call), a number a FLOAT
+    keyword. Once per call."""
+    var kw = _Kw()
     if v.kind == SCHEMA_VALUE_NONE:
-        return
+        return kw^
     if v.kind != SCHEMA_VALUE_DICT:
         raise Error("TypeError: " + who + ": " + name + " must be None or a dict")
-    if len(v.keys) > 0:
-        raise Error("NotImplementedError: " + who + ": " + name + " passes the estimator's keyword arrays, which the "
-            + "C library does not carry in a dict; fit or call the estimator yourself and use the mojolearn.conformal "
-            + "functions")
+    for j in range(len(v.keys)):  # small-loop(the dict's entries: a few)
+        ref key = v.keys[j]
+        var found = -1
+        for i in range(call[].array_count):  # small-loop(the call's arrays)
+            if _key_at(call, i) == key:
+                found = i
+        if found < 0:
+            kw.keys.append(key.copy())
+            kw.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, v.numbers[j] if j < len(v.numbers) else 0.0, String("")))
+            continue
+        var a = _array(call, found, who, key)
+        if key == "sample_weight":
+            kw.weights = a.matrix()
+            continue
+        var count = a.rows * (a.cols if a.cols > 0 else 1)
+        var words = _f64(a.data, count, a.dtype, who, key)
+        kw.keys.append(key.copy())
+        kw.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, words^, a.cols, List[String]()))
+    return kw^
 
 
 def _choice(v: SchemaValue, who: String, name: String, options: List[String]) raises -> Int:
@@ -719,7 +780,7 @@ def _fitted(s: _StatePtr, who: String) raises -> Int:
 
 def _fit_clone(s: _StatePtr, call: _CallPtr, who: String) raises:
     """`fit_clone` (:114): a copy of the estimator fitted on (X_train, y_train), kept as estimator_."""
-    _keywords(_value(call, 0), who, "fit_params")
+    var kw = _keywords(call, _value(call, 0), who, "fit_params")
     if s[].prefit:
         raise Error("ValueError: " + who + ": the estimator is prefit (prefit=True); call conformalize directly, or"
             + " construct the wrapper with prefit=False to fit here")
@@ -730,7 +791,7 @@ def _fit_clone(s: _StatePtr, call: _CallPtr, who: String) raises:
     try:
         var est = _wrapper_estimator(s, made)
         clone = _clone(est)
-        _fit(clone, x.matrix(), y.matrix())
+        _fit_kw(clone, x.matrix(), y.matrix(), kw)
     except error:
         _free_state(clone)
         for i in range(len(made)):  # small-loop(a default made for this call)
@@ -771,8 +832,8 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
-    _keywords(_value(call, 0), who, "predict_params")
-    var yhat = _out_vec(_call(est, MEMBER_OP_PREDICT, _array(call, 0, who, "X_conformalize").matrix()), who,
+    var kw = _keywords(call, _value(call, 0), who, "predict_params")
+    var yhat = _out_vec(_call_kw(est, MEMBER_OP_PREDICT, _array(call, 0, who, "X_conformalize").matrix(), kw), who,
                         "the estimator's predictions")
     _same(yhat.n, y.n, who, "the estimator's predictions", "y_conformalize")
     var m = y.n
@@ -873,9 +934,9 @@ def _scc_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
-    _keywords(_value(call, 0), who, "predict_params")
-    var proba = _out_mat(_call(est, MEMBER_OP_PREDICT_PROBA, _array(call, 0, who, "X_conformalize").matrix()), who,
-                         "the estimator's probabilities")
+    var kw = _keywords(call, _value(call, 0), who, "predict_params")
+    var proba = _out_mat(_call_kw(est, MEMBER_OP_PREDICT_PROBA, _array(call, 0, who, "X_conformalize").matrix(), kw),
+                         who, "the estimator's probabilities")
     _same(proba.n, y.n, who, "the estimator's probabilities", "y_conformalize")
     var classes = _classes(est, who)
     var codes = List[Float64](length=y.n, fill=0.0)
@@ -1022,8 +1083,9 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             + " mojolearn.conformal.cross_conformal_interval")
     _score_kind(s, who)
     var levels = _levels(s, who)
-    _keywords(_value(call, 1), who, "fit_params")
-    _keywords(_value(call, 2), who, "predict_params")
+    # (the door hands the same keywords to every fold's fit and predict, unsliced, as it does: :494-560)
+    var fit_kw = _keywords(call, _value(call, 1), who, "fit_params")
+    var predict_kw = _keywords(call, _value(call, 2), who, "predict_params")
     var xa = _array(call, 0, who, "X")
     if xa.rank != 2:
         raise Error("ValueError: " + who + ": X must be two-dimensional")
@@ -1057,11 +1119,11 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             fitted.append(clone)
             var xt = _take_rows(xa, train)
             var yt = _take_rows(ya, train)
-            _fit(clone, _rows_view(xt, xa, len(train)), _rows_view(yt, ya, len(train)))
+            _fit_kw(clone, _rows_view(xt, xa, len(train)), _rows_view(yt, ya, len(train)), fit_kw)
             _ = len(xt)
             _ = len(yt)
             var xs = _take_rows(xa, test)
-            var pred = _out_vec(_call(clone, MEMBER_OP_PREDICT, _rows_view(xs, xa, len(test))), who,
+            var pred = _out_vec(_call_kw(clone, MEMBER_OP_PREDICT, _rows_view(xs, xa, len(test)), predict_kw), who,
                                 "the estimator's predictions")
             _ = len(xs)
             _same(pred.n, len(test), who, "the estimator's predictions", "the fold's rows")
@@ -1069,7 +1131,7 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
                           _F64Words(unsafe_from_address=Int(oof.unsafe_ptr())))
             _ = len(pred.words)
         single = _clone(est)
-        _fit(single, xa.matrix(), ya.matrix())
+        _fit_kw(single, xa.matrix(), ya.matrix(), fit_kw)
     except error:
         for i in range(len(fitted)):  # small-loop(the fold models made so far)
             _free_state(fitted[i])
@@ -1221,7 +1283,7 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
         raise Error("ValueError: " + who + ": the estimators are prefit (prefit=True); call conformalize directly, or"
             + " construct the wrapper with prefit=False to fit here")
     var c = _level_one(s, who)
-    _keywords(_value(call, 0), who, "fit_params")
+    var kw = _keywords(call, _value(call, 0), who, "fit_params")
     var x = _array(call, 0, who, "X_train").matrix()
     var y = _array(call, 1, who, "y_train").matrix()
     var fitted = List[Int]()
@@ -1231,7 +1293,7 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
             for j in range(3):  # driver-loop: over the three quantile models (each fit runs across the cores inside it)
                 var clone = _clone(s[].given[j])
                 fitted.append(clone)
-                _fit(clone, x, y)
+                _fit_kw(clone, x, y, kw)
         else:
             var est = _wrapper_estimator(s, made)
             var entry = member_state_find(est)
@@ -1244,7 +1306,7 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
                 var level = levels[0] if j == 0 else (levels[1] if j == 1 else 0.5)
                 var clone = _clone_with(est, String("quantile"), SchemaValue(SCHEMA_VALUE_FLOAT, level, String("")))
                 fitted.append(clone)
-                _fit(clone, x, y)
+                _fit_kw(clone, x, y, kw)
     except error:
         for i in range(len(fitted)):  # small-loop(the models made so far)
             _free_state(fitted[i])
@@ -1274,13 +1336,13 @@ def _cqr_conformalize(s: _StatePtr, call: _CallPtr) raises:
                 + " median]")
         _replace_ests(s, s[].given.copy(), False)  # the construction's copies stay owned by `given`
     _cqr_models(s, who)
-    _keywords(_value(call, 0), who, "predict_params")
+    var kw = _keywords(call, _value(call, 0), who, "predict_params")
     var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
     var x = _array(call, 0, who, "X_conformalize").matrix()
-    var lo = _out_vec(_call(s[].ests_[0], MEMBER_OP_PREDICT, x), who, "the estimator's predictions")
-    var hi = _out_vec(_call(s[].ests_[1], MEMBER_OP_PREDICT, x), who, "the estimator's predictions")
+    var lo = _out_vec(_call_kw(s[].ests_[0], MEMBER_OP_PREDICT, x, kw), who, "the estimator's predictions")
+    var hi = _out_vec(_call_kw(s[].ests_[1], MEMBER_OP_PREDICT, x, kw), who, "the estimator's predictions")
     _same(lo.n, y.n, who, "the lower model's predictions", "y_conformalize")
     _same(hi.n, y.n, who, "the upper model's predictions", "y_conformalize")
     var m = y.n
