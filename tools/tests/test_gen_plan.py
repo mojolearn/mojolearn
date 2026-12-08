@@ -74,7 +74,8 @@ def test_estimator_construction_and_methods():
     e = plans["estimators"][0]
     assert [p["name"] for p in e["params"]] == ["params", "alpha"]
     assert e["params"][1]["has_default_number"] and e["params"][1]["default_number"] == "inf"
-    assert e["held"] == [{"param": "params", "method": "bind_params", "array": "params"}]
+    assert e["held"] == [{"param": "params", "method": "bind_params", "param_index": 0, "array": "params",
+                          "lift": None}]
     assert e["dict_delivered"] == [] and e["constructs"] is None and e["model_file"] is None
     assert e["reason"] is None and plan.estimator_left_reason(e) is None
     names = [m["name"] for m in e["methods"]]
