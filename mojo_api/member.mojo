@@ -1188,45 +1188,44 @@ struct Member(Movable):
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
         var n = len(arrays)
-        var ptrs = List[Int](capacity=n)
-        var ranks = List[Int64](capacity=n)
-        var dtypes = List[Int64](capacity=n)
-        var extents = List[Int64](length=2 * n, fill=0)
-        for k in range(n):  # driver-loop: over the method's arrays (a few)
-            ptrs.append(arrays[k].data)
-            ranks.append(Int64(1 if arrays[k].cols == 0 else 2))
-            dtypes.append(Int64(arrays[k].dtype))
-            extents[2 * k] = Int64(arrays[k].rows)
-            extents[2 * k + 1] = Int64(arrays[k].cols)
-        var shapes = List[Int](capacity=n)
-        for k in range(n):  # driver-loop: over the method's arrays (the shape words' addresses, after `extents` is full)
-            shapes.append(Int(extents.unsafe_ptr()) + 16 * k)
         var words_out = len(word_outputs)
         words = List[Int64](length=words_out, fill=0)
-        var dsts = List[Int](capacity=words_out)
-        var dranks = List[Int64](length=words_out, fill=1)
-        var ddtypes = List[Int64](length=words_out, fill=Int64(MEMBER_I64))
-        var one = List[Int64](length=1, fill=1)
-        var dshapes = List[Int](capacity=words_out)
+        # lane care-spine: the call's words in ONE buffer of 8-byte words (an admit call runs per session step / per
+        # decoded token; this built eleven lists, ten heap blocks a call): [ptrs n | ranks n | dtypes n | extents 2n |
+        # shape addresses n | dsts w | dst ranks w | dst dtypes w | dst shape addresses w | the one-element shape 1].
+        # Int and Int64 are the same 8-byte word: the core reads ptrs / shapes / dsts as Int, the rest as Int64. Sized
+        # once (no growth), so the addresses taken below stay valid
+        var at_ext = 3 * n
+        var at_shape = 5 * n
+        var at_dst = 6 * n
+        var at_one = at_dst + 4 * words_out
+        var scratch = List[Int](length=at_one + 1, fill=0)
+        var base = Int(scratch.unsafe_ptr())
+        for k in range(n):  # driver-loop: over the method's arrays (a few)
+            scratch[k] = arrays[k].data
+            scratch[n + k] = 1 if arrays[k].cols == 0 else 2
+            scratch[2 * n + k] = arrays[k].dtype
+            scratch[at_ext + 2 * k] = arrays[k].rows
+            scratch[at_ext + 2 * k + 1] = arrays[k].cols
+            scratch[at_shape + k] = base + 8 * (at_ext + 2 * k)
+        scratch[at_one] = 1
         for k in range(words_out):  # driver-loop: over the method's outputs (a few)
             if word_outputs[k]:
-                dsts.append(Int(words.unsafe_ptr()) + 8 * k)
-                dshapes.append(Int(one.unsafe_ptr()))
-            else:
-                dsts.append(0)
-                dshapes.append(0)
-                dranks[k] = 0
+                scratch[at_dst + k] = Int(words.unsafe_ptr()) + 8 * k
+                scratch[at_dst + words_out + k] = 1
+                scratch[at_dst + 3 * words_out + k] = base + 8 * at_one
+            scratch[at_dst + 2 * words_out + k] = MEMBER_I64
         # ABI 13 (wire-core A2): the appended MemberCall words, borrowed for the call
-        call.arrays = Int(ptrs.unsafe_ptr()) if n > 0 else 0
+        call.arrays = base if n > 0 else 0
         call.array_count = n
-        call.array_ranks = Int(ranks.unsafe_ptr()) if n > 0 else 0
-        call.array_shapes = Int(shapes.unsafe_ptr()) if n > 0 else 0
-        call.array_dtypes = Int(dtypes.unsafe_ptr()) if n > 0 else 0
-        call.dsts = Int(dsts.unsafe_ptr()) if words_out > 0 else 0
+        call.array_ranks = base + 8 * n if n > 0 else 0
+        call.array_shapes = base + 8 * at_shape if n > 0 else 0
+        call.array_dtypes = base + 8 * (2 * n) if n > 0 else 0
+        call.dsts = base + 8 * at_dst if words_out > 0 else 0
         call.dst_count = words_out
-        call.dst_ranks = Int(dranks.unsafe_ptr()) if words_out > 0 else 0
-        call.dst_shapes = Int(dshapes.unsafe_ptr()) if words_out > 0 else 0
-        call.dst_dtypes = Int(ddtypes.unsafe_ptr()) if words_out > 0 else 0
+        call.dst_ranks = base + 8 * (at_dst + words_out) if words_out > 0 else 0
+        call.dst_shapes = base + 8 * (at_dst + 3 * words_out) if words_out > 0 else 0
+        call.dst_dtypes = base + 8 * (at_dst + 2 * words_out) if words_out > 0 else 0
         # lane wire-gen2 (C54 "named": true): the caller's names, NUL-ended in one byte buffer, their addresses in
         # `key_ptrs` (call.array_keys, `const char *const *`); built once per call, over the names (a few)
         var key_bytes = List[UInt8]()
@@ -1245,8 +1244,7 @@ struct Member(Movable):
         var kept = List[ResultArray]()
         member_host_call(self.plan, self.record, operation, call, keys, values, MemberMatrix(), kept)
         # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
-        _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(shapes) + len(dsts) + len(dranks)
-        _ = len(ddtypes) + len(one) + len(dshapes) + len(words)
+        _ = len(scratch) + len(words)
         _ = len(key_bytes) + len(key_offsets) + len(key_ptrs)
         # lane wire-gen2 (C55 "state"): the member's new state and its kind (call.out_state / out_state_kind); lane
         # adapt2 (nn1b W1, several states of one call): then each later state's [member handle, kind], from the
