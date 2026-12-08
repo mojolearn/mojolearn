@@ -420,16 +420,20 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # given, or the codes-only refusal), decided here once per fit, before the META admission reads `call.classes`.
     # One AND and one compare for every fit that uses neither
     var y_matrix = member_present_take_y_matrix(call.y)
-    var y_word = call.y.dtype & 255 if call.y.given() else -1
+    var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
     if call.classes == MEMBER_CLASSES_GIVEN:
+        # a y passed at all (decision (o): an empty y is Python's y=[], given) is routed; the role words are mutated in
+        # place (`classes`), so the copy below is written back once
+        var classes = call.classes
         var index = entry[].record.index
         if index >= 0:
             member_present_y_role(schema_estimator_ref(index)[], True, operation, call.fit_output,
-                                  entry[].record.y_raw, call.y.given(), call.classes)
+                                  entry[].record.y_raw, call.y.supplied(), classes)
         else:
             var blank = SchemaEstimator(String(""), plan.family, 0, 0)
-            member_present_y_role(blank, False, operation, call.fit_output, entry[].record.y_raw, call.y.given(),
-                                  call.classes)
+            member_present_y_role(blank, False, operation, call.fit_output, entry[].record.y_raw, call.y.supplied(),
+                                  classes)
+        call.classes = classes
     # THE FIT-TIME ADMISSION (core/meta_admit_named.mojo `meta_admit_renew`, lane p3-e0b; audit-p3-e0b SHARED NEED
     # A, replacing audit-p3-e1c W-3): a search is admitted whole again (the entry's plan and state swapped: `plan`
     # reads the entry's field), a Stacking / Calibrated reads its folds / SPLIT cv / LP marker, a
