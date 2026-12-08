@@ -1,0 +1,644 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A NESTED VALUE OF THE CALLER'S LANGUAGE, READ BY THE CORE (lane core-params, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md
+rows 11, 12, 18). The adapters wrote three formats of their own for values the C wire had no kind for: the Python
+adapter JSON-encoded a Worker's (host, port) pair, expected_commits, a checkpoint dict, a check's data / fit_params /
+parameters and the non-array part of a state dict (`_json.dumps`, _runtime.py:1847, 2645, 2917, 4660, 5042); it checked
+a param_grid's shape in its own words and sent it entry by entry (`_grids`, _runtime.py:2688); it lifted torch's param
+groups ({'params': [arrays], **options}) into ParamGroup objects with their array counts (`_held_groups`, `_lift_dicts`,
+_runtime.py:1656-1679). Now the adapter LAYS ITS VALUE OUT as one TREE value (the walk of its own value, as the digest
+walk) and the core decides everything else here:
+
+  SCHEMA_VALUE_TREE 16 (C MOJOLEARN_VALUE_TREE 16, ABI 14; WIRING of core-params-RESULT.md): n NODES pre-order. `exact`
+  2n int64 words (node j: exact[2j] = its kind | (its child count << 8); exact[2j+1] an INT's exact value, an
+  ESTIMATOR's handle, an ARRAY's position in the call's array block, else 0), `numbers` n doubles (a FLOAT's or BOOL's
+  value), `texts` n texts (a TEXT node's text; "" for any other), `integer` n. Node kinds: SCHEMA_VALUE_INT 0, _FLOAT 1,
+  _BOOL 2, _TEXT 3, _NONE 4, _ESTIMATOR 8, TREE_LIST 20, TREE_TUPLE 21, TREE_DICT 22 (its child count ENTRIES follow,
+  each a key node then its value node), TREE_ARRAY 23 (an array of the call's block, by position).
+
+  tree_check(value)                      the layout is whole (lengths, every subtree inside the n nodes), once per value
+  tree_json_text(value)                  THE JSON TEXT of a TREE, TEXTS, DICT, NUMBERS, INTEGERS or scalar value (row 11:
+                                         the JSON writer is the core's, core/native_json_value.mojo's JsonDoc and
+                                         `json_write`: one writer)
+  member_param_json_texts(e, keys, values)
+                                         every value given to a param the schema marks "json_text" made its JSON text,
+                                         before the construct stage (row 11; a TEXT value is the JSON text or a path, as
+                                         given)
+  tree_grid_entries(value, param, ...)   a whole param_grid / param_distributions (a dict of candidate lists or a list of
+                                         them): its shape checked in the old package's words, each candidate a named value
+                                         (row 18)
+  tree_param_groups(value, ...)          torch's param groups: each dict's options, its 'params' array count (row 12)
+
+Cost: once per construction, set_params, grid or call that GIVES such a value, over its nodes; a construction with no
+such value pays one compare per given value (`member_param_json_texts`: one flag read per param of a json_text value
+only). Nothing per row or per step. Serial by nature: one small value, its nodes in order.
+"""
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_ESTIMATOR,
+)
+from core.native_json_value import (
+    JsonDoc, json_add_null, json_add_bool, json_add_int, json_add_float, json_add_string, json_add_array,
+    json_add_object, json_push, json_put, json_write,
+)
+from core.member_schema_text import schema_float_repr
+from std.math import nan
+from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
+from core.member_host_door import member_host_nested
+
+#: the wire and core kind of a nested value (C MOJOLEARN_VALUE_TREE; WIRING: decoded by capi `_c_named`)
+comptime SCHEMA_VALUE_TREE = 16
+#: the container node kinds of a TREE (its scalar nodes are SCHEMA_VALUE_INT .. _NONE and _ESTIMATOR)
+comptime TREE_LIST = 20
+comptime TREE_TUPLE = 21
+comptime TREE_DICT = 22
+comptime TREE_ARRAY = 23
+#: the deepest nesting a TREE may have (the JSON writer's own bound, core/native_json_value.mojo _JSON_DEPTH)
+comptime _TREE_DEPTH = 128
+
+
+def tree_kind(value: SchemaValue, j: Int) -> Int:
+    """Node j's kind (its word's low byte)."""
+    return Int(value.exact[2 * j]) & 255
+
+
+def tree_count(value: SchemaValue, j: Int) -> Int:
+    """Node j's child count (a DICT's: its entries)."""
+    return Int(value.exact[2 * j]) >> 8
+
+
+def tree_word(value: SchemaValue, j: Int) -> Int64:
+    """Node j's second word (an INT's exact value, an ESTIMATOR's handle, an ARRAY's block position)."""
+    return value.exact[2 * j + 1]
+
+
+def _container(kind: Int) -> Bool:
+    return kind == TREE_LIST or kind == TREE_TUPLE or kind == TREE_DICT
+
+
+def tree_end(value: SchemaValue, j: Int) raises -> Int:
+    """The node after node j's whole subtree (a count of the children still owed, no recursion). Refused when the
+    subtree runs past the n nodes."""
+    var n = len(value.numbers)
+    var owed = 1
+    var at = j
+    while owed > 0:  # small-loop(the nodes of one subtree of a caller's value)
+        if at >= n:
+            raise Error("ValueError: mojolearn core C API: a TREE value's node " + String(j) + " has more children "
+                + "than its " + String(n) + " nodes hold")
+        owed -= 1
+        var kind = tree_kind(value, at)
+        var count = tree_count(value, at)
+        if count < 0:
+            raise Error("ValueError: mojolearn core C API: a TREE value's node " + String(at) + " has a negative count")
+        if kind == TREE_DICT:
+            owed += 2 * count
+        elif kind == TREE_LIST or kind == TREE_TUPLE:
+            owed += count
+        at += 1
+    return at
+
+
+def tree_check(value: SchemaValue) raises:
+    """A TREE's layout is whole: 2n words, n numbers, n texts, and the root's subtree is exactly the n nodes. Once per
+    value."""
+    var n = len(value.numbers)
+    if n == 0 or len(value.exact) != 2 * n or len(value.texts) != n:
+        raise Error("ValueError: mojolearn core C API: a TREE value holds " + String(n) + " nodes, "
+            + String(len(value.exact)) + " node words and " + String(len(value.texts)) + " texts (2n words, n texts)")
+    if tree_end(value, 0) != n:
+        raise Error("ValueError: mojolearn core C API: a TREE value's root holds fewer nodes than the value gives")
+
+
+def _number_text(x: Float64) -> String:
+    """A number as JSON writes a Python key: an integral float as Python's int would be if it was one (DICT keys travel as
+    float64), else Python's float repr."""
+    if x == x and x - x == 0.0 and x > -9.0e15 and x < 9.0e15 and Float64(Int(x)) == x:
+        return String(Int(x))
+    return schema_float_repr(x)
+
+
+def _key_text(value: SchemaValue, j: Int) raises -> String:
+    """A dict key as json.dumps writes it: a text as it is; an int, a float, a bool or None as Python's json turns them
+    into texts; anything else refused in Python's json words."""
+    var kind = tree_kind(value, j)
+    if kind == SCHEMA_VALUE_TEXT:
+        return value.texts[j].copy()
+    if kind == SCHEMA_VALUE_INT:
+        return String(Int(tree_word(value, j)))
+    if kind == SCHEMA_VALUE_FLOAT:
+        return schema_float_repr(value.numbers[j])
+    if kind == SCHEMA_VALUE_BOOL:
+        return String("true") if value.numbers[j] != 0.0 else String("false")
+    if kind == SCHEMA_VALUE_NONE:
+        return String("null")
+    raise Error("TypeError: keys must be str, int, float, bool or None, not " + _kind_name(kind))
+
+
+def _kind_name(kind: Int) -> String:
+    """The Python type name of a node kind, for Python's json refusal words."""
+    if kind == TREE_LIST:
+        return String("list")
+    if kind == TREE_TUPLE:
+        return String("tuple")
+    if kind == TREE_DICT:
+        return String("dict")
+    if kind == TREE_ARRAY:
+        return String("ndarray")
+    if kind == SCHEMA_VALUE_ESTIMATOR:
+        return String("estimator")
+    return String("object")
+
+
+def _tree_doc(value: SchemaValue, mut doc: JsonDoc) raises -> Int:
+    """The TREE as a JsonDoc (its root node). One pass over the nodes with a stack of open containers: no
+    recursion."""
+    var n = len(value.numbers)
+    var open_node = List[Int]()
+    var open_left = List[Int]()      # children still owed (a DICT: 2 per entry, its key first)
+    var open_dict = List[Bool]()
+    var open_key = List[String]()    # a DICT's key waiting for its value
+    var root = -1
+    for j in range(n):  # small-loop(the nodes of one caller's value, once per construction or call)
+        var kind = tree_kind(value, j)
+        var top = len(open_node) - 1
+        if top >= 0 and open_dict[top] and open_left[top] % 2 == 0:
+            # a DICT entry's key (json.dumps' key rule)
+            open_key[top] = _key_text(value, j)
+            open_left[top] -= 1
+            continue
+        var node: Int
+        if kind == SCHEMA_VALUE_INT:
+            node = json_add_int(doc, Int(tree_word(value, j)))
+        elif kind == SCHEMA_VALUE_FLOAT:
+            node = json_add_float(doc, value.numbers[j])
+        elif kind == SCHEMA_VALUE_BOOL:
+            node = json_add_bool(doc, value.numbers[j] != 0.0)
+        elif kind == SCHEMA_VALUE_TEXT:
+            node = json_add_string(doc, value.texts[j])
+        elif kind == SCHEMA_VALUE_NONE:
+            node = json_add_null(doc)
+        elif kind == TREE_LIST or kind == TREE_TUPLE:
+            node = json_add_array(doc)
+        elif kind == TREE_DICT:
+            node = json_add_object(doc)
+        else:
+            # Python's json.dumps of an array or an estimator object
+            raise Error("TypeError: Object of type " + _kind_name(kind) + " is not JSON serializable")
+        if top < 0:
+            root = node
+        elif open_dict[top]:
+            json_put(doc, open_node[top], open_key[top], node)
+            open_left[top] -= 1
+        else:
+            json_push(doc, open_node[top], node)
+            open_left[top] -= 1
+        if _container(kind):
+            if len(open_node) >= _TREE_DEPTH:
+                raise Error("ValueError: mojolearn core C API: a TREE value nests deeper than " + String(_TREE_DEPTH))
+            open_node.append(node)
+            open_left.append(2 * tree_count(value, j) if kind == TREE_DICT else tree_count(value, j))
+            open_dict.append(kind == TREE_DICT)
+            open_key.append(String(""))
+        while len(open_node) > 0 and open_left[len(open_node) - 1] == 0:  # small-loop(the containers closed here)
+            _ = open_node.pop()
+            _ = open_left.pop()
+            _ = open_dict.pop()
+            _ = open_key.pop()
+    return root
+
+
+def _flat_doc(value: SchemaValue, mut doc: JsonDoc) raises -> Int:
+    """The JsonDoc of a flat value the C wire already carries: TEXTS (a list of texts), INTEGERS (a list of ints),
+    NUMBERS / ARRAY (a list of floats; a matrix as a list of rows), DICT (text or numeric keys; numbers or, ABI 13,
+    texts as values), INT / FLOAT / BOOL / NONE."""
+    var kind = value.kind
+    if kind == SCHEMA_VALUE_TEXT and len(value.texts) > 0:
+        var root = json_add_array(doc)
+        for k in range(len(value.texts)):  # small-loop(the items of one value)
+            json_push(doc, root, json_add_string(doc, value.texts[k]))
+        return root
+    if len(value.exact) > 0 and (kind == SCHEMA_VALUE_NUMBERS or kind == SCHEMA_VALUE_ARRAY):
+        return _rows_doc(value, doc, True)
+    if kind == SCHEMA_VALUE_NUMBERS or kind == SCHEMA_VALUE_ARRAY:
+        return _rows_doc(value, doc, False)
+    if kind == SCHEMA_VALUE_DICT:
+        var root = json_add_object(doc)
+        var text_keys = len(value.keys) > 0
+        var count = len(value.keys) if text_keys else len(value.numbers) // 2
+        for k in range(count):  # small-loop(the entries of one dict value)
+            var key = value.keys[k].copy() if text_keys else _number_text(value.numbers[k])
+            var at = k if text_keys else count + k
+            var node: Int
+            if len(value.texts) == count and value.texts[k].byte_length() > 0:
+                node = json_add_string(doc, value.texts[k])  # ABI 13: a text value
+            else:
+                node = json_add_float(doc, value.numbers[at])
+            json_put(doc, root, key, node)
+        return root
+    if kind == SCHEMA_VALUE_INT:
+        return json_add_int(doc, Int(value.integer))
+    if kind == SCHEMA_VALUE_FLOAT:
+        return json_add_float(doc, value.number)
+    if kind == SCHEMA_VALUE_BOOL:
+        return json_add_bool(doc, value.number != 0.0)
+    if kind == SCHEMA_VALUE_NONE:
+        return json_add_null(doc)
+    raise Error("TypeError: Object of type " + _kind_name(kind) + " is not JSON serializable")
+
+
+def _rows_doc(value: SchemaValue, mut doc: JsonDoc, exact: Bool) raises -> Int:
+    """A NUMBERS / ARRAY / INTEGERS value as a JSON list (a matrix: a list of rows), its elements as given."""
+    var count = len(value.exact) if exact else len(value.numbers)
+    var root = json_add_array(doc)
+    var cols = value.cols
+    var row = root
+    for k in range(count):  # small-loop(the elements of one setting-sized value)
+        if cols > 0 and k % cols == 0:
+            row = json_add_array(doc)
+            json_push(doc, root, row)
+        var node = json_add_int(doc, Int(value.exact[k])) if exact else json_add_float(doc, value.numbers[k])
+        json_push(doc, row, node)
+    return root
+
+
+def tree_json_text(value: SchemaValue) raises -> String:
+    """THE JSON TEXT of a value given where the core reads JSON text (row 11; the adapters' `json.dumps` moved here): a
+    TREE through its nodes, a flat value as above. Written by core/native_json_value.mojo `json_write` (the one JSON
+    writer). Once per such value."""
+    var doc = JsonDoc()
+    var root: Int
+    if value.kind == SCHEMA_VALUE_TREE:
+        tree_check(value)
+        root = _tree_doc(value, doc)
+    else:
+        root = _flat_doc(value, doc)
+    var bytes = List[UInt8]()
+    json_write(doc, root, bytes)
+    return String(from_utf8=bytes)
+
+
+def _param_json_text(e: SchemaEstimator, key: String) -> Bool:
+    """Whether `key` is a param the schema marks "json_text" (WIRING: SchemaParam.json_text). One pass over the params,
+    only for a key whose value is not already a text."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+        if e.params[j].name == key:
+            return e.params[j].json_text
+    return False
+
+
+def member_param_json_texts(e: SchemaEstimator, keys: List[String], mut values: List[SchemaValue]) raises:
+    """Every value given to a param the schema marks "json_text" made the JSON text the core reads (row 11: a TREE, a
+    TEXTS list, a DICT, a NUMBERS / INTEGERS list, an INT / FLOAT / BOOL, as Python's json.dumps writes them). A TEXT
+    value (the JSON text itself, a 'host:port' text or a file's path) and None stay as given. In place; the construction
+    by name and set_params call it before the construct stage (core/member_host_params.mojo), a function call before its
+    reader (WIRING). Once per construction; a value of another kind pays one compare."""
+    for k in range(len(values)):  # small-loop(the given values, once per construction)
+        var kind = values[k].kind
+        if kind == SCHEMA_VALUE_NONE or (kind == SCHEMA_VALUE_TEXT and len(values[k].texts) == 0):
+            continue
+        if (kind != SCHEMA_VALUE_TREE and kind != SCHEMA_VALUE_DICT and kind != SCHEMA_VALUE_NUMBERS
+                and kind != SCHEMA_VALUE_TEXT and kind != SCHEMA_VALUE_INT and kind != SCHEMA_VALUE_FLOAT
+                and kind != SCHEMA_VALUE_BOOL and not (kind == SCHEMA_VALUE_ARRAY and len(values[k].exact) > 0)):
+            continue
+        if not _param_json_text(e, keys[k]):
+            continue
+        var text = tree_json_text(values[k])
+        values[k] = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
+
+
+def tree_nested_of(handle: Int64) -> SchemaNested:
+    """What an ESTIMATOR node's handle is (the C library's resolver's rule, core/member_state_ops.mojo
+    `member_state_nested_of`, which this module cannot import: it imports core/member_host_params.mojo, which imports
+    this one): a live state of THIS library, else `SchemaNested()` (refused by the reader in its words). Once per
+    ESTIMATOR node."""
+    if handle <= 0:
+        return SchemaNested()
+    try:
+        var entry = member_state_find(Int(handle))
+        if entry[].library != MEMBER_STATE_LIBRARY:
+            return SchemaNested()
+        return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
+    except:
+        return SchemaNested()
+
+
+def tree_node_value(value: SchemaValue, j: Int, what: String) raises -> SchemaValue:
+    """Node j as a named value (a grid candidate, a group's option): a scalar as itself, an ESTIMATOR with its nested
+    description resolved, a list / tuple of numbers as NUMBERS (INTEGERS when every item is an int: Python's tuple of
+    ints), of texts as TEXTS, a dict of numbers or texts as a DICT (text keys) or of numbers by numbers (numeric keys).
+    Anything deeper is refused in words naming `what`."""
+    var kind = tree_kind(value, j)
+    if kind == SCHEMA_VALUE_INT:
+        return SchemaValue(SCHEMA_VALUE_INT, 0.0, tree_word(value, j), String(""))
+    if kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
+        return SchemaValue(kind, value.numbers[j], String(""))
+    if kind == SCHEMA_VALUE_TEXT:
+        return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value.texts[j].copy())
+    if kind == SCHEMA_VALUE_NONE:
+        return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    if kind == SCHEMA_VALUE_ESTIMATOR:
+        var handles: List[Int64] = [tree_word(value, j)]
+        var est = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+        est.nested.append(tree_nested_of(tree_word(value, j)))
+        return est^
+    var count = tree_count(value, j)
+    if kind == TREE_LIST or kind == TREE_TUPLE:
+        var numbers = List[Float64](capacity=count)
+        var ints = List[Int64](capacity=count)
+        var texts = List[String]()
+        var all_int = True
+        var all_text = count > 0
+        var all_number = True
+        for c in range(count):  # small-loop(the items of one candidate)
+            var at = j + 1 + c
+            var ck = tree_kind(value, at)
+            if ck == SCHEMA_VALUE_TEXT:
+                texts.append(value.texts[at].copy())
+                all_number = False
+                all_int = False
+                continue
+            all_text = False
+            if ck == SCHEMA_VALUE_INT:
+                numbers.append(Float64(Int(tree_word(value, at))))
+                ints.append(tree_word(value, at))
+            elif ck == SCHEMA_VALUE_FLOAT:
+                numbers.append(value.numbers[at])
+                all_int = False
+            else:
+                all_number = False
+                all_int = False
+        if all_text:
+            var joined = String("")
+            for t in range(len(texts)):  # small-loop(the texts of one candidate)
+                if t > 0:
+                    joined += chr(31)
+                joined += texts[t]
+            var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+            listed.texts = texts^
+            return listed^
+        if not all_number:
+            raise Error("TypeError: mojolearn core C API: " + what + " holds a list that is neither numbers nor texts")
+        var tuple_value = SchemaValue(numbers^)
+        if all_int and count > 0:
+            tuple_value.exact = ints^  # Python's tuple of ints, exact (the INTEGERS form)
+        return tuple_value^
+    if kind == TREE_DICT:
+        var keys = List[String]()
+        var nums = List[Float64]()
+        var key_nums = List[Float64]()
+        var vals = List[Float64]()
+        var texts = List[String]()
+        var any_text = False
+        var text_keys = True
+        var at = j + 1
+        for c in range(count):  # small-loop(the entries of one candidate dict)
+            var kk = tree_kind(value, at)
+            var vk = tree_kind(value, at + 1)
+            if kk == SCHEMA_VALUE_TEXT:
+                keys.append(value.texts[at].copy())
+            elif kk == SCHEMA_VALUE_INT or kk == SCHEMA_VALUE_FLOAT:
+                text_keys = False
+                key_nums.append(Float64(Int(tree_word(value, at))) if kk == SCHEMA_VALUE_INT else value.numbers[at])
+            else:
+                raise Error("TypeError: mojolearn core C API: " + what + " holds a dict whose keys are neither texts "
+                    + "nor numbers")
+            if vk == SCHEMA_VALUE_TEXT:
+                any_text = True
+                texts.append(value.texts[at + 1].copy())
+                vals.append(nan[DType.float64]())  # NaN for a text value (ABI 13's DICT form)
+            elif vk == SCHEMA_VALUE_INT:
+                texts.append(String(""))
+                vals.append(Float64(Int(tree_word(value, at + 1))))
+            elif vk == SCHEMA_VALUE_FLOAT or vk == SCHEMA_VALUE_BOOL:
+                texts.append(String(""))
+                vals.append(value.numbers[at + 1])
+            else:
+                raise Error("TypeError: mojolearn core C API: " + what + " holds a dict whose values are neither "
+                    + "numbers nor texts")
+            at = tree_end(value, at + 1)
+        if text_keys and len(key_nums) == 0:
+            var d = SchemaValue(SCHEMA_VALUE_DICT, vals^, 0, keys^)
+            if any_text:
+                d.texts = texts^
+            return d^
+        if len(keys) > 0 or any_text:
+            raise Error("TypeError: mojolearn core C API: " + what + " holds a dict mixing text and number keys, "
+                + "or numeric keys with text values")
+        for v in range(len(vals)):  # small-loop(numeric keys: n keys then n values)
+            key_nums.append(vals[v])
+        return SchemaValue(SCHEMA_VALUE_DICT, key_nums^, 0, List[String]())
+    raise Error("TypeError: mojolearn core C API: " + what + " is a " + _kind_name(kind) + ", which is no setting value")
+
+
+struct TreeGridEntry(Copyable, Movable):
+    """One (dict, key) entry of a whole grid: its dict's index, the key and its candidate values."""
+    var grid: Int
+    var key: String
+    var candidates: List[SchemaValue]
+
+    def __init__(out self, grid: Int, var key: String, var candidates: List[SchemaValue]):
+        self.grid = grid
+        self.key = key^
+        self.candidates = candidates^
+
+
+def tree_grid_entries(value: SchemaValue, param: String) raises -> List[TreeGridEntry]:
+    """A WHOLE param_grid / param_distributions (row 18; was the Python adapter's `_grids` and the Julia / R / MATLAB
+    copies): one dict of candidate lists, or a list (or tuple) of them; each entry's candidates a list or a tuple (a dict
+    gives its keys, as Python iterates it). Refused in the old package's words: "<param>: a grid is a dict of candidate
+    lists, or a list of them" and "<param>: the candidates of <key> are a list or a tuple" (TypeError). The candidates
+    are named values (`tree_node_value`); the nested estimator's schema checks them (core/member_host_door.mojo
+    `member_host_grid`). Once per grid."""
+    tree_check(value)
+    var out = List[TreeGridEntry]()
+    var dicts = List[Int]()  # the DICT nodes, in order
+    var root = tree_kind(value, 0)
+    if root == TREE_DICT:
+        dicts.append(0)
+    elif root == TREE_LIST or root == TREE_TUPLE:
+        var at = 1
+        for _ in range(tree_count(value, 0)):  # small-loop(the dicts of one grid)
+            if tree_kind(value, at) != TREE_DICT:
+                raise Error("TypeError: " + param + ": a grid is a dict of candidate lists, or a list of them")
+            dicts.append(at)
+            at = tree_end(value, at)
+    else:
+        raise Error("TypeError: " + param + ": a grid is a dict of candidate lists, or a list of them")
+    for d in range(len(dicts)):  # small-loop(the dicts of one grid)
+        var at = dicts[d] + 1
+        for _ in range(tree_count(value, dicts[d])):  # small-loop(the keys of one dict)
+            if tree_kind(value, at) != SCHEMA_VALUE_TEXT:
+                raise Error("TypeError: " + param + ": a grid is a dict of candidate lists, or a list of them")
+            var key = value.texts[at].copy()
+            var cands = at + 1
+            var ck = tree_kind(value, cands)
+            var candidates = List[SchemaValue]()
+            if ck == TREE_LIST or ck == TREE_TUPLE:
+                var c = cands + 1
+                for _ in range(tree_count(value, cands)):  # small-loop(the candidates of one key)
+                    candidates.append(tree_node_value(value, c, param + "'s candidate of " + key))
+                    c = tree_end(value, c)
+            elif ck == TREE_DICT:
+                var c = cands + 1
+                for _ in range(tree_count(value, cands)):  # small-loop(a dict's keys, as Python iterates it)
+                    candidates.append(tree_node_value(value, c, param + "'s candidate of " + key))
+                    c = tree_end(value, tree_end(value, c))
+            else:
+                raise Error("TypeError: " + param + ": the candidates of " + key + " are a list or a tuple")
+            out.append(TreeGridEntry(d, key^, candidates^))
+            at = tree_end(value, cands)
+    return out^
+
+
+def tree_grid_value(dicts: List[Int], keys: List[String], counts: List[Int], values: List[SchemaValue]) raises -> SchemaValue:
+    """The grid a record keeps (core/member_schema_state.mojo grid_dicts / _keys / _counts / _values) as the TREE the
+    caller gave: one dict when it kept one dict, else a list of dicts (get_params()[param_grid], row 17). Candidates of
+    the scalar kinds, ESTIMATOR, NUMBERS / INTEGERS (a tuple) and TEXTS; a DICT candidate is answered as its entries.
+    Once per read."""
+    var exact = List[Int64]()
+    var numbers = List[Float64]()
+    var texts = List[String]()
+    var n_dicts = 0
+    for i in range(len(dicts)):  # small-loop(the kept entries)
+        if dicts[i] + 1 > n_dicts:
+            n_dicts = dicts[i] + 1
+    var listed = n_dicts != 1
+    if listed:
+        _node(exact, numbers, texts, TREE_LIST, n_dicts, 0, 0.0, String(""))
+    var at_value = 0
+    for d in range(n_dicts):  # small-loop(the dicts)
+        var in_dict = 0
+        for i in range(len(dicts)):  # small-loop(the kept entries)
+            if dicts[i] == d:
+                in_dict += 1
+        _node(exact, numbers, texts, TREE_DICT, in_dict, 0, 0.0, String(""))
+        at_value = 0
+        for i in range(len(dicts)):  # small-loop(the kept entries, in the order given)
+            var first = at_value
+            at_value += counts[i]
+            if dicts[i] != d:
+                continue
+            _node(exact, numbers, texts, SCHEMA_VALUE_TEXT, 0, 0, 0.0, keys[i].copy())
+            _node(exact, numbers, texts, TREE_LIST, counts[i], 0, 0.0, String(""))
+            for c in range(first, first + counts[i]):  # small-loop(the candidates of one key)
+                _value_nodes(exact, numbers, texts, values[c])
+    var tree = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    tree.kind = SCHEMA_VALUE_TREE
+    tree.integer = Int64(len(numbers))
+    tree.exact = exact^
+    tree.numbers = numbers^
+    tree.texts = texts^
+    return tree^
+
+
+def _node(mut exact: List[Int64], mut numbers: List[Float64], mut texts: List[String], kind: Int, count: Int,
+          word: Int64, number: Float64, var text: String):
+    exact.append(Int64(kind | (count << 8)))
+    exact.append(word)
+    numbers.append(number)
+    texts.append(text^)
+
+
+def _value_nodes(mut exact: List[Int64], mut numbers: List[Float64], mut texts: List[String], v: SchemaValue) raises:
+    """One named value as TREE nodes (the inverse of `tree_node_value`)."""
+    if v.kind == SCHEMA_VALUE_INT:
+        _node(exact, numbers, texts, SCHEMA_VALUE_INT, 0, v.integer, v.number, String(""))
+    elif v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
+        _node(exact, numbers, texts, v.kind, 0, 0, v.number, String(""))
+    elif v.kind == SCHEMA_VALUE_TEXT and len(v.texts) > 0:
+        _node(exact, numbers, texts, TREE_LIST, len(v.texts), 0, 0.0, String(""))
+        for t in range(len(v.texts)):  # small-loop(the texts of one candidate)
+            _node(exact, numbers, texts, SCHEMA_VALUE_TEXT, 0, 0, 0.0, v.texts[t].copy())
+    elif v.kind == SCHEMA_VALUE_TEXT:
+        _node(exact, numbers, texts, SCHEMA_VALUE_TEXT, 0, 0, 0.0, v.text.copy())
+    elif v.kind == SCHEMA_VALUE_NONE:
+        _node(exact, numbers, texts, SCHEMA_VALUE_NONE, 0, 0, 0.0, String(""))
+    elif v.kind == SCHEMA_VALUE_ESTIMATOR:
+        _node(exact, numbers, texts, SCHEMA_VALUE_ESTIMATOR, 0, v.integer, 0.0, String(""))
+    elif v.kind == SCHEMA_VALUE_NUMBERS:
+        _node(exact, numbers, texts, TREE_TUPLE, len(v.numbers), 0, 0.0, String(""))
+        for k in range(len(v.numbers)):  # small-loop(the items of one tuple candidate)
+            if len(v.exact) == len(v.numbers):
+                _node(exact, numbers, texts, SCHEMA_VALUE_INT, 0, v.exact[k], v.numbers[k], String(""))
+            else:
+                _node(exact, numbers, texts, SCHEMA_VALUE_FLOAT, 0, 0, v.numbers[k], String(""))
+    elif v.kind == SCHEMA_VALUE_DICT:
+        var text_keys = len(v.keys) > 0
+        var count = len(v.keys) if text_keys else len(v.numbers) // 2
+        _node(exact, numbers, texts, TREE_DICT, count, 0, 0.0, String(""))
+        for k in range(count):  # small-loop(the entries of one dict candidate)
+            if text_keys:
+                _node(exact, numbers, texts, SCHEMA_VALUE_TEXT, 0, 0, 0.0, v.keys[k].copy())
+            else:
+                _node(exact, numbers, texts, SCHEMA_VALUE_FLOAT, 0, 0, v.numbers[k], String(""))
+            var at = k if text_keys else count + k
+            if len(v.texts) == count and v.texts[k].byte_length() > 0:
+                _node(exact, numbers, texts, SCHEMA_VALUE_TEXT, 0, 0, 0.0, v.texts[k].copy())
+            else:
+                _node(exact, numbers, texts, SCHEMA_VALUE_FLOAT, 0, 0, v.numbers[at], String(""))
+    else:
+        raise Error("TypeError: mojolearn core C API: a kept grid candidate of kind " + String(v.kind)
+            + " has no TREE form")
+
+
+struct TreeGroup(Copyable, Movable):
+    """One of torch's param groups: its options (every key but 'params') and how many arrays its 'params' names."""
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var arrays: Int
+
+    def __init__(out self):
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.arrays = 0
+
+
+def tree_param_groups(value: SchemaValue, what: String, mut groups: List[TreeGroup]) raises -> Bool:
+    """torch's param groups (row 12; was the Python adapter's `_held_groups` / `_lift_dicts`): a TREE that is a list (or
+    tuple) of dicts is one group per dict, its 'params' (a list of arrays, or one array: TREE_ARRAY nodes, which must
+    name the call's array block in order 0, 1, ...; or an int / a list of tensor ids, kept as given) counted, every other
+    key an option (`tree_node_value`). Answers False (nothing read) for any other value (the param reads it as given).
+    Once per such value."""
+    if value.kind != SCHEMA_VALUE_TREE:
+        return False
+    tree_check(value)
+    var root = tree_kind(value, 0)
+    if root != TREE_LIST and root != TREE_TUPLE:
+        return False
+    var at = 1
+    var next_array = 0
+    for _ in range(tree_count(value, 0)):  # small-loop(the groups of one optimizer)
+        if tree_kind(value, at) != TREE_DICT:
+            if len(groups) == 0:
+                return False  # a plain list (of arrays or tensor ids): read as given
+            raise Error("TypeError: mojolearn core C API: " + what + ": a list of param groups holds dicts only")
+        var group = TreeGroup()
+        var e_at = at + 1
+        for _ in range(tree_count(value, at)):  # small-loop(the keys of one group)
+            if tree_kind(value, e_at) != SCHEMA_VALUE_TEXT:
+                raise Error("TypeError: mojolearn core C API: " + what + ": a param group's keys are texts")
+            var key = value.texts[e_at].copy()
+            var v_at = e_at + 1
+            var vk = tree_kind(value, v_at)
+            if key == "params" and (vk == TREE_ARRAY or ((vk == TREE_LIST or vk == TREE_TUPLE)
+                                                         and tree_count(value, v_at) > 0
+                                                         and tree_kind(value, v_at + 1) == TREE_ARRAY)):
+                var c = v_at if vk == TREE_ARRAY else v_at + 1
+                var n = 1 if vk == TREE_ARRAY else tree_count(value, v_at)
+                for _ in range(n):  # small-loop(the arrays of one group)
+                    if tree_kind(value, c) != TREE_ARRAY or Int(tree_word(value, c)) != next_array:
+                        raise Error("ValueError: mojolearn core C API: " + what + ": a param group's arrays are the "
+                            + "call's array block in group order (array " + String(next_array) + " expected)")
+                    next_array += 1
+                    group.arrays += 1
+                    c += 1
+                group.keys.append(key^)
+                group.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(group.arrays), String("")))
+            else:
+                group.values.append(tree_node_value(value, v_at, what + "'s group option " + key))
+                group.keys.append(key^)
+            e_at = tree_end(value, v_at)
+        groups.append(group^)
+        at = tree_end(value, at)
+    return True
