@@ -293,11 +293,16 @@ struct FunctionResult(Movable):
     var function: Int
     var arrays: List[ResultArray]
     var devices: List[ResultDevice]
+    # lane wiring-core (parity-wiring's W6 defect): the table states this result OWNS (the `_IterableCV` splitters the
+    # C entry made from a FOLD_PAIRS value of the call that kept it); handed back by `result_release_states` so the C
+    # library frees them exactly once with the result (this file cannot free a table state: the state ops import it)
+    var states: List[Int]
 
     def __init__(out self, function: Int, var arrays: List[ResultArray]):
         self.function = function
         self.arrays = arrays^
         self.devices = List[ResultDevice]()
+        self.states = List[Int]()
 
 
 comptime FunctionResultPtr = MutPointer[FunctionResult, MutUntrackedOrigin]
@@ -333,8 +338,9 @@ struct ResultStore(Defaultable, Movable):
 
 
 # V2 (lane care-spine): FunctionResult gained `devices`; two libraries of one process must agree on its layout.
-# Version 2 with the name (lane concurrency, core/shared_slot.mojo THE RULE: name and version move together)
-comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV2", 2]
+# Version 2 with the name (lane concurrency, core/shared_slot.mojo THE RULE: name and version move together).
+# V3 (lane wiring-core): FunctionResult gained `states`
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV3", 3]
 comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
 
 
@@ -402,13 +408,29 @@ def result_at(handle: Int) raises -> FunctionResultPtr:
 def result_release(handle: Int):
     """Free `handle`'s result (its fields' bytes with it) and its slot for a later mint. Never raises; a handle that
     is not live is left alone (a second free is a no-op; a handle without the result tag is never a result's). Once
-    per free."""
+    per free. A result that owns table states (`result_hold_states`) is released by `result_release_states` (the C
+    library's mojolearn_result_free), which hands them back to be freed."""
+    _ = result_release_states(handle)
+
+
+def result_hold_states(handle: Int, states: List[Int]) raises:
+    """Lane wiring-core (parity-wiring's W6 defect): result `handle` OWNS the table states `states` from here on; they
+    come back once from `result_release_states` at its release. The minting caller attaches them before it hands the
+    handle out (no reader runs concurrently). Once per call that kept a result and made states (none: not called)."""
+    for k in range(len(states)):  # small-loop(the states one call made: none or one)
+        result_at(handle)[].states.append(states[k])
+
+
+def result_release_states(handle: Int) -> List[Int]:
+    """`result_release`, answering the table states the result owned (empty for every other result), moved out before
+    its bytes go: the caller frees each exactly once. Never raises."""
+    var owned = List[Int]()
     if handle <= _RESULT_TAG:
-        return
+        return owned^
     var index = handle % _INDEX_SPAN - 1
     var generation = (handle - _RESULT_TAG) // _INDEX_SPAN
     if index < 0 or index >= _CHUNKS * _CHUNK:
-        return
+        return owned^
     var address = 0
     try:
         var store = _STORE.get_or_create_ptr()
@@ -428,6 +450,7 @@ def result_release(handle: Int):
     if address != 0:
         # freed outside the lock: the bytes are this result's alone once its slot is no longer live
         var kept = FunctionResultPtr(unsafe_from_address=address)
+        swap(owned, kept[].states)  # (lane wiring-core) the owned states go back to the caller, once
         for d in range(len(kept[].devices)):  # driver-loop: over the result's device buffers (none or a few)
             # lane care-spine (W1): each owned device buffer freed through the image that made it; never raises
             try:
@@ -438,6 +461,7 @@ def result_release(handle: Int):
                 pass  # a free that fails leaves the pool buffer to the image's teardown; the result goes regardless
         kept.unsafe_deinit_pointee()
         kept.free()
+    return owned^
 
 
 def result_hold_device(handle: Int, var name: String, entry: EntryRef, free_op: Int, device: Int) raises:

@@ -414,10 +414,18 @@ def attribute_answer(a):
 
 #: lane parity-wiring (wave 3): the containers the plan decides for an attribute or output read, and what each
 #: language renders: Python a tuple / list / dict of Python scalars (item_types cycled; rows: one container per row),
-#: Julia a Tuple / Vector / Dict, R a list; MATLAB, Go, C++, Rust, Lean and Mojo keep the array the core answers
-#: (their array IS the language's sequence of scalars; a dict keyed by another attribute is a map in each, built from
-#: the two reads). The adapter computes nothing: the core's words, element by element in the stated type.
-CONTAINERS = ("tuple", "list", "dict", "csr")
+#: Julia a Tuple / Vector / Dict, R a list, and (lanes forms-a / forms-b, 2026-12-08) each other language its natural
+#: container: Go slices and small structs, Rust Vec and tuples, C++ std::vector / std::tuple / std::map, MATLAB cell
+#: arrays and structs, Mojo List and tuples, Lean Array and products (a dict keyed by another attribute is a map in
+#: each, built from the two reads). The adapter computes nothing: the core's words, element by element in the stated
+#: type. The Python-only kinds below (records / named / ragged / labels_dict) stay the read elsewhere
+#: (LANGUAGE_CONTAINERS).
+CONTAINERS = ("tuple", "list", "dict", "csr",
+              # lane wiring-core: Python presentations only ("records", "named", "ragged", "labels_dict": see
+              # gen_member_schema.py CONTAINERS); every other language keeps the read (LANGUAGE_CONTAINERS)
+              "records", "named", "ragged", "labels_dict")
+#: lane wiring-core: the containers Julia and R render; any other container_form is Python's, the read kept as is
+LANGUAGE_CONTAINERS = ("tuple", "list", "dict", "csr")
 
 
 def container_of(x):
@@ -430,7 +438,9 @@ def container_of(x):
     return {"container": c if c in CONTAINERS else "list", "item_types": list(x.get("item_types") or []),
             "rows": bool(x.get("container_rows")), "keys_from": x.get("keys_from"), "split_by": x.get("split_by"),
             # (round 2) a "csr" record's shape sources ([attribute or "rows"] x 2), else []
-            "csr_shape": list(x.get("csr_shape") or [])}
+            "csr_shape": list(x.get("csr_shape") or []),
+            # (lane wiring-core) a "records" / "named" container's names, else []
+            "item_keys": list(x.get("item_keys") or [])}
 
 
 def sparse_array(a):
@@ -1022,7 +1032,13 @@ def function_plan(f):
         # the values the signature names (not an array), in the values' order
         "signature_params": [p.get("name", "") for p in f.get("params") or []
                              if p.get("name", "") in {s["name"] for s in signature if not s["array"]}],
-        "text_outputs": [(o.get("name", ""), o["text"]) for o in f.get("outputs") or [] if o.get("text")],
+        # (lane wiring-core: a scalar I64 flag's "bool" is not a U8 text: `bool_outputs`)
+        # (lane wiring-core: "json_tuple" is Python's tuple of a JSON array: "json" for every other language)
+        "text_outputs": [(o.get("name", ""), "json" if o["text"] == "json_tuple" else o["text"])
+                         for o in f.get("outputs") or [] if o.get("text") and o.get("kind") != "scalar"],
+        # lane wiring-core (parity-main G14 W3): the scalar I64 outputs answered as the language's bool
+        "bool_outputs": [o.get("name", "") for o in f.get("outputs") or []
+                         if o.get("text") == "bool" and o.get("kind") == "scalar"],
         "state_outputs": [(o.get("name", ""), o.get("kind_name") or "") for o in f.get("outputs") or []
                           if o.get("kind") == "state"],
         "list_arrays": [a.get("name", "") for a in f.get("arrays") or [] if a.get("list")],

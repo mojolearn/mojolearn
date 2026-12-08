@@ -141,6 +141,8 @@ _VENDORS = ("cpu", "metal", "cuda", "hip")
 
 _VALUE = _K.VALUE_KINDS
 _IN = _K.INPUTS
+# lane wiring-core (MOJOLEARN_INPUT_X4: a CNN's rank-4 images); 0 for a manifest generated before it
+_IN_X4 = _IN.get("x4", 0)
 _OUT = _K.OUTPUTS
 _ROLE = _K.ROLES
 # ABI 11 value kinds and the LENT flag (read with their header numbers as defaults, so an older manifest still loads
@@ -971,14 +973,22 @@ def _x_given_in(X, arg="X"):
     return _array_in(X, _GIVEN_CODES, (1, 2), arg)
 
 
-def _x_in(X, arg="X", x3=False, xdtype=None):
+def _x_in(X, arg="X", x3=False, xdtype=None, x4=False):
     """X of a fit or a call: a sparse matrix as its descriptor; for a method that takes X of rank 3 (`x3`: the
     method's MOJOLEARN_INPUT_X3), a rank-3 array as n rows of t * f columns with its step count t; an X the manifest
     gives as "given" (`_x_given_in`) or "C64" (complex64, converted once when it is not); else a dense matrix (THE
-    COPY RULE)."""
+    COPY RULE). Lane wiring-core (parity-main G17 W1): for a method of MOJOLEARN_INPUT_X4 (`x4`: a CNN's images), a
+    rank-4 array (n, c, h, w) as n rows of c * h * w columns: a view of C-order memory (numpy lays out any other once,
+    as the matrix rule does)."""
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
+    if x4 and _np is not None and getattr(X, "ndim", None) == 4 or (
+            x4 and _np is not None and not hasattr(X, "ndim") and _np.ndim(X) == 4):
+        arr = _np.asarray(X)
+        found = _matrix_in(arr.reshape(arr.shape[0], -1), arg)
+        found.keep = (found.keep, arr, X)
+        return found
     if xdtype == "given":
         if x3 and _np is not None and getattr(_np.asarray(X), "ndim", 0) == 3:
             # parity-nn W-NN17 (lane parity): a "given" X of rank 3 (train_steps' ids (n_steps, batch, length + 1))
@@ -1988,6 +1998,180 @@ def _dict_given(given, mapping):
     return out
 
 
+def _number_or(v, dflt):
+    """Lane wiring-core (parity-main G01 W4): `v` when it is a real number (an int or a float, never a bool), else the
+    default object (nothing sent: the core's NaN). Selection only."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return v
+    if _np is not None and isinstance(v, _np.number) and not isinstance(v, _np.bool_):
+        return v
+    return dflt
+
+
+def _numbers_items(v, text):
+    """Lane wiring-core (parity-main G10 W6): a tuple / list value whose item is a bool or no int / float is refused in
+    `text` (origin/main's words); any other value as given. A check of types only."""
+    if isinstance(v, (tuple, list)) and any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in v):
+        raise _exception(text)
+    return v
+
+
+def _undefined_as(result, given):
+    """Lane wiring-core (parity-main G01 W4): the caller's own `given` object (a str, None, a bool, any object that is
+    no number) when the core answered the undefined NaN (origin/main returned the argument itself); else the result.
+    A comparison of the answer with itself, nothing computed."""
+    if _number_or(given, _UNSET) is not _UNSET:
+        return result
+    v = result.reshape(-1)[0] if hasattr(result, "reshape") and getattr(result, "size", 0) == 1 else result
+    try:
+        if v != v:
+            return given
+    except (TypeError, ValueError):
+        pass
+    return result
+
+
+def _arg_form(v, form, text=None):
+    """Lane wiring-core: a function argument laid out by the manifest's form (layout only): "name" (a type or a
+    numpy dtype as the text of its name: contingency_matrix's dtype), "record" (an object or result's attributes as a
+    dict: mpnn's graph), "list_back" (a list / tuple item comes back a list: resample). `text` the refusal words."""
+    if form == "name":
+        if isinstance(v, type):
+            return v.__name__
+        if _np is not None and isinstance(v, _np.dtype):
+            return v.name
+        return v
+    if form == "record":
+        if v is None or isinstance(v, dict):
+            return v
+        items = (v._asdict().items() if hasattr(v, "_asdict") else
+                 vars(v).items() if hasattr(v, "__dict__") else None)
+        if items is None:
+            return v
+        # (the object's arrays only: a count or a name it also carries is no array of the list)
+        return {k: x for k, x in items if not k.startswith("_") and hasattr(x, "shape")}
+    raise ValueError("mojolearn_capi: no argument form %r" % (form,))
+
+
+def _structured_y(y):
+    """Lane wiring-core (parity-main G14 W9): a structured y of two fields (event, time) as n x 2 float64 rows, event
+    first (the fields' layout, as origin/main read them); any other y as given."""
+    names = getattr(getattr(y, "dtype", None), "names", None)
+    if names and len(names) == 2 and _np is not None:
+        return _np.column_stack([_np.asarray(y[names[0]], dtype=_np.float64),
+                                 _np.asarray(y[names[1]], dtype=_np.float64)])
+    return y
+
+
+def _is_vector(X):
+    """Lane wiring-core (parity-main G10 W3): whether X is given as one vector (rank 1). Shape only."""
+    shape = getattr(X, "shape", None)
+    if shape is None and _np is not None and X is not None and not isinstance(X, (str, bytes)):
+        shape = _np.shape(X)
+    return shape is not None and len(shape) == 1
+
+
+def _row_of(X):
+    """A rank-1 X of d values as ONE row (1, d) (a view); any other X as given (lane wiring-core, G10 W3)."""
+    if _is_vector(X) and _np is not None:
+        return _np.asarray(X).reshape(1, -1)
+    return X
+
+
+def _scalar_if(value, vector):
+    """The call's one answer as Python's scalar when X was one vector (lane wiring-core, G10 W3); else as read."""
+    if vector and value is not None and hasattr(value, "reshape") and value.size == 1:
+        return value.reshape(-1)[0].item()
+    return value
+
+
+def _rank_of(X):
+    """X's rank as given: 0 a Python / numpy number, else its shape's length (lane wiring-core, G11 W1). Shape only."""
+    if isinstance(X, (int, float)) and not isinstance(X, bool):
+        return 0
+    shape = getattr(X, "shape", None)
+    if shape is None and _np is not None and X is not None:
+        shape = _np.shape(X)
+    return 2 if shape is None else len(shape)
+
+
+def _column_of(X):
+    """A number or a rank-1 X as n x 1 (a view); any other X as given (lane wiring-core, G11 W1)."""
+    r = _rank_of(X)
+    if r <= 1 and _np is not None and X is not None:
+        return _np.asarray(X, dtype=_np.float64 if r == 0 else None).reshape(-1, 1)
+    return X
+
+
+def _in_rank(value, rank):
+    """The answer back in X's rank: 1-D for a 1-D X, a Python scalar for a number (lane wiring-core, G11 W1)."""
+    if value is None or not hasattr(value, "reshape") or rank >= 2:
+        return value
+    flat = value.reshape(-1)
+    return flat[0].item() if rank == 0 and flat.size == 1 else flat
+
+
+def _shape_of(X):
+    """X's shape as given (() for a number); lane wiring-core, G16 W4. Shape only."""
+    if _np is None or X is None:
+        return None
+    return tuple(_np.shape(X))
+
+
+def _flat_column(X):
+    """X of any rank as its values in one column (size x 1, a view of C-order memory); lane wiring-core, G16 W4."""
+    if _np is None or X is None:
+        return X
+    return _np.asarray(X).reshape(-1, 1)
+
+
+def _in_shape(value, shape):
+    """The answer of a flattened X reshaped to X's shape (a Python scalar for a number); lane wiring-core, G16 W4."""
+    if value is None or shape is None or not hasattr(value, "reshape"):
+        return value
+    if shape == ():
+        return value.reshape(-1)[0].item()
+    return value.reshape(shape) if value.size == int(_np.prod(shape)) else value
+
+
+def _series_of(v):
+    """Lane wiring-core (parity-main G02 W3): the series count of a forecaster's y as given (a 1-D y one series) or of
+    a fitted per-series attribute (its rows). Shape only."""
+    if v is None:
+        return 1
+    shape = getattr(v, "shape", None)
+    if shape is None and _np is not None:
+        shape = _np.shape(v)
+    return 1 if shape is None or len(shape) < 2 else int(shape[0])
+
+
+def _exog_rows(exog, series):
+    """Lane wiring-core (parity-main G02 W3): exog laid out as the C form's (series * steps) x n_exog rows by
+    origin/main's `_exog_array` rules: (n_obs,) one series, one regressor; (n_obs, n_exog) one series; (batch, n_obs)
+    with batch the series count, one regressor; (batch, n_obs, n_exog). A view of C-order memory (numpy lays out any
+    other once, as the matrix rule does); anything else passed as given, for the core's words. Layout only."""
+    if exog is None or _np is None:
+        return exog
+    a = _np.asarray(exog)
+    if a.ndim == 1:
+        return a.reshape(-1, 1)
+    if a.ndim == 3:
+        return a.reshape(-1, a.shape[2])
+    if a.ndim == 2 and series > 1 and a.shape[0] == series:
+        return a.reshape(-1, 1)
+    return a
+
+
+def _kw_given(given, mapping):
+    """Lane wiring-core (parity-main G01 W1, the manifest's "fit_keywords_of"): Python's **fit_params beside the
+    method's own given keywords, each sent by its name with no type of its own (the core reads it by the nested
+    estimator's fit view, which refuses an unknown name in that estimator's words). Layout only."""
+    out = list(given or [])
+    for k, v in mapping.items():
+        out.append((str(k).encode("utf-8"), v, ""))
+    return out
+
+
 def _is_mapping(x):
     """lane parity29: whether a Python argument that is a path OR a mapping of names to arrays (Session.load_weights'
     `path`: a module's state_dict, an OrderedDict) is the mapping. Selection only."""
@@ -2729,25 +2913,147 @@ def _shaped(result, values, shape):
     return v.reshape(dims) if hasattr(v, "reshape") else v
 
 
-def _split_by(flat, lengths, minus=0):
+def _rank3(rows, middle):
+    """A rows x (t * o) answer as Python's (rows, t, o) array, t = `middle` (lane wiring-core: a forest's
+    staged_predict, parity-main G17 W4 / G19 W4). A view, no copy."""
+    if rows is None or not hasattr(rows, "reshape"):
+        return rows
+    return rows.reshape(rows.shape[0], int(middle), -1)
+
+
+def _answer_form(value, form, *args):
+    """Lane wiring-core: a method's answer in a Python form the manifest names (layout only): "dict_of" (the RESULT's
+    named fields as a dict), "list" (an array's elements as a list), "tuple_of_tuples" (a flat answer cut by its
+    lengths into a tuple of tuples), "namespace" (the fields as a SimpleNamespace), "scalar" (a one-element answer's
+    element). Nothing computed."""
+    if value is None:
+        return None
+    if form == "list":
+        return value.tolist() if hasattr(value, "tolist") else list(value)
+    if form == "scalar":
+        return value.reshape(-1)[0].item() if hasattr(value, "reshape") else value
+    if form == "namespace":
+        items = value.items() if isinstance(value, dict) else (
+            value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
+        return types.SimpleNamespace(**dict(items))
+    if form == "dict_of":
+        if args and args[0] and not isinstance(value, dict) and not hasattr(value, "_asdict"):
+            return {args[0]: value}  # (one output: {its name: its value}, get_reconstruction_error)
+        items = value.items() if isinstance(value, dict) else (
+            value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
+        return dict(items)
+    if form == "tuple_of_tuples":
+        flat, lengths = _field(value, args[0]), _field(value, args[1])
+        return tuple(tuple(int(x) for x in part) for part in _split_by(flat, lengths))
+    raise ValueError("mojolearn_capi: no answer form %r" % (form,))
+
+
+def _split_by(flat, lengths, minus=0, ends=False):
     """A flat output cut into a list of per-item arrays by its lengths output (each length less `minus`: CSI's edges
-    are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form). Views, no copy."""
+    are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form); with `ends` (lane
+    wiring-core, "split_ends") the output holds each item's END instead (cross_validate's indices, default_folds).
+    Views, no copy."""
     out, at = [], 0
-    for n in (lengths.tolist() if hasattr(lengths, "tolist") else list(lengths)):
-        n = int(n) - int(minus or 0)
+    marks = lengths.tolist() if hasattr(lengths, "tolist") else list(lengths)
+    if ends == "offsets":
+        marks = marks[1:]  # (CSR offsets: a leading 0, then each item's end: butina_clustering)
+    for n in marks:
+        n = int(n) - at if ends else int(n) - int(minus or 0)
         out.append(flat[at:at + n])
         at += n
     return out
+
+
+class _SplitFields:
+    """Lane wiring-core (parity-main G16 W5, the manifest's "split_fields" [values, lengths]): a RESULT attribute whose
+    flat `values` field is cut by its `lengths` field into a list of per-item arrays (MultiOutputClassifier.classes_:
+    one array per output). Views, nothing computed."""
+
+    def __init__(self, inner, values, lengths):
+        self.inner = inner
+        self.values = values
+        self.lengths = lengths
+        self.__doc__ = getattr(inner, "__doc__", None)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        v = self.inner.__get__(obj, cls)
+        if v is None:
+            return None
+        return _split_by(_field(v, self.values), _field(v, self.lengths))
+
+
+def _split_cols(rows, parts):
+    """Lane wiring-core (parity-main G16 W5, "python_split_by"): an (n, sum k_j) answer cut by columns into a list of
+    (n, k_j) views, k_j the length of each item of `parts` (the outputs' classes_). Views, nothing computed."""
+    if rows is None or not hasattr(rows, "shape"):
+        return rows
+    out, at = [], 0
+    for p in parts:
+        k = len(p)
+        out.append(rows[:, at:at + k])
+        at += k
+    return out
+
+
+class _SpellingOf:
+    """Lane wiring-core (parity-main G07 W2, the manifest's "spelling_of"): a text attribute the core answers in its
+    folded spelling (effective_metric_ 'l2') read as the named parameter AS GIVEN ('L2') when the two are the same
+    word; any other answer (a substitution: 'manhattan') as read. A comparison, nothing computed."""
+
+    def __init__(self, inner, param):
+        self.inner = inner
+        self.param = param
+        self.__doc__ = getattr(inner, "__doc__", None)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        value = self.inner.__get__(obj, cls)
+        given = obj.get_params(deep=False).get(self.param) if hasattr(obj, "get_params") else None
+        if isinstance(given, str) and isinstance(value, str) and given.lower() == value.lower():
+            return given
+        return value
+
+
+def _contain_more(value, container, item_types, item_keys, keys):
+    """Lane wiring-core: the Python-only containers (layout only, nothing computed): "records" one dict per row over
+    `item_keys` (ParallelQueries.last_shards_: Python ints); "named" a list read's items as a dict over `item_keys`
+    (MCMC.last_state); "ragged" a tuple of tuples of the read cut by the ends read `keys` (parameter_shapes);
+    "labels_dict" {label: the read} over the labels `keys`, the first left out for two labels (scores_). None stays."""
+    if value is None:
+        return None
+    casts = [_ITEM_TYPES[t] for t in item_types] or [int]
+    if container == "records":
+        rows = value.tolist() if hasattr(value, "tolist") else list(value)
+        if rows and not isinstance(rows[0], list):
+            rows = [rows]
+        return [{k: casts[j % len(casts)](x) for j, (k, x) in enumerate(zip(item_keys, row))} for row in rows]
+    if container == "named":
+        return dict(zip(item_keys, list(value)))
+    if container == "ragged":
+        flat = value.reshape(-1).tolist() if hasattr(value, "reshape") else list(value)
+        out, at = [], 0
+        for end in (keys.reshape(-1).tolist() if hasattr(keys, "reshape") else list(keys)):
+            out.append(tuple(casts[0](x) for x in flat[at:int(end)]))
+            at = int(end)
+        return tuple(out)
+    labels = keys.tolist() if hasattr(keys, "tolist") else list(keys)
+    if len(labels) == 2:
+        labels = labels[1:]
+    return {label: value for label in labels}
 
 
 class _Contained:
     """A fitted attribute presented in the plan's container (`_contain`), over the attribute's own descriptor `inner`:
     the inner read (cached in the instance dict by it), then the container, cached in its place. Once per read."""
 
-    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None, csr_shape=()):
+    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None, csr_shape=(), item_keys=()):
         self.name = name
         self.inner = inner
         self.csr_shape = tuple(csr_shape)  # (round 2) a "csr" record's shape sources
+        self.item_keys = tuple(item_keys)  # (lane wiring-core) a "records" / "named" container's names
         self.container = container
         self.item_types = tuple(item_types)
         self.rows = rows
@@ -2774,6 +3080,8 @@ class _Contained:
             indptr, indices, data = value[0], value[1], value[2]
             dims = tuple(len(indptr) - 1 if s == "rows" else int(getattr(obj, s)) for s in self.csr_shape)
             shaped = types.SimpleNamespace(indptr=indptr, indices=indices, data=data, shape=dims, format="csr")
+        elif self.container in ("records", "named", "ragged", "labels_dict"):
+            shaped = _contain_more(value, self.container, self.item_types, self.item_keys, keys)
         else:
             shaped = _contain(value, self.container, self.item_types, self.rows, keys)
         if obj.__dict__.get(self.name) is value:
@@ -3230,6 +3538,11 @@ class _Estimator:
     def _live(self):
         h = self.__dict__.get("_handle", 0)
         if h == _FREED:
+            # (lane wiring-core, parity-main G12 W1: a class's own closed words, the manifest's "closed_text":
+            # ImportedTreeModel's "RuntimeError: this ImportedTreeModel has been closed")
+            text = getattr(type(self), "_CLOSED_TEXT", None)
+            if text:
+                raise _exception(text)
             raise ValueError("this %s was closed (close()): make it again" % self._NAME)
         return h
 
@@ -3533,7 +3846,8 @@ class _Estimator:
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
-                                                                             xdtype=slot.xdtype)
+                                                                             xdtype=slot.xdtype,
+                                                                             x4=slot.inputs & _IN_X4)
         # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
         # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
         # a waiting set_params is applied by the core before the fit (core-params row 16)
@@ -3690,7 +4004,7 @@ class _Estimator:
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
         if X is None and (not slot.inputs & _IN["X"] or slot.x_optional):
             return _NO_IN
-        return _x_in(X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype)
+        return _x_in(X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype, x4=slot.inputs & _IN_X4)
 
     def _apply(self, slot, X, y, w, kw, inputs=None):
         """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
@@ -4024,7 +4338,8 @@ class _Estimator:
         na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
         akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
-                                                                             xdtype=slot.xdtype)
+                                                                             xdtype=slot.xdtype,
+                                                                             x4=slot.inputs & _IN_X4)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # ABI 14: as the caller holds it
         wa = _NO_IN if w is None else _weights_in(w)
         # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
@@ -4731,11 +5046,14 @@ class _Function:
                  # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
                  "by_key",
                  # lane parity-wiring: the outputs' containers (plan.container_of), the RESULT's Python form
-                 "containers", "python_result")
+                 "containers", "python_result",
+                 # lane wiring-core: the outputs' Python forms (`forms`) and the function's (`fn_forms`)
+                 "forms", "fn_forms")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), follows=None, by_key=(), containers=None, python_result=None):
+                 states=None, ints_exact=(), follows=None, by_key=(), containers=None, python_result=None,
+                 forms=None, fn_forms=None):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -4768,6 +5086,11 @@ class _Function:
         # lane parity-wiring (plan.container_of): {output: (container, item types, rows, split_by, split_minus)}
         self.containers = dict(containers or {})
         self.python_result = python_result  # "dict" | "namespace" | None (the manifest's "python_result")
+        # lane wiring-core (manifest only, layout): {output: {"split_ends", "state_family", "python_in",
+        # "python_fields", "none_when_result", "result_word", "optional", "given_param", "text"}}; and the function's
+        # own {"python_zip": [outputs]} (a list of tuples of those outputs' items)
+        self.forms = dict(forms or {})
+        self.fn_forms = dict(fn_forms or {})
         self.result_type = None
         self.id = -1
         self.out_names = ()
@@ -4933,6 +5256,10 @@ def _function_call(f, arrays, values, outs=()):
         elif form == "named":
             # an ARRAY LIST of named items: {name: array}, each keyed "<list>.<name>" (ABI 11, audit-p3-f6a N6')
             if not isinstance(a, dict):
+                # (lane wiring-core, parity-main G14 W4: a record or result object, read_smiles' graph given to mpnn,
+                # is its public attributes by name, as origin/main's vars(obj); layout only)
+                a = _arg_form(a, "record")
+            if not isinstance(a, dict):
                 raise TypeError("%s is a dict of named arrays ({name: array})" % key)
             items = tuple(("%s.%s" % (key, name), item) for name, item in a.items())
         else:
@@ -5023,7 +5350,9 @@ def _function_call(f, arrays, values, outs=()):
             for k in range(no):
                 if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
                     if s_dtypes[k] >= 0:
-                        outputs[k] = values_out[scalar]
+                        # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
+                        # returned it; the value word holds it exactly below 2**53)
+                        outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else values_out[scalar]
                     scalar += 1
                 elif dsts[k] is not None:
                     outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
@@ -5059,6 +5388,30 @@ def _function_call(f, arrays, values, outs=()):
                 outputs[k] = _wrap_state(int(pair[0]), int(pair[1]), cls, fitted=False)
             elif name in f.texts:
                 outputs[k] = _decode_text(outputs[k], f.texts[name])
+    if f.forms:
+        # lane wiring-core: a handle the call answers (check_cv's cv, get_scorer's scorer): the caller's own object
+        # when it is the handle given as "given_param", None for 0, else a NEW object of the state's own class (the
+        # caller owns it: "freed by the caller"); a "text" "bool" scalar Python's bool, "json_tuple" a tuple
+        given_objs = {key: v for key, v, _ in values}
+        for k in range(no):
+            form = f.forms.get(f.out_names[k])
+            if not form or outputs[k] is None:
+                continue
+            if "handle_family" in form:
+                h = int(outputs[k].reshape(-1)[0] if hasattr(outputs[k], "reshape") else outputs[k])
+                mine = given_objs.get(form.get("given_param"))
+                if h == 0:
+                    outputs[k] = None
+                elif isinstance(mine, _Estimator) and mine.__dict__.get("_handle") == h:
+                    outputs[k] = mine
+                else:
+                    outputs[k] = _wrap_state(form["handle_family"], h, None, fitted=False)
+            elif form.get("text") == "json_tuple":
+                # (parity-main G03 W7: numeric_profiles' JSON array as Python's tuple)
+                outputs[k] = tuple(outputs[k]) if isinstance(outputs[k], list) else outputs[k]
+            elif form.get("text") == "bool" and f.out_kinds[k] == OUTPUT_KIND_SCALAR:
+                # (a scalar I64 flag, has_fused / is_packed: parity-main G14 W3; a U8 output's "bool" is `texts`')
+                outputs[k] = bool(outputs[k].reshape(-1)[0] if hasattr(outputs[k], "reshape") else outputs[k])
     names = f.out_names
     if f.containers:
         # lane parity-wiring (plan.container_of): an output presented as a tuple / list of scalars, or cut by its
@@ -5070,7 +5423,12 @@ def _function_call(f, arrays, values, outs=()):
             if k is None or outputs[k] is None:
                 continue
             if split_by is not None and split_by in by:
-                outputs[k] = _split_by(outputs[k], outputs[by[split_by]], minus)
+                se = f.forms.get(name, {}).get("split_ends")
+                outputs[k] = _split_by(outputs[k], outputs[by[split_by]], minus,
+                                       ends="offsets" if se == "offsets" else bool(se))
+                if f.forms.get(name, {}).get("python_nested") == "tuple":
+                    # lane wiring-core (G05 W3): Python's tuple of tuples of ints (butina_clustering's clusters)
+                    outputs[k] = tuple(tuple(int(x) for x in part) for part in outputs[k])
                 cut.add(by[split_by])
             else:
                 outputs[k] = _contain(outputs[k], container, itypes, rows)
@@ -5080,11 +5438,57 @@ def _function_call(f, arrays, values, outs=()):
             s_dtypes = [s_dtypes[k] for k in keep]
             names = tuple(names[k] for k in keep)
             no = len(keep)
+    if f.forms:
+        # lane wiring-core (manifest only, layout): an output of state handles with its families output -> the fitted
+        # estimator objects (each owns its handle; 0 None); an output that is None when its RESULT word says so; a
+        # fixed-length output as a dict of floats by name. The families / word outputs then leave the result.
+        by = {names[k]: k for k in range(no)}
+        drop = set()
+        for name, form in f.forms.items():
+            k = by.get(name)
+            if k is None:
+                continue
+            fam = form.get("state_family")
+            if fam is not None and fam in by:
+                drop.add(by[fam])
+                if outputs[k] is not None:
+                    hs, fs = _ints_of(outputs[k]), _ints_of(outputs[by[fam]])
+                    outputs[k] = [None if h == 0 else _wrap_state(fa, h, None, fitted=True) for h, fa in zip(hs, fs)]
+            word = form.get("result_word")
+            if word is not None and word in by:
+                drop.add(by[word])
+                w = outputs[by[word]]
+                if w is not None and _ints_of(w)[:1] == [int(form["none_when_result"])]:
+                    outputs[k] = None
+            if form.get("python_fields") and outputs[k] is not None:
+                outputs[k] = {n: float(x) for n, x in zip(form["python_fields"], _ints_of(outputs[k], float))}
+        if drop:
+            keep = [k for k in range(no) if k not in drop]
+            outputs = [outputs[k] for k in keep]
+            s_dtypes = [s_dtypes[k] for k in keep]
+            names = tuple(names[k] for k in keep)
+            no = len(keep)
+    zipped = f.fn_forms.get("python_zip")
+    if zipped:
+        # lane wiring-core (parity-main G19 W2 / G18 W3): Python's list of tuples of these outputs' items (one tuple per
+        # item: supported_ops' (op, subset), default_folds' (train, test)); layout only
+        by = {names[k]: k for k in range(no)}
+        cols = [outputs[by[n]] if n in by else () for n in zipped]
+        return list(zip(*[(c.tolist() if hasattr(c, "tolist") and getattr(c, "ndim", 0) else c) for c in cols]))
     if f.python_result is not None:
         # lane parity-wiring (the manifest's "python_result"): Python's dict / SimpleNamespace of the RESULT's present
         # fields (cross_validate, vpc, npde, mcrisk, pharmadev), a rank-0 field its Python scalar
-        fields = {names[k]: (outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k])
-                  for k in range(no) if not (outputs[k] is None and s_dtypes[k] < 0)}
+        fields = {}
+        for k in range(no):
+            if outputs[k] is None and s_dtypes[k] < 0:
+                continue
+            v = outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k]
+            place = f.forms.get(names[k], {}).get("python_in")
+            if place:
+                # lane wiring-core: the output's place in a nested dict (cross_validate's {"indices": {"train": ...}})
+                fields.setdefault(place[0], {})[place[1]] = v
+            else:
+                fields[names[k]] = v
         return types.SimpleNamespace(**fields) if f.python_result == "namespace" else fields
     if f.result_class is not None:
         return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
@@ -5096,12 +5500,29 @@ def _function_call(f, arrays, values, outs=()):
         # *arrays (scikit-learn's train_test_split / resample form): the per-item outputs item by item (train_0,
         # test_0, train_1, test_1, ...); one per-item output of one array: that array itself (resample)
         per = [outputs[k] for k in range(no) if f.out_names[k] in f.list_outputs and outputs[k] is not None]
-        flat = [o[i] for i in range(min((len(o) for o in per), default=0)) for o in per]
+        # (lane wiring-core, parity-main G14 W6: an item given as a Python list / tuple comes back a list, as
+        # origin/main's resample returned it: `out.tolist()`; layout only)
+        given_items = next((a for key, a in arrays if key == f.star), None) or ()
+        as_list = [isinstance(x, (list, tuple)) and not hasattr(x, "__array_interface__") for x in given_items]
+        flat = [(o[i].tolist() if i < len(as_list) and as_list[i] and hasattr(o[i], "tolist") else o[i])
+                for i in range(min((len(o) for o in per), default=0)) for o in per]
         return flat[0] if len(per) == 1 and len(flat) == 1 else flat
     if no == 1:
         return outputs[0]
-    present = tuple(o for k, o in enumerate(outputs) if not (o is None and s_dtypes[k] < 0))
+    # (lane wiring-core: an output marked "optional" keeps its place as None when absent: the *_backward tuples' bias
+    # gradient with bias=False, as Python returned it)
+    present = tuple(o for k, o in enumerate(outputs)
+                    if not (o is None and s_dtypes[k] < 0 and not f.forms.get(names[k], {}).get("optional")))
     return present[0] if len(present) == 1 else present
+
+
+def _ints_of(v, cast=int):
+    """A read's elements as a flat Python list of `cast` (an array, a list, or one scalar). Layout only."""
+    if hasattr(v, "reshape"):
+        return [cast(x) for x in v.reshape(-1).tolist()]
+    if isinstance(v, (list, tuple)):
+        return [cast(x) for x in v]
+    return [cast(v)]
 
 
 class _NoLock:

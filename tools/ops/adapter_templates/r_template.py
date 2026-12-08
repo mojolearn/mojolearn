@@ -814,7 +814,7 @@ def attribute_forms(e):
         elif form == "dict_keys":
             answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
                 json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
-        elif a.get("container_form"):
+        elif a.get("container_form") and a["container_form"]["container"] in plan.LANGUAGE_CONTAINERS:
             # lane parity-wiring (plan.container_of): an R list of the read (model.R `.ml_contain`)
             cf = a["container_form"]
             answers.append("%s = list(form = \"container\", container = %s, item_types = list(%s), rows = %s%s)" % (
@@ -1017,6 +1017,7 @@ def functions_r(plans):
         if f["by_key_outputs"]:
             # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a named list; src glue `by_key`)
             extra += ", by_key = c(%s)" % ", ".join(json.dumps(n) for n in f["by_key_outputs"])
+        extra += function_forms_r(f)
         rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s)%s)" % (
             json.dumps(f["path"]), ", ".join(json.dumps(a["name"]) for a in f["arrays"]),
             ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in f["params"]),
@@ -1039,6 +1040,35 @@ def functions_r(plans):
     for env in envs:
         out.append("lockEnvironment(%s, bindings = TRUE)" % module_env(env))
     out.append("")
+    return out
+
+
+def function_forms_r(f):
+    """lane wiring-core (plan's function plan; R/model.R `.ml_function_forms`): the scalar I64 flags answered as
+    TRUE / FALSE, the handles a call answers (with the param whose given model they may be), and the outputs cut by a
+    lengths or ends output (plan.container_of "split_by", "split_ends")."""
+    out = ""
+    if f["bool_outputs"]:
+        out += ", bools = c(%s)" % ", ".join(json.dumps(n) for n in f["bool_outputs"])
+    handles = [o for o in f["outputs"] if "handle_family" in o]
+    if handles:
+        out += ", handles = list(%s)" % ", ".join(
+            "%s = list(family = %d%s)" % (json.dumps(o["name"]), o["handle_family"],
+                                          (", given = %s" % json.dumps(o["given_param"])) if o.get("given_param")
+                                          else "")
+            for o in handles)
+    families = [o for o in f["outputs"] if o.get("state_family")]
+    if families:
+        out += ", families = list(%s)" % ", ".join(
+            "%s = %s" % (json.dumps(o["name"]), json.dumps(o["state_family"])) for o in families)
+    splits = [o for o in f["outputs"] if o.get("container_form") and o["container_form"]["split_by"]]
+    if splits:
+        out += ", splits = list(%s)" % ", ".join(
+            "list(out = %s, by = %s, minus = %d, ends = %s)" % (
+                json.dumps(o["name"]), json.dumps(o["container_form"]["split_by"]), int(o.get("split_minus", 0) or 0),
+                json.dumps("offsets") if o.get("split_ends") == "offsets" else
+                ("TRUE" if o.get("split_ends") else "FALSE"))
+            for o in splits)
     return out
 
 

@@ -87,6 +87,10 @@ const _TREE_LIST = Int64(20)
 const _TREE_TUPLE = Int64(21)
 const _TREE_DICT = Int64(22)
 const _TREE_ARRAY = Int64(23)
+# ABI 15 (capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): explicit folds, a cv given as (train, test) index pairs
+const _VALUE_FOLD_PAIRS = Int64(17)
+# (MOJOLEARN_VALUE_BASE1: or-ed into FOLD_PAIRS, the rows count from 1; the core shifts them once)
+const _VALUE_BASE1 = Int64(512)
 # ABI 11 value kinds (capi/mojolearn_core.h MOJOLEARN_VALUE_DATETIMES / _CALLABLE): read here by their header words, so a
 # constants file generated before they were in the manifest still packs them
 const _VALUE_DATETIMES = Int64(13)
@@ -598,6 +602,11 @@ end
 function _pack!(v::_Named, key::String, x, vtype::AbstractString)
     if x === nothing
         _push!(v, key, _VALUE.None)
+    elseif _is_fold_pairs(x)
+        # ABI 15 (lane wiring-core, as Python's `_fold_pairs_value`): explicit folds, (train, test) row positions per
+        # fold, laid out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV` splitter.
+        # Checked before the list-of-tuples texts: a fold is a pair of integer vectors, never a record of texts
+        _fold_pairs!(v, key, x)
     elseif x isa AbstractVector && !isempty(x) && all(e -> e isa Tuple, x)
         # lane adapt2 (nn1b W4, offer.tuple_texts): a list of tuples, each one text of its fields joined by "\x1f"
         _pack!(v, key, tuple_texts(x), vtype)
@@ -695,6 +704,32 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
                             "true / false, `nothing` for None, a Tuple, Vector or Dict of such values, a numeric " *
                             "array, a model, or a Vector of models)"))
     end
+    return v
+end
+
+# EXPLICIT FOLDS (ABI 15; capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): a non-empty Vector / Tuple of folds, each
+# a 2-Tuple or 2-Pair or 2-Vector (train, test) of integer vectors (scikit-learn's cv as a list of index pairs).
+_is_side(s) = (s isa AbstractVector{<:Integer} && !(eltype(s) <: Bool)) ||
+              (s isa AbstractVector && !isempty(s) && all(e -> e isa Integer && !(e isa Bool), s))
+_is_fold(p) = (p isa Tuple || p isa Pair || p isa AbstractVector) && length(p) == 2 &&
+              _is_side(first(p)) && _is_side(last(p))
+_is_fold_pairs(x) = (x isa AbstractVector || x isa Tuple) && !isempty(x) && !(eltype(x) <: Number) &&
+                    all(_is_fold, x)
+
+# THE FOLDS WORDS (layout only): [P, n_train..., n_test..., every fold's train rows, every fold's test rows], int64.
+# Rows are Julia's 1-based positions AS GIVEN, marked MOJOLEARN_VALUE_BASE1: the core takes 1 off each once (no adapter
+# shifts an index).
+function _fold_pairs!(v::_Named, key::String, pairs)
+    trains = [first(p) for p in pairs]
+    tests = [last(p) for p in pairs]
+    words = Int64[length(pairs)]
+    append!(words, Int64[length(t) for t in trains])
+    append!(words, Int64[length(t) for t in tests])
+    for side in (trains, tests), t in side  # driver-loop: over the folds' sides (the rows are laid out once)
+        append!(words, t)
+    end
+    push!(v.keep, words)
+    _push!(v, key, _VALUE_FOLD_PAIRS | _VALUE_BASE1; integer = Int64(length(words)), tuple = words)
     return v
 end
 
@@ -852,6 +887,18 @@ function _lend!(v::_Named, always = ())
                                           (v.keys[i] in always && !isempty(v.tuples[i])))
             v.kinds[i] |= _VALUE_LENT
             held[v.keys[i]] = v.tuples[i]
+        elseif v.kinds[i] == (_VALUE.array | _VALUE_STRIDED)
+            # ABI 15 (lane wiring-core; parity-large-b PW-4, as Python's `lend`): a DESCRIBED array (a Vector{Float32},
+            # an NN block's state piece) is offered LENT too; the core keeps a dense float32 one as a VIEW of this
+            # memory for the state's life (the NN_BLOCK constructions) and copies any other. PINNED: the model holds
+            # the descriptor and the array it describes (`_Desc.keep`: the caller's own array, or the one laid-out
+            # copy); Julia's collector never moves an array, so holding it keeps the address valid. Do not modify or
+            # resize an array a model was given.
+            words = v.tuples[i]
+            d = findfirst(e -> e isa _Desc && e.words === words, v.keep)  # (the call's few described values)
+            d === nothing && continue
+            v.kinds[i] |= _VALUE_LENT
+            held[v.keys[i]] = v.keep[d]
         end
     end
     return held
@@ -2432,7 +2479,9 @@ function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
     # went 0-based as a copy, and get_params converts what it returns in place)
     if kd == _VALUE.array && handle[] != 0 && !(k in _position_params(typeof(m)))
         held = get(m.lent, k, nothing)
-        if held !== nothing && UInt(pointer(held)) == reinterpret(UInt64, handle[])
+        # (lane wiring-core: a lent described array is held as its `_Desc`; its address is the described array's)
+        held isa _Desc && (held = held.keep)
+        if held isa AbstractArray && UInt(pointer(held)) == reinterpret(UInt64, handle[])
             i = findfirst(p -> String(first(p)) == k, m.params)
             i === nothing || return last(m.params[i])
         end
@@ -2848,27 +2897,69 @@ mutable struct _Function
     by_key::Vector{String}
     # lane parity-wiring (plan.container_of "split_by"): (output, its lengths output, minus) cut into per-item arrays
     splits::Vector{Tuple{String,String,Int}}
+    # lane wiring-core: the split outputs whose split_by output holds each item's END (not its length), and the scalar
+    # I64 outputs answered as a Bool
+    split_ends::Vector{String}
+    bools::Vector{String}
+    # lane wiring-core (parity-main G18 W4): output => (the member family of the state handle it answers, the param
+    # whose given model it may be: "" none): check_cv's cv, get_scorer's scorer
+    handles::Dict{String,Tuple{Int64,String}}
+    # lane wiring-core (G09 W4): output of state handles => its families output (cross_validate's estimator)
+    families::Dict{String,String}
+    # lane wiring-core (G05 W3): the split_ends outputs whose marks are CSR offsets (a leading 0)
+    split_offsets::Vector{String}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[],
-          splits = Tuple{String,String,Int}[]) =
+          splits = Tuple{String,String,Int}[], split_ends = String[], bools = String[],
+          handles = Dict{String,Tuple{Int64,String}}(), families = Dict{String,String}(),
+          split_offsets = String[]) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows),
-              String[x for x in by_key], Tuple{String,String,Int}[x for x in splits])
+              String[x for x in by_key], Tuple{String,String,Int}[x for x in splits],
+              String[x for x in split_ends], String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles),
+              Dict{String,String}(families), String[x for x in split_offsets])
+
+# lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
+# as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
+function _answered_model(f::_Function, name::String, v, values::NamedTuple)
+    (fam, gp) = f.handles[name]
+    h = Int64(v isa AbstractArray ? first(v) : v)
+    h == 0 && return nothing
+    mine = isempty(gp) ? nothing : get(values, Symbol(gp), nothing)
+    mine isa AbstractEstimator && _live(mine) == h && return mine
+    return _model(Estimator{Symbol(_state_class_name(h))}, h, fam, Pair{Symbol,Any}[])
+end
 
 # lane parity-wiring: a function's flat outputs cut by their lengths outputs into Vectors of per-item views (the
 # lengths outputs then left out of the result); layout only
 function _split_outputs(f::_Function, names::Vector{String}, outputs::Vector)
-    isempty(f.splits) && return names, outputs
+    isempty(f.splits) && isempty(f.families) && return names, outputs
     cut = Set{String}()
+    for (name, fam) in f.families
+        # lane wiring-core: an output of NEW state handles the caller owns, with its families output (cross_validate's
+        # estimator): each a model of the class the core names (0, a failed fit: nothing); the families leave
+        i = findfirst(==(name), names)
+        j = findfirst(==(fam), names)
+        (i === nothing || j === nothing) && continue
+        push!(cut, fam)
+        (outputs[i] === nothing || outputs[j] === nothing) && continue
+        outputs[i] = Any[h == 0 ? nothing : _model(Estimator{Symbol(_state_class_name(Int64(h)))}, Int64(h), Int64(fa),
+                                                    Pair{Symbol,Any}[])
+                         for (h, fa) in zip(vec(outputs[i]), vec(outputs[j]))]
+    end
     for (name, by, minus) in f.splits
         i = findfirst(==(name), names)
         j = findfirst(==(by), names)
         (i === nothing || j === nothing || outputs[i] === nothing) && continue
         flat, at, parts = vec(outputs[i]), 0, Any[]
-        for n in vec(outputs[j])
-            len = Int(n) - minus
+        ends = name in f.split_ends  # (lane wiring-core: each item's END, not its length)
+        marks = vec(outputs[j])
+        # (lane wiring-core: CSR offsets, a leading 0 then each item's end: butina_clustering's members)
+        ends && name in f.split_offsets && (marks = marks[2:end])
+        for n in marks
+            len = ends ? Int(n) - at : Int(n) - minus
             push!(parts, view(flat, at+1:at+len))
             at += len
         end
@@ -3180,6 +3271,10 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 end
                 # outputs of positions (the manifest's "positions"): from 1 (a caller's out= array is left as written)
                 f.out_names[k] in f.positions && !haskey(given_dst, f.out_names[k]) && (outputs[k] = _from0(outputs[k]))
+                # lane wiring-core (parity-main G14 W3): a scalar I64 flag as a Bool
+                f.out_names[k] in f.bools && outputs[k] !== nothing && (outputs[k] = outputs[k] != 0)
+                haskey(f.handles, f.out_names[k]) && outputs[k] !== nothing &&
+                    (outputs[k] = _answered_model(f, f.out_names[k], outputs[k], values))
             end
         finally
             result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])

@@ -36,9 +36,9 @@
         {"name": "random_state", "type": "number", "truncate": true, "default": 0, "pack": [{"split32": 18}, {"split32": 21}], "none": 0, "fresh_word": 20, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_xy", "value": "int|None", "doc": "Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "fit", "op": "FIT", "x_rank4": true, "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "x_rank4": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},

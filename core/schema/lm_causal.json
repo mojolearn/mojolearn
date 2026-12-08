@@ -219,7 +219,7 @@
       "note": "lane lm3c: the direct constructor is served from named arrays (Python's block state objects have no C value; their attributes are the arrays), its model the owner it holds (transformer/causal_member.mojo `_new`, `_load_layers`)."
     },
     {
-      "name": "GenerationStream", "kind": 2, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "name": "GenerationStream", "conformance_skip": "own_smoke", "kind": 2, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
       "doc": "A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.",
       "signature": [],
       "words": 1, "fixed": {"0": 2.0},
