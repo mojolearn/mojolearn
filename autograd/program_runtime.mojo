@@ -623,7 +623,13 @@ def train_program_control[E: Exec & Movable & Deinitable](
     (`Program.fit(arrays, checkpoint_every=, checkpoint_path=)`): the PERIODIC instance, chosen here once a fit,
     writes the training checkpoint every `every` batches at a batch boundary; every fit without it runs the instances
     it ran before. `array_first` (0: an epoch's start) is THE ARRAY POSITION a resumed fit continues at: the first
-    epoch starts at that batch (autograd/program_training_checkpoint.mojo)."""
+    epoch starts at that batch (autograd/program_training_checkpoint.mojo).
+
+    nn-blocks-zerocost (2026-11-25): what the batch loop does for a grouped optimizer (lane nn-blocks-pg) and for a
+    graph that may hold a user-defined backward rule (lane nn-blocks-cbw) is decided here, once per fit, as the
+    loop's instance: the instance for an ungrouped optimizer and a graph without custom nodes is the loop as it was
+    (no per-batch or per-epoch test). The two tests below repeat no admission: an invalid optimizer or program
+    raises inside the loop's function in its own order."""
     if period != 0:
         if condition_id > 0 or otherwise_id > 0 or n_iter_no_change > 0 or step_curve != 0 or len(grads_out) != 0:
             raise Error("ValueError: Program.fit(checkpoint_every=) on arrays trains a plain fit: no condition, "
@@ -632,12 +638,6 @@ def train_program_control[E: Exec & Movable & Deinitable](
     if array_first > 0 and (n_iter_no_change > 0 or step_curve != 0):
         raise Error("ValueError: Program.fit continues a checkpoint taken inside an epoch without tol: the stopping "
                     + "rule reads whole epochs")
-
-    nn-blocks-zerocost (2026-11-25): what the batch loop does for a grouped optimizer (lane nn-blocks-pg) and for a
-    graph that may hold a user-defined backward rule (lane nn-blocks-cbw) is decided here, once per fit, as the
-    loop's instance: the instance for an ungrouped optimizer and a graph without custom nodes is the loop as it was
-    (no per-batch or per-epoch test). The two tests below repeat no admission: an invalid optimizer or program
-    raises inside the loop's function in its own order."""
     var grouped = optimizer >= 1 and optimizer <= len(s.opts) and s.opts[optimizer - 1].pg >= 0
     # a custom node is recorded by a replayed OPS_CUSTOM_VJP node, or by one inside a scan's cell
     var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
