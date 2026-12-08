@@ -3,7 +3,7 @@ function varargout = check_cv(varargin)
 %   [cv] = mojolearn.model_selection.check_cv(cv, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y: an array (F32/F64/I32/I64/labels), optional.
-%     cv: The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library (int|estimator|None, default 5).
+%     cv: The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned) (int|estimator|None, default 5).
 %     classifier: Whether the estimator is a classifier (bool, default false).
 %     shuffle: Passed to the KFold or StratifiedKFold built from an int (bool, default false).
 %     random_state: Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split (int|str|None, default null).

@@ -522,7 +522,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 912633728375576272
+const schemaHash int64 = 406947179466728587
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -1398,9 +1398,9 @@ func MCMCSummaryVarNames(v Value) CallOption {
 	return Keyword("var_names", v)
 }
 
-// LastState returns the fitted attribute last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).
-func (e *MCMC) LastState() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "last_state")
+// LastState returns the fitted attribute last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params). Python's named of float64.
+func (e *MCMC) LastState() ([]float64, error) {
+	return attributeItems[float64](e.base(), "last_state")
 }
 
 var mCMCInfo = &estimatorInfo{name: "MCMC", fit: mCMCFitMethod, methods: []*methodInfo{mCMCFitMethod, mCMCGetSamplesMethod, mCMCGetExtraFieldsMethod, mCMCSummaryMethod}, attributes: []string{"last_state"}}
@@ -25853,12 +25853,17 @@ func (e *ByteLanguageModelConfig) Offsets() ([]int64, error) {
 	return attributeVector[int64](e.base(), "offsets")
 }
 
-// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). Python's ragged of int64.
 func (e *ByteLanguageModelConfig) ParameterShapes() ([]int64, error) {
-	return attributeVector[int64](e.base(), "parameter_shapes")
+	return attributeItems[int64](e.base(), "parameter_shapes")
 }
 
-var byteLanguageModelConfigInfo = &estimatorInfo{name: "ByteLanguageModelConfig", fit: nil, methods: []*methodInfo{byteLanguageModelConfigToDictMethod, byteLanguageModelConfigParameterRegistryMethod}, attributes: []string{"n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes"}}
+// ParameterShapeEnds returns the fitted attribute _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
+func (e *ByteLanguageModelConfig) ParameterShapeEnds() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_parameter_shape_ends")
+}
+
+var byteLanguageModelConfigInfo = &estimatorInfo{name: "ByteLanguageModelConfig", fit: nil, methods: []*methodInfo{byteLanguageModelConfigToDictMethod, byteLanguageModelConfigParameterRegistryMethod}, attributes: []string{"n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes", "_parameter_shape_ends"}}
 
 // LanguageModelConfig is Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
 //
@@ -25985,12 +25990,17 @@ func (e *LanguageModelConfig) Offsets() ([]int64, error) {
 	return attributeVector[int64](e.base(), "offsets")
 }
 
-// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). Python's ragged of int64.
 func (e *LanguageModelConfig) ParameterShapes() ([]int64, error) {
-	return attributeVector[int64](e.base(), "parameter_shapes")
+	return attributeItems[int64](e.base(), "parameter_shapes")
 }
 
-var languageModelConfigInfo = &estimatorInfo{name: "LanguageModelConfig", fit: nil, methods: []*methodInfo{languageModelConfigToDictMethod, languageModelConfigParameterRegistryMethod}, attributes: []string{"n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes"}}
+// ParameterShapeEnds returns the fitted attribute _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
+func (e *LanguageModelConfig) ParameterShapeEnds() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_parameter_shape_ends")
+}
+
+var languageModelConfigInfo = &estimatorInfo{name: "LanguageModelConfig", fit: nil, methods: []*methodInfo{languageModelConfigToDictMethod, languageModelConfigParameterRegistryMethod}, attributes: []string{"n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes", "_parameter_shape_ends"}}
 
 // SmallByteLanguageModelTrainer is FP32 decoder language model trainer (AdamW, mean cross-entropy).
 //
@@ -58792,9 +58802,9 @@ func ParallelQueriesQuerySortResults(v bool) CallOption {
 	return Keyword("sort_results", Bool(v))
 }
 
-// LastShards returns the fitted attribute last_shards_: One row per block of the last query: its first row, its end row and its device.
-func (e *ParallelQueries) LastShards() (*Matrix[int64], error) {
-	return attributeAs[int64](e.base(), "last_shards_")
+// LastShards returns the fitted attribute last_shards_: One row per block of the last query: its first row, its end row and its device (Python: a list of dicts). Python's records of float64.
+func (e *ParallelQueries) LastShards() ([]float64, error) {
+	return attributeItems[float64](e.base(), "last_shards_")
 }
 
 var parallelQueriesInfo = &estimatorInfo{name: "ParallelQueries", fit: nil, methods: []*methodInfo{parallelQueriesQueryMethod}, attributes: []string{"last_shards_"}}
@@ -58919,9 +58929,9 @@ func (e *ReferenceShardedNeighbors) PredictProba(x Array, opts ...CallOption) (*
 	return out.(*Matrix[float32]), nil
 }
 
-// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.
-func (e *ReferenceShardedNeighbors) LastShards() (*Matrix[int64], error) {
-	return attributeAs[int64](e.base(), "last_shards_")
+// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device. Python's records of float64.
+func (e *ReferenceShardedNeighbors) LastShards() ([]float64, error) {
+	return attributeItems[float64](e.base(), "last_shards_")
 }
 
 var referenceShardedNeighborsInfo = &estimatorInfo{name: "ReferenceShardedNeighbors", fit: nil, methods: []*methodInfo{referenceShardedNeighborsKneighborsMethod, referenceShardedNeighborsPredictMethod, referenceShardedNeighborsPredictProbaMethod}, attributes: []string{"last_shards_"}}
@@ -76312,13 +76322,9 @@ func (e *HostForest) Predict(x Array, opts ...CallOption) (*Matrix[float32], err
 
 var hostForestPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
-func (e *HostForest) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().call(hostForestPredictProbaMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	return out.(*Matrix[float32]), nil
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]).
+func (e *HostForest) PredictProba(x Array, opts ...CallOption) (Array, error) {
+	return e.base().call(hostForestPredictProbaMethod, x, nil, opts)
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features the model expects.
@@ -85144,9 +85150,9 @@ func (e *LogisticRegressionCV) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares).
-func (e *LogisticRegressionCV) Scores() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "scores_")
+// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). Python's labels_dict of float64.
+func (e *LogisticRegressionCV) Scores() ([]float64, error) {
+	return attributeItems[float64](e.base(), "scores_")
 }
 
 // Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list of float64.

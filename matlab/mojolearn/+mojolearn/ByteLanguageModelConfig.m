@@ -27,7 +27,7 @@ classdef ByteLanguageModelConfig < mojolearn.Model
         profile  % The name of the training profile this shape selects.
         parameter_names  % The name of every parameter tensor, in packing order.
         offsets  % Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
-        parameter_shapes  % The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+        parameter_shapes  % The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
     end
 
     methods

@@ -3986,8 +3986,9 @@ def classes_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "clas
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
-/-- The held-out accuracy of each fold and C (one table every class label shares). (Python's `scores_`, shape [f,m].) -/
-def scores_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "scores_" 0
+/-- The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). (Python's `scores_`, shape [f,m].) -/
+def scores_ (m : LogisticRegressionCV) : IO Value := do
+  return Runtime.contain "labels_dict" #[] false (← Runtime.attr m.model "scores_" 0)
 
 /-- The grid of C values searched. (Python's `Cs_`, shape [m].) -/
 def Cs_ (m : LogisticRegressionCV) : IO Value := do

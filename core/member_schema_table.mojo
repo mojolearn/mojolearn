@@ -24,7 +24,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, SCHEMA_ESTIMATOR_TRANSFORMER,
     SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_HOOK, SCHEMA_IGNORED, SCHEMA_INPUT_CLASSES,
     SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_SCALARS, SCHEMA_INPUT_SPARSE,
-    SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
+    SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3, SCHEMA_INPUT_X4, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
     SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INPUT_Y_RAW, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES,
     SCHEMA_MAX_LEAVES, SCHEMA_MODE, SCHEMA_NAMED_ARRAYS, SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST,
     SCHEMA_OP_NAMES, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF,
@@ -88,7 +88,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 912633728375576272
+comptime SCHEMA_HASH = 406947179466728587
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -11399,7 +11399,7 @@ comptime SCHEMA_TEXT_UMAP_INIT_KIND0: StaticString = "mojolearn: init must be 2-
 comptime SCHEMA_TEXT_UMAP_INIT_KIND1: StaticString = "mojolearn: init must be 2-D, got 0-D shape (). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
 comptime SCHEMA_TEXT_UMAP_INIT_KIND2: StaticString = "mojolearn: init must be 2-D, got 0-D shape (). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
 comptime SCHEMA_TEXT_UMAP_INIT_KIND4: StaticString = "TypeError: inputs must contain numeric scalars"
-comptime SCHEMA_TEXT_UMAP_INIT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: init as an array (an initial embedding) is not supported yet"
+comptime SCHEMA_TEXT_UMAP_INIT_KIND5: StaticString = "mojolearn: init must be 2-D, got 1-D shape ({numbers_len},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
 comptime SCHEMA_TEXT_UMAP_INIT_KIND7: StaticString = "TypeError: {estimator}: init takes str or array, not a dict"
 comptime SCHEMA_TEXT_UMAP_INIT_ENUM: StaticString = "ValueError: UMAP init={repr} must be 'spectral', 'multi_component', 'random', 'pca' or an array"
 comptime SCHEMA_TEXT_UMAP_INIT_FORM0ENUM: StaticString = "ValueError: UMAP init={repr} must be 'spectral', 'multi_component', 'random', 'pca' or an array"
@@ -38021,14 +38021,14 @@ def _estimator_25() -> SchemaEstimator:
     p17.value_stage = SCHEMA_STAGE_FIT_XY
     p17.text_read = 1
     e.params.append(p17^)
-    var m0 = SchemaMethod("fit", 3, 0, 23, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 16407, 0, -1, 0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
-    var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    var m1 = SchemaMethod("predict", 4, 0, 16385, 1, 2, 1)
     m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
-    var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    var m2 = SchemaMethod("predict_proba", 5, 0, 16385, 1, 0, 0)
     m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -46618,6 +46618,7 @@ def _estimator_62() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_FIT_XY
     m0_p0.value_stage = SCHEMA_STAGE_FIT_XY
     m0.params.append(m0_p0^)
+    m0.fit_keywords_of = 0
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
@@ -57047,10 +57048,10 @@ def _estimator_101() -> SchemaEstimator:
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
-    var m4 = SchemaMethod("get_tree_leaf_counts", 4, 0, 256, 3, 3, 0)
+    var m4 = SchemaMethod("get_tree_leaf_counts", 4, 0, 256, 3, 9, 0)
     m4.query = 1
     m4.out_names.append("leaf_counts")
-    m4.out_dtypes.append(3)
+    m4.out_dtypes.append(9)
     m4.out_ranks.append(1)
     m4.out_blocks.append(68)
     m4.out_roles.append(0)
@@ -58702,10 +58703,10 @@ def _estimator_104() -> SchemaEstimator:
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
-    var m4 = SchemaMethod("get_tree_leaf_counts", 4, 0, 256, 3, 3, 0)
+    var m4 = SchemaMethod("get_tree_leaf_counts", 4, 0, 256, 3, 9, 0)
     m4.query = 1
     m4.out_names.append("leaf_counts")
-    m4.out_dtypes.append(3)
+    m4.out_dtypes.append(9)
     m4.out_ranks.append(1)
     m4.out_blocks.append(68)
     m4.out_roles.append(0)
@@ -58852,10 +58853,10 @@ def _estimator_105() -> SchemaEstimator:
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
-    var m4 = SchemaMethod("get_tree_leaf_counts", 4, 0, 256, 3, 3, 0)
+    var m4 = SchemaMethod("get_tree_leaf_counts", 4, 0, 256, 3, 9, 0)
     m4.query = 1
     m4.out_names.append("leaf_counts")
-    m4.out_dtypes.append(3)
+    m4.out_dtypes.append(9)
     m4.out_ranks.append(1)
     m4.out_blocks.append(68)
     m4.out_roles.append(0)
@@ -66538,6 +66539,8 @@ def _estimator_141() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("parameter_shapes", 0, 89, 0, 1, 3)
     e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_parameter_shape_ends", 0, 90, 0, 1, 3)
+    e.attributes.append(a7^)
     return e^
 
 
@@ -66873,6 +66876,8 @@ def _estimator_142() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("parameter_shapes", 0, 89, 0, 1, 3)
     e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_parameter_shape_ends", 0, 90, 0, 1, 3)
+    e.attributes.append(a7^)
     return e^
 
 

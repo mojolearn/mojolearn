@@ -179,6 +179,9 @@ comptime FN_CHEM_MOLECULAR_DESCRIPTORS = "chem.molecular_descriptors"
 #: chem.molecular_descriptors's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
 #: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 comptime FN_CHEM_BUTINA_CLUSTERING = "chem.butina_clustering"
+#: chem.butina_clustering's members is Python's list of arrays: FunctionOutputs.split("members", FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_BY, FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_MINUS).
+comptime FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_BY = "offsets"
+comptime FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_MINUS = 0
 #: MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
 comptime FN_CHEM_MAXMIN_PICK = "chem.maxmin_pick"
 #: Split conformal prediction intervals for regression (MAPIE's split method).
@@ -663,6 +666,12 @@ comptime FN_MODEL_SELECTION_SPLIT_DESCRIPTOR = "model_selection.split_descriptor
 #: model_selection.split_descriptor's fold_sizes is Python's list of ints: FunctionOutputs.ints("fold_sizes").
 #: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 comptime FN_MODEL_SELECTION_DEFAULT_FOLDS = "model_selection.default_folds"
+#: model_selection.default_folds's train is Python's list of arrays: FunctionOutputs.split("train", FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_MINUS).
+comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_BY = "train_ends"
+comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_MINUS = 0
+#: model_selection.default_folds's test is Python's list of arrays: FunctionOutputs.split("test", FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_BY, FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_MINUS).
+comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_BY = "test_ends"
+comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_MINUS = 0
 #: Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 comptime FN_MODEL_SELECTION_CHECK_CV = "model_selection.check_cv"
 #: Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
@@ -673,6 +682,12 @@ comptime FN_MODEL_SELECTION_GET_SCORER_NAMES = "model_selection.get_scorer_names
 comptime FN_MODEL_SELECTION_GET_SCORER = "model_selection.get_scorer"
 #: Evaluate one or more scores by cross-validation, with fit and score times.
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE = "model_selection.cross_validate"
+#: model_selection.cross_validate's indices_train is Python's list of arrays: FunctionOutputs.split("indices_train", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_MINUS).
+comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_BY = "indices_train_ends"
+comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_MINUS = 0
+#: model_selection.cross_validate's indices_test is Python's list of arrays: FunctionOutputs.split("indices_test", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_MINUS).
+comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_BY = "indices_test_ends"
+comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_MINUS = 0
 #: Return each row's prediction from the fold that held it out.
 comptime FN_MODEL_SELECTION_CROSS_VAL_PREDICT = "model_selection.cross_val_predict"
 #: Training and test scores for each value of one parameter.

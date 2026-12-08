@@ -6,7 +6,7 @@ function varargout = split_descriptor(varargin)
 %     y: an array (F32/F64/I32/I64).
 %     groups: an array (F32/F64/I32/I64), optional.
 %     estimator: The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds are stratified) (estimator|None, default null).
-%     cv: The cv given to cross_val_score: None (five folds), an int, or a splitter. Precomputed folds have no value form in the C library (the folds a caller holds are its own) (int|estimator|None, default null).
+%     cv: The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS) (int|estimator|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: schema, n_rows, n_features, X_sha256, y_sha256, groups_sha256, fold_assignment_sha256, n_folds, fold_sizes, sha256
 %

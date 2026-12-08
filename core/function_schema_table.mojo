@@ -25,7 +25,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, SCHEMA_ESTIMATOR_TRANSFORMER,
     SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_HOOK, SCHEMA_IGNORED, SCHEMA_INPUT_CLASSES,
     SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_SCALARS, SCHEMA_INPUT_SPARSE,
-    SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
+    SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3, SCHEMA_INPUT_X4, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
     SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INPUT_Y_RAW, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES,
     SCHEMA_MAX_LEAVES, SCHEMA_MODE, SCHEMA_NAMED_ARRAYS, SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST,
     SCHEMA_OP_NAMES, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF,
@@ -50,7 +50,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 541
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 912633728375576272
+comptime FUNCTION_SCHEMA_HASH = 406947179466728587
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -19081,14 +19081,14 @@ def _layout_3() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("p"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_MULTIPLY_P_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_MULTIPLY_Q_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -19170,14 +19170,14 @@ def _layout_4() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_ROTATE_Q_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("vectors"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_ROTATE_VECTORS_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -19246,21 +19246,21 @@ def _layout_5() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("q0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_Q0_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("q1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_Q1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_T_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19329,7 +19329,7 @@ def _layout_6() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_TO_MATRIX_Q_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19398,7 +19398,7 @@ def _layout_7() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("matrix"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_MATRIX_TO_QUATERNION_MATRIX_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19494,7 +19494,7 @@ def _layout_8() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_TO_EULER_Q_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19591,7 +19591,7 @@ def _layout_9() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("angles"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EULER_TO_QUATERNION_ANGLES_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19674,21 +19674,21 @@ def _layout_10() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_LAT_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_LON_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("alt"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_ALT_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19776,21 +19776,21 @@ def _layout_11() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19878,42 +19878,42 @@ def _layout_12() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20001,42 +20001,42 @@ def _layout_13() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20124,42 +20124,42 @@ def _layout_14() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LAT_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LON_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("h"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_H_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20247,42 +20247,42 @@ def _layout_15() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LAT_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LON_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("h"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_H_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20370,42 +20370,42 @@ def _layout_16() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("e1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_E1_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("n1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_N1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("u1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_U1_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20493,42 +20493,42 @@ def _layout_17() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_N_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_E_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("d"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_D_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20616,42 +20616,42 @@ def _layout_18() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_E_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_N_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("u"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_U_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20739,42 +20739,42 @@ def _layout_19() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_N_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_E_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("d"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_D_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_LAT0_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_LON0_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_H0_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20836,28 +20836,28 @@ def _layout_20() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("era"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_ERA_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -20919,28 +20919,28 @@ def _layout_21() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_X_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_Y_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_Z_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("era"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_ERA_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21002,14 +21002,14 @@ def _layout_22() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("jd_day"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EARTH_ROTATION_ANGLE_JD_DAY_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("jd_fraction"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EARTH_ROTATION_ANGLE_JD_FRACTION_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -21092,28 +21092,28 @@ def _layout_23() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LAT1_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LON1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("lat2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LAT2_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lon2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LON2_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21211,28 +21211,28 @@ def _layout_24() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LAT1_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LON1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("lat2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LAT2_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lon2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LON2_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21336,28 +21336,28 @@ def _layout_25() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_LAT1_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_LON1_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("azimuth1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_AZIMUTH1_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("distance"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_DISTANCE_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21446,42 +21446,42 @@ def _layout_26() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_A_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("ecc"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_ECC_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("inc"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_INC_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("raan"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
     a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_RAAN_DTYPE_TEXT)
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("argp"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
     a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_ARGP_DTYPE_TEXT)
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("nu"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
     a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_NU_DTYPE_TEXT)
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -21567,14 +21567,14 @@ def _layout_27() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("r"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_STATE_TO_KEPLER_R_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_STATE_TO_KEPLER_V_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -21674,21 +21674,21 @@ def _layout_28() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_R0_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_V0_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_T_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -22004,21 +22004,21 @@ def _layout_29() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_R0_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_V0_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t_eval"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_T_EVAL_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -22281,21 +22281,21 @@ def _layout_30() -> FunctionLayout:
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
     a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_R0_DTYPE_TEXT)
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
     a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_V0_DTYPE_TEXT)
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t_eval"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
     a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_T_EVAL_DTYPE_TEXT)
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_U32
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -51842,6 +51842,9 @@ def _params_295() -> SchemaEstimator:
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p3_f0.word_index.append(6)
+    p3_f0.word_what.append(4)
+    p3_f0.word_const.append(4.0)
     p3.forms.append(p3_f0^)
     var p3_f1 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p3.forms.append(p3_f1^)

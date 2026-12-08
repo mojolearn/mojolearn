@@ -35,7 +35,7 @@ classdef LogisticRegressionCV < mojolearn.Model
         n_iter_  % The number of iterations of the final fit.
         classes_  % The sorted class labels.
         n_features_in_  % The number of features seen in `fit`.
-        scores_  % The held-out accuracy of each fold and C (one table every class label shares).
+        scores_  % The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).
         Cs_  % The grid of C values searched.
     end
 

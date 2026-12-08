@@ -117,7 +117,7 @@ const _F_chem_read_smiles = _Function("chem.read_smiles", _NO_TYPES)
 const _F_chem_morgan_fingerprint = _Function("chem.morgan_fingerprint", _NO_TYPES)
 const _F_chem_path_fingerprint = _Function("chem.path_fingerprint", _NO_TYPES)
 const _F_chem_molecular_descriptors = _Function("chem.molecular_descriptors", _NO_TYPES)
-const _F_chem_butina_clustering = _Function("chem.butina_clustering", _NO_TYPES)
+const _F_chem_butina_clustering = _Function("chem.butina_clustering", _NO_TYPES; splits = Tuple{String,String,Int}[("members", "offsets", 0)], split_ends = String["members"], split_offsets = String["members"])
 const _F_chem_maxmin_pick = _Function("chem.maxmin_pick", Dict{String,String}("first_picks" => "list|tuple|None"))
 const _F_conformal_split_conformal_interval = _Function("conformal.split_conformal_interval", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
 const _F_conformal_split_conformal_set = _Function("conformal.split_conformal_set", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
@@ -209,8 +209,8 @@ const _F_linalg_svd = _Function("linalg.svd", _NO_TYPES)
 const _F_linalg_expm = _Function("linalg.expm", _NO_TYPES)
 const _F_linalg_expm_multiply = _Function("linalg.expm_multiply", Dict{String,String}("t" => "float|array|None"))
 const _F_linalg_fast_matmul_fused = _Function("linalg_fast.matmul_fused", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
-const _F_linalg_fast_has_fused = _Function("linalg_fast.has_fused", _NO_TYPES)
-const _F_linalg_fast_has_bf16 = _Function("linalg_fast.has_bf16", _NO_TYPES)
+const _F_linalg_fast_has_fused = _Function("linalg_fast.has_fused", _NO_TYPES; bools = String["available"])
+const _F_linalg_fast_has_bf16 = _Function("linalg_fast.has_bf16", _NO_TYPES; bools = String["available"])
 const _F_linalg_fast_to_bf16 = _Function("linalg_fast.to_bf16", _NO_TYPES)
 const _F_linalg_fast_from_bf16 = _Function("linalg_fast.from_bf16", _NO_TYPES)
 const _F_linalg_fast_matmul_bf16 = _Function("linalg_fast.matmul_bf16", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
@@ -229,7 +229,7 @@ const _F_lowbit_pack = _Function("lowbit.pack", _NO_TYPES; lists = String["weigh
 const _F_lowbit_unpack = _Function("lowbit.unpack", _NO_TYPES; lists = String["weights"], named = String["weights"])
 const _F_lowbit_materialize = _Function("lowbit.materialize", _NO_TYPES; lists = String["weights"], named = String["weights"])
 const _F_lowbit_format_of = _Function("lowbit.format_of", _NO_TYPES; lists = String["weights"], named = String["weights"])
-const _F_lowbit_is_packed = _Function("lowbit.is_packed", _NO_TYPES)
+const _F_lowbit_is_packed = _Function("lowbit.is_packed", _NO_TYPES; bools = String["packed"])
 const _F_lowbit_pack_one = _Function("lowbit.pack_one", _NO_TYPES)
 const _F_lowbit_materialize_one = _Function("lowbit.materialize_one", _NO_TYPES)
 const _F_lowbit_widen_bf16 = _Function("lowbit.widen_bf16", _NO_TYPES)
@@ -355,12 +355,12 @@ const _F_metrics_davies_bouldin_score = _Function("metrics.davies_bouldin_score"
 const _F_metrics_normalized_mutual_info_score = _Function("metrics.normalized_mutual_info_score", _NO_TYPES)
 const _F_metrics_pair_confusion_matrix = _Function("metrics.pair_confusion_matrix", _NO_TYPES)
 const _F_model_selection_split_descriptor = _Function("model_selection.split_descriptor", _NO_TYPES)
-const _F_model_selection_default_folds = _Function("model_selection.default_folds", _NO_TYPES)
-const _F_model_selection_check_cv = _Function("model_selection.check_cv", _NO_TYPES)
+const _F_model_selection_default_folds = _Function("model_selection.default_folds", _NO_TYPES; splits = Tuple{String,String,Int}[("train", "train_ends", 0), ("test", "test_ends", 0)], split_ends = String["train", "test"])
+const _F_model_selection_check_cv = _Function("model_selection.check_cv", _NO_TYPES; handles = Dict{String,Tuple{Int64,String}}("cv" => (57, "cv")))
 const _F_model_selection_train_test_split = _Function("model_selection.train_test_split", _NO_TYPES; lists = String["arrays"])
 const _F_model_selection_get_scorer_names = _Function("model_selection.get_scorer_names", _NO_TYPES)
-const _F_model_selection_get_scorer = _Function("model_selection.get_scorer", _NO_TYPES)
-const _F_model_selection_cross_validate = _Function("model_selection.cross_validate", _NO_TYPES)
+const _F_model_selection_get_scorer = _Function("model_selection.get_scorer", _NO_TYPES; handles = Dict{String,Tuple{Int64,String}}("scorer" => (57, "scoring")))
+const _F_model_selection_cross_validate = _Function("model_selection.cross_validate", _NO_TYPES; splits = Tuple{String,String,Int}[("indices_train", "indices_train_ends", 0), ("indices_test", "indices_test_ends", 0)], split_ends = String["indices_train", "indices_test"], families = Dict{String,String}("estimator" => "estimator_family"))
 const _F_model_selection_cross_val_predict = _Function("model_selection.cross_val_predict", _NO_TYPES)
 const _F_model_selection_validation_curve = _Function("model_selection.validation_curve", Dict{String,String}("param_range" => "list|tuple|array"))
 const _F_model_selection_learning_curve = _Function("model_selection.learning_curve", Dict{String,String}("train_sizes" => "list|tuple|array"))
@@ -7086,7 +7086,7 @@ Describe a cross-validation split so a run can be reproduced: digests of X, y, g
 - `y`: an array (F32/F64/I32/I64).
 - `groups`: an array (F32/F64/I32/I64), optional.
 - `estimator` (default `nothing`): The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds are stratified).
-- `cv` (default `nothing`): The cv given to cross_val_score: None (five folds), an int, or a splitter. Precomputed folds have no value form in the C library (the folds a caller holds are its own).
+- `cv` (default `nothing`): The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (schema, n_rows, n_features, X_sha256, y_sha256, groups_sha256, fold_assignment_sha256, n_folds, fold_sizes, sha256).
@@ -7113,7 +7113,7 @@ default_folds(y; n_splits = Mojolearn._UNSET, classifier = Mojolearn._UNSET, dev
 Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 
 - `y`: an array (F32/F64/I32/I64/labels), optional.
-- `cv` (default `5`): The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library.
+- `cv` (default `5`): The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned).
 - `classifier` (default `false`): Whether the estimator is a classifier.
 - `shuffle` (default `false`): Passed to the KFold or StratifiedKFold built from an int.
 - `random_state` (default `nothing`): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split.

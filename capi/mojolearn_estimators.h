@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 912633728375576272LL
+#define MOJOLEARN_SCHEMA_HASH 406947179466728587LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2922,7 +2922,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   predict_classes    MOJOLEARN_OP_PREDICT query 0 (X:F32[n,d]) -> I64[n]
- *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts I64)
+ *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts U32)
  *   get_leaf_values    MOJOLEARN_OP_PREDICT query 2 () -> (leaf_values F64)
  * GradientBoosting attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -3093,7 +3093,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   predict_classes    MOJOLEARN_OP_PREDICT query 0 (X:F32[n,d]) -> I64[n]
- *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts I64)
+ *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts U32)
  *   get_leaf_values    MOJOLEARN_OP_PREDICT query 2 () -> (leaf_values F64)
  * OrderedRMSE attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -3127,7 +3127,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   predict_classes    MOJOLEARN_OP_PREDICT query 0 (X:F32[n,d]) -> I64[n]
- *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts I64)
+ *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts U32)
  *   get_leaf_values    MOJOLEARN_OP_PREDICT query 2 () -> (leaf_values F64)
  * ExperimentalTwoLevelFeatureFreq attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -4169,6 +4169,7 @@
  *   parameter_names        MOJOLEARN_BLOCK_FAMILY+22 [t] text
  *   offsets                MOJOLEARN_BLOCK_FAMILY+29 [t] I64
  *   parameter_shapes       MOJOLEARN_BLOCK_FAMILY+25 [s] I64
+ *   _parameter_shape_ends  MOJOLEARN_BLOCK_FAMILY+26 [p] I64
  */
 
 #define MOJOLEARN_EST_LANGUAGEMODELCONFIG "LanguageModelConfig"
@@ -4199,6 +4200,7 @@
  *   parameter_names        MOJOLEARN_BLOCK_FAMILY+22 [t] text
  *   offsets                MOJOLEARN_BLOCK_FAMILY+29 [t] I64
  *   parameter_shapes       MOJOLEARN_BLOCK_FAMILY+25 [s] I64
+ *   _parameter_shape_ends  MOJOLEARN_BLOCK_FAMILY+26 [p] I64
  */
 
 #define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINER "SmallByteLanguageModelTrainer"

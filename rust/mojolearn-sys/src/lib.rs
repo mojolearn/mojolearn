@@ -558,10 +558,14 @@ pub const MOJOLEARN_VALUE_TREE: i64 = 16;
 /// ABI 15: EXPLICIT FOLDS (a cv given as a list of (train, test) index pairs): integers[i] W int64 words at tuples[i],
 /// THE FOLDS WORDS [P, n_train_0 .. n_train_{P-1}, n_test_0 .. n_test_{P-1}, every pair's train rows end to end, every
 /// pair's test rows end to end]. Copied once. The core makes an `_IterableCV` splitter of them for a `cv` parameter
-/// (a function call's is freed after the call; a construction's lives with the process, as a handle the caller never
-/// sees), or takes them as `_IterableCV`'s own cv. Travels through the calls that take `handles`. An adapter only lays
-/// the pairs out.
+/// (a handle the caller never sees, freed exactly once by what keeps it: with the state for a construction, set_params
+/// or a search's grid entry; with the RESULT for a call that keeps one, at mojolearn_result_free; after the call
+/// otherwise, and at once on a refusal), or takes them as `_IterableCV`'s own cv. Travels through the calls that take
+/// `handles`. An adapter only lays the pairs out.
 pub const MOJOLEARN_VALUE_FOLD_PAIRS: i64 = 17;
+/// ABI 15 (lane wiring-core): or-ed into a FOLD_PAIRS kind: its rows count from 1 (a 1-based language: Julia, R); the
+/// core takes 1 off each row once, at admission. No adapter shifts an index.
+pub const MOJOLEARN_VALUE_BASE1: i64 = 512;
 /// `#define MOJOLEARN_TREE_LIST` of the header.
 pub const MOJOLEARN_TREE_LIST: i64 = 20;
 /// `#define MOJOLEARN_TREE_TUPLE` of the header.
@@ -646,6 +650,9 @@ pub const MOJOLEARN_INPUT_SPARSE: i64 = 4096;
 /// ABI 10 (lane audit-p3-m-xcl X3; schema "y:batch[n,c]"): y is handed to the member AS GIVEN (no label encoding, no
 /// cast): Harmony's batch covariates. SCHEMA_INPUT_Y_RAW in core/member_schema_types.mojo.
 pub const MOJOLEARN_INPUT_Y_RAW: i64 = 8192;
+/// ABI 15 (lane wiring-core): X of rank 4 (n x c x h x w, a CNN's images): pass it as n rows of c * h * w columns in C
+/// order (the member reads n x CHW; no steps word). SCHEMA_INPUT_X4 in core/member_schema_types.mojo.
+pub const MOJOLEARN_INPUT_X4: i64 = 16384;
 /// Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
 /// double (mojolearn_member_call's *value: score).
 pub const MOJOLEARN_OUTPUT_SELF: i64 = 0;
@@ -860,7 +867,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 912633728375576272;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 406947179466728587;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

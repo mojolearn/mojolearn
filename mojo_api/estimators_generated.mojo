@@ -897,7 +897,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 912633728375576272
+comptime MOJO_API_SCHEMA_HASH = 406947179466728587
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -17622,9 +17622,13 @@ struct ByteLanguageModelConfig(Movable):
         """Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (shape [t], I64)."""
         return self.member.attribute_as_f64(String("offsets"))
 
-    def parameter_shapes(self) raises -> List[Float64]:
-        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends) (shape [s], I64)."""
-        return self.member.attribute_as_f64(String("parameter_shapes"))
+    def parameter_shapes(self) raises -> List[Int]:
+        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's ragged of int)."""
+        return self.member.attribute_ints(String("parameter_shapes"))
+
+    def _parameter_shape_ends(self) raises -> List[Float64]:
+        """Where each tensor's dimensions end in parameter_shapes (shape [p], I64)."""
+        return self.member.attribute_as_f64(String("_parameter_shape_ends"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ByteLanguageModelConfig of the same parameters."""
@@ -17726,9 +17730,13 @@ struct LanguageModelConfig(Movable):
         """Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (shape [t], I64)."""
         return self.member.attribute_as_f64(String("offsets"))
 
-    def parameter_shapes(self) raises -> List[Float64]:
-        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends) (shape [s], I64)."""
-        return self.member.attribute_as_f64(String("parameter_shapes"))
+    def parameter_shapes(self) raises -> List[Int]:
+        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's ragged of int)."""
+        return self.member.attribute_ints(String("parameter_shapes"))
+
+    def _parameter_shape_ends(self) raises -> List[Float64]:
+        """Where each tensor's dimensions end in parameter_shapes (shape [p], I64)."""
+        return self.member.attribute_as_f64(String("_parameter_shape_ends"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted LanguageModelConfig of the same parameters."""
@@ -41113,7 +41121,7 @@ struct ParallelQueries(Movable):
         return self.member.call_named(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def last_shards_(self) raises -> List[Float64]:
-        """One row per block of the last query: its first row, its end row and its device (shape [m,3], I64)."""
+        """One row per block of the last query: its first row, its end row and its device (Python: a list of dicts) (Python's records of float)."""
         return self.member.attribute_as_f64(String("last_shards_"))
 
     def clone(self) raises -> Self:
@@ -41192,7 +41200,7 @@ struct ReferenceShardedNeighbors(Movable):
         return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def last_shards_(self) raises -> List[Float64]:
-        """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (shape [m,6], I64)."""
+        """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (Python's records of float)."""
         return self.member.attribute_as_f64(String("last_shards_"))
 
     def clone(self) raises -> Self:
@@ -51871,9 +51879,9 @@ struct HostForest(Movable):
         """`predict`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def n_features_in_(self) raises -> Int:
         """Number of features the model expects (shape scalar, I64)."""
@@ -57311,9 +57319,9 @@ struct LogisticRegressionCV(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def scores_(self) raises -> List[Float32]:
-        """The held-out accuracy of each fold and C (one table every class label shares) (shape [f,m], F32)."""
-        return self.member.attribute_f32(String("scores_"))
+    def scores_(self) raises -> List[Float64]:
+        """The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (Python's labels_dict of float)."""
+        return self.member.attribute_as_f64(String("scores_"))
 
     def Cs_(self) raises -> List[Float64]:
         """The grid of C values searched (Python's list of float)."""

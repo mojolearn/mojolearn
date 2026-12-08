@@ -742,7 +742,7 @@ def test_genfix_fixed_length_array_output(repo):
     assert ok and found == [], found
     layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
     assert "    o2.bound_add = 11" in layout and not any(x.startswith("    o2.dim0") for x in layout)
-    assert fn.output_rank(f["outputs"][2]) == 1 and fn.manifest_output(f, f["outputs"][2])["rank"] == 1
+    assert fn.output_rank(f["outputs"][2]) == 1 and fn.manifest_output(gen, f, f["outputs"][2])["rank"] == 1
     bounded = good()
     bounded["outputs"][2] = dict(bounded["outputs"][2], shape="[11]", bound="n")
     assert any("a count shape" in x for x in checked(bounded)[1])
@@ -1016,7 +1016,7 @@ def test_wave1_state_output(repo, monkeypatch):
     layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
     assert '    var o0 = FunctionOutputSpec(String("made"), 3, 3, 1, -1)' in layout
     assert "    o0.state_family = %d" % gen.family_of("SURVIVAL") in layout and "    o0.state_kind = 0" in layout
-    out = fn.manifest_output(f, f["outputs"][0])
+    out = fn.manifest_output(gen, f, f["outputs"][0])
     assert out["kind"] == "state" and out["kind_name"] == "KaplanMeierFitter" and out["rank"] == 1
     f["outputs"] = [dict(f["outputs"][0], kind_name="Nope")]
     assert any("kind_name 'Nope' is no schema estimator" in x for x in checked(f)[1])

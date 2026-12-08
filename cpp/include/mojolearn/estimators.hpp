@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 912633728375576272LL;
+inline constexpr std::int64_t schema_hash = 406947179466728587LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -702,7 +702,8 @@ public:
     }
 
     /// last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).
-    std::vector<Matrix<double>> last_state() { return list_attribute("last_state"); }
+    /// Python's named.
+    std::vector<double> last_state() { return items_attribute<double>("last_state"); }
 };
 
 /// A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).
@@ -10104,7 +10105,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
-    /// get_tree_leaf_counts(): answers, every output by name, in the outputs' order (Outputs: leaf_counts I64).
+    /// get_tree_leaf_counts(): answers, every output by name, in the outputs' order (Outputs: leaf_counts U32).
     Outputs get_tree_leaf_counts(const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
@@ -10684,7 +10685,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
-    /// get_tree_leaf_counts(): answers, every output by name, in the outputs' order (Outputs: leaf_counts I64).
+    /// get_tree_leaf_counts(): answers, every output by name, in the outputs' order (Outputs: leaf_counts U32).
     Outputs get_tree_leaf_counts(const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
@@ -10814,7 +10815,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
-    /// get_tree_leaf_counts(): answers, every output by name, in the outputs' order (Outputs: leaf_counts I64).
+    /// get_tree_leaf_counts(): answers, every output by name, in the outputs' order (Outputs: leaf_counts U32).
     Outputs get_tree_leaf_counts(const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
@@ -14319,9 +14320,13 @@ public:
     template <class T = std::int64_t>
     Matrix<T> offsets() { return attribute<T>("offsets"); }
 
-    /// parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+    /// parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
+    /// Python's ragged.
+    std::vector<std::int64_t> parameter_shapes() { return items_attribute<std::int64_t>("parameter_shapes"); }
+
+    /// _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
     template <class T = std::int64_t>
-    Matrix<T> parameter_shapes() { return attribute<T>("parameter_shapes"); }
+    Matrix<T> _parameter_shape_ends() { return attribute<T>("_parameter_shape_ends"); }
 };
 
 /// Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
@@ -14416,9 +14421,13 @@ public:
     template <class T = std::int64_t>
     Matrix<T> offsets() { return attribute<T>("offsets"); }
 
-    /// parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+    /// parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
+    /// Python's ragged.
+    std::vector<std::int64_t> parameter_shapes() { return items_attribute<std::int64_t>("parameter_shapes"); }
+
+    /// _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
     template <class T = std::int64_t>
-    Matrix<T> parameter_shapes() { return attribute<T>("parameter_shapes"); }
+    Matrix<T> _parameter_shape_ends() { return attribute<T>("_parameter_shape_ends"); }
 };
 
 /// FP32 decoder language model trainer (AdamW, mean cross-entropy).
@@ -30007,9 +30016,9 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
-    /// last_shards_: One row per block of the last query: its first row, its end row and its device.
-    template <class T = std::int64_t>
-    Matrix<T> last_shards_() { return attribute<T>("last_shards_"); }
+    /// last_shards_: One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).
+    /// Python's records.
+    std::vector<double> last_shards_() { return items_attribute<double>("last_shards_"); }
 };
 
 /// Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own.
@@ -30081,8 +30090,8 @@ public:
     }
 
     /// last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.
-    template <class T = std::int64_t>
-    Matrix<T> last_shards_() { return attribute<T>("last_shards_"); }
+    /// Python's records.
+    std::vector<double> last_shards_() { return items_attribute<double>("last_shards_"); }
 };
 
 /// Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.
@@ -39859,9 +39868,8 @@ public:
     }
 
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
-    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    AnyArray predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows_any(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
@@ -45112,9 +45120,9 @@ public:
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
-    /// scores_: The held-out accuracy of each fold and C (one table every class label shares).
-    template <class T = float>
-    Matrix<T> scores_() { return attribute<T>("scores_"); }
+    /// scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).
+    /// Python's labels_dict.
+    std::vector<double> scores_() { return items_attribute<double>("scores_"); }
 
     /// Cs_: The grid of C values searched.
     /// Python's list.

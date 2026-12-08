@@ -2052,7 +2052,7 @@ end LinearSVR
 
 /-- Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
 
-Make it with `ByteLanguageModelConfig.new`. Methods: `toDict`, `parameterRegistry`. Fitted attributes: `nTensors`, `nTotal`, `nativeShape`, `profile`, `parameterNames`, `offsets`, `parameterShapes`. -/
+Make it with `ByteLanguageModelConfig.new`. Methods: `toDict`, `parameterRegistry`. Fitted attributes: `nTensors`, `nTotal`, `nativeShape`, `profile`, `parameterNames`, `offsets`, `parameterShapes`, `_parameterShapeEnds`. -/
 structure ByteLanguageModelConfig where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2118,8 +2118,12 @@ def parameterNames (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.mo
 /-- Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values). (Python's `offsets`, shape [t].) -/
 def offsets (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "offsets" 0
 
-/-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends). (Python's `parameter_shapes`, shape [s].) -/
-def parameterShapes (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "parameter_shapes" 0
+/-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). (Python's `parameter_shapes`, shape [s].) -/
+def parameterShapes (m : ByteLanguageModelConfig) : IO Value := do
+  return Runtime.contain "ragged" #["int"] false (← Runtime.attr m.model "parameter_shapes" 0)
+
+/-- Where each tensor's dimensions end in parameter_shapes. (Python's `_parameter_shape_ends`, shape [p].) -/
+def _parameterShapeEnds (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "_parameter_shape_ends" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : ByteLanguageModelConfig) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2156,7 +2160,7 @@ end ByteLanguageModelConfig
 
 /-- Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
 
-Make it with `LanguageModelConfig.new`. Methods: `toDict`, `parameterRegistry`. Fitted attributes: `nTensors`, `nTotal`, `nativeShape`, `profile`, `parameterNames`, `offsets`, `parameterShapes`. -/
+Make it with `LanguageModelConfig.new`. Methods: `toDict`, `parameterRegistry`. Fitted attributes: `nTensors`, `nTotal`, `nativeShape`, `profile`, `parameterNames`, `offsets`, `parameterShapes`, `_parameterShapeEnds`. -/
 structure LanguageModelConfig where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2222,8 +2226,12 @@ def parameterNames (m : LanguageModelConfig) : IO Value := Runtime.attr m.model 
 /-- Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values). (Python's `offsets`, shape [t].) -/
 def offsets (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "offsets" 0
 
-/-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends). (Python's `parameter_shapes`, shape [s].) -/
-def parameterShapes (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "parameter_shapes" 0
+/-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). (Python's `parameter_shapes`, shape [s].) -/
+def parameterShapes (m : LanguageModelConfig) : IO Value := do
+  return Runtime.contain "ragged" #["int"] false (← Runtime.attr m.model "parameter_shapes" 0)
+
+/-- Where each tensor's dimensions end in parameter_shapes. (Python's `_parameter_shape_ends`, shape [p].) -/
+def _parameterShapeEnds (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "_parameter_shape_ends" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : LanguageModelConfig) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=

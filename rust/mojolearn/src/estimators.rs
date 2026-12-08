@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 912633728375576272;
+pub const SCHEMA_HASH: i64 = 406947179466728587;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -1428,8 +1428,10 @@ impl MCMC {
     }
 
     /// After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params) (`[c,d]`, F32).
-    pub fn last_state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"last_state")
+    ///
+    /// Python's named.
+    pub fn last_state(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"last_state")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -36158,9 +36160,16 @@ impl ByteLanguageModelConfig {
         self.inner.attribute_matrix(c"offsets")
     }
 
-    /// The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends) (`[s]`, I64).
-    pub fn parameter_shapes(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"parameter_shapes")
+    /// The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (`[s]`, I64).
+    ///
+    /// Python's ragged.
+    pub fn parameter_shapes(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"parameter_shapes")?.into_vec())
+    }
+
+    /// Where each tensor's dimensions end in parameter_shapes (`[p]`, I64).
+    pub fn _parameter_shape_ends(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_parameter_shape_ends")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -36393,9 +36402,16 @@ impl LanguageModelConfig {
         self.inner.attribute_matrix(c"offsets")
     }
 
-    /// The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends) (`[s]`, I64).
-    pub fn parameter_shapes(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"parameter_shapes")
+    /// The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (`[s]`, I64).
+    ///
+    /// Python's ragged.
+    pub fn parameter_shapes(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"parameter_shapes")?.into_vec())
+    }
+
+    /// Where each tensor's dimensions end in parameter_shapes (`[p]`, I64).
+    pub fn _parameter_shape_ends(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_parameter_shape_ends")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -68151,9 +68167,11 @@ impl ParallelQueries {
         self.inner.call_result(M_PARALLELQUERIES__QUERY.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
-    /// One row per block of the last query: its first row, its end row and its device (`[m,3]`, I64).
-    pub fn last_shards_(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"last_shards_")
+    /// One row per block of the last query: its first row, its end row and its device (Python: a list of dicts) (`[m,3]`, I64).
+    ///
+    /// Python's records.
+    pub fn last_shards_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"last_shards_")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -68354,8 +68372,10 @@ impl ReferenceShardedNeighbors {
     }
 
     /// One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (`[m,6]`, I64).
-    pub fn last_shards_(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"last_shards_")
+    ///
+    /// Python's records.
+    pub fn last_shards_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"last_shards_")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -92585,8 +92605,8 @@ impl HostForest {
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
-    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_HOSTFOREST__PREDICT_PROBA.get()?, x.into(), None)
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<NdArray> {
+        self.inner.call_rows_any(M_HOSTFOREST__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
@@ -104563,9 +104583,11 @@ impl LogisticRegressionCV {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// The held-out accuracy of each fold and C (one table every class label shares) (`[f,m]`, F32).
-    pub fn scores_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"scores_")
+    /// The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (`[f,m]`, F32).
+    ///
+    /// Python's labels_dict.
+    pub fn scores_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"scores_")?.into_vec())
     }
 
     /// The grid of C values searched (`[m]`, F64).

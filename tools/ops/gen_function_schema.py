@@ -1871,7 +1871,7 @@ def manifest_function(gen, f):
             "devices": list(f["devices"]), "modes": list(f["modes"]), "c_pending": f.get("c_pending"),
             "signature": signature, "params": params,
             "arrays": [manifest_array(a) for a in f["arrays"]],
-            "outputs": [manifest_output(f, o) for o in f["outputs"] if not o.get("hidden")],
+            "outputs": [manifest_output(gen, f, o) for o in f["outputs"] if not o.get("hidden")],
             "takes_estimator": bool(f.get("takes_estimator")), "result_object": bool(f.get("result_object")),
             # W2-GEN (audit-p3-f3b SN2): every visible output is a field of the RESULT the entry mints
             "entry_result": bool(f.get("entry_result")),
@@ -1893,7 +1893,7 @@ def manifest_function(gen, f):
     return out
 
 
-def manifest_output(f, o):
+def manifest_output(gen, f, o):
     """An output's manifest entry (W2-GEN: the entry / list / per-item / sparse / count-axis / shape-of / positions
     marks the adapters read; rank "any" when the call decides it)."""
     out = {"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),

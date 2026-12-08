@@ -324,7 +324,7 @@ def molecularDescriptors (molecules : Option NDArray := Option.none) (names : Op
 
 /-- Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open. Arrays: `fingerprints` (labels/U8). Python's `chem.butina_clustering`; returns its output (several: `Value.fields` by name: members, offsets). -/
 def butinaClustering (fingerprints : NDArray) (distThresh : Arg) (reordering : Arg := .unset) (metric : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 72 "chem.butina_clustering" (#[("fingerprints", (Option.some fingerprints))]) (Runtime.given #[("dist_thresh", distThresh), ("reordering", reordering), ("metric", metric), ("device", device)] kwargs)
+  (Runtime.shapeOutputs (#[("members", "offsets", 0)] : Array (String × String × Int)) (#[] : Array (String × String × Array String × Bool)) <$> Runtime.function 72 "chem.butina_clustering" (#[("fingerprints", (Option.some fingerprints))]) (Runtime.given #[("dist_thresh", distThresh), ("reordering", reordering), ("metric", metric), ("device", device)] kwargs))
 
 /-- MaxMin diversity picking: each pick the fingerprint farthest from those picked so far. Arrays: `fingerprints` (labels/U8). Python's `chem.maxmin_pick`; returns its output. -/
 def maxminPick (fingerprints : NDArray) (pickSize : Arg) (firstPicks : Arg := .unset) (seed : Arg := .unset) (metric : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

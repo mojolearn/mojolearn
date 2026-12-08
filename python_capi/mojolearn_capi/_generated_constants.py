@@ -11,13 +11,13 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 912633728375576272
+SCHEMA_HASH = 406947179466728587
 ABI_VERSION = 15
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'fold_pairs': 17}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
 #: state's life)
-VALUE_FLAGS = {'lent': 256, 'strided': 64}
-INPUTS = {'X': 1, 'y': 2, 'y_codes': 4, 'sample_weight': 8, 'y_labels': 16, 'classes': 32, 'exog': 64, 'lengths': 128, 'no_x': 256, 'x3': 512, 'scalars': 1024, 'y_optional': 2048, 'sparse': 4096, 'y_raw': 8192}
+VALUE_FLAGS = {'lent': 256, 'strided': 64, 'base1': 512}
+INPUTS = {'X': 1, 'y': 2, 'y_codes': 4, 'sample_weight': 8, 'y_labels': 16, 'classes': 32, 'exog': 64, 'lengths': 128, 'no_x': 256, 'x3': 512, 'scalars': 1024, 'y_optional': 2048, 'sparse': 4096, 'y_raw': 8192, 'x4': 16384}
 OUTPUTS = {'self': 0, 'rows': 1, 'scalar': 2, 'result': 3}
 ROLES = {'values': 0, 'class_codes': 1, 'cluster_labels': 2}
 LIST_WORDS = {'drop': -1, 'passthrough': -2}
@@ -31,7 +31,7 @@ CORE_WORDS = {'CLASSES_GIVEN': -2, 'LAYOUT_Y_MATRIX': 4096, 'CALL_FORM_DST': 0, 
 CONSTANTS = {
     'chem': {
         # The columns of molecular_descriptors, in order (RDKit's descriptor names).
-        'DESCRIPTOR_NAMES': ['MolWt', 'HeavyAtomMolWt', 'HeavyAtomCount', 'NumHeteroatoms', 'RingCount', 'NumHDonors', 'NumHAcceptors', 'NHOHCount', 'NOCount', 'NumRotatableBonds', 'TPSA', 'NumValenceElectrons'],
+        'DESCRIPTOR_NAMES': ('MolWt', 'HeavyAtomMolWt', 'HeavyAtomCount', 'NumHeteroatoms', 'RingCount', 'NumHDonors', 'NumHAcceptors', 'NHOHCount', 'NOCount', 'NumRotatableBonds', 'TPSA', 'NumValenceElectrons'),
     },
     'astro': {
         # The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
@@ -71,25 +71,25 @@ CONSTANTS = {
     },
     'linalg_fast': {
         # The fused GEMM epilogues and their codes (None: no epilogue).
-        'EPILOGUES': ((None, 0), ('bias', 1), ('bias_residual', 2), ('bias_silu', 3), ('bias_gelu', 4),),
+        'EPILOGUES': {None: 0, 'bias': 1, 'bias_residual': 2, 'bias_silu': 3, 'bias_gelu': 4},
     },
     'lowbit': {
         # The weight formats a low-bit weight is stored in.
-        'FORMATS': ['float32', 'bfloat16', 'int8'],
+        'FORMATS': ('float32', 'bfloat16', 'int8'),
     },
     'ensemble': {
         # The loss names the gradient-boosting estimators accept.
-        'LOSSES': ['MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'],
+        'LOSSES': ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'),
         # The losses with one output per class.
-        'MULTI_OUTPUT_LOSSES': ['MultiClass', 'MultiClassOneVsAll'],
+        'MULTI_OUTPUT_LOSSES': ('MultiClass', 'MultiClassOneVsAll'),
         # The losses with one output per target.
-        'MULTI_REGRESSION_LOSSES': ['MultiRMSE'],
+        'MULTI_REGRESSION_LOSSES': ('MultiRMSE',),
         # The feature quantization border types.
-        'BORDER_TYPES': ['GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'],
+        'BORDER_TYPES': ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'),
         # The row bootstrap types.
-        'BOOTSTRAP_TYPES': ['Bayesian', 'Bernoulli', 'Poisson', 'No'],
+        'BOOTSTRAP_TYPES': ('Bayesian', 'Bernoulli', 'Poisson', 'No'),
         # The boosting schemes.
-        'BOOSTING_TYPES': ['Plain', 'Ordered'],
+        'BOOSTING_TYPES': ('Plain', 'Ordered'),
         # The leaf estimation method code of Gradient.
         'LEAF_ESTIMATION_GRADIENT': 0,
         # The leaf estimation method code of Newton.
@@ -113,19 +113,19 @@ CONSTANTS = {
         # The split score function code of L2.
         'SCORE_FUNCTION_L2': 6,
         # The split score function names the estimators accept.
-        'SCORE_FUNCTIONS': ['Cosine', 'L2', 'NewtonCosine', 'NewtonL2'],
+        'SCORE_FUNCTIONS': ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'),
         # The tree growing policies.
-        'GROW_POLICIES': ['SymmetricTree', 'Depthwise', 'Lossguide'],
+        'GROW_POLICIES': ('SymmetricTree', 'Depthwise', 'Lossguide'),
         # How a missing value is split.
-        'NAN_MODES': ['Min', 'Max', 'Forbidden'],
+        'NAN_MODES': ('Min', 'Max', 'Forbidden'),
         # The overfitting detector types.
-        'OD_TYPES': ['None', 'IncToDec', 'Iter'],
+        'OD_TYPES': ('None', 'IncToDec', 'Iter'),
     },
     'models': {
         # model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families.
         'FAMILIES': {'llama': ['bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)', 'Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)'], 'smollm': ['bytelevel-bpe', 'alias of llama; SmolLM ships model_type llama'], 'mistral': ['sentencepiece (refused) or bytelevel-bpe (v3 tekken)', 'sliding_window -> window'], 'qwen2': ['bytelevel-bpe (Qwen 2 pattern)', 'qkv_bias True'], 'qwen3': ['bytelevel-bpe (Qwen 2 pattern)', 'qk_norm True'], 'gemma': ['sentencepiece (refused)', 'REFUSED: GeGLU, (1+w) norm, embedding scale'], 'gemma2': ['sentencepiece (refused)', 'REFUSED: softcapping and the rest of gemma'], 'phi3': ['sentencepiece (refused)', 'fused qkv_proj / gate_up_proj split by rows'], 'mamba': ["bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", 'profile constants checked'], 'mamba2': ["bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", 'profile constants checked']},
         # Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
-        'PATTERNS': {'gpt2': ["'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"], 'llama3': ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"], 'qwen2': ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"]},
+        'PATTERNS': {'gpt2': ("'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"), 'llama3': ("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",), 'qwen2': ("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",)},
     },
     'models.config': {
         # The absolute-position ceiling; a longer request is refused.
@@ -137,7 +137,7 @@ CONSTANTS = {
     },
     'models.safetensors': {
         # safetensors dtype name -> (array typestr, memoryview cast code, itemsize).
-        'DTYPES': {'F32': ['<f4', 'f', 4], 'F16': ['<f2', 'e', 2], 'BF16': ['<u2', 'H', 2], 'I32': ['<i4', 'i', 4], 'I64': ['<i8', 'q', 8]},
+        'DTYPES': {'F32': ('<f4', 'f', 4), 'F16': ('<f2', 'e', 2), 'BF16': ('<u2', 'H', 2), 'I32': ('<i4', 'i', 4), 'I64': ('<i8', 'q', 8)},
         # The file name of a sharded checkpoint's index.
         'INDEX_NAME': 'model.safetensors.index.json',
         # The file name of a single-file checkpoint.

@@ -10,6 +10,8 @@ function c = ml_generated()
 %   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
 %   RandomForestClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RandomForestRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
+%   ByteLanguageModelConfig._parameter_shape_ends: MATLAB: the attribute '_parameter_shape_ends' is not a MATLAB name; read it with m.attribute('_parameter_shape_ends')
+%   LanguageModelConfig._parameter_shape_ends: MATLAB: the attribute '_parameter_shape_ends' is not a MATLAB name; read it with m.attribute('_parameter_shape_ends')
 %   CausalLM.vendor_used: MATLAB: the name vendor_used is the runtime's; reach it with m.apply('vendor_used', ...)
 %   CausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
 %   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
@@ -139,10 +141,10 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '912633728375576272';
+c.schema_hash = '406947179466728587';
 c.abi_version = 15;
 c.package_version = '0.9.1';
-c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192);
+c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384);
 c.outputs = struct('self', 0, 'rows', 1, 'scalar', 2, 'result', 3);
 c.roles = struct('values', 0, 'class_codes', 1, 'cluster_labels', 2);
 c.list_words = struct('drop', -1, 'passthrough', -2);

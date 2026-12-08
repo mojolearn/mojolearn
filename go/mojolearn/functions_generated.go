@@ -2676,7 +2676,7 @@ func ChemMolecularDescriptorsDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnChemButinaClustering = &function{path: "chem.butina_clustering"}
+var fnChemButinaClustering = &function{path: "chem.butina_clustering", forms: []outputForm{{name: "members", by: "offsets", minus: 0}}}
 
 // ChemButinaClustering is chem.butina_clustering: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 // Its arrays: fingerprints (labels/U8).
@@ -11891,7 +11891,7 @@ func ModelSelectionSplitDescriptorEstimatorNone() Option {
 	return With("estimator", None())
 }
 
-// ModelSelectionSplitDescriptorCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The cv given to cross_val_score: None (five folds), an int, or a splitter. Precomputed folds have no value form in the C library (the folds a caller holds are its own). Default: None.
+// ModelSelectionSplitDescriptorCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS). Default: None.
 func ModelSelectionSplitDescriptorCv(v Value) Option {
 	return With("cv", v)
 }
@@ -11906,7 +11906,7 @@ func ModelSelectionSplitDescriptorDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionDefaultFolds = &function{path: "model_selection.default_folds"}
+var fnModelSelectionDefaultFolds = &function{path: "model_selection.default_folds", forms: []outputForm{{name: "train", by: "train_ends", minus: 0}, {name: "test", by: "test_ends", minus: 0}}}
 
 // ModelSelectionDefaultFolds is model_selection.default_folds: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 // Its arrays: y (labels).
@@ -11946,7 +11946,7 @@ func ModelSelectionCheckCv(y Array, opts ...Option) (Outputs, error) {
 	return fnModelSelectionCheckCv.call([]fnArray{{"y", y, rank1or2}}, opts)
 }
 
-// ModelSelectionCheckCvCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library. Default: 5.
+// ModelSelectionCheckCvCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned). Default: 5.
 func ModelSelectionCheckCvCv(v Value) Option {
 	return With("cv", v)
 }
@@ -12046,7 +12046,7 @@ func ModelSelectionGetScorerScoring(v Value) Option {
 	return With("scoring", v)
 }
 
-var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate"}
+var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "indices_train", by: "indices_train_ends", minus: 0}, {name: "indices_test", by: "indices_test_ends", minus: 0}}}
 
 // ModelSelectionCrossValidate is model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.
 // Its arrays: x (F32); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).

@@ -6331,7 +6331,8 @@ def manifest_estimators(estimators):
            # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
            # the elements are lent for the state's life (the adapter keeps them alive). ABI 14 (core-admission
            # W-ADM3, lane wire5-gen): "strided", the value's tuples[i] is a mojolearn_strided descriptor
-           "value_flags": {"lent": 256, "strided": 64},
+           # "base1" (lane wiring-core): or-ed into a FOLD_PAIRS kind, its rows count from 1 (the core takes 1 off)
+           "value_flags": {"lent": 256, "strided": 64, "base1": 512},
            # C_LIBRARY_PASS3_SPEC.md 3.3: an ESTIMATOR_LIST's handle words for 'drop' and 'passthrough'
            "estimator_list_words": {"drop": -1, "passthrough": -2},
            "stages": dict(STAGE_CODES),

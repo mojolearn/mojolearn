@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(912633728375576272LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(406947179466728587LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2787,7 +2787,7 @@ struct butina_clustering_params {
 /// Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 /// Python: butina_clustering(fingerprints, dist_thresh, *, reordering=False, metric='tanimoto', device=None). Returns the outputs by name: members (array), offsets (data).
 inline Outputs butina_clustering(const Input &fingerprints, const butina_clustering_params &params = butina_clustering_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("chem.butina_clustering");  // found once per process
+    static const detail::FunctionTable table("chem.butina_clustering", {}, {}, {{"members", "", false, 0, "offsets", 0}});  // found once per process
     static const char *const names[] = {"fingerprints"};
     const Input arrays[] = {fingerprints};
     detail::Pack values = params.pack();
@@ -11099,7 +11099,7 @@ namespace model_selection {
 struct split_descriptor_params {
     /// estimator or None, default None: The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds are stratified).
     std::optional<Value> estimator;
-    /// int or estimator or None, default None: The cv given to cross_val_score: None (five folds), an int, or a splitter. Precomputed folds have no value form in the C library (the folds a caller holds are its own).
+    /// int or estimator or None, default None: The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS).
     std::optional<Value> cv;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -11154,7 +11154,7 @@ struct default_folds_params {
 /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 /// Python: default_folds(y, n_splits=5, *, classifier=False, device=None). Returns the outputs by name: train (data), train_ends (data), test (data), test_ends (data).
 inline Outputs default_folds(const Input &y, const default_folds_params &params = default_folds_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.default_folds");  // found once per process
+    static const detail::FunctionTable table("model_selection.default_folds", {}, {}, {{"train", "", false, 0, "train_ends", 0}, {"test", "", false, 0, "test_ends", 0}});  // found once per process
     static const char *const names[] = {"y"};
     const Input arrays[] = {y};
     detail::Pack values = params.pack();
@@ -11169,7 +11169,7 @@ namespace model_selection {
 
 /// The parameters of check_cv (Python's names); a field left unset is not sent: the core's default applies.
 struct check_cv_params {
-    /// int or estimator or None, default 5: The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library.
+    /// int or estimator or None, default 5: The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned).
     std::optional<Value> cv;
     /// bool, default False: Whether the estimator is a classifier.
     std::optional<Value> classifier;
@@ -11345,7 +11345,7 @@ struct cross_validate_params {
 /// Evaluate one or more scores by cross-validation, with fit and score times.
 /// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), estimator_family (data), indices_train (data), indices_train_ends (data), indices_test (data), indices_test_ends (data).
 inline Outputs cross_validate(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_validate_params &params = cross_validate_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.cross_validate");  // found once per process
+    static const detail::FunctionTable table("model_selection.cross_validate", {}, {}, {{"indices_train", "", false, 0, "indices_train_ends", 0}, {"indices_test", "", false, 0, "indices_test_ends", 0}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();

@@ -8371,13 +8371,14 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `profile` (scalar): The name of the training profile this shape selects.
 - `parameter_names` ([t]): The name of every parameter tensor, in packing order.
 - `offsets` ([t]): Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
-- `parameter_shapes` ([s]): The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+- `parameter_shapes` ([s]): The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
+- `_parameter_shape_ends` ([p]): Where each tensor's dimensions end in parameter_shapes.
 """
 const ByteLanguageModelConfig = Estimator{:ByteLanguageModelConfig}
 (::Type{Estimator{:ByteLanguageModelConfig}})(; batch = _UNSET, length = _UNSET, d_model = _UNSET, n_heads = _UNSET, n_kv = _UNSET, head_dim = _UNSET, intermediate = _UNSET, n_layers = _UNSET, vocab_size = _UNSET, chunked_lm_head_v2 = _UNSET, kwargs...) = _construct(Estimator{:ByteLanguageModelConfig}, (batch = batch, length = length, d_model = d_model, n_heads = n_heads, n_kv = n_kv, head_dim = head_dim, intermediate = intermediate, n_layers = n_layers, vocab_size = vocab_size, chunked_lm_head_v2 = chunked_lm_head_v2), kwargs)
 _model_file(::Type{Estimator{:ByteLanguageModelConfig}}) = false
 _param_names(::Type{Estimator{:ByteLanguageModelConfig}}) = ("batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2")
-_attribute_names(::Type{Estimator{:ByteLanguageModelConfig}}) = (Symbol("n_tensors"), Symbol("n_total"), Symbol("native_shape"), Symbol("profile"), Symbol("parameter_names"), Symbol("offsets"), Symbol("parameter_shapes"))
+_attribute_names(::Type{Estimator{:ByteLanguageModelConfig}}) = (Symbol("n_tensors"), Symbol("n_total"), Symbol("native_shape"), Symbol("profile"), Symbol("parameter_names"), Symbol("offsets"), Symbol("parameter_shapes"), Symbol("_parameter_shape_ends"))
 _methods(::Type{Estimator{:ByteLanguageModelConfig}}) = ("to_dict", "parameter_registry")
 const _M_ByteLanguageModelConfig_to_dict = _Method("ByteLanguageModelConfig", "to_dict", :none, _NO_TYPES; call = :result, outputs = String["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2"])
 to_dict(model::ByteLanguageModelConfig; kwargs...) = _apply(model, _M_ByteLanguageModelConfig_to_dict, nothing, nothing, nothing, kwargs)
@@ -8414,13 +8415,14 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `profile` (scalar): The name of the training profile this shape selects.
 - `parameter_names` ([t]): The name of every parameter tensor, in packing order.
 - `offsets` ([t]): Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
-- `parameter_shapes` ([s]): The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+- `parameter_shapes` ([s]): The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
+- `_parameter_shape_ends` ([p]): Where each tensor's dimensions end in parameter_shapes.
 """
 const LanguageModelConfig = Estimator{:LanguageModelConfig}
 (::Type{Estimator{:LanguageModelConfig}})(; batch = _UNSET, length = _UNSET, d_model = _UNSET, n_heads = _UNSET, n_kv = _UNSET, head_dim = _UNSET, intermediate = _UNSET, n_layers = _UNSET, vocab_size = _UNSET, chunked_lm_head_v2 = _UNSET, kwargs...) = _construct(Estimator{:LanguageModelConfig}, (batch = batch, length = length, d_model = d_model, n_heads = n_heads, n_kv = n_kv, head_dim = head_dim, intermediate = intermediate, n_layers = n_layers, vocab_size = vocab_size, chunked_lm_head_v2 = chunked_lm_head_v2), kwargs)
 _model_file(::Type{Estimator{:LanguageModelConfig}}) = false
 _param_names(::Type{Estimator{:LanguageModelConfig}}) = ("batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2")
-_attribute_names(::Type{Estimator{:LanguageModelConfig}}) = (Symbol("n_tensors"), Symbol("n_total"), Symbol("native_shape"), Symbol("profile"), Symbol("parameter_names"), Symbol("offsets"), Symbol("parameter_shapes"))
+_attribute_names(::Type{Estimator{:LanguageModelConfig}}) = (Symbol("n_tensors"), Symbol("n_total"), Symbol("native_shape"), Symbol("profile"), Symbol("parameter_names"), Symbol("offsets"), Symbol("parameter_shapes"), Symbol("_parameter_shape_ends"))
 _methods(::Type{Estimator{:LanguageModelConfig}}) = ("to_dict", "parameter_registry")
 const _M_LanguageModelConfig_to_dict = _Method("LanguageModelConfig", "to_dict", :none, _NO_TYPES; call = :result, outputs = String["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2"])
 to_dict(model::LanguageModelConfig; kwargs...) = _apply(model, _M_LanguageModelConfig_to_dict, nothing, nothing, nothing, kwargs)
@@ -14242,7 +14244,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 `query`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
-- `last_shards_` ([m,3]): One row per block of the last query: its first row, its end row and its device.
+- `last_shards_` ([m,3]): One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).
 """
 const ParallelQueries = Estimator{:ParallelQueries}
 (::Type{Estimator{:ParallelQueries}})(; estimator, devices = _UNSET, rows_per_shard = _UNSET, kwargs...) = _construct(Estimator{:ParallelQueries}, (estimator = estimator, devices = devices, rows_per_shard = rows_per_shard), kwargs)
@@ -19608,7 +19610,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_iter_` (scalar): The number of iterations of the final fit.
 - `classes_` ([c]): The sorted class labels.
 - `n_features_in_` (scalar): The number of features seen in `fit`.
-- `scores_` ([f,m]): The held-out accuracy of each fold and C (one table every class label shares).
+- `scores_` ([f,m]): The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).
 - `Cs_` ([m]): The grid of C values searched.
 """
 const LogisticRegressionCV = Estimator{:LogisticRegressionCV}

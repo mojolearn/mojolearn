@@ -10557,7 +10557,7 @@ pub mod chem {
         }
     }
 
-    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::new(c"chem.butina_clustering");
+    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[], &[], &[OutputForm { name: "members", items: &[], rows: false, width: 0, by: "offsets", minus: 0 }]);
 
     /// MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
     ///
@@ -22757,7 +22757,7 @@ pub mod model_selection {
             self
         }
 
-        /// The cv given to cross_val_score: None (five folds), an int, or a splitter. Precomputed folds have no value form in the C library (the folds a caller holds are its own) (default `None`).
+        /// The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS) (default `None`).
         pub fn cv(mut self, cv: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cv", cv.into());
@@ -22841,7 +22841,7 @@ pub mod model_selection {
         }
     }
 
-    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::new(c"model_selection.default_folds");
+    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[], &[], &[OutputForm { name: "train", items: &[], rows: false, width: 0, by: "train_ends", minus: 0 }, OutputForm { name: "test", items: &[], rows: false, width: 0, by: "test_ends", minus: 0 }]);
 
     /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
     ///
@@ -22858,7 +22858,7 @@ pub mod model_selection {
     }
 
     impl<'a> CheckCv<'a> {
-        /// The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library (default `5`).
+        /// The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned) (default `5`).
         pub fn cv(mut self, cv: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cv", cv.into());
@@ -23144,7 +23144,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::new(c"model_selection.cross_validate");
+    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[], &[OutputForm { name: "indices_train", items: &[], rows: false, width: 0, by: "indices_train_ends", minus: 0 }, OutputForm { name: "indices_test", items: &[], rows: false, width: 0, by: "indices_test_ends", minus: 0 }]);
 
     /// Return each row's prediction from the fold that held it out.
     ///

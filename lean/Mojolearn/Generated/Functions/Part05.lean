@@ -215,8 +215,8 @@ def setNumericProfile (name : Arg) (use : Arg := .unset) (kwargs : Kwargs := #[]
   return Runtime.textForms #[("value", 32)] (← Runtime.function 445 "set_numeric_profile" (#[]) (Runtime.given #[("name", name), ("use", use)] kwargs))
 
 /-- Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects). Python's `numeric_profiles`; returns its output. -/
-def numericProfiles (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 446 "numeric_profiles" (#[]) kwargs)
+def numericProfiles (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 446 "numeric_profiles" (#[]) kwargs
 
 /-- Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text. Python's `numeric_profile_measured`; returns its output. -/
 def numericProfileMeasured (profile : Arg) (vendor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do

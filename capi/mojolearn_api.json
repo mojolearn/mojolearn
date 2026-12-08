@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 912633728375576272,
+  "schema_hash": 406947179466728587,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -26,7 +26,8 @@
   },
   "value_flags": {
     "lent": 256,
-    "strided": 64
+    "strided": 64,
+    "base1": 512
   },
   "estimator_list_words": {
     "drop": -1,
@@ -55,7 +56,8 @@
     "scalars": 1024,
     "y_optional": 2048,
     "sparse": 4096,
-    "y_raw": 8192
+    "y_raw": 8192,
+    "x4": 16384
   },
   "outputs": {
     "self": 0,
@@ -2185,7 +2187,13 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).",
-          "list": true
+          "list": true,
+          "container": "named",
+          "item_keys": [
+            "z",
+            "step_size",
+            "inverse_mass_matrix"
+          ]
         }
       ],
       "modules": [
@@ -6563,6 +6571,7 @@
           "positional": [
             "X"
           ],
+          "x_vector_column": true,
           "input_names": {
             "X": "B"
           }
@@ -8776,6 +8785,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -8817,6 +8827,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9044,6 +9055,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9085,6 +9097,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9296,6 +9309,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9337,6 +9351,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9378,6 +9393,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9597,6 +9613,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9638,6 +9655,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9679,6 +9697,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9898,6 +9917,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9939,6 +9959,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -9980,6 +10001,7 @@
             "X",
             "args"
           ],
+          "x_vector_row": true,
           "input_names": {
             "X": "u"
           },
@@ -18535,6 +18557,7 @@
             "y",
             "sample_weight"
           ],
+          "fit_keywords_of": "estimator",
           "params": [
             {
               "name": "feature_importances",
@@ -21534,7 +21557,8 @@
           },
           "positional": [
             "X"
-          ]
+          ],
+          "python_split_by": "classes_"
         },
         {
           "name": "score",
@@ -21593,7 +21617,11 @@
           "rank": 1,
           "dtype": "F64",
           "doc": "The sorted class labels of each output column.",
-          "result": true
+          "result": true,
+          "split_fields": [
+            "classes_",
+            "class_counts"
+          ]
         },
         {
           "name": "estimators_",
@@ -22568,6 +22596,7 @@
           "doc": "The class labels 0 .. n_classes_ - 1, for a classifier objective only."
         }
       ],
+      "closed_text": "RuntimeError: this ImportedTreeModel has been closed",
       "modules": [],
       "model_file": false,
       "model_format": null,
@@ -22971,6 +23000,9 @@
           "positional": [
             "X"
           ],
+          "python_rank3": {
+            "middle": "n_estimators"
+          },
           "query": 77,
           "outputs": [
             {
@@ -23439,6 +23471,9 @@
           "positional": [
             "X"
           ],
+          "python_rank3": {
+            "middle": "n_estimators"
+          },
           "query": 77,
           "outputs": [
             {
@@ -24464,7 +24499,10 @@
           "positional": [
             "y",
             "exog"
-          ]
+          ],
+          "exog_rows": {
+            "series_from": "y"
+          }
         },
         {
           "name": "forecast",
@@ -24490,6 +24528,9 @@
             "steps",
             "exog"
           ],
+          "exog_rows": {
+            "series_from": "params_"
+          },
           "python_positional": [
             "steps",
             "exog"
@@ -24532,6 +24573,9 @@
             "end",
             "exog"
           ],
+          "exog_rows": {
+            "series_from": "params_"
+          },
           "python_positional": [
             "start",
             "end",
@@ -29623,6 +29667,9 @@
           "positional": [
             "X"
           ],
+          "python_rank3": {
+            "middle": "n_estimators"
+          },
           "query": 77,
           "outputs": [
             {
@@ -30158,6 +30205,9 @@
           "positional": [
             "X"
           ],
+          "python_rank3": {
+            "middle": "n_estimators"
+          },
           "query": 77,
           "outputs": [
             {
@@ -30978,7 +31028,7 @@
           "inputs": [],
           "output": {
             "form": "result",
-            "dtype": "I64",
+            "dtype": "U32",
             "shape": null,
             "role": "values"
           },
@@ -30988,7 +31038,7 @@
             {
               "name": "leaf_counts",
               "kind": "data",
-              "dtype": "I64",
+              "dtype": "U32",
               "shape": null,
               "role": "values"
             }
@@ -32636,7 +32686,7 @@
           "inputs": [],
           "output": {
             "form": "result",
-            "dtype": "I64",
+            "dtype": "U32",
             "shape": null,
             "role": "values"
           },
@@ -32646,7 +32696,7 @@
             {
               "name": "leaf_counts",
               "kind": "data",
-              "dtype": "I64",
+              "dtype": "U32",
               "shape": null,
               "role": "values"
             }
@@ -32968,7 +33018,7 @@
           "inputs": [],
           "output": {
             "form": "result",
-            "dtype": "I64",
+            "dtype": "U32",
             "shape": null,
             "role": "values"
           },
@@ -32978,7 +33028,7 @@
             {
               "name": "leaf_counts",
               "kind": "data",
-              "dtype": "I64",
+              "dtype": "U32",
               "shape": null,
               "role": "values"
             }
@@ -33488,6 +33538,7 @@
             "y",
             "sample_weight"
           ],
+          "x_any_rank": true,
           "input_names": {
             "X": "lags",
             "y": "semivariance",
@@ -33517,6 +33568,7 @@
           "positional": [
             "X"
           ],
+          "x_any_rank": true,
           "input_names": {
             "X": "h"
           }
@@ -33544,6 +33596,7 @@
           "positional": [
             "X"
           ],
+          "x_any_rank": true,
           "input_names": {
             "X": "h"
           }
@@ -42266,7 +42319,19 @@
           "shape": "[s]",
           "rank": 1,
           "dtype": "I64",
-          "doc": "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends)."
+          "doc": "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).",
+          "container": "ragged",
+          "item_types": [
+            "int"
+          ],
+          "keys_from": "_parameter_shape_ends"
+        },
+        {
+          "name": "_parameter_shape_ends",
+          "shape": "[p]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "Where each tensor's dimensions end in parameter_shapes."
         }
       ],
       "modules": [
@@ -42562,7 +42627,19 @@
           "shape": "[s]",
           "rank": 1,
           "dtype": "I64",
-          "doc": "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends)."
+          "doc": "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).",
+          "container": "ragged",
+          "item_types": [
+            "int"
+          ],
+          "keys_from": "_parameter_shape_ends"
+        },
+        {
+          "name": "_parameter_shape_ends",
+          "shape": "[p]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "Where each tensor's dimensions end in parameter_shapes."
         }
       ],
       "alias_of": "ByteLanguageModelConfig",
@@ -51730,7 +51807,8 @@
               "default": null,
               "keyword_only": true,
               "stage": "call",
-              "doc": "Entries added to the record (Python's keyword arguments, here one dict of numbers)."
+              "doc": "Entries added to the record (Python's keyword arguments, here one dict of numbers).",
+              "python_var_kwargs": true
             }
           ],
           "outputs": [
@@ -60286,7 +60364,8 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "text",
-          "doc": "The metric the search uses."
+          "doc": "The metric the search uses.",
+          "spelling_of": "metric"
         },
         {
           "name": "effective_metric_params_",
@@ -60734,7 +60813,8 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "text",
-          "doc": "The metric the search uses."
+          "doc": "The metric the search uses.",
+          "spelling_of": "metric"
         },
         {
           "name": "effective_metric_params_",
@@ -66240,6 +66320,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 3
         },
         {
@@ -66254,6 +66338,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 4
         },
         {
@@ -66268,6 +66356,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 5
         }
       ],
@@ -66409,6 +66501,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 3
         },
         {
@@ -66423,6 +66519,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 4
         },
         {
@@ -66437,6 +66537,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 5
         }
       ],
@@ -66578,6 +66682,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 3
         },
         {
@@ -66592,6 +66700,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 4
         },
         {
@@ -66606,6 +66718,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 5
         }
       ],
@@ -66775,6 +66891,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 3
         },
         {
@@ -66789,6 +66909,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 4
         },
         {
@@ -66803,6 +66927,10 @@
             "role": "values"
           },
           "positional": [],
+          "python_answer": {
+            "form": "attribute",
+            "values": "state"
+          },
           "query": 5
         },
         {
@@ -91032,6 +91160,10 @@
               ]
             }
           ],
+          "python_answer": {
+            "form": "dict_of",
+            "values": "reconstruction_loss"
+          },
           "arrays": [
             {
               "name": "X",
@@ -91355,7 +91487,11 @@
                 1
               ]
             }
-          ]
+          ],
+          "python_answer": {
+            "form": "dict_of",
+            "params_as": "init_params"
+          }
         },
         {
           "name": "set_state",
@@ -115995,6 +116131,9 @@
             }
           ],
           "python_result": "dict",
+          "python_answer": {
+            "form": "dict_of"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -116167,6 +116306,10 @@
               }
             }
           ],
+          "python_answer": {
+            "form": "dict_of",
+            "when_param": "profile"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -116303,6 +116446,9 @@
               "doc": "One seed array per program output, appended to the array block after the inputs (Python's keyword-only seeds)."
             }
           ],
+          "python_answer": {
+            "form": "dict_of"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -116431,6 +116577,9 @@
               "doc": "One seed array per program output, appended to the array block after the inputs (Python's keyword-only seeds)."
             }
           ],
+          "python_answer": {
+            "form": "dict_of"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -116546,6 +116695,9 @@
             }
           ],
           "python_result": "dict",
+          "python_answer": {
+            "form": "dict_of"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -117816,6 +117968,9 @@
             }
           ],
           "python_result": "dict",
+          "python_answer": {
+            "form": "dict_of"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -117988,6 +118143,10 @@
               }
             }
           ],
+          "python_answer": {
+            "form": "dict_of",
+            "when_param": "profile"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -118124,6 +118283,9 @@
               "doc": "One seed array per program output, appended to the array block after the inputs (Python's keyword-only seeds)."
             }
           ],
+          "python_answer": {
+            "form": "dict_of"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -118252,6 +118414,9 @@
               "doc": "One seed array per program output, appended to the array block after the inputs (Python's keyword-only seeds)."
             }
           ],
+          "python_answer": {
+            "form": "dict_of"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -118367,6 +118532,9 @@
             }
           ],
           "python_result": "dict",
+          "python_answer": {
+            "form": "dict_of"
+          },
           "arrays": [
             {
               "name": "arrays",
@@ -120392,7 +120560,10 @@
               "shape": null,
               "role": "values"
             }
-          ]
+          ],
+          "python_answer": {
+            "form": "dict_of"
+          }
         }
       ],
       "attributes": [],
@@ -120949,7 +121120,13 @@
           "shape": "[m,3]",
           "rank": 2,
           "dtype": "I64",
-          "doc": "One row per block of the last query: its first row, its end row and its device."
+          "doc": "One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).",
+          "container": "records",
+          "item_keys": [
+            "start",
+            "end",
+            "device"
+          ]
         }
       ],
       "modules": [
@@ -121136,7 +121313,16 @@
           "shape": "[m,6]",
           "rank": 2,
           "dtype": "I64",
-          "doc": "One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device."
+          "doc": "One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.",
+          "container": "records",
+          "item_keys": [
+            "query_start",
+            "query_end",
+            "reference_start",
+            "reference_end",
+            "reference_bytes",
+            "device"
+          ]
         }
       ],
       "modules": [
@@ -147031,6 +147217,7 @@
             "X",
             "interpolate"
           ],
+          "x_vector_column": true,
           "input_names": {
             "X": "times"
           },
@@ -147081,6 +147268,7 @@
             "X",
             "label"
           ],
+          "x_vector_column": true,
           "input_names": {
             "X": "times"
           },
@@ -147140,6 +147328,7 @@
             "X",
             "label"
           ],
+          "x_vector_column": true,
           "input_names": {
             "X": "times"
           },
@@ -147198,6 +147387,7 @@
           "positional": [
             "X"
           ],
+          "x_vector_column": true,
           "input_names": {
             "X": "p"
           },
@@ -147235,6 +147425,7 @@
           "positional": [
             "X"
           ],
+          "x_vector_column": true,
           "input_names": {
             "X": "times"
           },
@@ -151388,6 +151579,7 @@
             "X",
             "y"
           ],
+          "y_structured": true,
           "params": [
             {
               "name": "numeric_mode",
@@ -151961,6 +152153,9 @@
           "positional": [
             "X"
           ],
+          "python_rank3": {
+            "middle": 1
+          },
           "query": 77,
           "outputs": [
             {
@@ -152445,6 +152640,9 @@
           "positional": [
             "X"
           ],
+          "python_rank3": {
+            "middle": 1
+          },
           "query": 77,
           "outputs": [
             {
@@ -153090,7 +153288,8 @@
             "form": "rows",
             "dtype": "F32",
             "shape": "[n,c]",
-            "role": "values"
+            "role": "values",
+            "dtype_from_block": true
           },
           "positional": [
             "X"
@@ -166923,7 +167122,9 @@
           "shape": "[f,m]",
           "rank": 2,
           "dtype": "F32",
-          "doc": "The held-out accuracy of each fold and C (one table every class label shares)."
+          "doc": "The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).",
+          "container": "labels_dict",
+          "keys_from": "classes_"
         },
         {
           "name": "Cs_",
@@ -171173,7 +171374,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171192,7 +171395,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171317,7 +171522,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171336,7 +171543,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171453,7 +171662,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171472,7 +171683,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171491,7 +171704,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171598,7 +171813,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171705,7 +171922,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171839,7 +172058,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -171973,7 +172194,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172103,7 +172326,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172122,7 +172347,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172141,7 +172368,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172289,7 +172518,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172308,7 +172539,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172327,7 +172560,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172490,7 +172725,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172509,7 +172746,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172528,7 +172767,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172547,7 +172788,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172566,7 +172809,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172585,7 +172830,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172748,7 +172995,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172767,7 +173016,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172786,7 +173037,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172805,7 +173058,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172824,7 +173079,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -172843,7 +173100,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173006,7 +173265,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173025,7 +173286,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173044,7 +173307,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173063,7 +173328,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173082,7 +173349,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173101,7 +173370,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173264,7 +173535,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173283,7 +173556,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173302,7 +173577,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173321,7 +173598,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173340,7 +173619,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173359,7 +173640,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173522,7 +173805,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173541,7 +173826,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173560,7 +173847,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173579,7 +173868,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173598,7 +173889,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173617,7 +173910,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173780,7 +174075,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173799,7 +174096,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173818,7 +174117,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173837,7 +174138,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173856,7 +174159,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -173875,7 +174180,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174038,7 +174345,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174057,7 +174366,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174076,7 +174387,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174095,7 +174408,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174114,7 +174429,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174133,7 +174450,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174296,7 +174615,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174315,7 +174636,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174334,7 +174657,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174353,7 +174678,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174372,7 +174699,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174391,7 +174720,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174518,7 +174849,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174537,7 +174870,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174556,7 +174891,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174575,7 +174912,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174702,7 +175041,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174721,7 +175062,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174740,7 +175083,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174759,7 +175104,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174876,7 +175223,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -174895,7 +175244,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175030,7 +175381,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175049,7 +175402,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175068,7 +175423,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175087,7 +175444,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175235,7 +175594,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175254,7 +175615,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175273,7 +175636,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175292,7 +175657,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175458,7 +175825,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175477,7 +175846,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175496,7 +175867,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175515,7 +175888,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175679,7 +176054,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175698,7 +176075,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175717,7 +176096,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175736,7 +176117,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175755,7 +176138,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175774,7 +176159,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175909,7 +176296,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -175928,7 +176317,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176104,7 +176495,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176123,7 +176516,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176142,7 +176537,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176481,7 +176878,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176500,7 +176899,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176519,7 +176920,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176802,7 +177205,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176821,7 +177226,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -176840,7 +177247,9 @@
             "F64",
             "I32",
             "I64",
-            "U8"
+            "U8",
+            "I8",
+            "U32"
           ],
           "shape": "[...]",
           "rank": "any",
@@ -183092,7 +183501,8 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_result": "namespace"
     },
     {
       "name": "morgan_fingerprint",
@@ -184089,7 +184499,10 @@
           "dtype": "I64",
           "shape": "[n]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "split_by": "offsets",
+          "split_ends": "offsets",
+          "python_nested": "tuple"
         },
         {
           "name": "offsets",
@@ -184097,7 +184510,8 @@
           "dtype": "I64",
           "shape": null,
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "split_lengths": true
         }
       ],
       "takes_estimator": false,
@@ -187515,7 +187929,8 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_kwargs_ignored": true
     },
     {
       "name": "johnson_lindenstrauss_min_dim",
@@ -187687,7 +188102,9 @@
           "dtype": "F64",
           "shape": null,
           "rank": 0,
-          "conditional": false
+          "conditional": false,
+          "none_when_result": 0,
+          "result_word": "has_rate"
         },
         {
           "name": "has_rate",
@@ -187695,7 +188112,8 @@
           "dtype": "I64",
           "shape": null,
           "rank": 0,
-          "conditional": false
+          "conditional": false,
+          "layout_of": true
         }
       ],
       "takes_estimator": false,
@@ -192690,6 +193108,7 @@
           "keyword_only": true,
           "stage": "construct",
           "doc": "Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax).",
+          "item_text": "TypeError: ripley: window's bounds must be numbers",
           "choices": [
             "convex_hull",
             "bbox"
@@ -197359,7 +197778,8 @@
           "dtype": "I64",
           "shape": null,
           "rank": 0,
-          "conditional": false
+          "conditional": false,
+          "text": "bool"
         }
       ],
       "takes_estimator": false,
@@ -197391,7 +197811,8 @@
           "dtype": "I64",
           "shape": null,
           "rank": 0,
-          "conditional": false
+          "conditional": false,
+          "text": "bool"
         }
       ],
       "takes_estimator": false,
@@ -199022,7 +199443,8 @@
           "dtype": "I64",
           "shape": null,
           "rank": 0,
-          "conditional": false
+          "conditional": false,
+          "text": "bool"
         }
       ],
       "takes_estimator": false,
@@ -215975,7 +216397,8 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "undefined_returns": "replace_undefined_by"
     },
     {
       "name": "fbeta_score",
@@ -219141,7 +219564,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The cv given to cross_val_score: None (five folds), an int, or a splitter. Precomputed folds have no value form in the C library (the folds a caller holds are its own).",
+          "doc": "The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS).",
           "reading": "cv"
         },
         {
@@ -219392,7 +219815,9 @@
           "dtype": "I64",
           "shape": null,
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "split_by": "train_ends",
+          "split_ends": true
         },
         {
           "name": "train_ends",
@@ -219400,7 +219825,8 @@
           "dtype": "I64",
           "shape": null,
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "split_lengths": true
         },
         {
           "name": "test",
@@ -219408,7 +219834,9 @@
           "dtype": "I64",
           "shape": null,
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "split_by": "test_ends",
+          "split_ends": true
         },
         {
           "name": "test_ends",
@@ -219416,13 +219844,18 @@
           "dtype": "I64",
           "shape": null,
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "split_lengths": true
         }
       ],
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_zip": [
+        "train",
+        "test"
+      ]
     },
     {
       "name": "check_cv",
@@ -219477,7 +219910,7 @@
           "default": 5,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library.",
+          "doc": "The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned).",
           "reading": "cv"
         },
         {
@@ -219547,7 +219980,9 @@
           "dtype": "I64",
           "shape": null,
           "rank": 0,
-          "conditional": false
+          "conditional": false,
+          "given_param": "cv",
+          "handle_family": 57
         }
       ],
       "takes_estimator": false,
@@ -219794,7 +220229,9 @@
           "dtype": "I64",
           "shape": null,
           "rank": 0,
-          "conditional": false
+          "conditional": false,
+          "given_param": "scoring",
+          "handle_family": 57
         }
       ],
       "takes_estimator": false,
@@ -220060,7 +220497,8 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "state_family": "estimator_family"
         },
         {
           "name": "estimator_family",
@@ -220069,7 +220507,8 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "layout_of": true
         },
         {
           "name": "indices_train",
@@ -220078,7 +220517,13 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "split_by": "indices_train_ends",
+          "split_ends": true,
+          "python_in": [
+            "indices",
+            "train"
+          ]
         },
         {
           "name": "indices_train_ends",
@@ -220087,7 +220532,8 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "split_lengths": true
         },
         {
           "name": "indices_test",
@@ -220096,7 +220542,13 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "split_by": "indices_test_ends",
+          "split_ends": true,
+          "python_in": [
+            "indices",
+            "test"
+          ]
         },
         {
           "name": "indices_test_ends",
@@ -220105,7 +220557,8 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "split_lengths": true
         }
       ],
       "takes_estimator": true,
@@ -221825,7 +222278,8 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "optional": true
         }
       ],
       "takes_estimator": false,
@@ -222200,7 +222654,8 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "optional": true
         },
         {
           "name": "grad_lin_r_weight",
@@ -222750,7 +223205,8 @@
           "shape": "[...]",
           "rank": "any",
           "conditional": false,
-          "entry": true
+          "entry": true,
+          "optional": true
         }
       ],
       "takes_estimator": false,
@@ -224702,7 +225158,11 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_zip": [
+        "op",
+        "subset"
+      ]
     },
     {
       "name": "read",
@@ -235847,7 +236307,20 @@
           "dtype": "F32",
           "shape": "[11]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "python_fields": [
+            "n",
+            "mean",
+            "variance",
+            "skewness",
+            "kurtosis",
+            "t_statistic",
+            "p_mean",
+            "p_variance",
+            "w_statistic",
+            "p_normality",
+            "p_global"
+          ]
         },
         {
           "name": "npd_tests",
@@ -235855,7 +236328,20 @@
           "dtype": "F32",
           "shape": "[11]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "python_fields": [
+            "n",
+            "mean",
+            "variance",
+            "skewness",
+            "kurtosis",
+            "t_statistic",
+            "p_mean",
+            "p_variance",
+            "w_statistic",
+            "p_normality",
+            "p_global"
+          ]
         }
       ],
       "takes_estimator": false,
@@ -243194,7 +243680,7 @@
           "shape": "[m]",
           "rank": 1,
           "conditional": false,
-          "text": "json"
+          "text": "json_tuple"
         }
       ],
       "takes_estimator": false,
@@ -257683,7 +258169,8 @@
         "TPSA",
         "NumValenceElectrons"
       ],
-      "doc": "The columns of molecular_descriptors, in order (RDKit's descriptor names)."
+      "doc": "The columns of molecular_descriptors, in order (RDKit's descriptor names).",
+      "form": "tuple"
     },
     {
       "module": "astro",
@@ -257830,7 +258317,8 @@
         "bfloat16",
         "int8"
       ],
-      "doc": "The weight formats a low-bit weight is stored in."
+      "doc": "The weight formats a low-bit weight is stored in.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -257858,7 +258346,8 @@
         "rank_xendcg",
         "QuerySoftMax"
       ],
-      "doc": "The loss names the gradient-boosting estimators accept."
+      "doc": "The loss names the gradient-boosting estimators accept.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -257867,7 +258356,8 @@
         "MultiClass",
         "MultiClassOneVsAll"
       ],
-      "doc": "The losses with one output per class."
+      "doc": "The losses with one output per class.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -257875,7 +258365,8 @@
       "value": [
         "MultiRMSE"
       ],
-      "doc": "The losses with one output per target."
+      "doc": "The losses with one output per target.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -257889,7 +258380,8 @@
         "MinEntropy",
         "GreedyMinEntropy"
       ],
-      "doc": "The feature quantization border types."
+      "doc": "The feature quantization border types.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -257900,7 +258392,8 @@
         "Poisson",
         "No"
       ],
-      "doc": "The row bootstrap types."
+      "doc": "The row bootstrap types.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -257909,7 +258402,8 @@
         "Plain",
         "Ordered"
       ],
-      "doc": "The boosting schemes."
+      "doc": "The boosting schemes.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -257986,7 +258480,8 @@
         "NewtonCosine",
         "NewtonL2"
       ],
-      "doc": "The split score function names the estimators accept."
+      "doc": "The split score function names the estimators accept.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -257996,7 +258491,8 @@
         "Depthwise",
         "Lossguide"
       ],
-      "doc": "The tree growing policies."
+      "doc": "The tree growing policies.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -258006,7 +258502,8 @@
         "Max",
         "Forbidden"
       ],
-      "doc": "How a missing value is split."
+      "doc": "How a missing value is split.",
+      "form": "tuple"
     },
     {
       "module": "ensemble",
@@ -258016,7 +258513,8 @@
         "IncToDec",
         "Iter"
       ],
-      "doc": "The overfitting detector types."
+      "doc": "The overfitting detector types.",
+      "form": "tuple"
     },
     {
       "module": "models",
@@ -258080,7 +258578,8 @@
           "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
         ]
       },
-      "doc": "Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical)."
+      "doc": "Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).",
+      "form": "tuple"
     },
     {
       "module": "models.config",
@@ -258161,7 +258660,8 @@
           8
         ]
       },
-      "doc": "safetensors dtype name -> (array typestr, memoryview cast code, itemsize)."
+      "doc": "safetensors dtype name -> (array typestr, memoryview cast code, itemsize).",
+      "form": "tuple"
     },
     {
       "module": "models.safetensors",

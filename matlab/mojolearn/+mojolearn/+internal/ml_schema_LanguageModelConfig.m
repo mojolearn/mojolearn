@@ -12,7 +12,8 @@ s.param_names = {'batch', 'length', 'd_model', 'n_heads', 'n_kv', 'head_dim', 'i
     'chunked_lm_head_v2'};
 s.param_types = {'int', 'int', 'int', 'int', 'int', 'int', 'int', 'int', 'int', 'bool'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_tensors', 'n_total', 'native_shape', 'profile', 'parameter_names', 'offsets', 'parameter_shapes'};
+s.attributes = {'n_tensors', 'n_total', 'native_shape', 'profile', 'parameter_names', 'offsets', 'parameter_shapes', ...
+    '_parameter_shape_ends'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_tensors', 'n_total'};
@@ -25,6 +26,8 @@ s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
 s.compose_specs = {};
+s.container_names = {'parameter_shapes'};
+s.container_specs = {struct('container', 'ragged', 'types', {{'int'}}, 'rows', false, 'keys_from', '_parameter_shape_ends', 'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0)};
 s.held_param = '';
 s.held_method = '';
 s.held_array = '';

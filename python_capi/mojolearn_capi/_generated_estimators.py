@@ -95,7 +95,10 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
                        _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,
-                       _held_of, _Contained, _contain, _scalar_dict, _shaped)
+                       _held_of, _Contained, _contain, _scalar_dict, _shaped,
+                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,
+                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,
+                       _SpellingOf, _structured_y, _SplitFields, _split_cols)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -658,7 +661,7 @@ class MCMC(_Estimator):
         """
         return self._named(_M_MCMC_summary, None, None, None, _given(_D_M_MCMC_summary, (var_names,), _K_M_MCMC_summary))
 
-    last_state = _Attribute('last_state', -1, -1, "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).")
+    last_state = _Contained('last_state', _Attribute('last_state', -1, -1, "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params)."), 'named', (), False, None, item_keys=('z', 'step_size', 'inverse_mass_matrix'))
 
 
 # ---- MultivariateNormalModel
@@ -2655,7 +2658,8 @@ class Cholesky(_Estimator):
         -------
         array of shape [n,r]
         """
-        return self._apply(_M_Cholesky_solve, B, None, None, None)
+        _xrank = _rank_of(B)
+        return _in_rank(self._apply(_M_Cholesky_solve, _column_of(B), None, None, None), _xrank)
 
     def profile_jitter(self):
         """The fitted estimator's `profile_jitter`: the core runs it and returns its output.
@@ -3365,7 +3369,8 @@ class GaussianCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_GaussianCopula_logpdf, u, None, None, _given(_D_M_GaussianCopula_logpdf, (args,), _K_M_GaussianCopula_logpdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_GaussianCopula_logpdf, _row_of(u), None, None, _given(_D_M_GaussianCopula_logpdf, (args,), _K_M_GaussianCopula_logpdf)), _vec)
 
     def pdf(self, u, args=_D_M_GaussianCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3380,7 +3385,8 @@ class GaussianCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_GaussianCopula_pdf, u, None, None, _given(_D_M_GaussianCopula_pdf, (args,), _K_M_GaussianCopula_pdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_GaussianCopula_pdf, _row_of(u), None, None, _given(_D_M_GaussianCopula_pdf, (args,), _K_M_GaussianCopula_pdf)), _vec)
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -3483,7 +3489,8 @@ class StudentTCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_StudentTCopula_logpdf, u, None, None, _given(_D_M_StudentTCopula_logpdf, (args,), _K_M_StudentTCopula_logpdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_StudentTCopula_logpdf, _row_of(u), None, None, _given(_D_M_StudentTCopula_logpdf, (args,), _K_M_StudentTCopula_logpdf)), _vec)
 
     def pdf(self, u, args=_D_M_StudentTCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3498,7 +3505,8 @@ class StudentTCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_StudentTCopula_pdf, u, None, None, _given(_D_M_StudentTCopula_pdf, (args,), _K_M_StudentTCopula_pdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_StudentTCopula_pdf, _row_of(u), None, None, _given(_D_M_StudentTCopula_pdf, (args,), _K_M_StudentTCopula_pdf)), _vec)
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -3602,7 +3610,8 @@ class ClaytonCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_ClaytonCopula_logpdf, u, None, None, _given(_D_M_ClaytonCopula_logpdf, (args,), _K_M_ClaytonCopula_logpdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_ClaytonCopula_logpdf, _row_of(u), None, None, _given(_D_M_ClaytonCopula_logpdf, (args,), _K_M_ClaytonCopula_logpdf)), _vec)
 
     def pdf(self, u, args=_D_M_ClaytonCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3617,7 +3626,8 @@ class ClaytonCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_ClaytonCopula_pdf, u, None, None, _given(_D_M_ClaytonCopula_pdf, (args,), _K_M_ClaytonCopula_pdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_ClaytonCopula_pdf, _row_of(u), None, None, _given(_D_M_ClaytonCopula_pdf, (args,), _K_M_ClaytonCopula_pdf)), _vec)
 
     def cdf(self, u, args=_D_M_ClaytonCopula_cdf[0]):
         """The fitted estimator's `cdf`: the core runs it and returns its output.
@@ -3632,7 +3642,8 @@ class ClaytonCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_ClaytonCopula_cdf, u, None, None, _given(_D_M_ClaytonCopula_cdf, (args,), _K_M_ClaytonCopula_cdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_ClaytonCopula_cdf, _row_of(u), None, None, _given(_D_M_ClaytonCopula_cdf, (args,), _K_M_ClaytonCopula_cdf)), _vec)
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -3736,7 +3747,8 @@ class GumbelCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_GumbelCopula_logpdf, u, None, None, _given(_D_M_GumbelCopula_logpdf, (args,), _K_M_GumbelCopula_logpdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_GumbelCopula_logpdf, _row_of(u), None, None, _given(_D_M_GumbelCopula_logpdf, (args,), _K_M_GumbelCopula_logpdf)), _vec)
 
     def pdf(self, u, args=_D_M_GumbelCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3751,7 +3763,8 @@ class GumbelCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_GumbelCopula_pdf, u, None, None, _given(_D_M_GumbelCopula_pdf, (args,), _K_M_GumbelCopula_pdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_GumbelCopula_pdf, _row_of(u), None, None, _given(_D_M_GumbelCopula_pdf, (args,), _K_M_GumbelCopula_pdf)), _vec)
 
     def cdf(self, u, args=_D_M_GumbelCopula_cdf[0]):
         """The fitted estimator's `cdf`: the core runs it and returns its output.
@@ -3766,7 +3779,8 @@ class GumbelCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_GumbelCopula_cdf, u, None, None, _given(_D_M_GumbelCopula_cdf, (args,), _K_M_GumbelCopula_cdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_GumbelCopula_cdf, _row_of(u), None, None, _given(_D_M_GumbelCopula_cdf, (args,), _K_M_GumbelCopula_cdf)), _vec)
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -3870,7 +3884,8 @@ class FrankCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_FrankCopula_logpdf, u, None, None, _given(_D_M_FrankCopula_logpdf, (args,), _K_M_FrankCopula_logpdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_FrankCopula_logpdf, _row_of(u), None, None, _given(_D_M_FrankCopula_logpdf, (args,), _K_M_FrankCopula_logpdf)), _vec)
 
     def pdf(self, u, args=_D_M_FrankCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3885,7 +3900,8 @@ class FrankCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_FrankCopula_pdf, u, None, None, _given(_D_M_FrankCopula_pdf, (args,), _K_M_FrankCopula_pdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_FrankCopula_pdf, _row_of(u), None, None, _given(_D_M_FrankCopula_pdf, (args,), _K_M_FrankCopula_pdf)), _vec)
 
     def cdf(self, u, args=_D_M_FrankCopula_cdf[0]):
         """The fitted estimator's `cdf`: the core runs it and returns its output.
@@ -3900,7 +3916,8 @@ class FrankCopula(_Estimator):
         -------
         array of shape [n]
         """
-        return self._apply(_M_FrankCopula_cdf, u, None, None, _given(_D_M_FrankCopula_cdf, (args,), _K_M_FrankCopula_cdf))
+        _vec = _is_vector(u)
+        return _scalar_if(self._apply(_M_FrankCopula_cdf, _row_of(u), None, None, _given(_D_M_FrankCopula_cdf, (args,), _K_M_FrankCopula_cdf)), _vec)
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -7780,7 +7797,7 @@ class RFE(_Estimator):
     def __init__(self, estimator, *, n_features_to_select=None, step=1, verbose=0, importance_getter='auto', device=None):
         self._construct((estimator, n_features_to_select, step, verbose, importance_getter, device), None, arrays=None, x=None, trees=None)
 
-    def fit(self, X, y, sample_weight=None, *, feature_importances=_D_M_RFE_fit[0]):
+    def fit(self, X, y, sample_weight=None, *, feature_importances=_D_M_RFE_fit[0], **fit_params):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
@@ -7800,7 +7817,7 @@ class RFE(_Estimator):
         self
             The fitted estimator.
         """
-        return self._fit(_M_RFE_fit, X, y, sample_weight, _given(_D_M_RFE_fit, (feature_importances,), _K_M_RFE_fit))
+        return self._fit(_M_RFE_fit, X, y, sample_weight, _kw_given(_given(_D_M_RFE_fit, (feature_importances,), _K_M_RFE_fit), fit_params))
 
     def predict(self, X):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
@@ -9257,7 +9274,7 @@ class MultiOutputClassifier(_Estimator):
         -------
         array of shape [n,k]
         """
-        return self._apply(_M_MultiOutputClassifier_predict_proba, X, None, None, None)
+        return _split_cols(self._apply(_M_MultiOutputClassifier_predict_proba, X, None, None, None), self.classes_)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -9279,7 +9296,7 @@ class MultiOutputClassifier(_Estimator):
         return self._apply(_M_MultiOutputClassifier_score, X, y, sample_weight, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
-    classes_ = _ResultAttribute('classes_', 'The sorted class labels of each output column.')
+    classes_ = _SplitFields(_ResultAttribute('classes_', 'The sorted class labels of each output column.'), 'classes_', 'class_counts')
     estimators_ = _ResultAttribute('estimators_', 'One fitted clone per column of y.')
 
 
@@ -9562,6 +9579,7 @@ class ImportedTreeModel(_Estimator):
 
     _NAME = 'ImportedTreeModel'
     _PARAMS = ('model_file', 'model_str', 'format', 'numeric_mode', 'device')
+    _CLOSED_TEXT = 'RuntimeError: this ImportedTreeModel has been closed'
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_outputs_', 'n_trees_', 'n_iterations_', 'n_classes_', 'objective_', 'format_', 'feature_names', 'classes_')
     _MODEL_FILE = False
@@ -9814,7 +9832,7 @@ class ExtraTreesClassifier(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return self._apply(_M_ExtraTreesClassifier_staged_predict, X, None, None, None)
+        return _rank3(self._apply(_M_ExtraTreesClassifier_staged_predict, X, None, None, None), self.get_params()['n_estimators'])
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -10001,7 +10019,7 @@ class ExtraTreesRegressor(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return self._apply(_M_ExtraTreesRegressor_staged_predict, X, None, None, None)
+        return _rank3(self._apply(_M_ExtraTreesRegressor_staged_predict, X, None, None, None), self.get_params()['n_estimators'])
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -10484,7 +10502,7 @@ class ARIMA(_Estimator):
         self
             The fitted estimator.
         """
-        return self._fit(_M_ARIMA_fit, None, y, None, None, inputs=(('exog', exog),))
+        return self._fit(_M_ARIMA_fit, None, y, None, None, inputs=(('exog', (None if exog is None else _exog_rows(exog, _series_of(y)))),))
 
     def forecast(self, steps, exog=None):
         """The fitted estimator's `forecast`: the core runs it and returns its output.
@@ -10500,7 +10518,7 @@ class ARIMA(_Estimator):
         -------
         array of shape [s,h]
         """
-        return self._named(_M_ARIMA_forecast, None, None, None, _given(_D_M_ARIMA_forecast, (steps,), _K_M_ARIMA_forecast), inputs=(('exog', exog),))
+        return self._named(_M_ARIMA_forecast, None, None, None, _given(_D_M_ARIMA_forecast, (steps,), _K_M_ARIMA_forecast), inputs=(('exog', (None if exog is None else _exog_rows(exog, _series_of(self.params_)))),))
 
     def predict(self, start=_D_M_ARIMA_predict[0], end=_D_M_ARIMA_predict[1], exog=None):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
@@ -10519,7 +10537,7 @@ class ARIMA(_Estimator):
         -------
         array of shape [s,h]
         """
-        return self._named(_M_ARIMA_predict, None, None, None, _given(_D_M_ARIMA_predict, (start, end), _K_M_ARIMA_predict), inputs=(('exog', exog),))
+        return self._named(_M_ARIMA_predict, None, None, None, _given(_D_M_ARIMA_predict, (start, end), _K_M_ARIMA_predict), inputs=(('exog', (None if exog is None else _exog_rows(exog, _series_of(self.params_)))),))
 
     params_ = _Attribute('params_', 2, -1, 'Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2.')
     x_ = _Attribute('x_', 2, -1, 'The unconstrained optimum, in the same packing.')
@@ -12809,7 +12827,7 @@ class RandomForestClassifier(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return self._apply(_M_RandomForestClassifier_staged_predict, X, None, None, None)
+        return _rank3(self._apply(_M_RandomForestClassifier_staged_predict, X, None, None, None), self.get_params()['n_estimators'])
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -13018,7 +13036,7 @@ class RandomForestRegressor(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return self._apply(_M_RandomForestRegressor_staged_predict, X, None, None, None)
+        return _rank3(self._apply(_M_RandomForestRegressor_staged_predict, X, None, None, None), self.get_params()['n_estimators'])
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -14313,7 +14331,8 @@ class VariogramModel(_Estimator):
         self
             The fitted estimator.
         """
-        return self._fit(_M_VariogramModel_fit, lags, semivariance, weights, None)
+        _xshape = _shape_of(lags)
+        return _in_shape(self._fit(_M_VariogramModel_fit, _flat_column(lags), semivariance, weights, None), _xshape)
 
     def variogram(self, h):
         """The fitted estimator's `variogram`: the core runs it and returns its output.
@@ -14326,7 +14345,8 @@ class VariogramModel(_Estimator):
         -------
         array of shape [n,d]
         """
-        return self._apply(_M_VariogramModel_variogram, h, None, None, None)
+        _xshape = _shape_of(h)
+        return _in_shape(self._apply(_M_VariogramModel_variogram, _flat_column(h), None, None, None), _xshape)
 
     def covariance(self, h):
         """The fitted estimator's `covariance`: the core runs it and returns its output.
@@ -14339,7 +14359,8 @@ class VariogramModel(_Estimator):
         -------
         array of shape [n,d]
         """
-        return self._apply(_M_VariogramModel_covariance, h, None, None, None)
+        _xshape = _shape_of(h)
+        return _in_shape(self._apply(_M_VariogramModel_covariance, _flat_column(h), None, None, None), _xshape)
 
     psill_ = _Attribute('psill_', 0, -1, 'The fitted partial sill.')
     range_ = _Attribute('range_', 0, -1, 'The fitted range.')
@@ -18187,12 +18208,15 @@ class ByteLanguageModelConfig(_Estimator):
     offsets : array of shape [t]
         Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
     parameter_shapes : array of shape [s]
-        The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
+        The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple
+        of int tuples, one per tensor).
+    _parameter_shape_ends : array of shape [p]
+        Where each tensor's dimensions end in parameter_shapes.
     """
 
     _NAME = 'ByteLanguageModelConfig'
     _PARAMS = ('batch', 'length', 'd_model', 'n_heads', 'n_kv', 'head_dim', 'intermediate', 'n_layers', 'vocab_size', 'chunked_lm_head_v2')
-    _ATTRIBUTE_NAMES = ('n_tensors', 'n_total', 'native_shape', 'profile', 'parameter_names', 'offsets', 'parameter_shapes')
+    _ATTRIBUTE_NAMES = ('n_tensors', 'n_total', 'native_shape', 'profile', 'parameter_names', 'offsets', 'parameter_shapes', '_parameter_shape_ends')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ByteLanguageModelConfig')
     load = _Unavailable('the core writes no model file for ByteLanguageModelConfig')
@@ -18234,7 +18258,8 @@ class ByteLanguageModelConfig(_Estimator):
     profile = _Attribute('profile', 0, -1, 'The name of the training profile this shape selects.')
     parameter_names = _Attribute('parameter_names', 1, -1, 'The name of every parameter tensor, in packing order.')
     offsets = _Attribute('offsets', 1, -1, 'Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).')
-    parameter_shapes = _Attribute('parameter_shapes', 1, -1, "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).")
+    parameter_shapes = _Contained('parameter_shapes', _Attribute('parameter_shapes', 1, -1, "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor)."), 'ragged', ('int',), False, '_parameter_shape_ends')
+    _parameter_shape_ends = _Attribute('_parameter_shape_ends', 1, -1, "Where each tensor's dimensions end in parameter_shapes.")
 
 
 # ---- SmallByteLanguageModelTrainer
@@ -20835,7 +20860,7 @@ class TokenBatches(_Estimator):
         """
         return self._named(_M_TokenBatches_describe, None, None, None, None)
 
-    def data_schedule(self, *, extra=_D_M_TokenBatches_data_schedule[0]):
+    def data_schedule(self, **extra):
         """The fitted estimator's `data_schedule`: the core runs it and returns its output.
 
         Parameters
@@ -24565,7 +24590,7 @@ class RadiusNeighborsClassifier(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'Sorted unique labels (a list of lists for a 2-D `y`).')
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-    effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
+    effective_metric_ = _SpellingOf(_Attribute('effective_metric_', 0, -1, 'The metric the search uses.'), 'metric')
     effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
     outlier_label_ = _Attribute('outlier_label_', 1, -1, 'The label given to a query with no neighbor, per output (None when no outlier rule is set).')
@@ -24737,7 +24762,7 @@ class RadiusNeighborsRegressor(_Estimator):
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-    effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
+    effective_metric_ = _SpellingOf(_Attribute('effective_metric_', 0, -1, 'The metric the search uses.'), 'metric')
     effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
 
@@ -26315,6 +26340,7 @@ class Mamba1DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba1DecodeSession_sync_state, None, None, None, None)
+        self.state
         return self
 
     def load_state(self):
@@ -26329,6 +26355,7 @@ class Mamba1DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba1DecodeSession_load_state, None, None, None, None)
+        self.state
         return self
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba1State this session decodes from (its C handle).'))
@@ -26411,6 +26438,7 @@ class Mamba2DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba2DecodeSession_sync_state, None, None, None, None)
+        self.state
         return self
 
     def load_state(self):
@@ -26425,6 +26453,7 @@ class Mamba2DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba2DecodeSession_load_state, None, None, None, None)
+        self.state
         return self
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba2State this session decodes from.'))
@@ -26507,6 +26536,7 @@ class Mamba3DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba3DecodeSession_sync_state, None, None, None, None)
+        self.state
         return self
 
     def load_state(self):
@@ -26521,6 +26551,7 @@ class Mamba3DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba3DecodeSession_load_state, None, None, None, None)
+        self.state
         return self
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba3State this session decodes from.'))
@@ -26618,6 +26649,7 @@ class TransformerDecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_TransformerDecodeSession_sync_state, None, None, None, None)
+        self.state
         return self
 
     def load_state(self):
@@ -26632,6 +26664,7 @@ class TransformerDecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_TransformerDecodeSession_load_state, None, None, None, None)
+        self.state
         return self
 
     def discard(self):
@@ -34238,7 +34271,7 @@ class SCVI(_Estimator):
         dataloader : int or float or bool or str or None or tuple or list or array or dict, default=None
             Not offered.
         """
-        return self._admit(_M_SCVI_get_reconstruction_error, (indices, batch_size, return_mean, dataloader), _D_M_SCVI_get_reconstruction_error, _S_M_SCVI_get_reconstruction_error, (X, batch, labels))
+        return _answer_form(self._admit(_M_SCVI_get_reconstruction_error, (indices, batch_size, return_mean, dataloader), _D_M_SCVI_get_reconstruction_error, _S_M_SCVI_get_reconstruction_error, (X, batch, labels)), 'dict_of', 'reconstruction_loss')
 
     def get_marginal_ll(self, X, batch=None, labels=None, indices=_D_M_SCVI_get_marginal_ll[0], n_mc_samples=_D_M_SCVI_get_marginal_ll[1], batch_size=_D_M_SCVI_get_marginal_ll[2], return_mean=_D_M_SCVI_get_marginal_ll[3], n_mc_samples_per_pass=_D_M_SCVI_get_marginal_ll[4], dataloader=_D_M_SCVI_get_marginal_ll[5]):
         """The fitted estimator's `get_marginal_ll`: the core runs it and returns its output.
@@ -34266,7 +34299,7 @@ class SCVI(_Estimator):
     def get_state(self):
         """The fitted estimator's `get_state`: the core runs it and returns its output.
         """
-        return self._admit(_M_SCVI_get_state, (), _D_M_SCVI_get_state, _S_M_SCVI_get_state, ())
+        return dict(_answer_form(self._admit(_M_SCVI_get_state, (), _D_M_SCVI_get_state, _S_M_SCVI_get_state, ()), 'dict_of', None), **{'init_params': self.get_params(deep=False)})
 
     def set_state(self, state):
         """The fitted estimator's `set_state`: the core runs it and returns its output.
@@ -42565,7 +42598,7 @@ class Program(_Estimator):
         optimize : bool, default=False
             Run and return outputs with per-node timing and storage accounting.
         """
-        return self._admit(_M_Program_profile, (dynamic_shapes, optimize), _D_M_Program_profile, _S_M_Program_profile, (arrays,))
+        return _answer_form(self._admit(_M_Program_profile, (dynamic_shapes, optimize), _D_M_Program_profile, _S_M_Program_profile, (arrays,)), 'dict_of', None)
 
     def run_if(self, condition, otherwise, *arrays, optimize=_D_M_Program_run_if[2]):
         """The fitted estimator's `run_if`: the core runs it and returns its output.
@@ -42593,7 +42626,8 @@ class Program(_Estimator):
         profile : bool, default=False
             Replay on compatible input ranks and dimensions, deriving every output shape.
         """
-        return self._admit(_M_Program_run_dynamic, (optimize, profile), _D_M_Program_run_dynamic, _S_M_Program_run_dynamic, (arrays,))
+        _answer = self._admit(_M_Program_run_dynamic, (optimize, profile), _D_M_Program_run_dynamic, _S_M_Program_run_dynamic, (arrays,))
+        return (_answer_form(_answer, 'dict_of', None) if profile else _answer)
 
     def vjp_if(self, condition, otherwise, *arrays, parameters=_D_M_Program_vjp_if[2], seeds):
         """The fitted estimator's `vjp_if`: the core runs it and returns its output.
@@ -42608,7 +42642,7 @@ class Program(_Estimator):
         parameters : list or None, default=None
             Differentiate the selected branch against output seeds in one native call.
         """
-        return self._admit(_M_Program_vjp_if, (condition, otherwise, parameters), _D_M_Program_vjp_if, _S_M_Program_vjp_if, ([*arrays, *(() if seeds is None else seeds)],))
+        return _answer_form(self._admit(_M_Program_vjp_if, (condition, otherwise, parameters), _D_M_Program_vjp_if, _S_M_Program_vjp_if, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None)
 
     def vjp_while(self, *arrays, condition, max_iterations, parameters=_D_M_Program_vjp_while[2], seeds):
         """The fitted estimator's `vjp_while`: the core runs it and returns its output.
@@ -42623,7 +42657,7 @@ class Program(_Estimator):
         parameters : list or None, default=None
             Differentiate the executed loop iterations against final output seeds.
         """
-        return self._admit(_M_Program_vjp_while, (condition, max_iterations, parameters), _D_M_Program_vjp_while, _S_M_Program_vjp_while, ([*arrays, *(() if seeds is None else seeds)],))
+        return _answer_form(self._admit(_M_Program_vjp_while, (condition, max_iterations, parameters), _D_M_Program_vjp_while, _S_M_Program_vjp_while, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None)
 
     def while_loop(self, *arrays, condition, max_iterations, optimize=_D_M_Program_while_loop[2], check_every=_D_M_Program_while_loop[3], iteration=_D_M_Program_while_loop[4]):
         """The fitted estimator's `while_loop`: the core runs it and returns its output.
@@ -42642,7 +42676,7 @@ class Program(_Estimator):
         iteration : bool, default=False
             Apply this state graph while the scalar condition holds, up to a limit.
         """
-        return self._admit(_M_Program_while_loop, (condition, max_iterations, optimize, check_every, iteration), _D_M_Program_while_loop, _S_M_Program_while_loop, (arrays,))
+        return _answer_form(self._admit(_M_Program_while_loop, (condition, max_iterations, optimize, check_every, iteration), _D_M_Program_while_loop, _S_M_Program_while_loop, (arrays,)), 'dict_of', None)
 
     def decode(self, *arrays, n, state=_D_M_Program_decode[1], unroll=_D_M_Program_decode[2], iteration=_D_M_Program_decode[3]):
         """The fitted estimator's `decode`: the core runs it and returns its output.
@@ -43024,7 +43058,7 @@ class ImportedProgram(_Estimator):
         dynamic_shapes : bool, default=False
         optimize : bool, default=False
         """
-        return self._admit(_M_ImportedProgram_profile, (dynamic_shapes, optimize), _D_M_ImportedProgram_profile, _S_M_ImportedProgram_profile, (arrays,))
+        return _answer_form(self._admit(_M_ImportedProgram_profile, (dynamic_shapes, optimize), _D_M_ImportedProgram_profile, _S_M_ImportedProgram_profile, (arrays,)), 'dict_of', None)
 
     def run_if(self, condition, otherwise, *arrays, optimize=_D_M_ImportedProgram_run_if[2]):
         """The fitted estimator's `run_if`: the core runs it and returns its output.
@@ -43047,7 +43081,8 @@ class ImportedProgram(_Estimator):
         optimize : bool, default=False
         profile : bool, default=False
         """
-        return self._admit(_M_ImportedProgram_run_dynamic, (optimize, profile), _D_M_ImportedProgram_run_dynamic, _S_M_ImportedProgram_run_dynamic, (arrays,))
+        _answer = self._admit(_M_ImportedProgram_run_dynamic, (optimize, profile), _D_M_ImportedProgram_run_dynamic, _S_M_ImportedProgram_run_dynamic, (arrays,))
+        return (_answer_form(_answer, 'dict_of', None) if profile else _answer)
 
     def vjp_if(self, condition, otherwise, *arrays, parameters=_D_M_ImportedProgram_vjp_if[2], seeds):
         """The fitted estimator's `vjp_if`: the core runs it and returns its output.
@@ -43059,7 +43094,7 @@ class ImportedProgram(_Estimator):
         otherwise : estimator
         parameters : list or None, default=None
         """
-        return self._admit(_M_ImportedProgram_vjp_if, (condition, otherwise, parameters), _D_M_ImportedProgram_vjp_if, _S_M_ImportedProgram_vjp_if, ([*arrays, *(() if seeds is None else seeds)],))
+        return _answer_form(self._admit(_M_ImportedProgram_vjp_if, (condition, otherwise, parameters), _D_M_ImportedProgram_vjp_if, _S_M_ImportedProgram_vjp_if, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None)
 
     def vjp_while(self, *arrays, condition, max_iterations, parameters=_D_M_ImportedProgram_vjp_while[2], seeds):
         """The fitted estimator's `vjp_while`: the core runs it and returns its output.
@@ -43071,7 +43106,7 @@ class ImportedProgram(_Estimator):
         max_iterations : int
         parameters : list or None, default=None
         """
-        return self._admit(_M_ImportedProgram_vjp_while, (condition, max_iterations, parameters), _D_M_ImportedProgram_vjp_while, _S_M_ImportedProgram_vjp_while, ([*arrays, *(() if seeds is None else seeds)],))
+        return _answer_form(self._admit(_M_ImportedProgram_vjp_while, (condition, max_iterations, parameters), _D_M_ImportedProgram_vjp_while, _S_M_ImportedProgram_vjp_while, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None)
 
     def while_loop(self, *arrays, condition, max_iterations, optimize=_D_M_ImportedProgram_while_loop[2], check_every=_D_M_ImportedProgram_while_loop[3], iteration=_D_M_ImportedProgram_while_loop[4]):
         """The fitted estimator's `while_loop`: the core runs it and returns its output.
@@ -43085,7 +43120,7 @@ class ImportedProgram(_Estimator):
         check_every : int or None, default=None
         iteration : bool, default=False
         """
-        return self._admit(_M_ImportedProgram_while_loop, (condition, max_iterations, optimize, check_every, iteration), _D_M_ImportedProgram_while_loop, _S_M_ImportedProgram_while_loop, (arrays,))
+        return _answer_form(self._admit(_M_ImportedProgram_while_loop, (condition, max_iterations, optimize, check_every, iteration), _D_M_ImportedProgram_while_loop, _S_M_ImportedProgram_while_loop, (arrays,)), 'dict_of', None)
 
     def decode(self, *arrays, n, state=_D_M_ImportedProgram_decode[1], unroll=_D_M_ImportedProgram_decode[2], iteration=_D_M_ImportedProgram_decode[3]):
         """The fitted estimator's `decode`: the core runs it and returns its output.
@@ -43525,7 +43560,7 @@ class PartitionedProgram(_Estimator):
     def profile(self):
         """The fitted estimator's `profile`: the core runs it and returns its output.
         """
-        return self._admit(_M_PartitionedProgram_profile, (), _D_M_PartitionedProgram_profile, _S_M_PartitionedProgram_profile, ())
+        return _answer_form(self._admit(_M_PartitionedProgram_profile, (), _D_M_PartitionedProgram_profile, _S_M_PartitionedProgram_profile, ()), 'dict_of', None)
 
 
 # ---- BatchSource
@@ -43752,7 +43787,7 @@ class ParallelQueries(_Estimator):
     Attributes
     ----------
     last_shards_ : array of shape [m,3]
-        One row per block of the last query: its first row, its end row and its device.
+        One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).
     """
 
     _NAME = 'ParallelQueries'
@@ -43794,7 +43829,7 @@ class ParallelQueries(_Estimator):
         """
         return self._named(_M_ParallelQueries_query, X, None, None, _given(_D_M_ParallelQueries_query, (method, n_neighbors, return_distance, radius, sort_results), _K_M_ParallelQueries_query))
 
-    last_shards_ = _Attribute('last_shards_', 2, -1, 'One row per block of the last query: its first row, its end row and its device.')
+    last_shards_ = _Contained('last_shards_', _Attribute('last_shards_', 2, -1, 'One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).'), 'records', (), False, None, item_keys=('start', 'end', 'device'))
 
 
 # ---- ReferenceShardedNeighbors
@@ -43892,7 +43927,7 @@ class ReferenceShardedNeighbors(_Estimator):
         """
         return self._apply(_M_ReferenceShardedNeighbors_predict_proba, X, None, None, None)
 
-    last_shards_ = _Attribute('last_shards_', 2, -1, 'One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.')
+    last_shards_ = _Contained('last_shards_', _Attribute('last_shards_', 2, -1, 'One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.'), 'records', (), False, None, item_keys=('query_start', 'query_end', 'reference_start', 'reference_end', 'reference_bytes', 'device'))
 
 
 # ---- DistributedIVFIndex
@@ -54806,7 +54841,8 @@ class KaplanMeierFitter(_Estimator):
         -------
         survival
         """
-        return self._named(_M_KaplanMeierFitter_predict, times, None, None, _given(_D_M_KaplanMeierFitter_predict, (interpolate,), _K_M_KaplanMeierFitter_predict))
+        _xrank = _rank_of(times)
+        return _in_rank(self._named(_M_KaplanMeierFitter_predict, _column_of(times), None, None, _given(_D_M_KaplanMeierFitter_predict, (interpolate,), _K_M_KaplanMeierFitter_predict)), _xrank)
 
     def survival_function_at_times(self, times, label=_D_M_KaplanMeierFitter_survival_function_at_times[0], *, interpolate=_D_M_KaplanMeierFitter_survival_function_at_times[1]):
         """The fitted estimator's `survival_function_at_times`: the core runs it and returns its output.
@@ -54823,7 +54859,8 @@ class KaplanMeierFitter(_Estimator):
         -------
         survival
         """
-        return self._named(_M_KaplanMeierFitter_survival_function_at_times, times, None, None, _given(_D_M_KaplanMeierFitter_survival_function_at_times, (label, interpolate), _K_M_KaplanMeierFitter_survival_function_at_times))
+        _xrank = _rank_of(times)
+        return _in_rank(self._named(_M_KaplanMeierFitter_survival_function_at_times, _column_of(times), None, None, _given(_D_M_KaplanMeierFitter_survival_function_at_times, (label, interpolate), _K_M_KaplanMeierFitter_survival_function_at_times)), _xrank)
 
     def cumulative_density_at_times(self, times, label=_D_M_KaplanMeierFitter_cumulative_density_at_times[0], *, interpolate=_D_M_KaplanMeierFitter_cumulative_density_at_times[1]):
         """The fitted estimator's `cumulative_density_at_times`: the core runs it and returns its output.
@@ -54840,7 +54877,8 @@ class KaplanMeierFitter(_Estimator):
         -------
         cumulative_density
         """
-        return self._named(_M_KaplanMeierFitter_cumulative_density_at_times, times, None, None, _given(_D_M_KaplanMeierFitter_cumulative_density_at_times, (label, interpolate), _K_M_KaplanMeierFitter_cumulative_density_at_times))
+        _xrank = _rank_of(times)
+        return _in_rank(self._named(_M_KaplanMeierFitter_cumulative_density_at_times, _column_of(times), None, None, _given(_D_M_KaplanMeierFitter_cumulative_density_at_times, (label, interpolate), _K_M_KaplanMeierFitter_cumulative_density_at_times)), _xrank)
 
     def percentile(self, p):
         """The fitted estimator's `percentile`: the core runs it and returns its output.
@@ -54853,7 +54891,8 @@ class KaplanMeierFitter(_Estimator):
         -------
         time
         """
-        return self._named(_M_KaplanMeierFitter_percentile, p, None, None, None)
+        _xrank = _rank_of(p)
+        return _in_rank(self._named(_M_KaplanMeierFitter_percentile, _column_of(p), None, None, None), _xrank)
 
     def at_risk_counts(self, times):
         """The fitted estimator's `at_risk_counts`: the core runs it and returns its output.
@@ -54866,7 +54905,8 @@ class KaplanMeierFitter(_Estimator):
         -------
         counts
         """
-        return self._named(_M_KaplanMeierFitter_at_risk_counts, times, None, None, None)
+        _xrank = _rank_of(times)
+        return _in_rank(self._named(_M_KaplanMeierFitter_at_risk_counts, _column_of(times), None, None, None), _xrank)
 
     timeline_ = _Attribute('timeline_', 1, -1, 'Times at which the estimate is given.')
     timeline = _Attribute('timeline', 1, -1, "lifelines' name for timeline_.")
@@ -56599,7 +56639,7 @@ class RandomSurvivalForest(_Estimator):
         self
             The fitted estimator.
         """
-        return self._fit(_M_RandomSurvivalForest_fit, X, y, None, _given(_D_M_RandomSurvivalForest_fit, (numeric_mode,), _K_M_RandomSurvivalForest_fit))
+        return self._fit(_M_RandomSurvivalForest_fit, X, _structured_y(y), None, _given(_D_M_RandomSurvivalForest_fit, (numeric_mode,), _K_M_RandomSurvivalForest_fit))
 
     def predict(self, X, *, numeric_mode=_D_M_RandomSurvivalForest_predict[0]):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
@@ -56842,7 +56882,7 @@ class DecisionTreeClassifier(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return self._apply(_M_DecisionTreeClassifier_staged_predict, X, None, None, None)
+        return _rank3(self._apply(_M_DecisionTreeClassifier_staged_predict, X, None, None, None), 1)
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -57056,7 +57096,7 @@ class DecisionTreeRegressor(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return self._apply(_M_DecisionTreeRegressor_staged_predict, X, None, None, None)
+        return _rank3(self._apply(_M_DecisionTreeRegressor_staged_predict, X, None, None, None), 1)
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -63780,7 +63820,8 @@ class LogisticRegressionCV(_Estimator):
     n_features_in_ : scalar
         The number of features seen in `fit`.
     scores_ : array of shape [f,m]
-        The held-out accuracy of each fold and C (one table every class label shares).
+        The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that
+        table}, the first label left out for two classes).
     Cs_ : array of shape [m]
         The grid of C values searched.
     """
@@ -63886,7 +63927,7 @@ class LogisticRegressionCV(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of iterations of the final fit.')
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-    scores_ = _Attribute('scores_', 2, -1, 'The held-out accuracy of each fold and C (one table every class label shares).')
+    scores_ = _Contained('scores_', _Attribute('scores_', 2, -1, 'The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).'), 'labels_dict', (), False, 'classes_')
     Cs_ = _Contained('Cs_', _Attribute('Cs_', 1, -1, 'The grid of C values searched.'), 'list', ('float',), False, None)
 
 
