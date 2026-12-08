@@ -3228,16 +3228,44 @@ def _f32_bits(v: Float64) -> Int:
 
 
 def _int_items(call: _CallP, k: Int) -> List[Int]:
-    """An INTEGERS value's elements, or an int as one element (empty for any other kind)."""
+    """An INTEGERS value's elements, or an int as one element (empty for any other kind). A tuple of ints arrives as
+    NUMBERS float64 words with `exact` empty (capi NUMBERS, ABI 5: the Python adapter's tuple form): its whole
+    elements are taken; a fractional element is left out, so the caller's count check refuses it."""
     var out = List[Int]()
     var kind = seq_value_kind(call, k)
     var v = seq_value_at(call, k)
     if kind == SCHEMA_VALUE_INT:
         out.append(Int(v[].integer))
     elif kind == SCHEMA_VALUE_NUMBERS:
-        for j in range(len(v[].exact)):  # small-loop(at most 3 axes)
-            out.append(Int(v[].exact[j]))
+        if len(v[].exact) > 0:
+            for j in range(len(v[].exact)):  # small-loop(at most 3 axes)
+                out.append(Int(v[].exact[j]))
+        else:
+            for j in range(len(v[].numbers)):  # small-loop(at most 3 axes)
+                var w = v[].numbers[j]
+                if isfinite(w) and abs(w) < 9.0e15 and Float64(Int(w)) == w:
+                    out.append(Int(w))
     return out^
+
+
+def _all_int_items(call: _CallP, k: Int) -> Bool:
+    """True when value k is an int or a flat list of whole numbers (the old door's `_integer` per item); once per
+    call, at most a few items."""
+    var kind = seq_value_kind(call, k)
+    if kind == SCHEMA_VALUE_INT:
+        return True
+    if kind != SCHEMA_VALUE_NUMBERS:
+        return False
+    var v = seq_value_at(call, k)
+    if v[].cols != 0:
+        return False
+    if len(v[].exact) > 0:
+        return len(v[].exact) == len(v[].numbers) or len(v[].numbers) == 0
+    for j in range(len(v[].numbers)):  # small-loop(at most 3 mirror axes)
+        var w = v[].numbers[j]
+        if not isfinite(w) or abs(w) >= 9.0e15 or Float64(Int(w)) != w:
+            return False
+    return True
 
 
 def _sliding_window(slot: _SlotP, call: _CallP) raises:
@@ -3297,6 +3325,10 @@ def _sliding_window(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: dtype must be 'float32' or 'float16'; got '" + dtype + "'")
     var mirror = 0
     if not seq_value_none(call, 7):
+        # the old door's refusal (bindings/sequential_sliding_window_pack.mojo:166): every item an integer; once per
+        # call, before `_int_items` (which reads only INT / exact INTEGERS words and would drop 1.5, "x" or (0.5,))
+        if not _all_int_items(call, 7):
+            raise Error("TypeError: mirror_axes must hold integers")
         var axes = _int_items(call, 7)
         for k in range(len(axes)):  # small-loop(at most 3 mirror axes)
             var a = axes[k]
