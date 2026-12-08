@@ -2897,14 +2897,34 @@ mutable struct _Function
     by_key::Vector{String}
     # lane parity-wiring (plan.container_of "split_by"): (output, its lengths output, minus) cut into per-item arrays
     splits::Vector{Tuple{String,String,Int}}
+    # lane wiring-core: the split outputs whose split_by output holds each item's END (not its length), and the scalar
+    # I64 outputs answered as a Bool
+    split_ends::Vector{String}
+    bools::Vector{String}
+    # lane wiring-core (parity-main G18 W4): output => (the member family of the state handle it answers, the param
+    # whose given model it may be: "" none): check_cv's cv, get_scorer's scorer
+    handles::Dict{String,Tuple{Int64,String}}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[],
-          splits = Tuple{String,String,Int}[]) =
+          splits = Tuple{String,String,Int}[], split_ends = String[], bools = String[],
+          handles = Dict{String,Tuple{Int64,String}}()) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows),
-              String[x for x in by_key], Tuple{String,String,Int}[x for x in splits])
+              String[x for x in by_key], Tuple{String,String,Int}[x for x in splits],
+              String[x for x in split_ends], String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles))
+
+# lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
+# as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
+function _answered_model(f::_Function, name::String, v, values::NamedTuple)
+    (fam, gp) = f.handles[name]
+    h = Int64(v isa AbstractArray ? first(v) : v)
+    h == 0 && return nothing
+    mine = isempty(gp) ? nothing : get(values, Symbol(gp), nothing)
+    mine isa AbstractEstimator && _live(mine) == h && return mine
+    return _model(Estimator{Symbol(_state_class_name(h))}, h, fam, Pair{Symbol,Any}[])
+end
 
 # lane parity-wiring: a function's flat outputs cut by their lengths outputs into Vectors of per-item views (the
 # lengths outputs then left out of the result); layout only
@@ -2916,8 +2936,9 @@ function _split_outputs(f::_Function, names::Vector{String}, outputs::Vector)
         j = findfirst(==(by), names)
         (i === nothing || j === nothing || outputs[i] === nothing) && continue
         flat, at, parts = vec(outputs[i]), 0, Any[]
+        ends = name in f.split_ends  # (lane wiring-core: each item's END, not its length)
         for n in vec(outputs[j])
-            len = Int(n) - minus
+            len = ends ? Int(n) - at : Int(n) - minus
             push!(parts, view(flat, at+1:at+len))
             at += len
         end
@@ -3229,6 +3250,10 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 end
                 # outputs of positions (the manifest's "positions"): from 1 (a caller's out= array is left as written)
                 f.out_names[k] in f.positions && !haskey(given_dst, f.out_names[k]) && (outputs[k] = _from0(outputs[k]))
+                # lane wiring-core (parity-main G14 W3): a scalar I64 flag as a Bool
+                f.out_names[k] in f.bools && outputs[k] !== nothing && (outputs[k] = outputs[k] != 0)
+                haskey(f.handles, f.out_names[k]) && outputs[k] !== nothing &&
+                    (outputs[k] = _answered_model(f, f.out_names[k], outputs[k], values))
             end
         finally
             result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])

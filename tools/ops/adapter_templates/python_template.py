@@ -87,6 +87,11 @@ INPUT_NAMES = CALL_INPUTS + tuple(sorted(plan.KEYWORD_INPUTS))
 # the methods offered as Python's own protocol (the manifest's "protocol": lane W1C-GEN RESULT 3 (5); W2-GEN: "call")
 PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "call": "__call__",
              "contains": "__contains__"}  # (genfix 2026-12-07: `key in obj`, gen_member_schema.py PROTOCOLS)
+# lane wiring-core: a function output's manifest-only Python forms (tools/ops/gen_function_schema.py OUTPUT_KEYS), read
+# by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
+FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "python_fields", "none_when_result",
+                         "result_word", "optional", "given_param", "handle_family", "text")
+FUNCTION_FORMS = ("python_zip",)
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
@@ -2465,7 +2470,9 @@ def function_lines(f, def_name=None):
     rc = result_class_spec(f)
     if rc is not None:
         extra.append("result_class=%s" % py_value(rc))
-    texts = {o["name"]: o["text"] for o in f["outputs"] if o.get("text") in ("utf8", "bool", "uint8")}
+    # (lane wiring-core: a SCALAR's "bool" is a form of its own, `forms` below: has_fused / is_packed)
+    texts = {o["name"]: o["text"] for o in f["outputs"]
+             if o.get("text") in ("utf8", "bool", "uint8") and o.get("kind") != "scalar"}
     if texts:
         extra.append("texts=%s" % py_value(texts))
     jt = tuple(p["name"] for p in f["params"] if p.get("json_text"))
@@ -2495,6 +2502,15 @@ def function_lines(f, def_name=None):
     if f.get("python_result") in ("dict", "namespace"):
         # lane parity-wiring: the RESULT as Python's dict / SimpleNamespace of its fields
         extra.append("python_result=%r" % f["python_result"])
+    forms = {o["name"]: {k: o[k] for k in FUNCTION_OUTPUT_FORMS if k in o and (k != "text" or o.get("kind") == "scalar")}
+             for o in f["outputs"]}
+    forms = {k: v for k, v in forms.items() if v}
+    if forms:
+        # lane wiring-core (manifest only, layout): each output's Python form (runtime `_function_call`)
+        extra.append("forms=%s" % py_value(forms))
+    fn_forms = {k: f[k] for k in FUNCTION_FORMS if f.get(k)}
+    if fn_forms:
+        extra.append("fn_forms=%s" % py_value(fn_forms))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",

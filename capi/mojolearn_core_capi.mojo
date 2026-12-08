@@ -2358,6 +2358,21 @@ def _made_after_call(made: List[Int], rc: Int, result: Int):
         _free_made(made[k])
 
 
+def _made_answered(mut made: List[Int], values: Int, n_values: Int):
+    """Lane wiring-core: the made states a function call answers as one of its `n_values` doubles leave `made` (the
+    caller owns them now). A scan of the call's few value words per made state (none: not called)."""
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values)
+    var kept = List[Int]()
+    for k in range(len(made)):  # small-loop(the states one call made: none or one)
+        var answered = False
+        for v in range(n_values):  # small-loop(the call's scalar value words)
+            if words[v] == Float64(made[k]):
+                answered = True
+        if not answered:
+            kept.append(made[k])
+    made = kept^
+
+
 def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
                   takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
                   folds_raw: Bool, mut made_states: List[Int]) -> _Named:
@@ -4165,10 +4180,15 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         except error:
             _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
             raise error^
+        if len(named.made) > 0 and n_values > 0:
+            # lane wiring-core: a folds splitter the call ANSWERS as one of its values (check_cv's cv given as folds:
+            # its result word is the splitter) is the caller's, as every state such a call makes ("freed by the
+            # caller with mojolearn_member_free"): it leaves the made list (a handle is >= 2^32, never a score)
+            _made_answered(named.made, values, n_values)
         if result != 0:
             _put(result, handle)
-            # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): a RESULT may name the
-            # folds splitter (check_cv answers it): the RESULT owns it, freed with it at mojolearn_result_free
+            # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): any other folds splitter
+            # is owned by the RESULT, freed with it at mojolearn_result_free
             _made_after_call(named.made, CAPI_OK, result)
         else:
             result_release(handle)  # the caller asked for no result: nothing kept

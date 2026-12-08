@@ -1985,8 +1985,52 @@ print.mojolearn_model <- function(x, ...) {
       out[[k]] <- .ml_new_state_model(.Call(C_ml_adopt_state, w[[1L]], w[[2L]], info$states[[k]]), info$states[[k]])
     }
   }
+  out <- .ml_function_forms(out, info, given)
   out <- out[!vapply(out, is.null, logical(1))]
   .ml_result_classed(out, info$result_class)
+}
+
+# lane wiring-core (manifest-only forms, layout only): a scalar I64 flag as TRUE / FALSE ("bools"); a handle the call
+# answers ("handles": check_cv's cv, get_scorer's scorer) as the caller's own model when it is the one given, NULL for
+# 0, else a NEW model of the class the core names (the caller owns it); a flat output cut by its lengths or ENDS output
+# into a list of per-item vectors ("splits"), that output then left out (cross_validate's indices, default_folds).
+.ml_function_forms <- function(out, info, given) {
+  for (k in intersect(names(out), info$bools)) {
+    if (!is.null(out[[k]])) out[[k]] <- as.vector(out[[k]])[[1L]] != 0
+  }
+  for (k in intersect(names(out), names(info$handles))) {
+    h <- out[[k]]
+    if (!is.numeric(h) || length(h) == 0L) next
+    h <- as.vector(h)[[1L]]
+    hf <- info$handles[[k]]
+    mine <- if (is.null(hf$given)) NULL else given[[hf$given]]
+    if (h == 0) {
+      out[k] <- list(NULL)
+    } else if (.ml_is_model(mine) && !is.null(mine$state) && isTRUE(.Call(C_ml_is_live, mine$state)) &&
+               .Call(C_ml_state_word, mine$state) == h) {
+      out[[k]] <- mine
+    } else {
+      s <- .Call(C_ml_adopt_state, hf$family, h, "")
+      out[[k]] <- .ml_new_state_model(s, NULL)
+    }
+  }
+  cut <- character(0)
+  for (sp in info$splits) {
+    flat <- out[[sp$out]]
+    by <- out[[sp$by]]
+    if (is.null(flat) || is.null(by)) next
+    at <- 0
+    parts <- list()
+    for (n in as.vector(by)) {
+      len <- if (isTRUE(sp$ends)) n - at else n - sp$minus
+      parts[[length(parts) + 1L]] <- if (len > 0) flat[(at + 1):(at + len)] else flat[0]
+      at <- at + len
+    }
+    out[[sp$out]] <- parts
+    cut <- c(cut, sp$by)
+  }
+  if (length(cut) > 0L) out <- out[setdiff(names(out), cut)]
+  out
 }
 
 #' check() of a result object (Python's check(result)): the core's report for a result of that class

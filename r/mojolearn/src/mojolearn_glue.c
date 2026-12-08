@@ -2087,6 +2087,12 @@ SEXP ml_adopt_state(SEXP family, SEXP state, SEXP estimator) {
     return ptr;
 }
 
+/* Lane wiring-core (parity-main G18 W4): a live model's core handle as a double (handles are below 2^53), so R/model.R
+ * can tell whether a function answered the very state the caller gave (check_cv's cv, get_scorer's scoring). */
+SEXP ml_state_word(SEXP state) {
+    return Rf_ScalarReal((double)ml_live(state)->state);
+}
+
 /* The estimator name of a state adopted without one (a handle-valued attribute's: the core's RESULT gives its family,
  * not its class; R/model.R finds the class among the parent's nested estimators). */
 SEXP ml_name_state(SEXP state, SEXP estimator) {

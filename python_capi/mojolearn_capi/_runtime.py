@@ -2729,12 +2729,14 @@ def _shaped(result, values, shape):
     return v.reshape(dims) if hasattr(v, "reshape") else v
 
 
-def _split_by(flat, lengths, minus=0):
+def _split_by(flat, lengths, minus=0, ends=False):
     """A flat output cut into a list of per-item arrays by its lengths output (each length less `minus`: CSI's edges
-    are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form). Views, no copy."""
+    are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form); with `ends` (lane
+    wiring-core, "split_ends") the output holds each item's END instead (cross_validate's indices, default_folds).
+    Views, no copy."""
     out, at = [], 0
     for n in (lengths.tolist() if hasattr(lengths, "tolist") else list(lengths)):
-        n = int(n) - int(minus or 0)
+        n = int(n) - at if ends else int(n) - int(minus or 0)
         out.append(flat[at:at + n])
         at += n
     return out
@@ -4731,11 +4733,14 @@ class _Function:
                  # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
                  "by_key",
                  # lane parity-wiring: the outputs' containers (plan.container_of), the RESULT's Python form
-                 "containers", "python_result")
+                 "containers", "python_result",
+                 # lane wiring-core: the outputs' Python forms (`forms`) and the function's (`fn_forms`)
+                 "forms", "fn_forms")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), follows=None, by_key=(), containers=None, python_result=None):
+                 states=None, ints_exact=(), follows=None, by_key=(), containers=None, python_result=None,
+                 forms=None, fn_forms=None):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -4768,6 +4773,11 @@ class _Function:
         # lane parity-wiring (plan.container_of): {output: (container, item types, rows, split_by, split_minus)}
         self.containers = dict(containers or {})
         self.python_result = python_result  # "dict" | "namespace" | None (the manifest's "python_result")
+        # lane wiring-core (manifest only, layout): {output: {"split_ends", "state_family", "python_in",
+        # "python_fields", "none_when_result", "result_word", "optional", "given_param", "text"}}; and the function's
+        # own {"python_zip": [outputs]} (a list of tuples of those outputs' items)
+        self.forms = dict(forms or {})
+        self.fn_forms = dict(fn_forms or {})
         self.result_type = None
         self.id = -1
         self.out_names = ()
@@ -5059,6 +5069,27 @@ def _function_call(f, arrays, values, outs=()):
                 outputs[k] = _wrap_state(int(pair[0]), int(pair[1]), cls, fitted=False)
             elif name in f.texts:
                 outputs[k] = _decode_text(outputs[k], f.texts[name])
+    if f.forms:
+        # lane wiring-core: a handle the call answers (check_cv's cv, get_scorer's scorer): the caller's own object
+        # when it is the handle given as "given_param", None for 0, else a NEW object of the state's own class (the
+        # caller owns it: "freed by the caller"); a "text" "bool" scalar Python's bool, "json_tuple" a tuple
+        given_objs = {key: v for key, v, _ in values}
+        for k in range(no):
+            form = f.forms.get(f.out_names[k])
+            if not form or outputs[k] is None:
+                continue
+            if "handle_family" in form:
+                h = int(outputs[k].reshape(-1)[0] if hasattr(outputs[k], "reshape") else outputs[k])
+                mine = given_objs.get(form.get("given_param"))
+                if h == 0:
+                    outputs[k] = None
+                elif isinstance(mine, _Estimator) and mine.__dict__.get("_handle") == h:
+                    outputs[k] = mine
+                else:
+                    outputs[k] = _wrap_state(form["handle_family"], h, None, fitted=False)
+            elif form.get("text") == "bool" and f.out_kinds[k] == OUTPUT_KIND_SCALAR:
+                # (a scalar I64 flag, has_fused / is_packed: parity-main G14 W3; a U8 output's "bool" is `texts`')
+                outputs[k] = bool(outputs[k].reshape(-1)[0] if hasattr(outputs[k], "reshape") else outputs[k])
     names = f.out_names
     if f.containers:
         # lane parity-wiring (plan.container_of): an output presented as a tuple / list of scalars, or cut by its
@@ -5070,7 +5101,8 @@ def _function_call(f, arrays, values, outs=()):
             if k is None or outputs[k] is None:
                 continue
             if split_by is not None and split_by in by:
-                outputs[k] = _split_by(outputs[k], outputs[by[split_by]], minus)
+                outputs[k] = _split_by(outputs[k], outputs[by[split_by]], minus,
+                                       ends=bool(f.forms.get(name, {}).get("split_ends")))
                 cut.add(by[split_by])
             else:
                 outputs[k] = _contain(outputs[k], container, itypes, rows)
@@ -5080,11 +5112,57 @@ def _function_call(f, arrays, values, outs=()):
             s_dtypes = [s_dtypes[k] for k in keep]
             names = tuple(names[k] for k in keep)
             no = len(keep)
+    if f.forms:
+        # lane wiring-core (manifest only, layout): an output of state handles with its families output -> the fitted
+        # estimator objects (each owns its handle; 0 None); an output that is None when its RESULT word says so; a
+        # fixed-length output as a dict of floats by name. The families / word outputs then leave the result.
+        by = {names[k]: k for k in range(no)}
+        drop = set()
+        for name, form in f.forms.items():
+            k = by.get(name)
+            if k is None:
+                continue
+            fam = form.get("state_family")
+            if fam is not None and fam in by:
+                drop.add(by[fam])
+                if outputs[k] is not None:
+                    hs, fs = _ints_of(outputs[k]), _ints_of(outputs[by[fam]])
+                    outputs[k] = [None if h == 0 else _wrap_state(fa, h, None, fitted=True) for h, fa in zip(hs, fs)]
+            word = form.get("result_word")
+            if word is not None and word in by:
+                drop.add(by[word])
+                w = outputs[by[word]]
+                if w is not None and _ints_of(w)[:1] == [int(form["none_when_result"])]:
+                    outputs[k] = None
+            if form.get("python_fields") and outputs[k] is not None:
+                outputs[k] = {n: float(x) for n, x in zip(form["python_fields"], _ints_of(outputs[k], float))}
+        if drop:
+            keep = [k for k in range(no) if k not in drop]
+            outputs = [outputs[k] for k in keep]
+            s_dtypes = [s_dtypes[k] for k in keep]
+            names = tuple(names[k] for k in keep)
+            no = len(keep)
+    zipped = f.fn_forms.get("python_zip")
+    if zipped:
+        # lane wiring-core (parity-main G19 W2 / G18 W3): Python's list of tuples of these outputs' items (one tuple per
+        # item: supported_ops' (op, subset), default_folds' (train, test)); layout only
+        by = {names[k]: k for k in range(no)}
+        cols = [outputs[by[n]] if n in by else () for n in zipped]
+        return list(zip(*[(c.tolist() if hasattr(c, "tolist") and getattr(c, "ndim", 0) else c) for c in cols]))
     if f.python_result is not None:
         # lane parity-wiring (the manifest's "python_result"): Python's dict / SimpleNamespace of the RESULT's present
         # fields (cross_validate, vpc, npde, mcrisk, pharmadev), a rank-0 field its Python scalar
-        fields = {names[k]: (outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k])
-                  for k in range(no) if not (outputs[k] is None and s_dtypes[k] < 0)}
+        fields = {}
+        for k in range(no):
+            if outputs[k] is None and s_dtypes[k] < 0:
+                continue
+            v = outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k]
+            place = f.forms.get(names[k], {}).get("python_in")
+            if place:
+                # lane wiring-core: the output's place in a nested dict (cross_validate's {"indices": {"train": ...}})
+                fields.setdefault(place[0], {})[place[1]] = v
+            else:
+                fields[names[k]] = v
         return types.SimpleNamespace(**fields) if f.python_result == "namespace" else fields
     if f.result_class is not None:
         return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
@@ -5100,8 +5178,20 @@ def _function_call(f, arrays, values, outs=()):
         return flat[0] if len(per) == 1 and len(flat) == 1 else flat
     if no == 1:
         return outputs[0]
-    present = tuple(o for k, o in enumerate(outputs) if not (o is None and s_dtypes[k] < 0))
+    # (lane wiring-core: an output marked "optional" keeps its place as None when absent: the *_backward tuples' bias
+    # gradient with bias=False, as Python returned it)
+    present = tuple(o for k, o in enumerate(outputs)
+                    if not (o is None and s_dtypes[k] < 0 and not f.forms.get(names[k], {}).get("optional")))
     return present[0] if len(present) == 1 else present
+
+
+def _ints_of(v, cast=int):
+    """A read's elements as a flat Python list of `cast` (an array, a list, or one scalar). Layout only."""
+    if hasattr(v, "reshape"):
+        return [cast(x) for x in v.reshape(-1).tolist()]
+    if isinstance(v, (list, tuple)):
+        return [cast(x) for x in v]
+    return [cast(v)]
 
 
 class _NoLock:

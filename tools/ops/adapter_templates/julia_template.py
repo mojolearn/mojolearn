@@ -1172,6 +1172,19 @@ def function_slot(f):
         # lengths output, which then leaves the result (runtime `_split_outputs`)
         kws.append("splits = Tuple{String,String,Int}[%s]" % ", ".join(
             "(%s, %s, %d)" % (jl_string(a), jl_string(b), m) for a, b, m in splits))
+        ends = [o["name"] for o in f["outputs"] if o.get("split_ends")]
+        if ends:
+            # lane wiring-core: the split_by output holds each item's END (cross_validate's indices, default_folds)
+            kws.append("split_ends = %s" % jl_strings(ends))
+    if f["bool_outputs"]:
+        # lane wiring-core (parity-main G14 W3): a scalar I64 flag answered as a Bool (has_fused, is_packed)
+        kws.append("bools = %s" % jl_strings(f["bool_outputs"]))
+    handles = [o for o in f["outputs"] if "handle_family" in o]
+    if handles:
+        # lane wiring-core (G18 W4): the state handle an output answers, as a model (the caller's own when given)
+        kws.append("handles = Dict{String,Tuple{Int64,String}}(%s)" % ", ".join(
+            "%s => (%d, %s)" % (jl_string(o["name"]), o["handle_family"], jl_string(o.get("given_param") or ""))
+            for o in handles))
     return "_Function(%s, %s%s)" % (jl_string(f["path"]), types_literal(f["structured_params"]),
                                     "; " + ", ".join(kws) if kws else "")
 

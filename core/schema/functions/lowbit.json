@@ -98,7 +98,7 @@
       ],
       "params": [],
       "outputs": [
-        {"name": "packed", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "doc": "1 for bfloat16 bits or int8 codes, else 0 (Python's bool)."}
+        {"name": "packed", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "text": "bool", "doc": "1 for bfloat16 bits or int8 codes, else 0 (Python's bool)."}
       ]
     },
     {

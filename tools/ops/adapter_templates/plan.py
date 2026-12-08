@@ -1022,7 +1022,12 @@ def function_plan(f):
         # the values the signature names (not an array), in the values' order
         "signature_params": [p.get("name", "") for p in f.get("params") or []
                              if p.get("name", "") in {s["name"] for s in signature if not s["array"]}],
-        "text_outputs": [(o.get("name", ""), o["text"]) for o in f.get("outputs") or [] if o.get("text")],
+        # (lane wiring-core: a scalar I64 flag's "bool" is not a U8 text: `bool_outputs`)
+        "text_outputs": [(o.get("name", ""), o["text"]) for o in f.get("outputs") or []
+                         if o.get("text") and o.get("kind") != "scalar"],
+        # lane wiring-core (parity-main G14 W3): the scalar I64 outputs answered as the language's bool
+        "bool_outputs": [o.get("name", "") for o in f.get("outputs") or []
+                         if o.get("text") == "bool" and o.get("kind") == "scalar"],
         "state_outputs": [(o.get("name", ""), o.get("kind_name") or "") for o in f.get("outputs") or []
                           if o.get("kind") == "state"],
         "list_arrays": [a.get("name", "") for a in f.get("arrays") or [] if a.get("list")],

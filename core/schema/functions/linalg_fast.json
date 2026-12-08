@@ -40,7 +40,7 @@
       "arrays": [],
       "params": [],
       "outputs": [
-        {"name": "available", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "doc": "1: matmul_fused runs here; 0: it is refused."}
+        {"name": "available", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "text": "bool", "doc": "1: matmul_fused runs here; 0: it is refused (Python: True / False)."}
       ]
     },
     {
@@ -53,7 +53,7 @@
       "arrays": [],
       "params": [],
       "outputs": [
-        {"name": "available", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "doc": "1: the fast BF16 functions run here; 0: they are refused."}
+        {"name": "available", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "text": "bool", "doc": "1: the fast BF16 functions run here; 0: they are refused (Python: True / False)."}
       ]
     },
     {
