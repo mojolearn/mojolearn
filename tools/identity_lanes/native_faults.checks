@@ -1087,3 +1087,13 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_challenge_bu
 # verify_graph, verify_distributed_program, verify_partitioned_program. Caught by verify_commands_check test_oracle. C
 # smoke: capi/tests/smoke_verify.h (its lanes with an oracle would read REFUSED) once the generator writes the lanes
 checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.patch
+
+# ---- seq-dtypes (lane seq-dtypes, 2026-12-07): Sequential in float64 and float16 (sequence/seq_wide.mojo)
+# faults-seq-wide-bias-sub: sequence/seq_wide.mojo:562 W_LINEAR_FWD subtracts the bias (both columns); Sequential
+# .to(dtype='float64'|'float16') then predict / fit. Caught by seq_wide_check test_seq_wide_predict_by_hand (5.875 for
+# 6.125). C smoke: capi/tests/smoke_seq_dtypes.h sdt_convert_case (the hand-derived float64 predict) catches it
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_bias_sub.patch
+# faults-seq-wide-sgd-ascent: sequence/seq_wide.mojo:491 the sgd step adds lr g (both columns); Sequential fit of a
+# float64 / float16 model with optimizer='sgd' or 'momentum'. Caught by seq_wide_check test_seq_wide_fit_descends.
+# C smoke: smoke_seq_dtypes.h (adam fits only) does not catch it
+checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_sgd_ascent.patch

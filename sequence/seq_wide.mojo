@@ -943,6 +943,9 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
     plan.D = spec.n_inputs
     plan.O = spec.out_features()
     plan.NP = spec.n_params
+    if plan.NP == 0:
+        raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(dtype) + "'): add at least one linear or "
+            + "layer_norm layer (the model has no parameters)")
     return plan^
 
 
